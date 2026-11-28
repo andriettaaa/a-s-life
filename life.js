@@ -9556,7 +9556,8 @@ function pnAffirmToday(shift = 0) {
 function visionStrip() {
   const l = (pnAcc()?.pnAffirm || []).filter(p => p.img); if (!l.length) return '';
   const slot = Math.floor(Date.now() / 6e5) + (L.vsShift || 0), i = ((slot % l.length) + l.length) % l.length, p = l[i];
-  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
+  // the whole picture, never cropped (text on a pin stays readable): portrait and landscape pins sit on a soft blur of themselves
+  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsbg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" aria-hidden="true"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; C?.render(); } });
 setInterval(() => { if (C && String(C.view?.()) === 'overview' && document.querySelector('.vstrip') && !document.querySelector('.scrim')) C.render(); }, 6e4);
