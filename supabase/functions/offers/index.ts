@@ -600,7 +600,11 @@ async function healthIn(uid: string, body: any) {
   const stepIn = (d: string, v: unknown) => { const n = healthNum(v); if (n == null || n < 0 || n >= 150000) return false; S.set('nlog', S.find('nlog', r => r.date === d), { date: d, steps: Math.round(n) }); return true; };
   if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
   // steps per day, one "date;steps" line each (the history import, or the last week)
-  const sd = dayLines(body.stepsDays); let sn = 0; for (const x of sd) if (stepIn(x.date, x.value)) sn++; if (sd.length) out.stepDays = sn;
+  // steps per sample, one "date;steps;source" line each: Health counts a step once even when iPhone and Watch both saw it,
+  // so add the samples up per source and keep the source with the most steps that day (that is what Health shows)
+  const sd = dayLines(body.stepsDays), per = new Map<string, Map<string, number>>();
+  for (const x of sd) { const [v, src] = String(x.value).split(';'), n = healthNum(v); if (n == null || n < 0) continue; const m = per.get(x.date) || new Map(); const k = (src || 'all').trim().toLowerCase(); m.set(k, (m.get(k) || 0) + n); per.set(x.date, m); }
+  let sn = 0; for (const [d, m] of per) if (stepIn(d, Math.max(...m.values()))) sn++; if (sd.length) out.stepDays = sn;
   const TYPES: Record<string, string> = { walking: 'Walk', running: 'Run', cycling: 'Cycling', yoga: 'Yoga', pilates: 'Pilates', hiit: 'HIIT', strength: 'Strength', 'traditional strength training': 'Strength', 'functional strength training': 'Strength', 'high intensity interval training': 'HIIT', dance: 'Cardio', elliptical: 'Cardio', rowing: 'Cardio', flexibility: 'Stretching', 'core training': 'Strength' };
   const wos = (Array.isArray(body.workouts) ? body.workouts : String(body.workouts || '').split('\n').filter(Boolean).map((l: string) => { const [t, m, d] = l.split(/[;,]/).map(x => x.trim()); return { type: t, minutes: m, date: d }; })).slice(0, 10);
   let wn = 0;
