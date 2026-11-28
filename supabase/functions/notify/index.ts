@@ -14,7 +14,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const DEF: Record<string, { on: boolean; time?: string }> = {
   morning: { on: true, time: '07:30' }, evening: { on: true, time: '21:30' }, bills: { on: true, time: '18:00' },
   payday: { on: true, time: '09:00' }, weekly: { on: true, time: '19:00' }, weekahead: { on: true, time: '19:30' }, shopask: { on: true, time: '19:00' }, reminders: { on: true, time: '10:00' }, content: { on: true, time: '09:00' }, skindiary: { on: true, time: '10:00' }, freezer: { on: true, time: '17:00' }, shopday: { on: true, time: '10:00' }, eatbf: { on: true, time: '09:30' }, eatlunch: { on: true, time: '12:45' }, eatsnack: { on: true, time: '15:30' }, foodweek: { on: true, time: '18:00' }, movelist: { on: true, time: '19:15' }, socialweek: { on: true, time: '18:30' }, fillstep: { on: true, time: '20:00' },
-  budget: { on: true }, applepay: { on: true }, progress: { on: true, time: '08:00' }, period: { on: true, time: '08:00' }, sleepask: { on: true, time: '10:00' }
+  budget: { on: true }, applepay: { on: true }, progress: { on: true, time: '08:00' }, period: { on: true, time: '08:00' }, sleepask: { on: true, time: '10:00' }, keepup: { on: true, time: '12:45' }
 };
 type Rec = Record<string, any> & { id: string; kind: string };
 // a notification about exactly one thing opens that thing; about more, the page with all of them
@@ -252,6 +252,18 @@ function progress(recs: Rec[], prefs: any, today: string) {
   if (recs.some(r => r.kind === 'body' && r.date >= mon && (r.front || r.side || r.back))) return null;
   return { title: 'Progress photos', body: 'Your first training of the week: take a photo from the front, side and back, and measure yourself before you train.', url: './#fit/log?open=new-body', tag: 'progress' };
 }
+// a soft midday nudge when you have not trained or cleaned for 3 days or more (once a day, only what applies)
+function keepup(recs: Rec[], today: string) {
+  const last = (l: string[]) => l.filter(Boolean).sort().pop() || '';
+  const fit = last(recs.filter(r => r.kind === 'workouts' && r.done && r.type !== 'Rest').map(r => String(r.date || '')));
+  const home = last([...recs.filter(r => r.kind === 'chores').map(r => String(r.last || '')), ...recs.filter(r => r.kind === 'houselog').map(r => String(r.date || ''))]);
+  const ago = (d: string) => d ? Math.round((fromISO(today).getTime() - fromISO(d).getTime()) / 864e5) : 99;
+  const hasFit = recs.some(r => r.kind === 'workouts'), hasHome = recs.some(r => r.kind === 'chores');
+  const f = hasFit && ago(fit) >= 3, h = hasHome && ago(home) >= 3;
+  if (!f && !h) return null;
+  const lines = [f ? `${ago(fit) >= 99 ? 'No training logged yet' : `${ago(fit)} days since you trained`}. A short session counts too.` : '', h ? `${ago(home) >= 99 ? 'No cleaning logged yet' : `${ago(home)} days since you cleaned`}. 15 minutes is enough.` : ''].filter(Boolean);
+  return { title: f && h ? 'Keep up: training and home' : f ? 'Time to move' : 'A quick reset at home', body: lines.join('\n'), url: f ? './#fit/today' : './#home/chores', tag: 'keepup' };
+}
 // Sundays: a nudge for the skin diary when the last entry is 6 days old or more
 function skindiary(recs: Rec[], today: string) {
   const last = recs.filter(r => r.kind === 'skinlog' && r.date).map(r => r.date).sort().pop();
@@ -413,7 +425,7 @@ function bedtime(recs: Rec[], prefs: any, day: string, wd: string) {
 }
 const BUNDLES: Record<string, string[]> = {
   morning: ['morning', 'content', 'reminders', 'shopday', 'eatbf', 'payday', 'skindiary', 'freezer', 'progress', 'period'],
-  midday: ['sleepask', 'eatlunch', 'eatsnack', 'bills'],
+  midday: ['sleepask', 'eatlunch', 'eatsnack', 'bills', 'keepup'],
   evening: ['fillstep', 'shopask', 'weekly', 'weekahead', 'socialweek', 'foodweek', 'movelist'],
   bedtime: ['bedtime']
 };
@@ -455,7 +467,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
     : k === 'reminders' ? reminders(recs, prefs, now.day) : k === 'content' ? content(recs, now.day) : k === 'socialweek' ? socialweek(recs, now.day) : k === 'skindiary' ? skindiary(recs, now.day) : k === 'progress' ? progress(recs, prefs, now.day) : k === 'period' ? period(recs, now.day) : k === 'sleepask' ? sleepask(recs, now.day) : k === 'freezer' ? freezer(recs, now.day)
     : k === 'shopday' ? shopday(recs, prefs, now.wd, now.day) : k === 'shopask' ? shopAsk(prefs, now.day) : k === 'eatbf' ? eatNudge(recs, now.day, 'Breakfast') : k === 'eatlunch' ? eatNudge(recs, now.day, 'Lunch') : k === 'eatsnack' ? eatNudge(recs, now.day, 'snack')
-    : k === 'foodweek' ? foodweek(recs, now.day, prefs) : k === 'movelist' ? movelist(recs, now.day, prefs) : k === 'bedtime' ? bedtime(recs, prefs, now.day, now.wd) : k === 'weekly' ? weekly(recs, now.day) : k === 'fillstep' ? fillstep(now.day) : null;
+    : k === 'foodweek' ? foodweek(recs, now.day, prefs) : k === 'movelist' ? movelist(recs, now.day, prefs) : k === 'bedtime' ? bedtime(recs, prefs, now.day, now.wd) : k === 'weekly' ? weekly(recs, now.day) : k === 'fillstep' ? fillstep(now.day) : k === 'keepup' ? keepup(recs, now.day) : null;
   let sent = 0;
   if (cfg.bundle?.on !== false && cfg.bundle !== false) {
     // at most four a day: a morning, midday, evening and bedtime message that each gather what's due
@@ -474,7 +486,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     return sent;
   }
   const due = (k: string) => { if (k === 'bedtime') return inHour(Math.min(dt.bed - 30, 1410)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
-  const slots = only ? only : ['morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime'].filter(k => on(k) && due(k));
+  const slots = only ? only : ['morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && due(k));
   if (!slots.length) return 0;
   const recs = await loadAll(uid);
   for (const k of slots) {
