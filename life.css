@@ -2417,3 +2417,15 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .tside .ttop { grid-template-columns: minmax(0, 1fr); }
 .sblk, .ttop, .ttop > *, .tblk { min-width: 0; } .tblk { max-width: 100%; } .twstrip { max-width: 100%; }
 .tmore, .tmore > summary { min-width: 0; } .tside .tmorel { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); } .tside > .sblk[data-blk="more"], .tside > .sblk[data-blk="keepup"], .tside > .sblk[data-blk="top"] { grid-column: 1 / -1; } .tside .ttop { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+/* wish: buying smart */
+.wsmart { display: grid; gap: 8px; margin-bottom: 12px; }
+.wscard { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.wscard small { color: var(--muted); font-size: 12px; } .wscard b { font-size: 15px; }
+.wscard.wsmain { background: linear-gradient(135deg, #6b3f22, #a8673d); color: #fff; border: 0; } .wscard.wsmain small { color: #f3e2d2; } .wscard.wsmain b { font: 800 24px var(--display); }
+.wscard.wsmain.ok { background: color-mix(in srgb, var(--good, #8fae6e) 25%, var(--surface)); color: var(--ink); } .wscard.wsmain.ok small { color: var(--muted); }
+.fseg2 { display: flex; width: fit-content; }
+.lurl .btn { flex: none; }
+/* tile pickers fill their rows: 5 per row (2 rows for 10 wishlists), no half-empty last row */
+.field[data-f="category"] .ltiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 700px) { .field[data-f="category"] .ltiles { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+.field[data-f="type"] .ltiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }

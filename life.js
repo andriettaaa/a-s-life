@@ -453,7 +453,8 @@ function doVideo(v) {
 const WISH_PRIO = ['Must have', 'Want', 'Someday'];
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
-const WISH_CATS = ['Tech', 'Books', 'Home', 'Kitchen', 'Beauty', 'Clothing', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
 const daysSince = d => d ? Math.max(0, diffDays(String(d).slice(0, 10), today())) : null;
 // tile sets for savings challenges
 const GRID_PRESETS = { '100 envelopes (€1 to €100)': () => Array.from({ length: 100 }, (_, i) => i + 1), '52 weeks (€1 to €52)': () => Array.from({ length: 52 }, (_, i) => i + 1), '€5 a day for 30 days': () => Array(30).fill(5), '€10 to €100 (20 tiles)': () => Array.from({ length: 20 }, (_, i) => 10 + Math.round(i * 90 / 19 / 5) * 5) };
@@ -1389,13 +1390,15 @@ const KINDS = {
     sub: r => [[].concat(r.type || []).join(', '), r.level, r.time].filter(Boolean).join(' · ')
   },
   wishes: {
-    one: 'wish', ones: 'wishes', many: 'Master wishlist', facet: 'category', photo: 'photo', display: 'cards',
-    fields: [F('name', 'Item'), F('category', 'Wishlist', 'select', { options: WISH_CATS, half: 1 }), F('type', 'Type', 'text', { half: 1 }),
-      F('brand', 'Brand', 'text', { half: 1 }), F('shop', 'Shop', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('color', 'Colour', 'text', { half: 1 }),
-      F('priority', 'Priority', 'select', { options: WISH_PRIO, half: 1 }), F('status', 'Status', 'select', { options: ['Wish', 'Ordered', 'Bought', 'Dropped'], half: 1 }),
-      F('since', 'On the list since', 'date', { half: 1 }), F('by', 'Want it by', 'date', { half: 1 }), F('wait', 'Wait this many hours first', 'num', { half: 1 }), F('planBuy', 'Plan to buy on', 'date', { half: 1 }), F('url', 'Link', 'url'),
+    one: 'wish', ones: 'wishes', many: 'Master wishlist', facet: 'category', photo: 'photo', display: 'cards', mainOnly: true,
+    fields: [F('url', 'Paste a link', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Item', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
+      F('category', 'Wishlist', 'select', { options: WISH_CATS, keep: 1, tiles: o => WISH_EMO[o] || '✨', main: 1 }),
+      F('priority', 'How much do you want it', 'select', { options: WISH_PRIO, keep: 1, seg: 1, main: 1 }),
+      F('brand', 'Brand', 'text', { half: 1 }), F('shop', 'Shop', 'text', { half: 1 }), F('color', 'Colour', 'text', { half: 1 }), F('type', 'Type', 'text', { half: 1 }),
+      F('status', 'Status', 'select', { options: ['Wish', 'Ordered', 'Bought', 'Dropped'], keep: 1, seg: 1 }),
+      F('since', 'On the list since', 'date', { half: 1 }), F('by', 'Want it by', 'date', { half: 1 }), F('wait', 'Wait this many hours first', 'num', { half: 1 }), F('planBuy', 'Plan to buy on', 'date', { half: 1 }),
       F('watch', '🔔 Watch the price', 'check', { half: 1 }), F('target', 'Tell me below', 'money', { half: 1 }),
-      F('why', 'Why do I want this?', 'long'), F('specs', 'Specifications', 'long'), F('fav', 'Favourite', 'check', { half: 1 }), F('archived', 'Archived', 'check', { half: 1 }), F('photo', 'Photo', 'photo')],
+      F('why', 'Why do I want this?', 'long'), F('specs', 'Specifications', 'long'), F('fav', 'Favourite', 'check', { half: 1 }), F('archived', 'Archived', 'check', { half: 1 })],
     sorts: [['-created', 'Newest'], ['since', 'Longest on the list'], ['-price', 'Priciest'], ['price', 'Cheapest'], ['name', 'A to Z']],
     hide: r => r.archived || ['Bought', 'Dropped'].includes(r.status), hideLabel: 'Show bought and archived',
     sub: r => [r.brand, r.type, eur(num(r.price)), r.status && r.status !== 'Wish' ? r.status : '', daysSince(r.since || (r.created && iso(new Date(r.created)))) != null ? daysSince(r.since || iso(new Date(r.created))) + ' days on the list' : ''].filter(Boolean).join(' · '),
@@ -5519,6 +5522,16 @@ function wishPanel(kind, id) {
     <div class="dbtns"><button type="button" class="btn small primary" data-wact="buy" data-kind="${kind}" data-id="${id}">Bought</button>${g ? `<button type="button" class="btn small" data-wact="goal" data-kind="${kind}" data-id="${id}">Open goal</button>` : w.price ? `<button type="button" class="btn small" data-wact="save" data-kind="${kind}" data-id="${id}">Save for this</button>` : ''}${kind !== 'closet' ? `<button type="button" class="btn small" data-wact="drop" data-kind="${kind}" data-id="${id}">Let go</button>` : ''}${r?.kind === 'wishes' && !(left > 0) ? `<button type="button" class="btn small" data-wact="wait" data-kind="${kind}" data-id="${id}">Wait 48 hours</button>` : ''}
     <label class="wplan"><span>Plan to buy on</span><input type="date" data-wplan="${id}" data-kind="${kind}" value="${esc(w.plan || '')}"></label></div></div>`;
 }
+// buying smart, on a wish you saved: the wait before you buy, the price watch, and what it costs per wear
+function wishSmart(r) {
+  const left = wishWaitLeft(r), p = num(r.price), tgt = num(r.target), low = num(r.lowest) ?? num(r.priceLow), wears = r.category === 'Clothing' ? 50 : r.category === 'Beauty' ? 30 : 0;
+  const cards = [];
+  if (left != null && left > 0) cards.push(`<div class="wscard wsmain"><small>Wait ${num(r.wait) ? num(r.wait) + " hours" : WAIT_DAYS + " days"} before you buy</small><b>${left >= 24 ? `${Math.floor(left / 24)}d ${left % 24}h` : left + 'h'} left</b><small>Still want it after? Then it is a real wish.</small></div>`);
+  else if (left != null) cards.push(`<div class="wscard wsmain ok"><small>You waited</small><b>Still want it?</b><small>Then buy it with a clear head, or let it go.</small></div>`);
+  cards.push(`<div class="wscard"><small>🔔 Watch the price</small><b>${r.watch ? (tgt ? `Tell me below ${eur(tgt)}` : 'Watching') : 'Off'}</b><small>${[p ? 'now ' + eur(p) : '', low ? 'lowest seen ' + eur(low) : ''].filter(Boolean).join(' · ') || 'Turn it on under More'}</small></div>`);
+  if (p && wears) cards.push(`<div class="wscard"><small>Cost per ${r.category === 'Clothing' ? 'wear' : 'use'}</small><b>${eur(p / wears)} if you ${r.category === 'Clothing' ? 'wear' : 'use'} it ${wears} times</b></div>`);
+  return `<div class="wsmart">${cards.join('')}</div>`;
+}
 // several changes as one undo step: purchase, wish, goal and (for the closet) the piece
 async function wishSteps(label, fn) {
   const befores = [], closet = [];
@@ -6055,7 +6068,7 @@ function fieldInner(kind, f, D) {
     case 'sleepclock': return span + sleepClockHTML(D);
     case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
-    case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
+    case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.paste && !v ? `<button type="button" class="btn small primary" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
     case 'pct': {
       const p = leftOf({ left: v, fill: D.fill });
@@ -6080,6 +6093,7 @@ function fieldInner(kind, f, D) {
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
+      if (f.seg) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
       if (f.tiles) return span + `<div class="ltiles">${opts.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
@@ -6218,7 +6232,7 @@ function openEditor(kind, id, preset = {}) {
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
       // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
       const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
       const main = [], more = []; K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type)) ? main : more).push(f));
@@ -6319,6 +6333,7 @@ function openEditor(kind, id, preset = {}) {
     if (note) note.textContent = done.length ? `Filled in ${done.length} field${done.length > 1 ? 's' : ''} from the page. Claude adds the rest tonight.` : 'The page gave nothing to fill in. Claude looks it up tonight and fills it in.';
   };
   sh.addEventListener('paste', e => { const t = e.target; if (t.dataset?.k && t.dataset.k === LINKFILL[kind]) setTimeout(() => linkFill(t), 30); });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-pasteurl]'); if (!b) return; const inp = sh.querySelector(`input[data-k="${b.dataset.pasteurl}"]`); try { const v = await navigator.clipboard.readText(), u = (String(v).match(/https?:\/\/\S+/) || [''])[0]; if (!u) { C.toast('No link on your clipboard.'); return; } inp.value = u; D[b.dataset.pasteurl] = u; inp.dispatchEvent(new Event('change', { bubbles: true })); b.remove(); } catch { inp?.focus(); C.toast('Paste with a long press in the field.'); } });
   sh.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.k && t.dataset.k === LINKFILL[kind]) linkFill(t);
