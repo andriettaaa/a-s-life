@@ -2471,3 +2471,4 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .field .ltiles:has(> :nth-child(7):last-child) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .field .ltiles:has(> :nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .field .ltiles:has(> :nth-child(7):last-child) .ltile, .field .ltiles:has(> :nth-child(6):last-child) .ltile { font-size: 10px; padding: 7px 1px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.racat { margin: 10px 0 2px; } .racat .muted { font-weight: 400; }
