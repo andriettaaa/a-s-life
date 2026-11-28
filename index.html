@@ -1706,13 +1706,36 @@ function capsClick(e) {
     const ids = [...(pick('tops').length ? pick('tops') : pick('knitwear')), ...pick('bottoms'), ...pick('shoes'), ...pick('outerwear')]; openBuilder(null, autoLayout(ids), c.name + ' look'); return true; }
   return false;
 }
+/* outfits for the week: 7 days with the weather, a planned outfit or a suggestion, pieces you haven't worn in 60 days first,
+   and optionally only from one capsule */
+function weekOutfitsHTML() {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => iso(new Date(fromISO(t).getFullYear(), fromISO(t).getMonth(), fromISO(t).getDate() + i)));
+  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap), only = cap ? new Set(cap.ids) : null, shift = S.weekShift ||= {};
+  const old = iso(new Date(Date.now() - 60 * 864e5)), idle = S.items.filter(i => inCloset(i) && i.photo && (!S.lastWorn[i.id] || S.lastWorn[i.id] < old) && (!only || only.has(i.id))).slice(0, 14);
+  const card = (d, i) => { const rec = S.days[d], w = wxDay(d) || wxDay(d, 'alm'), lbl = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+    if (rec && (rec.outfit || dayItems(rec).length)) { const o = rec.outfit && S.outById[rec.outfit]; return `<div class="wkday planned"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div><button type="button" class="wkth" data-overday="${d}">${o ? boardHTML(o.pieces) : pickThumb({ ids: dayItems(rec).filter(id => S.byId[id]) })}</button><span class="wkn">✓ ${esc(dayName(d) || 'Planned')}</span><div class="ofbtns"><button type="button" class="chip small" data-overday="${d}">Change</button></div></div>`; }
+    const p = weatherPick(d, (shift[d] || 0) + i, only);
+    return `<div class="wkday"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div>${p ? `<button type="button" class="wkth" data-overday="${d}">${pickThumb(p)}</button><span class="wkn">${esc(p.name)}</span><div class="ofbtns"><button type="button" class="chip small primary" data-wkplan="${d}">Plan</button>${p.count > 1 ? `<button type="button" class="chip small" data-wknext="${d}">Another</button>` : ''}</div>` : `<button type="button" class="wkth empty" data-overday="${d}">${I.plus}</button><span class="wkn muted">${w ? 'Pick yourself' : 'No weather yet'}</span>`}</div>`; };
+  return `${caps.length ? `<div class="seg wkcap" role="group" aria-label="Capsule"><button type="button" data-wkcap="" aria-pressed="${!cap}">Whole closet</button>${caps.slice(0, 3).map(c => `<button type="button" data-wkcap="${esc(c.id)}" aria-pressed="${cap?.id === c.id}">${esc(c.name || 'Capsule')}</button>`).join('')}</div>` : ''}
+    <div class="wkgrid">${days.map(card).join('')}</div>
+    ${idle.length ? `<section class="wkidle"><div class="viewhead" style="margin:14px 0 8px"><h2 style="font-size:18px">Not worn in 60 days</h2><span class="sub">plan one of these in this week</span></div><div class="row">${idle.map(i => `<button type="button" class="look" data-wkidle="${esc(i.id)}" title="${esc(i.name)}">${pimg(i.photo, i.name, 'loading="lazy"')}<span>${esc(i.name || '')}</span></button>`).join('')}</div></section>` : ''}`;
+}
+function weekClick(e) {
+  const q = s => e.target.closest(s); let b;
+  if ((b = q('[data-wkcap]'))) { S.weekCap = b.dataset.wkcap || null; render(); return true; }
+  if ((b = q('[data-wknext]'))) { const sh = S.weekShift ||= {}; sh[b.dataset.wknext] = (sh[b.dataset.wknext] || 0) + 1; render(); return true; }
+  if ((b = q('[data-wkplan]'))) { const d = b.dataset.wkplan, i = Math.round((fromISO(d) - fromISO(today())) / 864e5), cap = capsAll().find(c => c.id === S.weekCap), p = weatherPick(d, ((S.weekShift || {})[d] || 0) + i, cap ? new Set(cap.ids) : null); if (p) wearPick(d, p, '👗 Planned'); return true; }
+  if ((b = q('#weekHost [data-overday]'))) { openDay(b.dataset.overday); return true; }
+  if ((b = q('[data-wkidle]'))) { const d = Object.keys(S.days).includes(today()) ? iso(new Date(Date.now() + 864e5)) : today(); openDay(d); return true; }
+  return false;
+}
 function renderOutfits(host) {
   if (!host.dataset.built) {
     host.dataset.built = '1';
     host.innerHTML = `<div class="viewhead"><h1>Outfits</h1><span class="sub" id="outSub"></span><div class="spacer"></div>
       <div class="tools" style="margin:0"><button class="btn" data-shuffle>${I.shuffle} Shuffle an outfit</button><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div></div>
-      <div class="seg outseg" role="group" aria-label="Outfits">${[['looks', 'Looks'], ['caps', 'Capsules'], ['board', 'Board']].map(([k, l]) => `<button type="button" data-outt="${k}" aria-pressed="${(S.outT || 'looks') === k}">${l}</button>`).join('')}</div>
-      <div id="capsHost" hidden></div>
+      <div class="seg outseg" role="group" aria-label="Outfits">${[['week', 'This week'], ['looks', 'Looks'], ['caps', 'Capsules'], ['board', 'Board']].map(([k, l]) => `<button type="button" data-outt="${k}" aria-pressed="${(S.outT || 'week') === k}">${l}</button>`).join('')}</div>
+      <div id="capsHost" hidden></div><div id="weekHost" hidden></div>
       <div data-lookspane><div id="wxHost"></div>
       <div id="looksHost"></div>
       <div id="pnHost"></div>
@@ -1720,6 +1743,7 @@ function renderOutfits(host) {
     host.addEventListener('click', e => {
       const ot = e.target.closest('[data-outt]'); if (ot) { if (ot.dataset.outt === 'board') return openBuilder(); S.outT = ot.dataset.outt; host.querySelectorAll('[data-outt]').forEach(b => b.setAttribute('aria-pressed', b === ot)); return renderOutfits(host); }
       if (capsClick(e)) return;
+      if (weekClick(e)) return;
       if (e.target.closest('[data-shuffle]')) return shuffleOutfit();
       if (e.target.closest('[data-newoutfit]')) return openBuilder();
       if (e.target.closest('[data-addlook]')) return openDay(today(), { addPhoto: true });
@@ -1728,7 +1752,9 @@ function renderOutfits(host) {
     });
   }
   $('#outSub', host).textContent = S.outfits.length ? `${S.outfits.length} saved` : '';
-  const capsOn = S.outT === 'caps'; $('#capsHost', host).hidden = !capsOn; host.querySelector('[data-lookspane]').hidden = capsOn; if (capsOn) { $('#capsHost', host).innerHTML = capsHTML(); return; }
+  const tab = S.outT || 'week', capsOn = tab === 'caps', weekOn = tab === 'week'; $('#capsHost', host).hidden = !capsOn; $('#weekHost', host).hidden = !weekOn; host.querySelector('[data-lookspane]').hidden = capsOn || weekOn;
+  if (capsOn) { $('#capsHost', host).innerHTML = capsHTML(); return; }
+  if (weekOn) { $('#weekHost', host).innerHTML = weekOutfitsHTML(); return; }
   $('#wxHost', host).innerHTML = wxStrip();
   const looks = lookPhotos().slice(0, 24);
   $('#looksHost', host).innerHTML = `<div class="looks"><div class="viewhead" style="margin-bottom:8px"><h2 style="font-size:20px">Your looks</h2><span class="sub">${looks.length ? `${lookPhotos().length} photos of you wearing it` : 'a mirror selfie or any photo of you in an outfit'}</span></div>
@@ -2004,12 +2030,16 @@ function tripListHTML() {
 }
 function tripHTML(t, ui) {
   const p = tripProgress(t), chk = tripChecks(t);
-  const tabs = [['plan', 'Calendar'], ['pack', `Pack ${p.total ? `${tripProgress(t, ui.home).done}/${p.total}` : ''}`], ['extras', 'Essentials'], ['buy', 'To buy']];
+  // the weather on top, then plan, outfits, packing and money as a slide toggle
+  if (!['plan', 'outfits', 'pack', 'money'].includes(ui.tab)) ui.tab = ui.tab === 'extras' ? 'pack' : ui.tab === 'buy' ? 'plan' : 'outfits';
+  const tabs = [['plan', 'Plan'], ['outfits', 'Outfits'], ['pack', `Packing ${p.total ? `${tripProgress(t, ui.home).done}/${p.total}` : ''}`], ['money', 'Money']];
+  const wx = tripDates(t).slice(0, 10).map(d => [d, tripWxDay(t, d)]).filter(x => x[1]);
+  const wxTop = wx.length ? `<div class="twxtop">${wx.map(([d, w]) => `<span class="twxd"><small>${fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' })}</small><b>${wmo(w.c)[1]}</b><span>${w.hi}°<em>${w.lo}°</em></span></span>`).join('')}</div>` : '';
   return `<div style="margin-bottom:8px"><button class="btn small ghost" data-tback>${I.left} All trips</button></div>
     <div class="viewhead"><h1>${esc(t.name || t.dest?.name || 'Trip')}</h1><span class="sub">${tripRange(t)} · ${t.days} day${t.days > 1 ? 's' : ''}${(t.types || []).length ? ' · ' + esc(t.types.join(', ')) : ''}</span><div class="spacer"></div>
       <div class="tools" style="margin:0"><button class="btn small" data-tshare>Share list</button><button class="btn small" data-tedit>${I.pencil} Edit trip</button></div></div>
-    <div class="seg statseg" role="group" aria-label="Trip section">${tabs.map(([k, l]) => `<button data-ttab="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</div>
-    ${ui.tab === 'pack' ? tripPackHTML(t, ui, chk) : ui.tab === 'extras' ? tripExtrasHTML(t, ui) : ui.tab === 'buy' ? tripBuyHTML(t) : tripPlanHTML(t, chk)}`;
+    ${wxTop}<div class="seg statseg" role="group" aria-label="Trip section">${tabs.map(([k, l]) => `<button data-ttab="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</div>
+    ${ui.tab === 'pack' ? tripPackHTML(t, ui, chk) + '<h3 class="tbag">Essentials</h3>' + tripExtrasHTML(t, ui) : ui.tab === 'plan' ? tripBuyHTML(t) : ui.tab === 'money' ? tripMoneyHTML(t) : tripPlanHTML(t, chk)}`;
 }
 const thumbFor = ids => { const ps = ids.filter(id => S.byId[id]?.photo); return ps.length === 1 ? pimg(S.byId[ps[0]].photo, '', 'class="single" loading="lazy"') : ps.length ? boardHTML(autoLayout(ps)) : ''; };
 function checksHTML(chk, where) {
@@ -2051,6 +2081,16 @@ function tripExtrasHTML(t, ui) {
     <p class="muted" style="font-size:13px;margin:0 0 8px">Ticking here counts for "${ui.home ? 'Going home' : 'Going there'}" (switch on the Pack tab).</p>
     <div class="plist">${ex.map((x, i) => `<div class="prow"><button class="pcheck" data-ek="${i}" aria-pressed="${!!x[k]}" aria-label="${esc(x.t)}">✓</button><div class="pname"><b>${esc(x.t)}</b></div>
       ${bags.length > 1 ? `<button class="chip small" data-ebag="${i}">${esc(bags.includes(x.bag) ? x.bag : bags[0])}</button>` : ''}<button class="iconbtn small" data-erm="${i}" aria-label="Remove ${esc(x.t)}">${I.x}</button></div>`).join('') || '<p class="muted">Nothing here yet.</p>'}</div>`;
+}
+function tripMoneyHTML(t) {
+  const ds = tripDates(t), b = t.budget, tx = window.LIFE?.tripSpend?.(ds[0], ds[ds.length - 1]), spent = t.spent ?? (ds[0] <= today() ? tx : null), left = b != null && spent != null ? b - spent : null;
+  const daysLeft = ds.filter(d => d >= today()).length || ds.length, per = left != null ? left / daysLeft : b != null ? b / ds.length : null;
+  return `<div class="ttiles"><div class="tile"><div class="k">💶 Budget</div><div class="v">${b != null ? eur(b) : '–'}</div><div class="h">${b != null ? '' : 'set it under Edit trip'}</div></div>
+    <div class="tile"><div class="k">🧾 Spent</div><div class="v">${spent != null ? eur(spent) : '–'}</div><div class="h">${t.spent != null ? 'typed in' : tx != null && ds[0] <= today() ? 'from Finance on these dates' : 'nothing yet'}</div></div>
+    <div class="tile"><div class="k">${left != null && left < 0 ? '⚠️ Over' : '👛 Left'}</div><div class="v">${left != null ? eur(Math.abs(left)) : '–'}</div><div class="h">${b != null && spent != null ? Math.round(100 * spent / (b || 1)) + '% used' : ''}</div></div>
+    <div class="tile"><div class="k">📅 Per day</div><div class="v">${per != null ? eur(Math.max(0, per)) : '–'}</div><div class="h">${per != null ? `for ${daysLeft} day${daysLeft > 1 ? 's' : ''}` : ''}</div></div></div>
+    ${b != null && spent != null ? `<div class="meter" style="height:10px"><div style="width:${Math.min(100, 100 * spent / (b || 1))}%"></div></div>` : ''}
+    <div class="tools"><button class="btn small" data-tedit>${I.pencil} Budget and spent</button></div>`;
 }
 function tripBuyHTML(t) {
   const list = t.buy || [];
@@ -2333,10 +2373,10 @@ function foldPanels(root, key) {
 // a look for today's weather: a saved outfit that fits, the one you wore longest ago; or pieces you haven't
 // worn in a while. It stays the same all day; "Another" steps to the next one.
 // every suggestion for a day's weather (today, or tomorrow for the evening card); weatherPick is the one now on show
-function weatherPicks(t = today()) {
+function weatherPicks(t = today(), only = null) {
   const w = wxDay(t) || wxDay(t, 'alm'); if (!w) return null;
   const hi = w.hi, wet = (w.p ?? 0) >= 50, seasons = hi >= 22 ? ['Summer'] : hi >= 15 ? ['Spring', 'Summer', 'Autumn'] : hi >= 8 ? ['Autumn', 'Spring', 'Winter'] : ['Winter', 'Autumn'];
-  const fits = it => it && inCloset(it) && atHand(it) && (!(it.seasons || []).length || it.seasons.some(x => seasons.includes(x)));
+  const fits = it => it && inCloset(it) && atHand(it) && (!only || only.has(it.id)) && (!(it.seasons || []).length || it.seasons.some(x => seasons.includes(x)));
   const last = {}; for (const [d, v] of Object.entries(S.days)) if (v.outfit && d < t && (!last[v.outfit] || d > last[v.outfit])) last[v.outfit] = d;
   const outfits = S.outfits.filter(o => (o.pieces || []).length && o.pieces.every(p => fits(S.byId[p.id]))).sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || ''));
   const picks = outfits.map(o => ({ outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || 'Saved outfit' }));
@@ -2350,7 +2390,7 @@ function weatherPicks(t = today()) {
   if (!picks.length) return null;
   return { picks, w, why: `${wmo(w.c)[1]} ${hi}°${wet ? ' · rain' : ''}` };
 }
-function weatherPick(t = today(), shift = S.wxPickN || 0) { const r = weatherPicks(t); if (!r) return null; const pick = r.picks[shift % r.picks.length]; return { ...pick, count: r.picks.length, why: r.why }; }
+function weatherPick(t = today(), shift = S.wxPickN || 0, only = null) { const r = weatherPicks(t, only); if (!r) return null; const pick = r.picks[shift % r.picks.length]; return { ...pick, count: r.picks.length, why: r.why }; }
 // lay a suggestion out for a day: a saved outfit, or the pieces
 function wearPick(t, pick, msg) {
   const cur = S.days[t] || {};
@@ -2473,7 +2513,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v257';
+const APP_VERSION = 'hangtag-v258';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2606,10 +2646,22 @@ function foldSettings(host) {
   const box = host.querySelector('.setpanels'); if (!box || host.querySelector('.setfind') || host.querySelectorAll('details.setfold').length < 4) return;
   const f = document.createElement('label'); f.className = 'setfind'; f.innerHTML = `${I.search}<input type="search" placeholder="Search settings" aria-label="Search settings">`;
   box.before(f);
+  // the main Settings page: six groups as a slide toggle, the search looks through all of them
+  const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
+  const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
+    for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; if (inG && g[3].length <= 2) d.open = true; }
+    host.querySelectorAll('[data-setgrp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setgrp === g[0])); };
+  if (groups.length) { const bar = document.createElement('div'); bar.className = 'setgroups'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Settings groups');
+    bar.innerHTML = groups.map(([k, e, l]) => `<button data-setgrp="${k}" aria-pressed="false"><span>${e}</span>${esc(l)}</button>`).join(''); box.before(bar);
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-setgrp]'); if (!b) return; SET.grp = b.dataset.setgrp; f.querySelector('input').value = ''; showGroup(); }); showGroup(); }
   f.querySelector('input').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
+    if (!q && groups.length) { bar_on(true); return showGroup(); } bar_on(!q);
     for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (q) d.open = hit; else d.open = SET_OPEN.has(d.dataset.fold); } });
+  function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti']],
+  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup', ['set-backup', 'set-undo']]];
+const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
   const master = S.view === 'settings', sec = master ? null : secOf(S.view), secObj = SECTIONS.find(x => x.key === sec);
@@ -2635,9 +2687,10 @@ function renderSettings(host) {
     <section class="panel setpanel" id="set-today"><h3>Today</h3><p class="muted">Choose per device what Today shows and in which order. On this ${esc(deviceName())} now: ${esc(devOrder().filter(devVis).map(k => TODAY_BLOCKS.find(b => b[0] === k)[1].replace(/^\S+\s/, '')).join(', '))}.</p><div class="setbtns"><button class="btn small" data-devtoday2>Arrange Today on this ${esc(deviceName())}</button></div></section>
     ${lookPanel()}
     ${notiPanel()}
-    <section class="panel setpanel" id="set-account"><h3>Account and backup</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Your photos and data live in your own Supabase project. Version ${APP_VERSION}.</p>
-      <p class="dsub">Backup</p><div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div>
-      <p class="dsub">App</p><div class="setbtns"><button class="btn small" data-reload>Check for an update</button><button class="btn small ghost" data-signout>Sign out on this device</button></div></section>
+    <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Version ${APP_VERSION}.</p>
+      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><button class="btn small ghost" data-signout>Sign out on this device</button></div></section>
+    <section class="panel setpanel" id="set-backup"><h3>Backup</h3><p class="muted">Your photos and data live in your own Supabase project. Keep a copy of everything, or bring things over from your old app.</p>
+      <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div></section>
     ${undoPanel}
   </div>`;
   } else {
@@ -2703,6 +2756,8 @@ function renderSettings(host) {
     if (ns) { const h = new Set(NAV().hidden || []); t.checked ? h.delete(ns) : h.add(ns); return saveNav({ hidden: [...h] }); }
     if (nb) { const cur = NAV().bottom?.length ? NAV().bottom : navAll().filter(s => !(NAV().hidden || []).includes(s.key)).map(s => s.key).slice(0, BOTTOM_DEFAULT); const b = new Set(cur); t.checked ? b.add(nb) : b.delete(nb); return saveNav({ bottom: b.size ? [...b] : null }); }
     if (v) { const views = { ...(NAV().views || {}) }, c = { ...(views[SET.tabs] || {}) }, h = new Set(c.hidden || []); t.checked ? h.delete(v) : h.add(v); views[SET.tabs] = { ...c, hidden: [...h] }; return saveNav({ views }); }
+    if (t.dataset.nmoment) { const c = notiCfg(); return DB.savePrefs({ notify: { ...c, tz: TZ(), moments: { ...(c.moments || {}), [t.dataset.nmoment]: t.checked } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
+    if (t.dataset.nquiet || t.matches('[data-nquieton]')) { const c = notiCfg(), box = t.closest('.nquiet'); return DB.savePrefs({ notify: { ...c, tz: TZ(), quiet: { on: box.querySelector('[data-nquieton]').checked, from: box.querySelector('[data-nquiet="from"]').value, to: box.querySelector('[data-nquiet="to"]').value } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (t.dataset.non || t.dataset.ntime) { const k = t.dataset.non || t.dataset.ntime, c = notiCfg(); return DB.savePrefs({ notify: { ...c, tz: TZ(), [k]: { ...(c[k] || {}), ...(t.dataset.non ? { on: t.checked } : { time: t.value }) } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (t.matches('[data-cimportfile]')) {
       const file = t.files[0]; t.value = ''; if (!file) return;
@@ -2837,8 +2892,18 @@ function notiPanel() {
     <div class="setbtns"><button class="btn small primary" data-push="on" data-pushneed="off" hidden>Turn on for this device</button><button class="btn small" data-push="off" data-pushneed="on" hidden>Turn off</button><button class="btn small" data-push="test" data-pushneed="on" hidden>Send a test</button><button class="btn small" data-push="preview" data-pushneed="on" hidden>Send today’s now</button></div>
     <div class="setgroup"><p class="dsub">How they arrive</p><div class="lookopts" role="group" aria-label="How notifications arrive"><button data-nmode="bundle" aria-pressed="${bundled}">📦 4 bundles a day</button><button data-nmode="own" aria-pressed="${!bundled}">⏰ Each at its own time</button></div>
     <p class="muted">${bundled ? 'Everything that is due rides along in one message: 🌅 after you wake, ☀️ around lunch, 🌆 at 19:00 and 🌙 before bed. You only choose what goes in.' : 'Each notification comes at the time you set below. Sunday ones only come on Sundays.'}</p></div>
-    ${groups}
+    ${notiQuiet(c)}
+    ${bundled ? notiMoments(c, row) : groups}
     <p class="muted">Only sent when there is something to say. Times follow this device’s time zone (${esc(c.tz || TZ())}).</p></section>`;
+}
+// quiet hours: nothing comes in between these times
+const notiQuiet = c => { const q = c.quiet || {}; return `<div class="setgroup nquiet"><div class="setrow"><label class="settog"><input type="checkbox" data-nquieton ${q.on !== false && q.from ? 'checked' : ''}> <b>🤫 Quiet hours</b></label><div class="spacer"></div><input type="time" class="settime" data-nquiet="from" value="${esc(q.from || '22:30')}" aria-label="Quiet from"><span class="muted">to</span><input type="time" class="settime" data-nquiet="to" value="${esc(q.to || '07:00')}" aria-label="Quiet until"></div></div>`; };
+// four moments, each with its own switch, and inside each the topics that ride along
+function notiMoments(c, row) {
+  const ms = c.moments || {}, keys = NOTI.map(n => n[0]), inMoment = b => keys.filter(k => b === 'now' ? !NOTI[keys.indexOf(k)][3] && k !== 'bedtime' && !NOTI_BUNDLE[k] : NOTI_BUNDLE[k] === b && NOTI[keys.indexOf(k)]);
+  const M = [['morning', '🌅 Morning', 'after you wake'], ['midday', '☀️ Midday', 'around lunch'], ['evening', '🌆 Evening', 'at 19:00'], ['bedtime', '🌙 Bedtime', '30 min before bed'], ['now', '⚡ In the moment', 'when it happens']];
+  return `<div class="nmoments">${M.map(([b, l, h]) => { const ks = inMoment(b), on = ms[b] !== false; if (!ks.length) return '';
+    return `<section class="nmoment ${on ? '' : 'off'}"><div class="nmh"><span><b>${l}</b><small>${h}</small></span><label class="nswitch"><input type="checkbox" data-nmoment="${b}" ${on ? 'checked' : ''} aria-label="${esc(l)}"><i></i></label></div>${on ? ks.map(row).join('') : `<p class="muted">Off. ${ks.length} topics wait here.</p>`}</section>`; }).join('')}</div>`;
 }
 const L_OPEN = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d?.dataset?.ngroupbox) d.open ? L_OPEN.add(d.dataset.ngroupbox) : L_OPEN.delete(d.dataset.ngroupbox); }, true);
@@ -3539,7 +3604,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim'
 const SET_SPOTS = [
   ['set-sections', 'Bottom tabs and menu', 'Sections, menu order, hide sections, bottom bar, tabs'],
   ['set-noti', 'Notifications', 'Morning, evening, bills, payday, budget, push'],
-  ['set-account', 'Account and backup', 'Backup, update, sign out'],
+  ['set-account', 'Account', 'Update, sign out'], ['set-backup', 'Backup', 'Download a backup, import from your old app'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
 function findPages(words) {
@@ -3572,7 +3637,8 @@ function openSearch(start = '') {
   const draw = () => {
     const q = inp.value, words = norm(q).split(/\s+/).filter(Boolean);
     const recent = (() => { try { return JSON.parse(localStorage.getItem('findRecent') || '[]'); } catch { return []; } })();
-    if (!words.length) { found = recent.slice(0, 8); res.innerHTML = (found.length ? `<h3 class="findh">Recent and frequent</h3><div class="findlist">${found.map((r, i) => `<button class="findrow" data-fi="${i}"><span class="findic">${icon(r.icon || SUN)}</span><span class="findtx"><b>${esc(r.title)}</b>${r.n > 1 ? `<span>${r.n}× opened</span>` : ''}</span></button>`).join('')}</div>` : '') + '<p class="muted findhint">Search everything, or type to add something fast: “melk op lijst” or “tandarts vrijdag 10:00”.</p>'; return; }
+    const rq = (() => { try { return JSON.parse(localStorage.getItem('findWords') || '[]'); } catch { return []; } })();
+    if (!words.length) { found = recent.slice(0, 8); res.innerHTML = (rq.length ? `<h3 class="findh">Recent searches</h3><div class="findwords">${rq.map(w => `<button class="chip" data-fw="${esc(w)}">🕘 ${esc(w)}</button>`).join('')}<button class="chip link" data-fwclear>Clear</button></div>` : '') + (found.length ? `<h3 class="findh">Recent and frequent</h3><div class="findlist">${found.map((r, i) => `<button class="findrow" data-fi="${i}"><span class="findic">${icon(r.icon || SUN)}</span><span class="findtx"><b>${esc(r.title)}</b>${r.n > 1 ? `<span>${r.n}× opened</span>` : ''}</span></button>`).join('')}</div>` : '') + '<p class="muted findhint">Search everything, or type to add something fast: “melk op lijst” or “tandarts vrijdag 10:00”.</p>'; return; }
     const qa = window.LIFE?.quickAdd?.(q), pages = findPages(words), recs = window.LIFE?.search?.(q) || [];
     found = [...(qa ? [{ t: 'quick', title: qa.label, run: qa.run }] : []), ...pages, ...recs.map(r => ({ ...r, t: 'rec' }))];
     const qaHTML = qa ? `<div class="findlist"><button class="findrow findquick" data-fi="0"><span class="findic">＋</span><span class="findtx"><b>${esc(qa.label)}</b><span>Enter or tap to add</span></span></button></div>` : '', off = qa ? 1 : 0;
@@ -3580,10 +3646,12 @@ function openSearch(start = '') {
     const shown = 60, more = recs.length > shown ? `<p class="muted findhint">${recs.length - shown} more. Add a word to narrow it down.</p>` : '';
     res.innerHTML = !found.length ? `<p class="muted findhint">Nothing found for “${esc(q.trim())}”.</p>`
       : qaHTML + (pages.length ? `<h3 class="findh">Pages and settings</h3><div class="findlist">${pages.map((r, i) => rowOf(r, off + i)).join('')}</div>` : '')
-      + (recs.length ? `<h3 class="findh">In your lists <span class="muted">${recs.length}</span></h3><div class="findlist">${recs.slice(0, shown).map((r, i) => rowOf(r, off + pages.length + i)).join('')}</div>${more}` : '');
+      + (recs.length ? (() => { const areas = []; recs.slice(0, shown).forEach((r, i) => { let a = areas.find(x => x[0] === r.area); if (!a) areas.push(a = [r.area, []]); a[1].push([r, off + pages.length + i]); });
+        return areas.map(([a, l]) => `<h3 class="findh">${esc(a || 'Other')} <span class="muted">${l.length}</span></h3><div class="findlist">${l.map(([r, i]) => rowOf(r, i)).join('')}</div>`).join('') + more; })() : '');
   };
   const pick = r => {
     if (!r) return;
+    const q = inp.value.trim(); if (q.length > 1 && r.t !== 'quick') try { const l = JSON.parse(localStorage.getItem('findWords') || '[]').filter(x => norm(x) !== norm(q)); l.unshift(q); localStorage.setItem('findWords', JSON.stringify(l.slice(0, 8))); } catch {}
     closeSheet();
     if (r.t === 'quick') return r.run?.().then(() => render());
     try { const l = JSON.parse(localStorage.getItem('findRecent') || '[]').filter(x => !(x.t === r.t && (x.id || x.v) === (r.id || r.v))), old = JSON.parse(localStorage.getItem('findRecent') || '[]').find(x => x.t === r.t && (x.id || x.v) === (r.id || r.v));
@@ -3596,7 +3664,9 @@ function openSearch(start = '') {
   };
   inp.addEventListener('input', draw);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(found[0]); } });
-  res.addEventListener('click', e => { const b = e.target.closest('[data-fi]'); if (b) pick(found[+b.dataset.fi]); });
+  res.addEventListener('click', e => { const w = e.target.closest('[data-fw]'); if (w) { inp.value = w.dataset.fw; draw(); inp.focus(); return; }
+    if (e.target.closest('[data-fwclear]')) { try { localStorage.removeItem('findWords'); } catch {} draw(); return; }
+    const b = e.target.closest('[data-fi]'); if (b) pick(found[+b.dataset.fi]); });
   S.sheetRefresh = draw; // your lists can change while the box is open
   draw(); inp.focus();
   if (start) inp.setSelectionRange(start.length, start.length);

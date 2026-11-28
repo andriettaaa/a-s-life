@@ -301,3 +301,19 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Trip (19):** the weather on top; plan, outfits, packing and money as a slide toggle.
 - **Gifts (20):** a list of people with their birthday and ideas per person, a nudge 2 weeks before a birthday.
 - **No empty space, automatic (standing rule, Nov 2026):** checked on iPhone, iPad portrait and landscape and laptop. Panels in columns: a panel much taller than the rest spans the full width; two-column splits move blocks to the short column; Today moves blocks (More, Shop my stuff, Today's read, Keep up, Top 4) to the side column while that evens things out; the calendar's side cards sit under the calendar; an empty "Tonight" in Kitchen shows dinner ideas from her recipes; the money top row stacks until the screen is wide; Life on a phone keeps your week above the swipe cards.
+
+## Built from rounds 1-5 (Nov 2026, v258)
+- Closet › Outfits opens on **This week**: 7 day cards with weather, a suggestion per day (Plan / Another), a capsule toggle and "Not worn in 60 days".
+- Groceries: **I'm in the store** sheet with By aisle / By meal, big ticks, basket against the week budget and deals used.
+- Calendar: the week at a glance (7 cards, a colour stripe per part of life, free time) above every view except Agenda.
+- Reports: the month (and week) as a story on top, Weeks / Months as a slide toggle.
+- Skincare: Start tonight / this morning runs the routine with photos, ticks, a wait timer and a clash warning.
+- Cleaning opens on **This week**: by day or by room, minutes per day, drag a chore (or tap, then tap a day).
+- Content planning opens on **Board**: Idea, Script, Film and edit, Post; drag cards or tap the arrow.
+- Notifications: quiet hours plus five moments (morning, midday, evening, bedtime, in the moment) with a switch and the topics inside.
+- Search: recent searches as chips, results grouped per part of the app.
+- Stats pages: Week / Month / Year, 4 numbers, the rest under More numbers, one tip.
+- Settings: search plus 6 groups (You, Look, Notifications, Today, Connections, Backup).
+- Trip: weather on top; Plan, Outfits, Packing, Money.
+- Nails: ideas for the next set (Pinterest board with role Nail ideas, Instagram and TikTok saves), your sets with days lasted, read in saves from the data download.
+- Gifts: people with their birthday; a nudge 2 weeks before.

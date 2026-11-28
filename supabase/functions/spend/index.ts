@@ -89,7 +89,12 @@ Deno.serve(async req => {
         break;
       }
     }
-    if (cfg.applepay?.on !== false) await send(uid, { title: `${eur(amount)} at ${merchant}`, body: [category ? left : 'Saved. Tap to pick a category; next time it goes there by itself.', warn, cfg.sortNudge !== false ? '🛍 Tap to say what you bought.' : ''].filter(Boolean).join('\n'), url: `./#money/spending?open=${id}`, tag: 'spend-' + id });
+    // the "in the moment" switch and your quiet hours (Settings › Notifications) hold these back
+    const nowM = (() => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: cfg.tz || 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number); return (h % 24) * 60 + m; })();
+    const qm = (t: string) => { const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); }, qf = qm(cfg.quiet?.from), qt = qm(cfg.quiet?.to);
+    const hush = cfg.moments?.now === false || (cfg.quiet?.on !== false && qf != null && qt != null && qf !== qt && (qf < qt ? nowM >= qf && nowM < qt : nowM >= qf || nowM < qt));
+    if (hush) {}
+    else if (cfg.applepay?.on !== false) await send(uid, { title: `${eur(amount)} at ${merchant}`, body: [category ? left : 'Saved. Tap to pick a category; next time it goes there by itself.', warn, cfg.sortNudge !== false ? '🛍 Tap to say what you bought.' : ''].filter(Boolean).join('\n'), url: `./#money/spending?open=${id}`, tag: 'spend-' + id });
     else if (warn) await send(uid, { title: 'Budget', body: [warn, left].join('\n'), url: `./#money/spending?open=${id}`, tag: 'budget' });
     return json({ ok: true, id, category: cat?.name || null });
   } catch (e) { console.error(e); return json({ error: String(e) }, 500); }
