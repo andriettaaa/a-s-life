@@ -888,7 +888,7 @@ const KINDS = {
   fwins: { one: 'small win', many: 'Small wins', title: r => `Small wins ${r.date || ''}`, fields: [F('date', 'Date', 'date')], sub: r => `${(r.done || []).length} of ${(r.picks || []).length}` },
   restips: { one: 'tip', many: 'Tips', title: r => r.title || 'Tip', fields: [F('title', 'Title'), F('text', 'Text', 'long', { rows: 6 }), F('url', 'Link (optional)', 'url'), F('group', 'Block', 'text')], sorts: [['order', 'Your order']], sub: r => [r.area, r.group].filter(Boolean).join(' · ') },
   resarea: { one: 'resources tab', many: 'Resources tabs', fields: [F('area', 'Tab')], title: r => r.area || 'Resources' },
-  skinlinks: { one: 'link', many: 'Skin links', fields: [F('name', 'Title'), F('url', 'Link', 'url'), F('topic', 'Topic', 'select', { options: ['Acne', 'Dark marks', 'Retinoids and acids', 'Barrier', 'Sun', 'Lifestyle', 'Techniques', 'Products', 'Other'] }), F('notes', 'Why it matters', 'long')], sorts: [['name', 'A to Z']] },
+  skinlinks: { one: 'link', many: 'Skin links', fields: [F('name', 'Title'), F('url', 'Link', 'url'), F('topic', 'Topic', 'select', { options: ['Acne', 'Dark marks', 'Retinoids and acids', 'Barrier', 'Sun', 'Lifestyle', 'Techniques', 'Products', 'Other'] }), F('notes', 'Why it matters', 'long'), F('takeaways', 'Short takeaways (one per line)', 'linelist'), F('learned', 'What I learned', 'long', { rows: 2 })], sorts: [['name', 'A to Z']] },
   fragprofile: {
     one: 'scent profile', many: 'Scent profile',
     fields: [F('likes', 'Families I like', 'multi', { options: FRAG_FAMILIES }), F('notesLove', 'Notes I love', 'multi', { options: FRAG_NOTES }), F('dislikes', 'Not for me', 'long', { rows: 2 }), F('notes', 'Notes', 'long')],
@@ -1299,7 +1299,8 @@ const KINDS = {
   },
   reslinks: {
     one: 'resource', many: 'Resources', facet: 'area',
-    fields: [F('name', 'Title'), F('url', 'Link', 'url'), F('area', 'Resources tab', 'select', { options: RES_AREAS, half: 1 }), F('topic', 'Topic', 'text', { half: 1 }), F('notes', 'What it says', 'long')],
+    fields: [F('name', 'Title'), F('url', 'Link', 'url'), F('area', 'Resources tab', 'select', { options: RES_AREAS, half: 1 }), F('topic', 'Topic', 'text', { half: 1 }), F('mins', 'Minutes to read or watch', 'num', { half: 1 }), F('notes', 'What it says', 'long'),
+      F('takeaways', 'Short takeaways (one per line)', 'linelist'), F('learned', 'What I learned', 'long', { rows: 2 })],
     sorts: [['area', 'By tab'], ['name', 'A to Z']], sub: r => [r.area, r.topic].filter(Boolean).join(' · ')
   },
   paincheck: {
@@ -1783,7 +1784,7 @@ const SECTIONS = [
     // a third layer inside a group: Body › Health, Train, Beauty
     subs: { body: { health: ['Health', P.moon], train: ['Train', P.run], beauty: ['Beauty', P.drop] } },
     views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar],
-      ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Routines', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
+      ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Routines', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
       ['body/today', 'Overview', P.grid, 'body'],
       ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
       ['fit/routine', 'Routine', P.list, 'body', 'train'], ['fit/log', 'Logbook', P.pen, 'body', 'train'], ['fit/workouts', 'Workouts', P.run, 'body', 'train'], ['fit/library', 'Videos', P.star, 'body', 'train'], ['fit/plans', 'Plans', P.list, 'body', 'train'], ['fit/exercises', 'Exercises', P.dumbbell, 'body', 'train'], ['fit/fgoals', 'Goals', P.target, 'body', 'train'], ['fit/body', 'Body', P.scale, 'body', 'train'], ['fit/stats', 'Analysis', P.trend, 'body', 'train'], ['fit/res', 'Resources', P.book, 'body', 'train'], ['fit/gear', 'Gear', P.box, 'body', 'train'],
@@ -1799,7 +1800,7 @@ const SECTIONS = [
   { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['todo', 'To do', P.check]] },
   { key: 'social', label: 'Social', icon: P.phone, tile: socialTile,
     groups: { work: ['Work', P.check], create: ['Create', P.phone], grow: ['Grow', P.trend], library: ['Library', P.book] },
-    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
+    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['shop', 'Shop my stuff', P.tag, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
 ];
 // a tab that holds more pages: chips on top of the page to switch between them
 function mergeChips(host, view) {
@@ -1919,6 +1920,8 @@ const PAGES = {
   'social/brand': { title: 'Brand', segs: [{ kind: 'pillars' }, { kind: 'accounts' }] },
   'social/kit': { title: 'Toolkit', segs: [{ kind: 'stemplates' }, { kind: 'hashsets' }] },
   'social/inspo': { title: 'Inspiration', segs: [{ kind: 'inspo' }] },
+  'social/shop': { render: shopPage, adds: ['beauty', 'nprods', 'inventory', 'wishes', 'posts'] },
+  'care/learned': { render: learnedPage, adds: ['reslinks'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
   'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
   'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
@@ -5595,6 +5598,7 @@ function wishSmart(r) {
   // for the new home: one tap puts this wish as an option under a kind of product on the moving list (it counts in the budget only once you pick it)
   const inv = invLive().filter(x => INV_WANT.includes(invStatus(x))).sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b)))), on = r.homeItem && L.byId[r.homeItem];
   cards.push(`<div class="wscard"><small>🏡 For the new home</small><b>${on ? `On the moving list › ${esc(titleOf(on))}` : 'Add it as an option to compare'}</b><div class="lwrap">${inv.slice(0, 12).map(x => `<button type="button" class="chip" data-act="wishhome" data-id="${r.id}" data-v="${x.id}" aria-pressed="${r.homeItem === x.id}">${esc(titleOf(x))}</button>`).join('')}<button type="button" class="chip" data-act="wishhome" data-id="${r.id}" data-v="new">+ new kind</button></div></div>`);
+  cards.push(`<div class="wscard"><small>🛍 Shop my stuff</small><b>${r.forLtk ? 'In Shop my stuff, ready for LTK' : 'Recommend it on LTK?'}</b><div class="lwrap"><button type="button" class="chip" data-act="wishltk" data-id="${r.id}" aria-pressed="${!!r.forLtk}">${r.forLtk ? '✓ For LTK' : '+ For LTK'}</button></div></div>`);
   return `<div class="wsmart">${cards.join('')}</div>`;
 }
 // several changes as one undo step: purchase, wish, goal and (for the closet) the piece
@@ -6765,6 +6769,8 @@ function todayExtras() {
       if (ch.length) rowsK.push(`<div class="kurow${ago(lastHome) == null || ago(lastHome) >= 3 ? ' late' : ''}">${ring(hd, hg)}<div><b>Home</b><small>${esc(dueToday.length ? `${plural(dueToday.length, 'chore')} today · ${dueToday[0].name || 'Chore'}` : nudge(lastHome, 'cleaning'))}</small></div><span class="spacer"></span>${dueToday.length ? `<button class="btn small" data-chrun="${dueToday[0].id}">15 min</button>` : `<button class="btn small" data-act="go" data-v="home/chores">Open</button>`}</div>`);
     }
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
+  try { const n = shopToAdd(); out.ltk = n ? `<section class="panel tblk" data-tblk="ltk"><div class="lph3"><h3 class="mh">Shop my stuff</h3><button class="chip link" data-act="go" data-v="social/shop">Open</button></div><p class="dline"><span>To add to LTK</span><b>${plural(n, 'item')}</b></p></section>` : ''; } catch { out.ltk = ''; }
+  try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -6787,6 +6793,98 @@ function addLinkSheet() {
     try { await create('inbox', { url, ...(note ? { note } : {}), status: 'New', source: 'App', created: Date.now() }); C.toast('In your inbox. It gets sorted soon.'); C.closeSheet(); } catch { b.disabled = false; C.toast('Could not save. Please try again.'); }
   });
 }
+/* ---------- Shop my stuff: everything you own in one place, ready for LTK and posts ----------
+   LTK has no open creator API, so the app takes you there in three taps (copy the shop link, open LTK, paste your LTK link back)
+   and keeps which items are on LTK. Wishes join with one tap. Pick items to turn them into a post. */
+const LTK_GROUPS = ['Closet', 'Beauty', 'Tech', 'Home'];
+const wishGroup = r => r.category === 'Tech' ? 'Tech' : ['Home', 'Kitchen'].includes(r.category) ? 'Home' : r.category === 'Beauty' ? 'Beauty' : 'Closet';
+function shopItems() {
+  const out = [], rec = (r, group) => out.push({ src: 'rec', id: r.id, kind: r.kind, name: titleOf(r), brand: r.brand || '', photo: photoOf(r) || r.photo || '', link: r.url || r.link || '', shop: r.shop || r.store || '', price: num(r.price), ltk: r.ltk || '', ltkOn: !!r.ltkOn, group, wish: r.kind === 'wishes', date: r.bought || (r.created ? iso(new Date(r.created)) : '') });
+  for (const i of C.closetItems?.() || []) if ((i.status || 'closet') === 'closet' || i.ltkOn) out.push({ src: 'closet', id: i.id, name: i.name || 'Piece', brand: i.brand || '', photo: i.photo, link: i.link, shop: i.shop, price: num(i.price), ltk: i.ltk, ltkOn: i.ltkOn, group: 'Closet', date: i.bought || '' });
+  for (const r of recs('beauty').filter(b => !b.wish && !b.finished && !b.archived)) rec(r, 'Beauty');
+  for (const r of recs('nprods').filter(b => !b.archived && !b.finished)) rec(r, 'Beauty');
+  for (const r of recs('inventory').filter(x => invStatus(x) === 'Gekocht')) rec(r, ['Elektronica', 'Apparaten'].includes(r.category) ? 'Tech' : 'Home');
+  for (const r of recs('wishes').filter(w => w.forLtk && !w.archived)) rec(r, wishGroup(r));
+  return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+const shopToAdd = () => shopItems().filter(i => !i.ltkOn).length;
+function shopPage(host) {
+  const mode = L.shopMode || 'add', grp = L.shopGrp || 'All', sel = L.shopSel || (L.shopSel = new Set()), all = shopItems();
+  const l = all.filter(i => (mode === 'all' || (mode === 'on' ? i.ltkOn : !i.ltkOn)) && (grp === 'All' || i.group === grp));
+  const seg = (k, v, items) => `<div class="seg" role="group">${items.map(([x, t]) => `<button data-act="${k}" data-v="${x}" aria-pressed="${v === x}">${t}</button>`).join('')}</div>`;
+  host.innerHTML = `<div class="viewhead"><h1>Shop my stuff</h1><span class="sub">${plural(all.filter(i => !i.ltkOn).length, 'item')} to add to LTK · ${all.filter(i => i.ltkOn).length} on LTK</span></div>
+    <div class="shoptools">${seg('shopmode', mode, [['add', 'To add'], ['on', 'On LTK'], ['all', 'All']])}${seg('shopgrp', grp, [['All', 'All'], ...LTK_GROUPS.map(g => [g, g])])}</div>
+    ${sel.size ? `<div class="shopsel"><b>${plural(sel.size, 'item')} picked</b><span class="spacer"></span><button class="chip link" data-act="shopclear">Clear</button><button class="btn small primary" data-act="shoppost">Make it a post</button></div>` : '<p class="lnone">Tap an item to add it to LTK. Tick ✓ to pick items for a post.</p>'}
+    ${l.length ? `<div class="shopgrid">${l.map(i => `<div class="shopit ${sel.has(i.id) ? 'on' : ''}"><button class="shopph" data-act="shopopen" data-v="${i.id}">${i.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(i.photo))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(i)})">${itemEmo({ name: i.name, kind: i.kind || 'closet' })}</span>`}${i.ltkOn ? '<i class="ltkbadge">LTK ✓</i>' : ''}${i.wish ? '<i class="ltkbadge wish">wish</i>' : ''}</button><button class="shoppick" data-act="shoppick" data-v="${i.id}" aria-pressed="${sel.has(i.id)}" aria-label="Pick for a post">${sel.has(i.id) ? '✓' : ''}</button><b>${esc(i.name)}</b><small>${esc([i.brand || i.shop, i.price ? eur(i.price) : ''].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>` : quiet(mode === 'add' ? 'Everything here is on LTK. 🎉' : 'Nothing here yet.')}`;
+}
+async function shopSave(it, patch) { if (it.src === 'closet') await C.closetPatch?.(it.id, patch); else { const r = L.byId[it.id]; if (r) await save(r, patch); } }
+function shopSheet(id) {
+  const it = shopItems().find(i => i.id === id); if (!it) return;
+  const sh = C.sheet({ title: it.name, body: `${it.photo ? `<img class="shopbig" referrerpolicy="no-referrer" src="${esc(C.photoURL(it.photo))}" alt="">` : ''}
+    <div class="ltksteps"><div class="ltkrow"><span><b>1</b> Copy the shop link</span>${it.link ? '<button class="btn small primary" data-ltkcopy>Copy</button>' : '<span class="muted">no link yet</span>'}</div>
+    <div class="ltkrow"><span><b>2</b> Open LTK and add it</span><a class="btn small" href="https://creator.shopltk.com/" target="_blank" rel="noopener">Open LTK</a></div>
+    <div class="ltkrow col"><span><b>3</b> Paste your LTK link back</span><div class="lurl"><input class="finp" type="url" data-ltkurl placeholder="https://liketk.it/…" value="${esc(it.ltk || '')}"><button class="btn small" data-ltkpaste>Paste</button></div></div></div>
+    ${it.ltkOn ? '<p class="lnone">✓ This item is on LTK.</p>' : ''}`, foot: `${it.ltkOn ? '<button class="btn" data-ltkoff>Not on LTK</button>' : ''}<div class="spacer"></div><button class="btn primary" data-ltksave>Mark as on LTK</button>` });
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-ltkcopy]')) { try { await navigator.clipboard.writeText(it.link); C.toast('Shop link copied. Now open LTK.'); } catch { C.toast(it.link); } }
+    if (e.target.closest('[data-ltkpaste]')) { try { const v = await navigator.clipboard.readText(); sh.querySelector('[data-ltkurl]').value = (v.match(/https?:\/\/\S+/) || [v])[0].trim(); } catch { sh.querySelector('[data-ltkurl]').focus(); } }
+    if (e.target.closest('[data-ltksave]')) { await shopSave(it, { ltkOn: true, ltk: sh.querySelector('[data-ltkurl]').value.trim() || it.ltk || '' }); C.closeSheet(); C.toast('On LTK ✓'); C.render(); }
+    if (e.target.closest('[data-ltkoff]')) { await shopSave(it, { ltkOn: false }); C.closeSheet(); C.render(); }
+  });
+}
+// picked items become a post: an idea and hook, a caption with the LTK links, outfit combinations, at your best time
+async function shopPost() {
+  const items = shopItems().filter(i => L.shopSel?.has(i.id)); if (!items.length) return;
+  const groups = [...new Set(items.map(i => i.group))], n = items.length, clothes = items.filter(i => i.group === 'Closet');
+  const idea = clothes.length >= 3 ? `${clothes.length} pieces, ${Math.min(clothes.length * 2, 10)} outfits` : groups.length === 1 && groups[0] === 'Beauty' ? `My ${n} favourite beauty picks` : `${n} things I love right now`;
+  const combos = clothes.length >= 2 ? clothes.flatMap((a, i) => clothes.slice(i + 1).map(b => `${a.name} + ${b.name}`)).slice(0, 6) : [];
+  const caption = `${idea} ✨\n\n${items.map(i => `• ${i.name}${i.brand ? ' · ' + i.brand : ''}${i.ltk ? ' → ' + i.ltk : ''}`).join('\n')}\n\nShop everything on my LTK.`;
+  const best = (() => { const l = recs('posts').filter(p => p.stage === 'Posted' && p.date && p.time && reach(p)); if (l.length < 3) return null; const d = groupAvg(l, p => String(fromISO(p.date).getDay()))[0], h = groupAvg(l, p => String(p.time).slice(0, 2) + ':00')[0]; let dt = addDays(today(), 1); for (let k = 0; k < 7 && String(fromISO(dt).getDay()) !== d?.k; k++) dt = addDays(dt, 1); return { date: dt, time: h?.k }; })();
+  const id = await create('posts', { name: idea, hook: idea, stage: 'Planned', platforms: ['Instagram', 'TikTok'], caption, desc: combos.length ? 'Outfit combinations:\n' + combos.join('\n') : '', ...(best ? { date: best.date, time: best.time } : {}), items: items.map(i => i.id) });
+  L.shopSel = new Set(); C.toast(best ? `Post planned on ${dayName(best.date)} ${best.time}` : 'Post made'); openEditor('posts', id);
+}
+
+/* ---------- learning from your resources, calm and regular ----------
+   One thing a day on Today (another topic each day), a Sunday slow read with 3 picks, swipe cards with short takeaways
+   (the nightly run writes them, you can edit them) and What I learned with a calm reading rhythm.
+   The pick of the day is the same as in the morning notification: resources sorted by id, one step per day. */
+const learnPool = () => [...recs('reslinks'), ...recs('skinlinks')].filter(r => r.url || r.notes || String(r.takeaways || '').trim()).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+const learnArea = r => r.kind === 'skinlinks' ? 'Skin' : r.area || 'Other';
+function learnPick(d = today(), k = 0) { const l = learnPool(); if (!l.length) return null; const n = Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5) + (L.learnShift || 0) + k; return l[((n % l.length) + l.length) % l.length]; }
+const learnLog = () => C.prefs?.().learn?.read || {};
+async function learnMark(id) { const t = today(), log = { ...learnLog() }; log[t] = [...new Set([...(log[t] || []), id])]; for (const d of Object.keys(log)) if (d < addDays(t, -120)) delete log[d]; try { await C.savePrefs({ learn: { ...(C.prefs().learn || {}), read: log } }); } catch {} }
+const learnDots = () => { const log = learnLog(), t = today(); return `<span class="ldots" title="Days you read something this week">${Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)).map(d => `<i class="${(log[d] || []).length ? 'on' : ''}"></i>`).join('')}</span>`; };
+const takeOf = r => String(r.takeaways || '').split('\n').map(x => x.trim()).filter(Boolean);
+function learnCard() {
+  const r = learnPick(); if (!r) return '';
+  const sun = fromISO(today()).getDay() === 0, picks = sun ? [0, 1, 2, 3, 4, 5].map(k => learnPick(today(), k)).filter((x, i, a) => x && a.findIndex(y => learnArea(y) === learnArea(x)) === i).slice(0, 3) : [];
+  const done = (learnLog()[today()] || []).includes(r.id), tk = takeOf(r);
+  return `<section class="panel tblk learncard"><div class="lchead"><small>📖 Today’s read${r.mins ? ` · ${r.mins} min` : ''} · ${esc(learnArea(r))}</small>${learnDots()}</div><b>${esc(titleOf(r))}</b>${r.notes ? `<small class="lcnote">${esc(String(r.notes).slice(0, 140))}</small>` : ''}
+    <div class="dbtns">${r.url ? `<a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener" data-learnread="${r.id}">${done ? '✓ Read' : 'Read'}</a>` : `<button class="btn small" data-learnread="${r.id}">${done ? '✓ Done' : 'Done'}</button>`}${tk.length ? `<button class="btn small" data-learncards="${r.id}">${tk.length} cards</button>` : ''}<button class="chip link" data-learnlater>Later</button></div>
+    ${picks.length ? `<div class="lcsun"><small>☕ Sunday slow read</small>${picks.map(p => `<a class="trow" href="${esc(p.url || '#')}" target="_blank" rel="noopener" data-learnread="${p.id}"><span>${esc(learnArea(p))} · ${esc(titleOf(p))}</span><span class="muted">${p.mins ? p.mins + ' min' : ''}</span></a>`).join('')}</div>` : ''}</section>`;
+}
+function learnCards(id) {
+  const r = L.byId[id]; if (!r) return; const l = takeOf(r); let i = 0;
+  const body = () => `<div class="swcard" data-swnext><small>${i + 1} / ${l.length} · ${esc(learnArea(r))}</small><b>${esc(l[i])}</b><small>tap for the next one</small></div>`;
+  const sh = C.sheet({ title: titleOf(r), body: `<div data-swbody>${body()}</div>`, foot: '<button class="btn" data-swlearn>Save to What I learned</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-swnext]')) { if (i < l.length - 1) { i++; sh.querySelector('[data-swbody]').innerHTML = body(); } else { C.closeSheet(); learnMark(id); C.toast('All cards read ✓'); } }
+    if (e.target.closest('[data-swlearn]')) { await save(r, { learned: [r.learned, l[i]].filter(Boolean).join('\n') }); learnMark(id); C.toast('Saved to What I learned'); }
+  });
+}
+function learnedPage(host) {
+  const span = L.learnSpan || 'week', from = span === 'week' ? addDays(today(), -7) : span === 'month' ? addDays(today(), -31) : '', log = learnLog();
+  const readOn = id => Object.keys(log).filter(d => log[d].includes(id)).sort().pop() || '';
+  const l = learnPool().filter(r => r.learned && (!from || readOn(r.id) >= from || (r.updated && iso(new Date(r.updated)) >= from)));
+  host.innerHTML = `<div class="viewhead"><h1>What I learned</h1><span class="sub">${learnDots()}</span></div>
+    <div class="seg" role="group">${[['week', 'This week'], ['month', 'Month'], ['all', 'All']].map(([k, t]) => `<button data-act="learnspan" data-v="${k}" aria-pressed="${span === k}">${t}</button>`).join('')}</div>
+    ${l.length ? `<div class="lrows">${l.map(r => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(String(r.learned).split('\n')[0])}</b><span>${esc(learnArea(r))} · ${esc(titleOf(r))}</span></button></div>`).join('')}</div>` : quiet('What you learn from your resources shows up here. Save a card or write a note on a resource.')}`;
+}
+document.addEventListener('click', e => {
+  if (!C) return; const rd = e.target.closest?.('[data-learnread]'); if (rd) { learnMark(rd.dataset.learnread); if (rd.tagName !== 'A') C.render(); return; }
+  const cd = e.target.closest?.('[data-learncards]'); if (cd) return learnCards(cd.dataset.learncards);
+  if (e.target.closest?.('[data-learnlater]')) { L.learnShift = (L.learnShift || 0) + 1; C.render(); }
+});
 // kinds that open straight in the editor (forms more than things to look at)
 const EDIT_FIRST = new Set(['ftx', 'fincome', 'nlog', 'checkin', 'journal', 'suplog', 'drinklog', 'cyclelog', 'skinlog', 'nsteps', 'fset', 'calnote', 'sleep', 'meals']);
 function openRecord(id) {
@@ -7894,7 +7992,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
-  if (!b || !C || b.closest('.sheet') && !['open', 'new', 'occpay', 'wishhome'].includes(b.dataset.act)) return;
+  if (!b || !C || b.closest('.sheet') && !['open', 'new', 'occpay', 'wishhome', 'wishltk'].includes(b.dataset.act)) return;
   const d = b.dataset, page = C.view(), u = PAGES[page] ? uiOf(page) : null;
   switch (d.act) {
     case 'open': openRecord(d.id); break;
@@ -7936,6 +8034,14 @@ document.addEventListener('click', async e => {
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
     case 'worun': woRun(d.id); break;
+    case 'shopmode': L.shopMode = d.v; C.render(); break;
+    case 'shopgrp': L.shopGrp = d.v; C.render(); break;
+    case 'shopopen': shopSheet(d.v); break;
+    case 'shoppick': { const s0 = L.shopSel || (L.shopSel = new Set()); s0.has(d.v) ? s0.delete(d.v) : s0.add(d.v); C.render(); break; }
+    case 'shopclear': L.shopSel = new Set(); C.render(); break;
+    case 'shoppost': shopPost(); break;
+    case 'learnspan': L.learnSpan = d.v; C.render(); break;
+    case 'wishltk': { const w = L.byId[d.id]; if (w) { await save(w, { forLtk: !w.forLtk }); C.toast(w.forLtk ? 'Removed from Shop my stuff' : 'Added to Shop my stuff'); C.closeSheet(); openEditor('wishes', w.id); } break; }
     case 'wishhome': { const w = L.byId[d.id]; if (!w) break; let item = d.v;
       if (item === 'new') { const n = String(prompt('What kind of product? (like TV, Sofa, Lamp)', '') || '').trim(); if (!n) break; item = await create('inventory', { name: n, status: 'Kiezen', room: 'Overig' }); }
       if (w.homeItem === item && w.homeOpt && L.byId[w.homeOpt]) { C.toast('Already on the moving list.'); break; }
