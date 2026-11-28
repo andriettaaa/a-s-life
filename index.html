@@ -1144,7 +1144,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#sideFold')) re
 /* iPhone: every section as four icon tabs, the pages of the open one as an underlined row below (DESIGN.md › Tabs) */
 const MOB_TABS = {
   kitchen: [['sun', 'Today', v => /\/(today|stats)$/.test(v[0])], ['book', 'Cook', v => /\/(recipes|meals)$/.test(v[0])], ['spoon', 'Food', v => /\/(foodlog|drinks|cooked)$/.test(v[0])], ['cart', 'Shop', () => true]],
-  money: [['sun', 'Today', v => v[0] === 'money/today'], ['card', 'Spending', v => /\/(spending|repeats|impulse|insurance)$/.test(v[0])], ['target', 'Goals', v => /\/(plan|debt|forecast)$/.test(v[0])], ['trend', 'Review', () => true]],
+  money: [['sun', 'Today', v => v[0] === 'money/today'], ['card', 'Spending', v => /\/(spending|repeats|impulse|insurance|cards)$/.test(v[0])], ['target', 'Goals', v => /\/(plan|debt|forecast)$/.test(v[0])], ['trend', 'Review', () => true]],
   home: [['sun', 'Today', v => v[0] === 'home/today'], ['broom', 'Cleaning', v => /\/(chores|houselog)$/.test(v[0])], ['leaf', 'Care', v => /\/(plants|repairs)$/.test(v[0])], ['box', 'Moving', () => true]],
   social: [['sun', 'Today', v => /\/(today|tasks|projects)$/.test(v[0])], ['camera', 'Create', v => v[3] === 'create'], ['trend', 'Results', v => v[3] === 'grow'], ['book', 'Library', () => true]],
   plan: [['sun', 'Today', v => !v[3] || v[3] === 'stats'], ['pen', 'Mind', v => v[3] === 'mind'], ['pulse', 'Body', v => v[3] === 'body'], ['doc', 'Admin', () => true]],
@@ -2470,7 +2470,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v242';
+const APP_VERSION = 'hangtag-v243';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

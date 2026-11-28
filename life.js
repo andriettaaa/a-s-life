@@ -1046,7 +1046,7 @@ const KINDS = {
     side: r => eur(num(r.amount)),
     quick: r => { const o = fOpenOcc(r); return o ? { on: false, label: 'Mark as paid', act: () => fPayOcc(o) } : null; },
     // what the repeats you see cost together; stopped ones don't count
-    total: (l, u) => { const a = l.filter(b => b.active !== false), m = a.reduce((n, b) => n + fPerMonth(b), 0); return insMoveNote() + `<div class="tiles lt3 ltotal">${fTile(esc({ Bill: 'Bills', Subscription: 'Subscriptions', Insurance: 'Insurances', Debt: 'Debts' }[u.facet] || 'Repeats'), String(a.length), 'active')}${fTile('Per month', eur(m), 'all together')}${fTile('Per year', eur(12 * m), 'all together')}</div>`; }
+    total: (l, u) => { const a = l.filter(b => b.active !== false), m = a.reduce((n, b) => n + fPerMonth(b), 0); if (!u.facet) return insMoveNote() + repTotalsHTML(l); return insMoveNote() + `<div class="tiles lt3 ltotal">${fTile(esc({ Bill: 'Bills', Subscription: 'Subscriptions', Insurance: 'Insurances', Debt: 'Debts' }[u.facet] || 'Repeats'), String(a.length), 'active')}${fTile('Per month', eur(m), 'all together')}${fTile('Per year', eur(12 * m), 'all together')}</div>`; }
   },
   fpaid: {
     one: 'paid bill', many: 'Paid bills',
@@ -1766,7 +1766,7 @@ const NAV_FIX = {
       'reports': ['Overview', 'stats'], 'plan/mindstats': ['Mind', 'stats', ''], 'body/stats': ['Body', 'stats', ''], 'fit/stats': ['Train', 'stats', ''], 'care/skinstats': ['Skin', 'stats', ''], 'plan/planstats': ['Plans', 'stats', ''], 'wish/stats': ['Wishlist', 'stats', ''],
       'wish/master': ['All wishes'], overview: ['Today'] } },
   kitchen: { flat: 1, hide: ['todo'], set: { today: ['Today', 0, 0, 'kov'], stats: ['Stats', 0, 0, 'kov'], recipes: ['Recipes'], meals: ['Meal plan'], foodlog: ['Food', 0, 0, 'klog'], drinks: ['Drinks', 0, 0, 'klog'], cooked: ['Cooked', 0, 0, 'klog'], pantry: ['Pantry'], groceries: ['Groceries'], gear: ['Kitchen gear', 0, 0, 'kspul'], shops: ['Shops', 0, 0, 'kspul'] } },
-  money: { groups: { plan: ['Goals and debt', P.target], look: ['Review', P.trend] }, hide: ['todo'], set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], repeats: ['Fixed costs', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], cards: ['Loyalty cards'], reviews: ['Months'], plan: ['Goals'], debt: ['Debt'], forecast: ['Forecast'], year: ['Year'], networth: ['Net worth'] } },
+  money: { groups: { plan: ['Goals and debt', P.target], look: ['Review', P.trend] }, hide: ['todo'], set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], repeats: ['Repeats', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], cards: ['Loyalty cards', 0, 0, 'uit'], reviews: ['Months'], plan: ['Goals'], debt: ['Debt'], forecast: ['Forecast'], year: ['Year'], networth: ['Net worth'] } },
   home: { hide: ['todo'], set: { today: ['Today'], chores: ['Schedule', 0, 0, 'clean'], houselog: ['Log', 0, 0, 'clean'], inventory: ['Moving list', 0, 0, 'move'], mood: ['Moodboard', 0, 0, 'move'], plants: ['Plants'], repairs: ['Repairs'] } },
   social: { groups: { work: ['Tasks', P.check], create: ['Create', P.phone], grow: ['Results', P.trend], library: ['Library', P.book] }, hide: ['todo'], set: { today: ['Today'], ideas: ['Ideas'], plan: ['Planning'], collabs: ['Deals', 0, 0, 'collab'], income: ['Income', 0, 0, 'collab'] } }
 };
@@ -1865,7 +1865,7 @@ const PAGES = {
   'money/today': { render: moneyToday, adds: ['ftx', 'fincome', 'fbills', 'fchecks'] },
   'money/cards': { render: cardsPage, adds: ['lcards'] },
   'money/spending': { title: 'Spending', segs: [{ key: 'plan', label: 'Your plan', kind: 'ftx', fill: fEnvFill, tools: false }, { key: 'all', label: 'Everything in and out', kind: 'ftx', fill: fAllFill, tools: false }] },
-  'money/repeats': { title: 'Fixed costs', segs: [{ key: 'coming', label: 'Coming up', kind: 'fbills', fill: fComingFill, tools: false }, { kind: 'fbills', label: 'Repeats' }, { key: 'in', label: 'Money in', kind: 'fincome' }, { key: 'split', label: 'Split my pay', kind: 'fbills', fill: fSplitFill, tools: false }] },
+  'money/repeats': { title: 'Repeats', segs: [{ key: 'coming', label: 'Coming up', kind: 'fbills', fill: fComingFill, tools: false }, { kind: 'fbills', label: 'Repeats' }, { key: 'in', label: 'Money in', kind: 'fincome' }, { key: 'split', label: 'Split my pay', kind: 'fbills', fill: fSplitFill, tools: false }] },
   'money/plan': { title: 'Goals', segs: [{ kind: 'fgoals', top: fGoalsTop }, { key: 'safety', label: 'Safety net', kind: 'fgoals', fill: fSafetyFill, tools: false }, { key: 'chall', label: 'Challenges', kind: 'fgrid', fill: fChallFill, tools: false }, { key: 'wait', label: 'Wait list', kind: 'fwait', fill: fWaitFill, tools: false }] },
   'money/debt': { title: 'Debt', segs: [{ key: 'free', label: 'Debt-free date', kind: 'fdebts', fill: fDebtFreeFill, tools: false }, { key: 'method', label: 'Snowball or avalanche', kind: 'fdebts', fill: fMethodFill, tools: false }, { kind: 'fdebts', label: 'Your debts' }, { key: 'made', label: 'Payments made', kind: 'ftx', fill: fPaymentsFill, tools: false }] },
   'money/forecast': { render: moneyForecast, adds: ['ftx', 'fbills', 'fincome'] },
@@ -3945,7 +3945,7 @@ function moneyYear(host) {
   <div class="tiles lt3">${fTile('Costs that don’t come monthly', eur(oddSum), 'in the next 365 days')}${fTile('Put aside each month', eur(oddSum / 12), 'covers every yearly cost on time')}${fTile('Already in pots', fEur0(inPots), 'kept out of safe to spend', 'mgood')}</div>
   ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span>${esc(b.label)}</span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
     <p class="mlegend"><span><i style="background:var(--c8)"></i>Every month</span><span><i style="background:var(--c7)"></i>Once in a while</span><span>- - - Average month, yearly costs included: ${eur(avg)}</span></p>
-    <p class="mmuted">Your fixed costs come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
+    <p class="mmuted">Your repeats come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
   ${MP('Pots for the big ones', bills.length ? `<div class="lrows">${bills.map(b => { const nx = fNext(b), months = nx ? Math.max(1, Math.round(diffDays(t, nx) / 30.4)) : 0; return `<div class="lrow mpot"><span class="lmain"><b>${esc(b.name)} <span class="mmuted">${eur(num(b.amount))}</span></b><span>${esc(fEvery(b))}${nx ? ` · due ${esc(shortDate(nx))}, in ${plural(months, 'month')}` : ''}${b.sink && months ? ` · put aside ${eur((num(b.amount) || 0) / months)} a month` : ''}</span></span><button class="btn small ${b.sink ? 'primary' : ''}" data-act="fsink" data-id="${b.id}">${b.sink ? 'Saving up' : 'Save up for it'}</button><button class="chip link" data-act="open" data-id="${b.id}">Edit</button></div>`; }).join('')}</div>` : quiet('No yearly costs yet.'))}`;
 }
 /* spending */
@@ -7958,7 +7958,7 @@ function budgetCoach() {
   const potSum = pots.reduce((n, x) => n + x.v, 0), save = Math.max(0, pay - monthlyFixed - everyday - potSum), off = sugs.filter(x => Math.abs(x.v - x.b) >= 5 || (x.burst && !x.c.rollover));
   const spark = m3 => { const mx = Math.max(...m3, 1); return `<div class="bcspark" aria-hidden="true">${m3.map(v => `<i style="height:${Math.max(6, 100 * v / mx)}%"></i>`).join('')}</div>`; };
   const cards = off.map(x => `<div class="bcsug"><div class="bctop"><b>${esc(x.c.emoji || '🫙')} ${esc(x.c.name || '')}</b><button class="btn small primary" data-act="budsug" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>Use ${fEur0(x.v)}</button></div>${spark(x.m3)}<small class="muted">${x.fixed ? `Costs exactly ${fEur0(Math.round(x.avg * 100) / 100)} a month` : x.burst ? `Spends in bursts: about ${fEur0(Math.round(x.avg))} a month over a year, as a pot that rolls over` : `You spend about ${fEur0(Math.round(x.avg))} a month`} · budget now ${x.b ? fEur0(x.b) : 'none'}</small></div>`).join('');
-  const parts = pay ? [['Fixed', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
+  const parts = pay ? [['Repeats', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
   const tot = parts.reduce((n, x) => n + x[1], 0) || 1;
   const plan = pay ? `<div class="bcplan"><b>Your pay of about ${fEur0(Math.round(pay))}, split</b><div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}" title="${l} ${fEur0(v)}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
     <div class="bclegend">${parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} <b>${fEur0(Math.round(v))}</b></span>`).join('')}</div>
@@ -7991,7 +7991,7 @@ function payFlowHTML() {
   const savy = c => /sav|spaar|buffer/i.test(c.name || ''), ecats = recs('fcats').filter(c => !c.nospend && !bills.some(b => b.category === c.id));
   const every = Math.round(ecats.filter(c => !savy(c)).reduce((n, c) => n + (num(c.budget) || 0), 0)), saveBud = Math.round(ecats.filter(savy).reduce((n, c) => n + (num(c.budget) || 0), 0));
   const inc = recs('fincome').filter(x => x.date && x.type !== 'Other').sort((a, b) => b.date.localeCompare(a.date)), last = inc[0], pay = num(last?.amount) || 0;
-  const save = Math.max(saveBud, pay - fixed - pots - every), parts = [['Fixed', fixed, '#6b3f22'], ['Everyday', every, '#a8673d'], ['Pots', pots, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0), tot = parts.reduce((n, x) => n + x[1], 0) || 1;
+  const save = Math.max(saveBud, pay - fixed - pots - every), parts = [['Repeats', fixed, '#6b3f22'], ['Everyday', every, '#a8673d'], ['Pots', pots, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0), tot = parts.reduce((n, x) => n + x[1], 0) || 1;
   const hid = moneyHidden(), m = v => hid ? '€•••' : fEur0(v);
   return `<section class="panel payflow"><p class="lnone">${pay ? `Your pay · ${m(pay)} on ${esc(niceDate(last.date))}` : 'Your pay'}${st.pay ? ` · ${plural(st.days, 'day')} to go` : ''}</p><b class="pfbig">${m(Math.max(0, st.until))} to spend</b>
     <div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}">${v / tot > .14 ? `${l} ${hid ? '' : fEur0(v)}` : v / tot > .07 ? l : ''}</i>`).join('')}</div></section>`;
@@ -8015,10 +8015,10 @@ function fixedFirstHTML() {
   // three music services is two too many: a gentle nudge with what one less saves
   const mus = recs('fbills').filter(b => !b.paused && MUSIC_RE.test(norm(b.name || '')) && !b.musicOk);
   const musCard = mus.length > 1 && !C.prefs?.().musicNudgeOff ? `<div class="ffnudge"><b>🎧 You pay for ${mus.length} music services</b><span>${mus.map(b => esc(b.name)).join(', ')}. Keep one and save ${hid ? '€•••' : fEur0(Math.round((mus.reduce((n, b) => n + fPerMonth(b), 0) - Math.max(...mus.map(fPerMonth))) * 12))} a year.</span><button type="button" class="chip" data-act="musicok">Hide this</button></div>` : '';
-  return `<section class="panel fixedfirst"><div class="lph3"><h3 class="mh">1 · Fixed first</h3><span class="lnone">${hid ? '€•••' : fEur0(Math.round(paidSum))} of ${hid ? '€•••' : fEur0(Math.round(all))} paid</span></div>
+  return `<section class="panel fixedfirst"><div class="lph3"><h3 class="mh">1 · Repeats first</h3><span class="lnone">${hid ? '€•••' : fEur0(Math.round(paidSum))} of ${hid ? '€•••' : fEur0(Math.round(all))} paid</span></div>
     <div class="ffbar"><i style="width:${all ? 100 * paidSum / all : 0}%"></i></div>
     <div class="seg fseg ffseg" role="group">${[['next', 'Next 7 days'], ['date', 'Date'], ['group', 'Group']].map(([k, l]) => `<button data-act="fixmode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>
-    <div class="fflist">${body}</div>${musCard}<button class="chip link" data-act="go" data-v="money/repeats">All fixed costs ›</button></section>`;
+    <div class="fflist">${body}</div>${musCard}<button class="chip link" data-act="go" data-v="money/repeats">All repeats ›</button></section>`;
 }
 function potsApartHTML() {
   const t = today(), bills = recs('fbills').filter(b => !b.paused && !fMonthly(b) && !(b.ends && b.ends < t)), hid = moneyHidden();
@@ -8047,12 +8047,29 @@ function fEnvFill(fill) {
   </div>`;
 }
 /* repeats */
+// what your repeats cost together, and per account: a pot shows what it should set aside each month against what is in it
+function repTotalsHTML(list = recs('fbills')) {
+  const a = list.filter(b => b.active !== false && !(b.ends && b.ends < today())); if (!a.length) return '';
+  const hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), pm = a.reduce((n, b) => n + fPerMonth(b), 0);
+  const TY = [['Bill', 'Bills'], ['Subscription', 'Subscriptions'], ['Insurance', 'Insurance'], ['Debt', 'Debt']];
+  const types = TY.map(([k, l]) => { const g = a.filter(b => (b.type || 'Bill') === k); return g.length ? `<span class="rtype"><b>${esc(l)}</b> ${g.length} · ${m(g.reduce((n, b) => n + fPerMonth(b), 0))}/mo</span>` : ''; }).join('');
+  const by = new Map(); for (const b of a) { const id = potOf(b)?.id || (L.byId[b.account]?.kind === 'faccounts' ? b.account : ''); (by.get(id) || by.set(id, []).get(id)).push(b); }
+  const rows = [...by].map(([id, l]) => ({ acc: L.byId[id], l, pm: l.reduce((n, b) => n + fPerMonth(b), 0) })).sort((x, y) => (x.acc ? 0 : 1) - (y.acc ? 0 : 1) || y.pm - x.pm);
+  const row = ({ acc, l, pm }) => { const pot = acc?.type === 'Pot', bal = acc ? fBalance(acc) : null, next = l.map(b => ({ b, d: fNext(b) })).filter(x => x.d).sort((x, y) => x.d.localeCompare(y.d))[0];
+    return `<details class="racc"><summary><span class="raico">${esc(acc?.emoji || (pot ? '🫙' : acc ? '🏦' : '❔'))}</span><span class="ramain"><b>${esc(acc ? acc.name || 'Account' : 'No account set')}</b><small>${plural(l.length, 'repeat')}${pot ? ' · pot' : ''}${bal != null && acc ? ` · holds ${m(bal)}` : ''}${next ? ` · next ${esc(next.b.name || '')} ${esc(shortDate(next.d))}` : ''}</small></span><span class="raamt"><b>${m(pm)}</b><small>a month · ${m(pm * 12)} a year</small></span></summary>
+      <div class="lrows">${l.sort((x, y) => fPerMonth(y) - fPerMonth(x)).map(b => `<button class="lrow lmain" data-act="open" data-id="${b.id}"><b>${esc(b.emoji || itemEmo({ ...b, kind: 'fbills' }))} ${esc(b.name || 'Repeat')}</b><span>${m(billAmount(b))} ${esc(fCadence(b))}${(b.type || 'Bill') !== 'Bill' ? ' · ' + esc(b.type) : ''}${b.cadence && b.cadence !== 'Monthly' ? ` · ${m(fPerMonth(b))} a month` : ''}</span></button>`).join('')}</div></details>`; };
+  return `<section class="panel reptot"><div class="lph3"><h3 class="mh">Repeats in total</h3><span class="lnone">${plural(a.length, 'repeat')}</span></div>
+    <div class="rkpis"><div><small>Per month</small><b>${m(pm)}</b></div><div><small>Per year</small><b>${m(pm * 12)}</b></div></div>
+    <div class="rtypes">${types}</div>
+    <p class="dsub">Per account</p>${rows.map(row).join('')}
+    ${by.has('') ? '<p class="lnone">Tip: set “Paid from” or “Comes out of pot” on a repeat, so it counts under the right account.</p>' : ''}</section>`;
+}
 const fOpenOccs = (days = 62) => fOccs(addDays(fStart(), -62), addDays(today(), days)).filter(o => !o.paid && !o.skipped && (o.date >= today() || o.date >= fStart()));
 function fComingFill(fill) {
   const rv = ingViewOf('repView', 'list'), sw = ingViewSeg('repView', rv, [['list', 'List'], ['cal', 'Calendar']]);
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
-  fill.innerHTML = `${fDupNote()}${sw}<div class="tiles lt3">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}${fTile('Every month', eur(recs('fbills').filter(b => b.active !== false).reduce((n, b) => n + fPerMonth(b), 0)), 'all repeats, spread per month')}</div>
+  fill.innerHTML = `${fDupNote()}${sw}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
   ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
@@ -8082,7 +8099,7 @@ function fSplitFill(fill) {
     <div class="fsplit">${SPLIT.map(([k, l, c, e]) => `<label class="fsplitrow"><span class="fsplitl"><i style="background:${c}"></i>${e} ${esc(l)}${sp[k] == null ? ' <small>suggested</small>' : ''}</span><input type="text" inputmode="decimal" step="0.01" data-split="${k}" value="${val(k).toFixed(2)}"></label>`).join('')}</div>
     <p class="lbig ${left < 0 ? 'mneg' : ''}">${fSigned(left)} ${left < 0 ? 'more than your pay' : 'left for you, or to give a job'}</p>
     <p class="lnone">Your category plans add up to ${eur(plans)} a month; after the fixed parts, ${eur(Math.max(0, pay - val('bills') - val('debt') - val('save')))} is what this pay leaves for them.</p>
-    ${pay ? (() => { const mg = moveGoal(), buf = goalNamed(/buffer|nood/i), pct = k => Math.round(100 * val(k) / pay); const mv = mg && mg.by ? Math.max(0, (num(mg.target) || 0) - (num(mg.saved) || 0)) / Math.max(1, Math.round(diffDays(today(), mg.by) / 30.4)) : 0; return `<p class="lnone"><b>Verhuizen first:</b> ${pct('bills')}% fixed costs, ${pct('save')}% saving${mv ? ` (of which ${eur(mv)} for Verhuizen${buf ? ' and the rest for your buffer' : ''})` : ''}, ${pct('every')}% to live on. ${val('every') < pay * 0.25 ? 'That is tight: move your target month back or look where you can save.' : 'Adjust the amounts if it does not fit.'}</p>`; })() : ''}
+    ${pay ? (() => { const mg = moveGoal(), buf = goalNamed(/buffer|nood/i), pct = k => Math.round(100 * val(k) / pay); const mv = mg && mg.by ? Math.max(0, (num(mg.target) || 0) - (num(mg.saved) || 0)) / Math.max(1, Math.round(diffDays(today(), mg.by) / 30.4)) : 0; return `<p class="lnone"><b>Verhuizen first:</b> ${pct('bills')}% repeats, ${pct('save')}% saving${mv ? ` (of which ${eur(mv)} for Verhuizen${buf ? ' and the rest for your buffer' : ''})` : ''}, ${pct('every')}% to live on. ${val('every') < pay * 0.25 ? 'That is tight: move your target month back or look where you can save.' : 'Adjust the amounts if it does not fit.'}</p>`; })() : ''}
     <p class="lnone">A plan for each payday, like envelopes. It doesn’t move money or change safe to spend. <button class="chip link" data-act="splitsug">Use the suggestions</button></p>`,
     `<label class="fpayin">${pay ? '' : 'Your pay '}<input type="text" inputmode="decimal" step="0.01" data-split="pay" value="${pay ? pay.toFixed(2) : ''}" placeholder="Pay per month" aria-label="Pay per month"> each month</label>`);
 }
@@ -10108,14 +10125,14 @@ function planToday(host) {
   <div class="panels ygoals">
     ${card('Moving out, summer 2027', P.house, [['Still needed', fEur0(toGo)], ['Saved', fEur0(saved)], ['Save per month', fEur0(Math.max(0, toGo - saved) / months)], ['To go', plural(months, 'month', 'months')]], [['Moving list', 'home/inventory'], ['Analysis', 'home/inventory'], ['Savings goals', 'money/plan']], toGo + saved ? 100 * saved / (toGo + saved) : 0)}
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
-    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Fixed costs per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
+    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
     ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
   </div>`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
 }
 async function bufferGoal() {
-  const f = Math.round(fixedMonthly()); if (!f) return C.toast('Add your fixed costs under Finance › Repeats first');
-  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, notes: '1 month of fixed costs' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
+  const f = Math.round(fixedMonthly()); if (!f) return C.toast('Add your repeats under Finance › Spending › Repeats first');
+  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, notes: '1 month of repeats' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
 }
 /* Life › Week: the Sunday reset */
 const RESET = [['prep', 'Meal prep for the week', 'kitchen/deals'], ['laundry', 'Laundry (when the basket is full)', ''], ['tidy', 'Tidying and chores for the week', 'home/chores'], ['fridge', 'Check the fridge and freezer', 'kitchen/pantry'], ['outfits', 'Plan outfits for the week', 'calendar'], ['train', 'Plan workouts (3)', 'fit/library'], ['content', 'Plan content for the week', 'social/plan'], ['away', 'Evenings you don\'t cook', 'kitchen/deals'], ['money', 'Check money and transfer', 'money/today']];
