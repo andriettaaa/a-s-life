@@ -683,7 +683,7 @@ const VIEWS = [
 // Today (the overview of everything), the closet and the areas life.js adds (Kitchen, Life, Social, Money, Home, Fitness). The areas sit in the
 // header; the pages of the open area sit in the bar below it. A new area in life.js shows up in both, and on the overview.
 const SUN = '<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-const GEAR = '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+const GEAR = '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></g>';
 // on a phone the bottom bar holds four sections unless you pick others; the rest sit behind ☰
 const BOTTOM_DEFAULT = 4;
 const BURGER = '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>';
@@ -1193,7 +1193,8 @@ function renderTabs() {
   // the ☰ button sits where Settings used to: it holds the sections that aren't in the bar, and Settings
   const top = navSections().filter(s => s.key !== 'settings'), bottom = NAV().bottom?.length ? top.filter(s => NAV().bottom.includes(s.key)) : top.slice(0, BOTTOM_DEFAULT);
   const menuBtn = list => `<button data-menu aria-label="More" ${sec === 'settings' || !list.some(s => s.key === sec) ? 'aria-current="page"' : ''}>${icon(BURGER)}<span>More</span></button>`;
-  $('#tabsTop').innerHTML = top.map(btn).join('') + menuBtn(top); $('#tabsBottom').innerHTML = bottom.map(btn).join('') + menuBtn(bottom);
+  // iPad and laptop have room for every section: Settings sits in the bar itself instead of behind More (hidden sections come back via Settings › Menu)
+  $('#tabsTop').innerHTML = top.map(btn).join('') + btn(SECTIONS.find(x => x.key === 'settings')); $('#tabsBottom').innerHTML = bottom.map(btn).join('') + menuBtn(bottom);
   $('#tabsBottom').style.gridTemplateColumns = `repeat(${bottom.length + 1}, minmax(58px, 1fr))`;
   const bar = $('#secBar'), sub = $('#subBar');
   bar.hidden = !views.length;
@@ -2470,7 +2471,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v243';
+const APP_VERSION = 'hangtag-v248';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2988,6 +2989,10 @@ function renderOverview(host) {
   const sideHTML = blocks.filter(k => SIDE.has(k)).map(blkHTML).join('');
   host.innerHTML = `<div class="story tlayout${sideHTML ? ' hasside' : ''}"><div class="tmain">${devVis('greet') ? wrapB('greet') : ''}${window.LIFE?.visionStrip?.() || ''}${devVis('day') ? window.LIFE?.dayNow?.() || '' : ''}${blocks.filter(k => !SIDE.has(k)).map(blkHTML).join('')}</div>${sideHTML ? `<div class="tside">${sideHTML}</div>` : ''}</div>
     <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
+  // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
+  const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
+    let at = null; for (const k of ['more', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; if (main.offsetHeight - side.offsetHeight - 2 * el.offsetHeight < -80) break; side.insertBefore(el, at); at = el; } };
+  requestAnimationFrame(balance);
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
     host.addEventListener('click', e => {

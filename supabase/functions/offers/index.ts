@@ -243,7 +243,7 @@ async function igSync(uid: string) {
     } catch (e) { console.error('refresh', e); }
   }
   const PF = 'username,name,profile_picture_url,followers_count,follows_count,media_count,biography', MF = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count';
-  let me: any, next = '';
+  let me: any, next = '', igBase = '', igUser = '';
   try {
     if (fb) {
       const pages = await get(`${FBG}/me/accounts?fields=name,instagram_business_account{id}&limit=50&access_token=${encodeURIComponent(tok)}`);
@@ -255,10 +255,10 @@ async function igSync(uid: string) {
         try { const p = await get(`${FBG}/me/permissions?access_token=${encodeURIComponent(tok)}`); perms = (p.data || []).filter((x: any) => x.status === 'granted').map((x: any) => x.permission).join(', '); } catch { perms = 'unknown'; }
         return { error: `No Instagram account found through Facebook (${shape}). Pages seen: ${(pages.data || []).length}. Permissions: ${perms || 'none'}` };
       }
-      me = await get(`${FBG}/${ig}?fields=${PF}&access_token=${encodeURIComponent(tok)}`);
+      me = await get(`${FBG}/${ig}?fields=${PF}&access_token=${encodeURIComponent(tok)}`); igBase = FBG; igUser = ig;
       next = `${FBG}/${ig}/media?fields=${MF}&limit=50&access_token=${encodeURIComponent(tok)}`;
     } else {
-      me = await get(`${IG}/v21.0/me?fields=user_id,${PF}&access_token=${encodeURIComponent(tok)}`);
+      me = await get(`${IG}/v21.0/me?fields=user_id,${PF}&access_token=${encodeURIComponent(tok)}`); igBase = `${IG}/v21.0`; igUser = me.user_id || me.id;
       next = `${IG}/v21.0/me/media?fields=${MF}&limit=50&access_token=${encodeURIComponent(tok)}`;
     }
   } catch (e: any) { return { error: `${e.message} (${shape})` }; }
@@ -270,7 +270,17 @@ async function igSync(uid: string) {
   const acc = have.find((r: any) => r.kind === 'accounts' && r.data.platform === 'Instagram');
   const accData = { ...(acc?.data || { platform: 'Instagram', active: true, created: Date.now() }), handle: '@' + me.username, display: me.name || acc?.data?.display || '', bio: me.biography ?? acc?.data?.bio ?? '', followers: me.followers_count, following: me.follows_count, url: 'https://www.instagram.com/' + me.username, igSync: Date.now() };
   if (me.profile_picture_url && (!acc?.data?.avatar || /^https?:/.test(acc.data.avatar) || !acc?.data?.igAvatarDay || acc.data.igAvatarDay !== now.slice(0, 7))) { accData.avatar = await keepPhoto(uid, me.profile_picture_url); accData.igAvatarDay = now.slice(0, 7); }
+  // followers over time for Insights, and (when the token may read insights) profile visits and link clicks of the last 30 days
+  accData.fhist = { ...(acc?.data?.fhist || {}), [now.slice(0, 10)]: me.followers_count };
+  try {
+    const until = Math.floor(Date.now() / 1000), since = until - 30 * 86400;
+    const ins = await get(`${igBase}/${igUser}/insights?metric=profile_views,website_clicks&period=day&metric_type=total_value&since=${since}&until=${until}&access_token=${encodeURIComponent(tok)}`);
+    for (const m of ins.data || []) { const v = m.total_value?.value; if (typeof v === 'number') accData[m.name === 'profile_views' ? 'profileVisits' : 'linkClicks'] = v; }
+    accData.igInsights = true;
+  } catch { /* this token can't read insights; the numbers stay as you typed them */ }
   rows.push({ user_id: uid, id: acc?.id || crypto.randomUUID(), kind: 'accounts', data: clean(accData), updated_at: now });
+  const insOf = async (m: any) => { if (!accData.igInsights) return {}; try { const video = m.media_product_type === 'REELS' || m.media_type === 'VIDEO'; const j = await get(`${igBase}/${m.id}/insights?metric=views,saved,shares,reach${video ? ',ig_reels_avg_watch_time' : ''}&access_token=${encodeURIComponent(tok)}`); const o: any = {}; for (const x of j.data || []) { const v = x.values?.[0]?.value ?? x.total_value?.value; if (typeof v !== 'number') continue; if (x.name === 'views') o.views = v; if (x.name === 'saved') o.saves = v; if (x.name === 'shares') o.shares = v; if (x.name === 'reach') o.reach = v; if (x.name === 'ig_reels_avg_watch_time') o.watch = Math.round(v / 100) / 10; } return o; } catch { return {}; } };
+  let insN = 0;
   const byIg = new Map(have.filter((r: any) => r.kind === 'posts' && r.data.igId).map((r: any) => [r.data.igId, r]));
   // copying pictures is the heavy part: at most 25 per run, newest first; the rest follow on the next syncs
   let added = 0, copies = 0, waiting = 0;
@@ -281,6 +291,7 @@ async function igSync(uid: string) {
     const cap = String(m.caption || ''), first = cap.split('\n')[0].replace(/#\S+/g, '').trim();
     const d: any = old ? { ...old.data } : { name: first.slice(0, 70) || 'Instagram post', created: ts.getTime(), stage: 'Posted', platforms: ['Instagram'], format: fmt, date, time };
     Object.assign(d, { igId: m.id, link: m.permalink, caption: cap, likes: m.like_count ?? d.likes, comments: m.comments_count ?? d.comments, stage: 'Posted' });
+    if (insN < 30) { insN++; Object.assign(d, await insOf(m)); }
     if (!d.photo || /^https?:/.test(d.photo)) {
       const pic = m.thumbnail_url || m.media_url;
       if (pic && copies < 25) { copies++; d.photo = await keepPhoto(uid, pic); } else if (pic) { d.photo = pic; waiting++; }
@@ -335,6 +346,7 @@ async function ttSync(uid: string) {
   const acc = have.find((r: any) => r.kind === 'accounts' && r.data.platform === 'TikTok');
   const accData: any = { ...(acc?.data || { platform: 'TikTok', active: true, created: Date.now() }), handle: me.username ? '@' + me.username : acc?.data?.handle, display: me.display_name || '', bio: me.bio_description ?? acc?.data?.bio ?? '', followers: me.follower_count, following: me.following_count, likesTotal: me.likes_count, url: me.username ? 'https://www.tiktok.com/@' + me.username : acc?.data?.url, ttSync: Date.now() };
   if (me.avatar_url && (!accData.avatar || /^https?:/.test(accData.avatar) || accData.ttAvatarMonth !== now.slice(0, 7))) { accData.avatar = await keepPhoto(uid, me.avatar_url); accData.ttAvatarMonth = now.slice(0, 7); }
+  if (typeof me.follower_count === 'number') accData.fhist = { ...(acc?.data?.fhist || {}), [now.slice(0, 10)]: me.follower_count };
   rows.push({ user_id: uid, id: acc?.id || crypto.randomUUID(), kind: 'accounts', data: clean(accData), updated_at: now });
   const byTt = new Map(have.filter((r: any) => r.kind === 'posts' && r.data.ttId).map((r: any) => [r.data.ttId, r]));
   let added = 0, copies = 0, waiting = 0;
@@ -409,6 +421,7 @@ async function pnSync(uid: string) {
   const acc = have.find((r: any) => r.kind === 'accounts' && r.data.platform === 'Pinterest');
   const d: any = { ...(acc?.data || { platform: 'Pinterest', active: true, created: Date.now() }) };
   Object.assign(d, { handle: me.username ? '@' + me.username : d.handle, display: me.business_name || me.username || d.display, url: me.username ? 'https://www.pinterest.com/' + me.username + '/' : d.url, followers: me.follower_count ?? d.followers, following: me.following_count ?? d.following, monthlyViews: me.monthly_views ?? d.monthlyViews, avatar: me.profile_image || d.avatar, pnSync: Date.now() });
+  if (typeof d.followers === 'number') d.fhist = { ...(d.fhist || {}), [end]: d.followers };
   d.pnBoardList = boards.map(b => ({ id: b.id, name: b.name, pins: b.pin_count ?? null, img: b.media?.image_cover_url || '' })).slice(0, 200);
   try {
     const a = await call(`/user_account/analytics?start_date=${start}&end_date=${end}&metric_types=IMPRESSION,SAVE,PIN_CLICK,OUTBOUND_CLICK,ENGAGEMENT`);

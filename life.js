@@ -85,7 +85,7 @@ const P = {
   handshake: '<path d="m3 11 4-4 3 1 3-2 3 1 5 4M3 11l5 5 2-1 2 2 2-1 2 1 4-5M10 8l-3 4 2 1 3-3"/>',
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20M12 8.5C10.5 5 7 4.5 7 6.8c0 1.7 5 1.7 5 1.7Zm0 0c1.5-3.5 5-4 5-1.7 0 1.7-5 1.7-5 1.7Z"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   heart: '<path d="M12 19.5s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 7.5 2.3c0 5.6-7.5 10.2-7.5 10.2Z"/>',
   inbox: '<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4Z"/><circle cx="12" cy="13.3" r="3.3"/>',
@@ -727,7 +727,7 @@ const KINDS = {
       F('desc', 'What it is', 'long'), F('hook', 'Hook (first seconds)', 'text'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
       F('outfit', 'Outfit and props', 'long', { rows: 3 }), F('brands', 'Brands in this post', 'text'), F('ltk', 'LTK link', 'url'), F('sound', 'Sound or music', 'text', { half: 1 }), F('cta', 'Call to action', 'text', { half: 1 }),
       F('caption', 'Caption', 'long'), F('hashtags', 'Hashtags', 'text'),
-      F('link', 'Post link', 'url'), F('views', 'Views', 'num', { half: 1 }), F('likes', 'Likes', 'num', { half: 1 }), F('comments', 'Comments', 'num', { half: 1 }), F('shares', 'Shares', 'num', { half: 1 }), F('top', 'Top performer', 'check', { half: 1 }), F('repurpose', 'Repurpose this', 'check', { half: 1 }),
+      F('link', 'Post link', 'url'), F('views', 'Views', 'num', { half: 1 }), F('likes', 'Likes', 'num', { half: 1 }), F('comments', 'Comments', 'num', { half: 1 }), F('shares', 'Shares', 'num', { half: 1 }), F('saves', 'Saves', 'num', { half: 1 }), F('follows', 'New followers', 'num', { half: 1 }), F('watch', 'Avg watch time (seconds)', 'num', { half: 1 }), F('completion', 'Watched to the end (%)', 'num', { half: 1 }), F('top', 'Top performer', 'check', { half: 1 }), F('repurpose', 'Repurpose this', 'check', { half: 1 }),
       F('v24', 'Views after 24 hours', 'num', { half: 1 }), F('l24', 'Likes after 24 hours', 'num', { half: 1 }), F('s24', 'Saves after 24 hours', 'num', { half: 1 }),
       F('v7', 'Views after 7 days', 'num', { half: 1 }), F('l7', 'Likes after 7 days', 'num', { half: 1 }), F('s7', 'Saves after 7 days', 'num', { half: 1 }), F('learned', 'What worked, what didn’t', 'long', { rows: 2 }), F('verdict', 'Next time', 'select', { options: ['Do more of this', 'Keep testing', 'Skip this'] }),
       F('photo', 'Cover', 'photo'), F('video', 'Video', 'video'), F('notes', 'Notes', 'long')],
@@ -782,8 +782,9 @@ const KINDS = {
   },
   accounts: {
     one: 'account', many: 'Accounts', facet: 'platform',
+    beforeSave: D => { const f = num(D.followers); if (f != null) D.fhist = { ...(D.fhist || {}), [today()]: f }; },
     fields: [F('platform', 'Platform', 'select', { options: SOCIAL_PLATFORMS, half: 1 }), F('handle', 'Handle', 'text', { half: 1 }),
-      F('followers', 'Followers', 'num', { half: 1 }), F('following', 'Following', 'num', { half: 1 }), F('freq', 'Posting rhythm', 'text', { half: 1 }),
+      F('followers', 'Followers', 'num', { half: 1 }), F('following', 'Following', 'num', { half: 1 }), F('profileVisits', 'Profile visits (last 30 days)', 'num', { half: 1 }), F('linkClicks', 'Link clicks (last 30 days)', 'num', { half: 1 }), F('audienceAge', 'Biggest age group', 'text', { half: 1 }), F('audienceCity', 'Top cities', 'text', { half: 1 }), F('audienceGender', 'Women / men', 'text', { half: 1 }), F('freq', 'Posting rhythm', 'text', { half: 1 }),
       F('display', 'Name on your profile', 'text', { half: 1 }), F('bio', 'Bio', 'long', { rows: 3 }), F('avatar', 'Profile photo', 'photo'),
       F('active', 'Active', 'check', { half: 1 }), F('url', 'Profile link', 'url'), F('notes', 'Notes', 'long')],
     title: r => [r.platform, r.handle].filter(Boolean).join(' ') || 'Account', sorts: [['-followers', 'Most followers']],
@@ -1034,13 +1035,18 @@ const KINDS = {
     total: l => { const t = l.reduce((n, r) => n + (num(r.amount) || 0), 0); return `<div class="tiles lt3 ltotal">${fTile('Money in', eur(t), plural(l.length, 'line'))}${fTile('Average', eur(l.length ? t / l.length : 0), 'per line')}${fTile('Biggest', eur(Math.max(0, ...l.map(r => num(r.amount) || 0))), '')}</div>`; }
   },
   fbills: {
-    one: 'repeat', many: 'Repeats', facet: 'type',
-    fields: [F('name', 'Name'), F('emoji', 'Emoji', 'text', { half: 1 }), F('amount', 'Amount', 'money', { half: 1 }), F('type', 'Type', 'select', { options: ['Bill', 'Subscription', 'Insurance', 'Debt'], half: 1 }),
-      F('cadence', 'How often', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly'], half: 1 }), F('every', 'Every how many', 'num', { half: 1 }),
-      F('anchor', 'First due', 'date', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
+    one: 'repeat', many: 'Repeats', facet: 'type', mainOnly: true,
+    fields: [F('type', 'What is it', 'select', { options: ['Bill', 'Subscription', 'Insurance', 'Debt', 'Pay later'], keep: 1, tiles: o => ({ Bill: '🧾', Subscription: '🔁', Insurance: '🛡️', Debt: '💳', 'Pay later': '🛍️' })[o] || '🧾', main: 1 }),
+      F('name', 'Name', 'text', { half: 1, main: 1 }), F('amount', 'Amount', 'money', { half: 1, main: 1 }),
+      F('cadence', 'When do you pay', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly', 'After shipping'], keep: 1, show: o => ({ 'Every N months': 'Every few months', 'After shipping': '30 days after shipping' })[o] || o, main: 1 }),
+      F('every', 'Every how many', 'num', { half: 1, main: 1, when: D => ['Every N months', 'Weekly'].includes(D.cadence) }),
+      F('anchor', 'Next payment', 'date', { half: 1, main: 1, when: D => D.cadence !== 'After shipping' }),
+      F('shipped', 'Shipped on (pay 30 days later)', 'date', { half: 1, main: 1, when: D => D.cadence === 'After shipping' }),
+      F('from', 'Money comes from', 'acctiles', { pots: 1, main: 1 }),
+      F('emoji', 'Emoji', 'text', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
       F('auto', 'Paid automatically (direct debit)', 'check', { half: 1 }), F('varies', 'Amount changes each time', 'check', { half: 1 }),
-      F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('category', 'Category', 'rel', { to: 'fcats', half: 1 }),
-      F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('pot', 'Comes out of pot', 'rel', { to: 'faccounts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
+      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }),
+      F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-amount', 'Biggest']], hide: r => r.active === false, hideLabel: 'Show stopped',
     sub: r => { const n = fNext(r); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', n ? 'next ' + niceDate(n) : 'no next date'].filter(Boolean).join(' · '); },
     side: r => eur(num(r.amount)),
@@ -1444,9 +1450,12 @@ const KINDS = {
   },
   orders: {
     one: 'order', many: 'Online orders', facet: 'status', photo: 'photo',
-    fields: [F('name', 'What'), F('shop', 'Shop', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('orderNo', 'Order number', 'text', { half: 1 }),
+    beforeSave: D => { if (['Shipped', 'Delivered', 'Returning', 'Kept'].includes(D.status) && !D.shipped) D.shipped = D.status === 'Shipped' ? today() : D.received || today(); },
+    fields: [F('name', 'What'), F('shop', 'Shop', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }),
+      F('payAcc', 'Paid with', 'acctiles'), F('plan', 'Pay later', 'select', { options: ['30 days', 'In 3 parts'], keep: 1, half: 1, when: D => L.byId[D.payAcc]?.type === 'Pay later' }), F('payAmount', 'Amount to pay (after a return)', 'money', { half: 1, when: D => L.byId[D.payAcc]?.type === 'Pay later' }),
+      F('orderNo', 'Order number', 'text', { half: 1 }),
       F('status', 'Status', 'select', { options: ORDER_STATUS, half: 1 }), F('ordered', 'Ordered on', 'date', { half: 1 }),
-      F('expected', 'Expected', 'date', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }), F('returnBy', 'Return by', 'date', { half: 1 }),
+      F('expected', 'Expected', 'date', { half: 1 }), F('shipped', 'Shipped on', 'date', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }), F('returnBy', 'Return by', 'date', { half: 1 }),
       F('track', 'Track and trace', 'url'), F('url', 'Product link', 'url'), F('items', 'Items (one per line: name, price, size)', 'long', { rows: 4 }), F('photo', 'Photo', 'photo'), F('shot', 'Screenshot or receipt', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['expected', 'Arrives first'], ['-ordered', 'Newest'], ['returnBy', 'Return first']],
     hide: r => ['Kept', 'Returned'].includes(r.status), hideLabel: 'Show kept and returned',
@@ -1739,7 +1748,7 @@ const SECTIONS = [
   { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['todo', 'To do', P.check]] },
   { key: 'social', label: 'Social', icon: P.phone, tile: socialTile,
     groups: { work: ['Work', P.check], create: ['Create', P.phone], grow: ['Grow', P.trend], library: ['Library', P.book] },
-    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['pinterest', 'Pinterest', P.heart, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
+    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
 ];
 // a tab that holds more pages: chips on top of the page to switch between them
 function mergeChips(host, view) {
@@ -1860,7 +1869,7 @@ const PAGES = {
   'social/kit': { title: 'Toolkit', segs: [{ kind: 'stemplates' }, { kind: 'hashsets' }] },
   'social/inspo': { title: 'Inspiration', segs: [{ kind: 'inspo' }] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
-  'social/pinterest': { render: socialPinterest, adds: ['posts', 'inspo', 'moodboard'] },
+  'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
   'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
   'money/today': { render: moneyToday, adds: ['ftx', 'fincome', 'fbills', 'fchecks'] },
   'money/cards': { render: cardsPage, adds: ['lcards'] },
@@ -2278,7 +2287,7 @@ function fillList(host, page) {
     const counts = {};
     if (K.facet) for (const r of all) if (!K.hide?.(r) || u.all) for (const v of [].concat(r[K.facet] || [])) counts[v] = (counts[v] || 0) + 1;
     const opts = K.facet ? Object.keys(counts).sort(azCmp) : [];
-    fh.innerHTML = (K.filters || []).map(([k, l]) => `<button class="chip tab" data-act="filter" data-v="${k}" aria-pressed="${f === k}">${esc(l)}</button>`).join('')
+    fh.innerHTML = (K.filters?.length ? `<div class="seg lfilt" role="group">${K.filters.map(([k, l]) => `<button data-act="filter" data-v="${k}" aria-pressed="${f === k}">${esc(l)}</button>`).join('')}</div>` : '')
       + (K.filters && opts.length ? '<span class="lsep"></span>' : '')
       + (opts.length > 1 ? opts.map(v => `<button class="chip" data-act="facet" data-v="${esc(v)}" aria-pressed="${u.facet === v}">${esc(v)}<span class="n">${counts[v]}</span></button>`).join('') : '')
       + (K.hide && all.some(K.hide) ? `<button class="chip ghost" data-act="showall" aria-pressed="${u.all}">${esc(u.all ? 'Hide ' + K.hideLabel.slice(5) : K.hideLabel)}</button>` : '');
@@ -2963,8 +2972,64 @@ function groupAvg(list, key) {
   const m = new Map(); for (const p of list) for (const k of [].concat(key(p) || [])) { if (!k) continue; const e = m.get(k) || { k, n: 0, sum: 0 }; e.n++; e.sum += reach(p); m.set(k, e); }
   return [...m.values()].map(e => ({ ...e, avg: e.sum / e.n })).sort((a, b) => b.avg - a.avg);
 }
+/* Insights per account: a slide toggle All, Instagram, TikTok, Pinterest. All is every post together plus a card per account;
+   one account adds its followers and growth, the numbers you note per post and per month, what works, rhythm and audience. */
+const INS_NETS = ['All', 'Instagram', 'TikTok', 'Pinterest'];
+const insNet = () => INS_NETS.includes(L.insNet) ? L.insNet : 'All';
+const accOf = net => recs('accounts').find(a => a.platform === net) || null;
+const onNet = (p, net) => !net || [].concat(p.platforms || []).includes(net);
+// followers about n days ago, from the history the app keeps each time you update the number
+const followersAgo = (a, n) => { const h = Object.entries(a?.fhist || {}).sort((x, y) => x[0].localeCompare(y[0])), cut = addDays(today(), -n); const old = h.filter(([d]) => d <= cut).pop() || h[0]; return old ? num(old[1]) : null; };
+function insSeg() { return `<div class="seg insseg" role="group" aria-label="Account">${INS_NETS.map(n => `<button data-act="insnet" data-v="${n}" aria-pressed="${insNet() === n}">${n}</button>`).join('')}</div>`; }
+function insAllCards() {
+  const l = INS_NETS.slice(1).map(n => ({ n, a: accOf(n), posts: recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, n) && daysAgo(p.date) <= 30) })).filter(x => x.a || x.posts.length);
+  if (!l.length) return '';
+  return `<div class="insaccs">${l.map(({ n, a, posts }) => { const f = num(a?.followers), was = followersAgo(a, 30), g = f != null && was != null ? f - was : null, v = n === 'Pinterest' ? num(a?.pnStats?.impressions) : posts.reduce((x, p) => x + reach(p), 0);
+    return `<button class="insacc" data-act="insnet" data-v="${n}"><span class="insico ${n.toLowerCase()}">${n === 'Instagram' ? 'IG' : n === 'TikTok' ? 'TT' : 'P'}</span><span class="lmain"><b>${n}</b><small>${f != null ? kfmt(f) + ' followers' : 'add your followers'}${v ? ` · ${kfmt(v)} views` : ''}</small></span>${g ? `<b class="${g > 0 ? 'mgood' : 'mbad'}">${g > 0 ? '+' : ''}${kfmt(g)}</b>` : ''}</button>`; }).join('')}</div>`;
+}
+function insAccount(net, posted) {
+  const a = accOf(net), t = today(), last = posted.filter(p => daysAgo(p.date) <= 30), f = num(a?.followers), was = followersAgo(a, 30), g = f != null && was != null ? f - was : null;
+  const pin = net === 'Pinterest' ? a?.pnStats : null, sum = (l, k) => l.reduce((n, p) => n + (num(p[k]) || 0), 0), views = pin?.impressions ?? last.reduce((n, p) => n + reach(p), 0), eng = pin ? (num(pin.engagement) || 0) : last.reduce((n, p) => n + engage(p) + (num(p.saves) || num(p.s7) || 0), 0);
+  const avg = (l, k) => { const v = l.map(p => num(p[k])).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const watch = avg(posted, 'watch'), done = avg(posted, 'completion'), fpp = avg(posted, 'follows');
+  const hist = Object.entries(a?.fhist || {}).sort((x, y) => x[0].localeCompare(y[0])).slice(-12);
+  const spark = hist.length > 1 ? (() => { const vs = hist.map(h => num(h[1]) || 0), mn = Math.min(...vs), mx = Math.max(...vs), W = 300, H = 60; return `<svg class="insspark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Followers over time"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${vs.map((v, i) => `${(i * W / (vs.length - 1)).toFixed(1)},${(H - 6 - (mx > mn ? (v - mn) / (mx - mn) : .5) * (H - 12)).toFixed(1)}`).join(' ')}"/></svg>`; })() : '';
+  // posting streak: weeks in a row (up to this one) with at least one post
+  let streak = 0; for (let w = 0; w < 104; w++) { const from = addDays(weekMon(t), -7 * w), to = addDays(from, 6); if (posted.some(p => p.date >= from && p.date <= to)) streak++; else if (w) break; }
+  const tags = new Map(); for (const p of posted) for (const h of String(p.hashtags || '').match(/#[\p{L}\p{N}_]+/gu) || []) { const e = tags.get(h.toLowerCase()) || { k: h.toLowerCase(), n: 0, sum: 0 }; e.n++; e.sum += reach(p); tags.set(e.k, e); }
+  const bestTags = [...tags.values()].filter(e => e.n >= 2).map(e => ({ ...e, avg: e.sum / e.n })).sort((x, y) => y.avg - x.avg).slice(0, 6);
+  const tile = (k, v, h = '') => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${h ? `<div class="h">${h}</div>` : ''}</div>`;
+  const nf = v => v == null ? '–' : kfmt(Math.round(v));
+  return `<section class="panel inshead"><div class="inscard ${net.toLowerCase()}"><small>${esc(a?.handle ? '@' + String(a.handle).replace(/^@/, '') + ' · ' : '')}${net}</small><b>${f != null ? kfmt(f) : '–'}</b><small>followers${g != null ? ` · ${g >= 0 ? '+' : ''}${kfmt(g)} in 30 days` : ''}</small>${spark}</div>
+      <div class="insbtns">${a ? `<label class="btn small primary">Read a screenshot<input type="file" accept="image/*" class="vh" data-insshot="${net}"></label><button class="btn small" data-act="open" data-id="${a.id}">Update numbers</button>` : `<button class="btn small primary" data-act="new" data-v="accounts">+ Add your ${net} account</button>`}</div></section>
+    <div class="tiles instiles">${tile('Views', nf(views), 'last 30 days')}${tile('Engagement', views ? (100 * eng / views).toFixed(1).replace('.', ',') + '%' : '–', 'likes, comments, shares, saves')}${tile('Posts', String(last.length), 'last 30 days')}
+      ${tile('Saves', nf(pin?.saves ?? (sum(last, 'saves') || sum(last, 's7'))), '30 days')}${tile('Shares', nf(sum(last, 'shares')), '30 days')}${tile('Link clicks', nf(pin?.outbound ?? num(a?.linkClicks)), 'last 30 days')}${tile('Profile visits', nf(num(a?.profileVisits)), 'last 30 days')}
+      ${net !== 'Pinterest' ? tile('Watch time', watch != null ? Math.round(watch) + 's' : '–', 'average per video') + tile('Watched to the end', done != null ? Math.round(done) + '%' : '–', 'average') : ''}</div>
+    <div class="panels">${panel('Rhythm and audience', `<div class="lrows"><div class="lrow"><span class="lmain"><b>Posting streak</b><span>${plural(streak, 'week')} in a row with a post</span></span></div><div class="lrow"><span class="lmain"><b>Reach vs followers</b><span>${f && last.length ? `${Math.round(100 * views / last.length / f)}% of your followers per post on average` : 'Add views and followers to see this'}</span></span></div><div class="lrow"><span class="lmain"><b>Followers per post</b><span>${fpp != null ? `${kfmt(Math.round(fpp))} new followers on average` : 'Note “New followers” on a post'}</span></span></div><div class="lrow"><span class="lmain"><b>Who follows you</b><span>${esc([a?.audienceAge, a?.audienceCity, a?.audienceGender].filter(Boolean).join(' · ') || 'Add age, cities and gender on your account')}</span></span></div></div>`)}
+      ${bestTags.length ? panel('Best hashtags', avgTable(bestTags, 'Average views by hashtag')) : ''}</div>`;
+}
+// a screenshot of your insights (Instagram, TikTok or Pinterest): the numbers next to the words it knows, in English or Dutch
+const INSIGHT_WORDS = [['followers', /^(followers|volgers)$/i], ['profileVisits', /profile (visits|activity)|profielbezoeken|profielweergaven/i], ['linkClicks', /(link|website|external link) (taps|clicks)|websitetikken|linkklikken|outbound clicks|uitgaande klikken/i], ['reach', /accounts reached|bereikte accounts/i]];
+function parseInsights(text) {
+  const out = {}, lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean), val = v => { const m = String(v).match(/([\d.,]+)\s*([kKmM])?/); if (!m) return null; let n = num(m[1].replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); if (n == null) return null; if (/k/i.test(m[2] || '')) n *= 1e3; if (/m/i.test(m[2] || '')) n *= 1e6; return Math.round(n); };
+  lines.forEach((l, i) => { for (const [k, re] of INSIGHT_WORDS) { if (out[k] != null || !re.test(l.replace(/[\d.,]+\s*[kKmM]?/g, '').trim())) continue; const same = val(l), near = same ?? val(lines[i - 1] || '') ?? val(lines[i + 1] || ''); if (near != null) out[k] = near; } });
+  const age = String(text).match(/\b(1[3-8]|2[0-9]|3[0-9]|4[0-9])\s*[-–]\s*(2[0-9]|3[0-9]|4[0-9]|5[0-9]|64)\b/); if (age) out.audienceAge = `${age[1]}-${age[2]}`;
+  return out;
+}
+document.addEventListener('change', async e => {
+  const inp = e.target.closest?.('[data-insshot]'); if (!inp || !inp.files?.[0] || !C) return;
+  const net = inp.dataset.insshot, a = accOf(net); if (!a) return; C.toast('Reading your screenshot…');
+  try { const got = parseInsights(await ocrImage(inp.files[0])); const keys = Object.keys(got).filter(k => k !== 'reach');
+    if (!keys.length) { C.toast('No numbers found. Try a screenshot of the overview, or type them in.'); return; }
+    const patch = { ...got, ...(got.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: got.followers } } : {}) }; delete patch.reach;
+    await save(a, patch); C.toast(`Saved: ${keys.map(k => ({ followers: 'followers', profileVisits: 'profile visits', linkClicks: 'link clicks', audienceAge: 'age group' })[k]).join(', ')}`); C.render();
+  } catch (err) { console.error(err); C.toast('Could not read the screenshot. Please try again.'); }
+  inp.value = '';
+});
 function socialInsights(host) {
-  const t = today(), posted = recs('posts').filter(p => p.stage === 'Posted' && p.date);
+  const net0 = insNet(), net = net0 === 'All' ? '' : net0;
+  if (net === 'Pinterest') { host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">Pinterest</span></div>${insSeg()}${insAccount('Pinterest', recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, 'Pinterest')))}<div data-pnhost></div>`; socialPinterest(host.querySelector('[data-pnhost]'), true); return; }
+  const t = today(), posted = recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, net));
   const months = Array.from({ length: 6 }, (_, i) => addMonths(t.slice(0, 7) + '-01', i - 5).slice(0, 7));
   const per = months.map(m => { const l = posted.filter(p => p.date.startsWith(m)); return { m, n: l.length, views: l.reduce((a, p) => a + reach(p), 0), eng: l.reduce((a, p) => a + engage(p), 0) }; });
   const maxV = Math.max(1, ...per.map(x => x.views)), withViews = posted.filter(p => reach(p) > 0);
@@ -2981,8 +3046,9 @@ function socialInsights(host) {
   const bal = pillars.map(pl => ({ pl, n: mine.filter(p => p.pillar === pl.id).length, goal: num(pl.perMonth) || 0 }));
   const reuse = recs('posts').filter(p => p.stage === 'Posted' && p.date && (p.repurpose || p.top) && diffDays(p.date, t) >= 90).sort((a, b) => reach(b) - reach(a));
   const best = byDay[0], bestT = byTime[0];
-  host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">${plural(posted.length, 'post')} out · ${kfmt(posted.reduce((a, p) => a + reach(p), 0))} views in total</span></div>
-  ${(() => { const a = pnAcc(), st = a?.pnStats; return a?.pnSync && st ? `<section class="panel lpanel"><div class="lph3"><h3>Pinterest, last 30 days</h3><button class="chip link" data-act="go" data-v="social/pinterest">Pinterest</button></div><div class="tiles">${fTile('Views', kfmt(st.impressions || 0), 'impressions')}${fTile('Saves', kfmt(st.saves || 0), 'saved')}${fTile('Clicks', kfmt((st.clicks || 0) + (st.outbound || 0)), 'pin and link')}</div></section>` : ''; })()}
+  host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">${net ? net + ' · ' : ''}${plural(posted.length, 'post')} out · ${kfmt(posted.reduce((a, p) => a + reach(p), 0))} views in total</span></div>
+  ${insSeg()}${net ? insAccount(net, posted) : insAllCards()}
+  ${(() => { const a = pnAcc(), st = a?.pnStats; return !net && a?.pnSync && st ? `<section class="panel lpanel"><div class="lph3"><h3>Pinterest, last 30 days</h3><button class="chip link" data-act="go" data-v="social/pinterest">Pinterest</button></div><div class="tiles">${fTile('Views', kfmt(st.impressions || 0), 'impressions')}${fTile('Saves', kfmt(st.saves || 0), 'saved')}${fTile('Clicks', kfmt((st.clicks || 0) + (st.outbound || 0)), 'pin and link')}</div></section>` : ''; })()}
   <div class="panels">
     ${panel('Views per month', posted.length ? `${chart}<p class="lnone">Hover or tap a month for likes, comments and shares.</p>` : quiet('Posts with the stage Posted and a date show up here. Instagram and TikTok posts sync their numbers by themselves.'))}
     ${panel('Best time to post', withViews.length >= 3 ? `${best ? `<p class="lbig">${esc(best.k)}${bestT ? ', ' + esc(bestT.k.split(' (')[0].toLowerCase()) : ''}</p><p class="lnone">Your posts get the most views on average then. ${withViews.length < 15 ? 'With more posts this gets more reliable.' : ''}</p>` : ''}<p class="dsub">By day</p>${avgTable(byDay, 'Average views by day')}${byTime.length ? `<p class="dsub">By time of day</p>${avgTable(byTime, 'Average views by time of day')}` : quiet('Give your posts a time (At) to see the best time of day.')}` : quiet('Once 3 posts have views, this shows which day and time work best.'))}
@@ -3684,8 +3750,10 @@ function fDebtBal(d) {
   const s = fSeq(d);
   return (num(d.balance) || 0) - fSum(recs('ftx').filter(x => x.debt === d.id && fSeq(x) > s)) + (d.account ? fSum(recs('ftx').filter(x => x.account === d.account && !x.debt && fSeq(x) > s)) : 0);
 }
-const fCadence = b => b.cadence === 'Every N months' ? `every ${num(b.every) || 1} months` : b.cadence === 'Weekly' && num(b.every) > 1 ? `every ${b.every} weeks` : (b.cadence || 'Monthly').toLowerCase();
+const fCadence = b => b.cadence === 'After shipping' ? (b.shipped ? '30 days after shipping' : 'after shipping, date follows') : b.cadence === 'Every N months' ? `every ${num(b.every) || 1} months` : b.cadence === 'Weekly' && num(b.every) > 1 ? `every ${b.every} weeks` : (b.cadence || 'Monthly').toLowerCase();
 function fDates(b, from, to) {
+  if (b._dates) return b._dates.filter(d => d >= from && d <= to);
+  if (b.cadence === 'After shipping') return b.active !== false && b.shipped && addDays(b.shipped, 30) >= from && addDays(b.shipped, 30) <= to ? [addDays(b.shipped, 30)] : [];
   if (b.active === false || !b.anchor) return [];
   const out = [], n = Math.max(1, num(b.every) || 1), ok = d => d >= from && d <= to && (!b.ends || d <= b.ends);
   if (b.cadence === 'Weekly') { for (let d = b.anchor, i = 0; d <= to && i < 2000; d = addDays(d, 7 * n), i++) if (ok(d)) out.push(d); return out; }
@@ -3698,9 +3766,17 @@ const fNext = b => fDates(b, today(), addMonths(today(), 25))[0] || null;
    and what the app counts on ahead: the average of the last three, or the amount you set while there is no history */
 const billPaid = b => recs('fpaid').filter(p => p.bill === b.id && p.paid).map(p => ({ date: p.date, amount: num(p.amount) ?? num(L.byId[p.tx]?.amount) })).filter(x => x.amount != null).sort((x, y) => String(y.date).localeCompare(String(x.date)));
 function billAmount(b) { if (!b.varies) return num(b.amount) || 0; const l = billPaid(b).slice(0, 3); return l.length ? Math.round(100 * l.reduce((n, x) => n + x.amount, 0) / l.length) / 100 : num(b.amount) || 0; }
+/* Klarna and other pay-later orders: pay 30 days after shipping, or in 3 parts (one when you order, then after 30 and 60 days).
+   Each order becomes a payment that shows wherever repeats do; until it ships there is no date yet. */
+const payLaterOrders = () => recs('orders').filter(o => isOwe(L.byId[o.payAcc]) && L.byId[o.payAcc].type === 'Pay later' && !['Returned'].includes(o.status) && num(o.price));
+const orderShipped = o => o.shipped || (['Delivered', 'Returning', 'Kept'].includes(o.status) && (o.received || o.expected)) || '';
+function payLaterBills() {
+  return payLaterOrders().map(o => { const sh = orderShipped(o), three = o.plan === 'In 3 parts', amt = num(o.payAmount) ?? num(o.price), acc = L.byId[o.payAcc];
+    return { id: o.id, kind: 'orders', name: `${acc?.name || 'Pay later'} · ${[o.shop, o.name].filter(Boolean).join(' · ') || 'Order'}`, amount: three ? Math.round(amt / 3 * 100) / 100 : amt, type: 'Pay later', cadence: 'After shipping', emoji: '🛍️', payAcc: o.payAcc, _order: o, _dates: three ? (o.ordered ? [o.ordered, addDays(o.ordered, 30), addDays(o.ordered, 60)] : []) : sh ? [addDays(sh, 30)] : [] }; });
+}
 function fOccs(from, to) {
-  const pm = new Map(recs('fpaid').map(p => [p.occ, p])), amt = new Map(recs('fbills').map(b => [b.id, billAmount(b)]));
-  return recs('fbills').flatMap(b => fDates(b, from, to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped }; }))
+  const pm = new Map(recs('fpaid').map(p => [p.occ, p])), plb = payLaterBills(), amt = new Map([...recs('fbills'), ...plb].map(b => [b.id, b._order ? b.amount : billAmount(b)]));
+  return [...recs('fbills'), ...plb].flatMap(b => fDates(b, from, to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped }; }))
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 const fMoved = x => !!(x.category && L.byId[x.category]?.nospend);
@@ -6007,6 +6083,13 @@ function fieldInner(kind, f, D) {
       if (f.tiles) return span + `<div class="ltiles">${opts.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
+    case 'acctiles': {
+      // your accounts (and pots) as tiles: a pot sets "comes out of pot", any other account "paid from"
+      const l = fAccs().filter(a => f.pots || a.type !== 'Pot'), cur = f.pots ? (D.pot || D.account) : D[f.k], ca = L.byId[cur], kk = f.pots ? 'from' : f.k;
+      if (!l.length) return span + '<p class="lnone">Add your accounts under Finance first.</p>';
+      const pm = kind === 'fbills' && ca?.type === 'Pot' ? fPerMonth({ ...D, amount: num(D.amount) || 0 }) : 0;
+      return span + `<div class="ltiles acctiles">${l.map(a => `<button type="button" class="ltile" data-acct="${kk}" data-id="${a.id}" aria-pressed="${a.id === cur}"><span>${esc(a.emoji || accIcon(a))}</span>${esc(a.name || 'Account')}</button>`).join('')}</div>${pm ? `<p class="lnone">Put aside in this pot: <b>${eur(pm)}</b> a month.</p>` : ''}`;
+    }
     case 'pphoto': {
       const src = D._previews?.[f.k] || '';
       return span + `<div class="lphoto">${src ? `<img src="${esc(src)}" alt="">` : v ? `<img data-spath="${esc(v)}" alt="">` : ''}<div class="lphb"><label class="btn small">${v || src ? 'Replace' : 'Take or choose photo'}<input type="file" accept="image/*" capture="user" class="vh" data-photo="${f.k}"></label>${src || v ? `<button type="button" class="btn small ghost" data-photox="${f.k}">Remove</button>` : ''}</div><p class="lphnote">Only you can see this photo.</p></div>`;
@@ -6138,8 +6221,8 @@ function openEditor(kind, id, preset = {}) {
     body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
       // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
       const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
-      const main = [], more = []; K.fields.forEach((f, i) => (i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type) ? main : more).push(f));
-      if (more.length < 3) { main.push(...more); more.length = 0; }
+      const main = [], more = []; K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type)) ? main : more).push(f));
+      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; }
       return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => f.label.split(' (')[0]).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; })()}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
@@ -6350,6 +6433,7 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
+    else if (d.acct) { const a = L.byId[d.id], same = d.acct === 'from' ? (D.pot || D.account) === d.id : D[d.acct] === d.id; if (d.acct === 'from') { if (same) { D.pot = ''; D.account = ''; } else if (a?.type === 'Pot') { D.pot = d.id; } else { D.account = d.id; D.pot = ''; } } else D[d.acct] = same ? '' : d.id; redraw(d.acct); }
     else if (d.relpick) pickRel(d.relpick, d.id);
     else if (d.relnew) { const f = fdef(d.relnew); try { const nid = await create(f.to, { name: d.v }); pickRel(d.relnew, nid); } catch {} }
     else if (d.photox) { const k = d.photox; D[k] = ''; delete D._blobs[k]; if (D._previews[k]) URL.revokeObjectURL(D._previews[k]); delete D._previews[k]; redraw(k); }
@@ -6360,6 +6444,8 @@ function openEditor(kind, id, preset = {}) {
     else if (b.hasAttribute('data-save')) {
       const msg = sh.querySelector('[data-msg]');
       const first = K.fields[0];
+      K.beforeSave?.(D);
+      if (kind === 'fbills' && !String(D.name || '').trim()) { msg.textContent = 'Give it a name first.'; sh.querySelector('[data-k="name"]')?.focus(); return; }
       if (['text'].includes(first.type) && !String(D[first.k] || '').trim() && !K.title) { msg.textContent = `Give it a ${first.label.toLowerCase()} first.`; sh.querySelector(`[data-k="${first.k}"]`)?.focus(); return; }
       b.disabled = true;
       try {
@@ -6395,7 +6481,7 @@ function factOf(f, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (f.type === 'money') return eur(num(v)); if (f.type === 'date') return niceDate(v); if (f.type === 'rating') return scFmt(sc10(v)) + '/10';
   if (f.type === 'num' || f.type === 'pct') return String(v).replace('.', ',') + (f.unit ? ' ' + f.unit : f.type === 'pct' ? '%' : '');
-  if (f.type === 'check') return v ? '✓' : null; if (f.type === 'rel') return relNames(v).join(', ') || null; if (f.type === 'time') return v;
+  if (f.type === 'check') return v ? '✓' : null; if (f.type === 'rel' || f.type === 'acctiles') return relNames(v).join(', ') || null; if (f.type === 'time') return v;
   return Array.isArray(v) ? v.join(', ') : String(v);
 }
 /* a chore with a timer and its small steps to tick; done saves the day and the minutes it took */
@@ -6418,7 +6504,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-chru
 function viewRecord(r) {
   const K = KINDS[r.kind]; if (!K) return openEditor(r.kind, r.id);
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
-  const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, r[f.k])]).filter(([, v]) => v);
+  const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
   const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
@@ -6536,6 +6622,13 @@ function todayExtras() {
     }
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
   return out;
+}
+// Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
+function moneyFocus() {
+  if (!recs('faccounts').length) return '<p class="lnone">No money set up yet.</p>';
+  const t = today(), hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), occ = fOccs(addDays(t, -7), addDays(t, 14)).filter(o => !o.paid && !o.skipped).slice(0, 4), pots = fAccs().filter(a => a.type === 'Pot');
+  return `${occ.length ? `<p class="dsub">Next bills</p>${occ.map(o => `<button type="button" class="trow" data-act="go" data-v="money/repeats"><span>${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}</span><span class="muted">${o.date < t ? 'overdue' : o.date === t ? 'today' : dayName(o.date)} · ${m(o.amount)}</span></button>`).join('')}` : '<p class="lnone">✓ No bills in the next 2 weeks.</p>'}
+    ${pots.length ? `<p class="dsub">Pots</p><div class="lwrap">${pots.map(p => { const b = fBalance(p); return `<button class="chip" data-act="go" data-v="money/repeats">${esc(p.emoji || '🫙')} ${esc(p.name || 'Pot')}${b != null ? ` · ${m(b)}` : ''}</button>`; }).join('')}</div>` : ''}`;
 }
 // a link to your inbox: paste it, the nightly round sorts it to the right list
 function addLinkSheet() {
@@ -7698,6 +7791,7 @@ document.addEventListener('click', async e => {
     case 'facet2': u.facet2 = u.facet2 === d.v ? '' : d.v; C.render(); break;
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
+    case 'insnet': L.insNet = d.v; { const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; } C.render(); break;
     case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
@@ -8069,7 +8163,7 @@ function fComingFill(fill) {
   const rv = ingViewOf('repView', 'list'), sw = ingViewSeg('repView', rv, [['list', 'List'], ['cal', 'Calendar']]);
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
-  fill.innerHTML = `${fDupNote()}${sw}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
+  fill.innerHTML = `${fDupNote()}${sw}${payLaterPanel()}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
   ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
@@ -8488,7 +8582,7 @@ const SEARCH_TYPES = new Set(['text', 'long', 'select', 'multi', 'rel']);
 function searchText(r, f) {
   const v = r[f.k];
   if (v == null || v === '') return '';
-  return f.type === 'rel' ? relNames(v).join(', ') : Array.isArray(v) ? v.join(', ') : String(v);
+  return f.type === 'rel' || f.type === 'acctiles' ? relNames(v).join(', ') : Array.isArray(v) ? v.join(', ') : String(v);
 }
 function search(q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
@@ -9436,7 +9530,30 @@ function orderCard(r) {
     ${its.length ? `<div class="ocitems">${its.map(x => `<div class="ocit"><span class="ocph">${esc(itemEmo({ name: x.n, kind: 'closet' }))}</span><span class="lmain"><b>${esc(x.n)}</b><small>${[x.p != null ? eur(x.p) : '', x.s ? 'size ' + x.s : ''].filter(Boolean).join(' · ')}</small></span>${arrived ? `<button type="button" class="chip" data-ordkeep="${x.i}" aria-pressed="${dec[x.i] === 'keep'}">👗 Keep</button><button type="button" class="chip" data-ordret="${x.i}" aria-pressed="${dec[x.i] === 'return'}">↩️ Return</button>` : ''}</div>`).join('')}</div>` : ''}
     <p class="lnone">${[r.orderNo ? '#' + esc(r.orderNo) : '', !arrived && r.expected ? `Arrives ${esc(dayName(r.expected))} ${esc(niceDate(r.expected))}` : '', r.track ? `<a href="${esc(r.track)}" target="_blank" rel="noopener">Track</a>` : ''].filter(Boolean).join(' · ')}</p>
     ${r.returnBy ? `<span class="chip ocret">↩️ Return by ${esc(niceDate(r.returnBy))}${r.shop ? ` (${returnDays(r.shop)} days at ${esc(r.shop)})` : ''}</span>` : ''}
-    ${!arrived ? `<button type="button" class="btn small" data-orddeliv>📬 It arrived</button>` : ''}</div>`;
+    ${payLaterCard(r)}${!arrived ? `<button type="button" class="btn small" data-orddeliv>📬 It arrived</button>` : ''}</div>`;
+}
+// on an order paid with Klarna (or another pay-later account): when to pay, or that the date follows once it ships
+function payLaterCard(r) {
+  const b = payLaterBills().find(x => x.id === r.id); if (!b) return '';
+  const paid = new Set(recs('fpaid').filter(p => p.paid).map(p => p.occ)), open = b._dates.filter(d => !paid.has(b.id + '@' + d)), acc = L.byId[r.payAcc]?.name || 'Pay later';
+  if (!b._dates.length) return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>Date follows</b><small>${eur(b.amount * (r.plan === 'In 3 parts' ? 3 : 1))} · ${r.plan === 'In 3 parts' ? 'in 3 parts, from the day you ordered' : '30 days after it ships'}</small></div>`;
+  if (!open.length) return `<div class="plcard done"><small>${esc(acc)}</small><b>✓ Paid</b></div>`;
+  return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>${esc(dayName(open[0]))} ${esc(niceDate(open[0]))}</b><small>${eur(b.amount)}${r.plan === 'In 3 parts' ? ` · part ${4 - open.length} of 3` : ' · 30 days after shipping'}</small><button type="button" class="btn small" data-act="occpay" data-v="${esc(b.id + '@' + open[0])}">Mark paid</button></div>`;
+}
+// everything you still owe per pay-later account (Klarna): open payments with a date, and orders whose date follows
+function payLaterPanel() {
+  const bills = payLaterBills(); if (!bills.length) return '';
+  const paid = new Set(recs('fpaid').filter(p => p.paid).map(p => p.occ)), hid = moneyHidden(), m = v => hid ? '€•••' : eur(v);
+  const by = new Map(); for (const b of bills) (by.get(b.payAcc) || by.set(b.payAcc, []).get(b.payAcc)).push(b);
+  return [...by].map(([aid, l]) => {
+    const rows = [], later = [];
+    for (const b of l) { const o = b._order, nm = esc([o.shop, o.name].filter(Boolean).join(' · ') || 'Order'); if (!b._dates.length) { later.push(`<div class="plrow"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>${o.plan === 'In 3 parts' ? 'add the order date' : 'not shipped yet · date follows'}</small></span><b>${m(num(o.payAmount) ?? num(o.price))}</b></div>`); continue; }
+      b._dates.forEach((d, i) => { const k = b.id + '@' + d; if (!paid.has(k)) rows.push({ d, html: `<div class="plrow ${d < today() ? 'late' : ''}"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>pay by ${esc(dayName(d))} ${esc(shortDate(d))}${o.plan === 'In 3 parts' ? ` · part ${i + 1} of 3` : ''}</small></span><b>${m(b.amount)}</b><button class="chip" data-act="occpay" data-v="${esc(k)}">Mark paid</button></div>`, amt: b.amount }); }); }
+    rows.sort((a, b) => a.d.localeCompare(b.d));
+    const owe = rows.reduce((n, x) => n + x.amt, 0) + l.filter(b => !b._dates.length).reduce((n, b) => n + (num(b._order.payAmount) ?? num(b._order.price)), 0);
+    if (!rows.length && !later.length) return '';
+    return `<section class="panel plpanel"><div class="plhead"><small>You owe ${esc(L.byId[aid]?.name || 'pay later')}</small><b>${m(owe)}</b><small>${plural(rows.length + later.length, 'payment')}${rows[0] ? ` · next ${esc(dayName(rows[0].d))} ${esc(shortDate(rows[0].d))}` : ''}</small></div>${rows.map(x => x.html).join('')}${later.join('')}</section>`;
+  }).join('');
 }
 async function orderDecide(r, i, how) {
   const keep = { ...(r.keep || {}) }; keep[i] = keep[i] === how ? '' : how; const its = orderItems(r), x = its.find(y => y.i === i);
@@ -9505,7 +9622,8 @@ function pnAffirmToday(shift = 0) {
 function visionStrip() {
   const l = (pnAcc()?.pnAffirm || []).filter(p => p.img); if (!l.length) return '';
   const slot = Math.floor(Date.now() / 6e5) + (L.vsShift || 0), i = ((slot % l.length) + l.length) % l.length, p = l[i];
-  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
+  // the whole picture, never cropped (text on a pin stays readable): portrait and landscape pins sit on a soft blur of themselves
+  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsbg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" aria-hidden="true"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; C?.render(); } });
 setInterval(() => { if (C && String(C.view?.()) === 'overview' && document.querySelector('.vstrip') && !document.querySelector('.scrim')) C.render(); }, 6e4);
@@ -9563,12 +9681,12 @@ function pnPinSheet(id) {
     try { await C.callFn('offers', { action: 'pnpost', id, board, link }); await load(); C.toast('Pinned on Pinterest'); } catch (e) { C.toast('Pinterest did not accept it: ' + e.message); }
   });
 }
-function socialPinterest(host) {
+function socialPinterest(host, inner) {
   const a = pnAcc(), st = a?.pnStats, boards = a?.pnBoardList || [], on = !!a?.pnSync;
   if (on && Date.now() - a.pnSync > 6 * 36e5 && !L.pnTried) { L.pnTried = true; pnSync(true); }
   const mine = recs('posts').filter(p => p.pnId).sort((x, y) => (num(y.pnViews) || 0) - (num(x.pnViews) || 0));
   const n = v => v == null ? '–' : kfmt(v);
-  host.innerHTML = `${head('Pinterest')}
+  host.innerHTML = `${inner ? '' : head('Pinterest')}
   <div class="ltools">${on ? `<button class="btn small primary" data-act="pnsync">Refresh</button>${a.url ? `<a class="btn small" href="${esc(a.url)}" target="_blank" rel="noopener">Open Pinterest</a>` : ''}<span class="lnone">${esc(a.handle || '')} · refreshed ${esc(relDay(iso(new Date(a.pnSync))))}</span>` : '<button class="btn small primary" data-act="pnconnect">Link Pinterest</button>'}</div>
   ${on ? '' : `<div class="banner">${quiet('Link your Pinterest business account. Then you choose per board where it goes in the app: your moodboard, inspiration, affirmations, vision board, outfits, self-care ideas or trips. You also see your stats and pin your posts from the app.')}</div>`}
   ${on ? `<div class="tiles">${fTile('Views', n(st?.impressions), 'last 30 days')}${fTile('Saves', n(st?.saves), 'last 30 days')}${fTile('Pin clicks', n(st?.clicks), 'last 30 days')}${fTile('To your link', n(st?.outbound), 'outbound clicks')}</div>${a.pnStatsError ? `<p class="lnone">Stats did not load: ${esc(a.pnStatsError)}</p>` : ''}` : ''}
@@ -11592,7 +11710,7 @@ return {
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : '',
   // one part's card for 'Your top 4' on Today
-  focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') { L.inMoneyTile = true; try { return `<div class="mtileeye">${eyeBtn()}</div>` + f(); } finally { L.inMoneyTile = false; } } return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
+  focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') return moneyFocus(); return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
   // every photo path the lists use, once they loaded fresh from Supabase (null until then)
   records: () => L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })),
   photoRefs: () => L.fresh || L.missing ? JSON.stringify(L.all) : null,
