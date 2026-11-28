@@ -317,3 +317,8 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Trip: weather on top; Plan, Outfits, Packing, Money.
 - Nails: ideas for the next set (Pinterest board with role Nail ideas, Instagram and TikTok saves), your sets with days lasted, read in saves from the data download.
 - Gifts: people with their birthday; a nudge 2 weeks before.
+
+## Many screenshots at once (Nov 2026, v259)
+- **Where:** both. "Add from screenshots" on Loyalty cards, "From screenshots" at the top of the + Add sheet and as a quick button on Today. Up to 20 at a time.
+- **Flow:** the app reads each screenshot (barcode or QR, and the text), guesses the type (loyalty card, online order, social insights), then shows a list to check: name, number, type and a tick. Save all saves only what is ticked.
+- **Per card:** the code (barcode or QR, or the number), the shop name with logo and colour, and the screenshot as the card's front photo. A name guessed from the card colour says "check it". A card you already have is unticked.
