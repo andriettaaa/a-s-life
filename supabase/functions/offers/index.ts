@@ -1,5 +1,5 @@
 // Supermarket deals → A’s Life. A weekly task reads the folders of Dirk, Aldi and Albert Heijn, looks through
-// your recipes and pantry, and sends this week's deals plus a meal plan here. Two actions, both POST with your token:
+// your recipes and pantry, and sends next week's deals plus a meal plan (as suggestions) here. Two actions, both POST with your token:
 //   { "token": "...", "action": "recipes" }  → your recipes (name, category, servings, ingredients) and pantry
 //   { "token": "...", "action": "save", "week": { "start": "2026-11-04", "end": "2026-11-10" },
 //     "offers": [{ "store": "Dirk", "name": "Kipfilet 1 kg", "price": 6.99, "was": 9.49, "deal": "25% korting", ... }],
@@ -1287,7 +1287,7 @@ Deno.serve(async req => {
         const on = fold(o.name);
         if (mineIngs.some((i: any) => fold(i.name).split(/[^a-z]+/).filter((w: string) => w.length >= 4 && !SKIP.has(w)).some((w: string) => on.includes(w)))) hits.push(`${o.name} (${o.store})`);
       }
-      await send(uid, { title: 'Deals of the week are in', body: `${offers.length} deals at ${[...new Set(offers.map((o: any) => o.store))].slice(0, 4).join(', ')}${n ? `, and ${n} dinners that use them` : ''}.`, url: './#kitchen/deals', tag: 'deals' });
+      await send(uid, { title: "Next week's deals are in", body: `${offers.length} deals at ${[...new Set(offers.map((o: any) => o.store))].slice(0, 4).join(', ')}${n ? `, and ${n} dinners that use them, waiting in your meal plan as suggestions to accept` : ''}.`, url: './#kitchen/meals', tag: 'deals' });
       if (hits.length) await send(uid, { title: `${hits.length === 1 ? 'One of your products is' : hits.length + ' of your products are'} on sale`, body: hits.slice(0, 4).join(', ') + (hits.length > 4 ? ` and ${hits.length - 4} more` : '') + '.', url: './#kitchen/deals', tag: 'mydeals' });
       return json({ ok: true, offers: offers.length, plan: planId, meals: mrows.length });
     }
