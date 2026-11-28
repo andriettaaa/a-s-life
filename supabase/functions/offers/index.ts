@@ -850,7 +850,7 @@ Deno.serve(async req => {
     }
     // the fill-in page: every record of the kinds asked for, and saving what the user typed there
     //   { "token": "...", "action": "scanlist", "kinds": ["beauty", "recipes", ...] } → {items: [{id, kind, data}]}
-    //   { "token": "...", "action": "usersave", "items": [{ "id": "...", "fields": { ... } }] } → sets these fields (the user's own answers)
+    //   { "token": "...", "action": "usersave", "items": [{ "id": "...", "fields": { ... } }] } → sets these fields (the user's own answers); with "kind": "fcats" and a new id it makes a category
     if (body.action === 'scanlist') {
       const kinds = (Array.isArray(body.kinds) ? body.kinds : []).map((k: unknown) => str(k, 30)).filter(Boolean).slice(0, 40);
       if (!kinds.length) return json({ error: 'Send the kinds to list' }, 400);
@@ -866,10 +866,13 @@ Deno.serve(async req => {
       for (const it of items) {
         const id = str(it?.id, 60); if (!id || !it.fields || typeof it.fields !== 'object') continue;
         const { data: row, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).eq('id', id).maybeSingle();
-        if (error) throw error; if (!row) continue;
-        const d = { ...row.data };
+        if (error) throw error;
+        // a new record of a few simple kinds (like a category) may be made with a fresh id
+        if (!row && !['fcats'].includes(String(it.kind || ''))) continue;
+        const kind = row?.kind || String(it.kind);
+        const d = { ...(row?.data || { created: Date.now() }) };
         for (const [k, v] of Object.entries(it.fields)) { if (['id', 'kind'].includes(k)) continue; if (v === null) delete d[k]; else d[k] = k === 'photo' && typeof v === 'string' && /^https?:/.test(v) ? await keepPhoto(uid, v) : v; }
-        const { error: e2 } = await sb.from('records').upsert({ user_id: uid, id, kind: row.kind, data: d, updated_at: new Date().toISOString() });
+        const { error: e2 } = await sb.from('records').upsert({ user_id: uid, id, kind, data: d, updated_at: new Date().toISOString() });
         if (e2) throw e2; saved++;
       }
       return json({ ok: true, saved });
