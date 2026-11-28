@@ -1046,7 +1046,7 @@ const KINDS = {
     side: r => eur(num(r.amount)),
     quick: r => { const o = fOpenOcc(r); return o ? { on: false, label: 'Mark as paid', act: () => fPayOcc(o) } : null; },
     // what the repeats you see cost together; stopped ones don't count
-    total: (l, u) => { const a = l.filter(b => b.active !== false), m = a.reduce((n, b) => n + fPerMonth(b), 0); return insMoveNote() + `<div class="tiles lt3 ltotal">${fTile(esc({ Bill: 'Bills', Subscription: 'Subscriptions', Insurance: 'Insurances', Debt: 'Debts' }[u.facet] || 'Repeats'), String(a.length), 'active')}${fTile('Per month', eur(m), 'all together')}${fTile('Per year', eur(12 * m), 'all together')}</div>`; }
+    total: (l, u) => { const a = l.filter(b => b.active !== false), m = a.reduce((n, b) => n + fPerMonth(b), 0); if (!u.facet) return insMoveNote() + repTotalsHTML(l); return insMoveNote() + `<div class="tiles lt3 ltotal">${fTile(esc({ Bill: 'Bills', Subscription: 'Subscriptions', Insurance: 'Insurances', Debt: 'Debts' }[u.facet] || 'Repeats'), String(a.length), 'active')}${fTile('Per month', eur(m), 'all together')}${fTile('Per year', eur(12 * m), 'all together')}</div>`; }
   },
   fpaid: {
     one: 'paid bill', many: 'Paid bills',
@@ -1766,7 +1766,7 @@ const NAV_FIX = {
       'reports': ['Overview', 'stats'], 'plan/mindstats': ['Mind', 'stats', ''], 'body/stats': ['Body', 'stats', ''], 'fit/stats': ['Train', 'stats', ''], 'care/skinstats': ['Skin', 'stats', ''], 'plan/planstats': ['Plans', 'stats', ''], 'wish/stats': ['Wishlist', 'stats', ''],
       'wish/master': ['All wishes'], overview: ['Today'] } },
   kitchen: { flat: 1, hide: ['todo'], set: { today: ['Today', 0, 0, 'kov'], stats: ['Stats', 0, 0, 'kov'], recipes: ['Recipes'], meals: ['Meal plan'], foodlog: ['Food', 0, 0, 'klog'], drinks: ['Drinks', 0, 0, 'klog'], cooked: ['Cooked', 0, 0, 'klog'], pantry: ['Pantry'], groceries: ['Groceries'], gear: ['Kitchen gear', 0, 0, 'kspul'], shops: ['Shops', 0, 0, 'kspul'] } },
-  money: { groups: { plan: ['Goals and debt', P.target], look: ['Review', P.trend] }, hide: ['todo'], set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], repeats: ['Fixed costs', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], cards: ['Loyalty cards'], reviews: ['Months'], plan: ['Goals'], debt: ['Debt'], forecast: ['Forecast'], year: ['Year'], networth: ['Net worth'] } },
+  money: { groups: { plan: ['Goals and debt', P.target], look: ['Review', P.trend] }, hide: ['todo'], set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], repeats: ['Repeats', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], cards: ['Loyalty cards', 0, 0, 'uit'], reviews: ['Months'], plan: ['Goals'], debt: ['Debt'], forecast: ['Forecast'], year: ['Year'], networth: ['Net worth'] } },
   home: { hide: ['todo'], set: { today: ['Today'], chores: ['Schedule', 0, 0, 'clean'], houselog: ['Log', 0, 0, 'clean'], inventory: ['Moving list', 0, 0, 'move'], mood: ['Moodboard', 0, 0, 'move'], plants: ['Plants'], repairs: ['Repairs'] } },
   social: { groups: { work: ['Tasks', P.check], create: ['Create', P.phone], grow: ['Results', P.trend], library: ['Library', P.book] }, hide: ['todo'], set: { today: ['Today'], ideas: ['Ideas'], plan: ['Planning'], collabs: ['Deals', 0, 0, 'collab'], income: ['Income', 0, 0, 'collab'] } }
 };
@@ -1865,7 +1865,7 @@ const PAGES = {
   'money/today': { render: moneyToday, adds: ['ftx', 'fincome', 'fbills', 'fchecks'] },
   'money/cards': { render: cardsPage, adds: ['lcards'] },
   'money/spending': { title: 'Spending', segs: [{ key: 'plan', label: 'Your plan', kind: 'ftx', fill: fEnvFill, tools: false }, { key: 'all', label: 'Everything in and out', kind: 'ftx', fill: fAllFill, tools: false }] },
-  'money/repeats': { title: 'Fixed costs', segs: [{ key: 'coming', label: 'Coming up', kind: 'fbills', fill: fComingFill, tools: false }, { kind: 'fbills', label: 'Repeats' }, { key: 'in', label: 'Money in', kind: 'fincome' }, { key: 'split', label: 'Split my pay', kind: 'fbills', fill: fSplitFill, tools: false }] },
+  'money/repeats': { title: 'Repeats', segs: [{ key: 'coming', label: 'Coming up', kind: 'fbills', fill: fComingFill, tools: false }, { kind: 'fbills', label: 'Repeats' }, { key: 'in', label: 'Money in', kind: 'fincome' }, { key: 'split', label: 'Split my pay', kind: 'fbills', fill: fSplitFill, tools: false }] },
   'money/plan': { title: 'Goals', segs: [{ kind: 'fgoals', top: fGoalsTop }, { key: 'safety', label: 'Safety net', kind: 'fgoals', fill: fSafetyFill, tools: false }, { key: 'chall', label: 'Challenges', kind: 'fgrid', fill: fChallFill, tools: false }, { key: 'wait', label: 'Wait list', kind: 'fwait', fill: fWaitFill, tools: false }] },
   'money/debt': { title: 'Debt', segs: [{ key: 'free', label: 'Debt-free date', kind: 'fdebts', fill: fDebtFreeFill, tools: false }, { key: 'method', label: 'Snowball or avalanche', kind: 'fdebts', fill: fMethodFill, tools: false }, { kind: 'fdebts', label: 'Your debts' }, { key: 'made', label: 'Payments made', kind: 'ftx', fill: fPaymentsFill, tools: false }] },
   'money/forecast': { render: moneyForecast, adds: ['ftx', 'fbills', 'fincome'] },
@@ -2060,7 +2060,11 @@ const photoOf = r => hasPhotos(KINDS[r.kind]) ? r.photo : '';
 const PRODUCTS = new Set(['offers', 'gear', 'beauty', 'supplements', 'inventory', 'fitgear', 'wishes', 'ingredients', 'fwait']);
 const viewMode = K => { try { const v = localStorage.getItem('lview2:' + K.kind); if (v === 'rows' || v === 'cards' || v === 'table') return v; } catch {} return 'cards'; };  // every list opens as tiles; the switch remembers a list per kind
 const setViewMode = (K, v) => { try { localStorage.setItem('lview2:' + K.kind, v); } catch {} };
-const viewSwitch = K => `<div class="seg lviews" role="group" aria-label="Show as">${[['cards', 'Tiles', P.grid], ['rows', 'List', P.list], ['table', 'Table', P.doc]].map(([v, l, ic]) => `<button data-act="lview" data-v="${v}" aria-pressed="${viewMode(K) === v}" aria-label="${l}" title="${l}">${svg(ic)}</button>`).join('')}</div>`;
+// tile size for every list, per device: small, medium or large
+const lsize = () => { try { return localStorage.getItem('lsize') || 'm'; } catch { return 'm'; } };
+const sizeSwitch = K => viewMode(K) !== 'cards' ? '' : `<div class="seg lsizes" role="group" aria-label="Tile size">${[['s', 'S'], ['m', 'M'], ['l', 'L']].map(([v, l]) => `<button data-act="lsize" data-v="${v}" aria-pressed="${lsize() === v}" title="${{ s: 'Small', m: 'Medium', l: 'Large' }[v]} tiles">${l}</button>`).join('')}</div>`;
+document.documentElement.dataset.lsize = lsize();
+const viewSwitch = K => sizeSwitch(K) + `<div class="seg lviews" role="group" aria-label="Show as">${[['cards', 'Tiles', P.grid], ['rows', 'List', P.list], ['table', 'Table', P.doc]].map(([v, l, ic]) => `<button data-act="lview" data-v="${v}" aria-pressed="${viewMode(K) === v}" aria-label="${l}" title="${l}">${svg(ic)}</button>`).join('')}</div>`;
 const tick = (label, on, attrs) => `<button class="lquick ${on ? 'on' : ''}" ${attrs} aria-pressed="${on}">${on ? svg(P.check) : ''}${esc(label)}</button>`;
 /* ---------- stock counters: how many pieces or how much is left, with + and − ---------- */
 const COUNTED = new Set(['ingredients', 'beauty', 'supplements']);
@@ -2582,7 +2586,7 @@ function openReview(recipeId, date = today()) {
   });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.rset) { const cur = sc10(D.score) || 0, v = b.dataset.v; const x = v === 'clear' ? 0 : /^[+-]/.test(v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(v)) * 10) / 10)) : Number(v); D.score = x ? x / 2 : 0; sh.querySelector('[data-rvscore]').innerHTML = fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, { score: D.score }); }
+    if (b.dataset.rset) { const cur = sc10(D.score) || 0, v = b.dataset.v; const x = v === 'clear' ? 0 : /^[+-]/.test(v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(v)) * 10) / 10)) : cur === Number(v) && Number(v) < 10 ? Number(v) + .5 : Number(v); D.score = x ? x / 2 : 0; sh.querySelector('[data-rvscore]').innerHTML = fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, { score: D.score }); }
     if (b.dataset.rk) { const k = b.dataset.rk; D[k] = D[k] === b.dataset.v ? '' : b.dataset.v; sh.querySelectorAll(`[data-rk="${k}"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.v === D[k])); }
     if (b.dataset.rm) { const k = b.dataset.rm, a = D[k], i = a.indexOf(b.dataset.v); i >= 0 ? a.splice(i, 1) : a.push(b.dataset.v); b.setAttribute('aria-pressed', i < 0); }
     if (b.dataset.ri) {
@@ -3941,7 +3945,7 @@ function moneyYear(host) {
   <div class="tiles lt3">${fTile('Costs that don’t come monthly', eur(oddSum), 'in the next 365 days')}${fTile('Put aside each month', eur(oddSum / 12), 'covers every yearly cost on time')}${fTile('Already in pots', fEur0(inPots), 'kept out of safe to spend', 'mgood')}</div>
   ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span>${esc(b.label)}</span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
     <p class="mlegend"><span><i style="background:var(--c8)"></i>Every month</span><span><i style="background:var(--c7)"></i>Once in a while</span><span>- - - Average month, yearly costs included: ${eur(avg)}</span></p>
-    <p class="mmuted">Your fixed costs come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
+    <p class="mmuted">Your repeats come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
   ${MP('Pots for the big ones', bills.length ? `<div class="lrows">${bills.map(b => { const nx = fNext(b), months = nx ? Math.max(1, Math.round(diffDays(t, nx) / 30.4)) : 0; return `<div class="lrow mpot"><span class="lmain"><b>${esc(b.name)} <span class="mmuted">${eur(num(b.amount))}</span></b><span>${esc(fEvery(b))}${nx ? ` · due ${esc(shortDate(nx))}, in ${plural(months, 'month')}` : ''}${b.sink && months ? ` · put aside ${eur((num(b.amount) || 0) / months)} a month` : ''}</span></span><button class="btn small ${b.sink ? 'primary' : ''}" data-act="fsink" data-id="${b.id}">${b.sink ? 'Saving up' : 'Save up for it'}</button><button class="chip link" data-act="open" data-id="${b.id}">Edit</button></div>`; }).join('')}</div>` : quiet('No yearly costs yet.'))}`;
 }
 /* spending */
@@ -4125,7 +4129,13 @@ function subsPanel() {
   const t = today(), subs = recs('fbills').filter(b => b.type === 'Subscription' && b.active !== false).map(b => ({ b, y: perMonth(b) * 12 })).sort((a, c) => c.y - a.y);
   if (!subs.length) return '';
   const trials = subs.filter(x => x.b.trialEnds && x.b.trialEnds >= t && x.b.trialEnds <= addDays(t, 7));
-  return MP('Subscriptions', `${trials.map(x => `<p class="mlookline"><b>Free trial of ${esc(x.b.name)} ends ${esc(relDay(x.b.trialEnds))}.</b> Cancel before then if you don’t want to pay ${eur(num(x.b.amount))}.</p>`).join('')}
+  // price went up: the last two payments of a subscription differ by more than 2%
+  const rises = subs.map(x => { const p = recs('ftx').filter(r => r.bill && String(r.bill).split('@')[0] === x.b.id && num(r.amount)).sort((a, c) => (c.date || '').localeCompare(a.date || '')); return p.length > 1 && num(p[0].amount) > num(p[1].amount) * 1.02 && daysAgo(p[0].date) <= 60 ? { ...x, from: num(p[1].amount), to: num(p[0].amount) } : null; }).filter(Boolean);
+  // still using it? asked every 3 months per subscription, two at a time
+  const ask = subs.filter(x => !x.b.trialEnds && (!x.b.checked || daysAgo(x.b.checked) > 90) && !(x.b.created && Date.now() - x.b.created < 30 * 864e5)).slice(0, 2);
+  const nudges = rises.map(x => `<p class="mlookline"><b>${esc(x.b.name)} went up from ${eur(x.from)} to ${eur(x.to)}.</b> ${eur((x.to - x.from) * (x.y / (num(x.b.amount) || x.to)))} more a year. Still worth it?</p>`).join('')
+    + ask.map(x => `<div class="mlookline subask"><span><b>Still using ${esc(x.b.name)}?</b> ${eur(x.y)} a year.</span><span class="subbtns"><button class="btn small" data-act="subkeep" data-id="${x.b.id}">Yes, keep</button><button class="btn small" data-act="subcancel" data-id="${x.b.id}">Cancel it</button></span></div>`).join('');
+  return MP('Subscriptions', `${nudges}${trials.map(x => `<p class="mlookline"><b>Free trial of ${esc(x.b.name)} ends ${esc(relDay(x.b.trialEnds))}.</b> Cancel before then if you don’t want to pay ${eur(num(x.b.amount))}.</p>`).join('')}
     <p class="lbig">${eur(subs.reduce((n, x) => n + x.y, 0))} a year</p><p class="lnone">${plural(subs.length, 'subscription')} · ${eur(subs.reduce((n, x) => n + x.y, 0) / 12)} a month</p>
     <div class="lrows">${subs.map(x => `<button class="lrow lmain" data-act="open" data-id="${x.b.id}"><b>${esc(x.b.name)}</b><span>${eur(num(x.b.amount))} ${esc(fCadence(x.b))} · ${eur(x.y)} a year${x.b.trialEnds && x.b.trialEnds >= t ? ' · trial until ' + esc(shortDate(x.b.trialEnds)) : ''}</span></button>`).join('')}</div>`, mLink('Repeats', 'money/repeats'), 'subs');
 }
@@ -4961,7 +4971,7 @@ const cardColor = c => c.color || Object.entries(BRAND_COLORS).find(([k]) => nor
 const siteOf = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // a logo for any shop: your own upload, else the website's icon
 const logoUrl = r => r.logo ? (photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
-const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r); return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt',textContent:'${esc((r.name || '?').slice(0, 1).toUpperCase())}'}))">` : `<b class="${cls} txt">${esc((r.name || '?').slice(0, 1).toUpperCase())}</b>`; };
+const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r), e = r.emoji || '💳', bg = `background:linear-gradient(160deg,${toneOf(r)})`; return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt emo',textContent:'${esc(e)}',style:'${bg}'}))">` : `<b class="${cls} txt emo" style="${bg}">${esc(e)}</b>`; };
 const scriptCache = {};
 const loadScript = src => scriptCache[src] ||= new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete scriptCache[src]; bad(new Error('Could not load')); }; document.head.appendChild(s); });
 const cardsView = () => { try { return localStorage.getItem('cards:view') || (innerWidth >= 700 ? 'tiles' : 'stack'); } catch { return 'stack'; } };
@@ -5983,7 +5993,7 @@ function fieldInner(kind, f, D) {
         : st === 'ring' ? `<span class="sring lg ${x ? scCls(x) : 'sc0'}" style="--p:${(x || 0) * 10}"><b>${x ? scFmt(x) : '–'}</b></span>` : '';
       return span + `<div class="lscore sc-${st}">${show}<div class="scbig"><b>${x ? scFmt(x) : '–'}</b><small>/10</small>${x ? `<em>${scoreWord(x)}</em>` : ''}</div>
         <div class="lscorein"><div class="lscoretaps">${n10.map(n => `<button type="button" class="${scCls(n)}" data-rset="${f.k}" data-v="${n}" aria-pressed="${x != null && Math.floor(x) === n}" aria-label="${n} out of 10">${n}</button>`).join('')}</div>
-        <div class="lscorebtns"><button type="button" class="iconbtn" data-rset="${f.k}" data-v="-0.1" aria-label="A tenth less">−</button><button type="button" class="iconbtn" data-rset="${f.k}" data-v="+0.1" aria-label="A tenth more">+</button>${x ? `<button type="button" class="chip link" data-rset="${f.k}" data-v="clear">Clear</button>` : '<span class="lnone">Tap a number, then − or + for tenths</span>'}</div></div></div>`; }
+        <div class="lscorebtns"><button type="button" class="iconbtn" data-rset="${f.k}" data-v="-0.1" aria-label="A tenth less">−</button><button type="button" class="iconbtn" data-rset="${f.k}" data-v="+0.1" aria-label="A tenth more">+</button>${x ? `<button type="button" class="chip link" data-rset="${f.k}" data-v="clear">Clear</button>` : '<span class="lnone">Tap a number. Tap it again for a half, or use − and + for tenths</span>'}</div></div></div>`; }
     case 'oldrating': return span + `<div class="lrating">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${f.k}" data-v="${n}" aria-label="${n} of 5" aria-pressed="${(v || 0) >= n}">${svg(P.star)}</button>`).join('')}</div>`;
     case 'select': case 'multi': {
       if (f.dep && !D?.[f.dep] && !v) return span + `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
@@ -6337,7 +6347,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.opt) { const f = fdef(d.opt); if (f.type === 'multi') { const a = [].concat(D[d.opt] || []); const i = a.indexOf(d.v); i >= 0 ? a.splice(i, 1) : a.push(d.v); D[d.opt] = a; } else D[d.opt] = D[d.opt] === d.v ? '' : d.v; redraw(d.opt); }
     else if (d.chk) { D[d.chk] = !D[d.chk]; redraw(d.chk); }
     else if (d.rate) { const n = Number(d.v); D[d.rate] = D[d.rate] === n ? 0 : n; redraw(d.rate); }
-    else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
+    else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
     else if (d.relpick) pickRel(d.relpick, d.id);
@@ -6497,7 +6507,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [['😴', sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], ['👣', st != null ? kfmt(st) : '–', 'steps', 'body/today'], ['🙂', md || '–', 'mood', 'plan/mind'], ['🏋️', `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -6505,6 +6515,8 @@ function todayExtras() {
     out.goal = g ? `<section class="panel tblk" data-tblk="goal"><div class="lph3"><h3 class="mh">Goal</h3></div><button type="button" class="tgoal" data-act="go" data-v="money/plan"><b>${esc(g.emoji || '🎯')} ${esc(g.name || 'Goal')}</b><span class="tbar"><i style="width:${Math.min(100, Math.round(100 * (num(g.saved) || 0) / num(g.target)))}%"></i></span><small class="muted">${hid ? '' : `${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target))}`}${g.by ? ` · by ${niceDate(g.by)}` : ''}</small></button></section>` : ''; } catch { out.goal = ''; }
   try { const ml = recs('meals').filter(m => m.date === t && !m.away), eaten = new Set([].concat(nlOn(t)?.meals || [])), order = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
     out.meals = card('meals', 'Meals today', ml.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot)).map(m => { const n = relName(m.recipe) || m.what || relNames(m.ing).join(', ') || m.slot; return row(`${esc(foodEmo(n))} ${esc(n)}`, eaten.has(m.slot) ? '✓' : esc(m.slot || ''), 'data-act="go" data-v="kitchen/meals"'); })); } catch { out.meals = ''; }
+  // a small daily snapshot of safe to spend, so the morning notification can say it
+  try { if (recs('faccounts').length && L.snapDay !== t) { L.snapDay = t; const sf = Math.round(fState().perDay * 100) / 100, sn = C.prefs().snap; if (!sn || sn.day !== t || sn.safe !== sf) setTimeout(() => C.savePrefs({ snap: { day: t, safe: sf } }).catch(() => {}), 1500); } } catch {}
   // wishes and inbox: the links still to check, then your wishes as a photo strip
   try { const l = inboxOpen(), ready = l.filter(r => r.status === 'Ready' && r.target), ws = allWishes().filter(w => w.photo).sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.since || '').localeCompare(a.since || '')).slice(0, 12);
     const ib = l.length ? `<div class="twinbox"><span class="tico">${svg(P.inbox)}</span><div><b>${plural(l.length, 'link')} to check</b><small class="muted">${ready.length ? `${ready.length} ready to accept` : 'being sorted'}${l.length - ready.length && ready.length ? ` · ${l.length - ready.length} being sorted` : ''}</small></div><span class="twbtns">${ready.length ? `<button class="btn small primary" data-act="ibxall">Accept all</button>` : ''}<button class="btn small" data-act="go" data-v="wish/inbox">Open</button></span></div>` : '';
@@ -6841,7 +6853,7 @@ function weekStrip(wk, inner) {
 }
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
 // a tile to pick from, with photo or first letter
-const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph"><span>${esc(titleOf(r).slice(0, 1).toUpperCase())}</span>${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
+const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
 const pickFilters = (attr, cur, opts) => `<div class="lwrap">${opts.map(([v, l]) => `<button class="chip small ${cur === v ? 'on' : ''}" ${attr}="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 /* ---------- ingredient filter: only recipes with what you pick (rijst finds rice too) ---------- */
 const ING_SYN = { rijst: ['rice'], kip: ['chicken'], kipfilet: ['chicken breast'], ei: ['egg'], eieren: ['eggs', 'egg'], ui: ['onion'], uien: ['onions', 'onion'], knoflook: ['garlic'], tomaat: ['tomato'], tomaten: ['tomatoes', 'tomato'],
@@ -7656,6 +7668,8 @@ document.addEventListener('click', async e => {
     case 'ingform': (L.ingForm ||= {})[d.ctx] = d.v; C.render(); break;
     case 'ingview': try { localStorage.setItem(d.k, d.v); } catch {} C.render(); break;
     case 'ingtypeadd': openEditor('ingredients', null, { category: d.cat, type: d.type, ...(d.ctx === 'freezer' ? { location: 'Vriezer', stock: true, frozen: today() } : d.ctx === 'grocery' ? { list: true } : { stock: true }) }); break;
+    case 'subkeep': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => C.toast('Kept. Asked again in 3 months.')); break; }
+    case 'subcancel': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => create('tasks', { name: `Cancel ${b.name || 'subscription'}`, date: today() })).then(() => { C.toast('Added to your to-dos. Set it to inactive once it is cancelled.'); openEditor('fbills', b.id); }); break; }
     case 'icalnew': { if (C.prefs().calToken && !confirm('A new key makes your current subscriptions stop working. Continue?')) break; const tok = (C.uuid() + C.uuid()).replace(/-/g, '').slice(0, 40); C.savePrefs({ calToken: tok }).then(() => { L.calFeedAt = 0; calFeedSync(true).then(() => C.render()); C.toast('Key made. Put it in Supabase as CAL_TOKEN.'); }).catch(() => {}); break; }
     case 'icaltest': {
       const out = document.querySelector('[data-icalmsg]'), show = m => { if (out) out.textContent = m; else C.toast(m); };
@@ -7684,6 +7698,7 @@ document.addEventListener('click', async e => {
     case 'facet2': u.facet2 = u.facet2 === d.v ? '' : d.v; C.render(); break;
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
+    case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
@@ -7943,7 +7958,7 @@ function budgetCoach() {
   const potSum = pots.reduce((n, x) => n + x.v, 0), save = Math.max(0, pay - monthlyFixed - everyday - potSum), off = sugs.filter(x => Math.abs(x.v - x.b) >= 5 || (x.burst && !x.c.rollover));
   const spark = m3 => { const mx = Math.max(...m3, 1); return `<div class="bcspark" aria-hidden="true">${m3.map(v => `<i style="height:${Math.max(6, 100 * v / mx)}%"></i>`).join('')}</div>`; };
   const cards = off.map(x => `<div class="bcsug"><div class="bctop"><b>${esc(x.c.emoji || '🫙')} ${esc(x.c.name || '')}</b><button class="btn small primary" data-act="budsug" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>Use ${fEur0(x.v)}</button></div>${spark(x.m3)}<small class="muted">${x.fixed ? `Costs exactly ${fEur0(Math.round(x.avg * 100) / 100)} a month` : x.burst ? `Spends in bursts: about ${fEur0(Math.round(x.avg))} a month over a year, as a pot that rolls over` : `You spend about ${fEur0(Math.round(x.avg))} a month`} · budget now ${x.b ? fEur0(x.b) : 'none'}</small></div>`).join('');
-  const parts = pay ? [['Fixed', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
+  const parts = pay ? [['Repeats', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
   const tot = parts.reduce((n, x) => n + x[1], 0) || 1;
   const plan = pay ? `<div class="bcplan"><b>Your pay of about ${fEur0(Math.round(pay))}, split</b><div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}" title="${l} ${fEur0(v)}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
     <div class="bclegend">${parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} <b>${fEur0(Math.round(v))}</b></span>`).join('')}</div>
@@ -7976,7 +7991,7 @@ function payFlowHTML() {
   const savy = c => /sav|spaar|buffer/i.test(c.name || ''), ecats = recs('fcats').filter(c => !c.nospend && !bills.some(b => b.category === c.id));
   const every = Math.round(ecats.filter(c => !savy(c)).reduce((n, c) => n + (num(c.budget) || 0), 0)), saveBud = Math.round(ecats.filter(savy).reduce((n, c) => n + (num(c.budget) || 0), 0));
   const inc = recs('fincome').filter(x => x.date && x.type !== 'Other').sort((a, b) => b.date.localeCompare(a.date)), last = inc[0], pay = num(last?.amount) || 0;
-  const save = Math.max(saveBud, pay - fixed - pots - every), parts = [['Fixed', fixed, '#6b3f22'], ['Everyday', every, '#a8673d'], ['Pots', pots, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0), tot = parts.reduce((n, x) => n + x[1], 0) || 1;
+  const save = Math.max(saveBud, pay - fixed - pots - every), parts = [['Repeats', fixed, '#6b3f22'], ['Everyday', every, '#a8673d'], ['Pots', pots, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0), tot = parts.reduce((n, x) => n + x[1], 0) || 1;
   const hid = moneyHidden(), m = v => hid ? '€•••' : fEur0(v);
   return `<section class="panel payflow"><p class="lnone">${pay ? `Your pay · ${m(pay)} on ${esc(niceDate(last.date))}` : 'Your pay'}${st.pay ? ` · ${plural(st.days, 'day')} to go` : ''}</p><b class="pfbig">${m(Math.max(0, st.until))} to spend</b>
     <div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}">${v / tot > .14 ? `${l} ${hid ? '' : fEur0(v)}` : v / tot > .07 ? l : ''}</i>`).join('')}</div></section>`;
@@ -8000,10 +8015,10 @@ function fixedFirstHTML() {
   // three music services is two too many: a gentle nudge with what one less saves
   const mus = recs('fbills').filter(b => !b.paused && MUSIC_RE.test(norm(b.name || '')) && !b.musicOk);
   const musCard = mus.length > 1 && !C.prefs?.().musicNudgeOff ? `<div class="ffnudge"><b>🎧 You pay for ${mus.length} music services</b><span>${mus.map(b => esc(b.name)).join(', ')}. Keep one and save ${hid ? '€•••' : fEur0(Math.round((mus.reduce((n, b) => n + fPerMonth(b), 0) - Math.max(...mus.map(fPerMonth))) * 12))} a year.</span><button type="button" class="chip" data-act="musicok">Hide this</button></div>` : '';
-  return `<section class="panel fixedfirst"><div class="lph3"><h3 class="mh">1 · Fixed first</h3><span class="lnone">${hid ? '€•••' : fEur0(Math.round(paidSum))} of ${hid ? '€•••' : fEur0(Math.round(all))} paid</span></div>
+  return `<section class="panel fixedfirst"><div class="lph3"><h3 class="mh">1 · Repeats first</h3><span class="lnone">${hid ? '€•••' : fEur0(Math.round(paidSum))} of ${hid ? '€•••' : fEur0(Math.round(all))} paid</span></div>
     <div class="ffbar"><i style="width:${all ? 100 * paidSum / all : 0}%"></i></div>
     <div class="seg fseg ffseg" role="group">${[['next', 'Next 7 days'], ['date', 'Date'], ['group', 'Group']].map(([k, l]) => `<button data-act="fixmode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>
-    <div class="fflist">${body}</div>${musCard}<button class="chip link" data-act="go" data-v="money/repeats">All fixed costs ›</button></section>`;
+    <div class="fflist">${body}</div>${musCard}<button class="chip link" data-act="go" data-v="money/repeats">All repeats ›</button></section>`;
 }
 function potsApartHTML() {
   const t = today(), bills = recs('fbills').filter(b => !b.paused && !fMonthly(b) && !(b.ends && b.ends < t)), hid = moneyHidden();
@@ -8032,12 +8047,29 @@ function fEnvFill(fill) {
   </div>`;
 }
 /* repeats */
+// what your repeats cost together, and per account: a pot shows what it should set aside each month against what is in it
+function repTotalsHTML(list = recs('fbills')) {
+  const a = list.filter(b => b.active !== false && !(b.ends && b.ends < today())); if (!a.length) return '';
+  const hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), pm = a.reduce((n, b) => n + fPerMonth(b), 0);
+  const TY = [['Bill', 'Bills'], ['Subscription', 'Subscriptions'], ['Insurance', 'Insurance'], ['Debt', 'Debt']];
+  const types = TY.map(([k, l]) => { const g = a.filter(b => (b.type || 'Bill') === k); return g.length ? `<span class="rtype"><b>${esc(l)}</b> ${g.length} · ${m(g.reduce((n, b) => n + fPerMonth(b), 0))}/mo</span>` : ''; }).join('');
+  const by = new Map(); for (const b of a) { const id = potOf(b)?.id || (L.byId[b.account]?.kind === 'faccounts' ? b.account : ''); (by.get(id) || by.set(id, []).get(id)).push(b); }
+  const rows = [...by].map(([id, l]) => ({ acc: L.byId[id], l, pm: l.reduce((n, b) => n + fPerMonth(b), 0) })).sort((x, y) => (x.acc ? 0 : 1) - (y.acc ? 0 : 1) || y.pm - x.pm);
+  const row = ({ acc, l, pm }) => { const pot = acc?.type === 'Pot', bal = acc ? fBalance(acc) : null, next = l.map(b => ({ b, d: fNext(b) })).filter(x => x.d).sort((x, y) => x.d.localeCompare(y.d))[0];
+    return `<details class="racc"><summary><span class="raico">${esc(acc?.emoji || (pot ? '🫙' : acc ? '🏦' : '❔'))}</span><span class="ramain"><b>${esc(acc ? acc.name || 'Account' : 'No account set')}</b><small>${plural(l.length, 'repeat')}${pot ? ' · pot' : ''}${bal != null && acc ? ` · holds ${m(bal)}` : ''}${next ? ` · next ${esc(next.b.name || '')} ${esc(shortDate(next.d))}` : ''}</small></span><span class="raamt"><b>${m(pm)}</b><small>a month · ${m(pm * 12)} a year</small></span></summary>
+      <div class="lrows">${l.sort((x, y) => fPerMonth(y) - fPerMonth(x)).map(b => `<button class="lrow lmain" data-act="open" data-id="${b.id}"><b>${esc(b.emoji || itemEmo({ ...b, kind: 'fbills' }))} ${esc(b.name || 'Repeat')}</b><span>${m(billAmount(b))} ${esc(fCadence(b))}${(b.type || 'Bill') !== 'Bill' ? ' · ' + esc(b.type) : ''}${b.cadence && b.cadence !== 'Monthly' ? ` · ${m(fPerMonth(b))} a month` : ''}</span></button>`).join('')}</div></details>`; };
+  return `<section class="panel reptot"><div class="lph3"><h3 class="mh">Repeats in total</h3><span class="lnone">${plural(a.length, 'repeat')}</span></div>
+    <div class="rkpis"><div><small>Per month</small><b>${m(pm)}</b></div><div><small>Per year</small><b>${m(pm * 12)}</b></div></div>
+    <div class="rtypes">${types}</div>
+    <p class="dsub">Per account</p>${rows.map(row).join('')}
+    ${by.has('') ? '<p class="lnone">Tip: set “Paid from” or “Comes out of pot” on a repeat, so it counts under the right account.</p>' : ''}</section>`;
+}
 const fOpenOccs = (days = 62) => fOccs(addDays(fStart(), -62), addDays(today(), days)).filter(o => !o.paid && !o.skipped && (o.date >= today() || o.date >= fStart()));
 function fComingFill(fill) {
   const rv = ingViewOf('repView', 'list'), sw = ingViewSeg('repView', rv, [['list', 'List'], ['cal', 'Calendar']]);
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
-  fill.innerHTML = `${fDupNote()}${sw}<div class="tiles lt3">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}${fTile('Every month', eur(recs('fbills').filter(b => b.active !== false).reduce((n, b) => n + fPerMonth(b), 0)), 'all repeats, spread per month')}</div>
+  fill.innerHTML = `${fDupNote()}${sw}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
   ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
@@ -8067,7 +8099,7 @@ function fSplitFill(fill) {
     <div class="fsplit">${SPLIT.map(([k, l, c, e]) => `<label class="fsplitrow"><span class="fsplitl"><i style="background:${c}"></i>${e} ${esc(l)}${sp[k] == null ? ' <small>suggested</small>' : ''}</span><input type="text" inputmode="decimal" step="0.01" data-split="${k}" value="${val(k).toFixed(2)}"></label>`).join('')}</div>
     <p class="lbig ${left < 0 ? 'mneg' : ''}">${fSigned(left)} ${left < 0 ? 'more than your pay' : 'left for you, or to give a job'}</p>
     <p class="lnone">Your category plans add up to ${eur(plans)} a month; after the fixed parts, ${eur(Math.max(0, pay - val('bills') - val('debt') - val('save')))} is what this pay leaves for them.</p>
-    ${pay ? (() => { const mg = moveGoal(), buf = goalNamed(/buffer|nood/i), pct = k => Math.round(100 * val(k) / pay); const mv = mg && mg.by ? Math.max(0, (num(mg.target) || 0) - (num(mg.saved) || 0)) / Math.max(1, Math.round(diffDays(today(), mg.by) / 30.4)) : 0; return `<p class="lnone"><b>Verhuizen first:</b> ${pct('bills')}% fixed costs, ${pct('save')}% saving${mv ? ` (of which ${eur(mv)} for Verhuizen${buf ? ' and the rest for your buffer' : ''})` : ''}, ${pct('every')}% to live on. ${val('every') < pay * 0.25 ? 'That is tight: move your target month back or look where you can save.' : 'Adjust the amounts if it does not fit.'}</p>`; })() : ''}
+    ${pay ? (() => { const mg = moveGoal(), buf = goalNamed(/buffer|nood/i), pct = k => Math.round(100 * val(k) / pay); const mv = mg && mg.by ? Math.max(0, (num(mg.target) || 0) - (num(mg.saved) || 0)) / Math.max(1, Math.round(diffDays(today(), mg.by) / 30.4)) : 0; return `<p class="lnone"><b>Verhuizen first:</b> ${pct('bills')}% repeats, ${pct('save')}% saving${mv ? ` (of which ${eur(mv)} for Verhuizen${buf ? ' and the rest for your buffer' : ''})` : ''}, ${pct('every')}% to live on. ${val('every') < pay * 0.25 ? 'That is tight: move your target month back or look where you can save.' : 'Adjust the amounts if it does not fit.'}</p>`; })() : ''}
     <p class="lnone">A plan for each payday, like envelopes. It doesn’t move money or change safe to spend. <button class="chip link" data-act="splitsug">Use the suggestions</button></p>`,
     `<label class="fpayin">${pay ? '' : 'Your pay '}<input type="text" inputmode="decimal" step="0.01" data-split="pay" value="${pay ? pay.toFixed(2) : ''}" placeholder="Pay per month" aria-label="Pay per month"> each month</label>`);
 }
@@ -10093,14 +10125,14 @@ function planToday(host) {
   <div class="panels ygoals">
     ${card('Moving out, summer 2027', P.house, [['Still needed', fEur0(toGo)], ['Saved', fEur0(saved)], ['Save per month', fEur0(Math.max(0, toGo - saved) / months)], ['To go', plural(months, 'month', 'months')]], [['Moving list', 'home/inventory'], ['Analysis', 'home/inventory'], ['Savings goals', 'money/plan']], toGo + saved ? 100 * saved / (toGo + saved) : 0)}
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
-    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Fixed costs per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
+    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
     ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
   </div>`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
 }
 async function bufferGoal() {
-  const f = Math.round(fixedMonthly()); if (!f) return C.toast('Add your fixed costs under Finance › Repeats first');
-  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, notes: '1 month of fixed costs' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
+  const f = Math.round(fixedMonthly()); if (!f) return C.toast('Add your repeats under Finance › Spending › Repeats first');
+  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, notes: '1 month of repeats' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
 }
 /* Life › Week: the Sunday reset */
 const RESET = [['prep', 'Meal prep for the week', 'kitchen/deals'], ['laundry', 'Laundry (when the basket is full)', ''], ['tidy', 'Tidying and chores for the week', 'home/chores'], ['fridge', 'Check the fridge and freezer', 'kitchen/pantry'], ['outfits', 'Plan outfits for the week', 'calendar'], ['train', 'Plan workouts (3)', 'fit/library'], ['content', 'Plan content for the week', 'social/plan'], ['away', 'Evenings you don\'t cook', 'kitchen/deals'], ['money', 'Check money and transfer', 'money/today']];

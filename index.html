@@ -1143,12 +1143,12 @@ SIDE_MQ.addEventListener?.('change', () => { applySide(); renderTabs(); });
 document.addEventListener('click', e => { if (!e.target.closest('#sideFold')) return; try { localStorage.setItem('dev:side', sideFolded() ? 'open' : 'fold'); } catch {} renderTabs(); });
 /* iPhone: every section as four icon tabs, the pages of the open one as an underlined row below (DESIGN.md › Tabs) */
 const MOB_TABS = {
-  kitchen: [['☀️', 'Today', v => /\/(today|stats)$/.test(v[0])], ['📖', 'Cook', v => /\/(recipes|meals)$/.test(v[0])], ['🍽', 'Food', v => /\/(foodlog|drinks|cooked)$/.test(v[0])], ['🛒', 'Shop', () => true]],
-  money: [['☀️', 'Today', v => v[0] === 'money/today'], ['🧾', 'Spending', v => /\/(spending|repeats|impulse|insurance)$/.test(v[0])], ['🎯', 'Goals', v => /\/(plan|debt|forecast)$/.test(v[0])], ['📊', 'Review', () => true]],
-  home: [['☀️', 'Today', v => v[0] === 'home/today'], ['🧽', 'Cleaning', v => /\/(chores|houselog)$/.test(v[0])], ['🪴', 'Care', v => /\/(plants|repairs)$/.test(v[0])], ['📦', 'Moving', () => true]],
-  social: [['☀️', 'Today', v => /\/(today|tasks|projects)$/.test(v[0])], ['🎬', 'Create', v => v[3] === 'create'], ['📈', 'Results', v => v[3] === 'grow'], ['📚', 'Library', () => true]],
-  plan: [['☀️', 'Today', v => !v[3] || v[3] === 'stats'], ['🧠', 'Mind', v => v[3] === 'mind'], ['💪', 'Body', v => v[3] === 'body'], ['🗂', 'Admin', () => true]],
-  closet: [['👗', 'Closet', v => ['closet', 'stats', 'todo'].includes(v[0])], ['💜', 'Wishes', v => v[0] === 'wishlist'], ['🧥', 'Outfits', v => ['outfits', 'calendar'].includes(v[0])], ['✈️', 'Travel', () => true]]
+  kitchen: [['sun', 'Today', v => /\/(today|stats)$/.test(v[0])], ['book', 'Cook', v => /\/(recipes|meals)$/.test(v[0])], ['spoon', 'Food', v => /\/(foodlog|drinks|cooked)$/.test(v[0])], ['cart', 'Shop', () => true]],
+  money: [['sun', 'Today', v => v[0] === 'money/today'], ['card', 'Spending', v => /\/(spending|repeats|impulse|insurance|cards)$/.test(v[0])], ['target', 'Goals', v => /\/(plan|debt|forecast)$/.test(v[0])], ['trend', 'Review', () => true]],
+  home: [['sun', 'Today', v => v[0] === 'home/today'], ['broom', 'Cleaning', v => /\/(chores|houselog)$/.test(v[0])], ['leaf', 'Care', v => /\/(plants|repairs)$/.test(v[0])], ['box', 'Moving', () => true]],
+  social: [['sun', 'Today', v => /\/(today|tasks|projects)$/.test(v[0])], ['camera', 'Create', v => v[3] === 'create'], ['trend', 'Results', v => v[3] === 'grow'], ['book', 'Library', () => true]],
+  plan: [['sun', 'Today', v => !v[3] || v[3] === 'stats'], ['pen', 'Mind', v => v[3] === 'mind'], ['pulse', 'Body', v => v[3] === 'body'], ['doc', 'Admin', () => true]],
+  closet: [['hanger', 'Closet', v => ['closet', 'stats', 'todo'].includes(v[0])], ['heart', 'Wishes', v => v[0] === 'wishlist'], ['grid', 'Outfits', v => ['outfits', 'calendar'].includes(v[0])], ['plane', 'Travel', () => true]]
 };
 function mobTabs(sec, views, bar, sub, sub2) {
   const def = MOB_TABS[sec]; if (!def || innerWidth >= 700) return false;
@@ -1158,14 +1158,14 @@ function mobTabs(sec, views, bar, sub, sub2) {
   if (cur >= 0) pref.set('mob:' + sec + '/' + cur, S.view);
   const target = i => { const last = pref.get('mob:' + sec + '/' + i, ''); return groups[i].some(v => v[0] === last) ? last : groups[i][0]?.[0]; };
   bar.classList.add('mobtabs'); bar.hidden = false;
-  bar.innerHTML = def.map((d, i) => groups[i].length ? `<button data-view="${target(i)}" aria-current="${i === cur}"><span class="mtico">${d[0]}</span><span>${d[1]}</span></button>` : '').join('');
+  bar.innerHTML = def.map((d, i) => groups[i].length ? `<button data-view="${target(i)}" aria-current="${i === cur}"><span class="mtico">${lico(d[0]) || d[0]}</span><span>${d[1]}</span></button>` : '').join('');
   // the section's own settings (⚙︎) and what still misses info (red number) stay reachable on a phone
   const gear = views.find(v => /\/settings$/.test(v[0]));
   let tdn = 0; try { tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0; } catch {}
   const tdv = sec === 'closet' ? 'todo' : sec + '/todo', hasTd = tdn && (sec === 'closet' || window.LIFE?.has?.(tdv));
   bar.style.gridTemplateColumns = `repeat(4, minmax(0, 1fr))${hasTd ? ' 34px' : ''}${gear ? ' 34px' : ''}`;
-  if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn} to fill in"><span class="mtico">✓</span><span class="mtn">${tdn}</span></button>`);
-  if (gear) bar.insertAdjacentHTML('beforeend', `<button data-view="${gear[0]}" class="mobextra" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings"><span class="mtico">⚙️</span></button>`);
+  if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn} to fill in"><span class="mtico">${lico('check')}</span><span class="mtn">${tdn}</span></button>`);
+  if (gear) bar.insertAdjacentHTML('beforeend', `<button data-view="${gear[0]}" class="mobextra" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings"><span class="mtico">${lico('gear')}</span></button>`);
   // the open group's pages: pages that share a merge or a sub-group show as one button, their own pages in a row under it
   const mg = window.LIFE?.merges || {}, subs = SECTIONS.find(x => x.key === sec)?.subs || {}, g = groups[cur] || [];
   const keyOf = v => v[4] && subs[v[3]]?.[v[4]] ? 's:' + v[4] : v[5] && mg[v[5]] ? 'm:' + v[5] : 'v:' + v[0];
@@ -2470,7 +2470,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v241';
+const APP_VERSION = 'hangtag-v243';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2599,6 +2599,12 @@ function foldSettings(host) {
     p.replaceWith(d); d.appendChild(p); if (h) h.hidden = true;
     d.addEventListener('toggle', () => { d.open ? SET_OPEN.add(id) : SET_OPEN.delete(id); });
   }
+  // a search field over every setting on this page: matching folds open, the rest hide
+  const box = host.querySelector('.setpanels'); if (!box || host.querySelector('.setfind') || host.querySelectorAll('details.setfold').length < 4) return;
+  const f = document.createElement('label'); f.className = 'setfind'; f.innerHTML = `${I.search}<input type="search" placeholder="Search settings" aria-label="Search settings">`;
+  box.before(f);
+  f.querySelector('input').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
+    for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (q) d.open = hit; else d.open = SET_OPEN.has(d.dataset.fold); } });
 }
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
@@ -2726,8 +2732,8 @@ function renderSettings(host) {
 const NOTI = [
   ['bundle', 'Bundle into 4 a day', 'Morning (after you wake), midday, evening and bedtime. The times below then only pick what goes in.', ''],
   ['bedtime', 'Bedtime', '30 minutes before bed, from your day in Life › Settings: wind down and get ready for tomorrow', ''],
-  ['morning', 'Morning overview', 'Outfit, supplements, morning routine, tasks and appointments', '07:30'],
-  ['evening', 'Evening routine', 'Your evening steps, tonight’s skincare and evening supplements', '21:30'],
+  ['morning', 'Morning overview', 'Weather, safe to spend, outfit, supplements, morning routine, tasks and appointments', '07:30'],
+  ['evening', 'Evening', 'What is still open, tomorrow’s outfit, your evening steps, skincare and supplements', '21:30'],
   ['bills', 'Bills tomorrow', 'Repeats that go out the next day', '18:00'],
   ['payday', 'Payday', 'What comes in and what bills are still coming', '09:00'],
   ['weekly', 'Week in money', 'Sundays: what you spent that week', '19:00'],
