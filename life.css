@@ -2259,3 +2259,5 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 @media (min-width: 1000px) { .calsplit.hasside { grid-template-columns: minmax(0, 1fr) 270px; } }
 @media (min-width: 700px) and (max-width: 999px) { .calsplit.hasside .calside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 699px) { .calagenda .calag .calev, .calagenda .calag button[data-cal] { border-left: 3px solid currentColor; } }
+.secbar.mobtabs .mobextra { padding: 7px 0; font-size: 10px; align-content: center; }
+.secbar.mobtabs .mobextra .mtico { font-size: 16px; } .secbar.mobtabs .mobextra .mtn { background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 5px; font-size: 10px; font-weight: 700; }

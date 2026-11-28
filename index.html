@@ -1159,6 +1159,13 @@ function mobTabs(sec, views, bar, sub, sub2) {
   const target = i => { const last = pref.get('mob:' + sec + '/' + i, ''); return groups[i].some(v => v[0] === last) ? last : groups[i][0]?.[0]; };
   bar.classList.add('mobtabs'); bar.hidden = false;
   bar.innerHTML = def.map((d, i) => groups[i].length ? `<button data-view="${target(i)}" aria-current="${i === cur}"><span class="mtico">${d[0]}</span><span>${d[1]}</span></button>` : '').join('');
+  // the section's own settings (⚙︎) and what still misses info (red number) stay reachable on a phone
+  const gear = views.find(v => /\/settings$/.test(v[0]));
+  let tdn = 0; try { tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0; } catch {}
+  const tdv = sec === 'closet' ? 'todo' : sec + '/todo', hasTd = tdn && (sec === 'closet' || window.LIFE?.has?.(tdv));
+  bar.style.gridTemplateColumns = `repeat(4, minmax(0, 1fr))${hasTd ? ' 34px' : ''}${gear ? ' 34px' : ''}`;
+  if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn} to fill in"><span class="mtico">✓</span><span class="mtn">${tdn}</span></button>`);
+  if (gear) bar.insertAdjacentHTML('beforeend', `<button data-view="${gear[0]}" class="mobextra" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings"><span class="mtico">⚙️</span></button>`);
   // the open group's pages: pages that share a merge or a sub-group show as one button, their own pages in a row under it
   const mg = window.LIFE?.merges || {}, subs = SECTIONS.find(x => x.key === sec)?.subs || {}, g = groups[cur] || [];
   const keyOf = v => v[4] && subs[v[3]]?.[v[4]] ? 's:' + v[4] : v[5] && mg[v[5]] ? 'm:' + v[5] : 'v:' + v[0];
@@ -2462,7 +2469,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v236';
+const APP_VERSION = 'hangtag-v237';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2827,11 +2834,7 @@ document.addEventListener('toggle', e => { const d = e.target; if (d?.dataset?.n
 function spendPanel() {
   const url = FN('spend');
   return `<section class="panel setpanel" id="set-spend"><h3>Apple Pay to Spending</h3><p class="muted">Every Apple Pay payment lands in Money › Spending by itself. The category follows what you chose for that shop last time, so fix it once and it learns.</p>
-    <ol class="setsteps"><li>On your iPhone open <b>Shortcuts</b> › Automation › <b>New automation</b> › <b>Transaction</b>. Pick your cards, choose <b>Run immediately</b>.</li>
-    <li>Add the action <b>Get contents of URL</b> with this address: <button class="chip link mono" data-copy="${esc(url)}">${esc(url)}</button></li>
-    <li>Method <b>POST</b>, request body <b>JSON</b>, with these fields: <span class="mono">token</span> (your private spend token from the setup file), <span class="mono">amount</span> = Shortcut Input › Amount, <span class="mono">merchant</span> = Merchant, <span class="mono">card</span> = Card or Pass, and <span class="mono">account</span> = the name of the account in the app (typed, like Creditcard).</li>
-    <li>One automation per card: make one for each Wallet card, each with its own account name. Or fill in the card names at the account in Finance; then one automation is enough.</li>
-    <li>Pay once with Apple Pay. The purchase shows up here and you get a notification.</li></ol></section>`;
+    <p class="muted">The Shortcut setup lives in your chat with Claude, not in the app.</p></section>`;
 }
 
 // quick actions: a row on Today, and links like #do=spend that the app icon's shortcuts open
