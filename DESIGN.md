@@ -278,3 +278,17 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **LTK:** no open creator API, so no direct sync. Shop my stuff collects everything she has (closet, beauty and nails, tech, home) with a filter, plus wishes with one tap "For LTK". A slide toggle To add / On LTK / All. Per item: 3 taps to LTK (copy the shop link, open LTK, paste the LTK link back), then it shows "On LTK". Lives under Social › Create and as a card on Today when there are new items.
 - **Post from your stuff:** pick items, get a post idea and hook, a caption with the LTK links ready to copy, outfit combinations, and schedule it at her best time.
 - **Calm learning from her resources (all four):** one thing a day on Today (from skin, hair, nails, money, train, food, mind, growth; any length), a Sunday slow read with 3 picks, swipe cards with short takeaways (the nightly run writes 3 to 5 per resource, she can edit and add), and What I learned (a note per resource) with a calm reading rhythm (a dot per day, no pressure). It comes in the morning (in the morning notification).
+
+## Rest of the app, round 1 (Nov 2026)
+- **Closet (1):** outfits for the week: 7 days with the weather, pieces not worn in 60 days to plan in, the capsule (pieces and outfits).
+- **Groceries in store (2):** by aisle or by meal (slide toggle), big ticks, what is in the basket against the week budget and deals used.
+- **Calendar (3):** both: the week at a glance (a card per day with a colour per part of life, free time shows) next to the current calendar.
+- **Review (4):** the month as one story (saved, workouts, outfits worn, reads, wins, one focus) plus a small week version every Sunday.
+- **Skincare tonight (5):** products in order with a photo, tick them off, the wait time with a timer between steps, a nudge when two products clash.
+- **Cycle coach (6):** the phase with tips for training, food, skin and content, a nudge 2 days before the period, and today's tip on the phase card on Today.
+- **Cleaning week (7):** by day or by room (slide toggle), minutes per day, drag a chore to another day.
+- **Content board (8):** columns per step (idea, script, film, post), drag cards, plus week and month views.
+- **Notifications (9):** one calm place: quiet hours and four moments (morning, midday, evening, in the moment) with a switch, plus per topic on or off inside each moment.
+- **Search (10):** everything in one field, results per part of the app, recent searches.
+- **Pill box (11):** morning and evening to tick off, plus what is running low with days left.
+- **Can I afford it? (12):** on a wish or an amount: yes, wait for payday or save for it, based on her bills, pots and wishes.
