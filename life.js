@@ -271,6 +271,14 @@ const scoreWord = x => x >= 9 ? 'Wow, a keeper' : x >= 8 ? 'Really good' : x >= 
 const scCls = x => 'sc' + Math.max(1, Math.min(10, Math.round(x)));
 const scoreRing = (v5, size = 'sm') => { const x = sc10(v5); return x ? `<span class="sring ${size} ${scCls(x)}" style="--p:${x * 10}" title="${scFmt(x)} out of 10" aria-label="${scFmt(x)} out of 10"><b>${scFmt(x)}</b></span>` : ''; };
 const stars = n => n ? scFmt(sc10(n)) + '/10' : '';
+// rooms are stored in Dutch (older records), shown in English with an emoji
+const ROOM_EN = { Entree: 'Hall', Woonkamer: 'Living room', Keuken: 'Kitchen', Slaapkamer: 'Bedroom', Werkkamer: 'Office', Badkamer: 'Bathroom', Toilet: 'Toilet', Wasruimte: 'Laundry', Balkon: 'Balcony', 'Hele huis': 'Whole home', Schoonmaak: 'Cleaning', Overig: 'Other' };
+const roomName = o => ROOM_EN[o] || o;
+const roomEmo = o => ({ Entree: '🚪', Woonkamer: '🛋', Keuken: '🍳', Slaapkamer: '🛏', Werkkamer: '💻', Badkamer: '🛁', Toilet: '🚽', Wasruimte: '🧺', Balkon: '🪴', 'Hele huis': '🏠' })[o] || '🏠';
+// ready-made chores: steps, time and how often already filled in, change anything after
+const CHORE_TPL = [['🛁', 'Bathroom', ['Badkamer'], 'Weekly', '15', 'Sink\nMirror\nShower\nToilet\nFloor'], ['🍳', 'Kitchen reset', ['Keuken'], 'Daily', '10', 'Dishes away\nWipe counters\nWipe the stove\nEmpty the sink'],
+  ['🛏', 'Bedding', ['Slaapkamer'], 'Weekly', '10', 'Strip the bed\nWash\nMake the bed'], ['🧺', 'Laundry', ['Wasruimte'], 'Twice a week', '10', 'Sort\nWash\nHang to dry\nFold and put away'],
+  ['🧹', 'Hoover and mop', ['Hele huis'], 'Weekly', '30', 'Clear the floor\nHoover\nMop'], ['🪟', 'Windows', ['Hele huis'], 'Monthly', '30', 'Inside\nOutside\nFrames'], ['🧊', 'Fridge clean-out', ['Keuken'], 'Every 2 weeks', '15', 'Throw out old food\nWipe the shelves\nCheck dates'], ['🚽', 'Toilet', ['Toilet'], 'Twice a week', '5', 'Bowl\nSeat\nFloor']];
 const relName = id => { const r = L.byId[id]; return r ? titleOf(r) : ''; };
 const relNames = ids => [].concat(ids || []).map(relName).filter(Boolean);
 
@@ -897,8 +905,9 @@ const KINDS = {
   /* home */
   chores: {
     one: 'chore', many: 'Chores', facet: 'space',
-    fields: [F('name', 'Chore'), F('space', 'Rooms', 'multi', { options: [...ROOMS.filter(x => !['Schoonmaak', 'Overig'].includes(x)), 'Hele huis'] }),
-      F('freq', 'How often', 'select', { options: Object.keys(FREQ) }), F('mins', 'Minutes it takes', 'num', { half: 1 }), F('last', 'Last done', 'date', { half: 1 }), F('steps', 'Small steps (one per line)', 'long', { rows: 3 }), F('notes', 'Notes', 'long')],
+    fields: [F('name', 'Chore'), F('space', 'Room', 'multi', { options: [...ROOMS.filter(x => !['Schoonmaak', 'Overig'].includes(x)), 'Hele huis'], show: roomName, tiles: roomEmo }),
+      F('freq', 'How often', 'select', { keep: 1, show: o => o, options: Object.keys(FREQ) }), F('day', 'Best day', 'select', { keep: 1, show: o => o, options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }),
+      F('mins', 'Takes', 'select', { keep: 1, options: ['5', '10', '15', '20', '30', '45', '60'], show: o => o === '60' ? '1 hour' : o + ' min' }), F('steps', 'Steps', 'linelist'), F('last', 'Last done', 'date', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['due', 'Due first'], ['name', 'A to Z']],
     sub: r => [[].concat(r.space || []).join(', '), r.freq].filter(Boolean).join(' · '),
     side: r => { const d = choreDue(r); return d <= today() ? (choreLate(r) ? 'carried over' : 'due today') : 'due ' + relDay(d); },
@@ -5940,6 +5949,7 @@ function fieldInner(kind, f, D) {
     case 'date': return lab + `<input id="${id}" type="date" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'time': return lab + `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'sleepclock': return span + sleepClockHTML(D);
+    case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
     case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
@@ -5959,14 +5969,15 @@ function fieldInner(kind, f, D) {
     case 'oldrating': return span + `<div class="lrating">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${f.k}" data-v="${n}" aria-label="${n} of 5" aria-pressed="${(v || 0) >= n}">${svg(P.star)}</button>`).join('')}</div>`;
     case 'select': case 'multi': {
       if (f.dep && !D?.[f.dep] && !v) return span + `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
-      const sel = [].concat(v || []), opts = f.dep && D?.[f.dep] ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
+      const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
       const add = `<input class="laddopt" data-addopt="${f.k}" placeholder="+ Add" aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
       // many options: a dropdown, with what you picked shown as chips you can tap away
       if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(o)} ×</button>`).join('') : ''}</div>
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
-      return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(o)}</button>`).join('')}${add}</div>`;
+      if (f.tiles) return span + `<div class="ltiles">${opts.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
+      return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
     case 'pphoto': {
       const src = D._previews?.[f.k] || '';
@@ -6096,7 +6107,7 @@ function openEditor(kind, id, preset = {}) {
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
       // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
       const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
       const main = [], more = []; K.fields.forEach((f, i) => (i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type) ? main : more).push(f));
@@ -6138,6 +6149,16 @@ function openEditor(kind, id, preset = {}) {
     sh.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 40) return; sh._sw = Date.now(); const accs = fAccs().filter(a => !a.archived); if (accs.length < 2) return; const k = accs.findIndex(a => a.id === D.account); setAcc(accs[(k + (dx < 0 ? 1 : accs.length - 1)) % accs.length].id); });
     sh.addEventListener('click', e => { const pa = e.target.closest('.paycard [data-act="payacc"], .paycard [data-act="paycat"]'); if (!pa) return; e.stopPropagation(); if (Date.now() - (sh._sw || 0) < 500) return; if (pa.dataset.act === 'payacc') setAcc(pa.dataset.v); else { D.category = D.category === pa.dataset.v ? '' : pa.dataset.v; redraw('category'); redrawPay(); } }, true);
   }
+  // step lists: one row per step, edit in place, remove, add on Enter
+  const llJoin = (k, arr) => { D[k] = arr.map(x => x.trim()).filter(Boolean).join('\n'); };
+  const llArr = k => String(D[k] || '').split('\n').map(x => x.trim()).filter(Boolean);
+  sh.addEventListener('input', e => { const t = e.target; if (t.dataset?.llk) { const a = llArr(t.dataset.llk); a[+t.dataset.lli] = t.value; llJoin(t.dataset.llk, a); } });
+  sh.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t.dataset?.lladd) { e.preventDefault(); if (!t.value.trim()) return; const k = t.dataset.lladd, v = t.value; t.value = ''; llJoin(k, [...llArr(k), v]); redraw(k); setTimeout(() => sh.querySelector(`[data-lladd="${k}"]`)?.focus()); } });
+  sh.addEventListener('focusout', e => { const t = e.target; if (t.dataset?.lladd && t.value.trim()) { const k = t.dataset.lladd; llJoin(k, [...llArr(k), t.value]); redraw(k); } });
+  sh.addEventListener('click', e => {
+    const x = e.target.closest('[data-llx]'); if (x) { const k = x.dataset.llx, a = llArr(k); a.splice(+x.dataset.lli, 1); llJoin(k, a); redraw(k); return; }
+    const tp = e.target.closest('[data-chtpl]'); if (tp) { const [, name, space, freq, mins, steps] = CHORE_TPL[+tp.dataset.chtpl]; Object.assign(D, { name, space: [...space], freq, mins, steps }); for (const k of ['name', 'space', 'freq', 'mins', 'steps']) redraw(k); sh.querySelectorAll('[data-chtpl]').forEach(b => b.setAttribute('aria-pressed', b === tp)); }
+  });
   if (kind === 'calnote') sh.addEventListener('click', e => {
     const d = e.target.closest('[data-calday]'); if (d) { D.date = d.dataset.calday; redraw('date'); sh.querySelectorAll('[data-calday]').forEach(b => b.setAttribute('aria-pressed', b === d)); return; }
     const t = e.target.closest('[data-caltpl]'); if (t) { const x = calTemplates()[+t.dataset.caltpl]; if (!x) return; for (const k of ['name', 'time', 'end', 'where', 'emoji', 'allday']) if (x[k] != null && x[k] !== '') { D[k] = x[k]; redraw(k); } }
@@ -6355,12 +6376,14 @@ function choreRun(id) {
   const mm = () => { const s2 = Math.floor((Date.now() - t0 - paused - (pauseAt ? Date.now() - pauseAt : 0)) / 1000); return `${String(Math.floor(s2 / 60)).padStart(2, '0')}:${String(s2 % 60).padStart(2, '0')}`; };
   const sh = C.sheet({ title: '🧽 ' + titleOf(r), body: `<div class="chrun"><div class="chtime" data-cht>00:00</div><p class="lnone">${num(r.mins) ? `Usually about ${num(r.mins)} min` : 'The timer runs while you clean.'}</p>
     ${steps.length ? `<div class="chsteps">${steps.map((x, i) => `<button type="button" class="chstep" data-chs="${i}"><span class="bx"></span>${esc(x)}</button>`).join('')}</div><p class="lnone" data-chn>0 of ${steps.length}</p>` : '<p class="lnone">Add small steps to this chore (Edit), then you tick them off here.</p>'}</div>`,
-    foot: '<button class="btn" data-chpause>⏸ Pause</button><div class="spacer"></div><button class="btn primary" data-chdone>✓ Done</button>' });
+    foot: '<span class="chfeel">How fresh? <button type="button" class="chip" data-chfeel="😐">😐</button><button type="button" class="chip" data-chfeel="🙂">🙂</button><button type="button" class="chip" data-chfeel="✨">✨</button></span><div class="spacer"></div><button class="btn" data-chpause>⏸</button><button class="btn primary" data-chdone>✓ Done</button>' });
+  let feel = '';
   tick = setInterval(() => { const el = sh.querySelector('[data-cht]'); if (!el) return clearInterval(tick); el.textContent = mm(); }, 1000);
   sh.addEventListener('click', async e => { let b;
     if ((b = e.target.closest('[data-chs]'))) { const i = +b.dataset.chs; got.has(i) ? got.delete(i) : got.add(i); b.classList.toggle('on'); sh.querySelector('[data-chn]').textContent = `${got.size} of ${steps.length}`; }
     if ((b = e.target.closest('[data-chpause]'))) { if (pauseAt) { paused += Date.now() - pauseAt; pauseAt = 0; b.textContent = '⏸ Pause'; } else { pauseAt = Date.now(); b.textContent = '▶ Go on'; } }
-    if (e.target.closest('[data-chdone]')) { clearInterval(tick); const m = Math.max(1, Math.round((Date.now() - t0 - paused) / 60000)); await save(r, { last: today(), lastMins: m }); C.closeSheet(); C.toast(`✨ ${titleOf(r)} done in ${m} min`); C.render(); }
+    if ((b = e.target.closest('[data-chfeel]'))) { feel = b.dataset.chfeel; sh.querySelectorAll('[data-chfeel]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+    if (e.target.closest('[data-chdone]')) { clearInterval(tick); const m = Math.max(1, Math.round((Date.now() - t0 - paused) / 60000)); await save(r, { last: today(), lastMins: m, ...(feel ? { lastFeel: feel } : {}) }); C.closeSheet(); C.toast(`✨ ${titleOf(r)} done in ${m} min`); C.render(); }
   });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-chrun]'); if (b) { C?.closeSheet(); choreRun(b.dataset.chrun); } });
