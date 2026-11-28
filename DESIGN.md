@@ -296,3 +296,7 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Nails (14):** when the next fill is, her sets with a photo and how long they lasted, plus suggestions for the next set from her Pinterest board (role "Nail inspo"), Instagram saves and TikTok saves. Instagram and TikTok have no API for saves: she shares new posts to the app, and the app reads her older saves from the Instagram and TikTok data download. Suggestions show as 3 ideas on the next-fill card and on a nail inspo board with a filter per source.
 - **Hair (15):** next wash day, length as a line, and wash days, styles or products as a slide toggle.
 - **Plants (16):** today's plants with a photo, water one or all at once.
+- **Insights (17):** every stats page the same: week / month / year slide toggle, 4 numbers with an arrow up or down, and one tip.
+- **Settings (18):** search on top and 6 groups: You, Look, Notifications, Today, Connections, Backup.
+- **Trip (19):** the weather on top; plan, outfits, packing and money as a slide toggle.
+- **Gifts (20):** a list of people with their birthday and ideas per person, a nudge 2 weeks before a birthday.
