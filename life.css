@@ -2271,3 +2271,23 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .llines { display: grid; gap: 4px; } .llrow { display: flex; align-items: center; gap: 8px; } .llrow .finp { flex: 1; min-width: 0; }
 .llrow .bx { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-size: 12px; color: var(--muted); } .llrow.add .bx { border-style: dashed; }
 .chfeel { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); } .chfeel .chip { padding: 3px 7px; } .chfeel .chip[aria-pressed="true"] { background: var(--accent); }
+/* closet: a heart to favourite, NEW on pieces you have not worn yet */
+.card .cfav { position: absolute; top: 8px; right: 8px; z-index: 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 88%, transparent); color: #c9503c; font-size: 15px; cursor: pointer; }
+.card .cnew { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 8px; border-radius: 99px; background: #fff; color: #2a1d14; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; }
+.card .stage { position: relative; }
+.wearbadges .card:has(.cnew) .wearb { display: none; }
+.wearbadges .card .cpwb { right: 42px; } .wearbadges .card:has(.cnew) .cpwb { display: none; }
+/* iPhone: Life areas and the Social pipeline as cards to swipe */
+@media (max-width: 699px) {
+  .panels.lifeareas { display: flex !important; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; scrollbar-width: none; columns: auto; }
+  .panels.lifeareas::-webkit-scrollbar { display: none; }
+  .panels.lifeareas > * { flex: 0 0 82%; scroll-snap-align: start; margin: 0; }
+}
+.spipe { margin: 0 0 12px; } .spcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.spcard { display: grid; align-content: start; gap: 3px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, #a07ab8 10%, var(--surface)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; min-height: 96px; }
+.spcard .spn { font-family: var(--display); font-size: 22px; } .spcard small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 999px) { .spcards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .spcards::-webkit-scrollbar { display: none; } .spcard { flex: 0 0 38%; scroll-snap-align: start; } }
+.kfills { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.kfill { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
+.kfill span { grid-row: span 2; font-size: 22px; } .kfill b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .kfill small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 999px) { .kfills { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

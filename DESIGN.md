@@ -217,3 +217,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - New chore: start from a template (Bathroom, Kitchen reset, Bedding, Laundry, Hoover and mop, Windows, Fridge clean-out, Toilet) with steps, time and how often filled in.
 - Rooms as tiles with an emoji, in English (stored values stay as they were). How often and best day as chips in a fixed order, time as chips (5 min to 1 hour), steps as a list of rows (edit, remove, add on Enter).
 - Start opens the do mode: timer, tick steps, and at the end "How fresh?" (😐 🙂 ✨).
+- Built after review: settings gear and to-fill badge on iPhone tabs; Kitchen fill blocks (drinks today, most cooked, a recipe to try, shopping day); Life areas and the Social pipeline as cards to swipe on iPhone; Closet heart and NEW label; Shortcut setup out of the app; steps per source like Health.

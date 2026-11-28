@@ -3567,6 +3567,17 @@ function kitWeekHTML() {
   return `<section class="panel kweek"><div class="lph3"><h3 class="mh">Meal plan · this week</h3><span class="muted">${planned} of 7 dinners planned</span></div><div class="kwdays">${days.map(d => { const dm = ms.filter(m => m.date === d).sort((a, b) => MEALS.indexOf(a.slot) - MEALS.indexOf(b.slot));
     return `<button type="button" class="kwday ${d === t ? 'on' : ''}" data-act="go" data-v="kitchen/meals"><b>${esc(dayName(d))}</b>${dm.length ? dm.slice(0, 3).map(m => `<span class="${m.slot === 'Dinner' ? 'kwdin' : ''}">${esc(nm(m))}</span>`).join('') : '<span class="muted">nothing yet</span>'}</button>`; }).join('')}</div></section>`;
 }
+// Kitchen fills its width with what she uses: drinks today, most cooked, a recipe to try and the shopping day
+function kitFillHTML() {
+  const t = today(), out = [];
+  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/drinks"><span>💧</span><b>${(dt.all / 1000).toFixed(1).replace('.', ',')} of ${(goal / 1000).toFixed(1).replace('.', ',')} L</b><small>drunk today</small></button>`); } catch {}
+  const cnt = {}; for (const m of recs('meals')) if (m.recipe && m.date >= addDays(t, -90)) cnt[m.recipe] = (cnt[m.recipe] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && L.byId[top[0]]) out.push(`<button type="button" class="kfill" data-act="open" data-id="${top[0]}"><span>🏆</span><b>${esc(relName(top[0]))}</b><small>most cooked · ${top[1]}× in 3 months</small></button>`);
+  const tried = new Set(recs('meals').map(m => m.recipe).filter(Boolean)), fresh = recs('recipes').filter(r => !tried.has(r.id));
+  if (fresh.length) { const r = fresh[Math.floor(fromISO(t).getTime() / 864e5) % fresh.length]; out.push(`<button type="button" class="kfill" data-act="open" data-id="${r.id}"><span>✨</span><b>${esc(titleOf(r))}</b><small>saved, never cooked yet</small></button>`); }
+  try { const sd = shopDateIn(weekMon(t)), n = recs('ingredients').filter(i => i.list).length; if (sd) out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/groceries"><span>🛒</span><b>${sd === t ? 'Shopping today' : 'Shopping ' + esc(dayName(sd))}</b><small>${plural(n, 'thing')} on your list</small></button>`); } catch {}
+  return out.length ? `<div class="kfills">${out.join('')}</div>` : '';
+}
 function kitTonightHTML() {
   const t = today(), din = recs('meals').find(m => m.date === t && m.slot === 'Dinner' && !m.away), r = din && L.byId[din.recipe];
   const stock = new Set(recs('ingredients').filter(i => i.stock).map(i => i.id));
@@ -3587,7 +3598,7 @@ function kitchenToday(host) {
   const pick = shuffle(ready.length >= 3 ? ready : rs).slice(0, 4);
   const dp = curPlan(), dn = liveOffers().length;
   const toReview = recs('meals').filter(m => m.recipe && L.byId[m.recipe] && m.date < t && m.date >= addDays(t, -7) && !recs('rreviews').some(v => v.recipe === m.recipe && v.date >= m.date)).sort((a, b) => b.date.localeCompare(a.date)).filter((m, i, a) => a.findIndex(x => x.recipe === m.recipe) === i).slice(0, 4);
-  host.innerHTML = `${head('Today')}${kitWeekHTML()}<div class="ktop">${kitTonightHTML()}<div class="kbal">${mixHero('kitchen')}<p class="dsub">Balance today</p>${balanceHTML()}</div></div>
+  host.innerHTML = `${head('Today')}${kitWeekHTML()}${kitFillHTML()}<div class="ktop">${kitTonightHTML()}<div class="kbal">${mixHero('kitchen')}<p class="dsub">Balance today</p>${balanceHTML()}</div></div>
   <div class="panels kpanels">
     ${(() => { const soon = recs('ingredients').filter(useSoon).sort((a, b) => a.expires.localeCompare(b.expires)); if (!soon.length) return ''; const ids = new Set(soon.map(x => x.id)), use = rs.filter(r => (r.ingredients || []).some(id => ids.has(id))).sort((a, b) => (b.ingredients || []).filter(id => ids.has(id)).length - (a.ingredients || []).filter(id => ids.has(id)).length).slice(0, 4);
       return panel('Use soon', `<div class="lrows">${soon.slice(0, 6).map(x => `<div class="lrow"><button class="lmain" data-act="open" data-id="${x.id}"><b>${esc(x.name)}</b><span>${x.expires < t ? 'past its date' : x.expires === t ? 'best before today' : 'best before ' + esc(relDay(x.expires))}</span></button></div>`).join('')}</div>${use.length ? `<p class="dsub">Recipes that use them</p><div class="lwrap">${use.map(r => `<button class="chip" data-act="open" data-id="${r.id}">${esc(r.name)}</button>`).join('')}</div>` : ''}`, ['kitchen/pantry', 'Pantry']); })()}
@@ -5811,7 +5822,13 @@ function socialTopHTML(upcoming) {
   const t = today(), p = upcoming.find(x => x.date === t) || upcoming[0], wk = weekStart(0), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), posts = recs('posts');
   const card = p ? `<section class="panel hnow"><small>${p.date === t ? 'Post today' : 'Next post · ' + esc(relDay(p.date))}${p.time ? ' · ' + esc(p.time) : ''}</small><b>📲 ${esc(titleOf(p))}${p.format ? ` <span class="muted">(${esc(p.format)})</span>` : ''}</b><span>${esc([p.stage, [].concat(p.platforms || []).join(' + ')].filter(Boolean).join(' · '))}</span><div class="dbtns"><button class="btn small" data-act="open" data-id="${p.id}">Open</button></div></section>` : `<section class="panel hnow empty"><small>Next post</small><b>Nothing planned</b><div class="dbtns"><button class="btn small" data-act="new" data-v="posts">Plan a post</button></div></section>`;
   const cal = `<section class="panel scal"><div class="lph3"><h3 class="mh">Content this week</h3><button class="chip link" data-act="go" data-v="social/plan">Planning</button></div><div class="kwdays">${days.map(d => { const l = posts.filter(x => x.date === d); return `<button type="button" class="kwday ${d === t ? 'on' : ''}" data-act="go" data-v="social/plan"><b>${esc(dayName(d))}</b>${l.length ? l.slice(0, 2).map(x => `<span>${x.stage === 'Posted' ? '✓' : '📲'} ${esc(titleOf(x))}</span>`).join('') : '<span class="muted">·</span>'}</button>`; }).join('')}</div></section>`;
-  return `<div class="ktop">${card}${cal}</div>`;
+  return `<div class="ktop">${card}${cal}</div>${socialPipeHTML()}`;
+}
+// the pipeline: every stage as a card (to swipe on a phone), with the posts in it
+function socialPipeHTML() {
+  const ideas = recs('cideas').filter(i => !['Dropped', 'Planned'].includes(i.status)), posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date || '') >= addDays(today(), -7));
+  const st = [['💡', 'Idea', ideas, 'social/ideas'], ...[['✍️', 'Scripting'], ['🎬', 'Filming'], ['✂️', 'Editing'], ['📅', 'Scheduled'], ['📲', 'Posted']].map(([e, s]) => [e, s, posts.filter(p => (p.stage || 'Planned') === s || (s === 'Scripting' && p.stage === 'Planned')), 'social/posts'])];
+  return `<section class="panel spipe"><div class="lph3"><h3 class="mh">Pipeline</h3><button class="chip link" data-act="go" data-v="social/posts">All posts</button></div><div class="spcards">${st.map(([e, s, l, go]) => `<button type="button" class="spcard" data-act="go" data-v="${go}"><b>${e} ${esc(s === 'Scripting' ? 'Script' : s === 'Filming' ? 'Film' : s === 'Editing' ? 'Edit' : s)}</b><span class="spn">${l.length}</span>${l.slice(0, 3).map(x => `<small>${esc(titleOf(x))}</small>`).join('')}</button>`).join('')}</div></section>`;
 }
 function socialToday(host) {
   const t = today(), posts = recs('posts');
