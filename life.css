@@ -2455,3 +2455,10 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .panels.lifeareas > .lifeleft { break-inside: avoid; margin: 0 0 16px; }
 /* a lone card in a two-column row takes the whole row */
 .ktop > :only-child, .ttop > :only-child, .fsplit2 > :only-child, .insaccs > :only-child, .kfills > :only-child, .spcards > :only-child, .hrgrid > :only-child { grid-column: 1 / -1; }
+/* closet piece: category tiles, colours as dots */
+.cattiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 700px) { .cattiles { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+#f-colors .chip { font-size: 0; padding: 3px; border-radius: 50%; gap: 0; }
+#f-colors .chip .dot { width: 26px; height: 26px; margin: 0; }
+#f-colors .chip[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; background: none; }
+.linfo { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

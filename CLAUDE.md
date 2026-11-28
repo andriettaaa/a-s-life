@@ -20,6 +20,7 @@ Read `DESIGN.md` before changing how the app looks or works: it holds the owner'
 For every part of the app, think and design as an expert in that field (a stylist for Closet, a financial coach for Finance, a chef and dietitian for Kitchen, a nail tech for Nails, a coach for Life, and so on). Aim for the best app in that field: propose what such an expert would build and ask the questions from that knowledge.
 
 ## Big redesigns
+- **Always: first all questions, then build.** When she goes through several parts (forms, pages, features), ask every question for all of them first (rounds of pictures with clickable answers), write the answers in `DESIGN.md`, and only then build everything in one go. Never build a part while questions about other parts are still open.
 For a redesign of several pages, first ask every question about the whole app (rounds of visual examples with clickable answers), write the answers in `DESIGN.md`, and only then build everything in one go. Do not ask her to approve parts in between.
 
 ## Making a change

@@ -2471,7 +2471,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v252';
+const APP_VERSION = 'hangtag-v253';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3942,6 +3942,17 @@ function openEditor(id, opts = {}) {
     };
     syncGone(); stEl.addEventListener('change', syncGone);
   }
+  // the form shows what matters first (name, what it is, size, price, colours, season); the rest folds under More
+  { const form = $('.form', sh), pick = sel => $(sel, form)?.closest('.field');
+    const top = [pick('#f-name'), pick('#f-cat'), pick('#f-size'), pick('#f-price'), pick('#f-colors'), pick('[data-multi="seasons"]')].filter(Boolean);
+    const catF = pick('#f-cat'); if (catF) { const sel = $('#f-cat', sh), CE = { tops: '👚', bottoms: '👖', dresses: '👗', knitwear: '🧶', outerwear: '🧥', shoes: '👟', bags: '👜', accessories: '💍', activewear: '🏃🏾‍♀️', swim: '👙' };
+      const tiles = () => `<div class="ltiles cattiles">${cats().map(c => `<button type="button" class="ltile" data-cattile="${esc(c)}" aria-pressed="${sel.value === c}"><span>${CE[catKey(c)] || '🏷'}</span>${esc(c.replace(' & lounge', ''))}</button>`).join('')}</div>`;
+      catF.classList.add('full'); sel.hidden = true; sel.insertAdjacentHTML('afterend', tiles());
+      catF.addEventListener('click', e => { const b = e.target.closest('[data-cattile]'); if (!b) return; sel.value = b.dataset.cattile; sel.dispatchEvent(new Event('change', { bubbles: true })); $('.cattiles', catF).outerHTML = tiles(); }); }
+    if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span>Type, brand, material, fit, occasion, condition, where it is, care…</span></summary><div class="form"></div>';
+      for (const f of [...form.children]) if (!top.includes(f)) more.lastElementChild.append(f);
+      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Care'), careG = $('.caregroups', sh); if (careH) more.append(careH); if (careG) more.append(careG);
+      const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true; } }
   // under the big photo: the colours as dots and the kind, seasons and occasions as chips, so you see the piece at a glance
   const drawPChips = () => { const box = $('#pchips', sh); if (!box) return; const sw = n => (COLORS.find(c => c[0] === n) || [n, '#ccc'])[1]; box.innerHTML = `${it.colors.map(n => `<span class="pdot" title="${esc(n)}" style="background:${sw(n) === 'multi' ? 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)' : sw(n)}"></span>`).join('')}${[$('#f-cat', sh)?.value || it.cat, ...it.seasons, ...it.occasions].filter(Boolean).map(x => `<span class="chip on">${esc(x)}</span>`).join('')}`; };
   const colorNames = () => { $('#f-colornames', sh).textContent = it.colors.length ? `Picked: ${it.colors.join(', ')}` : ''; };

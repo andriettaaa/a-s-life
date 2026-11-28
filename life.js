@@ -454,6 +454,8 @@ const WISH_PRIO = ['Must have', 'Want', 'Someday'];
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const TASK_EMO = { Finances: '💶', Fitness: '🏋️', Growth: '🌱', Household: '🏠', Nutrition: '🥗', Planning: '🗓', Productivity: '⚡', 'Self-Care': '🛁' };
+const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', Body: '🛁', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
 const WO_EMO = { Strength: '🏋️', Pilates: '🧘', Run: '🏃', Walk: '🚶', HIIT: '🔥', Yoga: '🧎', Cycling: '🚴', Stretching: '🤸', Sport: '⚽', Cardio: '❤️', Other: '✨' };
 const REC_EMO = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '🍎', Dessert: '🍰', 'Side Dish': '🥗', Appetizer: '🥟', Soup: '🍲', Baking: '🥐', Drink: '🥤', 'Sauce & Condiment': '🫙' };
 const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
@@ -600,9 +602,12 @@ const KINDS = {
 
   /* self-care */
   beauty: {
-    one: 'product', many: 'Beauty', facet: 'type',
-    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1 }), F('variant', 'Variant or shade', 'text', { half: 1 }), F('size', 'Size', 'text', { half: 1 }),
-      F('type', 'Type', 'select', { options: ['Face', 'Hair', 'Body', 'Makeup', 'Fragrance', 'Nails', 'Other'] }),
+    one: 'product', many: 'Beauty', facet: 'type', mainOnly: true,
+    beforeSave: D => { if (D.ampm && !(D.amDays || []).length && !(D.pmDays || []).length) { if (D.ampm !== 'PM') D.amDays = [...WEEKDAYS]; if (D.ampm !== 'AM') D.pmDays = [...WEEKDAYS]; } if (D.openQ === 'Today' && !D.opened) D.opened = today(); if (D.openQ === 'Sealed') D.opened = ''; },
+    fields: [F('url', 'Scan the barcode or paste a link', 'url', { paste: 1, scan: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }), F('brand', 'Brand', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
+      F('type', 'What is it', 'select', { options: ['Face', 'Hair', 'Body', 'Makeup', 'Fragrance', 'Nails', 'Other'], keep: 1, tiles: o => BEAUTY_EMO[o] || '✨', show: o => o === 'Fragrance' ? 'Scent' : o, main: 1 }),
+      F('ampm', 'When', 'select', { options: ['AM', 'PM', 'Both'], keep: 1, seg: 1, main: 1, when: D => D.type !== 'Fragrance' }), F('openQ', 'Opened', 'select', { options: ['Sealed', 'Today', 'Earlier'], keep: 1, seg: 1, main: 1 }), F('opened', 'Opened on', 'date', { half: 1, main: 1, when: D => D.openQ === 'Earlier' }),
+      F('variant', 'Variant or shade', 'text', { half: 1 }), F('size', 'Size', 'text', { half: 1 }),
       F('about', 'What it does', 'long', { rows: 3 }),
       F('concern', 'Concern', 'multi', { when: D => D.type !== 'Fragrance', options: ['Hydration', 'Dryness', 'Cleansing', 'Dullness', 'Textural Irregularities', 'Signs of Congestion', 'Dark Circles', 'Uneven Skin Tone', 'Signs of Aging', 'Redness', 'Puffiness', 'Heat Protection', 'Styling Product', 'Hair Growth', 'Fragrance'] }),
       F('family', 'Scent family', 'multi', { options: FRAG_FAMILIES, when: D => D.type === 'Fragrance' }), F('scent', 'Scent notes', 'multi', { options: FRAG_NOTES, when: D => D.type === 'Fragrance' }),
@@ -611,12 +616,12 @@ const KINDS = {
       F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => D.type !== 'Fragrance' }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }),
       F('how', 'How to use', 'text', { when: D => D.type !== 'Fragrance' }), F('startOn', 'Start using on', 'date', { half: 1, when: D => D.type !== 'Fragrance' }),
       F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => D.type !== 'Fragrance' }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => D.type !== 'Fragrance' }),
-      F('price', 'Price', 'money', { half: 1 }), F('qty', 'How many', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('left', 'Open: how much is left', 'pct'),
-      F('bought', 'Bought on', 'date', { half: 1 }), F('opened', 'Opened on', 'date', { half: 1 }),
+      F('qty', 'How many', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('left', 'Open: how much is left', 'pct'),
+      F('bought', 'Bought on', 'date', { half: 1 }),
       F('expiry', 'Use before', 'date', { half: 1 }), F('rating', 'Rating', 'rating', { half: 1 }),
       F('fav', 'Favourite', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }),
       F('acid', 'Counts as an acid', 'check', { half: 1, when: D => D.type !== 'Fragrance' }),
-      F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['brand', 'Brand'], ['-rating', 'Best rated'], ['expiry', 'Use first'], ['-bought', 'Newest']],
     filters: [['all', 'All'], ['own', 'I have'], ['want', 'Wishlist']],
     filter: (r, f) => f === 'own' ? !r.wish : f === 'want' ? !!r.wish : true,
@@ -725,12 +730,17 @@ const KINDS = {
   },
   posts: {
     one: 'post', many: 'Posts', facet: 'stage', photo: 'photo',
-    fields: [F('name', 'Title'), F('date', 'Post on', 'date', { half: 1 }), F('time', 'At', 'time', { half: 1 }),
+    mainOnly: true,
+    fields: [F('platforms', 'Where (one or more)', 'multi', { options: ['Instagram', 'TikTok', 'Pinterest', 'YouTube'], keep: 1, tiles: o => ({ Instagram: '📸', TikTok: '🎵', Pinterest: '📌', YouTube: '▶️' })[o], main: 1 }),
+      F('format', 'Format', 'select', { options: SOCIAL_FORMATS, keep: 1, seg: 1, main: 1 }),
+      F('name', 'Title', 'text', { main: 1 }), F('hook', 'Hook (first seconds)', 'text', { main: 1 }),
+      F('stage', 'Step', 'select', { options: SOCIAL_STAGES.filter(x => x !== 'Idea'), keep: 1, seg: 1, main: 1 }),
+      F('date', 'Post on', 'date', { half: 1, main: 1 }), F('time', 'At', 'time', { half: 1, main: 1 }), F('besttime', 'Best time', 'info', { main: 1, html: D => bestPostTime(D) }),
       F('scriptOn', 'Write the script on', 'date', { half: 1 }), F('filmOn', 'Film on', 'date', { half: 1 }), F('editOn', 'Edit on', 'date', { half: 1 }), F('location', 'Location', 'text', { half: 1 }),
-      F('stage', 'Stage', 'select', { options: SOCIAL_STAGES.filter(x => x !== 'Idea'), half: 1 }), F('tips', 'Tips to use', 'rel', { to: 'stips', multi: 1 }), F('platforms', 'Platforms', 'multi', { options: SOCIAL_PLATFORMS, half: 1 }),
-      F('format', 'Format', 'select', { options: SOCIAL_FORMATS, half: 1 }), F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }),
+      F('tips', 'Tips to use', 'rel', { to: 'stips', multi: 1 }),
+      F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }),
       F('style', 'Style', 'select', { options: SOCIAL_STYLES, half: 1 }), F('funnel', 'Funnel stage', 'select', { options: SOCIAL_FUNNEL, half: 1 }),
-      F('desc', 'What it is', 'long'), F('hook', 'Hook (first seconds)', 'text'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
+      F('desc', 'What it is', 'long'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
       F('outfit', 'Outfit and props', 'long', { rows: 3 }), F('brands', 'Brands in this post', 'text'), F('ltk', 'LTK link', 'url'), F('sound', 'Sound or music', 'text', { half: 1 }), F('cta', 'Call to action', 'text', { half: 1 }),
       F('caption', 'Caption', 'long'), F('hashtags', 'Hashtags', 'text'),
       F('link', 'Post link', 'url'), F('views', 'Views', 'num', { half: 1 }), F('likes', 'Likes', 'num', { half: 1 }), F('comments', 'Comments', 'num', { half: 1 }), F('shares', 'Shares', 'num', { half: 1 }), F('saves', 'Saves', 'num', { half: 1 }), F('follows', 'New followers', 'num', { half: 1 }), F('watch', 'Avg watch time (seconds)', 'num', { half: 1 }), F('completion', 'Watched to the end (%)', 'num', { half: 1 }), F('top', 'Top performer', 'check', { half: 1 }), F('repurpose', 'Repurpose this', 'check', { half: 1 }),
@@ -1224,9 +1234,17 @@ const KINDS = {
   },
   checkin: {
     one: 'check-in', many: 'Check-ins', facet: 'time',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'When', 'select', { options: ['Morning', 'Evening'], half: 1 }),
-      F('mood', 'Mood', 'emo', { scale: EMO.mood }), F('energy', 'Energy', 'emo', { scale: EMO.energy }), F('stress', 'Stress', 'emo', { scale: EMO.stress }),
-      F('feelings', 'I feel', 'multi', { options: FEELINGS }), F('factors', 'What played a part', 'multi', { options: MOOD_FACTORS }),
+    mainOnly: true,
+    fields: [F('time', 'When', 'select', { options: ['Morning', 'Evening'], keep: 1, seg: 1, main: 1 }),
+      F('mood', 'Mood', 'emo', { scale: EMO.mood, main: 1 }), F('energy', 'Energy', 'emo', { scale: EMO.energy, main: 1 }), F('stress', 'Stress', 'emo', { scale: EMO.stress, main: 1 }),
+      F('night', 'How was the night', 'select', { options: ['Bad', 'Okay', 'Good', 'Great'], keep: 1, seg: 1, main: 1 }),
+      F('factors', 'What played a part', 'multi', { options: MOOD_FACTORS, main: 1 }),
+      F('body', 'Body today', 'multi', { options: ['Headache', 'Cramps', 'Bloated', 'Back pain', 'Tired', 'Nauseous', 'Tender breasts'], keep: 1, main: 1 }), F('skin', 'Skin today', 'select', { options: ['Clear', 'Some spots', 'Breakout'], keep: 1, seg: 1, main: 1 }),
+      F('win', 'Win of the day', 'text', { main: 1, when: D => D.time !== 'Morning' }), F('grateful', '3 things I am grateful for', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
+      F('top3', 'Tomorrow’s top 3 (shows on Today)', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
+      F('screen', 'Screen time (like 3h 20m)', 'text', { half: 1, main: 1, when: D => D.time !== 'Morning' }), F('waterinfo', 'Water', 'info', { half: 1, main: 1, html: D => { const w = waterOn(D.date || today()); return `<b>${w?.glasses || 0} of ${Number(C?.prefs?.().waterGoal) || 8} glasses</b>`; } }),
+      F('prompt', 'Journal', 'info', { main: 1, html: D => `<b>${esc(promptOf(D.date || today()))}</b>` }), F('answer', 'Your answer', 'long', { rows: 3, main: 1 }),
+      F('date', 'Date', 'date', { half: 1 }), F('feelings', 'I feel', 'multi', { options: FEELINGS }),
       F('craving', 'Urge for a joint (0 = none, 10 = strong)', 'num', { half: 1 }), F('notes', 'Notes', 'long')],
     title: r => `${r.time || 'Check-in'} ${emoOf('mood', r.mood)}`, sorts: [['-date', 'Newest']],
     sub: r => [niceDate(r.date), emoOf('mood', r.mood), emoOf('energy', r.energy), emoOf('stress', r.stress), [].concat(r.feelings || []).slice(0, 3).join(', ')].filter(Boolean).join(' · ')
@@ -1332,8 +1350,8 @@ const KINDS = {
   /* social: tasks and projects */
   tasks: {
     one: 'task', many: 'Tasks', facet: 'category',
-    fields: [F('name', 'Task'), F('date', 'Due', 'date', { half: 1 }), F('status', 'Status', 'select', { options: TASK_STATUS, half: 1 }),
-      F('category', 'Category', 'select', { options: TASK_CATS, half: 1 }), F('project', 'Project', 'rel', { to: 'projects', half: 1 }), F('goal', 'Goal', 'rel', { to: 'lgoals', half: 1 }), F('notes', 'Notes', 'long')],
+    fields: [F('name', 'Task'), F('date', 'Due', 'date', { half: 1 }), F('status', 'Status', 'select', { options: TASK_STATUS, keep: 1, seg: 1 }),
+      F('category', 'Category', 'select', { options: TASK_CATS, keep: 1, tiles: o => TASK_EMO[o] || '✨' }), F('project', 'Project', 'rel', { to: 'projects', half: 1 }), F('goal', 'Goal', 'rel', { to: 'lgoals', half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['date', 'Due first'], ['name', 'A to Z'], ['-created', 'Newest']],
     filters: [['open', 'To do'], ['today', 'Today'], ['late', 'Overdue'], ['done', 'Done']],
     filter: (r, f) => f === 'done' ? taskDone(r) : taskDone(r) ? false : f === 'today' ? r.date === today() : f === 'late' ? !!r.date && r.date < today() : true,
@@ -1370,8 +1388,8 @@ const KINDS = {
   },
   lgoals: {
     one: 'goal', many: 'Goals', facet: 'area',
-    fields: [F('name', 'Goal'), F('area', 'Life area', 'select', { options: AREAS, half: 1 }), F('term', 'Term', 'select', { options: ['Short term', 'Middle term', 'Long term'], half: 1 }),
-      F('status', 'Status', 'select', { options: TASK_STATUS, half: 1 }), F('progress', 'Progress % (when it has no tasks)', 'num', { half: 1 }),
+    fields: [F('name', 'Goal'), F('area', 'Life area', 'select', { options: AREAS, half: 1 }), F('term', 'Term', 'select', { options: ['Short term', 'Middle term', 'Long term'], keep: 1, seg: 1 }),
+      F('status', 'Status', 'select', { options: TASK_STATUS, keep: 1, seg: 1 }), F('progress', 'Progress % (when it has no tasks)', 'num', { half: 1 }),
       F('start', 'Start', 'date', { half: 1 }), F('due', 'Deadline', 'date', { half: 1 }), F('why', 'Why it matters', 'long'), F('notes', 'Notes', 'long')],
     sorts: [['due', 'Deadline first'], ['name', 'A to Z'], ['-created', 'Newest']],
     filters: [['open', 'Active'], ['done', 'Completed'], ['all', 'All']],
@@ -3040,6 +3058,13 @@ document.addEventListener('change', async e => {
   } catch (err) { console.error(err); C.toast('Could not read the screenshot. Please try again.'); }
   inp.value = '';
 });
+// the best time to post, from the views of your posts on the same platform; one tap fills it in
+function bestPostTime(D) {
+  const nets = [].concat(D.platforms || []), l = recs('posts').filter(p => p.stage === 'Posted' && p.date && p.time && reach(p) && (!nets.length || [].concat(p.platforms || []).some(n => nets.includes(n))));
+  if (l.length < 3) return '<span class="muted">Post a few more and the app tells you your best day and time.</span>';
+  const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], d = groupAvg(l, p => WD[(fromISO(p.date).getDay() + 6) % 7])[0], h = groupAvg(l, p => String(p.time).slice(0, 2) + ':00')[0];
+  return `<span>Your best: <b>${esc(d?.k || '')} ${esc(h?.k || '')}</b></span>${h ? ` <button type="button" class="chip" data-besttime="${esc(h.k)}">Use ${esc(h.k)}</button>` : ''}`;
+}
 function socialInsights(host) {
   const net0 = insNet(), net = net0 === 'All' ? '' : net0;
   if (net === 'Pinterest') { host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">Pinterest</span></div>${insSeg()}${insAccount('Pinterest', recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, 'Pinterest')))}<div data-pnhost></div>`; socialPinterest(host.querySelector('[data-pnhost]'), true); return; }
@@ -6123,7 +6148,7 @@ function fieldInner(kind, f, D) {
     case 'sleepclock': return span + sleepClockHTML(D);
     case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
-    case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.paste && !v ? `<button type="button" class="btn small primary" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
+    case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.scan && !v ? `<button type="button" class="btn small primary" data-scanbc="${f.k}">Scan</button>` : ''}${f.paste && !v ? `<button type="button" class="btn small${f.scan ? '' : ' primary'}" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
     case 'pct': {
       const p = leftOf({ left: v, fill: D.fill });
@@ -6148,10 +6173,11 @@ function fieldInner(kind, f, D) {
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
-      if (f.seg) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
+      if (f.seg || (f.type === 'select' && !f.noSeg && !f.tiles && opts.length > 1 && opts.length <= 4 && !f.dep)) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
       if (f.tiles) { const top = f.tilesTop && !D?.['_all_' + f.k] && !sel.some(x => opts.indexOf(x) >= f.tilesTop) ? f.tilesTop : 0, shown = top ? opts.slice(0, top - 1) : opts; return span + `<div class="ltiles">${shown.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}${top ? `<button type="button" class="ltile" data-tilesmore="${f.k}"><span>➕</span>More</button>` : ''}</div>`; }
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
+    case 'info': return span + `<div class="linfo">${f.html(D)}</div>`;
     case 'rectiles': {
       // your recipes as photo tiles: the one you picked, favourites and the ones you cook most for this meal first; the rest in a list
       const cat = { Breakfast: 'Breakfast', Lunch: 'Lunch', Dinner: 'Dinner', Snack: 'Snack' }[D.slot], all = recs('recipes').filter(x => !x.archived);
@@ -6397,6 +6423,18 @@ function openEditor(kind, id, preset = {}) {
     if (note) note.textContent = done.length ? `Filled in ${done.length} field${done.length > 1 ? 's' : ''} from the page. Claude adds the rest tonight.` : 'The page gave nothing to fill in. Claude looks it up tonight and fills it in.';
   };
   sh.addEventListener('paste', e => { const t = e.target; if (t.dataset?.k && t.dataset.k === LINKFILL[kind]) setTimeout(() => linkFill(t), 30); });
+  // scan a product barcode: the camera opens inside the form, then Open Beauty Facts (or Open Food Facts) fills in name, brand, size and photo
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-scanbc]'); if (!b) return; const wrap = b.closest('.field'); if (wrap.querySelector('#bcscan')) return;
+    wrap.insertAdjacentHTML('beforeend', '<div id="bcscan" class="cardscan"></div><p class="lnone bcnote">Hold the barcode in view.</p>'); let sc = null;
+    const stop = () => { try { sc?.stop().catch(() => {}); } catch {} wrap.querySelector('#bcscan')?.remove(); };
+    try { await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'); sc = new window.Html5Qrcode('bcscan');
+      await sc.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 120 } }, async txt => { stop(); const ean = String(txt).replace(/\D/g, ''), note = wrap.querySelector('.bcnote'); if (note) note.textContent = 'Looking it up…'; D.ean = ean;
+        let pr = null; for (const host of ['world.openbeautyfacts.org', 'world.openfoodfacts.org']) { try { const j = await (await fetch(`https://${host}/api/v2/product/${ean}.json?fields=product_name,brands,quantity,image_front_url`)).json(); if (j?.status === 1 && j.product?.product_name) { pr = j.product; break; } } catch {} }
+        if (!pr) { if (note) note.textContent = `Barcode ${ean} saved. No product found online: fill in the name yourself.`; return; }
+        const fill = { name: pr.product_name, brand: String(pr.brands || '').split(',')[0].trim(), size: pr.quantity, photo: pr.image_front_url }; for (const [k, v] of Object.entries(fill)) if (v && !D[k]) { D[k] = v; redraw(k); }
+        if (note) note.textContent = `Found: ${pr.product_name}`; });
+      const obs = new MutationObserver(() => { if (!document.body.contains(sh)) { stop(); obs.disconnect(); } }); obs.observe(document.body, { childList: true, subtree: true });
+    } catch { stop(); const n = wrap.querySelector('.bcnote'); if (n) n.textContent = 'The camera does not open here. Paste a link instead.'; } });
   sh.addEventListener('click', async e => { const b = e.target.closest('[data-pasteurl]'); if (!b) return; const inp = sh.querySelector(`input[data-k="${b.dataset.pasteurl}"]`); try { const v = await navigator.clipboard.readText(), u = (String(v).match(/https?:\/\/\S+/) || [''])[0]; if (!u) { C.toast('No link on your clipboard.'); return; } inp.value = u; D[b.dataset.pasteurl] = u; inp.dispatchEvent(new Event('change', { bubbles: true })); b.remove(); } catch { inp?.focus(); C.toast('Paste with a long press in the field.'); } });
   sh.addEventListener('change', e => {
     const t = e.target;
@@ -6514,6 +6552,7 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
+    else if (d.besttime) { D.time = d.besttime; redraw('time'); }
     else if (d.rectile) { D.recipe = D.recipe === d.rectile ? '' : d.rectile; redraw('recipe'); }
     else if (d.tilesmore) { D['_all_' + d.tilesmore] = true; redraw(d.tilesmore); }
     else if (d.acct) { const a = L.byId[d.id], same = d.acct === 'from' ? (D.pot || D.account) === d.id : D[d.acct] === d.id; if (d.acct === 'from') { if (same) { D.pot = ''; D.account = ''; } else if (a?.type === 'Pot') { D.pot = d.id; } else { D.account = d.id; D.pot = ''; } } else D[d.acct] = same ? '' : d.id; redraw(d.acct); }
@@ -9497,6 +9536,7 @@ function top3() {
   const t = today(), tm = addDays(t, 1), out = [];
   let pin = ''; try { pin = localStorage.getItem('top3:' + t) || ''; } catch {}
   if (pin) out.push({ label: pin, sub: 'Your pick', pin: true });
+  for (const c of recs('checkin').filter(c => c.date === addDays(t, -1) && c.top3)) for (const l of String(c.top3).split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3)) out.push({ label: l, sub: 'Picked last night', go: 'care/checkin' });
   for (const w of (C.prefs?.().wplan?.weeks?.[weekMon()]?.top3 || []).filter(Boolean)) out.push({ label: w, sub: 'Top 3 this week', go: 'plan/weekplan' });
   for (const p of recs('posts').filter(p => p.stage !== 'Posted' && p.date && p.date <= tm)) out.push({ label: 'Post: ' + (p.name || 'content'), sub: p.date < t ? 'overdue' : p.date === t ? 'today' : 'tomorrow', go: 'social/plan' });
   for (const a of recs('appts').filter(a => !a.done && a.date === t)) out.push({ label: a.what || 'Appointment', sub: a.time || 'today', go: 'care/health' });
