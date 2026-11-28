@@ -292,3 +292,7 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Search (10):** everything in one field, results per part of the app, recent searches.
 - **Pill box (11):** morning and evening to tick off, plus what is running low with days left.
 - **Can I afford it? (12):** on a wish or an amount: yes, wait for payday or save for it, based on her bills, pots and wishes.
+- **Wishlist (13):** this month's top 3, price drops, and what she saved by letting wishes go.
+- **Nails (14):** when the next fill is, her sets with a photo and how long they lasted, plus suggestions for the next set from her Pinterest board (role "Nail inspo"), Instagram saves and TikTok saves. Instagram and TikTok have no API for saves: she shares new posts to the app, and the app reads her older saves from the Instagram and TikTok data download. Suggestions show as 3 ideas on the next-fill card and on a nail inspo board with a filter per source.
+- **Hair (15):** next wash day, length as a line, and wash days, styles or products as a slide toggle.
+- **Plants (16):** today's plants with a photo, water one or all at once.
