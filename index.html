@@ -2471,7 +2471,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v246';
+const APP_VERSION = 'hangtag-v248';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2989,6 +2989,10 @@ function renderOverview(host) {
   const sideHTML = blocks.filter(k => SIDE.has(k)).map(blkHTML).join('');
   host.innerHTML = `<div class="story tlayout${sideHTML ? ' hasside' : ''}"><div class="tmain">${devVis('greet') ? wrapB('greet') : ''}${window.LIFE?.visionStrip?.() || ''}${devVis('day') ? window.LIFE?.dayNow?.() || '' : ''}${blocks.filter(k => !SIDE.has(k)).map(blkHTML).join('')}</div>${sideHTML ? `<div class="tside">${sideHTML}</div>` : ''}</div>
     <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
+  // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
+  const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
+    let at = null; for (const k of ['more', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; if (main.offsetHeight - side.offsetHeight - 2 * el.offsetHeight < -80) break; side.insertBefore(el, at); at = el; } };
+  requestAnimationFrame(balance);
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
     host.addEventListener('click', e => {

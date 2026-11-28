@@ -727,7 +727,7 @@ const KINDS = {
       F('desc', 'What it is', 'long'), F('hook', 'Hook (first seconds)', 'text'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
       F('outfit', 'Outfit and props', 'long', { rows: 3 }), F('brands', 'Brands in this post', 'text'), F('ltk', 'LTK link', 'url'), F('sound', 'Sound or music', 'text', { half: 1 }), F('cta', 'Call to action', 'text', { half: 1 }),
       F('caption', 'Caption', 'long'), F('hashtags', 'Hashtags', 'text'),
-      F('link', 'Post link', 'url'), F('views', 'Views', 'num', { half: 1 }), F('likes', 'Likes', 'num', { half: 1 }), F('comments', 'Comments', 'num', { half: 1 }), F('shares', 'Shares', 'num', { half: 1 }), F('top', 'Top performer', 'check', { half: 1 }), F('repurpose', 'Repurpose this', 'check', { half: 1 }),
+      F('link', 'Post link', 'url'), F('views', 'Views', 'num', { half: 1 }), F('likes', 'Likes', 'num', { half: 1 }), F('comments', 'Comments', 'num', { half: 1 }), F('shares', 'Shares', 'num', { half: 1 }), F('saves', 'Saves', 'num', { half: 1 }), F('follows', 'New followers', 'num', { half: 1 }), F('watch', 'Avg watch time (seconds)', 'num', { half: 1 }), F('completion', 'Watched to the end (%)', 'num', { half: 1 }), F('top', 'Top performer', 'check', { half: 1 }), F('repurpose', 'Repurpose this', 'check', { half: 1 }),
       F('v24', 'Views after 24 hours', 'num', { half: 1 }), F('l24', 'Likes after 24 hours', 'num', { half: 1 }), F('s24', 'Saves after 24 hours', 'num', { half: 1 }),
       F('v7', 'Views after 7 days', 'num', { half: 1 }), F('l7', 'Likes after 7 days', 'num', { half: 1 }), F('s7', 'Saves after 7 days', 'num', { half: 1 }), F('learned', 'What worked, what didn’t', 'long', { rows: 2 }), F('verdict', 'Next time', 'select', { options: ['Do more of this', 'Keep testing', 'Skip this'] }),
       F('photo', 'Cover', 'photo'), F('video', 'Video', 'video'), F('notes', 'Notes', 'long')],
@@ -782,8 +782,9 @@ const KINDS = {
   },
   accounts: {
     one: 'account', many: 'Accounts', facet: 'platform',
+    beforeSave: D => { const f = num(D.followers); if (f != null) D.fhist = { ...(D.fhist || {}), [today()]: f }; },
     fields: [F('platform', 'Platform', 'select', { options: SOCIAL_PLATFORMS, half: 1 }), F('handle', 'Handle', 'text', { half: 1 }),
-      F('followers', 'Followers', 'num', { half: 1 }), F('following', 'Following', 'num', { half: 1 }), F('freq', 'Posting rhythm', 'text', { half: 1 }),
+      F('followers', 'Followers', 'num', { half: 1 }), F('following', 'Following', 'num', { half: 1 }), F('profileVisits', 'Profile visits (last 30 days)', 'num', { half: 1 }), F('linkClicks', 'Link clicks (last 30 days)', 'num', { half: 1 }), F('audienceAge', 'Biggest age group', 'text', { half: 1 }), F('audienceCity', 'Top cities', 'text', { half: 1 }), F('audienceGender', 'Women / men', 'text', { half: 1 }), F('freq', 'Posting rhythm', 'text', { half: 1 }),
       F('display', 'Name on your profile', 'text', { half: 1 }), F('bio', 'Bio', 'long', { rows: 3 }), F('avatar', 'Profile photo', 'photo'),
       F('active', 'Active', 'check', { half: 1 }), F('url', 'Profile link', 'url'), F('notes', 'Notes', 'long')],
     title: r => [r.platform, r.handle].filter(Boolean).join(' ') || 'Account', sorts: [['-followers', 'Most followers']],
@@ -1747,7 +1748,7 @@ const SECTIONS = [
   { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['todo', 'To do', P.check]] },
   { key: 'social', label: 'Social', icon: P.phone, tile: socialTile,
     groups: { work: ['Work', P.check], create: ['Create', P.phone], grow: ['Grow', P.trend], library: ['Library', P.book] },
-    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['pinterest', 'Pinterest', P.heart, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
+    views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
 ];
 // a tab that holds more pages: chips on top of the page to switch between them
 function mergeChips(host, view) {
@@ -1868,7 +1869,7 @@ const PAGES = {
   'social/kit': { title: 'Toolkit', segs: [{ kind: 'stemplates' }, { kind: 'hashsets' }] },
   'social/inspo': { title: 'Inspiration', segs: [{ kind: 'inspo' }] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
-  'social/pinterest': { render: socialPinterest, adds: ['posts', 'inspo', 'moodboard'] },
+  'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
   'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
   'money/today': { render: moneyToday, adds: ['ftx', 'fincome', 'fbills', 'fchecks'] },
   'money/cards': { render: cardsPage, adds: ['lcards'] },
@@ -2286,7 +2287,7 @@ function fillList(host, page) {
     const counts = {};
     if (K.facet) for (const r of all) if (!K.hide?.(r) || u.all) for (const v of [].concat(r[K.facet] || [])) counts[v] = (counts[v] || 0) + 1;
     const opts = K.facet ? Object.keys(counts).sort(azCmp) : [];
-    fh.innerHTML = (K.filters || []).map(([k, l]) => `<button class="chip tab" data-act="filter" data-v="${k}" aria-pressed="${f === k}">${esc(l)}</button>`).join('')
+    fh.innerHTML = (K.filters?.length ? `<div class="seg lfilt" role="group">${K.filters.map(([k, l]) => `<button data-act="filter" data-v="${k}" aria-pressed="${f === k}">${esc(l)}</button>`).join('')}</div>` : '')
       + (K.filters && opts.length ? '<span class="lsep"></span>' : '')
       + (opts.length > 1 ? opts.map(v => `<button class="chip" data-act="facet" data-v="${esc(v)}" aria-pressed="${u.facet === v}">${esc(v)}<span class="n">${counts[v]}</span></button>`).join('') : '')
       + (K.hide && all.some(K.hide) ? `<button class="chip ghost" data-act="showall" aria-pressed="${u.all}">${esc(u.all ? 'Hide ' + K.hideLabel.slice(5) : K.hideLabel)}</button>` : '');
@@ -2971,8 +2972,64 @@ function groupAvg(list, key) {
   const m = new Map(); for (const p of list) for (const k of [].concat(key(p) || [])) { if (!k) continue; const e = m.get(k) || { k, n: 0, sum: 0 }; e.n++; e.sum += reach(p); m.set(k, e); }
   return [...m.values()].map(e => ({ ...e, avg: e.sum / e.n })).sort((a, b) => b.avg - a.avg);
 }
+/* Insights per account: a slide toggle All, Instagram, TikTok, Pinterest. All is every post together plus a card per account;
+   one account adds its followers and growth, the numbers you note per post and per month, what works, rhythm and audience. */
+const INS_NETS = ['All', 'Instagram', 'TikTok', 'Pinterest'];
+const insNet = () => INS_NETS.includes(L.insNet) ? L.insNet : 'All';
+const accOf = net => recs('accounts').find(a => a.platform === net) || null;
+const onNet = (p, net) => !net || [].concat(p.platforms || []).includes(net);
+// followers about n days ago, from the history the app keeps each time you update the number
+const followersAgo = (a, n) => { const h = Object.entries(a?.fhist || {}).sort((x, y) => x[0].localeCompare(y[0])), cut = addDays(today(), -n); const old = h.filter(([d]) => d <= cut).pop() || h[0]; return old ? num(old[1]) : null; };
+function insSeg() { return `<div class="seg insseg" role="group" aria-label="Account">${INS_NETS.map(n => `<button data-act="insnet" data-v="${n}" aria-pressed="${insNet() === n}">${n}</button>`).join('')}</div>`; }
+function insAllCards() {
+  const l = INS_NETS.slice(1).map(n => ({ n, a: accOf(n), posts: recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, n) && daysAgo(p.date) <= 30) })).filter(x => x.a || x.posts.length);
+  if (!l.length) return '';
+  return `<div class="insaccs">${l.map(({ n, a, posts }) => { const f = num(a?.followers), was = followersAgo(a, 30), g = f != null && was != null ? f - was : null, v = n === 'Pinterest' ? num(a?.pnStats?.impressions) : posts.reduce((x, p) => x + reach(p), 0);
+    return `<button class="insacc" data-act="insnet" data-v="${n}"><span class="insico ${n.toLowerCase()}">${n === 'Instagram' ? 'IG' : n === 'TikTok' ? 'TT' : 'P'}</span><span class="lmain"><b>${n}</b><small>${f != null ? kfmt(f) + ' followers' : 'add your followers'}${v ? ` · ${kfmt(v)} views` : ''}</small></span>${g ? `<b class="${g > 0 ? 'mgood' : 'mbad'}">${g > 0 ? '+' : ''}${kfmt(g)}</b>` : ''}</button>`; }).join('')}</div>`;
+}
+function insAccount(net, posted) {
+  const a = accOf(net), t = today(), last = posted.filter(p => daysAgo(p.date) <= 30), f = num(a?.followers), was = followersAgo(a, 30), g = f != null && was != null ? f - was : null;
+  const pin = net === 'Pinterest' ? a?.pnStats : null, sum = (l, k) => l.reduce((n, p) => n + (num(p[k]) || 0), 0), views = pin?.impressions ?? last.reduce((n, p) => n + reach(p), 0), eng = pin ? (num(pin.engagement) || 0) : last.reduce((n, p) => n + engage(p) + (num(p.saves) || num(p.s7) || 0), 0);
+  const avg = (l, k) => { const v = l.map(p => num(p[k])).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const watch = avg(posted, 'watch'), done = avg(posted, 'completion'), fpp = avg(posted, 'follows');
+  const hist = Object.entries(a?.fhist || {}).sort((x, y) => x[0].localeCompare(y[0])).slice(-12);
+  const spark = hist.length > 1 ? (() => { const vs = hist.map(h => num(h[1]) || 0), mn = Math.min(...vs), mx = Math.max(...vs), W = 300, H = 60; return `<svg class="insspark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Followers over time"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${vs.map((v, i) => `${(i * W / (vs.length - 1)).toFixed(1)},${(H - 6 - (mx > mn ? (v - mn) / (mx - mn) : .5) * (H - 12)).toFixed(1)}`).join(' ')}"/></svg>`; })() : '';
+  // posting streak: weeks in a row (up to this one) with at least one post
+  let streak = 0; for (let w = 0; w < 104; w++) { const from = addDays(weekMon(t), -7 * w), to = addDays(from, 6); if (posted.some(p => p.date >= from && p.date <= to)) streak++; else if (w) break; }
+  const tags = new Map(); for (const p of posted) for (const h of String(p.hashtags || '').match(/#[\p{L}\p{N}_]+/gu) || []) { const e = tags.get(h.toLowerCase()) || { k: h.toLowerCase(), n: 0, sum: 0 }; e.n++; e.sum += reach(p); tags.set(e.k, e); }
+  const bestTags = [...tags.values()].filter(e => e.n >= 2).map(e => ({ ...e, avg: e.sum / e.n })).sort((x, y) => y.avg - x.avg).slice(0, 6);
+  const tile = (k, v, h = '') => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${h ? `<div class="h">${h}</div>` : ''}</div>`;
+  const nf = v => v == null ? '–' : kfmt(Math.round(v));
+  return `<section class="panel inshead"><div class="inscard ${net.toLowerCase()}"><small>${esc(a?.handle ? '@' + String(a.handle).replace(/^@/, '') + ' · ' : '')}${net}</small><b>${f != null ? kfmt(f) : '–'}</b><small>followers${g != null ? ` · ${g >= 0 ? '+' : ''}${kfmt(g)} in 30 days` : ''}</small>${spark}</div>
+      <div class="insbtns">${a ? `<label class="btn small primary">Read a screenshot<input type="file" accept="image/*" class="vh" data-insshot="${net}"></label><button class="btn small" data-act="open" data-id="${a.id}">Update numbers</button>` : `<button class="btn small primary" data-act="new" data-v="accounts">+ Add your ${net} account</button>`}</div></section>
+    <div class="tiles instiles">${tile('Views', nf(views), 'last 30 days')}${tile('Engagement', views ? (100 * eng / views).toFixed(1).replace('.', ',') + '%' : '–', 'likes, comments, shares, saves')}${tile('Posts', String(last.length), 'last 30 days')}
+      ${tile('Saves', nf(pin?.saves ?? (sum(last, 'saves') || sum(last, 's7'))), '30 days')}${tile('Shares', nf(sum(last, 'shares')), '30 days')}${tile('Link clicks', nf(pin?.outbound ?? num(a?.linkClicks)), 'last 30 days')}${tile('Profile visits', nf(num(a?.profileVisits)), 'last 30 days')}
+      ${net !== 'Pinterest' ? tile('Watch time', watch != null ? Math.round(watch) + 's' : '–', 'average per video') + tile('Watched to the end', done != null ? Math.round(done) + '%' : '–', 'average') : ''}</div>
+    <div class="panels">${panel('Rhythm and audience', `<div class="lrows"><div class="lrow"><span class="lmain"><b>Posting streak</b><span>${plural(streak, 'week')} in a row with a post</span></span></div><div class="lrow"><span class="lmain"><b>Reach vs followers</b><span>${f && last.length ? `${Math.round(100 * views / last.length / f)}% of your followers per post on average` : 'Add views and followers to see this'}</span></span></div><div class="lrow"><span class="lmain"><b>Followers per post</b><span>${fpp != null ? `${kfmt(Math.round(fpp))} new followers on average` : 'Note “New followers” on a post'}</span></span></div><div class="lrow"><span class="lmain"><b>Who follows you</b><span>${esc([a?.audienceAge, a?.audienceCity, a?.audienceGender].filter(Boolean).join(' · ') || 'Add age, cities and gender on your account')}</span></span></div></div>`)}
+      ${bestTags.length ? panel('Best hashtags', avgTable(bestTags, 'Average views by hashtag')) : ''}</div>`;
+}
+// a screenshot of your insights (Instagram, TikTok or Pinterest): the numbers next to the words it knows, in English or Dutch
+const INSIGHT_WORDS = [['followers', /^(followers|volgers)$/i], ['profileVisits', /profile (visits|activity)|profielbezoeken|profielweergaven/i], ['linkClicks', /(link|website|external link) (taps|clicks)|websitetikken|linkklikken|outbound clicks|uitgaande klikken/i], ['reach', /accounts reached|bereikte accounts/i]];
+function parseInsights(text) {
+  const out = {}, lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean), val = v => { const m = String(v).match(/([\d.,]+)\s*([kKmM])?/); if (!m) return null; let n = num(m[1].replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); if (n == null) return null; if (/k/i.test(m[2] || '')) n *= 1e3; if (/m/i.test(m[2] || '')) n *= 1e6; return Math.round(n); };
+  lines.forEach((l, i) => { for (const [k, re] of INSIGHT_WORDS) { if (out[k] != null || !re.test(l.replace(/[\d.,]+\s*[kKmM]?/g, '').trim())) continue; const same = val(l), near = same ?? val(lines[i - 1] || '') ?? val(lines[i + 1] || ''); if (near != null) out[k] = near; } });
+  const age = String(text).match(/\b(1[3-8]|2[0-9]|3[0-9]|4[0-9])\s*[-–]\s*(2[0-9]|3[0-9]|4[0-9]|5[0-9]|64)\b/); if (age) out.audienceAge = `${age[1]}-${age[2]}`;
+  return out;
+}
+document.addEventListener('change', async e => {
+  const inp = e.target.closest?.('[data-insshot]'); if (!inp || !inp.files?.[0] || !C) return;
+  const net = inp.dataset.insshot, a = accOf(net); if (!a) return; C.toast('Reading your screenshot…');
+  try { const got = parseInsights(await ocrImage(inp.files[0])); const keys = Object.keys(got).filter(k => k !== 'reach');
+    if (!keys.length) { C.toast('No numbers found. Try a screenshot of the overview, or type them in.'); return; }
+    const patch = { ...got, ...(got.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: got.followers } } : {}) }; delete patch.reach;
+    await save(a, patch); C.toast(`Saved: ${keys.map(k => ({ followers: 'followers', profileVisits: 'profile visits', linkClicks: 'link clicks', audienceAge: 'age group' })[k]).join(', ')}`); C.render();
+  } catch (err) { console.error(err); C.toast('Could not read the screenshot. Please try again.'); }
+  inp.value = '';
+});
 function socialInsights(host) {
-  const t = today(), posted = recs('posts').filter(p => p.stage === 'Posted' && p.date);
+  const net0 = insNet(), net = net0 === 'All' ? '' : net0;
+  if (net === 'Pinterest') { host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">Pinterest</span></div>${insSeg()}${insAccount('Pinterest', recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, 'Pinterest')))}<div data-pnhost></div>`; socialPinterest(host.querySelector('[data-pnhost]'), true); return; }
+  const t = today(), posted = recs('posts').filter(p => p.stage === 'Posted' && p.date && onNet(p, net));
   const months = Array.from({ length: 6 }, (_, i) => addMonths(t.slice(0, 7) + '-01', i - 5).slice(0, 7));
   const per = months.map(m => { const l = posted.filter(p => p.date.startsWith(m)); return { m, n: l.length, views: l.reduce((a, p) => a + reach(p), 0), eng: l.reduce((a, p) => a + engage(p), 0) }; });
   const maxV = Math.max(1, ...per.map(x => x.views)), withViews = posted.filter(p => reach(p) > 0);
@@ -2989,8 +3046,9 @@ function socialInsights(host) {
   const bal = pillars.map(pl => ({ pl, n: mine.filter(p => p.pillar === pl.id).length, goal: num(pl.perMonth) || 0 }));
   const reuse = recs('posts').filter(p => p.stage === 'Posted' && p.date && (p.repurpose || p.top) && diffDays(p.date, t) >= 90).sort((a, b) => reach(b) - reach(a));
   const best = byDay[0], bestT = byTime[0];
-  host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">${plural(posted.length, 'post')} out · ${kfmt(posted.reduce((a, p) => a + reach(p), 0))} views in total</span></div>
-  ${(() => { const a = pnAcc(), st = a?.pnStats; return a?.pnSync && st ? `<section class="panel lpanel"><div class="lph3"><h3>Pinterest, last 30 days</h3><button class="chip link" data-act="go" data-v="social/pinterest">Pinterest</button></div><div class="tiles">${fTile('Views', kfmt(st.impressions || 0), 'impressions')}${fTile('Saves', kfmt(st.saves || 0), 'saved')}${fTile('Clicks', kfmt((st.clicks || 0) + (st.outbound || 0)), 'pin and link')}</div></section>` : ''; })()}
+  host.innerHTML = `<div class="viewhead"><h1>Insights</h1><span class="sub">${net ? net + ' · ' : ''}${plural(posted.length, 'post')} out · ${kfmt(posted.reduce((a, p) => a + reach(p), 0))} views in total</span></div>
+  ${insSeg()}${net ? insAccount(net, posted) : insAllCards()}
+  ${(() => { const a = pnAcc(), st = a?.pnStats; return !net && a?.pnSync && st ? `<section class="panel lpanel"><div class="lph3"><h3>Pinterest, last 30 days</h3><button class="chip link" data-act="go" data-v="social/pinterest">Pinterest</button></div><div class="tiles">${fTile('Views', kfmt(st.impressions || 0), 'impressions')}${fTile('Saves', kfmt(st.saves || 0), 'saved')}${fTile('Clicks', kfmt((st.clicks || 0) + (st.outbound || 0)), 'pin and link')}</div></section>` : ''; })()}
   <div class="panels">
     ${panel('Views per month', posted.length ? `${chart}<p class="lnone">Hover or tap a month for likes, comments and shares.</p>` : quiet('Posts with the stage Posted and a date show up here. Instagram and TikTok posts sync their numbers by themselves.'))}
     ${panel('Best time to post', withViews.length >= 3 ? `${best ? `<p class="lbig">${esc(best.k)}${bestT ? ', ' + esc(bestT.k.split(' (')[0].toLowerCase()) : ''}</p><p class="lnone">Your posts get the most views on average then. ${withViews.length < 15 ? 'With more posts this gets more reliable.' : ''}</p>` : ''}<p class="dsub">By day</p>${avgTable(byDay, 'Average views by day')}${byTime.length ? `<p class="dsub">By time of day</p>${avgTable(byTime, 'Average views by time of day')}` : quiet('Give your posts a time (At) to see the best time of day.')}` : quiet('Once 3 posts have views, this shows which day and time work best.'))}
@@ -3708,13 +3766,13 @@ const fNext = b => fDates(b, today(), addMonths(today(), 25))[0] || null;
    and what the app counts on ahead: the average of the last three, or the amount you set while there is no history */
 const billPaid = b => recs('fpaid').filter(p => p.bill === b.id && p.paid).map(p => ({ date: p.date, amount: num(p.amount) ?? num(L.byId[p.tx]?.amount) })).filter(x => x.amount != null).sort((x, y) => String(y.date).localeCompare(String(x.date)));
 function billAmount(b) { if (!b.varies) return num(b.amount) || 0; const l = billPaid(b).slice(0, 3); return l.length ? Math.round(100 * l.reduce((n, x) => n + x.amount, 0) / l.length) / 100 : num(b.amount) || 0; }
-/* Klarna and other pay-later orders: pay 30 days after shipping, or in 3 parts (one when it ships, then after 30 and 60 days).
+/* Klarna and other pay-later orders: pay 30 days after shipping, or in 3 parts (one when you order, then after 30 and 60 days).
    Each order becomes a payment that shows wherever repeats do; until it ships there is no date yet. */
 const payLaterOrders = () => recs('orders').filter(o => isOwe(L.byId[o.payAcc]) && L.byId[o.payAcc].type === 'Pay later' && !['Returned'].includes(o.status) && num(o.price));
 const orderShipped = o => o.shipped || (['Delivered', 'Returning', 'Kept'].includes(o.status) && (o.received || o.expected)) || '';
 function payLaterBills() {
   return payLaterOrders().map(o => { const sh = orderShipped(o), three = o.plan === 'In 3 parts', amt = num(o.payAmount) ?? num(o.price), acc = L.byId[o.payAcc];
-    return { id: o.id, kind: 'orders', name: `${acc?.name || 'Pay later'} · ${[o.shop, o.name].filter(Boolean).join(' · ') || 'Order'}`, amount: three ? Math.round(amt / 3 * 100) / 100 : amt, type: 'Pay later', cadence: 'After shipping', emoji: '🛍️', payAcc: o.payAcc, _order: o, _dates: !sh ? [] : three ? [sh, addDays(sh, 30), addDays(sh, 60)] : [addDays(sh, 30)] }; });
+    return { id: o.id, kind: 'orders', name: `${acc?.name || 'Pay later'} · ${[o.shop, o.name].filter(Boolean).join(' · ') || 'Order'}`, amount: three ? Math.round(amt / 3 * 100) / 100 : amt, type: 'Pay later', cadence: 'After shipping', emoji: '🛍️', payAcc: o.payAcc, _order: o, _dates: three ? (o.ordered ? [o.ordered, addDays(o.ordered, 30), addDays(o.ordered, 60)] : []) : sh ? [addDays(sh, 30)] : [] }; });
 }
 function fOccs(from, to) {
   const pm = new Map(recs('fpaid').map(p => [p.occ, p])), plb = payLaterBills(), amt = new Map([...recs('fbills'), ...plb].map(b => [b.id, b._order ? b.amount : billAmount(b)]));
@@ -6565,6 +6623,13 @@ function todayExtras() {
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
   return out;
 }
+// Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
+function moneyFocus() {
+  if (!recs('faccounts').length) return '<p class="lnone">No money set up yet.</p>';
+  const t = today(), hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), occ = fOccs(addDays(t, -7), addDays(t, 14)).filter(o => !o.paid && !o.skipped).slice(0, 4), pots = fAccs().filter(a => a.type === 'Pot');
+  return `${occ.length ? `<p class="dsub">Next bills</p>${occ.map(o => `<button type="button" class="trow" data-act="go" data-v="money/repeats"><span>${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}</span><span class="muted">${o.date < t ? 'overdue' : o.date === t ? 'today' : dayName(o.date)} · ${m(o.amount)}</span></button>`).join('')}` : '<p class="lnone">✓ No bills in the next 2 weeks.</p>'}
+    ${pots.length ? `<p class="dsub">Pots</p><div class="lwrap">${pots.map(p => { const b = fBalance(p); return `<button class="chip" data-act="go" data-v="money/repeats">${esc(p.emoji || '🫙')} ${esc(p.name || 'Pot')}${b != null ? ` · ${m(b)}` : ''}</button>`; }).join('')}</div>` : ''}`;
+}
 // a link to your inbox: paste it, the nightly round sorts it to the right list
 function addLinkSheet() {
   const sh = C.sheet({ title: 'Add a link', body: `<p class="muted">Paste a link from a shop, TikTok, Pinterest or a recipe. It goes to your inbox and gets sorted to the right list.</p><div class="field"><label for="alUrl">Link</label><input id="alUrl" type="url" inputmode="url" placeholder="https://" data-alurl></div><div class="field"><label for="alNote">Note (optional)</label><input id="alNote" data-alnote placeholder="For the bedroom, in black…"></div>`, foot: `<button class="btn" data-alpaste>Paste</button><div class="spacer"></div><button class="btn primary" data-aladd>Add to inbox</button>` });
@@ -7726,6 +7791,7 @@ document.addEventListener('click', async e => {
     case 'facet2': u.facet2 = u.facet2 === d.v ? '' : d.v; C.render(); break;
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
+    case 'insnet': L.insNet = d.v; { const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; } C.render(); break;
     case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
@@ -9470,7 +9536,7 @@ function orderCard(r) {
 function payLaterCard(r) {
   const b = payLaterBills().find(x => x.id === r.id); if (!b) return '';
   const paid = new Set(recs('fpaid').filter(p => p.paid).map(p => p.occ)), open = b._dates.filter(d => !paid.has(b.id + '@' + d)), acc = L.byId[r.payAcc]?.name || 'Pay later';
-  if (!b._dates.length) return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>Date follows</b><small>${eur(b.amount * (r.plan === 'In 3 parts' ? 3 : 1))} · ${r.plan === 'In 3 parts' ? 'in 3 parts, ' : ''}30 days after it ships</small></div>`;
+  if (!b._dates.length) return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>Date follows</b><small>${eur(b.amount * (r.plan === 'In 3 parts' ? 3 : 1))} · ${r.plan === 'In 3 parts' ? 'in 3 parts, from the day you ordered' : '30 days after it ships'}</small></div>`;
   if (!open.length) return `<div class="plcard done"><small>${esc(acc)}</small><b>✓ Paid</b></div>`;
   return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>${esc(dayName(open[0]))} ${esc(niceDate(open[0]))}</b><small>${eur(b.amount)}${r.plan === 'In 3 parts' ? ` · part ${4 - open.length} of 3` : ' · 30 days after shipping'}</small><button type="button" class="btn small" data-act="occpay" data-v="${esc(b.id + '@' + open[0])}">Mark paid</button></div>`;
 }
@@ -9481,7 +9547,7 @@ function payLaterPanel() {
   const by = new Map(); for (const b of bills) (by.get(b.payAcc) || by.set(b.payAcc, []).get(b.payAcc)).push(b);
   return [...by].map(([aid, l]) => {
     const rows = [], later = [];
-    for (const b of l) { const o = b._order, nm = esc([o.shop, o.name].filter(Boolean).join(' · ') || 'Order'); if (!b._dates.length) { later.push(`<div class="plrow"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>not shipped yet · date follows</small></span><b>${m(num(o.payAmount) ?? num(o.price))}</b></div>`); continue; }
+    for (const b of l) { const o = b._order, nm = esc([o.shop, o.name].filter(Boolean).join(' · ') || 'Order'); if (!b._dates.length) { later.push(`<div class="plrow"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>${o.plan === 'In 3 parts' ? 'add the order date' : 'not shipped yet · date follows'}</small></span><b>${m(num(o.payAmount) ?? num(o.price))}</b></div>`); continue; }
       b._dates.forEach((d, i) => { const k = b.id + '@' + d; if (!paid.has(k)) rows.push({ d, html: `<div class="plrow ${d < today() ? 'late' : ''}"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>pay by ${esc(dayName(d))} ${esc(shortDate(d))}${o.plan === 'In 3 parts' ? ` · part ${i + 1} of 3` : ''}</small></span><b>${m(b.amount)}</b><button class="chip" data-act="occpay" data-v="${esc(k)}">Mark paid</button></div>`, amt: b.amount }); }); }
     rows.sort((a, b) => a.d.localeCompare(b.d));
     const owe = rows.reduce((n, x) => n + x.amt, 0) + l.filter(b => !b._dates.length).reduce((n, b) => n + (num(b._order.payAmount) ?? num(b._order.price)), 0);
@@ -9615,12 +9681,12 @@ function pnPinSheet(id) {
     try { await C.callFn('offers', { action: 'pnpost', id, board, link }); await load(); C.toast('Pinned on Pinterest'); } catch (e) { C.toast('Pinterest did not accept it: ' + e.message); }
   });
 }
-function socialPinterest(host) {
+function socialPinterest(host, inner) {
   const a = pnAcc(), st = a?.pnStats, boards = a?.pnBoardList || [], on = !!a?.pnSync;
   if (on && Date.now() - a.pnSync > 6 * 36e5 && !L.pnTried) { L.pnTried = true; pnSync(true); }
   const mine = recs('posts').filter(p => p.pnId).sort((x, y) => (num(y.pnViews) || 0) - (num(x.pnViews) || 0));
   const n = v => v == null ? '–' : kfmt(v);
-  host.innerHTML = `${head('Pinterest')}
+  host.innerHTML = `${inner ? '' : head('Pinterest')}
   <div class="ltools">${on ? `<button class="btn small primary" data-act="pnsync">Refresh</button>${a.url ? `<a class="btn small" href="${esc(a.url)}" target="_blank" rel="noopener">Open Pinterest</a>` : ''}<span class="lnone">${esc(a.handle || '')} · refreshed ${esc(relDay(iso(new Date(a.pnSync))))}</span>` : '<button class="btn small primary" data-act="pnconnect">Link Pinterest</button>'}</div>
   ${on ? '' : `<div class="banner">${quiet('Link your Pinterest business account. Then you choose per board where it goes in the app: your moodboard, inspiration, affirmations, vision board, outfits, self-care ideas or trips. You also see your stats and pin your posts from the app.')}</div>`}
   ${on ? `<div class="tiles">${fTile('Views', n(st?.impressions), 'last 30 days')}${fTile('Saves', n(st?.saves), 'last 30 days')}${fTile('Pin clicks', n(st?.clicks), 'last 30 days')}${fTile('To your link', n(st?.outbound), 'outbound clicks')}</div>${a.pnStatsError ? `<p class="lnone">Stats did not load: ${esc(a.pnStatsError)}</p>` : ''}` : ''}
@@ -11644,7 +11710,7 @@ return {
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : '',
   // one part's card for 'Your top 4' on Today
-  focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') { L.inMoneyTile = true; try { return `<div class="mtileeye">${eyeBtn()}</div>` + f(); } finally { L.inMoneyTile = false; } } return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
+  focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') return moneyFocus(); return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
   // every photo path the lists use, once they loaded fresh from Supabase (null until then)
   records: () => L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })),
   photoRefs: () => L.fresh || L.missing ? JSON.stringify(L.all) : null,
