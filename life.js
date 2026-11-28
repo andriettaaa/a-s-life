@@ -9975,13 +9975,23 @@ function parseOrder(text) {
 const BULK_TYPES = [['lcards', '💳 Loyalty card'], ['orders', '📦 Online order'], ['insights', '📊 Social insights'], ['skip', '✕ Skip']];
 const CARD_WORDS = /klantenkaart|klantkaart|loyalty|member|lidmaatschap|\blid\b|bonuskaart|\bpas\b|card|kaart|punten|points|spaar|club|family|voordeel/i;
 const ORDER_WORDS = /\border\b|bestel|totaal|total|bezorg|deliver|verzend|shipping|track/i;
+// loyalty cards people often have: the name as it shows, its website (for the logo) and its colour
+const KNOWN_CARDS = [['Albert Heijn', 'ah.nl', '#00a0e2', 'albert heijn|bonuskaart'], ['Etos', 'etos.nl', '#00553d', 'etos'], ['Kruidvat', 'kruidvat.nl', '#e30613', 'kruidvat'], ['HEMA', 'hema.nl', '#d6001c', 'hema'],
+  ['MediaMarkt', 'mediamarkt.nl', '#df0000', 'media ?markt'], ['Douglas', 'douglas.nl', '#111111', 'douglas'], ['ICI PARIS XL', 'iciparisxl.nl', '#231f20', 'ici paris'], ['Air Miles', 'airmiles.nl', '#3a7bd5', 'air ?miles'],
+  ['Rituals', 'rituals.com', '#7a7266', 'rituals'], ['Game Mania', 'gamemania.nl', '#f9e06b', 'game ?mania'], ['H&M', 'hm.com', '#e50010', 'h ?& ?m\\b'], ['Hunkemöller', 'hunkemoller.nl', '#111111', 'hunkem|unkem[oö]l'],
+  ['IKEA Family', 'ikea.com', '#0058a3', 'ikea'], ['Zara', 'zara.com', '#111111', '\\bzara\\b'], ['Pull&Bear', 'pullandbear.com', '#8fab8a', 'pull ?& ?bear'], ['de Bijenkorf', 'debijenkorf.nl', '#111111', 'bijenkorf'],
+  ['Jumbo', 'jumbo.com', '#eeb800', 'jumbo'], ['Lidl Plus', 'lidl.nl', '#0050aa', 'lidl'], ['Action', 'action.com', '#0068b3', '\\baction\\b'], ['Primark', 'primark.com', '#00b2e3', 'primark'], ['Sephora', 'sephora.nl', '#111111', 'sephora'],
+  ['Decathlon', 'decathlon.nl', '#0082c3', 'decathlon'], ['Blokker', 'blokker.nl', '#e2001a', 'blokker'], ['Trekpleister', 'trekpleister.nl', '#e5007d', 'trekpleister'], ['Gall & Gall', 'gall.nl', '#7a1f3d', 'gall'], ['Bol', 'bol.com', '#0000a4', '\\bbol\\b']];
+const knownCard = text => { const t = norm(text).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const k = KNOWN_CARDS.find(([, , , re]) => new RegExp(re, 'i').test(t));
+  if (k) return k; const words = t.split(/[^a-z&]+/).filter(w => w.length >= 3); return KNOWN_CARDS.find(([n]) => { const b = norm(n).replace(/[^a-z]/g, ''); return b.length === 4 && words.some(w => w.length >= 3 && b.endsWith(w) && b.length - w.length <= 1); }) || null; };
 function bulkCardName(text) {
+  const kc = knownCard(text); if (kc) return kc[0];
   const n = norm(text), brand = Object.keys(BRAND_COLORS).filter(k => k.length > 2).sort((a, b) => b.length - a.length).find(k => n.includes(k));
   if (brand) return brand.replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/^H&m$/i, 'H&M').replace(/^Ns$/, 'NS');
   const own = recs('shops').map(s => s.name).filter(Boolean).find(s => n.includes(norm(s))); if (own) return own;
-  return String(text).split('\n').map(l => l.trim()).find(l => l.length > 2 && l.length < 26 && /[a-z]/i.test(l) && !/\d{4}/.test(l) && !CARD_WORDS.test(l) && !/spaar|aankoop|scan|kassa/i.test(l)) || '';
+  const ls = String(text).split('\n').map(l => l.trim()).filter(Boolean); return ls.find((l, i) => !/^(name|naam|email|e-mail)$/i.test(ls[i - 1] || '') && l.length > 2 && l.length < 26 && /[a-z]/i.test(l) && !/\d{4}/.test(l) && !CARD_WORDS.test(l) && !/spaar|aankoop|scan|kassa|details|name|email|identifier/i.test(l) && /^[\p{L}&' .-]+$/u.test(l) && /\p{L}{4,}/u.test(l)) || '';
 }
-const bulkSite = name => { const ex = CARD_EXAMPLES.find(([n]) => norm(n).includes(norm(name)) || norm(name).includes(norm(n).split(' ')[0])); return ex ? ex[1] : name ? norm(name).replace(/[^a-z0-9]/g, '') + '.nl' : ''; };
+const bulkSite = name => { const kc = KNOWN_CARDS.find(([n]) => norm(n) === norm(name)); if (kc) return kc[1]; const ex = CARD_EXAMPLES.find(([n]) => norm(n).includes(norm(name)) || norm(name).includes(norm(n).split(' ')[0])); return ex ? ex[1] : name ? norm(name).replace(/[^a-z0-9]/g, '') + '.nl' : ''; };
 // white text on a coloured card is hard to read: a second pass on a black-and-white version, plus the card's main colour
 async function bulkMask(file) {
   const img = await createImageBitmap(file), sc = Math.min(2, 1600 / Math.max(img.width, img.height)), c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * sc), height: Math.round(img.height * sc) });
@@ -9992,16 +10002,21 @@ async function bulkMask(file) {
   return { url: c.toDataURL('image/png'), col };
 }
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const brandByColour = col => { if (!col) return ''; let best = '', d = 1e9; for (const [k, h] of Object.entries(BRAND_COLORS)) { if (k.length < 3 || /^#(111111|000)/.test(h)) continue; const c = hexRGB(h), x = Math.hypot(c[0] - col[0], c[1] - col[1], c[2] - col[2]); if (x < d) { d = x; best = k; } } return d < 70 ? best.replace(/(^|\s)\S/g, m => m.toUpperCase()) : ''; };
+const brandByColour = col => { if (!col) return ''; let best = '', d = 1e9; for (const [k, h] of KNOWN_CARDS.map(c => [c[0], c[2]])) { if (/^#(111111|000|231f20)/.test(h)) continue; const c = hexRGB(h), x = Math.hypot(c[0] - col[0], c[1] - col[1], c[2] - col[2]); if (x < d) { d = x; best = k; } } return d < 70 ? best : ''; };
 async function bulkRead(file, el) {
   const r = { file, url: URL.createObjectURL(file), type: 'skip', keep: true, name: '', number: '', format: '', note: '' };
-  try { await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'); const sc = new window.Html5Qrcode(el); const res = await sc.scanFileV2(file, false); r.number = String(res.decodedText || '').trim(); r.format = /QR/i.test(res.result?.format?.formatName || '') ? 'QR-code' : 'Streepjescode'; try { sc.clear(); } catch {} } catch {}
+  // zbar reads EAN, Code 128 and QR from screenshots of any size; html5-qrcode is the backup
+  try { await loadScript('https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/inlined/index.js'); const img = await createImageBitmap(file);
+    for (const W of [1000, 600, 1600]) { const sc = Math.min(1, W / img.width), c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * sc), height: Math.round(img.height * sc) }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+      const res = await window.zbarWasm.scanImageData(x.getImageData(0, 0, c.width, c.height)); const hit = res.find(z => /QR/.test(z.typeName)) || res[0];
+      if (hit) { r.number = String(hit.decode()).trim(); r.format = /QR/.test(hit.typeName) ? 'QR-code' : 'Streepjescode'; break; } } } catch (err) { console.error(err); }
+  if (!r.number) try { await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'); const sc = new window.Html5Qrcode(el); const res = await sc.scanFileV2(file, false); r.number = String(res.decodedText || '').trim(); r.format = /QR/i.test(res.result?.format?.formatName || '') ? 'QR-code' : 'Streepjescode'; try { sc.clear(); } catch {} } catch {}
   let text = ''; try { text = await ocrImage(file); } catch {}
   let mask = null;
-  if (!bulkCardName(text) || !(r.number || /\d{8,}/.test(text.replace(/\s/g, '')))) { try { mask = await bulkMask(file); text += '\n' + await ocrImage(mask.url); } catch (err) { console.error(err); } }
+  if (!knownCard(text)) { try { mask = await bulkMask(file); text += '\n' + await ocrImage(mask.url); } catch (err) { console.error(err); } }
   r.text = text;
   const ins = (() => { try { return parseInsights(text); } catch { return {}; } })(), insKeys = Object.keys(ins).filter(k => k !== 'reach');
-  if (r.number || (CARD_WORDS.test(text) && (/\d{8,}/.test(text.replace(/\s/g, '')) || Object.keys(BRAND_COLORS).some(k => k.length > 2 && norm(text).includes(k))))) {
+  if (r.number || knownCard(text) || (CARD_WORDS.test(text) && (/\d{8,}/.test(text.replace(/\s/g, '')) || Object.keys(BRAND_COLORS).some(k => k.length > 2 && norm(text).includes(k))))) {
     r.type = 'lcards'; r.name = bulkCardName(text); if (!r.name && mask?.col) { r.name = brandByColour(mask.col); if (r.name) r.guess = true; }
     if (!r.number) { const runs = (text.match(/\d(?:[\d \t\n]*\d)?/g) || []).map(x => x.replace(/\s/g, '')).filter(x => x.length >= 8 && x.length <= 19).sort((a, b) => b.length - a.length), m = runs.length ? [runs[0]] : null; if (m) { r.number = m[0]; r.format = m[0].length === 13 || m[0].length === 8 ? 'Streepjescode' : 'Alleen nummer'; } }
     const dup = recs('lcards').find(c => r.number && String(c.number || '').replace(/\s/g, '') === r.number.replace(/\s/g, ''));
@@ -10025,7 +10040,7 @@ function bulkShots(prefer) {
     for (const [i, f] of files.entries()) {
       if (!sh.isConnected) return;
       sh.querySelector('[data-bmsg]').textContent = `Reading ${i + 1} of ${files.length}…`;
-      const r = await bulkRead(f, 'bulkscan'); if (prefer && r.type === 'skip' && prefer === 'lcards') { r.type = 'lcards'; r.keep = true; r.name ||= bulkCardName(r.text || ''); r.note = 'No code found · type the number'; }
+      const r = await bulkRead(f, 'bulkscan'); if (prefer && r.type === 'skip' && prefer === 'lcards') { r.type = 'lcards'; r.keep = true; r.name ||= bulkCardName(r.text || ''); const runs = (String(r.text || '').match(/\d(?:[\d \t]*\d)?/g) || []).map(x => x.replace(/\s/g, '')).filter(x => x.length >= 8 && x.length <= 19).sort((a, b) => b.length - a.length); if (runs[0]) { r.number = runs[0]; r.format = 'Streepjescode'; r.note = 'Number read · check it'; } else r.note = 'No code found · type the number'; }
       rows.push(r); sh.querySelector('[data-bprog]').style.width = `${100 * (i + 1) / files.length}%`;
     }
     if (!sh.isConnected) return;
@@ -10054,7 +10069,7 @@ function bulkShots(prefer) {
         sv.textContent = `Saving ${done + 1} of ${keep.length}…`;
         let path = ''; try { path = await C.uploadPhoto(await C.photoToJpeg(r.file)); } catch (err) { console.error(err); }
         try {
-          if (r.type === 'lcards') { const name = r.name.trim() || 'New card'; await create('lcards', { name, number: r.number, format: r.format || (r.number ? 'Streepjescode' : 'Alleen nummer'), website: bulkSite(name), ...(BRAND_COLORS[norm(name)] ? { color: BRAND_COLORS[norm(name)] } : {}), ...(path ? { front: path } : {}) }); }
+          if (r.type === 'lcards') { const name = r.name.trim() || 'New card'; await create('lcards', { name, number: r.number, format: r.format || (r.number ? 'Streepjescode' : 'Alleen nummer'), website: bulkSite(name), ...((KNOWN_CARDS.find(([n]) => norm(n) === norm(name)) || [])[2] ? { color: KNOWN_CARDS.find(([n]) => norm(n) === norm(name))[2] } : BRAND_COLORS[norm(name)] ? { color: BRAND_COLORS[norm(name)] } : {}), ...(path ? { front: path } : {}) }); }
           else if (r.type === 'orders') { const d = r.order || {}; await create('orders', { status: 'Ordered', ...d, ...(r.name && !d.name ? { name: r.name } : {}), ...(path ? { shot: path } : {}), needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today() }); }
           else if (r.type === 'insights') { const a = accOf(r.net); if (a && r.ins) { const patch = { ...r.ins, ...(r.ins.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: r.ins.followers } } : {}) }; delete patch.reach; await save(a, patch); } }
           done++;
