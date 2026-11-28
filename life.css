@@ -2334,3 +2334,16 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .lemofill, .lemo button span, .ltile span, .lcard .lph > span.lemofill, .lticon, .ocph, .wmemo { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
 .lemofill, .lemo button span, .ltile span, .lticon, .ocph, .wmemo { filter: var(--emo-tint); }
 .twbtns { display: flex; gap: 6px; margin-left: auto; }
+.clogo.txt.emo { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-weight: 400; filter: var(--emo-tint); }
+.tnum .ring { color: var(--accent); } .tnum .ring svg { width: 20px; height: 20px; }
+.setfind { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 0 12px; margin: 0 0 12px; color: var(--muted); }
+.setfind svg { width: 18px; height: 18px; flex: none; }
+.setfind input { border: 0; background: none; font: inherit; color: var(--ink); padding: 11px 0; flex: 1; min-width: 0; outline: none; }
+.subask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.subbtns { display: flex; gap: 6px; }
+/* tile size per device (S / M / L next to the view switch) */
+.lsizes button { font: 600 12px var(--mono); min-width: 30px; }
+[data-lsize="s"] .lgrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+[data-lsize="l"] .lgrid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+@media (max-width: 520px) { [data-lsize="s"] .lgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } [data-lsize="l"] .lgrid { grid-template-columns: minmax(0, 1fr); } }
+.secbar.mobtabs .mtico svg { width: 21px; height: 21px; display: block; } .secbar.mobtabs .mobextra .mtico svg { width: 18px; height: 18px; }

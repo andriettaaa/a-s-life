@@ -2060,7 +2060,11 @@ const photoOf = r => hasPhotos(KINDS[r.kind]) ? r.photo : '';
 const PRODUCTS = new Set(['offers', 'gear', 'beauty', 'supplements', 'inventory', 'fitgear', 'wishes', 'ingredients', 'fwait']);
 const viewMode = K => { try { const v = localStorage.getItem('lview2:' + K.kind); if (v === 'rows' || v === 'cards' || v === 'table') return v; } catch {} return 'cards'; };  // every list opens as tiles; the switch remembers a list per kind
 const setViewMode = (K, v) => { try { localStorage.setItem('lview2:' + K.kind, v); } catch {} };
-const viewSwitch = K => `<div class="seg lviews" role="group" aria-label="Show as">${[['cards', 'Tiles', P.grid], ['rows', 'List', P.list], ['table', 'Table', P.doc]].map(([v, l, ic]) => `<button data-act="lview" data-v="${v}" aria-pressed="${viewMode(K) === v}" aria-label="${l}" title="${l}">${svg(ic)}</button>`).join('')}</div>`;
+// tile size for every list, per device: small, medium or large
+const lsize = () => { try { return localStorage.getItem('lsize') || 'm'; } catch { return 'm'; } };
+const sizeSwitch = K => viewMode(K) !== 'cards' ? '' : `<div class="seg lsizes" role="group" aria-label="Tile size">${[['s', 'S'], ['m', 'M'], ['l', 'L']].map(([v, l]) => `<button data-act="lsize" data-v="${v}" aria-pressed="${lsize() === v}" title="${{ s: 'Small', m: 'Medium', l: 'Large' }[v]} tiles">${l}</button>`).join('')}</div>`;
+document.documentElement.dataset.lsize = lsize();
+const viewSwitch = K => sizeSwitch(K) + `<div class="seg lviews" role="group" aria-label="Show as">${[['cards', 'Tiles', P.grid], ['rows', 'List', P.list], ['table', 'Table', P.doc]].map(([v, l, ic]) => `<button data-act="lview" data-v="${v}" aria-pressed="${viewMode(K) === v}" aria-label="${l}" title="${l}">${svg(ic)}</button>`).join('')}</div>`;
 const tick = (label, on, attrs) => `<button class="lquick ${on ? 'on' : ''}" ${attrs} aria-pressed="${on}">${on ? svg(P.check) : ''}${esc(label)}</button>`;
 /* ---------- stock counters: how many pieces or how much is left, with + and − ---------- */
 const COUNTED = new Set(['ingredients', 'beauty', 'supplements']);
@@ -2582,7 +2586,7 @@ function openReview(recipeId, date = today()) {
   });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.rset) { const cur = sc10(D.score) || 0, v = b.dataset.v; const x = v === 'clear' ? 0 : /^[+-]/.test(v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(v)) * 10) / 10)) : Number(v); D.score = x ? x / 2 : 0; sh.querySelector('[data-rvscore]').innerHTML = fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, { score: D.score }); }
+    if (b.dataset.rset) { const cur = sc10(D.score) || 0, v = b.dataset.v; const x = v === 'clear' ? 0 : /^[+-]/.test(v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(v)) * 10) / 10)) : cur === Number(v) && Number(v) < 10 ? Number(v) + .5 : Number(v); D.score = x ? x / 2 : 0; sh.querySelector('[data-rvscore]').innerHTML = fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, { score: D.score }); }
     if (b.dataset.rk) { const k = b.dataset.rk; D[k] = D[k] === b.dataset.v ? '' : b.dataset.v; sh.querySelectorAll(`[data-rk="${k}"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.v === D[k])); }
     if (b.dataset.rm) { const k = b.dataset.rm, a = D[k], i = a.indexOf(b.dataset.v); i >= 0 ? a.splice(i, 1) : a.push(b.dataset.v); b.setAttribute('aria-pressed', i < 0); }
     if (b.dataset.ri) {
@@ -4125,7 +4129,13 @@ function subsPanel() {
   const t = today(), subs = recs('fbills').filter(b => b.type === 'Subscription' && b.active !== false).map(b => ({ b, y: perMonth(b) * 12 })).sort((a, c) => c.y - a.y);
   if (!subs.length) return '';
   const trials = subs.filter(x => x.b.trialEnds && x.b.trialEnds >= t && x.b.trialEnds <= addDays(t, 7));
-  return MP('Subscriptions', `${trials.map(x => `<p class="mlookline"><b>Free trial of ${esc(x.b.name)} ends ${esc(relDay(x.b.trialEnds))}.</b> Cancel before then if you don’t want to pay ${eur(num(x.b.amount))}.</p>`).join('')}
+  // price went up: the last two payments of a subscription differ by more than 2%
+  const rises = subs.map(x => { const p = recs('ftx').filter(r => r.bill && String(r.bill).split('@')[0] === x.b.id && num(r.amount)).sort((a, c) => (c.date || '').localeCompare(a.date || '')); return p.length > 1 && num(p[0].amount) > num(p[1].amount) * 1.02 && daysAgo(p[0].date) <= 60 ? { ...x, from: num(p[1].amount), to: num(p[0].amount) } : null; }).filter(Boolean);
+  // still using it? asked every 3 months per subscription, two at a time
+  const ask = subs.filter(x => !x.b.trialEnds && (!x.b.checked || daysAgo(x.b.checked) > 90) && !(x.b.created && Date.now() - x.b.created < 30 * 864e5)).slice(0, 2);
+  const nudges = rises.map(x => `<p class="mlookline"><b>${esc(x.b.name)} went up from ${eur(x.from)} to ${eur(x.to)}.</b> ${eur((x.to - x.from) * (x.y / (num(x.b.amount) || x.to)))} more a year. Still worth it?</p>`).join('')
+    + ask.map(x => `<div class="mlookline subask"><span><b>Still using ${esc(x.b.name)}?</b> ${eur(x.y)} a year.</span><span class="subbtns"><button class="btn small" data-act="subkeep" data-id="${x.b.id}">Yes, keep</button><button class="btn small" data-act="subcancel" data-id="${x.b.id}">Cancel it</button></span></div>`).join('');
+  return MP('Subscriptions', `${nudges}${trials.map(x => `<p class="mlookline"><b>Free trial of ${esc(x.b.name)} ends ${esc(relDay(x.b.trialEnds))}.</b> Cancel before then if you don’t want to pay ${eur(num(x.b.amount))}.</p>`).join('')}
     <p class="lbig">${eur(subs.reduce((n, x) => n + x.y, 0))} a year</p><p class="lnone">${plural(subs.length, 'subscription')} · ${eur(subs.reduce((n, x) => n + x.y, 0) / 12)} a month</p>
     <div class="lrows">${subs.map(x => `<button class="lrow lmain" data-act="open" data-id="${x.b.id}"><b>${esc(x.b.name)}</b><span>${eur(num(x.b.amount))} ${esc(fCadence(x.b))} · ${eur(x.y)} a year${x.b.trialEnds && x.b.trialEnds >= t ? ' · trial until ' + esc(shortDate(x.b.trialEnds)) : ''}</span></button>`).join('')}</div>`, mLink('Repeats', 'money/repeats'), 'subs');
 }
@@ -4961,7 +4971,7 @@ const cardColor = c => c.color || Object.entries(BRAND_COLORS).find(([k]) => nor
 const siteOf = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // a logo for any shop: your own upload, else the website's icon
 const logoUrl = r => r.logo ? (photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
-const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r); return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt',textContent:'${esc((r.name || '?').slice(0, 1).toUpperCase())}'}))">` : `<b class="${cls} txt">${esc((r.name || '?').slice(0, 1).toUpperCase())}</b>`; };
+const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r), e = r.emoji || '💳', bg = `background:linear-gradient(160deg,${toneOf(r)})`; return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt emo',textContent:'${esc(e)}',style:'${bg}'}))">` : `<b class="${cls} txt emo" style="${bg}">${esc(e)}</b>`; };
 const scriptCache = {};
 const loadScript = src => scriptCache[src] ||= new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete scriptCache[src]; bad(new Error('Could not load')); }; document.head.appendChild(s); });
 const cardsView = () => { try { return localStorage.getItem('cards:view') || (innerWidth >= 700 ? 'tiles' : 'stack'); } catch { return 'stack'; } };
@@ -5983,7 +5993,7 @@ function fieldInner(kind, f, D) {
         : st === 'ring' ? `<span class="sring lg ${x ? scCls(x) : 'sc0'}" style="--p:${(x || 0) * 10}"><b>${x ? scFmt(x) : '–'}</b></span>` : '';
       return span + `<div class="lscore sc-${st}">${show}<div class="scbig"><b>${x ? scFmt(x) : '–'}</b><small>/10</small>${x ? `<em>${scoreWord(x)}</em>` : ''}</div>
         <div class="lscorein"><div class="lscoretaps">${n10.map(n => `<button type="button" class="${scCls(n)}" data-rset="${f.k}" data-v="${n}" aria-pressed="${x != null && Math.floor(x) === n}" aria-label="${n} out of 10">${n}</button>`).join('')}</div>
-        <div class="lscorebtns"><button type="button" class="iconbtn" data-rset="${f.k}" data-v="-0.1" aria-label="A tenth less">−</button><button type="button" class="iconbtn" data-rset="${f.k}" data-v="+0.1" aria-label="A tenth more">+</button>${x ? `<button type="button" class="chip link" data-rset="${f.k}" data-v="clear">Clear</button>` : '<span class="lnone">Tap a number, then − or + for tenths</span>'}</div></div></div>`; }
+        <div class="lscorebtns"><button type="button" class="iconbtn" data-rset="${f.k}" data-v="-0.1" aria-label="A tenth less">−</button><button type="button" class="iconbtn" data-rset="${f.k}" data-v="+0.1" aria-label="A tenth more">+</button>${x ? `<button type="button" class="chip link" data-rset="${f.k}" data-v="clear">Clear</button>` : '<span class="lnone">Tap a number. Tap it again for a half, or use − and + for tenths</span>'}</div></div></div>`; }
     case 'oldrating': return span + `<div class="lrating">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${f.k}" data-v="${n}" aria-label="${n} of 5" aria-pressed="${(v || 0) >= n}">${svg(P.star)}</button>`).join('')}</div>`;
     case 'select': case 'multi': {
       if (f.dep && !D?.[f.dep] && !v) return span + `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
@@ -6337,7 +6347,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.opt) { const f = fdef(d.opt); if (f.type === 'multi') { const a = [].concat(D[d.opt] || []); const i = a.indexOf(d.v); i >= 0 ? a.splice(i, 1) : a.push(d.v); D[d.opt] = a; } else D[d.opt] = D[d.opt] === d.v ? '' : d.v; redraw(d.opt); }
     else if (d.chk) { D[d.chk] = !D[d.chk]; redraw(d.chk); }
     else if (d.rate) { const n = Number(d.v); D[d.rate] = D[d.rate] === n ? 0 : n; redraw(d.rate); }
-    else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
+    else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
     else if (d.relpick) pickRel(d.relpick, d.id);
@@ -6497,7 +6507,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [['😴', sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], ['👣', st != null ? kfmt(st) : '–', 'steps', 'body/today'], ['🙂', md || '–', 'mood', 'plan/mind'], ['🏋️', `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -6505,6 +6515,8 @@ function todayExtras() {
     out.goal = g ? `<section class="panel tblk" data-tblk="goal"><div class="lph3"><h3 class="mh">Goal</h3></div><button type="button" class="tgoal" data-act="go" data-v="money/plan"><b>${esc(g.emoji || '🎯')} ${esc(g.name || 'Goal')}</b><span class="tbar"><i style="width:${Math.min(100, Math.round(100 * (num(g.saved) || 0) / num(g.target)))}%"></i></span><small class="muted">${hid ? '' : `${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target))}`}${g.by ? ` · by ${niceDate(g.by)}` : ''}</small></button></section>` : ''; } catch { out.goal = ''; }
   try { const ml = recs('meals').filter(m => m.date === t && !m.away), eaten = new Set([].concat(nlOn(t)?.meals || [])), order = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
     out.meals = card('meals', 'Meals today', ml.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot)).map(m => { const n = relName(m.recipe) || m.what || relNames(m.ing).join(', ') || m.slot; return row(`${esc(foodEmo(n))} ${esc(n)}`, eaten.has(m.slot) ? '✓' : esc(m.slot || ''), 'data-act="go" data-v="kitchen/meals"'); })); } catch { out.meals = ''; }
+  // a small daily snapshot of safe to spend, so the morning notification can say it
+  try { if (recs('faccounts').length && L.snapDay !== t) { L.snapDay = t; const sf = Math.round(fState().perDay * 100) / 100, sn = C.prefs().snap; if (!sn || sn.day !== t || sn.safe !== sf) setTimeout(() => C.savePrefs({ snap: { day: t, safe: sf } }).catch(() => {}), 1500); } } catch {}
   // wishes and inbox: the links still to check, then your wishes as a photo strip
   try { const l = inboxOpen(), ready = l.filter(r => r.status === 'Ready' && r.target), ws = allWishes().filter(w => w.photo).sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.since || '').localeCompare(a.since || '')).slice(0, 12);
     const ib = l.length ? `<div class="twinbox"><span class="tico">${svg(P.inbox)}</span><div><b>${plural(l.length, 'link')} to check</b><small class="muted">${ready.length ? `${ready.length} ready to accept` : 'being sorted'}${l.length - ready.length && ready.length ? ` · ${l.length - ready.length} being sorted` : ''}</small></div><span class="twbtns">${ready.length ? `<button class="btn small primary" data-act="ibxall">Accept all</button>` : ''}<button class="btn small" data-act="go" data-v="wish/inbox">Open</button></span></div>` : '';
@@ -6841,7 +6853,7 @@ function weekStrip(wk, inner) {
 }
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
 // a tile to pick from, with photo or first letter
-const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph"><span>${esc(titleOf(r).slice(0, 1).toUpperCase())}</span>${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
+const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
 const pickFilters = (attr, cur, opts) => `<div class="lwrap">${opts.map(([v, l]) => `<button class="chip small ${cur === v ? 'on' : ''}" ${attr}="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 /* ---------- ingredient filter: only recipes with what you pick (rijst finds rice too) ---------- */
 const ING_SYN = { rijst: ['rice'], kip: ['chicken'], kipfilet: ['chicken breast'], ei: ['egg'], eieren: ['eggs', 'egg'], ui: ['onion'], uien: ['onions', 'onion'], knoflook: ['garlic'], tomaat: ['tomato'], tomaten: ['tomatoes', 'tomato'],
@@ -7656,6 +7668,8 @@ document.addEventListener('click', async e => {
     case 'ingform': (L.ingForm ||= {})[d.ctx] = d.v; C.render(); break;
     case 'ingview': try { localStorage.setItem(d.k, d.v); } catch {} C.render(); break;
     case 'ingtypeadd': openEditor('ingredients', null, { category: d.cat, type: d.type, ...(d.ctx === 'freezer' ? { location: 'Vriezer', stock: true, frozen: today() } : d.ctx === 'grocery' ? { list: true } : { stock: true }) }); break;
+    case 'subkeep': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => C.toast('Kept. Asked again in 3 months.')); break; }
+    case 'subcancel': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => create('tasks', { name: `Cancel ${b.name || 'subscription'}`, date: today() })).then(() => { C.toast('Added to your to-dos. Set it to inactive once it is cancelled.'); openEditor('fbills', b.id); }); break; }
     case 'icalnew': { if (C.prefs().calToken && !confirm('A new key makes your current subscriptions stop working. Continue?')) break; const tok = (C.uuid() + C.uuid()).replace(/-/g, '').slice(0, 40); C.savePrefs({ calToken: tok }).then(() => { L.calFeedAt = 0; calFeedSync(true).then(() => C.render()); C.toast('Key made. Put it in Supabase as CAL_TOKEN.'); }).catch(() => {}); break; }
     case 'icaltest': {
       const out = document.querySelector('[data-icalmsg]'), show = m => { if (out) out.textContent = m; else C.toast(m); };
@@ -7684,6 +7698,7 @@ document.addEventListener('click', async e => {
     case 'facet2': u.facet2 = u.facet2 === d.v ? '' : d.v; C.render(); break;
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
+    case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;

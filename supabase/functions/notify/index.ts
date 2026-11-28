@@ -88,8 +88,19 @@ function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
   if (todo.length) out.push('To do: ' + listOf(todo, 3));
   return out.filter(Boolean);
 }
-function morning(recs: Rec[], today: string, outfit: string, prefs?: any) {
-  const lines: string[] = [...dayPlan(recs, today, prefs)];
+// today's weather in Almere (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched
+async function weatherLine(today: string) {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=52.37&longitude=5.22&timezone=Europe%2FAmsterdam&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&start_date=${today}&end_date=${today}`);
+    if (!r.ok) return ''; const d = (await r.json())?.daily; if (!d) return '';
+    const hi = Math.round(d.temperature_2m_max[0]), lo = Math.round(d.temperature_2m_min[0]), p = d.precipitation_probability_max?.[0];
+    return `Weather: ${lo}° to ${hi}°${p != null && p >= 30 ? `, ${p}% rain${p >= 60 ? ', take a coat' : ''}` : ''}`;
+  } catch { return ''; }
+}
+function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '') {
+  const lines: string[] = [...(wx ? [wx] : []), ...dayPlan(recs, today, prefs)];
+  // safe to spend as the app last worked it out (it saves a small snapshot each day you open Today)
+  const sn = prefs?.snap; if (sn && typeof sn.safe === 'number' && sn.day >= addDays(today, -1)) lines.push(`Safe to spend: ${sn.safe < 0 ? '-' : ''}${eur(Math.abs(sn.safe))} a day`);
   if (outfit) lines.push('Outfit: ' + outfit);
   const bf = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === 'Breakfast' && !r.away);
   if (bf) { const rc = bf.recipe && recs.find(r => r.id === bf.recipe); lines.push('Breakfast: ' + (rc?.name || bf.what || 'planned')); }
@@ -107,8 +118,11 @@ function morning(recs: Rec[], today: string, outfit: string, prefs?: any) {
   for (const a of appts.slice(0, 2)) lines.push(`${a.time ? a.time + ' ' : ''}${a.name || 'Appointment'}`);
   return lines.length ? { title: 'Good morning', body: lines.join('\n'), url: './#overview', tag: 'morning' } : null;
 }
-function evening(recs: Rec[], wd: string) {
+function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   const lines: string[] = [];
+  // what is still open today, and what you wear tomorrow
+  if (today) { const tasks = recs.filter(r => r.kind === 'tasks' && open(r) && !r.done && r.date && r.date <= today); if (tasks.length) lines.push(`Still open: ${listOf(tasks.map(t => t.name || 'Task'), 3)}`); }
+  lines.push(tomorrowOutfit ? `Tomorrow you wear: ${tomorrowOutfit}` : 'No outfit for tomorrow yet. Pick one tonight?');
   const rt = recs.filter(r => r.kind === 'routines' && r.routine === 'Evening' && onDay(r.onDays, wd)).map(r => r.name);
   if (rt.length) lines.push('Routine: ' + listOf(rt, 5));
   const night = recs.find(r => r.kind === 'bsched')?.[wd];
@@ -116,7 +130,7 @@ function evening(recs: Rec[], wd: string) {
   if (night || pm.length) lines.push(`Skincare: ${night ? night.toLowerCase() : 'evening'}${pm.length ? `, ${pm.length} ${pm.length === 1 ? "product" : "products"}` : ''}`);
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times || []) as string[]).includes('PM')).map(r => r.name);
   if (sups.length) lines.push('Supplements: ' + listOf(sups));
-  return lines.length ? { title: 'Evening routine', body: lines.join('\n'), url: './#care/today', tag: 'evening' } : null;
+  return lines.length ? { title: 'This evening', body: lines.join('\n'), url: tomorrowOutfit ? './#care/today' : './#overview', tag: 'evening' } : null;
 }
 function bills(recs: Rec[], today: string) {
   const tom = addDays(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
@@ -463,7 +477,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
         await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Even je nagelriemen invetten. Vink hem af op Vandaag.' : 'Nog even cuticle oil voor het slapen. Vink hem af op Vandaag.', url: './#overview', tag: 'oil' });
     }
   }
-  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs) : k === 'evening' ? evening(recs, now.wd)
+  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
     : k === 'reminders' ? reminders(recs, prefs, now.day) : k === 'content' ? content(recs, now.day) : k === 'socialweek' ? socialweek(recs, now.day) : k === 'skindiary' ? skindiary(recs, now.day) : k === 'progress' ? progress(recs, prefs, now.day) : k === 'period' ? period(recs, now.day) : k === 'sleepask' ? sleepask(recs, now.day) : k === 'freezer' ? freezer(recs, now.day)
     : k === 'shopday' ? shopday(recs, prefs, now.wd, now.day) : k === 'shopask' ? shopAsk(prefs, now.day) : k === 'eatbf' ? eatNudge(recs, now.day, 'Breakfast') : k === 'eatlunch' ? eatNudge(recs, now.day, 'Lunch') : k === 'eatsnack' ? eatNudge(recs, now.day, 'snack')
