@@ -441,7 +441,7 @@ async function pnSync(uid: string) {
     for (const bid of ids.filter(b => known.has(b))) { const board = boards.find(b => b.id === bid)?.name || ''; for (const p of await pnPins(call, bid, 60)) { const img = pnImg(p); if (img) out.push({ id: p.id, img, text: pnText(p).slice(0, 200), board }); } }
     return out.slice(0, max);
   };
-  for (const [role, key, max] of [['closet', 'pnCloset', 120], ['travel', 'pnTravel', 150]] as [string, string, number][]) { const ids = [].concat(roles[role] || []); if (ids.length) d[key] = await strip(ids, max); else delete d[key]; }
+  for (const [role, key, max] of [['closet', 'pnCloset', 120], ['travel', 'pnTravel', 150], ['nails', 'pnNails', 80], ['hair', 'pnHair', 60], ['beauty', 'pnBeauty', 60]] as [string, string, number][]) { const ids = [].concat(roles[role] || []); if (ids.length) d[key] = await strip(ids, max); else delete d[key]; }
   const byPin = new Map(have.filter((r: any) => r.data.pnId && ['moodboard', 'inspo', 'vision', 'ideas'].includes(r.kind)).map((r: any) => [r.kind + ':' + r.data.pnId, r]));
   // boards that become records: the moodboard, Social inspiration, the vision board and self-care ideas per area
   const SETS: [string, string, string[]][] = [['moodboard', '', roles.mood], ['inspo', '', roles.inspo], ['vision', '', roles.vision], ['ideas', 'Hair', roles.hair], ['ideas', 'Nails', roles.nails], ['ideas', 'Beauty', roles.beauty]].map(([k, a, l]: any) => [k, a, [].concat(l || [])]);

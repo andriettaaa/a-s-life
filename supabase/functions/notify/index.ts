@@ -191,6 +191,10 @@ function reminders(recs: Rec[], prefs: any, today: string) {
     const ms: Record<number, string> = { 1: '1 day', 3: '3 days', 7: '1 week', 14: '2 weeks', 30: '1 month', 60: '2 months', 90: '3 months', 182: '6 months', 365: '1 year' };
     if (ms[d]) { const saved = d * (num(q.perDay) || 0) / (num(q.perPack) || 20) * (num(q.packPrice) || 0); lines.push(`${ms[d]} smoke-free!${saved ? ` You saved ${eur(saved)}.` : ''}`); page = 'body/clean'; ids.push(''); }
   }
+  // a birthday in 2 weeks: time to pick or order a gift (from your gift ideas per person)
+  const in14 = addDays(today, 14).slice(5), bdays = new Map<string, number>();
+  for (const g of recs.filter(r => r.kind === 'gifts' && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) bdays.set(k, 0); if (!['Given', 'Bought'].includes(g.status)) bdays.set(k, (bdays.get(k) || 0) + 1); }
+  for (const g of recs.filter(r => r.kind === 'gifts' && r.occasion === 'Birthday' && String(r.date || '').slice(5) === in14 && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) continue; const n = bdays.get(k) || 0; bdays.delete(k); lines.push(`${k}'s birthday is in 2 weeks${n ? `: you have ${n} gift ${n === 1 ? 'idea' : 'ideas'}` : '. Time to think of a gift'}`); ids.push(g.id); page = 'care/gifts'; }
   for (const b of recs.filter(r => r.kind === 'fbills' && r.trialEnds === addDays(today, 2))) { lines.push(`Free trial of ${b.name} ends in 2 days`); ids.push(b.id); page = 'money/repeats'; }
   for (const i of recs.filter(r => r.kind === 'inventory' && r.warranty === addDays(today, 14))) { lines.push(`Warranty of ${i.name} ends in 2 weeks`); ids.push(i.id); page = 'home/inventory'; }
   for (const i of recs.filter(r => r.kind === 'item' && ['Kleermaker', 'Stomerij', 'Uitgeleend', 'In de was', 'In de koffer'].includes(r.where) && r.whereSince)) {
@@ -451,9 +455,13 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = cfg.tz || 'Europe/Amsterdam', now = localNow(tz);
   const on = (k: string) => k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force);
   const inHour = (t: number) => force || (now.mins >= t && now.mins < t + 60);
+  // quiet hours (Settings › Notifications): nothing goes out between from and to, except when you ask for a test
+  const qm = (t: string) => { const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); }, qf = qm(cfg.quiet?.from), qt = qm(cfg.quiet?.to);
+  if (!force && cfg.quiet?.on !== false && qf != null && qt != null && qf !== qt && (qf < qt ? now.mins >= qf && now.mins < qt : now.mins >= qf || now.mins < qt)) return 0;
+  const moment = (b: string) => cfg.moments?.[b] !== false;
   const dt = dayTimes(prefs, now.day), wkend = ['sat', 'sun'].includes(now.wd);
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
-  if (!only && cfg.drink?.on) {
+  if (!only && cfg.drink?.on && moment('now')) {
     const h = Math.floor(now.mins / 60);
     if ([10, 12, 14, 16, 18, 20].includes(h) && now.mins % 60 < 30) {
       const m = drinkNudge(await loadAll(uid), prefs, now.day, h);
@@ -461,7 +469,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     }
   }
   // purchases to sort: at 21:00 the ones from today, on Sunday at 18:00 the whole week (still without products)
-  if (!only && prefs?.sortNudge !== false) {
+  if (!only && prefs?.sortNudge !== false && moment('now')) {
     const h = Math.floor(now.mins / 60), sun = now.wd === 'sun' && h === 18, eve = h === 21;
     if ((sun || eve) && now.mins % 60 < 30) {
       const recs = await loadAll(uid), from = sun ? addDays(now.day, -6) : now.day;
@@ -472,7 +480,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     }
   }
   // cuticle oil twice a day: at 11:00 and 22:00 a nudge when the tick on Today is still open
-  if (!only && prefs?.nails?.oil !== false) {
+  if (!only && prefs?.nails?.oil !== false && moment('now')) {
     const h = Math.floor(now.mins / 60), k = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
     if (k && now.mins % 60 < 30 && !((prefs?.dayplan || {})[now.day]?.done || []).includes(k)) {
       const recs = await loadAll(uid);
@@ -489,7 +497,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   if (cfg.bundle?.on !== false && cfg.bundle !== false) {
     // at most four a day: a morning, midday, evening and bedtime message that each gather what's due
     const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: Math.min(dt.bed - 30, 1410) };
-    const due = Object.keys(BUNDLES).filter(b => inHour(at[b]));
+    const due = Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b]));
     if (!due.length) return 0;
     const recs = await loadAll(uid);
     for (const b of due) {
