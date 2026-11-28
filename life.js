@@ -85,7 +85,7 @@ const P = {
   handshake: '<path d="m3 11 4-4 3 1 3-2 3 1 5 4M3 11l5 5 2-1 2 2 2-1 2 1 4-5M10 8l-3 4 2 1 3-3"/>',
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20M12 8.5C10.5 5 7 4.5 7 6.8c0 1.7 5 1.7 5 1.7Zm0 0c1.5-3.5 5-4 5-1.7 0 1.7-5 1.7-5 1.7Z"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   heart: '<path d="M12 19.5s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 7.5 2.3c0 5.6-7.5 10.2-7.5 10.2Z"/>',
   inbox: '<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4Z"/><circle cx="12" cy="13.3" r="3.3"/>',
@@ -1034,13 +1034,18 @@ const KINDS = {
     total: l => { const t = l.reduce((n, r) => n + (num(r.amount) || 0), 0); return `<div class="tiles lt3 ltotal">${fTile('Money in', eur(t), plural(l.length, 'line'))}${fTile('Average', eur(l.length ? t / l.length : 0), 'per line')}${fTile('Biggest', eur(Math.max(0, ...l.map(r => num(r.amount) || 0))), '')}</div>`; }
   },
   fbills: {
-    one: 'repeat', many: 'Repeats', facet: 'type',
-    fields: [F('name', 'Name'), F('emoji', 'Emoji', 'text', { half: 1 }), F('amount', 'Amount', 'money', { half: 1 }), F('type', 'Type', 'select', { options: ['Bill', 'Subscription', 'Insurance', 'Debt'], half: 1 }),
-      F('cadence', 'How often', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly'], half: 1 }), F('every', 'Every how many', 'num', { half: 1 }),
-      F('anchor', 'First due', 'date', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
+    one: 'repeat', many: 'Repeats', facet: 'type', mainOnly: true,
+    fields: [F('type', 'What is it', 'select', { options: ['Bill', 'Subscription', 'Insurance', 'Debt', 'Pay later'], keep: 1, tiles: o => ({ Bill: '🧾', Subscription: '🔁', Insurance: '🛡️', Debt: '💳', 'Pay later': '🛍️' })[o] || '🧾', main: 1 }),
+      F('name', 'Name', 'text', { half: 1, main: 1 }), F('amount', 'Amount', 'money', { half: 1, main: 1 }),
+      F('cadence', 'When do you pay', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly', 'After shipping'], keep: 1, show: o => ({ 'Every N months': 'Every few months', 'After shipping': '30 days after shipping' })[o] || o, main: 1 }),
+      F('every', 'Every how many', 'num', { half: 1, main: 1, when: D => ['Every N months', 'Weekly'].includes(D.cadence) }),
+      F('anchor', 'Next payment', 'date', { half: 1, main: 1, when: D => D.cadence !== 'After shipping' }),
+      F('shipped', 'Shipped on (pay 30 days later)', 'date', { half: 1, main: 1, when: D => D.cadence === 'After shipping' }),
+      F('from', 'Money comes from', 'acctiles', { pots: 1, main: 1 }),
+      F('emoji', 'Emoji', 'text', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
       F('auto', 'Paid automatically (direct debit)', 'check', { half: 1 }), F('varies', 'Amount changes each time', 'check', { half: 1 }),
-      F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('category', 'Category', 'rel', { to: 'fcats', half: 1 }),
-      F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('pot', 'Comes out of pot', 'rel', { to: 'faccounts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
+      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }),
+      F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-amount', 'Biggest']], hide: r => r.active === false, hideLabel: 'Show stopped',
     sub: r => { const n = fNext(r); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', n ? 'next ' + niceDate(n) : 'no next date'].filter(Boolean).join(' · '); },
     side: r => eur(num(r.amount)),
@@ -1444,9 +1449,12 @@ const KINDS = {
   },
   orders: {
     one: 'order', many: 'Online orders', facet: 'status', photo: 'photo',
-    fields: [F('name', 'What'), F('shop', 'Shop', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('orderNo', 'Order number', 'text', { half: 1 }),
+    beforeSave: D => { if (['Shipped', 'Delivered', 'Returning', 'Kept'].includes(D.status) && !D.shipped) D.shipped = D.status === 'Shipped' ? today() : D.received || today(); },
+    fields: [F('name', 'What'), F('shop', 'Shop', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }),
+      F('payAcc', 'Paid with', 'acctiles'), F('plan', 'Pay later', 'select', { options: ['30 days', 'In 3 parts'], keep: 1, half: 1, when: D => L.byId[D.payAcc]?.type === 'Pay later' }), F('payAmount', 'Amount to pay (after a return)', 'money', { half: 1, when: D => L.byId[D.payAcc]?.type === 'Pay later' }),
+      F('orderNo', 'Order number', 'text', { half: 1 }),
       F('status', 'Status', 'select', { options: ORDER_STATUS, half: 1 }), F('ordered', 'Ordered on', 'date', { half: 1 }),
-      F('expected', 'Expected', 'date', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }), F('returnBy', 'Return by', 'date', { half: 1 }),
+      F('expected', 'Expected', 'date', { half: 1 }), F('shipped', 'Shipped on', 'date', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }), F('returnBy', 'Return by', 'date', { half: 1 }),
       F('track', 'Track and trace', 'url'), F('url', 'Product link', 'url'), F('items', 'Items (one per line: name, price, size)', 'long', { rows: 4 }), F('photo', 'Photo', 'photo'), F('shot', 'Screenshot or receipt', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['expected', 'Arrives first'], ['-ordered', 'Newest'], ['returnBy', 'Return first']],
     hide: r => ['Kept', 'Returned'].includes(r.status), hideLabel: 'Show kept and returned',
@@ -3684,8 +3692,10 @@ function fDebtBal(d) {
   const s = fSeq(d);
   return (num(d.balance) || 0) - fSum(recs('ftx').filter(x => x.debt === d.id && fSeq(x) > s)) + (d.account ? fSum(recs('ftx').filter(x => x.account === d.account && !x.debt && fSeq(x) > s)) : 0);
 }
-const fCadence = b => b.cadence === 'Every N months' ? `every ${num(b.every) || 1} months` : b.cadence === 'Weekly' && num(b.every) > 1 ? `every ${b.every} weeks` : (b.cadence || 'Monthly').toLowerCase();
+const fCadence = b => b.cadence === 'After shipping' ? (b.shipped ? '30 days after shipping' : 'after shipping, date follows') : b.cadence === 'Every N months' ? `every ${num(b.every) || 1} months` : b.cadence === 'Weekly' && num(b.every) > 1 ? `every ${b.every} weeks` : (b.cadence || 'Monthly').toLowerCase();
 function fDates(b, from, to) {
+  if (b._dates) return b._dates.filter(d => d >= from && d <= to);
+  if (b.cadence === 'After shipping') return b.active !== false && b.shipped && addDays(b.shipped, 30) >= from && addDays(b.shipped, 30) <= to ? [addDays(b.shipped, 30)] : [];
   if (b.active === false || !b.anchor) return [];
   const out = [], n = Math.max(1, num(b.every) || 1), ok = d => d >= from && d <= to && (!b.ends || d <= b.ends);
   if (b.cadence === 'Weekly') { for (let d = b.anchor, i = 0; d <= to && i < 2000; d = addDays(d, 7 * n), i++) if (ok(d)) out.push(d); return out; }
@@ -3698,9 +3708,17 @@ const fNext = b => fDates(b, today(), addMonths(today(), 25))[0] || null;
    and what the app counts on ahead: the average of the last three, or the amount you set while there is no history */
 const billPaid = b => recs('fpaid').filter(p => p.bill === b.id && p.paid).map(p => ({ date: p.date, amount: num(p.amount) ?? num(L.byId[p.tx]?.amount) })).filter(x => x.amount != null).sort((x, y) => String(y.date).localeCompare(String(x.date)));
 function billAmount(b) { if (!b.varies) return num(b.amount) || 0; const l = billPaid(b).slice(0, 3); return l.length ? Math.round(100 * l.reduce((n, x) => n + x.amount, 0) / l.length) / 100 : num(b.amount) || 0; }
+/* Klarna and other pay-later orders: pay 30 days after shipping, or in 3 parts (one when it ships, then after 30 and 60 days).
+   Each order becomes a payment that shows wherever repeats do; until it ships there is no date yet. */
+const payLaterOrders = () => recs('orders').filter(o => isOwe(L.byId[o.payAcc]) && L.byId[o.payAcc].type === 'Pay later' && !['Returned'].includes(o.status) && num(o.price));
+const orderShipped = o => o.shipped || (['Delivered', 'Returning', 'Kept'].includes(o.status) && (o.received || o.expected)) || '';
+function payLaterBills() {
+  return payLaterOrders().map(o => { const sh = orderShipped(o), three = o.plan === 'In 3 parts', amt = num(o.payAmount) ?? num(o.price), acc = L.byId[o.payAcc];
+    return { id: o.id, kind: 'orders', name: `${acc?.name || 'Pay later'} · ${[o.shop, o.name].filter(Boolean).join(' · ') || 'Order'}`, amount: three ? Math.round(amt / 3 * 100) / 100 : amt, type: 'Pay later', cadence: 'After shipping', emoji: '🛍️', payAcc: o.payAcc, _order: o, _dates: !sh ? [] : three ? [sh, addDays(sh, 30), addDays(sh, 60)] : [addDays(sh, 30)] }; });
+}
 function fOccs(from, to) {
-  const pm = new Map(recs('fpaid').map(p => [p.occ, p])), amt = new Map(recs('fbills').map(b => [b.id, billAmount(b)]));
-  return recs('fbills').flatMap(b => fDates(b, from, to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped }; }))
+  const pm = new Map(recs('fpaid').map(p => [p.occ, p])), plb = payLaterBills(), amt = new Map([...recs('fbills'), ...plb].map(b => [b.id, b._order ? b.amount : billAmount(b)]));
+  return [...recs('fbills'), ...plb].flatMap(b => fDates(b, from, to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped }; }))
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 const fMoved = x => !!(x.category && L.byId[x.category]?.nospend);
@@ -6007,6 +6025,13 @@ function fieldInner(kind, f, D) {
       if (f.tiles) return span + `<div class="ltiles">${opts.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
+    case 'acctiles': {
+      // your accounts (and pots) as tiles: a pot sets "comes out of pot", any other account "paid from"
+      const l = fAccs().filter(a => f.pots || a.type !== 'Pot'), cur = f.pots ? (D.pot || D.account) : D[f.k], ca = L.byId[cur], kk = f.pots ? 'from' : f.k;
+      if (!l.length) return span + '<p class="lnone">Add your accounts under Finance first.</p>';
+      const pm = kind === 'fbills' && ca?.type === 'Pot' ? fPerMonth({ ...D, amount: num(D.amount) || 0 }) : 0;
+      return span + `<div class="ltiles acctiles">${l.map(a => `<button type="button" class="ltile" data-acct="${kk}" data-id="${a.id}" aria-pressed="${a.id === cur}"><span>${esc(a.emoji || accIcon(a))}</span>${esc(a.name || 'Account')}</button>`).join('')}</div>${pm ? `<p class="lnone">Put aside in this pot: <b>${eur(pm)}</b> a month.</p>` : ''}`;
+    }
     case 'pphoto': {
       const src = D._previews?.[f.k] || '';
       return span + `<div class="lphoto">${src ? `<img src="${esc(src)}" alt="">` : v ? `<img data-spath="${esc(v)}" alt="">` : ''}<div class="lphb"><label class="btn small">${v || src ? 'Replace' : 'Take or choose photo'}<input type="file" accept="image/*" capture="user" class="vh" data-photo="${f.k}"></label>${src || v ? `<button type="button" class="btn small ghost" data-photox="${f.k}">Remove</button>` : ''}</div><p class="lphnote">Only you can see this photo.</p></div>`;
@@ -6138,8 +6163,8 @@ function openEditor(kind, id, preset = {}) {
     body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
       // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
       const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
-      const main = [], more = []; K.fields.forEach((f, i) => (i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type) ? main : more).push(f));
-      if (more.length < 3) { main.push(...more); more.length = 0; }
+      const main = [], more = []; K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type)) ? main : more).push(f));
+      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; }
       return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => f.label.split(' (')[0]).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; })()}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
@@ -6350,6 +6375,7 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
+    else if (d.acct) { const a = L.byId[d.id], same = d.acct === 'from' ? (D.pot || D.account) === d.id : D[d.acct] === d.id; if (d.acct === 'from') { if (same) { D.pot = ''; D.account = ''; } else if (a?.type === 'Pot') { D.pot = d.id; } else { D.account = d.id; D.pot = ''; } } else D[d.acct] = same ? '' : d.id; redraw(d.acct); }
     else if (d.relpick) pickRel(d.relpick, d.id);
     else if (d.relnew) { const f = fdef(d.relnew); try { const nid = await create(f.to, { name: d.v }); pickRel(d.relnew, nid); } catch {} }
     else if (d.photox) { const k = d.photox; D[k] = ''; delete D._blobs[k]; if (D._previews[k]) URL.revokeObjectURL(D._previews[k]); delete D._previews[k]; redraw(k); }
@@ -6360,6 +6386,8 @@ function openEditor(kind, id, preset = {}) {
     else if (b.hasAttribute('data-save')) {
       const msg = sh.querySelector('[data-msg]');
       const first = K.fields[0];
+      K.beforeSave?.(D);
+      if (kind === 'fbills' && !String(D.name || '').trim()) { msg.textContent = 'Give it a name first.'; sh.querySelector('[data-k="name"]')?.focus(); return; }
       if (['text'].includes(first.type) && !String(D[first.k] || '').trim() && !K.title) { msg.textContent = `Give it a ${first.label.toLowerCase()} first.`; sh.querySelector(`[data-k="${first.k}"]`)?.focus(); return; }
       b.disabled = true;
       try {
@@ -6395,7 +6423,7 @@ function factOf(f, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (f.type === 'money') return eur(num(v)); if (f.type === 'date') return niceDate(v); if (f.type === 'rating') return scFmt(sc10(v)) + '/10';
   if (f.type === 'num' || f.type === 'pct') return String(v).replace('.', ',') + (f.unit ? ' ' + f.unit : f.type === 'pct' ? '%' : '');
-  if (f.type === 'check') return v ? '✓' : null; if (f.type === 'rel') return relNames(v).join(', ') || null; if (f.type === 'time') return v;
+  if (f.type === 'check') return v ? '✓' : null; if (f.type === 'rel' || f.type === 'acctiles') return relNames(v).join(', ') || null; if (f.type === 'time') return v;
   return Array.isArray(v) ? v.join(', ') : String(v);
 }
 /* a chore with a timer and its small steps to tick; done saves the day and the minutes it took */
@@ -6418,7 +6446,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-chru
 function viewRecord(r) {
   const K = KINDS[r.kind]; if (!K) return openEditor(r.kind, r.id);
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
-  const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, r[f.k])]).filter(([, v]) => v);
+  const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
   const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
@@ -8069,7 +8097,7 @@ function fComingFill(fill) {
   const rv = ingViewOf('repView', 'list'), sw = ingViewSeg('repView', rv, [['list', 'List'], ['cal', 'Calendar']]);
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
-  fill.innerHTML = `${fDupNote()}${sw}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
+  fill.innerHTML = `${fDupNote()}${sw}${payLaterPanel()}${repTotalsHTML()}<div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
   ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
@@ -8488,7 +8516,7 @@ const SEARCH_TYPES = new Set(['text', 'long', 'select', 'multi', 'rel']);
 function searchText(r, f) {
   const v = r[f.k];
   if (v == null || v === '') return '';
-  return f.type === 'rel' ? relNames(v).join(', ') : Array.isArray(v) ? v.join(', ') : String(v);
+  return f.type === 'rel' || f.type === 'acctiles' ? relNames(v).join(', ') : Array.isArray(v) ? v.join(', ') : String(v);
 }
 function search(q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
@@ -9436,7 +9464,30 @@ function orderCard(r) {
     ${its.length ? `<div class="ocitems">${its.map(x => `<div class="ocit"><span class="ocph">${esc(itemEmo({ name: x.n, kind: 'closet' }))}</span><span class="lmain"><b>${esc(x.n)}</b><small>${[x.p != null ? eur(x.p) : '', x.s ? 'size ' + x.s : ''].filter(Boolean).join(' · ')}</small></span>${arrived ? `<button type="button" class="chip" data-ordkeep="${x.i}" aria-pressed="${dec[x.i] === 'keep'}">👗 Keep</button><button type="button" class="chip" data-ordret="${x.i}" aria-pressed="${dec[x.i] === 'return'}">↩️ Return</button>` : ''}</div>`).join('')}</div>` : ''}
     <p class="lnone">${[r.orderNo ? '#' + esc(r.orderNo) : '', !arrived && r.expected ? `Arrives ${esc(dayName(r.expected))} ${esc(niceDate(r.expected))}` : '', r.track ? `<a href="${esc(r.track)}" target="_blank" rel="noopener">Track</a>` : ''].filter(Boolean).join(' · ')}</p>
     ${r.returnBy ? `<span class="chip ocret">↩️ Return by ${esc(niceDate(r.returnBy))}${r.shop ? ` (${returnDays(r.shop)} days at ${esc(r.shop)})` : ''}</span>` : ''}
-    ${!arrived ? `<button type="button" class="btn small" data-orddeliv>📬 It arrived</button>` : ''}</div>`;
+    ${payLaterCard(r)}${!arrived ? `<button type="button" class="btn small" data-orddeliv>📬 It arrived</button>` : ''}</div>`;
+}
+// on an order paid with Klarna (or another pay-later account): when to pay, or that the date follows once it ships
+function payLaterCard(r) {
+  const b = payLaterBills().find(x => x.id === r.id); if (!b) return '';
+  const paid = new Set(recs('fpaid').filter(p => p.paid).map(p => p.occ)), open = b._dates.filter(d => !paid.has(b.id + '@' + d)), acc = L.byId[r.payAcc]?.name || 'Pay later';
+  if (!b._dates.length) return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>Date follows</b><small>${eur(b.amount * (r.plan === 'In 3 parts' ? 3 : 1))} · ${r.plan === 'In 3 parts' ? 'in 3 parts, ' : ''}30 days after it ships</small></div>`;
+  if (!open.length) return `<div class="plcard done"><small>${esc(acc)}</small><b>✓ Paid</b></div>`;
+  return `<div class="plcard"><small>${esc(acc)} · pay by</small><b>${esc(dayName(open[0]))} ${esc(niceDate(open[0]))}</b><small>${eur(b.amount)}${r.plan === 'In 3 parts' ? ` · part ${4 - open.length} of 3` : ' · 30 days after shipping'}</small><button type="button" class="btn small" data-act="occpay" data-v="${esc(b.id + '@' + open[0])}">Mark paid</button></div>`;
+}
+// everything you still owe per pay-later account (Klarna): open payments with a date, and orders whose date follows
+function payLaterPanel() {
+  const bills = payLaterBills(); if (!bills.length) return '';
+  const paid = new Set(recs('fpaid').filter(p => p.paid).map(p => p.occ)), hid = moneyHidden(), m = v => hid ? '€•••' : eur(v);
+  const by = new Map(); for (const b of bills) (by.get(b.payAcc) || by.set(b.payAcc, []).get(b.payAcc)).push(b);
+  return [...by].map(([aid, l]) => {
+    const rows = [], later = [];
+    for (const b of l) { const o = b._order, nm = esc([o.shop, o.name].filter(Boolean).join(' · ') || 'Order'); if (!b._dates.length) { later.push(`<div class="plrow"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>not shipped yet · date follows</small></span><b>${m(num(o.payAmount) ?? num(o.price))}</b></div>`); continue; }
+      b._dates.forEach((d, i) => { const k = b.id + '@' + d; if (!paid.has(k)) rows.push({ d, html: `<div class="plrow ${d < today() ? 'late' : ''}"><span class="lmain"><b data-act="open" data-id="${o.id}">${nm}</b><small>pay by ${esc(dayName(d))} ${esc(shortDate(d))}${o.plan === 'In 3 parts' ? ` · part ${i + 1} of 3` : ''}</small></span><b>${m(b.amount)}</b><button class="chip" data-act="occpay" data-v="${esc(k)}">Mark paid</button></div>`, amt: b.amount }); }); }
+    rows.sort((a, b) => a.d.localeCompare(b.d));
+    const owe = rows.reduce((n, x) => n + x.amt, 0) + l.filter(b => !b._dates.length).reduce((n, b) => n + (num(b._order.payAmount) ?? num(b._order.price)), 0);
+    if (!rows.length && !later.length) return '';
+    return `<section class="panel plpanel"><div class="plhead"><small>You owe ${esc(L.byId[aid]?.name || 'pay later')}</small><b>${m(owe)}</b><small>${plural(rows.length + later.length, 'payment')}${rows[0] ? ` · next ${esc(dayName(rows[0].d))} ${esc(shortDate(rows[0].d))}` : ''}</small></div>${rows.map(x => x.html).join('')}${later.join('')}</section>`;
+  }).join('');
 }
 async function orderDecide(r, i, how) {
   const keep = { ...(r.keep || {}) }; keep[i] = keep[i] === how ? '' : how; const its = orderItems(r), x = its.find(y => y.i === i);

@@ -2362,3 +2362,13 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .raamt { display: grid; text-align: right; flex: none; } .raamt small { color: var(--muted); font-size: 11px; }
 .racc[open] > summary .ramain b::after { content: ' ▾'; color: var(--muted); }
 .tiles.lt2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* pay later (Klarna): on the order and per account in Repeats */
+.plcard { display: grid; gap: 2px; margin: 10px 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, #6b3f22, #a8673d); color: #fff; justify-items: start; }
+.plcard small { color: #f3e2d2; font-size: 12px; } .plcard b { font: 800 22px var(--display); }
+.plcard .btn { margin-top: 6px; } .plcard.done { background: color-mix(in srgb, var(--good, #8fae6e) 30%, var(--surface)); color: var(--ink); } .plcard.done small { color: var(--muted); }
+.plpanel .plhead { display: grid; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #6b3f22, #a8673d); color: #fff; margin-bottom: 8px; }
+.plpanel .plhead small { color: #f3e2d2; font-size: 12px; } .plpanel .plhead b { font: 800 24px var(--display); }
+.plrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.plrow:nth-of-type(1) { border-top: 0; } .plrow .lmain { display: grid; flex: 1; min-width: 0; } .plrow .lmain b { cursor: pointer; } .plrow small { color: var(--muted); font-size: 12px; }
+.plrow.late small { color: var(--danger, #c9503c); font-weight: 600; }
+.acctiles { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
