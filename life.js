@@ -90,6 +90,7 @@ const P = {
   inbox: '<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4Z"/><circle cx="12" cy="13.3" r="3.3"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17a2 2 0 0 0 1.7 3h9.4a2 2 0 0 0 1.7-3l-4.9-8.3V3.5"/>',
+  hanger: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3.2M12 8.7 3.5 16a1.2 1.2 0 0 0 .8 2.1h15.4a1.2 1.2 0 0 0 .8-2.1Z"/>',
   star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6L12 16.6l-5 2.7.9-5.6-4-4 5.6-.8Z"/>'
 };
 
@@ -6504,7 +6505,38 @@ function todayExtras() {
     out.goal = g ? `<section class="panel tblk" data-tblk="goal"><div class="lph3"><h3 class="mh">Goal</h3></div><button type="button" class="tgoal" data-act="go" data-v="money/plan"><b>${esc(g.emoji || '🎯')} ${esc(g.name || 'Goal')}</b><span class="tbar"><i style="width:${Math.min(100, Math.round(100 * (num(g.saved) || 0) / num(g.target)))}%"></i></span><small class="muted">${hid ? '' : `${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target))}`}${g.by ? ` · by ${niceDate(g.by)}` : ''}</small></button></section>` : ''; } catch { out.goal = ''; }
   try { const ml = recs('meals').filter(m => m.date === t && !m.away), eaten = new Set([].concat(nlOn(t)?.meals || [])), order = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
     out.meals = card('meals', 'Meals today', ml.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot)).map(m => { const n = relName(m.recipe) || m.what || relNames(m.ing).join(', ') || m.slot; return row(`${esc(foodEmo(n))} ${esc(n)}`, eaten.has(m.slot) ? '✓' : esc(m.slot || ''), 'data-act="go" data-v="kitchen/meals"'); })); } catch { out.meals = ''; }
+  // wishes and inbox: the links still to check, then your wishes as a photo strip
+  try { const l = inboxOpen(), ready = l.filter(r => r.status === 'Ready' && r.target), ws = allWishes().filter(w => w.photo).sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.since || '').localeCompare(a.since || '')).slice(0, 12);
+    const ib = l.length ? `<div class="twinbox"><span class="tico">${svg(P.inbox)}</span><div><b>${plural(l.length, 'link')} to check</b><small class="muted">${ready.length ? `${ready.length} ready to accept` : 'being sorted'}${l.length - ready.length && ready.length ? ` · ${l.length - ready.length} being sorted` : ''}</small></div><span class="twbtns">${ready.length ? `<button class="btn small primary" data-act="ibxall">Accept all</button>` : ''}<button class="btn small" data-act="go" data-v="wish/inbox">Open</button></span></div>` : '';
+    const strip = ws.length ? `<div class="twstrip">${ws.map(w => `<button type="button" class="twish" ${w.closet ? `data-act="go" data-v="wishlist"` : `data-act="open" data-id="${w.id}"`} aria-label="${esc(w.name)}"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" loading="lazy" onerror="this.parentNode.remove()"><small>${w.price && !hid ? fEur0(w.price) : esc(w.source)}</small></button>`).join('')}</div>` : '';
+    out.wishin = ib || strip ? `<section class="panel tblk" data-tblk="wishin"><div class="lph3"><h3 class="mh">Wishes and inbox</h3><button class="chip link" data-act="go" data-v="wish/master">All wishes</button></div>${ib}${strip}</section>` : ''; } catch (e) { console.error(e); out.wishin = ''; }
+  // keep up: training and home, each with a week ring, a soft nudge after 3 quiet days and one tap to start
+  try { const mon = weekMon(t), sun = addDays(mon, 6), ws = recs('workouts'), ch = recs('chores'), ago = d => d ? daysAgo(d) : null, rowsK = [];
+    if (ws.length || ch.length) {
+      const wd = ws.filter(w => w.done && w.type !== 'Rest' && w.date >= mon && w.date <= sun).length, wg = Math.max(1, num(C?.prefs?.().fitweek?.goal) || ws.filter(w => w.date >= mon && w.date <= sun && w.type !== 'Rest').length || 3);
+      const lastFit = ws.filter(w => w.done && w.type !== 'Rest' && w.date).map(w => w.date).sort().pop(), now = ws.find(w => w.date === t && !w.done && !w.skipped && w.type !== 'Rest');
+      const hd = ch.filter(c => c.last >= mon && c.last <= sun).length, hdue = ch.filter(c => choreDue(c) <= sun && !(c.last >= mon)).length, hg = Math.max(1, hd + hdue);
+      const lastHome = [...ch.map(c => c.last), ...recs('houselog').map(r => r.date)].filter(Boolean).sort().pop(), dueToday = ch.filter(c => choreDue(c) <= t).sort((a, b) => (num(a.mins) || 15) - (num(b.mins) || 15));
+      const ring = (n, g) => `<span class="ring kring" style="--p:${Math.min(100, Math.round(100 * n / g))}%"><b>${n}/${g}</b></span>`;
+      const nudge = (d, what) => { const a = ago(d); return a == null ? `No ${what} logged yet` : a >= 3 ? `${a} days since you ${what === 'training' ? 'trained' : 'cleaned'}` : a === 0 ? `Done today` : a === 1 ? 'Last: yesterday' : `Last: ${a} days ago`; };
+      if (ws.length) rowsK.push(`<div class="kurow${ago(lastFit) == null || ago(lastFit) >= 3 ? ' late' : ''}">${ring(wd, wg)}<div><b>Training</b><small>${esc(now ? `Today: ${titleOf(now)}` : nudge(lastFit, 'training'))}</small></div><span class="spacer"></span><button class="btn small" data-act="go" data-v="fit/today">${now ? 'Start' : 'Train'}</button></div>`);
+      if (ch.length) rowsK.push(`<div class="kurow${ago(lastHome) == null || ago(lastHome) >= 3 ? ' late' : ''}">${ring(hd, hg)}<div><b>Home</b><small>${esc(dueToday.length ? `${plural(dueToday.length, 'chore')} today · ${dueToday[0].name || 'Chore'}` : nudge(lastHome, 'cleaning'))}</small></div><span class="spacer"></span>${dueToday.length ? `<button class="btn small" data-chrun="${dueToday[0].id}">15 min</button>` : `<button class="btn small" data-act="go" data-v="home/chores">Open</button>`}</div>`);
+    }
+    out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
   return out;
+}
+// a link to your inbox: paste it, the nightly round sorts it to the right list
+function addLinkSheet() {
+  const sh = C.sheet({ title: 'Add a link', body: `<p class="muted">Paste a link from a shop, TikTok, Pinterest or a recipe. It goes to your inbox and gets sorted to the right list.</p><div class="field"><label for="alUrl">Link</label><input id="alUrl" type="url" inputmode="url" placeholder="https://" data-alurl></div><div class="field"><label for="alNote">Note (optional)</label><input id="alNote" data-alnote placeholder="For the bedroom, in black…"></div>`, foot: `<button class="btn" data-alpaste>Paste</button><div class="spacer"></div><button class="btn primary" data-aladd>Add to inbox</button>` });
+  setTimeout(() => sh.querySelector('[data-alurl]')?.focus(), 60);
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-alpaste]')) { try { const v = await navigator.clipboard.readText(); sh.querySelector('[data-alurl]').value = (v.match(/https?:\/\/\S+/) || [v])[0].trim(); } catch { C.toast('Paste with a long press in the field.'); } return; }
+    const b = e.target.closest('[data-aladd]'); if (!b) return;
+    const raw = sh.querySelector('[data-alurl]').value.trim(), url = (raw.match(/https?:\/\/\S+/) || [''])[0]; if (!url) { C.toast('Paste a link first.'); sh.querySelector('[data-alurl]').focus(); return; }
+    if (recs('inbox').some(r => r.url === url && r.status !== 'Done')) { C.toast('That link is already in your inbox.'); C.closeSheet(); return; }
+    b.disabled = true; const note = sh.querySelector('[data-alnote]').value.trim();
+    try { await create('inbox', { url, ...(note ? { note } : {}), status: 'New', source: 'App', created: Date.now() }); C.toast('In your inbox. It gets sorted soon.'); C.closeSheet(); } catch { b.disabled = false; C.toast('Could not save. Please try again.'); }
+  });
 }
 // kinds that open straight in the editor (forms more than things to look at)
 const EDIT_FIRST = new Set(['ftx', 'fincome', 'nlog', 'checkin', 'journal', 'suplog', 'drinklog', 'cyclelog', 'skinlog', 'nsteps', 'fset', 'calnote', 'sleep', 'meals']);
@@ -11525,6 +11557,10 @@ return {
   chooser: () => openChooser(),
   shopPick: () => shopPick(),
   inboxCount: () => inboxOpen().length,
+  addLink: () => addLinkSheet(),
+  icon: n => P[n] ? svg(P[n]) : '',
+  // one part's card for 'Your top 4' on Today
+  focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') { L.inMoneyTile = true; try { return `<div class="mtileeye">${eyeBtn()}</div>` + f(); } finally { L.inMoneyTile = false; } } return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
   // every photo path the lists use, once they loaded fresh from Supabase (null until then)
   records: () => L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })),
   photoRefs: () => L.fresh || L.missing ? JSON.stringify(L.all) : null,

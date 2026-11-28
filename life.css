@@ -2291,3 +2291,46 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .kfill { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
 .kfill span { grid-row: span 2; font-size: 22px; } .kfill b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .kfill small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 999px) { .kfills { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Today: quick buttons, your top 4, keep up, more (hangtag v241) */
+.tico { display: inline-grid; place-items: center; position: relative; color: var(--accent); }
+.tico svg { width: 22px; height: 22px; }
+.tico.sm svg { width: 17px; height: 17px; } .mh .tico.sm { margin-right: 6px; vertical-align: -3px; }
+.tbadge { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font: 600 10.5px/18px var(--mono); font-style: normal; text-align: center; }
+.tpins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 2px 0 4px; }
+.tpin { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.tpin small { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tpin:active { transform: scale(.97); }
+.tpin.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.ttop { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .ttop { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ttop.n1 { grid-template-columns: minmax(0, 1fr); } .ttop.n3 > :first-child { grid-column: 1 / -1; } }
+.ttop > .panel { margin: 0; min-width: 0; }
+.twinbox { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); margin-bottom: 10px; flex-wrap: wrap; }
+.twinbox > div { display: grid; min-width: 0; } .twinbox b { font-size: 14.5px; } .twinbox small { font-size: 12px; }
+.twstrip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; padding-bottom: 2px; }
+.twstrip::-webkit-scrollbar { display: none; }
+.twish { flex: none; width: 84px; display: grid; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); scroll-snap-align: start; cursor: pointer; }
+.twish img { width: 84px; height: 108px; object-fit: cover; border-radius: 12px; background: var(--surface-2); display: block; }
+.twish small { font: 500 11px var(--mono); color: var(--muted); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1100px) { .twish { width: 96px; } .twish img { width: 96px; height: 124px; } }
+.kurow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.kurow:first-of-type { border-top: 0; }
+.kurow > div { display: grid; min-width: 0; } .kurow b { font-size: 14.5px; } .kurow small { font-size: 12.5px; color: var(--muted); }
+.kurow.late small { color: var(--accent); font-weight: 600; }
+.ring.kring { width: 46px; height: 46px; background: conic-gradient(var(--accent) var(--p), color-mix(in srgb, var(--line) 90%, transparent) 0); }
+.ring.kring > b { font: 600 11.5px var(--mono); }
+.tmore { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 0 12px; }
+.tmore > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 12px 0; min-width: 0; }
+.tmore > summary::-webkit-details-marker { display: none; }
+.tmore > summary span { font-weight: 700; } .tmore > summary small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tmore > summary::after { content: '›'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.tmore[open] > summary::after { transform: rotate(90deg); }
+.tmorel, .toppick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-bottom: 12px; }
+@media (min-width: 700px) { .tmorel { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* icons: emoji in buttons, menus and headings as quiet line glyphs in the app's colour (Noto Emoji);
+   products and food keep their colour, toned down to match the app */
+:root { --emo-tint: grayscale(.55) sepia(.35) saturate(1.1) brightness(.97); }
+.lemofill, .lemo button span, .ltile span, .lcard .lph > span.lemofill, .lticon, .ocph, .wmemo { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.lemofill, .lemo button span, .ltile span, .lticon, .ocph, .wmemo { filter: var(--emo-tint); }
+.twbtns { display: flex; gap: 6px; margin-left: auto; }

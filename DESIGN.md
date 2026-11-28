@@ -218,3 +218,12 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Rooms as tiles with an emoji, in English (stored values stay as they were). How often and best day as chips in a fixed order, time as chips (5 min to 1 hour), steps as a list of rows (edit, remove, add on Enter).
 - Start opens the do mode: timer, tick steps, and at the end "How fresh?" (😐 🙂 ✨).
 - Built after review: settings gear and to-fill badge on iPhone tabs; Kitchen fill blocks (drinks today, most cooked, a recipe to try, shopping day); Life areas and the Social pipeline as cards to swipe on iPhone; Closet heart and NEW label; Shortcut setup out of the app; steps per source like Health.
+
+## What she uses most, and icons (Nov 2026)
+- **Her top 4:** Wishes + inbox, Outfits + closet, Money, Food. Often too: Beauty + nails, Social + mind. Goal: keep up training and home better.
+- **Today, "almost everything":** greeting, quick buttons, cycle and money cards, your day, then a card per top-4 part, then Keep up, then More (folded). Side blocks (numbers, agenda, bills, orders, goal, meals) stay. Fine-tune later.
+- **Quick buttons** under the greeting: Wishes, Inbox (with a count), Add link, Outfit. Line icons.
+- **Wishes and inbox card:** "N links to check" with Accept all and Open, then the wishes as a photo strip (by rank).
+- **Top 4:** she picks them (More › Pick top 4, or Settings › Today); same on every device. The rest folds under More as icon buttons.
+- **Keep up:** training and home, each with a week ring (done of planned), what is on today, a one-tap start (Train / 15 min). After 3 quiet days the line turns accent. Plus a soft midday notification (Keep up training and home), only when it applies.
+- **Icons, mix:** buttons, menus, headings and chips use quiet line glyphs in the app colour (emoji drawn with the monochrome Noto Emoji font). Product and food emoji keep colour but toned down to match the app.
