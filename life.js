@@ -454,6 +454,7 @@ const WISH_PRIO = ['Must have', 'Want', 'Someday'];
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const REC_EMO = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '🍎', Dessert: '🍰', 'Side Dish': '🥗', Appetizer: '🥟', Soup: '🍲', Baking: '🥐', Drink: '🥤', 'Sauce & Condiment': '🫙' };
 const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
 const daysSince = d => d ? Math.max(0, diffDays(String(d).slice(0, 10), today())) : null;
 // tile sets for savings challenges
@@ -462,18 +463,20 @@ const WEEK = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu
 const KINDS = {
   /* kitchen */
   recipes: {
-    one: 'recipe', many: 'Recipes', display: 'cards', photo: 'photo', facet: 'category', facet2: 'dish',
-    fields: [F('name', 'Name'), F('photo', 'Photo', 'photo'), F('summary', 'Short description', 'long', { rows: 2 }),
-      F('category', 'Category', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Side Dish', 'Appetizer', 'Soup', 'Dessert', 'Baking', 'Drink', 'Sauce & Condiment'] }),
+    one: 'recipe', many: 'Recipes', display: 'cards', photo: 'photo', facet: 'category', facet2: 'dish', mainOnly: true,
+    fields: [F('link', 'Paste a link · TikTok, Instagram, a website', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }),
+      F('prep', 'Prep time', 'num', { unit: 'min', half: 1, main: 1 }), F('servings', 'Servings', 'num', { half: 1, main: 1 }),
+      F('category', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Side Dish', 'Appetizer', 'Soup', 'Baking', 'Drink', 'Sauce & Condiment'], keep: 1, tiles: o => REC_EMO[o] || '🍽', tilesTop: 5, main: 1 }),
+      F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }), F('summary', 'Short description', 'long', { rows: 2 }),
       F('dish', 'Type', 'select', { options: [...new Set(Object.values(DISH_TYPES).flat())], dep: 'category', depOpts: DISH_TYPES }),
       F('rating', 'Rating', 'rating'), F('fav', 'Favourite', 'check', { half: 1 }), F('totry', 'Still to try', 'check', { half: 1 }),
       F('cuisine', 'Cuisine', 'select', { options: CUISINES, half: 1 }), F('good', 'Good to know', 'multi', { options: GOOD_LABELS }),
       F('vegG', 'Vegetables per portion (g)', 'num', { half: 1 }),
-      F('prep', 'Prep time', 'num', { unit: 'min', half: 1 }), F('cook', 'Cook time', 'num', { unit: 'min', half: 1 }),
-      F('servings', 'Servings', 'num', { half: 1 }), F('protein', 'Protein', 'text', { half: 1 }),
+      F('cook', 'Cook time', 'num', { unit: 'min', half: 1 }),
+      F('protein', 'Protein', 'text', { half: 1 }),
       F('nkcal', 'Own calories per serving', 'num', { half: 1 }), F('nprot', 'Own protein per serving', 'num', { unit: 'g', half: 1 }),
       F('ncarb', 'Own carbs per serving', 'num', { unit: 'g', half: 1 }), F('nfat', 'Own fat per serving', 'num', { unit: 'g', half: 1 }),
-      F('link', 'Recipe link', 'url'), F('ilines', 'Ingredients and amounts', 'ilines'), F('steps', 'Steps', 'steplist'),
+      F('steps', 'Steps', 'steplist'),
       F('ingredients', 'Linked to your pantry', 'rel', { to: 'ingredients', multi: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }), F('feel', 'Feels like', 'multi', { options: FEELS }),
       F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
@@ -562,9 +565,10 @@ const KINDS = {
     sorts: [['-start', 'Newest']], sub: r => [r.start && shortDate(r.start), plural((r.dinners || []).length, 'dinner')].filter(Boolean).join(' · ')
   },
   meals: {
-    one: 'meal', many: 'Meals',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('slot', 'Meal', 'select', { options: MEALS, half: 1 }), F('plate', 'Your plate', 'plate'),
-      F('recipe', 'Recipe', 'rel', { to: 'recipes' }), F('ing', 'Or from your pantry (an apple, a banana…)', 'rel', { to: 'ingredients', multi: 1 }), F('what', 'Or just write what you eat'), F('away', 'Not eating at home', 'check'), F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], half: 1 }),
+    one: 'meal', many: 'Meals', mainOnly: true,
+    fields: [F('slot', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], keep: 1, seg: 1, main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }), F('plate', 'Your plate', 'plate', { main: 1 }),
+      F('recipe', 'From your recipes', 'rectiles', { main: 1 }), F('ing', 'Or from your pantry (an apple, a banana…)', 'rel', { to: 'ingredients', multi: 1, main: 1 }), F('what', 'Or just write what you eat', 'text', { main: 1 }), F('away', 'Eating out', 'check', { half: 1, main: 1 }),
+      F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], keep: 1, seg: 1, main: 1 }),
       F('ate', 'Eaten', 'check', { half: 1 }), F('photo', 'Photo of what you ate', 'photo'), F('notes', 'Notes', 'long')],
     title: r => ((r.parts || []).length > 1 ? partsTitle(r.parts) : '') || relName(r.recipe) || relNames(r.ing).join(', ') || r.what || (r.away ? 'Not at home' : '') || r.slot || 'Meal',
     sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot].filter(Boolean).join(' · ')
@@ -4690,11 +4694,16 @@ function ilineParse(l) {
   return { q, u, n, note };
 }
 const pantryHit = n => { const k = deUml(n || ''); if (!k) return null; return recs('ingredients').find(i => deUml(i.name) === k) || recs('ingredients').find(i => k.split(' ').includes(deUml(i.name)) && deUml(i.name).length > 3) || null; };
+// next to an ingredient: in your pantry already, or one tap to put it on the grocery list
+const ilIng = x => L.byId[x.ing] || (x.n ? recs('ingredients').find(i => norm(i.name) === norm(x.n)) : null);
+function ilStock(x) { if (!x.n) return ''; const g = ilIng(x); return g?.stock ? '<span class="ilpan" title="In your pantry">✓ in pantry</span>' : g?.list ? '<span class="ilpan list">on your list</span>' : `<button type="button" class="chip ilgroc" data-ilgroc="${esc(x.n)}">+ groceries</button>`; }
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-ilgroc]'); if (!b || !C) return; const n = b.dataset.ilgroc, g = recs('ingredients').find(i => norm(i.name) === norm(n));
+  try { if (g) await save(g, { list: true }); else await create('ingredients', { name: n, list: true }); b.outerHTML = '<span class="ilpan list">on your list</span>'; C.toast(`${n} is on your grocery list`); } catch { C.toast('Could not save. Please try again.'); } });
 function ilinesEditor(D) {
   const rows = Array.isArray(D.ilines) ? D.ilines : [];
   return `<div class="ilines">${rows.map((x, i) => x.h != null
     ? `<div class="ilrow ilhead"><input data-il="${i}" data-ik="h" value="${esc(x.h)}" placeholder="Part, like Sauce or Topping" aria-label="Part name"><button type="button" class="iconbtn small" data-ilx="${i}" aria-label="Remove part">${svg(P.x)}</button></div>`
-    : `<div class="ilrow"><input class="ilq" data-il="${i}" data-ik="q" value="${esc(x.q ?? '')}" inputmode="decimal" placeholder="200" aria-label="Amount"><select class="ilu" data-il="${i}" data-ik="u" aria-label="Unit">${RUNITS.map(u => `<option value="${u}" ${u === (x.u || '') ? 'selected' : ''}>${u || '–'}</option>`).join('')}</select><input class="iln" data-il="${i}" data-ik="n" value="${esc(x.n || '')}" data-sug="ing" autocomplete="off" placeholder="Ingredient" aria-label="Ingredient"><input class="ilnote" data-il="${i}" data-ik="note" value="${esc(x.note || '')}" placeholder="Note, like chopped" aria-label="Note"><button type="button" class="iconbtn small" data-ilx="${i}" aria-label="Remove ingredient">${svg(P.x)}</button>${x.ing && L.byId[x.ing] ? '<span class="ilpan" title="In your pantry">✓</span>' : ''}</div>`).join('')}</div>
+    : `<div class="ilrow"><input class="ilq" data-il="${i}" data-ik="q" value="${esc(x.q ?? '')}" inputmode="decimal" placeholder="200" aria-label="Amount"><select class="ilu" data-il="${i}" data-ik="u" aria-label="Unit">${RUNITS.map(u => `<option value="${u}" ${u === (x.u || '') ? 'selected' : ''}>${u || '–'}</option>`).join('')}</select><input class="iln" data-il="${i}" data-ik="n" value="${esc(x.n || '')}" data-sug="ing" autocomplete="off" placeholder="Ingredient" aria-label="Ingredient"><input class="ilnote" data-il="${i}" data-ik="note" value="${esc(x.note || '')}" placeholder="Note, like chopped" aria-label="Note"><button type="button" class="iconbtn small" data-ilx="${i}" aria-label="Remove ingredient">${svg(P.x)}</button>${ilStock(x)}</div>`).join('')}</div>
     <datalist id="ilnames">${[...new Set([...recs('ingredients').map(i => i.name), ...recs('recipes').flatMap(r => [].concat(r.ilines || []).map(x => x.n))].filter(Boolean).map(v => String(v).trim()))].sort(azCmp).map(v => `<option value="${esc(v)}">`).join('')}</datalist>
     <div class="dbtns"><button type="button" class="btn small" data-iladd>+ Ingredient</button><button type="button" class="btn small ghost" data-iladdh>+ Part</button></div>`;
 }
@@ -6094,8 +6103,17 @@ function fieldInner(kind, f, D) {
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
       if (f.seg) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
-      if (f.tiles) return span + `<div class="ltiles">${opts.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
+      if (f.tiles) { const top = f.tilesTop && !D?.['_all_' + f.k] && !sel.some(x => opts.indexOf(x) >= f.tilesTop) ? f.tilesTop : 0, shown = top ? opts.slice(0, top - 1) : opts; return span + `<div class="ltiles">${shown.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}${top ? `<button type="button" class="ltile" data-tilesmore="${f.k}"><span>➕</span>More</button>` : ''}</div>`; }
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
+    }
+    case 'rectiles': {
+      // your recipes as photo tiles: the one you picked, favourites and the ones you cook most for this meal first; the rest in a list
+      const cat = { Breakfast: 'Breakfast', Lunch: 'Lunch', Dinner: 'Dinner', Snack: 'Snack' }[D.slot], all = recs('recipes').filter(x => !x.archived);
+      const score = x => (x.id === v ? 1e6 : 0) + (x.category === cat ? 1e3 : 0) + (x.fav ? 500 : 0) + recs('meals').filter(m => m.recipe === x.id).length;
+      const top = [...all].sort((a, b) => score(b) - score(a)).slice(0, 6), rest = all.filter(x => !top.includes(x)).sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+      if (!all.length) return span + '<p class="lnone">No recipes yet. Add one under Kitchen › Recipes.</p>';
+      return span + `<div class="rectiles">${top.map(x => { const ph = photoOf(x); return `<button type="button" class="rectile" data-rectile="${x.id}" aria-pressed="${x.id === v}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>
+        ${rest.length ? `<div class="lpick"><select class="pill" data-rectsel aria-label="All recipes"><option value="">All recipes…</option>${rest.map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}`;
     }
     case 'acctiles': {
       // your accounts (and pots) as tiles: a pot sets "comes out of pot", any other account "paid from"
@@ -6243,7 +6261,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
+  const redraw = k => { if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -6338,6 +6356,8 @@ function openEditor(kind, id, preset = {}) {
     const t = e.target;
     if (t.dataset.k && t.dataset.k === LINKFILL[kind]) linkFill(t);
     if (t.dataset.relsel && t.value) pickRel(t.dataset.relsel, t.value);
+    if (t.dataset.rectsel !== undefined && t.value) { D.recipe = t.value; redraw('recipe'); }
+    if (t.classList?.contains('iln') && kind === 'recipes') setTimeout(() => { const f = sh.querySelector('[data-f="ilines"]'); if (f && !f.contains(document.activeElement)) redraw('ilines'); }, 0);
     if (t.dataset.optsel !== undefined) { const k = t.dataset.optsel, f = fdef(k); if (f.type === 'multi') { if (t.value) D[k] = [...new Set([...[].concat(D[k] || []), t.value])]; } else D[k] = t.value; redraw(k); }
   });
   sh.addEventListener('change', e => {
@@ -6448,6 +6468,8 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
+    else if (d.rectile) { D.recipe = D.recipe === d.rectile ? '' : d.rectile; redraw('recipe'); }
+    else if (d.tilesmore) { D['_all_' + d.tilesmore] = true; redraw(d.tilesmore); }
     else if (d.acct) { const a = L.byId[d.id], same = d.acct === 'from' ? (D.pot || D.account) === d.id : D[d.acct] === d.id; if (d.acct === 'from') { if (same) { D.pot = ''; D.account = ''; } else if (a?.type === 'Pot') { D.pot = d.id; } else { D.account = d.id; D.pot = ''; } } else D[d.acct] = same ? '' : d.id; redraw(d.acct); }
     else if (d.relpick) pickRel(d.relpick, d.id);
     else if (d.relnew) { const f = fdef(d.relnew); try { const nid = await create(f.to, { name: d.v }); pickRel(d.relnew, nid); } catch {} }

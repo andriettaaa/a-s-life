@@ -246,3 +246,5 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 
 ## Forms, one by one (Nov 2026)
 - **Wish (A + C):** link first with a Paste button (photo, name, price and shop fill themselves), photo, name and price, wishlist as 10 tinted tiles (5 per row on iPhone, 10 on iPad and laptop), "How much do you want it" as a slide toggle; the rest under More. On a saved wish: the wait before you buy (big card), the price watch (target, now, lowest seen) and cost per wear or use, above Bought / Save for this / Let go.
+- **Recipe (A):** link first with Paste (TikTok, Instagram, a website), photo, name, prep time and servings, meal as tinted tiles (Breakfast, Lunch, Dinner, Snack + More for the rest), ingredients with "✓ in pantry", "on your list" or a "+ groceries" button; the rest under More.
+- **Meal (B + C):** meal moment as a slide toggle, date, your plate on top (C), then your recipes as photo tiles (picked one, this meal's category, favourites and most cooked first; the rest in a list), or from the pantry, or write it, Eating out, leftovers as a slide toggle.
