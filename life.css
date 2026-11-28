@@ -2600,3 +2600,10 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .nsetrow { margin-bottom: 12px; }
 .setgroups + .setpanels { columns: auto !important; column-count: auto !important; display: grid !important; grid-template-columns: 1fr !important; gap: 12px; }
 @media (max-width: 899px) { .nsetrow { display: block; } .nsetrow > .panel { margin-bottom: 12px; } }
+.bulkrow { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.bulkrow img { width: 64px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
+.bulkrow.off { opacity: .5; } .bulkmain { display: grid; gap: 6px; min-width: 0; } .bulkmain .finp { padding: 8px 10px; }
+.bulkmain small.bok { color: var(--good, #2e7d5b); } .bulkmain small.bwarn { color: #b06a1c; }
+.bulkrow .sttick { all: unset; box-sizing: border-box; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line-strong, rgba(0,0,0,.25)); display: grid; place-items: center; font-weight: 700; color: #fff; }
+.bulkrow .sttick.on { background: var(--accent, #2e7d5b); border-color: var(--accent, #2e7d5b); }
+.bulkprog { margin-bottom: 8px; } .bulkadd { background: var(--soft, rgba(0,0,0,.04)); border-radius: 12px; }

@@ -5204,7 +5204,7 @@ function cardsPage(host) {
   const l = cardsSorted(), v = cardsView();
   const card = c => `<button type="button" class="lcard" style="--cc:${esc(cardColor(c))}" data-act="cardopen" data-id="${c.id}">${logoHTML(c)}<span><b>${esc(c.name || 'Card')}</b><small>${esc(KINDS.lcards.sub(c))}</small></span></button>`;
   host.innerHTML = `<div class="viewhead"><h1>Loyalty cards</h1><span class="sub">${l.length ? plural(l.length, 'card', 'cards') : 'All your cards in one place'}</span></div>
-    <div class="cardtools"><div class="seg" role="group" aria-label="View">${[['stack', 'Stack'], ['tiles', 'Tiles']].map(([k, t]) => `<button data-act="cardsview" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join('')}</div><span class="spacer"></span><button class="btn primary" data-act="cardnew">+ Card</button></div>
+    <div class="cardtools"><div class="seg" role="group" aria-label="View">${[['stack', 'Stack'], ['tiles', 'Tiles']].map(([k, t]) => `<button data-act="cardsview" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join('')}</div><button class="btn small primary" data-bulkshots="lcards">📷 Add from screenshots</button><span class="spacer"></span><button class="btn primary" data-act="cardnew">+ Card</button></div>
     ${l.length ? `<div class="lcards ${v}">${l.map(card).join('')}</div>` : `<div class="emptyx"><p class="ebig">💳</p><p><b>No cards yet.</b> Scan the barcode of a loyalty card or type the number, and you always have it with you.</p><button class="btn primary" data-act="cardnew">+ Add a card</button><p class="dsub">Or start with</p><div class="lwrap">${CARD_EXAMPLES.map(([n, w]) => `<button class="chip" data-act="cardex" data-v="${esc(n)}" data-w="${esc(w)}">${esc(n)}</button>`).join('')}</div></div>`}`;
 }
 async function cardShow(id) {
@@ -9968,6 +9968,104 @@ function parseOrder(text) {
   const items = lines.filter(l => /€\s?\d+[.,]\d{2}|\d+[.,]\d{2}\s?€?$/.test(l) && !/total|totaal|subtotal|verzend|shipping|delivery|bezorg|korting|discount|btw|vat/i.test(l)).map(l => { const m = l.match(/^(.*?)[\s·:-]*€?\s?(\d+[.,]\d{2})\s*€?$/); return m && m[1].trim().length > 1 ? `${m[1].trim()}, ${m[2].replace('.', ',')}` : ''; }).filter(Boolean).slice(0, 12);
   return { shop, orderNo, price: total || items.reduce((n, l) => n + (money(l.split(', ').pop()) || 0), 0) || null, ordered, expected: exp && exp >= ordered ? exp : '', items: items.join('\n'), name: items.length ? items.map(l => l.split(', ')[0]).slice(0, 2).join(' + ') + (items.length > 2 ? ` +${items.length - 2}` : '') : (shop ? `${shop} order` : 'Order') };
 }
+/* ---------- many screenshots at once ----------
+   Pick up to 20 screenshots. Each one is read in the browser: a barcode or QR code (html5-qrcode) and the text (tesseract).
+   The app guesses what it is (a loyalty card, an online order, social insights), shows a list to check, and saves all you keep.
+   A card keeps the code, the shop name with its logo and colour, and the screenshot as its photo. */
+const BULK_TYPES = [['lcards', '💳 Loyalty card'], ['orders', '📦 Online order'], ['insights', '📊 Social insights'], ['skip', '✕ Skip']];
+const CARD_WORDS = /klantenkaart|klantkaart|loyalty|member|lidmaatschap|\blid\b|bonuskaart|\bpas\b|card|kaart|punten|points|spaar|club|family|voordeel/i;
+const ORDER_WORDS = /\border\b|bestel|totaal|total|bezorg|deliver|verzend|shipping|track/i;
+function bulkCardName(text) {
+  const n = norm(text), brand = Object.keys(BRAND_COLORS).filter(k => k.length > 2).sort((a, b) => b.length - a.length).find(k => n.includes(k));
+  if (brand) return brand.replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/^H&m$/i, 'H&M').replace(/^Ns$/, 'NS');
+  const own = recs('shops').map(s => s.name).filter(Boolean).find(s => n.includes(norm(s))); if (own) return own;
+  return String(text).split('\n').map(l => l.trim()).find(l => l.length > 2 && l.length < 26 && /[a-z]/i.test(l) && !/\d{4}/.test(l) && !CARD_WORDS.test(l) && !/spaar|aankoop|scan|kassa/i.test(l)) || '';
+}
+const bulkSite = name => { const ex = CARD_EXAMPLES.find(([n]) => norm(n).includes(norm(name)) || norm(name).includes(norm(n).split(' ')[0])); return ex ? ex[1] : name ? norm(name).replace(/[^a-z0-9]/g, '') + '.nl' : ''; };
+// white text on a coloured card is hard to read: a second pass on a black-and-white version, plus the card's main colour
+async function bulkMask(file) {
+  const img = await createImageBitmap(file), sc = Math.min(2, 1600 / Math.max(img.width, img.height)), c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * sc), height: Math.round(img.height * sc) });
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height); const id = x.getImageData(0, 0, c.width, c.height), p = id.data; let n = 0, r = 0, g = 0, b = 0;
+  for (let i = 0; i < p.length; i += 4) { const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]); if (mx - mn > 60) { n++; r += p[i]; g += p[i + 1]; b += p[i + 2]; } p[i] = p[i + 1] = p[i + 2] = mx - mn > 60 || mx < 90 ? 255 : 0; }
+  x.putImageData(id, 0, 0);
+  const col = n > p.length / 4 * 0.04 ? [r / n, g / n, b / n] : null;
+  return { url: c.toDataURL('image/png'), col };
+}
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const brandByColour = col => { if (!col) return ''; let best = '', d = 1e9; for (const [k, h] of Object.entries(BRAND_COLORS)) { if (k.length < 3 || /^#(111111|000)/.test(h)) continue; const c = hexRGB(h), x = Math.hypot(c[0] - col[0], c[1] - col[1], c[2] - col[2]); if (x < d) { d = x; best = k; } } return d < 70 ? best.replace(/(^|\s)\S/g, m => m.toUpperCase()) : ''; };
+async function bulkRead(file, el) {
+  const r = { file, url: URL.createObjectURL(file), type: 'skip', keep: true, name: '', number: '', format: '', note: '' };
+  try { await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'); const sc = new window.Html5Qrcode(el); const res = await sc.scanFileV2(file, false); r.number = String(res.decodedText || '').trim(); r.format = /QR/i.test(res.result?.format?.formatName || '') ? 'QR-code' : 'Streepjescode'; try { sc.clear(); } catch {} } catch {}
+  let text = ''; try { text = await ocrImage(file); } catch {}
+  let mask = null;
+  if (!bulkCardName(text) || !(r.number || /\d{8,}/.test(text.replace(/\s/g, '')))) { try { mask = await bulkMask(file); text += '\n' + await ocrImage(mask.url); } catch (err) { console.error(err); } }
+  r.text = text;
+  const ins = (() => { try { return parseInsights(text); } catch { return {}; } })(), insKeys = Object.keys(ins).filter(k => k !== 'reach');
+  if (r.number || (CARD_WORDS.test(text) && (/\d{8,}/.test(text.replace(/\s/g, '')) || Object.keys(BRAND_COLORS).some(k => k.length > 2 && norm(text).includes(k))))) {
+    r.type = 'lcards'; r.name = bulkCardName(text); if (!r.name && mask?.col) { r.name = brandByColour(mask.col); if (r.name) r.guess = true; }
+    if (!r.number) { const runs = (text.match(/\d(?:[\d \t\n]*\d)?/g) || []).map(x => x.replace(/\s/g, '')).filter(x => x.length >= 8 && x.length <= 19).sort((a, b) => b.length - a.length), m = runs.length ? [runs[0]] : null; if (m) { r.number = m[0]; r.format = m[0].length === 13 || m[0].length === 8 ? 'Streepjescode' : 'Alleen nummer'; } }
+    const dup = recs('lcards').find(c => r.number && String(c.number || '').replace(/\s/g, '') === r.number.replace(/\s/g, ''));
+    r.note = dup ? `You already have this card (${dup.name})` : r.format === 'QR-code' ? 'QR code found' : r.format === 'Alleen nummer' ? 'Number read' : 'Code found'; if (dup) r.keep = false;
+    if (!r.name) r.note += ' · type the shop'; else if (r.guess) r.note += ' · shop guessed from the colour, check it';
+  } else if (insKeys.length >= 2) {
+    r.type = 'insights'; r.net = /tiktok/i.test(text) ? 'TikTok' : /pinterest/i.test(text) ? 'Pinterest' : 'Instagram'; r.ins = ins; r.name = `${r.net} insights`; r.note = `${plural(insKeys.length, 'number')} read`;
+  } else if (ORDER_WORDS.test(text)) {
+    r.type = 'orders'; r.order = parseOrder(text); r.name = [r.order.shop, r.order.name].filter(Boolean).join(' · ') || 'Order'; r.note = r.order.price ? eur(r.order.price) : 'Online order';
+  } else { r.note = text.trim() ? 'Not sure what this is. Pick a type.' : 'No text or code found. Pick a type.'; r.keep = false; }
+  return r;
+}
+function bulkShots(prefer) {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true }); inp.className = 'vh'; document.body.appendChild(inp);
+  inp.addEventListener('change', async () => {
+    const files = [...inp.files].slice(0, 20); inp.remove(); if (!files.length) return;
+    if (inp.files.length > 20) C.toast('The first 20 screenshots are read');
+    const sh = C.sheet({ title: `🖼️ Reading ${plural(files.length, 'screenshot')}`, body: `<div class="bulkprog"><div class="dbar"><i data-bprog style="width:0%"></i></div><p class="lnone" data-bmsg>Starting…</p></div><div id="bulkscan" hidden></div><div data-blist></div>`, foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-bsave disabled>Save</button>' });
+    sh.classList.add('bulksheet');
+    const rows = [];
+    for (const [i, f] of files.entries()) {
+      if (!sh.isConnected) return;
+      sh.querySelector('[data-bmsg]').textContent = `Reading ${i + 1} of ${files.length}…`;
+      const r = await bulkRead(f, 'bulkscan'); if (prefer && r.type === 'skip' && prefer === 'lcards') { r.type = 'lcards'; r.keep = true; r.name ||= bulkCardName(r.text || ''); r.note = 'No code found · type the number'; }
+      rows.push(r); sh.querySelector('[data-bprog]').style.width = `${100 * (i + 1) / files.length}%`;
+    }
+    if (!sh.isConnected) return;
+    const draw = () => {
+      const n = rows.filter(r => r.keep && r.type !== 'skip').length;
+      sh.querySelector('.sheet-title, h2')?.replaceChildren(document.createTextNode(`🖼️ ${plural(files.length, 'screenshot')} read`));
+      sh.querySelector('.bulkprog').innerHTML = '<p class="lnone">Check the name and type. Untick what you don’t want.</p>';
+      sh.querySelector('[data-blist]').innerHTML = rows.map((r, i) => `<div class="bulkrow ${r.keep && r.type !== 'skip' ? '' : 'off'}" data-bi="${i}">
+        <img src="${r.url}" alt="">
+        <div class="bulkmain"><input class="finp" data-bname value="${esc(r.name)}" placeholder="${r.type === 'lcards' ? 'Shop name' : 'Name'}" aria-label="Name">
+          ${r.type === 'lcards' ? `<input class="finp" data-bnum value="${esc(r.number)}" placeholder="Card number" inputmode="numeric" aria-label="Card number">` : ''}
+          <select class="finp" data-btype aria-label="Type">${BULK_TYPES.map(([k, l]) => `<option value="${k}" ${r.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <small class="${/already|not sure|no text|type the|check it/i.test(r.note) ? 'bwarn' : 'bok'}">${esc(r.note)}</small></div>
+        <button class="sttick ${r.keep && r.type !== 'skip' ? 'on' : ''}" data-bkeep aria-label="Keep">${r.keep && r.type !== 'skip' ? '✓' : ''}</button></div>`).join('');
+      const b = sh.querySelector('[data-bsave]'); b.disabled = !n; b.textContent = n ? `Save all ${n}` : 'Nothing to save';
+    };
+    draw();
+    sh.addEventListener('input', e => { const row = e.target.closest('[data-bi]'); if (!row) return; const r = rows[+row.dataset.bi]; if (e.target.matches('[data-bname]')) r.name = e.target.value; if (e.target.matches('[data-bnum]')) { r.number = e.target.value.trim(); if (!r.format) r.format = 'Streepjescode'; } });
+    sh.addEventListener('change', e => { const row = e.target.closest('[data-bi]'); if (!row || !e.target.matches('[data-btype]')) return; const r = rows[+row.dataset.bi]; r.type = e.target.value; r.keep = r.type !== 'skip';
+      if (r.type === 'orders' && !r.order) r.order = parseOrder(r.text || ''); if (r.type === 'insights' && !r.ins) { r.net = 'Instagram'; try { r.ins = parseInsights(r.text || ''); } catch { r.ins = {}; } } if (r.type === 'lcards' && !r.name) r.name = bulkCardName(r.text || ''); draw(); });
+    sh.addEventListener('click', async e => {
+      const k = e.target.closest('[data-bkeep]'); if (k) { const r = rows[+k.closest('[data-bi]').dataset.bi]; if (r.type === 'skip') return C.toast('Pick a type first'); r.keep = !r.keep; return draw(); }
+      const sv = e.target.closest('[data-bsave]'); if (!sv || sv.disabled) return;
+      sv.disabled = true; let done = 0; const keep = rows.filter(r => r.keep && r.type !== 'skip');
+      for (const r of keep) {
+        sv.textContent = `Saving ${done + 1} of ${keep.length}…`;
+        let path = ''; try { path = await C.uploadPhoto(await C.photoToJpeg(r.file)); } catch (err) { console.error(err); }
+        try {
+          if (r.type === 'lcards') { const name = r.name.trim() || 'New card'; await create('lcards', { name, number: r.number, format: r.format || (r.number ? 'Streepjescode' : 'Alleen nummer'), website: bulkSite(name), ...(BRAND_COLORS[norm(name)] ? { color: BRAND_COLORS[norm(name)] } : {}), ...(path ? { front: path } : {}) }); }
+          else if (r.type === 'orders') { const d = r.order || {}; await create('orders', { status: 'Ordered', ...d, ...(r.name && !d.name ? { name: r.name } : {}), ...(path ? { shot: path } : {}), needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today() }); }
+          else if (r.type === 'insights') { const a = accOf(r.net); if (a && r.ins) { const patch = { ...r.ins, ...(r.ins.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: r.ins.followers } } : {}) }; delete patch.reach; await save(a, patch); } }
+          done++;
+        } catch (err) { console.error(err); }
+      }
+      rows.forEach(r => URL.revokeObjectURL(r.url)); C.closeSheet(); C.toast(`🖼️ ${plural(done, 'screenshot')} saved`); C.render();
+    });
+  });
+  inp.click();
+}
+document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-bulkshots]'); if (!b) return; if (b.closest('.sheet')) C.closeSheet(); bulkShots(b.dataset.bulkshots || ''); });
 // an order she might already have: same order number, or the same shop with the same amount within two days
 const sameOrder = d => recs('orders').find(o => (d.orderNo && o.orderNo && norm(o.orderNo) === norm(d.orderNo)) || (d.shop && norm(o.shop || '') === norm(d.shop) && Math.abs(diffDays(o.ordered || '2000-01-01', d.ordered || today())) <= 2 && (!d.price || !num(o.price) || Math.abs(num(o.price) - d.price) < 1)));
 async function orderFromDraft(d, extra = {}) {
@@ -12254,6 +12352,7 @@ return {
   intentText: () => { try { return intentNow()?.text || ''; } catch { return ''; } },
   hasPinAffirm: () => { try { return !!(C && pnAffirmToday()); } catch { return false; } },
   check: key => checkRun(key),
+  bulkShots: prefer => { try { if (C) bulkShots(prefer); } catch (e) { console.error(e); } },
   tripSpend: (from, to) => { try { return C ? fSum(recs('ftx').filter(x => x.date >= from && x.date <= to && !x.bill && !x.transfer && !x.income)) : null; } catch { return null; } },
   pnStrip: (key, title) => { try { return C ? pnStripHTML(key, title) : ''; } catch (e) { console.error(e); return ''; } },
   render(host, view) {
@@ -12274,7 +12373,7 @@ return {
   add(view) {
     const cfg = PAGES[view]; if (!cfg || L.missing) return;
     if (cfg.render) {
-      C.sheet({ title: 'Add', body: `<div class="lrows">${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
+      C.sheet({ title: 'Add', body: `<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
       return;
     }
     const seg = curSeg(view);
