@@ -1164,7 +1164,7 @@ const KINDS = {
     fields: [F('name', 'Name'), F('hex', 'Colour (hex, e.g. #c4464f)', 'text', { half: 1 }), F('finish', 'Finish', 'select', { options: NFINISH, half: 1 }), F('type', 'Type', 'select', { options: NTYPES, half: 1 }),
       F('brand', 'Brand', 'text', { half: 1 }), F('set', 'From set', 'rel', { to: 'nsets', half: 1 }), F('num', 'Number in the set', 'text', { half: 1 }), F('wanted', 'Still want it', 'check'),
       F('photo', 'Photo or swatch', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('ml', 'Volume (ml)', 'num', { half: 1 }),
-      F('score', 'Stars', 'rating'), F('coverage', 'Coverage', 'select', { options: ['1 laag', '2 lagen', '3 lagen'], half: 1 }), F('spread', 'How it spreads', 'multi', { options: ['Zelfnivellerend', 'Strepen', 'Te dun', 'Te dik', 'Krimpt'] }),
+      F('score', 'Score', 'rating'), F('coverage', 'Coverage', 'select', { options: ['1 laag', '2 lagen', '3 lagen'], half: 1 }), F('spread', 'How it spreads', 'multi', { options: ['Zelfnivellerend', 'Strepen', 'Te dun', 'Te dik', 'Krimpt'] }),
       F('truecol', 'Colour vs the bottle', 'select', { options: ['Precies', 'Bijna', 'Anders'], half: 1 }), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
     title: r => r.name || (r.set && L.byId[r.set] ? nSetCode(L.byId[r.set]) + ' ' + (r.num || '') : 'Colour'),
     sub: r => [nCode(r), r.finish, r.brand, r.wanted ? '🛒 want' : ''].filter(Boolean).join(' · ')
@@ -1427,7 +1427,7 @@ const KINDS = {
       F('rating', 'Overall', 'rating'), ...STAY_SCORES.map(([k, l]) => F(k, l, 'rating')),
       F('again', 'Would stay again', 'check', { half: 1 }), F('pros', 'What was good', 'long', { rows: 3 }), F('cons', 'What could be better', 'long', { rows: 3 }), F('notes', 'Notes', 'long')],
     sorts: [['country', 'Country'], ['name', 'A to Z'], ['-created', 'Newest'], ['-score', 'Best reviewed']],
-    sub: r => [r.type, [r.city, r.country].filter(Boolean).join(', '), r.from ? 'stayed ' + fromISO(r.from).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : r.status && r.status !== 'Saved' ? r.status.toLowerCase() : '', stayScore(r) ? '★ ' + stayScore(r).toFixed(1) : ''].filter(Boolean).join(' · ')
+    sub: r => [r.type, [r.city, r.country].filter(Boolean).join(', '), r.from ? 'stayed ' + fromISO(r.from).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : r.status && r.status !== 'Saved' ? r.status.toLowerCase() : '', stayScore(r) ? scFmt(sc10(stayScore(r))) + '/10' : ''].filter(Boolean).join(' · ')
   },
   insurance: {
     one: 'insurance', ones: 'insurances', many: 'Insurances', facet: 'type',
@@ -5633,12 +5633,12 @@ async function invBuy(id, optId) {
 }
 function invOptionsPanel(r) {
   const list = invOpts(r.id), arch = invOpts(r.id, true).filter(o => o.archived && !o.chosenFor), bought = invStatus(r) === 'Gekocht';
-  const card = o => `<div class="iopt ${o.chosenFor ? 'on' : ''}"><span class="iph">${o.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(o.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><div><b>${esc(o.name || 'Option')}</b><span>${o.priceNote ? `<em class="pdrop">${esc(o.priceNote)}</em>` : ''}${o.soldOut ? '<em class="pdrop">sold out</em>' : ''}${esc([o.shop, num(o.price) ? eur(num(o.price)) : '', o.dims, o.used ? 'second-hand' : '', o.score ? '★'.repeat(o.score) : '', num(r.budget) && num(o.price) ? (num(o.price) > num(r.budget) ? eur(num(o.price) - num(r.budget)) + ' over budget' : 'within budget') : '', o.chosenFor ? 'chosen' : ''].filter(Boolean).join(' · '))}</span>
+  const card = o => `<div class="iopt ${o.chosenFor ? 'on' : ''}"><span class="iph">${o.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(o.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><div><b>${esc(o.name || 'Option')}</b><span>${o.priceNote ? `<em class="pdrop">${esc(o.priceNote)}</em>` : ''}${o.soldOut ? '<em class="pdrop">sold out</em>' : ''}${esc([o.shop, num(o.price) ? eur(num(o.price)) : '', o.dims, o.used ? 'second-hand' : '', o.score ? scFmt(sc10(o.score)) + '/10' : '', num(r.budget) && num(o.price) ? (num(o.price) > num(r.budget) ? eur(num(o.price) - num(r.budget)) + ' over budget' : 'within budget') : '', o.chosenFor ? 'chosen' : ''].filter(Boolean).join(' · '))}</span>
     <div class="dbtns ioptb">${o.url ? `<a class="btn small" href="${esc(o.url)}" target="_blank" rel="noopener">View</a>` : ''}<button type="button" class="btn small" data-act="optopen" data-id="${o.id}">Edit</button>${!bought ? `<button type="button" class="btn small primary" data-act="optbuy" data-id="${r.id}" data-v="${o.id}">Bought this one</button>` : ''}</div></div></div>`;
   const tot = o => (num(o.price) || 0) + (num(o.shipping) || 0);
   const cheapest = list.filter(o => num(o.price) != null).sort((a, b) => tot(a) - tot(b))[0];
   const cmp = list.length > 1 ? `<details class="icmp"><summary>Compare ${list.length} options</summary><div class="icmpwrap"><table><thead><tr><th></th>${list.map(o => `<th>${o.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(o.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(o.name || 'Option')}</b></th>`).join('')}</tr></thead><tbody>
-      ${[['Price', o => num(o.price) != null ? eur(num(o.price)) + (o === cheapest ? ' ✓' : '') : ''], ['Delivery', o => num(o.shipping) != null ? eur(num(o.shipping)) : ''], ['Total', o => num(o.price) != null ? eur(tot(o)) : ''], ['Budget', o => num(r.budget) != null && num(o.price) != null ? (tot(o) > num(r.budget) ? '+' + eur(tot(o) - num(r.budget)) : 'within') : ''], ['Shop', o => o.shop], ['Size', o => o.dims], ['Colour', o => o.color], ['Material', o => o.material], ['Delivery time', o => o.delivery], ['Love it', o => o.score ? '★'.repeat(o.score) : ''], ['Second-hand', o => o.used ? 'yes' : '']]
+      ${[['Price', o => num(o.price) != null ? eur(num(o.price)) + (o === cheapest ? ' ✓' : '') : ''], ['Delivery', o => num(o.shipping) != null ? eur(num(o.shipping)) : ''], ['Total', o => num(o.price) != null ? eur(tot(o)) : ''], ['Budget', o => num(r.budget) != null && num(o.price) != null ? (tot(o) > num(r.budget) ? '+' + eur(tot(o) - num(r.budget)) : 'within') : ''], ['Shop', o => o.shop], ['Size', o => o.dims], ['Colour', o => o.color], ['Material', o => o.material], ['Delivery time', o => o.delivery], ['Love it', o => o.score ? scFmt(sc10(o.score)) + '/10' : ''], ['Second-hand', o => o.used ? 'yes' : '']]
         .filter(([, f]) => list.some(o => f(o))).map(([l, f]) => `<tr><th>${l}</th>${list.map(o => `<td>${esc(f(o) || '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
   return `<section class="ltipsteps"><div class="lph3"><h3>Options${list.length ? ' · ' + list.length : ''}</h3><button type="button" class="chip" data-act="optadd" data-id="${r.id}">+ Manually</button></div>
     ${num(r.budget) == null && invAvg(r.id) != null ? `<div class="lwrap"><span class="lnone">Suggested budget: ${eur(invAvg(r.id))} (average of your options)</span><button type="button" class="chip" data-act="invsetbudget" data-id="${r.id}" data-v="${invAvg(r.id)}">Use</button></div>` : ''}
@@ -10597,7 +10597,8 @@ const lastNailSet = () => byDate('naillog').find(r => ['Full set', 'Fill'].inclu
 const nailFillDays = () => num(nailPrefs().fillDays) || 21;
 const colorDays = c => { const sets = byDate('naillog').filter(r => [].concat(r.colors || []).includes(c.id)).map(nailDays).filter(x => x != null); return sets.length ? Math.round(sets.reduce((a, b) => a + b, 0) / sets.length) : null; };
 const avgNailDays = () => { const l = byDate('naillog').map(nailDays).filter(x => x != null); return l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null; };
-const nStars = s => { const x = sc10(s); if (!x) return ''; const n = Math.round(x / 2); return '★'.repeat(n) + '☆'.repeat(5 - n); };
+// scores are never stars: a small ring with the number out of 10
+const nStars = s => scoreRing(s, 'sm');
 
 // the holder: every copy of a bit gets a slot; slots you typed first, then the next free ones
 function holderSlots() {
@@ -10740,7 +10741,7 @@ function compareSheet(ids = []) {
   const table = (a, b) => { if (!a || !b) return ''; const ppm = c => num(c.price) && num(c.ml) ? num(c.price) / num(c.ml) : null, row = (l, x, y, better) => `<div class="ncrow"><span>${l}</span><b class="${better === 1 ? 'win' : ''}">${x ?? '–'}</b><b class="${better === 2 ? 'win' : ''}">${y ?? '–'}</b></div>`;
     const cmp = (x, y, hi = true) => x == null || y == null || x === y ? 0 : (hi ? x > y : x < y) ? 1 : 2, da = colorDays(a), db = colorDays(b), pa = ppm(a), pb = ppm(b), cov = c => c.coverage ? parseInt(c.coverage) : null;
     return `<div class="ncmp"><div class="ncc"><i style="background:${hexOk(a.hex)}"></i><b>${esc(nCode(a) || titleOf(a))}</b></div><div class="ncc"><i style="background:${hexOk(b.hex)}"></i><b>${esc(nCode(b) || titleOf(b))}</b></div></div>
-      ${row('Stars', nStars(a.score) || null, nStars(b.score) || null, cmp(sc10(a.score), sc10(b.score)))}${row('Coverage', a.coverage, b.coverage, cmp(cov(a), cov(b), false))}${row('Lasted', da != null ? da + ' days' : null, db != null ? db + ' days' : null, cmp(da, db))}${row('Price per ml', pa != null ? eur(pa) : null, pb != null ? eur(pb) : null, cmp(pa, pb, false))}${row('Buy again', a.again, b.again, 0)}`; };
+      ${row('Score', nStars(a.score) || null, nStars(b.score) || null, cmp(sc10(a.score), sc10(b.score)))}${row('Coverage', a.coverage, b.coverage, cmp(cov(a), cov(b), false))}${row('Lasted', da != null ? da + ' days' : null, db != null ? db + ' days' : null, cmp(da, db))}${row('Price per ml', pa != null ? eur(pa) : null, pb != null ? eur(pb) : null, cmp(pa, pb, false))}${row('Buy again', a.again, b.again, 0)}`; };
   const sh = C.sheet({ title: 'Compare', body: `<div class="lbar2"><select class="pill" data-nca>${opt(ids[0])}</select><select class="pill" data-ncb>${opt(ids[1] || all[1]?.id)}</select></div><div data-nct></div>` });
   const upd = () => { sh.querySelector('[data-nct]').innerHTML = table(L.byId[sh.querySelector('[data-nca]').value], L.byId[sh.querySelector('[data-ncb]').value]); }; upd(); sh.addEventListener('change', upd);
 }
