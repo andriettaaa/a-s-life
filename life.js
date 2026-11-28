@@ -454,6 +454,7 @@ const WISH_PRIO = ['Must have', 'Want', 'Someday'];
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const WO_EMO = { Strength: '🏋️', Pilates: '🧘', Run: '🏃', Walk: '🚶', HIIT: '🔥', Yoga: '🧎', Cycling: '🚴', Stretching: '🤸', Sport: '⚽', Cardio: '❤️', Other: '✨' };
 const REC_EMO = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '🍎', Dessert: '🍰', 'Side Dish': '🥗', Appetizer: '🥟', Soup: '🍲', Baking: '🥐', Drink: '🥤', 'Sauce & Condiment': '🫙' };
 const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
 const daysSince = d => d ? Math.max(0, diffDays(String(d).slice(0, 10), today())) : null;
@@ -651,7 +652,7 @@ const KINDS = {
     fields: [F('date', 'Date', 'date', { half: 1 }), F('meals', 'Ate', 'multi', { options: ['Breakfast', 'Lunch', 'Dinner'] }), F('snack', 'Snack', 'check', { half: 1 }), F('nosoda', 'No sugary drinks', 'check', { half: 1 }),
       F('veg', 'Vegetables (g)', 'num', { half: 1 }), F('fruit', 'Fruit (pieces)', 'num', { half: 1 }), F('soda', 'Soda (glasses)', 'num', { half: 1 }), F('juice', 'Juice (glasses)', 'num', { half: 1 }),
       F('coffee', 'Coffee', 'num', { half: 1 }), F('matcha', 'Matcha', 'num', { half: 1 }), F('tea', 'Tea', 'num', { half: 1 }), F('alcohol', 'Alcohol (glasses)', 'num', { half: 1 }), F('steps', 'Steps', 'num', { half: 1 }),
-      F('energy', 'Energy', 'select', { options: ['Laag', 'Oké', 'Goed', 'Top'], half: 1 }), F('mood', 'Mood', 'select', { options: ['Down', 'Gestrest', 'Rustig', 'Blij'], half: 1 }), F('notes', 'Notes', 'long')],
+      F('energy', 'Energy', 'select', { options: ['Laag', 'Oké', 'Goed', 'Top'], keep: 1, seg: 1, show: o => enL(o), half: 1 }), F('mood', 'Mood', 'select', { options: ['Down', 'Gestrest', 'Rustig', 'Blij'], keep: 1, seg: 1, show: o => enL(o), half: 1 }), F('notes', 'Notes', 'long')],
     title: r => niceDate(r.date), sorts: [['-date', 'Newest']], sub: r => `${nlScore(r)} of ${NL_MAX}`
   },
   cleanlog: {
@@ -978,14 +979,20 @@ const KINDS = {
 
   /* fitness */
   workouts: {
-    one: 'workout', many: 'Workouts', facet: 'type',
-    fields: [F('name', 'Workout'), F('date', 'Date', 'date', { half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }),
-      F('type', 'Type', 'select', { options: ['Strength', 'Cardio', 'HIIT', 'Pilates', 'Yoga', 'Walk', 'Run', 'Cycling', 'Stretching', 'Sport', 'Other'] }),
-      F('intensity', 'Intensity', 'select', { options: ['Easy', 'Moderate', 'Hard'] }),
+    one: 'workout', many: 'Workouts', facet: 'type', mainOnly: true,
+    // logging a workout means you did it: done and today unless you say otherwise
+    beforeSave: D => { D.date ||= today(); if (D.done == null && !D.skipped && D.date <= today()) D.done = true; },
+    fields: [F('type', 'What did you do', 'select', { options: ['Strength', 'Pilates', 'Run', 'Walk', 'HIIT', 'Yoga', 'Cycling', 'Stretching', 'Sport', 'Cardio', 'Other'], keep: 1, tiles: o => WO_EMO[o] || '✨', tilesTop: 10, main: 1 }),
+      F('minutes', 'How long (min)', 'select', { options: ['15', '30', '45', '60', '90'], keep: 1, seg: 1, main: 1 }),
+      F('intensity', 'How hard', 'select', { options: ['Easy', 'Moderate', 'Hard'], keep: 1, seg: 1, main: 1 }),
+      F('energyAfter', 'How do you feel now', 'emo', { scale: EMO.energy, main: 1 }),
+      F('felt', 'Where you felt it', 'multi', { options: ['Core', 'Glutes', 'Legs', 'Arms', 'Back', 'Shoulders', 'Chest', 'Full body'], main: 1 }),
+      F('again', 'Again?', 'select', { options: ['Yes', 'Easier', 'Harder', 'No'], keep: 1, seg: 1, main: 1 }),
+      F('photo', 'Progress photo', 'photo', { main: 1 }), F('howwent', 'Note', 'long', { rows: 2, main: 1 }),
+      F('name', 'Workout'), F('date', 'Date', 'date', { half: 1 }),
       F('plan', 'Workout plan', 'rel', { to: 'plans' }), F('video', 'Video workout', 'rel', { to: 'vworkouts' }), F('exercises', 'Exercises', 'rel', { to: 'exercises', multi: 1 }),
       F('done', 'Done', 'check', { half: 1 }), F('skipped', 'Skipped', 'check', { half: 1 }),
-      F('effort', 'Effort', 'rating', { half: 1 }), F('fun', 'Fun', 'rating', { half: 1 }), F('energyAfter', 'Energy after', 'rating', { half: 1 }),
-      F('felt', 'Where you felt it', 'multi', { options: ['Core', 'Glutes', 'Legs', 'Arms', 'Back', 'Shoulders', 'Chest', 'Full body'] }), F('again', 'Again?', 'select', { options: ['Yes', 'Easier', 'Harder', 'No'], half: 1 }), F('howwent', 'How did it go', 'long', { rows: 2 }),
+      F('effort', 'Effort', 'rating', { half: 1 }), F('fun', 'Fun', 'rating', { half: 1 }),
       F('energy', 'Energy (1 to 5)', 'num', { half: 1, when: D => D.done }), F('rpe', 'How hard (1 to 10)', 'num', { half: 1, when: D => D.done }), F('mood', 'Mood after', 'select', { options: TRAIN_MOODS, half: 1, when: D => D.done }),
       ...PAIN_AREAS.flatMap(([k, l]) => [F('pb' + k, `${l} before (0 to 10)`, 'num', { half: 1, when: D => D.done }), F('pa' + k, `${l} after (0 to 10)`, 'num', { half: 1, when: D => D.done })]),
       F('notes', 'Notes', 'long')],
@@ -3611,6 +3618,8 @@ function balanceHTML(d = today()) {
   return `<div class="balance" title="Roughly, without calories">${dots.map(([e, l, v, t]) => `<div class="bdot"><span class="ring" style="--p:${Math.round(v * 100)}%"><b>${e}</b></span><small><b>${l}</b>${esc(t)}</small></div>`).join('')}</div>`;
 }
 const MOODS = [['Blij', '😊'], ['Rustig', '😌'], ['Gestrest', '😣'], ['Down', '😔']], ENERGY = [['Top', '⚡'], ['Goed', '🔋'], ['Oké', '🪫'], ['Laag', '😴']];
+// the stored values stay Dutch (older entries use them); on screen they read in English
+const NL_EN = { Blij: 'Happy', Rustig: 'Calm', Gestrest: 'Stressed', Down: 'Down', Top: 'Great', Goed: 'Good', 'Oké': 'Okay', Laag: 'Low' }, enL = v => NL_EN[v] || v;
 // mood and energy: one tap each, with what goes together with a good day over the last 30 days
 function moodSheet(d = today()) {
   const nl = nlOn(d) || {}, l = recs('nlog').filter(x => x.date >= addDays(today(), -30) && x.energy), good = x => ['Top', 'Goed'].includes(x.energy);
@@ -3618,8 +3627,8 @@ function moodSheet(d = today()) {
   const pct = f => { const a = l.filter(f); return a.length >= 3 ? Math.round(a.filter(good).length / a.length * 100) : null; };
   const links = [[x => (sleepOf(x) || 0) >= 7, 'after 7 hours of sleep or more'], [x => (num(x.veg) || 0) >= 200, 'with enough veg'], [x => recs('workouts').some(w => w.date === x.date && w.done), 'on days you trained'], [x => [].concat(x.meals || []).includes('Breakfast'), 'when you had breakfast']]
     .map(([f, t]) => [t, pct(f), pct(x => !f(x))]).filter(([, a, b]) => a != null && b != null && a - b >= 15);
-  const sh = C.sheet({ title: 'How was your day?', body: `<p class="dsub">Mood</p><div class="lwrap moodrow">${MOODS.map(([m, e]) => `<button class="chip ${nl.mood === m ? 'on' : ''}" data-mood="${m}">${e} ${m}</button>`).join('')}</div>
-    <p class="dsub">Energy</p><div class="lwrap moodrow">${ENERGY.map(([m, e]) => `<button class="chip ${nl.energy === m ? 'on' : ''}" data-energy="${m}">${e} ${m}</button>`).join('')}</div>
+  const sh = C.sheet({ title: 'How was your day?', body: `<p class="dsub">Mood</p><div class="lwrap moodrow">${MOODS.map(([m, e]) => `<button class="chip ${nl.mood === m ? 'on' : ''}" data-mood="${m}">${e} ${enL(m)}</button>`).join('')}</div>
+    <p class="dsub">Energy</p><div class="lwrap moodrow">${ENERGY.map(([m, e]) => `<button class="chip ${nl.energy === m ? 'on' : ''}" data-energy="${m}">${e} ${enL(m)}</button>`).join('')}</div>
     ${links.length ? `<p class="dsub">What stands out (last 30 days)</p>${links.map(([t, a, b]) => `<p class="lnone">⚡ Your energy was good more often <b>${esc(t)}</b>: ${a}% vs ${b}%.</p>`).join('')}` : '<p class="lnone">After a few weeks the app shows here what goes together with good days.</p>'}` });
   sh.addEventListener('click', async e => { const m = e.target.closest('[data-mood]'), en = e.target.closest('[data-energy]'); if (!m && !en) return;
     await nlSet(m ? { mood: m.dataset.mood } : { energy: en.dataset.energy }, d); sh.querySelectorAll(m ? '[data-mood]' : '[data-energy]').forEach(b => b.classList.toggle('on', b === (m || en)));
@@ -5974,6 +5983,43 @@ function socialToday(host) {
   </div>`;
 }
 
+/* your plan for today: start it, then log each set with last time's weight filled in, a rest timer, and a cheer for a new best */
+const lastSet = exId => recs('sets').filter(x => x.exercise === exId && x.date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+function woTodayCard() {
+  const t = today(), w = recs('workouts').find(x => x.date === t && !x.done && !x.skipped && (x.plan || (x.exercises || []).length)); if (!w) return '';
+  const ex = [].concat(w.exercises?.length ? w.exercises : L.byId[w.plan]?.exercises || []).filter(id => L.byId[id]); if (!ex.length) return '';
+  return `<section class="panel wotoday"><div class="wohead"><small>${esc(titleOf(w))} · ${plural(ex.length, 'exercise')}${w.minutes ? ` · ~${w.minutes} min` : ''}</small><b>Ready?</b><button class="btn small" data-act="worun" data-id="${w.id}">▶ Start</button></div>
+    ${ex.map(id => { const l = lastSet(id); return `<div class="worow"><span class="lmain"><b>${esc(relName(id))}</b><small>${l ? `${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` · last ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></span></div>`; }).join('')}</section>`;
+}
+function woRun(id) {
+  const w = L.byId[id]; if (!w) return;
+  const ex = [].concat(w.exercises?.length ? w.exercises : L.byId[w.plan]?.exercises || []).filter(x => L.byId[x]), start = Date.now();
+  const st = ex.map(e => { const l = lastSet(e), n = num(l?.sets) || 3; return { e, rows: Array.from({ length: n }, () => ({ w: num(l?.weight) ?? '', r: num(l?.reps) || 10, ok: false })) }; });
+  let rest = 0, timer = null, msg = '';
+  const body = () => `${msg ? `<p class="wobest">${esc(msg)}</p>` : ''}${rest > 0 ? `<div class="worest"><small>Rest</small><b>${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</b><button class="chip" data-wrskip>Skip</button></div>` : ''}
+    ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></div>
+      ${x.rows.map((r, j) => `<div class="woset ${r.ok ? 'ok' : ''}"><span>Set ${j + 1}</span><label><input class="finp" inputmode="decimal" data-ww="${i}:${j}" value="${r.w === '' ? '' : String(r.w).replace('.', ',')}" aria-label="Weight set ${j + 1}"> kg</label><label>× <input class="finp" inputmode="numeric" data-wr="${i}:${j}" value="${r.r}" aria-label="Reps set ${j + 1}"></label><button type="button" class="ffck ${r.ok ? 'on' : ''}" data-wok="${i}:${j}" aria-label="Set ${j + 1} done">${r.ok ? '✓' : ''}</button></div>`).join('')}
+      <button class="chip link" data-wadd="${i}">+ Set</button></section>`; }).join('')}`;
+  const sh = C.sheet({ title: titleOf(w), body: `<div data-wobody>${body()}</div>`, foot: '<button class="btn" data-close>Stop</button><div class="spacer"></div><button class="btn primary" data-wofin>Finish</button>', onClose: () => clearInterval(timer) });
+  const draw = () => { const b = sh.querySelector('[data-wobody]'); if (b) b.innerHTML = body(); };
+  const ij = v => v.split(':').map(Number);
+  sh.addEventListener('input', e => { const t = e.target; if (t.dataset.ww) { const [i, j] = ij(t.dataset.ww); st[i].rows[j].w = numIn(t.value) ?? ''; } if (t.dataset.wr) { const [i, j] = ij(t.dataset.wr); st[i].rows[j].r = numIn(t.value) || 0; } });
+  sh.addEventListener('click', async e => {
+    const ok = e.target.closest('[data-wok]'), add = e.target.closest('[data-wadd]');
+    if (ok) { const [i, j] = ij(ok.dataset.wok), r = st[i].rows[j]; r.ok = !r.ok; msg = '';
+      if (r.ok) { const pr = prOf(st[i].e); if (num(r.w) && (!pr || r.w > num(pr.weight))) msg = `🎉 New best on ${relName(st[i].e)}: ${String(r.w).replace('.', ',')} kg`; for (let k = j + 1; k < st[i].rows.length; k++) if (!st[i].rows[k].ok && st[i].rows[k].w === '') st[i].rows[k].w = r.w;
+        rest = 90; clearInterval(timer); timer = setInterval(() => { rest--; const el = sh.querySelector('.worest b'); if (rest <= 0) { clearInterval(timer); rest = 0; try { navigator.vibrate?.(200); } catch {} draw(); } else if (el) el.textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`; }, 1000); }
+      draw(); return; }
+    if (add) { const x = st[+add.dataset.wadd], l = x.rows[x.rows.length - 1]; x.rows.push({ w: l?.w ?? '', r: l?.r || 10, ok: false }); draw(); return; }
+    if (e.target.closest('[data-wrskip]')) { rest = 0; clearInterval(timer); draw(); return; }
+    if (e.target.closest('[data-wofin]')) {
+      clearInterval(timer); const t = today(), rows = [];
+      for (const x of st) { const done = x.rows.filter(r => r.ok); if (!done.length) continue; const top = done.reduce((a, b) => (num(b.w) || 0) > (num(a.w) || 0) ? b : a); rows.push({ id: C.uuid(), kind: 'sets', data: { date: t, exercise: x.e, weight: num(top.w) ?? undefined, reps: top.r, sets: done.length, created: Date.now() } }); }
+      const mins = Math.max(1, Math.round((Date.now() - start) / 6e4));
+      try { rows.push({ id: w.id, kind: 'workouts', data: { ...dataOf(w), done: true, skipped: false, minutes: w.minutes || String(mins), date: w.date || t } }); await putMany(rows, null, 'Workout logged'); C.closeSheet(); C.toast(`Done: ${plural(rows.length - 1, 'exercise')} in ${mins} min. How was it?`); openEditor('workouts', w.id); } catch { C.toast('Could not save. Please try again.'); }
+    }
+  });
+}
 function fitToday(host) {
   const t = today(), ws = recs('workouts');
   const planned = ws.filter(w => !w.done && !w.skipped && w.date && w.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
@@ -5984,7 +6030,7 @@ function fitToday(host) {
   const sets = recs('sets').filter(s => s.date && s.exercise).sort((a, b) => b.date.localeCompare(a.date));
   const prs = [], seen = new Set();
   for (const s of sets) { if (seen.has(s.exercise)) continue; seen.add(s.exercise); const p = prOf(s.exercise); if (p) prs.push(p); if (prs.length >= 5) break; }
-  host.innerHTML = `${head('Fitness')}
+  host.innerHTML = `${head('Fitness')}${woTodayCard()}
   <div class="tiles lt3"><div class="tile"><div class="k">This week</div><div class="v">${week.length}</div><div class="h">${week.length === 1 ? 'workout' : 'workouts'} done</div></div>
     <div class="tile"><div class="k">Active time</div><div class="v">${minsWeek}</div><div class="h">minutes this week</div></div>
     <div class="tile"><div class="k">Weight</div><div class="v">${last ? last.weight : '–'}</div><div class="h">${last ? (ref && ref !== last ? `kg, ${(last.weight - ref.weight > 0 ? '+' : '') + (Math.round((last.weight - ref.weight) * 10) / 10)} since ${shortDate(ref.date)}` : 'kg on ' + shortDate(last.date)) : 'log it under Body'}</div></div></div>
@@ -7828,6 +7874,7 @@ document.addEventListener('click', async e => {
     case 'facet2': u.facet2 = u.facet2 === d.v ? '' : d.v; C.render(); break;
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
+    case 'worun': woRun(d.id); break;
     case 'insnet': L.insNet = d.v; { const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; } C.render(); break;
     case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
@@ -10188,7 +10235,7 @@ function mindOverview(host) {
   const t = today(), nl = nlOn(t) || {}, hs = recs('habits').filter(h => !h.paused && (!(h.onDays || []).length || h.onDays.includes(wdOf(t)))), done = hs.filter(h => daysSet(h).has(t));
   const jToday = recs('journal').some(j => j.date === t), goals = recs('lgoals').filter(g => g.status !== 'Completed'), behind = goals.filter(g => g.due && g.due <= addDays(t, 30) && goalPct(g) < 70);
   const days7 = dayList(7), mood7 = avgOf(days7.map(moodOn));
-  const chip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${v}</button>`;
+  const chip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Mind')}
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="meditation">+ Meditation</button><button class="chip" data-act="new" data-v="lgoals">+ Goal</button><button class="chip" data-act="go" data-v="care/vision">Vision</button></div>
   <div class="tiles">${aTile('Routines today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active')}</div>
@@ -10237,13 +10284,12 @@ function lifeOverview(host) {
   <div class="tiles lifenums">${aTile('Mood', mood != null ? r1(mood) + '/4' : '–', '30 days')}${aTile('Sleep', sleep != null ? r1(sleep) + ' h' : '–', 'average')}${aTile('Workouts', String(wo), '30 days')}${aTile('Routines', hp != null ? Math.round(hp) + '%' : '–', 'done')}</div>
   <div class="lanalinks">${[['plan/mindstats', 'Mind'], ['body/stats', 'Body'], ['plan/planstats', 'Life admin'], ['wish/stats', 'Wishlists'], ['kitchen/stats', 'Kitchen']].map(([v, l]) => `<button class="chip link" data-act="go" data-v="${v}">${l} stats</button>`).join('')}</div>
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="sleep">+ Sleep</button><button class="chip" data-act="new" data-v="workouts">+ Workout</button><button class="chip" data-act="new" data-v="wishes">+ Wish</button></div>
-  <div class="lifesplit"><div class="lifeleft">${lifeYearHTML()}${lifeWeekHTML()}</div>
-  <div class="panels lifeareas">
+  <div class="panels lifeareas"><div class="lifeleft wide0">${lifeYearHTML()}${lifeWeekHTML()}</div>
     ${panel('Mind', planTile(), ['plan/today', 'My year'])}
     ${panel('Body', bodyTile() || quiet('Nothing for today yet.'), ['body/today', 'Body'])}
     ${panel('Life admin', `${nt ? `<p class="dline"><span>Next trip</span><b>${esc(tripName(nt))}</b></p>` : quiet('No trip planned.')}${gifts.length ? `<p class="dline"><span>Gift ideas</span><b>${gifts.length}</b></p>` : ''}`, ['care/trips', 'Trips'])}
     ${panel('Wishlists', `${typeof wishTile === 'function' ? wishTile() : ''}${orders.length ? `<p class="dline"><span>On the way</span><b>${plural(orders.length, 'order', 'orders')}</b></p>` : ''}`, ['wish/today', 'Wishlists'])}
-  </div></div>`;
+  </div>`;
 }
 // Life (L2): the year goal and your week as a timeline on the left
 function lifeYearHTML() {
@@ -10322,13 +10368,13 @@ function bodyToday(host) {
   const sl = recs('sleep').filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date))[0], slept = sl?.date === t ? sl : null;
   const wk = weekMon(), wo = recs('workouts').filter(x => x.date >= wk && x.date <= addDays(wk, 6) && !x.skipped), done = wo.filter(x => x.done).length;
   const ph = cy.last ? PHASES(((cy.day - 1) % cy.avg) + 1) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
-  const moodChip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${v}</button>`;
+  const moodChip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Body')}
   <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet')}${fTile('Training', `${done} of 3`, 'this week')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date')}${fTile('Cycle', cy.last ? `day ${cy.day}` : '–', ph ? ph[0] : 'log your period')}</div>
   <div class="panels">
     ${stepsPanel()}
     ${panel('How do you feel?', `<p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => moodChip('energy', v)).join('')}</div><p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => moodChip('mood', v)).join('')}</div>`)}
-    ${panel('Training today', `${poor ? '<p class="lnone">You didn\'t sleep that well. Pick something lighter today: walking, stretching or yoga.</p>' : ph ? `<p class="lnone">${esc(ph[1])}</p>` : ''}<p class="lnone">On training days, eat a protein-rich snack, like egg, chicken or cheese.</p>`, ['fit/library', 'Weekplan'])}
+    ${woTodayCard()}${panel('Training today', `${poor ? '<p class="lnone">You didn\'t sleep that well. Pick something lighter today: walking, stretching or yoga.</p>' : ph ? `<p class="lnone">${esc(ph[1])}</p>` : ''}<p class="lnone">On training days, eat a protein-rich snack, like egg, chicken or cheese.</p>`, ['fit/library', 'Weekplan'])}
     ${panel('Sleep', slept && !sleepUnrated(slept) ? `<p class="lbig">${sleepHours(slept) ?? '?'} h</p><p class="lnone">${esc([slept.quality, slept.wake].filter(Boolean).join(' · '))}</p>` : `${sleepAsk(slept)}<p class="lnone">Bed tonight at ${hm(bedOn(t))}.</p><button class="btn small" data-act="${slept ? 'open' : 'new'}" ${slept ? `data-id="${slept.id}"` : 'data-v="sleep"'}>Fill in more</button>`, ['care/health', 'All'])}
     ${cs.start ? panel('Clean', `<p class="lnone">${cs.before ? `${plural(cs.toGo, 'day', 'days')} to go until your stop date.` : `${plural(cs.streak, 'day', 'days')} clean, ${eur(cs.saved)} saved.`}</p><button class="btn small primary" data-act="crave">I have a craving</button>`, ['body/clean', 'Open']) : ''}
   </div>`;
@@ -11479,7 +11525,7 @@ function fitRoutine(host) {
   const opt = (kind, cur) => `<option value="">${kind === 'plans' ? 'Rest' : 'None'}</option>${recs(kind).sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''}>${esc(titleOf(r))}</option>`).join('')}`;
   const week = FIT_DAYS.map((w, i) => { const d = addDays(mon, i), p = planOn(d), done = recs('workouts').some(x => x.date === d && x.done);
     return `<div class="wpday ${d === t ? 'now' : ''}"><b>${esc(w)} ${esc(shortDate(d).split(' ')[0])}${done ? ' ✓' : ''}</b><span class="muted">${esc(p ? relName(p) : 'Rest day: stretch only')}</span></div>`; }).join('');
-  host.innerHTML = `<div class="viewhead"><h1>Training routine</h1><span class="sub">${esc(dayName(t))}: ${esc(pid ? relName(pid) : 'rest day')}</span></div>
+  host.innerHTML = `<div class="viewhead"><h1>Training routine</h1><span class="sub">${esc(dayName(t))}: ${esc(pid ? relName(pid) : 'rest day')}</span></div>${woTodayCard()}
     <div class="lplanhead"><button class="btn small" data-act="go" data-v="fit/log">Logbook</button><button class="btn small" data-act="go" data-v="fit/res">Resources</button></div>
     <div class="panels">
       ${stepsPanel()}

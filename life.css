@@ -2438,3 +2438,20 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .rectile[aria-pressed="true"] img, .rectile[aria-pressed="true"] .lemofill { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ilpan { font-size: 11.5px; color: var(--c5, #62973E); white-space: nowrap; } .ilpan.list { color: var(--muted); }
 .ilgroc { font-size: 11.5px; padding: 3px 8px; }
+/* workout: today's plan and the set-by-set runner */
+.wotoday { padding: 0; overflow: hidden; }
+.wohead { display: grid; justify-items: start; gap: 2px; padding: 14px 16px; background: linear-gradient(135deg, #6b3f22, #a8673d); color: #fff; }
+.wohead small { color: #f3e2d2; font-size: 12px; } .wohead b { font: 800 26px var(--display); } .wohead .btn { margin-top: 6px; }
+.worow { padding: 9px 16px; border-top: 1px solid var(--line); } .worow .lmain { display: grid; } .worow small { color: var(--muted); font-size: 12px; }
+.worun { margin-bottom: 10px; }
+.woset { display: grid; grid-template-columns: 48px 1fr 1fr 34px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.woset label { display: flex; align-items: center; gap: 4px; color: var(--muted); } .woset .finp { width: 100%; min-width: 0; text-align: center; font-weight: 700; }
+.woset.ok { opacity: .75; } .ffck.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.worest { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 10px; border-radius: 14px; background: var(--ink); color: var(--bg); }
+.worest small { opacity: .8; } .worest b { font: 800 24px var(--display); flex: 1; }
+.wobest { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--good, #8fae6e) 25%, var(--surface)); font-weight: 600; }
+/* wide screens: three columns of panels, so long and short cards fill the page together */
+@media (min-width: 1500px) { .panels:not(.setpanels):not(:has(> :only-child)) { columns: 3; } }
+.panels.lifeareas > .lifeleft { break-inside: avoid; margin: 0 0 16px; }
+/* a lone card in a two-column row takes the whole row */
+.ktop > :only-child, .ttop > :only-child, .fsplit2 > :only-child, .insaccs > :only-child, .kfills > :only-child, .spcards > :only-child, .hrgrid > :only-child { grid-column: 1 / -1; }
