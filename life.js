@@ -162,7 +162,10 @@ function shopPick() {
 }
 const isProduce = x => /groente|fruit|vegetable|veg\b|kruiden vers|sla\b|tomaat|komkommer|paprika|ui\b|uien|wortel|appel|banaan|peer|citroen|limoen|gember|knoflook|courgette|broccoli|spinazie|paksoi/i.test(`${x.category || ''} ${x.name || ''}`);
 const groceryEnv = () => { const cats = recs('fcats'), id = food().groceryCat; return (id && cats.find(c => c.id === id)) || cats.find(c => /boodschap|grocer|supermarkt|eten/i.test(c.name || '')) || null; };
-const dealWeekStart = () => { const d = fromISO(today()), back = (d.getDay() + 4) % 7; return addDays(today(), -back); }; // the deals week runs Wednesday to Tuesday
+// she plans the week ahead between Friday and Sunday: the plan and budget week runs Monday to Sunday
+const dealWeekStart = () => addDays(today(), -((fromISO(today()).getDay() + 6) % 7));
+// the week you shop for: from Friday on, that is next week
+const shopWeekStart = () => { const wd = (fromISO(today()).getDay() + 6) % 7; return wd >= 4 ? addDays(dealWeekStart(), 7) : dealWeekStart(); };
 function groceryBudget() {
   const c = groceryEnv(); if (!c) return null;
   const w = fWindow(), days = Math.max(1, diffDays(w.start, w.end) + 1), per = num(c.budget) || 0, ws = dealWeekStart();
@@ -3527,7 +3530,7 @@ function dealsPage(host) {
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
-  ${!plan && !offers.length ? panel('How this works', `<p class="lnone">Every Wednesday a task reads the deals of Dirk, Aldi, Albert Heijn and every shop under Shops that has its deals switched on, looks through your recipes, pantry and freezer, and puts this week's deals here with a plan: 5 dinners that each last 2 days, 3 office lunches that reheat in a microwave, 3 breakfasts and a few snacks. It reuses the same deal ingredients across recipes, so you buy less and waste less.</p><p class="lnone">It needs the Supabase function <b>offers</b> with the secret <b>OFFERS_TOKEN</b>. Then the first plan shows up after the next Wednesday.</p>`) : ''}
+  ${!plan && !offers.length ? panel('How this works', `<p class="lnone">Every Friday morning a task reads next week's deals of Dirk, Aldi, Albert Heijn and every shop under Shops that has its deals switched on, looks through your recipes, pantry and freezer, and puts them here with a plan for next week, as suggestions in your meal plan that you accept over the weekend: 5 dinners that each last 2 days, 3 office lunches that reheat in a microwave, 3 breakfasts and a few snacks. It reuses the same deal ingredients across recipes, so you buy less and waste less.</p><p class="lnone">It needs the Supabase function <b>offers</b> with the secret <b>OFFERS_TOKEN</b>. Then the first plan shows up on the next Friday.</p>`) : ''}
   ${plan?.tips ? `<div class="note dnote">${esc(plan.tips)}</div>` : ''}
   ${offers.length || inFreezer().length ? meatPanel(offers) : ''}
   ${prepPanel(plan)}
@@ -4999,7 +5002,7 @@ function storeMode() {
     const row = i => `<button class="stline ${done.has(i.id) ? 'on' : ''}" data-stid="${i.id}"><span class="sttick">${done.has(i.id) ? '✓' : ''}</span><span class="lmain"><b>${esc(i.name)}</b><span>${esc([i.qty, offerFor(i) ? '🏷️ ' + (offerFor(i).deal || 'deal') : ''].filter(Boolean).join(' · '))}</span></span>${priceOf(i) ? `<small>${eur(priceOf(i))}</small>` : ''}</button>`;
     let groups;
     if (view === 'meal') {
-      const wk = dealWeekStart(), meals = recs('meals').filter(m => m.date >= wk && m.date <= addDays(wk, 6)).sort((a, b) => a.date.localeCompare(b.date)), seen = new Set();
+      const wk = shopWeekStart(), meals = recs('meals').filter(m => m.date >= today() && m.date <= addDays(wk, 6)).sort((a, b) => a.date.localeCompare(b.date)), seen = new Set();
       groups = meals.map(m => { const ids = new Set([...mealIngIds(m), ...mealRecipeIds(m).flatMap(id => [].concat(L.byId[id]?.ingredients || []))]); const l = items.filter(i => ids.has(i.id) && !seen.has(i.id)); l.forEach(i => seen.add(i.id)); return [`${titleOf(m)} · ${shortDate(m.date)}`, l]; }).filter(([, l]) => l.length);
       const rest = items.filter(i => !seen.has(i.id)); if (rest.length) groups.push(['Everything else', rest]);
     } else { const m = new Map(); for (const i of items) { const c = ingCat(i); m.has(c) ? m.get(c).push(i) : m.set(c, [i]); } groups = [...m].sort((a, b) => ((ING_CAT_ORDER.indexOf(a[0]) + 1) || 99) - ((ING_CAT_ORDER.indexOf(b[0]) + 1) || 99)); }

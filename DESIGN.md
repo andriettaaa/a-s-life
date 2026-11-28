@@ -324,7 +324,7 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Per card:** the code (barcode or QR, or the number), the shop name with logo and colour, and the screenshot as the card's front photo. A name guessed from the card colour says "check it". A card you already have is unticked.
 
 ## Suggestions and routines (Nov 2026)
-- **Suggestions are never final (standing rule):** the app and the nightly round only suggest. In planners a suggestion shows with a dashed border on its day, with Accept, Other and Skip, plus "Accept all" on top. Only accepted items count (groceries, calendar, notifications, stats). The Wednesday deals plan suggests meals instead of placing them.
+- **Suggestions are never final (standing rule):** the app and the nightly round only suggest. In planners a suggestion shows with a dashed border on its day, with Accept, Other and Skip, plus "Accept all" on top. Only accepted items count (groceries, calendar, notifications, stats). The Friday deals plan (next week, Monday to Sunday) suggests meals instead of placing them; she accepts them over the weekend.
 - **Routine builder** for workouts, skin, hair and nails, morning and evening, and cleaning: built like meals, from blocks (a video, an exercise or product from her lists, a typed step, a suggestion). Sections per kind as a guide (Warm-up, Main, Finisher, Cool-down; Cleanse, Treat, Moisturise, Protect; Wake, Body, Mind), and steps can also be added outside a section.
 - **Doing it:** both, she chooses: step by step (video, timer, rest) or a checklist.
 - **Planning:** weekdays with how long (this week, a number of weeks, until she stops), or loose dates in a calendar, with a time and a reminder.
