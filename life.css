@@ -2599,3 +2599,4 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 @media (min-width: 900px) { .nsetrow:has(> .panel + .panel) { grid-template-columns: 1fr 1fr; } .nsetrow .nsets:not(.big) { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); } .nsetrow .nset img, .nsetrow .nset .lemofill { aspect-ratio: 1; } }
 .nsetrow { margin-bottom: 12px; }
 .setgroups + .setpanels { columns: auto !important; column-count: auto !important; display: grid !important; grid-template-columns: 1fr !important; gap: 12px; }
+@media (max-width: 899px) { .nsetrow { display: block; } .nsetrow > .panel { margin-bottom: 12px; } }
