@@ -2125,6 +2125,7 @@ function openTripEditor(id, stay) {
       <div class="field"><label for="t-days">Number of days</label><input id="t-days" type="number" min="1" max="60" inputmode="numeric" value="${T.days}"></div>
       <div class="field full"><label for="t-name">Name (optional)</label><input id="t-name" value="${esc(T.name || '')}" placeholder="e.g. Girls' weekend Lisbon"></div>
       <div class="field full"><span class="lbl">Kind of trip · tap all that apply</span><div class="togglegroup">${optList('tripTypes', TRIP_TYPES, T.types).map(x => `<button type="button" class="chip" data-ttype="${esc(x)}" aria-pressed="${T.types.includes(x)}">${esc(x)}</button>`).join('')}${ownBtn('tripTypes', 'ttype')}</div></div>
+      <div class="field"><label for="t-budget">Budget (€)</label><input id="t-budget" inputmode="decimal" value="${T.budget != null ? String(T.budget).replace('.', ',') : ''}" placeholder="e.g. 600"></div><div class="field"><label for="t-spent">Spent so far (€)</label><input id="t-spent" inputmode="decimal" value="${T.spent != null ? String(T.spent).replace('.', ',') : ''}" placeholder="0"></div>
       <div class="field full"><label for="t-bags">Bags</label><input id="t-bags" value="${esc((T.bags || []).join(', '))}" placeholder="Carry-on, Checked"><span class="muted" style="font-size:12.5px">Separate with commas. Pieces and essentials can be divided over these.</span></div>
       ${!id && others.length ? `<div class="field full"><label for="t-copy">Start from an earlier trip</label><select id="t-copy"><option value="">Start empty</option>${others.map(o => `<option value="${esc(o.id)}">${esc(o.name || o.dest?.name || 'Trip')} (${tripRange(o)})</option>`).join('')}</select><span class="muted" style="font-size:12.5px">Copies its packing list, essentials and bags (all unticked).</span></div>` : ''}
       <label class="field full" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="t-wears" ${T.countWears !== false ? 'checked' : ''} style="width:auto"> Count trip outfits as wears once the days have passed</label>
@@ -2155,6 +2156,7 @@ function openTripEditor(id, stay) {
     T.days = clamp(parseInt($('#t-days', sh).value, 10) || 1, 1, 60);
     T.name = $('#t-name', sh).value.trim();
     T.bags = $('#t-bags', sh).value.split(',').map(s => s.trim()).filter(Boolean); if (!T.bags.length) T.bags = ['Carry-on'];
+    { const n = v => { const x = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(x) ? null : x; }; T.budget = n($('#t-budget', sh).value); T.spent = n($('#t-spent', sh).value); }
     T.countWears = $('#t-wears', sh).checked;
     const from = $('#t-copy', sh)?.value && tripById($('#t-copy', sh).value);
     if (from) { T.pack = (from.pack || []).map(p => ({ id: p.id, bag: p.bag })); T.extras = (from.extras || []).map(x => ({ t: x.t, bag: x.bag })); T.bags = from.bags?.length ? [...from.bags] : T.bags; }
@@ -2471,7 +2473,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v253';
+const APP_VERSION = 'hangtag-v254';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

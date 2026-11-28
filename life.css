@@ -2462,3 +2462,12 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 #f-colors .chip .dot { width: 26px; height: 26px; margin: 0; }
 #f-colors .chip[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; background: none; }
 .linfo { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* tile rows without a lone tile: up to 7 options fit one row on a phone */
+.ltiles { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); }
+.ltiles:has(> :nth-child(6)) { grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); }
+.ltiles:has(> :nth-child(6)) .ltile { font-size: 10.5px; padding: 8px 2px; }
+.ltiles:has(> :nth-child(8)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 700px) { .ltiles:has(> :nth-child(8)) { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); } }
+.field .ltiles:has(> :nth-child(7):last-child) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.field .ltiles:has(> :nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.field .ltiles:has(> :nth-child(7):last-child) .ltile, .field .ltiles:has(> :nth-child(6):last-child) .ltile { font-size: 10px; padding: 7px 1px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

@@ -454,6 +454,8 @@ const WISH_PRIO = ['Must have', 'Want', 'Someday'];
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
+const APPT_EMO = { Dentist: '🦷', Doctor: '🩺', Hair: '💇🏾‍♀️', Nails: '💅', Physio: '🦵', Beauty: '✨', Massage: '💆🏾‍♀️', Therapy: '🛋', Other: '📅' };
+const NAIL_SHAPE = { Almond: '🥚', Oval: '⬭', Square: '⬜', Squoval: '▢', Coffin: '⚰️', Stiletto: '🔺', Round: '⚪' };
 const TASK_EMO = { Finances: '💶', Fitness: '🏋️', Growth: '🌱', Household: '🏠', Nutrition: '🥗', Planning: '🗓', Productivity: '⚡', 'Self-Care': '🛁' };
 const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', Body: '🛁', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
 const WO_EMO = { Strength: '🏋️', Pilates: '🧘', Run: '🏃', Walk: '🚶', HIIT: '🔥', Yoga: '🧎', Cycling: '🚴', Stretching: '🤸', Sport: '⚽', Cardio: '❤️', Other: '✨' };
@@ -632,13 +634,15 @@ const KINDS = {
   },
   supplements: {
     one: 'supplement', many: 'Supplements',
-    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1 }),
+    mainOnly: true,
+    fields: [F('url', 'Scan the barcode or paste a link', 'url', { paste: 1, scan: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }), F('brand', 'Brand', 'text', { half: 1, main: 1 }),
+      F('times', 'When', 'multi', { options: ['AM', 'Midday', 'PM'], keep: 1, main: 1 }), F('food', 'With food', 'select', { options: ['Yes', 'No'], keep: 1, seg: 1, main: 1 }),
+      F('amount', 'How many per dose', 'num', { half: 1, main: 1 }), F('left', 'How many left', 'num', { half: 1, main: 1 }), F('daysleft', 'Days left', 'info', { main: 1, html: D => { const per = (num(D.amount) || 1) * Math.max(1, [].concat(D.times || []).length); const n = num(D.left); return n == null ? '<span class="muted">Fill in how many are left and the app tells you when to buy more.</span>' : `<b>${Math.floor(n / per)} days left</b>${n / per <= 10 ? ' <span class="muted">· time to buy more</span>' : ''}`; } }),
       F('form', 'Form', 'select', { options: ['Tablet', 'Capsule', 'Softgel', 'Gummy', 'Powder', 'Liquid', 'Drops', 'Tablespoon'], half: 1 }),
-      F('amount', 'How many per dose', 'num', { half: 1 }), F('times', 'When', 'multi', { options: ['AM', 'Midday', 'PM'], half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('expiry', 'Use before', 'date', { half: 1 }),
       F('price', 'Price', 'money', { half: 1 }), F('rating', 'Rating', 'rating', { half: 1 }),
       F('left', 'How many left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }),
-      F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['brand', 'Brand']],
     hide: r => r.finished, hideLabel: 'Show finished',
     sub: r => [r.low ? 'running low' : '', r.brand, [].concat(r.times || []).join(' + '), r.amount && r.form ? `${r.amount} × ${r.form.toLowerCase()}` : r.form].filter(Boolean).join(' · ')
@@ -708,9 +712,11 @@ const KINDS = {
   },
   appts: {
     one: 'appointment', many: 'Appointments', facet: 'type',
-    fields: [F('what', 'What'), F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }),
-      F('type', 'Type', 'select', { options: ['Doctor', 'Dentist', 'Physio', 'Hair', 'Nails', 'Beauty', 'Massage', 'Therapy', 'Other'] }),
-      F('provider', 'With', 'text', { half: 1 }), F('place', 'Where', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('done', 'Done', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
+    mainOnly: true,
+    fields: [F('type', 'What', 'select', { options: ['Dentist', 'Doctor', 'Hair', 'Nails', 'Physio', 'Beauty', 'Massage', 'Therapy', 'Other'], keep: 1, tiles: o => APPT_EMO[o] || '📅', tilesTop: 5, main: 1 }),
+      F('what', 'Title', 'text', { main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }), F('time', 'Time', 'time', { half: 1, main: 1 }),
+      F('remind', 'Remind me', 'select', { options: ['1 hour', '1 day', 'Both'], keep: 1, seg: 1, main: 1 }),
+      F('place', 'Where', 'text', { half: 1, main: 1 }), F('travel', 'Travel time (min)', 'num', { half: 1, main: 1 }), F('provider', 'With', 'text', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('done', 'Done', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
     title: r => r.what || r.type || 'Appointment', sorts: [['date', 'Soonest'], ['-date', 'Newest']],
     hide: r => r.done, hideLabel: 'Show done',
     sub: r => [r.date && `${dayName(r.date)} ${niceDate(r.date)}`, r.time, r.provider, eur(r.price)].filter(Boolean).join(' · '),
@@ -848,12 +854,13 @@ const KINDS = {
     sub: r => [r.date && niceDate(r.date), reviewAvg(r) ? `${reviewAvg(r).toFixed(1)} / 5` : '', r.again && 'buy again: ' + r.again.toLowerCase()].filter(Boolean).join(' · ')
   },
   skinlog: {
-    one: 'diary entry', many: 'Skin diary', photo: 'front',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time of day', 'select', { options: ['Morning', 'Evening'], half: 1 }),
-      F('front', 'Front', 'pphoto'), F('left', 'Left side', 'pphoto'), F('right', 'Right side', 'pphoto'),
+    one: 'diary entry', many: 'Skin diary', photo: 'front', mainOnly: true,
+    fields: [F('front', 'Front', 'pphoto', { main: 1 }), F('left', 'Left side', 'pphoto', { main: 1 }), F('right', 'Right side', 'pphoto', { main: 1 }),
+      F('triggers', 'What played a part', 'multi', { options: ['Cycle', 'Food', 'Stress', 'New product', 'Sleep', 'Weather', 'Touching my face'], keep: 1, main: 1 }),
+      F('date', 'Date', 'date', { half: 1 }), F('time', 'Time of day', 'select', { options: ['Morning', 'Evening'], half: 1 }),
       F('breakouts', 'Breakouts', 'select', { options: SKIN_LEVELS, half: 1 }), F('redness', 'Redness', 'select', { options: SKIN_LEVELS, half: 1 }),
       F('dryness', 'Dryness', 'select', { options: SKIN_LEVELS, half: 1 }), F('oiliness', 'Oiliness', 'select', { options: SKIN_LEVELS, half: 1 }),
-      F('score', 'Skin score (1 to 10)', 'num', { half: 1 }), F('spots', 'New spots', 'num', { half: 1 }),
+      F('score', 'Skin score (1 to 10)', 'num', { half: 1, main: 1 }), F('spots', 'New spots', 'select', { options: ['0', '1', '2', '3'], keep: 1, seg: 1, show: o => o === '3' ? '3+' : o, main: 1 }),
       F('glow', 'Glow', 'rating', { half: 1 }), F('used', 'Products used', 'rel', { to: 'beauty', multi: 1 }),
       F('sleep', 'Sleep', 'num', { unit: 'hours', half: 1 }), F('stress', 'Stress', 'select', { options: ['Low', 'Medium', 'High'], half: 1 }),
       F('cycle', 'Cycle day', 'num', { half: 1 }), F('weather', 'Weather', 'text', { half: 1 }), F('food', 'Food and drink', 'text'), F('notes', 'Notes', 'long')],
@@ -934,7 +941,7 @@ const KINDS = {
   plants: {
     one: 'plant', many: 'Plants', facet: 'location',
     fields: [F('name', 'Name'), F('species', 'Species', 'text', { half: 1 }), F('location', 'Where', 'text', { half: 1 }),
-      F('every', 'Water every', 'num', { unit: 'days', half: 1 }), F('last', 'Last watered', 'date', { half: 1 }),
+      F('every', 'Water every', 'select', { options: ['3', '7', '14', '30'], keep: 1, seg: 1, show: o => ({ 3: '3 days', 7: '1 week', 14: '2 weeks', 30: 'Month' })[o] || o + ' days' }), F('last', 'Last watered', 'date', { half: 1 }),
       F('light', 'Light', 'select', { options: ['Low light', 'Medium light', 'Bright indirect', 'Direct sun'] }),
       F('photo', 'Photo', 'photo'), F('notes', 'Care notes', 'long')],
     sorts: [['due', 'Thirsty first'], ['name', 'A to Z']],
@@ -978,9 +985,9 @@ const KINDS = {
 
   repairs: {
     one: 'repair', many: 'Repairs', facet: 'status',
-    fields: [F('name', 'What needs doing'), F('status', 'Status', 'select', { options: ['To do', 'Planned', 'Done'] }),
-      F('space', 'Room', 'text', { half: 1 }), F('date', 'Date', 'date', { half: 1 }),
-      F('cost', 'Cost', 'money', { half: 1 }), F('provider', 'Who does it', 'text', { half: 1 }), F('notes', 'Notes', 'long')],
+    fields: [F('name', 'What needs doing'), F('photo', 'Photo of the problem', 'photo'), F('space', 'Room', 'text', { half: 1 }), F('cost', 'Cost', 'money', { half: 1 }),
+      F('who', 'Who does it', 'select', { options: ['Me', 'Landlord', 'Handyman'], keep: 1, seg: 1 }), F('urgent', 'How urgent', 'select', { options: ['Now', 'This week', 'Someday'], keep: 1, seg: 1 }),
+      F('status', 'Status', 'select', { options: ['To do', 'Planned', 'Done'], keep: 1, seg: 1 }), F('date', 'Date', 'date', { half: 1 }), F('provider', 'Name of who does it', 'text', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['date', 'Soonest'], ['-date', 'Newest']],
     hide: r => r.status === 'Done', hideLabel: 'Show done',
     sub: r => [r.status, r.space, r.date ? niceDate(r.date) : '', eur(r.cost)].filter(Boolean).join(' · '),
@@ -1051,7 +1058,8 @@ const KINDS = {
   fincome: {
     one: 'payment in', many: 'Money in', facet: 'type',
     fields: [F('name', 'From'), F('amount', 'Amount', 'money', { half: 1 }), F('date', 'Date', 'date', { half: 1 }),
-      F('type', 'Type', 'select', { options: ['Pay', 'Other'], half: 1 }), F('account', 'Into', 'rel', { to: 'faccounts', half: 1 }), F('notes', 'Notes', 'long')],
+      F('type', 'What', 'select', { options: ['Pay', 'Side job', 'Gift', 'Refund', 'Other'], keep: 1, seg: 1, show: o => o === 'Pay' ? 'Salary' : o }), F('repeats', 'Repeats', 'select', { options: ['No', 'Monthly'], keep: 1, seg: 1 }),
+      F('account', 'Into', 'acctiles', {}), F('split', 'Split over your pots', 'info', { html: D => num(D.amount) ? `<span>Put part of ${eur(num(D.amount))} aside right away.</span> <button type="button" class="chip" data-act="go" data-v="money/repeats" data-incsplit>Split over pots</button>` : '<span class="muted">Fill in the amount first.</span>' }), F('notes', 'Notes', 'long')],
     sorts: [['-date', 'Newest'], ['-amount', 'Biggest']],
     sub: r => [niceDate(r.date), r.type, relName(r.account)].filter(Boolean).join(' · '), side: r => '+' + eur(num(r.amount)),
     total: l => { const t = l.reduce((n, r) => n + (num(r.amount) || 0), 0); return `<div class="tiles lt3 ltotal">${fTile('Money in', eur(t), plural(l.length, 'line'))}${fTile('Average', eur(l.length ? t / l.length : 0), 'per line')}${fTile('Biggest', eur(Math.max(0, ...l.map(r => num(r.amount) || 0))), '')}</div>`; }
@@ -1117,8 +1125,9 @@ const KINDS = {
   },
   fgoals: {
     one: 'goal', many: 'Goals',
-    fields: [F('name', 'Saving for'), F('photo', 'Photo of your goal', 'photo'), F('target', 'Target', 'money', { half: 1 }), F('saved', 'Saved so far', 'money', { half: 1 }),
-      F('by', 'Want it by', 'date', { half: 1 }), F('account', 'Kept in', 'rel', { to: 'faccounts', half: 1 }), F('done', 'Reached', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
+    fields: [F('name', 'Saving for'), F('kind', 'Kind', 'select', { options: ['Home', 'Travel', 'Buffer', 'Study', 'Other'], keep: 1, tiles: o => ({ Home: '🏡', Travel: '✈️', Buffer: '🛟', Study: '🎓', Other: '✨' })[o] }), F('target', 'Target', 'money', { half: 1 }), F('by', 'Want it by', 'date', { half: 1 }),
+      F('permonth', 'Per month needed', 'info', { html: D => { const t = num(D.target) || 0, s0 = num(D.saved) || 0, m = D.by ? Math.max(1, Math.round(diffDays(today(), D.by) / 30.4)) : 0; return t && m ? `<b>${eur(Math.max(0, t - s0) / m)} a month</b> <span class="muted">for ${plural(m, 'month')}</span>` : '<span class="muted">Fill in a target and a date.</span>'; } }),
+      F('account', 'Saved in (pot)', 'acctiles', { all: 1 }), F('saved', 'Saved so far', 'money', { half: 1 }), F('photo', 'Photo of your goal', 'photo'), F('done', 'Reached', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['by', 'Soonest'], ['-target', 'Biggest']], hide: r => r.done, hideLabel: 'Show reached',
     sub: r => { const t = num(r.target) || 0, s = num(r.saved) || 0, left = Math.max(0, t - s), m = r.by ? Math.max(1, Math.round(diffDays(today(), r.by) / 30.4)) : 0; return [t ? `${eur(s)} of ${eur(t)} (${Math.round(100 * s / t)}%)` : eur(s), r.by && left ? `${eur(left / m)} a month to make ${shortDate(r.by)}` : ''].filter(Boolean).join(' · '); },
     quick: r => ({ on: !!r.done, label: 'Reached', act: () => save(r, { done: !r.done }) })
@@ -1148,8 +1157,12 @@ const KINDS = {
   },
   hairlog: {
     one: 'hair entry', ones: 'entries', many: 'Hair diary', facet: 'type', photo: 'front',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('type', 'What you did', 'select', { options: ['Wash day', 'Refresh', 'Scalp oil', 'Night routine', 'Style in', 'Style out', 'Trim'], half: 1 }),
-      F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1 }), F('style', 'Style', 'select', { options: HAIR_STYLES, half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }),
+    mainOnly: true,
+    fields: [F('type', 'What you did', 'select', { options: ['Wash day', 'Refresh', 'Scalp oil', 'Night routine', 'Style in', 'Style out', 'Trim'], keep: 1, main: 1 }),
+      F('washsteps', 'Steps', 'multi', { options: ['Pre-poo', 'Shampoo', 'Deep condition', 'Leave-in', 'Oil', 'Style'], keep: 1, main: 1, when: D => !D.type || D.type === 'Wash day' }),
+      F('style', 'Style', 'select', { options: HAIR_STYLES, main: 1 }), F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1, main: 1 }),
+      F('lasted', 'How long the style lasted', 'select', { options: ['1 to 3 days', '4 to 7 days', '1 to 2 weeks', 'Longer'], keep: 1, seg: 1, main: 1 }),
+      F('date', 'Date', 'date', { half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }),
       F('moisture', 'Moisture', 'emo', { scale: EMO.hair }), F('breakage', 'Little breakage', 'emo', { scale: EMO.hair }), F('tangles', 'Easy to detangle', 'emo', { scale: EMO.hair }), F('shine', 'Shine and curl pattern', 'emo', { scale: EMO.hair }),
       F('scalp', 'Scalp', 'multi', { options: ['Fine', 'Itchy', 'Dry', 'Flaky', 'Sensitive', 'Oily', 'Tender'] }), F('length', 'Length (stretched)', 'num', { unit: 'cm', half: 1 }),
       F('front', 'Photo front', 'pphoto'), F('back', 'Photo back', 'pphoto'), F('side', 'Photo side', 'pphoto'), F('notes', 'Notes', 'long')],
@@ -1158,10 +1171,13 @@ const KINDS = {
   },
   naillog: {
     one: 'nail set', many: 'Nail log', facet: 'what', photo: 'photo', display: 'cards',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('what', 'What', 'select', { options: ['Full set', 'Fill', 'Repair', 'Care', 'Removed'], half: 1 }),
-      F('technique', 'Technique', 'select', { options: ['Biab', 'Gel', 'Polygel', 'Press-ons', 'Tips', 'Natural'], half: 1 }), F('shape', 'Shape', 'select', { options: ['Almond', 'Oval', 'Square', 'Squoval', 'Coffin', 'Stiletto', 'Round'], half: 1 }),
-      F('photo', 'Photo', 'photo'), F('design', 'Design and colour', 'text'), F('minutes', 'Minutes', 'num', { half: 1 }), F('off', 'Removed or broke on', 'date', { half: 1 }),
-      F('inspo', 'From inspiration', 'rel', { to: 'ideas' }), F('colors', 'Colours', 'rel', { to: 'ncolors', multi: 1 }), F('routine', 'Routine', 'rel', { to: 'nroutines', half: 1 }), F('notes', 'Notes', 'long')],
+    mainOnly: true,
+    fields: [F('photo', 'Photo', 'photo', { main: 1 }), F('what', 'What', 'select', { options: ['Full set', 'Fill', 'Repair', 'Care', 'Removed'], keep: 1, seg: 1, main: 1 }),
+      F('technique', 'Kind', 'select', { options: ['Biab', 'Gel', 'Polygel', 'Press-ons', 'Tips', 'Natural'], keep: 1, seg: 1, show: o => o === 'Biab' ? 'BIAB' : o, main: 1 }),
+      F('shape', 'Shape', 'select', { options: ['Almond', 'Oval', 'Square', 'Squoval', 'Coffin', 'Stiletto', 'Round'], keep: 1, tiles: o => NAIL_SHAPE[o] || '💅', main: 1 }),
+      F('colors', 'Colours used', 'rel', { to: 'ncolors', multi: 1, main: 1 }), F('design', 'Design', 'text', { main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }),
+      F('salon', 'Salon (for older sets in your archive)', 'text', { half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }), F('off', 'Removed or broke on', 'date', { half: 1 }),
+      F('inspo', 'From inspiration', 'rel', { to: 'ideas' }), F('routine', 'Routine', 'rel', { to: 'nroutines', half: 1 }), F('notes', 'Notes', 'long')],
     title: r => r.design || r.what || 'Nails', sorts: [['-date', 'Newest']],
     sub: r => [niceDate(r.date), r.technique, r.minutes ? r.minutes + ' min' : '', nailDays(r) != null ? `lasted ${nailDays(r)} days` : ''].filter(Boolean).join(' · ')
   },
@@ -1225,10 +1241,11 @@ const KINDS = {
   },
   cyclelog: {
     one: 'day', many: 'Cycle diary', facet: 'flow',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('flow', 'Bleeding', 'select', { options: ['None', 'Spotting', 'Light', 'Medium', 'Heavy'], half: 1 }),
-      F('symptoms', 'Body', 'multi', { options: CYCLE_SYM }), F('feel', 'Mood', 'multi', { options: ['Happy', 'Calm', 'Irritable', 'Anxious', 'Sad', 'Weepy', 'Sensitive', 'Low'] }),
+    mainOnly: true,
+    fields: [F('flow', 'Bleeding', 'select', { options: ['None', 'Spotting', 'Light', 'Medium', 'Heavy'], keep: 1, seg: 1, main: 1 }),
+      F('symptoms', 'Symptoms', 'multi', { options: CYCLE_SYM, keep: 1, main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }), F('feel', 'Mood', 'multi', { options: ['Happy', 'Calm', 'Irritable', 'Anxious', 'Sad', 'Weepy', 'Sensitive', 'Low'] }),
       F('energy', 'Energy', 'emo', { scale: EMO.energy }), F('libido', 'Desire', 'emo', { scale: EMO.libido }),
-      F('discharge', 'Discharge', 'select', { options: ['Dry', 'Sticky', 'Creamy', 'Watery', 'Egg white'], half: 1 }), F('notes', 'Notes', 'long')],
+      F('discharge', 'Discharge', 'select', { options: ['Dry', 'Sticky', 'Creamy', 'Watery', 'Egg white'], keep: 1, seg: 1, main: 1 }), F('notes', 'Notes', 'long')],
     title: r => r.date ? niceDate(r.date) : 'Day', sorts: [['-date', 'Newest']],
     sub: r => [cycleDayOn(r.date) ? `day ${cycleDayOn(r.date)}` : '', r.flow && r.flow !== 'None' ? '🩸 ' + r.flow.toLowerCase() : '', emoOf('energy', r.energy), [].concat(r.symptoms || []).slice(0, 3).join(', ')].filter(Boolean).join(' · ')
   },
@@ -1371,7 +1388,9 @@ const KINDS = {
   /* life: habits, routines, gifts and documents */
   habits: {
     one: 'habit', many: 'Habits',
-    fields: [F('name', 'Habit'), F('onDays', 'Days', 'multi', { options: WEEKDAYS }), F('per', 'Or: times a week', 'num', { half: 1 }), F('area', 'Area', 'select', { options: TASK_CATS, half: 1 }), F('goal', 'Goal', 'rel', { to: 'lgoals', half: 1 }),
+    beforeSave: D => { if (D.often && !(D.onDays || []).length && !num(D.per)) { if (D.often === 'Weekdays') D.onDays = WEEKDAYS.slice(0, 5); else if (D.often === '3× a week') D.per = 3; } },
+    fields: [F('name', 'Habit'), F('part', 'Part of', 'select', { options: ['Morning', 'Evening', 'Anytime'], keep: 1, seg: 1 }), F('often', 'How often', 'select', { options: ['Daily', 'Weekdays', '3× a week'], keep: 1, seg: 1 }),
+      F('remindAt', 'Soft nudge at', 'time', { half: 1 }), F('onDays', 'Days', 'multi', { options: WEEKDAYS }), F('per', 'Or: times a week', 'num', { half: 1 }), F('area', 'Area', 'select', { options: TASK_CATS, half: 1 }), F('goal', 'Goal', 'rel', { to: 'lgoals', half: 1 }),
       F('why', 'Why it matters', 'long'), F('paused', 'Paused', 'check')],
     sorts: [['name', 'A to Z'], ['-created', 'Newest']],
     hide: r => !!r.paused, hideLabel: 'Show paused',
@@ -5573,6 +5592,9 @@ function wishSmart(r) {
   else if (left != null) cards.push(`<div class="wscard wsmain ok"><small>You waited</small><b>Still want it?</b><small>Then buy it with a clear head, or let it go.</small></div>`);
   cards.push(`<div class="wscard"><small>🔔 Watch the price</small><b>${r.watch ? (tgt ? `Tell me below ${eur(tgt)}` : 'Watching') : 'Off'}</b><small>${[p ? 'now ' + eur(p) : '', low ? 'lowest seen ' + eur(low) : ''].filter(Boolean).join(' · ') || 'Turn it on under More'}</small></div>`);
   if (p && wears) cards.push(`<div class="wscard"><small>Cost per ${r.category === 'Clothing' ? 'wear' : 'use'}</small><b>${eur(p / wears)} if you ${r.category === 'Clothing' ? 'wear' : 'use'} it ${wears} times</b></div>`);
+  // for the new home: one tap puts this wish as an option under a kind of product on the moving list (it counts in the budget only once you pick it)
+  const inv = invLive().filter(x => INV_WANT.includes(invStatus(x))).sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b)))), on = r.homeItem && L.byId[r.homeItem];
+  cards.push(`<div class="wscard"><small>🏡 For the new home</small><b>${on ? `On the moving list › ${esc(titleOf(on))}` : 'Add it as an option to compare'}</b><div class="lwrap">${inv.slice(0, 12).map(x => `<button type="button" class="chip" data-act="wishhome" data-id="${r.id}" data-v="${x.id}" aria-pressed="${r.homeItem === x.id}">${esc(titleOf(x))}</button>`).join('')}<button type="button" class="chip" data-act="wishhome" data-id="${r.id}" data-v="new">+ new kind</button></div></div>`);
   return `<div class="wsmart">${cards.join('')}</div>`;
 }
 // several changes as one undo step: purchase, wish, goal and (for the closet) the piece
@@ -5745,7 +5767,7 @@ function choreFill(fill) {
    Every product has a budget and a few options you like (links, photos, prices). When you buy one, the app
    keeps what you really paid, archives the other options and logs the purchase in Finance. */
 const invAvg = id => { const p = invOpts(id).map(o => num(o.price)).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null; };
-const invBudget = r => num(r.budget) ?? invAvg(r.id);
+const invBudget = r => num(r.budget) ?? (r.chosen && L.byId[r.chosen] ? num(L.byId[r.chosen].price) : null);
 const BIG = /bank|bed\b|matras|kast|tafel|stoel|bureau|dressoir|tv-meubel|ladekast|fauteuil|boekenkast|eettafel/i;
 const invOpts = (id, all) => recs('invopts').filter(o => o.item === id && (all || !o.archived));
 const invLive = () => recs('inventory').filter(r => !['Teruggestuurd', 'Weg'].includes(invStatus(r)));
@@ -6189,7 +6211,7 @@ function fieldInner(kind, f, D) {
     }
     case 'acctiles': {
       // your accounts (and pots) as tiles: a pot sets "comes out of pot", any other account "paid from"
-      const l = fAccs().filter(a => f.pots || a.type !== 'Pot'), cur = f.pots ? (D.pot || D.account) : D[f.k], ca = L.byId[cur], kk = f.pots ? 'from' : f.k;
+      const l = fAccs().filter(a => f.pots || f.all || a.type !== 'Pot'), cur = f.pots ? (D.pot || D.account) : D[f.k], ca = L.byId[cur], kk = f.pots ? 'from' : f.k;
       if (!l.length) return span + '<p class="lnone">Add your accounts under Finance first.</p>';
       const pm = kind === 'fbills' && ca?.type === 'Pot' ? fPerMonth({ ...D, amount: num(D.amount) || 0 }) : 0;
       return span + `<div class="ltiles acctiles">${l.map(a => `<button type="button" class="ltile" data-acct="${kk}" data-id="${a.id}" aria-pressed="${a.id === cur}"><span>${esc(a.emoji || accIcon(a))}</span>${esc(a.name || 'Account')}</button>`).join('')}</div>${pm ? `<p class="lnone">Put aside in this pot: <b>${eur(pm)}</b> a month.</p>` : ''}`;
@@ -7872,7 +7894,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
-  if (!b || !C || b.closest('.sheet') && !['open', 'new'].includes(b.dataset.act)) return;
+  if (!b || !C || b.closest('.sheet') && !['open', 'new', 'occpay', 'wishhome'].includes(b.dataset.act)) return;
   const d = b.dataset, page = C.view(), u = PAGES[page] ? uiOf(page) : null;
   switch (d.act) {
     case 'open': openRecord(d.id); break;
@@ -7914,6 +7936,11 @@ document.addEventListener('click', async e => {
     case 'filter': u.filter[curSeg(page).key] = d.v; C.render(); break;
     case 'showall': u.all = !u.all; C.render(); break;
     case 'worun': woRun(d.id); break;
+    case 'wishhome': { const w = L.byId[d.id]; if (!w) break; let item = d.v;
+      if (item === 'new') { const n = String(prompt('What kind of product? (like TV, Sofa, Lamp)', '') || '').trim(); if (!n) break; item = await create('inventory', { name: n, status: 'Kiezen', room: 'Overig' }); }
+      if (w.homeItem === item && w.homeOpt && L.byId[w.homeOpt]) { C.toast('Already on the moving list.'); break; }
+      const opt = await create('invopts', { item, name: titleOf(w), price: num(w.price) ?? undefined, url: w.url || undefined, photo: w.photo || undefined, shop: w.shop || undefined, fromWish: w.id });
+      await save(w, { homeItem: item, homeOpt: opt }); C.toast(`Added as an option for ${titleOf(L.byId[item]) || 'the new home'}`); C.closeSheet(); openEditor('wishes', w.id); break; }
     case 'insnet': L.insNet = d.v; { const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; } C.render(); break;
     case 'lsize': { try { localStorage.setItem('lsize', d.v); } catch {} document.documentElement.dataset.lsize = d.v; const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
