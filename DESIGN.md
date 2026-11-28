@@ -300,3 +300,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Settings (18):** search on top and 6 groups: You, Look, Notifications, Today, Connections, Backup.
 - **Trip (19):** the weather on top; plan, outfits, packing and money as a slide toggle.
 - **Gifts (20):** a list of people with their birthday and ideas per person, a nudge 2 weeks before a birthday.
+- **No empty space, automatic (standing rule, Nov 2026):** checked on iPhone, iPad portrait and landscape and laptop. Panels in columns: a panel much taller than the rest spans the full width; two-column splits move blocks to the short column; Today moves blocks (More, Shop my stuff, Today's read, Keep up, Top 4) to the side column while that evens things out; the calendar's side cards sit under the calendar; an empty "Tonight" in Kitchen shows dinner ideas from her recipes; the money top row stacks until the screen is wide; Life on a phone keeps your week above the swipe cards.

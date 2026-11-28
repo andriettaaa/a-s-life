@@ -3715,7 +3715,10 @@ function kitFillHTML() {
 function kitTonightHTML() {
   const t = today(), din = recs('meals').find(m => m.date === t && m.slot === 'Dinner' && !m.away), r = din && L.byId[din.recipe];
   const stock = new Set(recs('ingredients').filter(i => i.stock).map(i => i.id));
-  if (!din) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
+  // nothing planned: three dinners you like as photo tiles, so the card is useful instead of empty
+  const sug = () => { const l = recs('recipes').filter(x => !x.archived && ['Dinner', 'Soup', undefined, ''].includes(x.category)); const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0); return [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3); };
+  if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
+  if (false) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
   const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? (r.ingredients || []).filter(id => !stock.has(id)).map(relName).filter(Boolean) : [];
   return `<section class="panel ktonight"><div class="ktph" style="${ph ? '' : `background:linear-gradient(160deg,${toneOf(r || din)})`}">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${foodEmo(name)}</span>`}</div>
     <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[r?.prep && `${r.prep} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
@@ -6885,6 +6888,32 @@ document.addEventListener('click', e => {
   const cd = e.target.closest?.('[data-learncards]'); if (cd) return learnCards(cd.dataset.learncards);
   if (e.target.closest?.('[data-learnlater]')) { L.learnShift = (L.learnShift || 0) + 1; C.render(); }
 });
+
+/* ---------- no empty space, automatically (owner's standing rule) ----------
+   After a page draws: in panels that flow in columns, a panel much taller than the rest spans the full width,
+   and in two-column splits blocks move from the long column to the short one until they end at about the same height. */
+function fillBalance(root = document) {
+  if (innerWidth < 700) return;
+  for (const c of root.querySelectorAll('#viewHost .panels')) {
+    if ((parseInt(getComputedStyle(c).columnCount) || 1) < 2) continue;
+    for (let n = 0; n < 2; n++) {
+      const kids = [...c.children].filter(k => k.offsetParent && !k.classList.contains('wide')); if (kids.length < 2) break;
+      const cols = new Map(); for (const k of kids) { const x = Math.round(k.getBoundingClientRect().left / 20); cols.set(x, Math.max(cols.get(x) || 0, k.getBoundingClientRect().bottom)); }
+      if (cols.size < 2) break; const bs = [...cols.values()], diff = Math.max(...bs) - Math.min(...bs); if (diff < 220) break;
+      const tall = kids.reduce((a, k) => k.getBoundingClientRect().height > a.getBoundingClientRect().height ? k : a); if (tall.getBoundingClientRect().height < diff * .8) break;
+      tall.classList.add('wide', 'autowide'); c.prepend(tall);
+    }
+  }
+  for (const sp of root.querySelectorAll('#viewHost .fsplit2')) {
+    const cols = [...sp.children].filter(k => k.offsetParent); if (cols.length !== 2 || cols[0].getBoundingClientRect().top !== cols[1].getBoundingClientRect().top) continue;
+    for (let n = 0; n < 4; n++) {
+      const [a, b] = cols.map(k => k.getBoundingClientRect().height), long = a > b ? cols[0] : cols[1], short = a > b ? cols[1] : cols[0], diff = Math.abs(a - b);
+      const last = [...long.children].filter(k => k.offsetParent).pop(); if (diff < 220 || !last || long.children.length < 2) break;
+      if (last.getBoundingClientRect().height > diff) break; short.append(last);
+    }
+  }
+}
+if (typeof document !== 'undefined') { let ft = 0; new MutationObserver(() => { clearTimeout(ft); ft = setTimeout(() => { try { fillBalance(); } catch {} }, 180); }).observe(document.documentElement, { childList: true, subtree: true }); addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout(() => { try { fillBalance(); } catch {} }, 250); }); }
 // kinds that open straight in the editor (forms more than things to look at)
 const EDIT_FIRST = new Set(['ftx', 'fincome', 'nlog', 'checkin', 'journal', 'suplog', 'drinklog', 'cyclelog', 'skinlog', 'nsteps', 'fset', 'calnote', 'sleep', 'meals']);
 function openRecord(id) {
@@ -10458,7 +10487,7 @@ function lifeOverview(host) {
   <div class="tiles lifenums">${aTile('Mood', mood != null ? r1(mood) + '/4' : '–', '30 days')}${aTile('Sleep', sleep != null ? r1(sleep) + ' h' : '–', 'average')}${aTile('Workouts', String(wo), '30 days')}${aTile('Routines', hp != null ? Math.round(hp) + '%' : '–', 'done')}</div>
   <div class="lanalinks">${[['plan/mindstats', 'Mind'], ['body/stats', 'Body'], ['plan/planstats', 'Life admin'], ['wish/stats', 'Wishlists'], ['kitchen/stats', 'Kitchen']].map(([v, l]) => `<button class="chip link" data-act="go" data-v="${v}">${l} stats</button>`).join('')}</div>
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="sleep">+ Sleep</button><button class="chip" data-act="new" data-v="workouts">+ Workout</button><button class="chip" data-act="new" data-v="wishes">+ Wish</button></div>
-  <div class="panels lifeareas"><div class="lifeleft wide0">${lifeYearHTML()}${lifeWeekHTML()}</div>
+  ${innerWidth < 700 ? `<div class="lifeleft">${lifeYearHTML()}${lifeWeekHTML()}</div>` : ''}<div class="panels lifeareas">${innerWidth < 700 ? '' : `<div class="lifeleft wide0">${lifeYearHTML()}${lifeWeekHTML()}</div>`}
     ${panel('Mind', planTile(), ['plan/today', 'My year'])}
     ${panel('Body', bodyTile() || quiet('Nothing for today yet.'), ['body/today', 'Body'])}
     ${panel('Life admin', `${nt ? `<p class="dline"><span>Next trip</span><b>${esc(tripName(nt))}</b></p>` : quiet('No trip planned.')}${gifts.length ? `<p class="dline"><span>Gift ideas</span><b>${gifts.length}</b></p>` : ''}`, ['care/trips', 'Trips'])}
