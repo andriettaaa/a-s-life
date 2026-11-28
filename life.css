@@ -2256,8 +2256,8 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .calside { display: grid; gap: 10px; min-width: 0; } .calside .panel { margin: 0; }
 .calsrow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; font-size: 13.5px; }
 .calsrow:first-of-type { border-top: 0; } .calsrow > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .calsrow small { flex: none; }
-@media (min-width: 1000px) { .calsplit.hasside { grid-template-columns: minmax(0, 1fr) 270px; } }
-@media (min-width: 700px) and (max-width: 999px) { .calsplit.hasside .calside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (min-width: 700px) { .calsplit.hasside .calside { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } }
 @media (max-width: 699px) { .calagenda .calag .calev, .calagenda .calag button[data-cal] { border-left: 3px solid currentColor; } }
 .secbar.mobtabs .mobextra { padding: 7px 0; font-size: 10px; align-content: center; }
 .secbar.mobtabs .mobextra .mtico { font-size: 16px; } .secbar.mobtabs .mobextra .mtn { background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 5px; font-size: 10px; font-weight: 700; }
@@ -2497,3 +2497,12 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .lcsun { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: grid; } .lcsun small { color: var(--muted); }
 .swcard { cursor: pointer; min-height: 240px; border-radius: 18px; padding: 18px; display: grid; align-content: end; gap: 8px; color: #fff; background: linear-gradient(160deg, #a8673d, #6b3f22); }
 .swcard b { font: 700 20px var(--display); } .swcard small { opacity: .85; font-size: 12px; }
+/* no empty space: tonight's empty card shows ideas; the money top row stacks until there is room for two real columns */
+.ktideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0; }
+.ktonight.empty .ktbody { align-content: center; }
+@media (max-width: 1400px) { .mtop { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1000px) and (max-width: 1400px) { .panels.kpanels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) and (max-width: 1400px) { .panels.kpanels { columns: 2; } }
+
+.panels > .autowide { column-span: all; }
+.lifeleft:not(.wide0) { margin-bottom: 12px; }
