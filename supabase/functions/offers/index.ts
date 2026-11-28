@@ -1263,14 +1263,15 @@ Deno.serve(async req => {
       const planId = same?.[0]?.id || crypto.randomUUID();
       const { error: e3 } = await sb.from('records').upsert({ user_id: uid, id: planId, kind: 'wplans', data: { ...plan, created: Date.now() }, updated_at: now });
       if (e3) throw e3;
-      // put the dinners, lunches and breakfasts straight into the meal plan on their dates; last run's own entries for this week make way
+      // the dinners, lunches and breakfasts go into the meal plan as SUGGESTIONS (sug: true) on their dates: nothing is final until she accepts it.
+      // last run's suggestions for this week that she did not accept or skip make way; accepted and skipped ones stay and keep their slot
       const { data: ms } = await sb.from('records').select('id,data').eq('user_id', uid).eq('kind', 'meals').gte('data->>date', start).lte('data->>date', end);
-      const autoOld = (ms || []).filter((r: any) => r.data?.auto && r.data?.week === start).map((r: any) => r.id);
-      const busy = new Set((ms || []).filter((r: any) => !(r.data?.auto && r.data?.week === start)).map((r: any) => `${r.data?.date}|${r.data?.away ? 'Dinner' : r.data?.slot}`));
+      const autoOld = (ms || []).filter((r: any) => r.data?.auto && r.data?.week === start && r.data?.sug === true).map((r: any) => r.id);
+      const busy = new Set((ms || []).filter((r: any) => !(r.data?.auto && r.data?.week === start && r.data?.sug === true)).map((r: any) => `${r.data?.date}|${r.data?.away ? 'Dinner' : r.data?.slot}`));
       const mrows: any[] = [];
       for (const [k, slot] of [['dinners', 'Dinner'], ['lunches', 'Lunch'], ['breakfasts', 'Breakfast']] as const) for (const m of ((plan as any)[k] || []) as any[]) for (const d of m.dates || []) {
         if (d < start || d > end || busy.has(`${d}|${slot}`)) continue; busy.add(`${d}|${slot}`);
-        mrows.push({ user_id: uid, id: crypto.randomUUID(), kind: 'meals', data: clean({ date: d, slot, recipe: m.recipe, what: m.recipe ? undefined : m.name, auto: true, week: start, created: Date.now() }), updated_at: now });
+        mrows.push({ user_id: uid, id: crypto.randomUUID(), kind: 'meals', data: clean({ date: d, slot, recipe: m.recipe, what: m.recipe ? undefined : m.name, auto: true, sug: true, week: start, created: Date.now() }), updated_at: now });
       }
       if (autoOld.length) { const { error } = await sb.from('records').delete().eq('user_id', uid).in('id', autoOld); if (error) throw error; }
       if (mrows.length) { const { error } = await sb.from('records').insert(mrows); if (error) throw error; }

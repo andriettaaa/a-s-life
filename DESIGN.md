@@ -322,3 +322,15 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Where:** both. "Add from screenshots" on Loyalty cards, "From screenshots" at the top of the + Add sheet and as a quick button on Today. Up to 20 at a time.
 - **Flow:** the app reads each screenshot (barcode or QR, and the text), guesses the type (loyalty card, online order, social insights), then shows a list to check: name, number, type and a tick. Save all saves only what is ticked.
 - **Per card:** the code (barcode or QR, or the number), the shop name with logo and colour, and the screenshot as the card's front photo. A name guessed from the card colour says "check it". A card you already have is unticked.
+
+## Suggestions and routines (Nov 2026)
+- **Suggestions are never final (standing rule):** the app and the nightly round only suggest. In planners a suggestion shows with a dashed border on its day, with Accept, Other and Skip, plus "Accept all" on top. Only accepted items count (groceries, calendar, notifications, stats). The Wednesday deals plan suggests meals instead of placing them.
+- **Routine builder** for workouts, skin, hair and nails, morning and evening, and cleaning: built like meals, from blocks (a video, an exercise or product from her lists, a typed step, a suggestion). Sections per kind as a guide (Warm-up, Main, Finisher, Cool-down; Cleanse, Treat, Moisturise, Protect; Wake, Body, Mind), and steps can also be added outside a section.
+- **Doing it:** both, she chooses: step by step (video, timer, rest) or a checklist.
+- **Planning:** weekdays with how long (this week, a number of weeks, until she stops), or loose dates in a calendar, with a time and a reminder.
+- **Copying:** a week (to next week or the next 4 weeks), a day (to one or more days), save as a template, duplicate a routine.
+- **Where:** Today at its time with Start and Move to tomorrow, in the calendar and week glance, and a week view in the area itself (Train, Skin, Hair, Nails, Cleaning).
+- **What the app suggests:** a week plan (goal, cycle, agenda), swaps and missing steps (lighter exercise on pain, SPF with retinal), and saved videos and tips not done yet.
+- **A suggestion left alone** moves on to the next free day until she accepts or skips it.
+- **Existing routines are converted** into the new builder (nail routines, skincare products per day, workout plans); she checks each converted routine once.
+- **Reminders per routine:** in a bundle, at its own time, or none.

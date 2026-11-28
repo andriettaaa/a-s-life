@@ -2607,3 +2607,59 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .bulkrow .sttick { all: unset; box-sizing: border-box; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; font-weight: 700; color: var(--accent-ink); }
 .bulkrow .sttick.on { background: var(--accent, #2e7d5b); border-color: var(--accent, #2e7d5b); }
 .bulkprog { margin-bottom: 8px; } .bulkadd { background: var(--surface-2); border-radius: 12px; }
+/* suggestions: dashed until accepted */
+.sugchip { display: inline-flex; align-items: center; gap: 4px; border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 12px; padding: 2px 4px 2px 2px; max-width: 100%; min-width: 0; }
+.sugchip .sugname { all: unset; cursor: pointer; padding: 4px 6px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sugbtns { display: inline-flex; gap: 3px; flex: none; } .sugbtns button { all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--surface-2); color: var(--ink); }
+.sugbtns button[data-sug="ok"], .sugbtns button[data-rtnidea]:first-child { background: var(--accent); color: var(--accent-ink); }
+.sugbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 14px; margin: 0 0 10px; font-size: 13.5px; }
+.sugcard { border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 14px; padding: 10px 12px; }
+/* routines */
+.rareas { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; margin-bottom: 12px; } .rareas button { white-space: nowrap; }
+.rideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.rsug { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .rsug > span:first-child { display: grid; min-width: 0; } .rsug small { color: var(--muted); font-size: 12px; }
+.rweek { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
+@media (max-width: 999px) { .rweek { grid-template-columns: 1fr; } .rday { flex-flow: row wrap; align-items: center; } .rday .rdh { width: 100%; } }
+.rday { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 70px; }
+.rday.now { border-color: var(--accent); } .rdh { display: flex; align-items: center; gap: 6px; } .rdh small { color: var(--muted); } .rdh .iconbtn { margin-left: auto; }
+.rchip { display: inline-flex; align-items: center; gap: 3px; border-radius: 10px; background: var(--surface-2); max-width: 100%; min-width: 0; border-left: 3px solid var(--c, var(--accent)); }
+.rchip > button { all: unset; cursor: pointer; padding: 5px 7px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .rchip small { color: var(--muted); margin-left: 4px; }
+.rchip.sug { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); padding-right: 3px; } .rchip.done b { text-decoration: line-through; opacity: .6; }
+.rc-body { --c: var(--cal-body); } .rc-life { --c: var(--cal-life); } .rc-home { --c: var(--cal-home); }
+.rtools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.rh2 { font-size: 18px; margin: 6px 0 10px; }
+.rcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.rcm { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; min-width: 0; } .rce { font-size: 26px; line-height: 1; }
+.rsm { display: grid; min-width: 0; flex: 1; } .rsm small { color: var(--muted); font-size: 12px; } .rsecs { font-size: 11.5px !important; }
+.rcb, .rbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.rname { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+.rsec { border-top: 1px solid var(--line); padding: 8px 0; } .rsech { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.rstep { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; }
+.rstep img, .rsic { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; }
+.rsb { display: flex; gap: 2px; } .rsb .iconbtn[disabled] { opacity: .3; }
+.radd { background: var(--surface-2); border-radius: 14px; padding: 10px; display: grid; gap: 8px; margin: 6px 0; }
+.radd .seg { flex-wrap: wrap; }
+.rpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
+.rpick button { all: unset; cursor: pointer; display: grid; gap: 3px; background: var(--surface); border-radius: 12px; padding: 6px; font-size: 12px; min-width: 0; }
+.rpick img, .rpick span { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; font-size: 22px; }
+.rpick b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; } .rtext { display: grid; gap: 6px; }
+.rsugs { display: grid; gap: 6px; }
+.rdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0; }
+.rdays button, .rcal button { all: unset; cursor: pointer; text-align: center; padding: 9px 0; border-radius: 10px; background: var(--surface-2); font-weight: 700; font-size: 13px; display: grid; }
+.rdays button[aria-pressed="true"], .rcal button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); } .rcal button[disabled] { opacity: .35; cursor: default; }
+.rcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0; } .rcal > b { text-align: center; font-size: 11px; color: var(--muted); } .rcal small { font-size: 10px; font-weight: 500; opacity: .75; }
+.rrun { display: grid; gap: 10px; justify-items: start; } .rrun h2 { margin: 0; font-size: 26px; } .rset { font-size: 17px; font-weight: 600; margin: 0; }
+.rph { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; }
+.rlist { display: grid; } .rli { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); width: 100%; }
+.rli.on .sttick { background: var(--accent); border-color: var(--accent); } .rli.on b { text-decoration: line-through; opacity: .55; }
+.rstrip .rweek { margin-bottom: 0; }
+.trrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .trrow:first-of-type { border-top: 0; }
+.trrow > span:first-child { display: grid; min-width: 0; } .trrow small { color: var(--muted); font-size: 12px; } .trrow.done b { text-decoration: line-through; opacity: .6; }
+.trrow.sug { border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 12px; padding: 8px 10px; margin-top: 6px; } .trb { display: flex; gap: 6px; flex: none; }
+.rtnsheet .sb, .rtnsheet { overflow-x: hidden; } .rtnsheet .rareas, .rareas { display: flex; width: 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.rday { align-items: flex-start; } @media (max-width: 999px) { .rday { min-height: 0; padding: 8px 10px; } .rday .rdh { width: auto; flex: 0 0 auto; min-width: 64px; } .rday > .lnone { margin: 0; } .rday .rdh .iconbtn { margin-left: 4px; } }
+.radd .seg { display: flex; flex-wrap: wrap; width: 100%; } .rtnsheet .sb > *, .radd > * { max-width: 100%; min-width: 0; }
+@media (max-width: 999px) { .rstrip .rweek { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; } .rstrip .rday { flex-direction: column; flex-flow: column; align-items: flex-start; min-height: 64px; } }
+.rday > .lnone { display: inline; width: auto; margin: 0; }

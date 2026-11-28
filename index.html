@@ -2513,7 +2513,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v261';
+const APP_VERSION = 'hangtag-v262';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2803,6 +2803,7 @@ const NOTI = [
   ['progress', 'Progress photos', 'Your first training day of the week: photos and measurements', '08:00'],
   ['period', 'Period coming', 'Two days before your period is due', '08:00'],
   ['keepup', 'Keep up training and home', 'A soft nudge when you have not trained or cleaned for 3 days', '12:45'],
+  ['routines', 'Routines today', 'Your planned routines with their time (per routine: in a bundle, at its time or none)', '07:15'],
   ['sleepask', 'Rate your night', 'When last night has no rating yet: tap and rate it in one tap', '10:00'],
   ['freezer', 'Freezer', 'Sundays: what has been in the freezer for 3 months or more', '17:00'],
   ['shopday', 'Shopping day', 'On the day you pick under Kitchen › Deals: your grocery list per shop', '10:00'],
@@ -2818,7 +2819,7 @@ const NOTI = [
 ];
 const notiCfg = () => S.prefs.notify || {};
 // the same split as the notify function: with bundling on, each one rides along in one of four messages a day
-const NOTI_BUNDLE = { morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
+const NOTI_BUNDLE = { routines: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
   eatlunch: 'midday', eatsnack: 'midday', bills: 'midday', keepup: 'midday', shopask: 'evening', weekly: 'evening', weekahead: 'evening', socialweek: 'evening', foodweek: 'evening', movelist: 'evening', fillstep: 'evening', bedtime: 'bedtime', evening: 'bedtime' };
 const BUNDLE_LABEL = { morning: '🌅 Morning', midday: '☀️ Midday', evening: '🌆 Evening', bedtime: '🌙 Bedtime' };
 const NOTI_SUNDAY = new Set(['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask']);
@@ -2826,7 +2827,7 @@ const NOTI_GROUPS = [
   ['day', '🌅 Your day', ['morning', 'evening', 'bedtime']],
   ['food', '🍳 Food and groceries', ['eatbf', 'eatlunch', 'eatsnack', 'shopday', 'shopask', 'freezer', 'foodweek']],
   ['money', '💶 Money', ['payday', 'bills', 'budget', 'applepay', 'weekly', 'movelist']],
-  ['care', '💆🏾‍♀️ Body and care', ['sleepask', 'progress', 'period', 'skindiary', 'keepup']],
+  ['care', '💆🏾‍♀️ Body and care', ['routines', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
   ['social', '📱 Content', ['content', 'socialweek']],
   ['plan', '🗓 Planning and reminders', ['fillstep', 'reminders', 'weekahead']]
 ];
@@ -2974,11 +2975,11 @@ function wiggleDone() {
 const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['more', '➕ More parts (folded)']];
-const TODAY_DEF = { greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, more: true, learn: true, ltk: true };
+const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['more', '➕ More parts (folded)']];
+const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, more: true, learn: true, ltk: true };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'top', 'keepup', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'routines', 'top', 'keepup', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -3046,7 +3047,7 @@ function renderOverview(host) {
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
     pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
-    learn: () => X().learn || '', ltk: () => X().ltk || '',
+    learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
