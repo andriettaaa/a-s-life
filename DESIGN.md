@@ -212,3 +212,8 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Home iPhone: N1 (rooms as rings). iPad: N3. Social iPhone: O2 (pipeline as cards to swipe). iPad: O3.
 - The four tab groups per section (iPhone T2, iPad): Kitchen Today (Today, Stats), Cook (Recipes, Meal plan), Food (Food log, Drinks, Cooked), Shop (Pantry, Groceries, Deals, Gear). Closet: Closet (Closet, Closet stats), Wishes, Outfits (Outfits, Outfit diary), Travel. Finance: Today, Spending (All, Fixed costs, Insurance, Impulses), Goals (Goals, Debt, Forecast), Review (Year, Net worth, Months, Loyalty cards). Life: Today (Today, Stats), Mind, Body, Admin (Life admin, Wishlist). Home: Today, Cleaning, Care (Plants, Repairs), Moving (Moving, Moodboard). Social: Today (Today, Tasks), Create, Results, Library.
 - She asked to put live whatever is ready, in steps: 1 Today, 2 tabs, 3 section pages.
+
+## Chores form (Nov 2026)
+- New chore: start from a template (Bathroom, Kitchen reset, Bedding, Laundry, Hoover and mop, Windows, Fridge clean-out, Toilet) with steps, time and how often filled in.
+- Rooms as tiles with an emoji, in English (stored values stay as they were). How often and best day as chips in a fixed order, time as chips (5 min to 1 hour), steps as a list of rows (edit, remove, add on Enter).
+- Start opens the do mode: timer, tick steps, and at the end "How fresh?" (😐 🙂 ✨).
