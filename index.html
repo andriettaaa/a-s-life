@@ -2125,6 +2125,7 @@ function openTripEditor(id, stay) {
       <div class="field"><label for="t-days">Number of days</label><input id="t-days" type="number" min="1" max="60" inputmode="numeric" value="${T.days}"></div>
       <div class="field full"><label for="t-name">Name (optional)</label><input id="t-name" value="${esc(T.name || '')}" placeholder="e.g. Girls' weekend Lisbon"></div>
       <div class="field full"><span class="lbl">Kind of trip · tap all that apply</span><div class="togglegroup">${optList('tripTypes', TRIP_TYPES, T.types).map(x => `<button type="button" class="chip" data-ttype="${esc(x)}" aria-pressed="${T.types.includes(x)}">${esc(x)}</button>`).join('')}${ownBtn('tripTypes', 'ttype')}</div></div>
+      <div class="field"><label for="t-budget">Budget (€)</label><input id="t-budget" inputmode="decimal" value="${T.budget != null ? String(T.budget).replace('.', ',') : ''}" placeholder="e.g. 600"></div><div class="field"><label for="t-spent">Spent so far (€)</label><input id="t-spent" inputmode="decimal" value="${T.spent != null ? String(T.spent).replace('.', ',') : ''}" placeholder="0"></div>
       <div class="field full"><label for="t-bags">Bags</label><input id="t-bags" value="${esc((T.bags || []).join(', '))}" placeholder="Carry-on, Checked"><span class="muted" style="font-size:12.5px">Separate with commas. Pieces and essentials can be divided over these.</span></div>
       ${!id && others.length ? `<div class="field full"><label for="t-copy">Start from an earlier trip</label><select id="t-copy"><option value="">Start empty</option>${others.map(o => `<option value="${esc(o.id)}">${esc(o.name || o.dest?.name || 'Trip')} (${tripRange(o)})</option>`).join('')}</select><span class="muted" style="font-size:12.5px">Copies its packing list, essentials and bags (all unticked).</span></div>` : ''}
       <label class="field full" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="t-wears" ${T.countWears !== false ? 'checked' : ''} style="width:auto"> Count trip outfits as wears once the days have passed</label>
@@ -2155,6 +2156,7 @@ function openTripEditor(id, stay) {
     T.days = clamp(parseInt($('#t-days', sh).value, 10) || 1, 1, 60);
     T.name = $('#t-name', sh).value.trim();
     T.bags = $('#t-bags', sh).value.split(',').map(s => s.trim()).filter(Boolean); if (!T.bags.length) T.bags = ['Carry-on'];
+    { const n = v => { const x = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(x) ? null : x; }; T.budget = n($('#t-budget', sh).value); T.spent = n($('#t-spent', sh).value); }
     T.countWears = $('#t-wears', sh).checked;
     const from = $('#t-copy', sh)?.value && tripById($('#t-copy', sh).value);
     if (from) { T.pack = (from.pack || []).map(p => ({ id: p.id, bag: p.bag })); T.extras = (from.extras || []).map(x => ({ t: x.t, bag: x.bag })); T.bags = from.bags?.length ? [...from.bags] : T.bags; }
@@ -2471,7 +2473,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v252';
+const APP_VERSION = 'hangtag-v254';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3942,6 +3944,17 @@ function openEditor(id, opts = {}) {
     };
     syncGone(); stEl.addEventListener('change', syncGone);
   }
+  // the form shows what matters first (name, what it is, size, price, colours, season); the rest folds under More
+  { const form = $('.form', sh), pick = sel => $(sel, form)?.closest('.field');
+    const top = [pick('#f-name'), pick('#f-cat'), pick('#f-size'), pick('#f-price'), pick('#f-colors'), pick('[data-multi="seasons"]')].filter(Boolean);
+    const catF = pick('#f-cat'); if (catF) { const sel = $('#f-cat', sh), CE = { tops: '👚', bottoms: '👖', dresses: '👗', knitwear: '🧶', outerwear: '🧥', shoes: '👟', bags: '👜', accessories: '💍', activewear: '🏃🏾‍♀️', swim: '👙' };
+      const tiles = () => `<div class="ltiles cattiles">${cats().map(c => `<button type="button" class="ltile" data-cattile="${esc(c)}" aria-pressed="${sel.value === c}"><span>${CE[catKey(c)] || '🏷'}</span>${esc(c.replace(' & lounge', ''))}</button>`).join('')}</div>`;
+      catF.classList.add('full'); sel.hidden = true; sel.insertAdjacentHTML('afterend', tiles());
+      catF.addEventListener('click', e => { const b = e.target.closest('[data-cattile]'); if (!b) return; sel.value = b.dataset.cattile; sel.dispatchEvent(new Event('change', { bubbles: true })); $('.cattiles', catF).outerHTML = tiles(); }); }
+    if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span>Type, brand, material, fit, occasion, condition, where it is, care…</span></summary><div class="form"></div>';
+      for (const f of [...form.children]) if (!top.includes(f)) more.lastElementChild.append(f);
+      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Care'), careG = $('.caregroups', sh); if (careH) more.append(careH); if (careG) more.append(careG);
+      const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true; } }
   // under the big photo: the colours as dots and the kind, seasons and occasions as chips, so you see the piece at a glance
   const drawPChips = () => { const box = $('#pchips', sh); if (!box) return; const sw = n => (COLORS.find(c => c[0] === n) || [n, '#ccc'])[1]; box.innerHTML = `${it.colors.map(n => `<span class="pdot" title="${esc(n)}" style="background:${sw(n) === 'multi' ? 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)' : sw(n)}"></span>`).join('')}${[$('#f-cat', sh)?.value || it.cat, ...it.seasons, ...it.occasions].filter(Boolean).map(x => `<span class="chip on">${esc(x)}</span>`).join('')}`; };
   const colorNames = () => { $('#f-colornames', sh).textContent = it.colors.length ? `Picked: ${it.colors.join(', ')}` : ''; };

@@ -250,3 +250,25 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Meal (B + C):** meal moment as a slide toggle, date, your plate on top (C), then your recipes as photo tiles (picked one, this meal's category, favourites and most cooked first; the rest in a list), or from the pantry, or write it, Eating out, leftovers as a slide toggle.
 - **Workout (A + B + C):** log fast: what you did as tinted tiles, how long and how hard as slide toggles, how you feel now (5 faces), where you felt it, again?, a progress photo and a note; the rest under More. Logging means done, today. Your plan for today shows as a "Ready? ▶ Start" card on Body and Routine; Start opens a set-by-set runner with last time's weight filled in, a 1:30 rest timer, a cheer on a new best, and Finish saves the sets and asks how it went.
 - **Life overview on laptop:** your week and the area cards flow in three columns, no gap under a short column. Mood and energy chips read in English.
+- **Beauty product (1):** scan the barcode or paste a link first, photo, name, what it is as tinted tiles, when (AM / PM / Both) and opened (Sealed / Today / Earlier) as slide toggles; actives, concerns, PAO and review under More.
+- **Closet piece (2):** photo first (or a shop link), what it is as tiles, colour as dots, season as a slide toggle, and size and price on top too; brand, material and occasion under More.
+- **Check-in (3), more extensive:** mood and energy faces, sleep with a night slide toggle, plus stress faces, what played a part, body and skin today, win of the day, 3 things you are grateful for, tomorrow's top 3 (goes to Today), screen time and water, and a different journal prompt each evening.
+- **Post (4):** one post can go to several platforms at once; format and step as slide toggles; the post time suggests your best time. Tasks and goals get the same style.
+- **All other forms:** the same pattern (tiles, slide toggles, the important things on top, the rest under More).
+- **Nails set (5):** photo, kind (Gel / BIAB / Polish / Press-on) as a slide toggle, shape as tiles, colours as dots. She is her own nail tech since summer; a salon field stays for the archive (older photos she uploads later).
+- **Sleep (6):** keeps the sleep clock chosen earlier (drag moon and sun, hours in the middle, how rested as emoji, the rest under More).
+- **Pantry (7):** keeps the earlier choices: photo tiles, use-by first, stock and best-before after buying.
+- **Appointment (8):** the earlier calendar item (one line, day strip with a time wheel, templates) plus what it is as tiles, a reminder slide toggle (1 hour / 1 day / both), the place and the travel time.
+- **Habit and routine step (9):** name, part of (Morning / Evening / Anytime) and how often as slide toggles, plus a reminder time for a soft nudge; habits show as rings with streaks.
+- **Supplement (10):** scan or paste a link, when (AM / PM / Both) and with food as slide toggles, plus days left and a nudge to buy more.
+- **Trip (11):** place and dates, kind of trip as a slide toggle, weather and packing list made for her, plus a budget with what she already spent.
+- **Gift (12):** for whom (chips), occasion as a slide toggle, paste a link.
+- **Cycle (13):** bleeding and discharge as slide toggles, symptoms as chips.
+- **Skin diary (14):** three photos (front, left, right), skin score, new spots as a slide toggle, plus triggers (cycle, food, stress, a product).
+- **Hair wash day (15):** steps as chips, style as tiles, plus the products used and how long the style lasted.
+- **Plant (16):** photo, name and place, water every … as a slide toggle.
+- **Repair or job (17):** what and where, who does it and how urgent as slide toggles, plus a photo of the problem and the cost.
+- **Moving list item (18):** what and which room, status as a slide toggle, budget and options, plus a moodboard (a photo per option to compare). Wishlist items can easily be marked for the moving list; they do not count in the budget. Per kind of product she keeps many options (like 10 links of different TVs or sofas).
+- **Savings goal (19):** name, amount and date, kind as tiles, what she needs per month, plus the pot she saves in.
+- **Income (20):** big amount, account, kind and repeats as slide toggles, plus splitting it over her pots right away.
+- **Moving list (A + B + C):** one tap on a wish ("For the new home", with the kind of product like TV or Sofa); the moving list shows a board per kind with all options (per room as a slide toggle); compare options side by side and pick one. Options do not count in the moving budget; the picked one does.
