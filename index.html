@@ -2473,7 +2473,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v255';
+const APP_VERSION = 'hangtag-v256';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2908,11 +2908,11 @@ function wiggleDone() {
 const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['more', '➕ More parts (folded)']];
-const TODAY_DEF = { greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, more: true };
+const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['more', '➕ More parts (folded)']];
+const TODAY_DEF = { greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, more: true, learn: true, ltk: true };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'top', 'keepup', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'top', 'keepup', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -2980,6 +2980,7 @@ function renderOverview(host) {
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
     pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
+    learn: () => X().learn || '', ltk: () => X().ltk || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
@@ -4610,7 +4611,7 @@ async function start(session) {
     // a closet wish from the inbox; hands back null, so undo removes it again
     // linking a purchase in Finance to pieces: the pieces to pick from, a change to one, and a new one
     closetCats: () => cats(),
-    closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, where: i.where || '', loanTo: i.loanTo || '' })),
+    closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
     // Plan my week: the weather of a day, and the outfit planned on a day
     wxDay: d => { const w = wxDay(d); return w ? { ...w, icon: wmo(w.c)[1], word: wmo(w.c)[2] } : null; },
     closetDayOutfit: d => S.days?.[d]?.outfit || '',

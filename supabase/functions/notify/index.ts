@@ -100,6 +100,9 @@ async function weatherLine(today: string) {
 function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '') {
   const lines: string[] = [...(wx ? [wx] : []), ...dayPlan(recs, today, prefs)];
   // safe to spend as the app last worked it out (it saves a small snapshot each day you open Today)
+  // today's read from her resources: the same pick as the card on Today (sorted by id, one step per day)
+  { const pool = recs.filter(r => (r.kind === 'reslinks' || r.kind === 'skinlinks') && (r.url || r.notes || String(r.takeaways || '').trim())).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    if (pool.length) { const n = Math.floor(fromISO(today).getTime() / 864e5), r = pool[((n % pool.length) + pool.length) % pool.length]; lines.push(`Today’s read: ${r.name || 'a resource'}${r.mins ? ` (${r.mins} min)` : ''}`); } }
   const sn = prefs?.snap; if (sn && typeof sn.safe === 'number' && sn.day >= addDays(today, -1)) lines.push(`Safe to spend: ${sn.safe < 0 ? '-' : ''}${eur(Math.abs(sn.safe))} a day`);
   if (outfit) lines.push('Outfit: ' + outfit);
   const bf = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === 'Breakfast' && !r.away);
