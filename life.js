@@ -1221,6 +1221,13 @@ const KINDS = {
       F('score', 'Review', 'rating'), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
     sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% over' : ''].filter(Boolean).join(' · ')
   },
+  rtn: {
+    one: 'routine', many: 'Routines',
+    fields: [F('name', 'Name'), F('area', 'Kind', 'select', { options: ['Workout', 'Skin', 'Hair', 'Nails', 'Day', 'Cleaning'] }), F('notes', 'Notes', 'long')],
+    sub: r => [r.area, plural([].concat(r.steps || []).length, 'step')].join(' · ')
+  },
+  rplan: { one: 'planned routine', many: 'Planned routines', fields: [F('routine', 'Routine', 'rel', { to: 'rtn' }), F('time', 'Time')], title: r => L.byId[r.routine] ? titleOf(L.byId[r.routine]) : 'Routine' },
+  rtpl: { one: 'week template', many: 'Week templates', fields: [F('name', 'Name')] },
   nroutines: {
     one: 'routine', many: 'Nail routines', display: 'cards',
     fields: [F('name', 'Name (e.g. BIAB fill)'), F('emoji', 'Emoji', 'text', { half: 1 }), F('minutes', 'Duration ± (min)', 'num', { half: 1 }), F('parts', 'Parts in this order', 'multi', { options: NPARTS.map(p => p[0]) }),
@@ -1784,8 +1791,8 @@ const SECTIONS = [
     // a third layer inside a group: Body › Health, Train, Beauty
     subs: { body: { health: ['Health', P.moon], train: ['Train', P.run], beauty: ['Beauty', P.drop] } },
     views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar],
-      ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Routines', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
-      ['body/today', 'Overview', P.grid, 'body'],
+      ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Habits', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
+      ['body/today', 'Overview', P.grid, 'body'], ['care/routines', 'Routines', P.repeat, 'body'],
       ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
       ['fit/routine', 'Routine', P.list, 'body', 'train'], ['fit/log', 'Logbook', P.pen, 'body', 'train'], ['fit/workouts', 'Workouts', P.run, 'body', 'train'], ['fit/library', 'Videos', P.star, 'body', 'train'], ['fit/plans', 'Plans', P.list, 'body', 'train'], ['fit/exercises', 'Exercises', P.dumbbell, 'body', 'train'], ['fit/fgoals', 'Goals', P.target, 'body', 'train'], ['fit/body', 'Body', P.scale, 'body', 'train'], ['fit/stats', 'Analysis', P.trend, 'body', 'train'], ['fit/res', 'Resources', P.book, 'body', 'train'], ['fit/gear', 'Gear', P.box, 'body', 'train'],
       ['care/beauty', 'Products', P.drop, 'body', 'beauty'], ['care/skin', 'Skincare', P.flask, 'body', 'beauty'], ['care/skinmonth', 'Month', P.calendar, 'body', 'beauty'], ['care/skinstats', 'Skin stats', P.trend, 'body', 'beauty'], ['care/skinres', 'Resources', P.book, 'body', 'beauty'], ['care/hair', 'Hair', P.drop, 'body', 'beauty'], ['care/nails', 'Nails', P.sparkle, 'body', 'beauty'], ['care/perfume', 'Perfume', P.star, 'body', 'beauty'], ['care/diary', 'Skin diary', P.camera, 'body', 'beauty'], ['care/bdeals', 'Deals', P.tag, 'body', 'beauty'], ['body/stats', 'Analysis', P.trend, 'body'],
@@ -1922,6 +1929,7 @@ const PAGES = {
   'social/inspo': { title: 'Inspiration', segs: [{ kind: 'inspo' }] },
   'social/shop': { render: shopPage, adds: ['beauty', 'nprods', 'inventory', 'wishes', 'posts'] },
   'care/learned': { render: learnedPage, adds: ['reslinks'] },
+  'care/routines': { render: routinesPage, adds: ['rtn'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
   'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
   'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
@@ -1953,13 +1961,14 @@ const PAGES = {
   'fit/body': { title: 'Body', segs: [{ kind: 'body', top: bodyTop }] },
   'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] }
 };
+for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
 for (const k of ['plan/mindstats', 'body/stats', 'plan/planstats', 'wish/stats', 'kitchen/stats', 'care/skinstats', 'fit/stats', 'social/insights']) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { anaUnify(h, k); } catch (e) { console.error(e); } }; }
 const segsOf = page => (PAGES[page]?.segs || []).map(s => ({ key: s.key || s.kind, label: s.label || KINDS[s.kind].many, tools: true, ...s }));
 const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: '', sort: {}, filter: {}, all: false });
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -4525,11 +4534,411 @@ function mealClean() {
     C.closeSheet(); C.toast(`Removed ${plural(junk.length, 'meal')}`);
   };
 }
+/* ---------- suggestions: nothing is final until you accept it ----------
+   Meals from the deals plan and routines the app proposes carry sug: true. recs() leaves them out, so they never reach
+   your groceries, calendar, notifications or stats. They show with a dashed border, with Accept, Other and Skip.
+   Skip keeps the record as sug: 'skip' so the same proposal does not come back. One left alone moves on to the next free day. */
+const sugsOf = kind => L.all.filter(r => r.kind === kind && r.sug === true);
+let sugMoved = false;
+function sugShift() {
+  if (sugMoved || !C || !L.all.length) return; sugMoved = true; const t = today(), rows = new Map();
+  if (!C.prefs().sugMig) { for (const m of L.all.filter(r => r.kind === 'meals' && r.auto && r.sug === undefined && r.date >= t)) rows.set(m.id, { id: m.id, kind: 'meals', data: { ...dataOf(m), sug: true } }); C.savePrefs({ sugMig: true }).catch(() => {}); }
+  const taken = (d, slot, id) => L.all.some(x => x.kind === 'meals' && x.date === d && x.slot === slot && x.id !== id && x.sug !== 'skip');
+  for (const m of sugsOf('meals').filter(m => m.date < t)) { let d = t; for (let i = 0; i < 14 && taken(d, m.slot, m.id); i++) d = addDays(d, 1); rows.set(m.id, { id: m.id, kind: 'meals', data: { ...dataOf(m), date: d } }); }
+  for (const p of sugsOf('rplan')) { const ds = [].concat(p.dates || []); if (!ds.some(d => d < t)) continue; const fut = new Set(ds.filter(d => d >= t)); for (const _ of ds.filter(d => d < t)) { let n = t; while (fut.has(n)) n = addDays(n, 1); fut.add(n); } rows.set(p.id, { id: p.id, kind: 'rplan', data: { ...dataOf(p), dates: [...fut].sort() } }); }
+  if (rows.size) putMany([...rows.values()], null, 'Suggestions moved on').catch(() => { sugMoved = false; });
+}
+const sugBtns = id => `<span class="sugbtns"><button type="button" data-sug="ok" data-id="${id}" aria-label="Accept">✓</button><button type="button" data-sug="other" data-id="${id}" aria-label="Another suggestion">↻</button><button type="button" data-sug="skip" data-id="${id}" aria-label="Skip">✕</button></span>`;
+async function sugAct(id, act) {
+  const r = L.byId[id]; if (!r) return;
+  try {
+    if (act === 'ok') { await save(r, { sug: false }); C.toast('✓ Accepted'); }
+    else if (act === 'skip') { await save(r, { sug: 'skip' }); C.toast('Skipped'); }
+    else if (r.kind === 'meals') {
+      const ws = weekMon(r.date), used = new Set(L.all.filter(x => x.kind === 'meals' && x.date >= ws && x.date <= addDays(ws, 6) && x.sug !== 'skip').map(x => x.recipe || x.what));
+      const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name)), n = pool[0];
+      if (n) { await save(r, { recipe: n.recipe || '', what: n.recipe ? '' : (n.name || 'Meal') }); C.toast('↻ Another suggestion'); }
+      else { await save(r, { sug: 'skip' }); openSlot(r.date, r.slot); }
+    } else if (r.kind === 'rplan') {
+      const cur = L.byId[r.routine], same = recs('rtn').filter(x => x.id !== r.routine && x.area === cur?.area), n = same[Math.floor(Math.random() * same.length)];
+      if (n) { await save(r, { routine: n.id }); C.toast('↻ Another routine'); } else { await save(r, { sug: 'skip' }); C.toast('No other routine of this kind yet'); }
+    }
+  } catch (e) { failed(e); }
+  C.render();
+}
+async function sugAll(kind, from, to) {
+  const l = sugsOf(kind).filter(r => kind === 'meals' ? r.date >= from && r.date <= to : [].concat(r.dates || []).some(d => d >= from && d <= to));
+  if (!l.length) return; await putMany(l.map(r => ({ id: r.id, kind: r.kind, data: { ...dataOf(r), sug: false } })), null, `Accepted ${plural(l.length, 'suggestion')}`); C.toast(`✓ ${plural(l.length, 'suggestion')} accepted`); C.render();
+}
+document.addEventListener('click', e => {
+  if (!C) return; const b = e.target.closest?.('[data-sug]'); if (b) { e.stopPropagation(); return sugAct(b.dataset.id, b.dataset.sug); }
+  const a = e.target.closest?.('[data-sugall]'); if (a) sugAll(a.dataset.sugall, a.dataset.from, a.dataset.to);
+}, true);
+// the suggested meals of a week as dashed chips per slot
+const sugMealChips = (d, s) => sugsOf('meals').filter(x => x.date === d && x.slot === s).map(x => `<span class="sugchip"><button type="button" class="sugname" data-act="open" data-id="${x.id}">✨ ${esc(titleOf(x))}</button>${sugBtns(x.id)}</span>`).join('');
+function sugMealBar(from, to) {
+  const n = sugsOf('meals').filter(x => x.date >= from && x.date <= to).length; if (!n) return '';
+  return `<div class="sugbar"><span>✨ <b>${plural(n, 'suggestion')}</b> this week. Only what you accept goes on your grocery list and calendar.</span><button type="button" class="btn small primary" data-sugall="meals" data-from="${from}" data-to="${to}">Accept all ${n}</button></div>`;
+}
+
+/* ---------- routines: build like a meal, plan on many days, copy ----------
+   A routine (kind rtn) has steps in sections per kind (Warm-up, Main… for a workout; Cleanse, Treat… for skin), and steps
+   outside a section. A step is a video, an item from your lists (an exercise, a product, a chore, a habit) or a typed step.
+   Planning (kind rplan): weekdays from a date with an end (or none), or loose dates; a time; skip and done per date.
+   Week templates (kind rtpl) hold routines per weekday. The app proposes routines and steps; you accept them. */
+const RTN_AREAS = [['Workout', '🏋🏾‍♀️', 'body', ['Warm-up', 'Main', 'Finisher', 'Cool-down']], ['Skin', '🧴', 'body', ['Cleanse', 'Treat', 'Moisturise', 'Protect']],
+  ['Hair', '💇🏾‍♀️', 'body', ['Wash', 'Condition', 'Treat', 'Style']], ['Nails', '💅', 'body', NPARTS.map(p => p[0])], ['Day', '☀️', 'life', ['Wake', 'Body', 'Mind', 'Plan']],
+  ['Cleaning', '🧽', 'home', ['Kitchen', 'Bathroom', 'Living room', 'Bedroom', 'Everywhere']]];
+const RTN_OTHER = 'More steps';
+const rtnArea = a => RTN_AREAS.find(x => x[0] === a) || RTN_AREAS[0];
+const rtnEmo = r => r?.emoji || rtnArea(r?.area)[1];
+const rtnSecs = a => [...rtnArea(a)[3], RTN_OTHER];
+const stepName = s => (s.ref && L.byId[s.ref] ? titleOf(L.byId[s.ref]) : s.name) || 'Step';
+const stepRef = s => s.ref ? L.byId[s.ref] : null;
+const stepSub = s => [s.sets ? `${s.sets} × ${s.reps || s.secs ? (s.reps ? s.reps : s.secs + ' sec') : ''}`.trim() : s.secs ? `${s.secs} sec` : '', s.mins ? `${s.mins} min` : '', s.t === 'video' ? '▶ video' : s.t === 'item' && stepRef(s) ? KINDS[stepRef(s).kind]?.one : s.t === 'text' ? 'typed' : ''].filter(Boolean).join(' · ');
+const stepMins = s => num(s.mins) || (num(s.sets) ? Math.round(num(s.sets) * ((num(s.secs) || (num(s.reps) || 10) * 3) + (num(s.rest) || 45)) / 60) : 0) || num(stepRef(s)?.minutes) || 2;
+const rtnMins = r => Math.round([].concat(r.steps || []).reduce((n, s) => n + stepMins(s), 0));
+const stepUrl = s => s.url || stepRef(s)?.url || stepRef(s)?.link || '';
+const stepPhoto = s => { const x = stepRef(s); return x ? (photoOf(x) || x.photo || '') : ''; };
+// what can go into a routine of each kind
+function rtnSources(area) {
+  const live = l => l.filter(r => !r.archived && !r.finished && !r.wish);
+  if (area === 'Workout') return { video: live(recs('vworkouts')), item: recs('exercises'), itemLabel: 'Exercise' };
+  if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !['Hair', 'Makeup', 'Fragrance', 'Nails'].includes(b.type)), itemLabel: 'Product' };
+  if (area === 'Hair') return { video: recs('ideas').filter(r => r.area === 'Hair' && (r.url || r.link)), item: live(recs('beauty')).filter(b => b.type === 'Hair'), itemLabel: 'Product' };
+  if (area === 'Nails') return { video: recs('ntuts'), item: [...recs('nsteps'), ...live(recs('nprods')), ...recs('nbits')], itemLabel: 'Step or product' };
+  if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines')], itemLabel: 'Habit or supplement' };
+  return { video: recs('reslinks').filter(r => r.area === 'Home' && r.url), item: recs('chores'), itemLabel: 'Chore' };
+}
+const SKIN_SEC = { 'Makeup remover': 'Cleanse', Cleanser: 'Cleanse', Exfoliant: 'Treat', Toner: 'Treat', Essence: 'Treat', Treatment: 'Treat', Serum: 'Treat', 'Eye cream': 'Treat', 'Spot treatment': 'Treat', Moisturiser: 'Moisturise', 'Face oil': 'Moisturise', Mask: 'Moisturise', 'Lip care': 'Moisturise', Sunscreen: 'Protect' };
+const ROOM_SEC = { Keuken: 'Kitchen', Badkamer: 'Bathroom', Toilet: 'Bathroom', Woonkamer: 'Living room', Slaapkamer: 'Bedroom' };
+// the section a thing from your lists belongs in
+function secGuess(area, x) {
+  if (!x) return RTN_OTHER;
+  if (area === 'Workout') return x.kind === 'vworkouts' ? (['Stretching', 'Yoga'].includes(x.type) ? 'Cool-down' : ['Walk', 'Cardio'].includes(x.type) ? 'Warm-up' : 'Main') : 'Main';
+  if (area === 'Skin') return SKIN_SEC[x.step] || 'Treat';
+  if (area === 'Hair') { const n = norm(titleOf(x)); return /shampoo|wash|clarif/.test(n) ? 'Wash' : /condition|mask|masker|deep/.test(n) ? 'Condition' : /oil|olie|serum|scalp|treat/.test(n) ? 'Treat' : 'Style'; }
+  if (area === 'Nails') return x.kind === 'nsteps' && x.part ? x.part : x.kind === 'nbits' ? 'Prep' : 'Application';
+  if (area === 'Day') return x.kind === 'supplements' ? 'Body' : x.kind === 'vworkouts' ? 'Body' : x.kind === 'meditation' ? 'Mind' : 'Wake';
+  return ROOM_SEC[[].concat(x.space || [])[0]] || 'Everywhere';
+}
+const newStep = (o) => ({ id: C.uuid().slice(0, 8), ...o });
+// a few things the app would add to a section: not in the routine yet, saved videos you have not used first
+function rtnSuggest(area, sec, D) {
+  const src = rtnSources(area), inR = new Set([].concat(D.steps || []).map(s => s.ref).filter(Boolean)), usedAnywhere = new Set(recs('rtn').flatMap(r => [].concat(r.steps || []).map(s => s.ref)));
+  const pool = [...src.video.map(v => ({ x: v, t: 'video' })), ...src.item.map(v => ({ x: v, t: 'item' }))].filter(o => !inR.has(o.x.id) && (sec === RTN_OTHER || secGuess(area, o.x) === sec));
+  pool.sort((a, b) => (usedAnywhere.has(a.x.id) - usedAnywhere.has(b.x.id)) || (b.t === 'video') - (a.t === 'video'));
+  const out = pool.slice(0, 3).map(o => ({ ...o, why: usedAnywhere.has(o.x.id) ? 'fits this part' : o.t === 'video' ? 'saved, not used yet' : 'from your list' }));
+  if (!out.length && area === 'Skin' && sec === 'Protect') out.push({ text: 'Sunscreen SPF 50', why: 'always the last morning step' });
+  if (!out.length && area === 'Day' && sec === 'Mind') out.push({ text: 'Journal 5 minutes', why: 'a calm start' });
+  if (!out.length && area === 'Workout' && sec === 'Cool-down') out.push({ text: 'Stretch 5 minutes', why: 'helps you recover' });
+  return out;
+}
+// every planned routine on a day (with suggestions when asked)
+function rtnOn(d, withSug) {
+  return L.all.filter(p => p.kind === 'rplan' && (withSug ? p.sug !== 'skip' : !p.sug) && L.byId[p.routine] && ![].concat(p.skip || []).includes(d)
+    && ([].concat(p.dates || []).includes(d) || ([].concat(p.days || []).includes(wdOf(d)) && d >= (p.from || '') && (!p.until || d <= p.until))))
+    .map(p => ({ p, r: L.byId[p.routine], d, time: (p.times || {})[d] || p.time || '', done: [].concat(p.done || []).includes(d), sug: p.sug === true }))
+    .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+}
+const occChip = o => `<span class="rchip ${o.sug ? 'sug' : ''} ${o.done ? 'done' : ''} rc-${rtnArea(o.r.area)[2]}"><button type="button" data-rocc="${o.p.id}|${o.d}">${o.sug ? '✨ ' : ''}${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b>${o.time ? `<small>${esc(o.time)}</small>` : ''}</button>${o.sug ? sugBtns(o.p.id) : ''}</span>`;
+
+/* the builder */
+function rtnBuilder(id, area) {
+  const r = id && L.byId[id];
+  const D = r ? JSON.parse(JSON.stringify({ name: r.name || '', area: r.area || 'Workout', emoji: r.emoji || '', steps: r.steps || [], remind: r.remind || 'bundle', notes: r.notes || '' })) : { name: '', area: area || L.rtnArea || 'Workout', steps: [], remind: 'bundle', notes: '' };
+  let add = null, edit = null, q = '';
+  const stepRow = (s, i, list) => `<div class="rstep" data-si="${s.id}">${stepPhoto(s) ? `<img src="${esc(C.photoURL(stepPhoto(s)))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="rsic">${s.t === 'video' ? '▶' : s.t === 'text' ? '✍️' : itemEmo(stepRef(s) || { name: stepName(s), kind: 'routines' })}</span>`}
+    <span class="rsm"><b>${esc(stepName(s))}</b><small>${esc(stepSub(s))}</small></span>
+    <span class="rsb"><button type="button" class="iconbtn small" data-rsup="${s.id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-rsdown="${s.id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="iconbtn small" data-rsedit="${s.id}" aria-label="Edit">✎</button><button type="button" class="iconbtn small" data-rsdel="${s.id}" aria-label="Remove">✕</button></span></div>
+    ${edit === s.id ? `<div class="radd"><div class="rgrid"><input class="finp" data-ef="name" value="${esc(s.ref ? '' : s.name || '')}" placeholder="${s.ref ? esc(stepName(s)) : 'Step'}" ${s.ref ? 'disabled' : ''}><input class="finp" data-ef="sets" inputmode="numeric" value="${esc(s.sets || '')}" placeholder="Sets"><input class="finp" data-ef="reps" inputmode="numeric" value="${esc(s.reps || '')}" placeholder="Reps"><input class="finp" data-ef="secs" inputmode="numeric" value="${esc(s.secs || '')}" placeholder="Seconds"><input class="finp" data-ef="mins" inputmode="numeric" value="${esc(s.mins || '')}" placeholder="Minutes"><input class="finp" data-ef="rest" inputmode="numeric" value="${esc(s.rest || '')}" placeholder="Rest (sec)"></div><input class="finp" data-ef="url" value="${esc(s.url || '')}" placeholder="Video link (optional)"><button type="button" class="btn small primary" data-rsok="${s.id}">Done</button></div>` : ''}`;
+  const addPanel = sec => {
+    if (!add || add.sec !== sec) return '';
+    const src = rtnSources(D.area), match = x => !q || norm(titleOf(x)).includes(norm(q));
+    const pick = (l, t) => `<input class="finp" data-rq value="${esc(q)}" placeholder="Search" autocomplete="off"><div class="rpick">${l.filter(match).slice(0, 30).map(x => `<button type="button" data-rpick="${x.id}" data-t="${t}">${photoOf(x) || x.photo ? `<img src="${esc(C.photoURL(photoOf(x) || x.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${t === 'video' ? '▶' : itemEmo(x)}</span>`}<b>${esc(titleOf(x))}</b></button>`).join('') || '<p class="lnone">Nothing found.</p>'}</div>`;
+    const body = add.mode === 'video' ? pick(src.video, 'video') + `<form class="lqadd" data-rlink><input class="finp" type="url" placeholder="Or paste a video link (TikTok, Instagram, YouTube)"><button class="btn small" type="submit">Add</button></form>`
+      : add.mode === 'item' ? pick(src.item, 'item')
+      : add.mode === 'text' ? `<form class="rtext" data-rtext><input class="finp" name="n" placeholder="What to do, e.g. Plank" required><div class="rgrid"><input class="finp" name="sets" inputmode="numeric" placeholder="Sets"><input class="finp" name="reps" inputmode="numeric" placeholder="Reps"><input class="finp" name="secs" inputmode="numeric" placeholder="Seconds"><input class="finp" name="mins" inputmode="numeric" placeholder="Minutes"></div><button class="btn small primary" type="submit">Add step</button></form>`
+      : `<div class="rsugs">${rtnSuggest(D.area, sec, D).map((o, i) => `<div class="rsug"><span>✨ <b>${esc(o.x ? titleOf(o.x) : o.text)}</b><small>${esc(o.why)}</small></span><button type="button" class="btn small" data-rsugadd="${i}">Add</button></div>`).join('') || '<p class="lnone">No suggestion for this part yet.</p>'}</div>`;
+    return `<div class="radd"><div class="seg" role="group">${[['video', '▶ Video'], ['item', esc(src.itemLabel)], ['text', '✍️ Type'], ['sug', '✨ Suggest']].map(([k, l]) => `<button type="button" data-rmode="${k}" aria-pressed="${add.mode === k}">${l}</button>`).join('')}</div>${body}</div>`;
+  };
+  const body = () => {
+    const secs = rtnSecs(D.area);
+    return `<input class="finp rname" data-rname value="${esc(D.name)}" placeholder="Name, e.g. Glutes & core" aria-label="Name">
+      <div class="seg rareas" role="group" aria-label="Kind">${RTN_AREAS.map(([a, e]) => `<button type="button" data-rarea="${a}" aria-pressed="${D.area === a}">${e} ${a}</button>`).join('')}</div>
+      <p class="lnone">${plural(D.steps.length, 'step')} · about ${rtnMins(D)} min. Sections are a guide: leave one empty or add steps under ${RTN_OTHER}.</p>
+      ${secs.map(sec => { const l = D.steps.filter(s => (secs.includes(s.s) ? s.s : RTN_OTHER) === sec); return `<section class="rsec"><div class="rsech"><b>${esc(sec)}</b><button type="button" class="chip small" data-radd="${esc(sec)}">+ Add</button></div>${l.map((s, i) => stepRow(s, i, l)).join('')}${addPanel(sec)}</section>`; }).join('')}
+      <p class="dsub">Reminder</p><div class="seg" role="group" aria-label="Reminder">${[['bundle', 'In a bundle'], ['time', 'At its time'], ['off', 'None']].map(([k, l]) => `<button type="button" data-rrem="${k}" aria-pressed="${D.remind === k}">${l}</button>`).join('')}</div>`;
+  };
+  const sh = C.sheet({ title: r ? `${rtnEmo(r)} ${titleOf(r)}` : 'New routine', body: `<div data-rb>${body()}</div>`, foot: `${r ? '<button class="btn" data-rdel>Delete</button><button class="btn" data-rdup>Duplicate</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rsave>Save</button>` });
+  sh.classList.add('rtnsheet');
+  const re = () => { const y = sh.querySelector('.sb')?.scrollTop; sh.querySelector('[data-rb]').innerHTML = body(); if (y != null) sh.querySelector('.sb').scrollTop = y; };
+  const st = sid => D.steps.find(s => s.id === sid);
+  const move = (sid, dir) => { const s = st(sid), secs = rtnSecs(D.area), key = x => secs.includes(x.s) ? x.s : RTN_OTHER, same = D.steps.filter(x => key(x) === key(s)), i = same.indexOf(s), o = same[i + dir]; if (!o) return; const a = D.steps.indexOf(s), b = D.steps.indexOf(o); [D.steps[a], D.steps[b]] = [D.steps[b], D.steps[a]]; re(); };
+  sh.addEventListener('input', e => { if (e.target.matches('[data-rname]')) D.name = e.target.value; if (e.target.matches('[data-rq]')) { q = e.target.value; const p = e.target.selectionStart; re(); const n = sh.querySelector('[data-rq]'); n?.focus(); n?.setSelectionRange(p, p); } });
+  sh.addEventListener('submit', e => { e.preventDefault(); const f = e.target;
+    if (f.matches('[data-rlink]')) { const u = f.querySelector('input').value.trim(); if (!/^https?:/.test(u)) return C.toast('Paste a link that starts with https'); D.steps.push(newStep({ s: add.sec, t: 'video', url: u, name: 'Video' })); add = null; re(); }
+    if (f.matches('[data-rtext]')) { const v = k => f.elements[k].value.trim(); D.steps.push(newStep({ s: add.sec, t: 'text', name: v('n'), sets: v('sets'), reps: v('reps'), secs: v('secs'), mins: v('mins') })); add = { ...add }; f.reset(); re(); } });
+  sh.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-rarea]'))) { D.area = b.dataset.rarea; add = null; return re(); }
+    if ((b = q1('[data-rrem]'))) { D.remind = b.dataset.rrem; return re(); }
+    if ((b = q1('[data-radd]'))) { add = add?.sec === b.dataset.radd ? null : { sec: b.dataset.radd, mode: 'item' }; q = ''; edit = null; return re(); }
+    if ((b = q1('[data-rmode]'))) { add.mode = b.dataset.rmode; q = ''; return re(); }
+    if ((b = q1('[data-rpick]'))) { const x = L.byId[b.dataset.rpick]; if (x) D.steps.push(newStep({ s: add.sec, t: b.dataset.t, ref: x.id, mins: num(x.minutes) || '' })); return re(); }
+    if ((b = q1('[data-rsugadd]'))) { const o = rtnSuggest(D.area, add.sec, D)[+b.dataset.rsugadd]; if (o) D.steps.push(newStep(o.x ? { s: add.sec, t: o.t, ref: o.x.id } : { s: add.sec, t: 'text', name: o.text })); return re(); }
+    if ((b = q1('[data-rsup]'))) return move(b.dataset.rsup, -1);
+    if ((b = q1('[data-rsdown]'))) return move(b.dataset.rsdown, 1);
+    if ((b = q1('[data-rsdel]'))) { D.steps = D.steps.filter(s => s.id !== b.dataset.rsdel); return re(); }
+    if ((b = q1('[data-rsedit]'))) { edit = edit === b.dataset.rsedit ? null : b.dataset.rsedit; add = null; return re(); }
+    if ((b = q1('[data-rsok]'))) { const s = st(b.dataset.rsok), box = b.closest('.radd'); for (const i of box.querySelectorAll('[data-ef]')) if (!i.disabled) s[i.dataset.ef] = i.value.trim(); edit = null; return re(); }
+    if (q1('[data-rsave]')) {
+      const data = { name: D.name.trim() || `${D.area} routine`, area: D.area, steps: D.steps, remind: D.remind, notes: D.notes, mins: rtnMins(D) };
+      try { if (r) await save(r, { ...data, check: false }); else { const nid = await create('rtn', data); C.closeSheet(); C.toast('Routine saved'); C.render(); return setTimeout(() => rtnPlan(nid), 250); } C.closeSheet(); C.toast('Routine saved'); C.render(); } catch (err) { failed(err); }
+    }
+    if (q1('[data-rdup]')) { const nid = await create('rtn', { ...dataOf(r), name: `${titleOf(r)} (copy)`, check: false }); C.closeSheet(); C.toast('Copy made'); setTimeout(() => rtnBuilder(nid), 250); }
+    if (q1('[data-rdel]')) { if (!b && !q1('[data-rdel]').dataset.sure) { const x = q1('[data-rdel]'); x.dataset.sure = '1'; x.textContent = 'Tap again to delete'; return; }
+      for (const p of L.all.filter(p => p.kind === 'rplan' && p.routine === r.id)) await del(p.id); await del(r.id); C.closeSheet(); C.toast('Routine deleted'); C.render(); }
+  });
+}
+
+/* planning: weekdays with how long, or loose dates; a time */
+function rtnPlan(id, preset = {}) {
+  const r = L.byId[id]; if (!r) return;
+  const t = today(), P2 = { mode: 'days', days: preset.days || [wdOf(t)], len: '4w', dates: new Set(preset.dates || []), time: preset.time || (r.area === 'Skin' ? '21:30' : r.area === 'Day' ? '07:00' : ''), remind: r.remind || 'bundle' };
+  const days = () => { if (P2.mode === 'dates') return [...P2.dates].sort(); const end = P2.len === 'week' ? addDays(weekMon(t), 6) : P2.len === '4w' ? addDays(t, 27) : addDays(t, 55); const out = []; for (let d = t; d <= end; d = addDays(d, 1)) if (P2.days.includes(wdOf(d))) out.push(d); return out; };
+  const body = () => { const ds = days(), wk = Array.from({ length: 42 }, (_, i) => addDays(weekMon(t), i));
+    return `<div class="seg" role="group"><button type="button" data-pm="days" aria-pressed="${P2.mode === 'days'}">Days of the week</button><button type="button" data-pm="dates" aria-pressed="${P2.mode === 'dates'}">Pick dates</button></div>
+    ${P2.mode === 'days' ? `<div class="rdays">${WEEKDAYS.map(w => `<button type="button" data-pd="${w}" aria-pressed="${P2.days.includes(w)}">${w}</button>`).join('')}</div>
+      <p class="dsub">How long</p><div class="seg" role="group">${[['week', 'This week'], ['4w', '4 weeks'], ['stop', 'Until I stop']].map(([k, l]) => `<button type="button" data-pl="${k}" aria-pressed="${P2.len === k}">${l}</button>`).join('')}</div>`
+      : `<div class="rcal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<b>${x}</b>`).join('')}${wk.map(d => `<button type="button" data-pdt="${d}" aria-pressed="${P2.dates.has(d)}" ${d < t ? 'disabled' : ''}>${fromISO(d).getDate()}</button>`).join('')}</div>`}
+    <p class="dsub">Time</p><input class="finp" type="time" data-ptime value="${esc(P2.time)}" aria-label="Time">
+    <p class="dsub">Reminder</p><div class="seg" role="group">${[['bundle', 'In a bundle'], ['time', 'At its time'], ['off', 'None']].map(([k, l]) => `<button type="button" data-prem="${k}" aria-pressed="${P2.remind === k}">${l}</button>`).join('')}</div>
+    <p class="lnone">${ds.length ? `${plural(ds.length, 'day')}${P2.mode === 'days' && P2.len === 'stop' ? ' in the next 8 weeks, and on after that' : ''}: ${esc(ds.slice(0, 6).map(d => shortDate(d)).join(', '))}${ds.length > 6 ? '…' : ''}` : 'Pick at least one day.'}</p>`; };
+  const sh = C.sheet({ title: `Plan ${titleOf(r)}`, body: `<div data-pb>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-psave>Plan</button>' });
+  const re = () => { sh.querySelector('[data-pb]').innerHTML = body(); const n = days().length; sh.querySelector('[data-psave]').textContent = n ? `Plan on ${plural(n, 'day')}` : 'Plan'; };
+  re();
+  sh.addEventListener('input', e => { if (e.target.matches('[data-ptime]')) P2.time = e.target.value; });
+  sh.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-pm]'))) { P2.mode = b.dataset.pm; return re(); }
+    if ((b = q1('[data-pd]'))) { const w = b.dataset.pd; P2.days = P2.days.includes(w) ? P2.days.filter(x => x !== w) : [...P2.days, w]; return re(); }
+    if ((b = q1('[data-pl]'))) { P2.len = b.dataset.pl; return re(); }
+    if ((b = q1('[data-pdt]'))) { const d = b.dataset.pdt; P2.dates.has(d) ? P2.dates.delete(d) : P2.dates.add(d); return re(); }
+    if ((b = q1('[data-prem]'))) { P2.remind = b.dataset.prem; return re(); }
+    if (q1('[data-psave]')) {
+      if (!days().length) return C.toast('Pick at least one day');
+      const data = P2.mode === 'dates' ? { routine: id, dates: [...P2.dates].sort(), time: P2.time } : { routine: id, days: WEEKDAYS.filter(w => P2.days.includes(w)), from: t, until: P2.len === 'week' ? addDays(weekMon(t), 6) : P2.len === '4w' ? addDays(t, 27) : '', time: P2.time };
+      try { await create('rplan', data); if (P2.remind !== (r.remind || 'bundle')) await save(r, { remind: P2.remind }); C.closeSheet(); C.toast(`📅 Planned on ${plural(days().length, 'day')}`); C.render(); } catch (err) { failed(err); }
+    }
+  });
+}
+/* copying: a day to other days, a week to the next weeks, a week as a template */
+async function rtnCopyDay(d, targets) {
+  const occ = rtnOn(d); if (!occ.length || !targets.length) return;
+  await putMany(occ.map(o => ({ id: C.uuid(), kind: 'rplan', data: { routine: o.r.id, dates: [...targets].sort(), time: o.time, created: Date.now() } })), null, 'Day copied');
+  C.toast(`📋 Copied to ${plural(targets.length, 'day')}`); C.render();
+}
+async function rtnCopyWeek(ws, weeks) {
+  const by = new Map(); for (let i = 0; i < 7; i++) { const d = addDays(ws, i); for (const o of rtnOn(d)) for (let k = 1; k <= weeks; k++) { const key = o.r.id + '|' + o.time; if (!by.has(key)) by.set(key, { routine: o.r.id, time: o.time, dates: [] }); by.get(key).dates.push(addDays(d, 7 * k)); } }
+  if (!by.size) return C.toast('Nothing planned this week to copy');
+  await putMany([...by.values()].map(x => ({ id: C.uuid(), kind: 'rplan', data: { ...x, created: Date.now() } })), null, 'Week copied');
+  C.toast(`📋 Week copied to ${weeks === 1 ? 'next week' : plural(weeks, 'week')}`); C.render();
+}
+async function rtnSaveTemplate(ws) {
+  const items = []; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); for (const o of rtnOn(d)) items.push({ routine: o.r.id, wd: wdOf(d), time: o.time }); }
+  if (!items.length) return C.toast('Nothing planned this week');
+  const n = recs('rtpl').length + 1; await create('rtpl', { name: `My week ${n}`, items }); C.toast('Saved as a template'); C.render();
+}
+async function rtnUseTemplate(tid, ws) {
+  const tp = L.byId[tid]; if (!tp) return; const by = new Map();
+  for (const it of [].concat(tp.items || [])) { if (!L.byId[it.routine]) continue; const d = addDays(ws, WEEKDAYS.indexOf(it.wd)); if (d < today()) continue; const key = it.routine + '|' + it.time; if (!by.has(key)) by.set(key, { routine: it.routine, time: it.time, dates: [] }); by.get(key).dates.push(d); }
+  if (!by.size) return C.toast('Nothing left to plan this week');
+  await putMany([...by.values()].map(x => ({ id: C.uuid(), kind: 'rplan', data: { ...x, created: Date.now() } })), null, 'Template used'); C.toast(`📅 ${titleOf(tp)} planned`); C.render();
+}
+/* one planned routine on one day */
+function rtnOccSheet(pid, d) {
+  const p = L.byId[pid], r = p && L.byId[p.routine]; if (!r) return;
+  let copying = false, targets = new Set();
+  const body = () => copying ? `<p class="lnone">Copy everything planned on ${esc(dayName(d))} to:</p><div class="rcal">${Array.from({ length: 14 }, (_, i) => addDays(d, i + 1)).map(x => `<button type="button" data-ct="${x}" aria-pressed="${targets.has(x)}"><small>${WEEKDAYS[(fromISO(x).getDay() + 6) % 7]}</small>${fromISO(x).getDate()}</button>`).join('')}</div><button type="button" class="btn primary" data-cgo ${targets.size ? '' : 'disabled'}>Copy to ${plural(targets.size, 'day')}</button>`
+    : `<p class="lnone">${esc(dayName(d))} ${esc(shortDate(d))}${(p.times || {})[d] || p.time ? ' · ' + esc((p.times || {})[d] || p.time) : ''} · ${plural([].concat(r.steps || []).length, 'step')} · about ${rtnMins(r)} min</p>
+    <div class="rbtns"><button type="button" class="btn primary" data-orun="steps">▶ Step by step</button><button type="button" class="btn" data-orun="list">☑ Checklist</button>
+    <button type="button" class="btn" data-omove>Move to tomorrow</button><button type="button" class="btn" data-oskip>Skip this day</button><button type="button" class="btn" data-ocopy>Copy this day</button><button type="button" class="btn" data-oedit>Edit routine</button><button type="button" class="btn" data-ostop>Stop from here</button></div>`;
+  const sh = C.sheet({ title: `${rtnEmo(r)} ${titleOf(r)}`, body: `<div data-ob>${body()}</div>` });
+  const re = () => { sh.querySelector('[data-ob]').innerHTML = body(); };
+  sh.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-orun]'))) { C.closeSheet(); return rtnRun(r.id, d, b.dataset.orun, p.id); }
+    if (q1('[data-omove]')) { const n = addDays(d, 1); await save(p, { skip: [...new Set([...[].concat(p.skip || []), d])], dates: [...new Set([...[].concat(p.dates || []), n])], times: { ...(p.times || {}), [n]: (p.times || {})[d] || p.time || '' } }); C.closeSheet(); C.toast('Moved to tomorrow'); return C.render(); }
+    if (q1('[data-oskip]')) { await save(p, { skip: [...new Set([...[].concat(p.skip || []), d])] }); C.closeSheet(); C.toast('Skipped this day'); return C.render(); }
+    if (q1('[data-ostop]')) { if ([].concat(p.dates || []).length && !p.days?.length) await save(p, { dates: [].concat(p.dates).filter(x => x < d) }); else await save(p, { until: addDays(d, -1) }); C.closeSheet(); C.toast('Stopped from this day'); return C.render(); }
+    if (q1('[data-oedit]')) { C.closeSheet(); return setTimeout(() => rtnBuilder(r.id), 200); }
+    if (q1('[data-ocopy]')) { copying = true; return re(); }
+    if ((b = q1('[data-ct]'))) { const x = b.dataset.ct; targets.has(x) ? targets.delete(x) : targets.add(x); return re(); }
+    if (q1('[data-cgo]')) { C.closeSheet(); return rtnCopyDay(d, [...targets]); }
+  });
+}
+/* doing it: step by step with video, timer and rest, or as a checklist */
+function rtnRun(id, d = today(), mode = 'steps', pid = '') {
+  const r = L.byId[id]; if (!r) return; const steps = [].concat(r.steps || []); if (!steps.length) { C.toast('Add steps first'); return rtnBuilder(id); }
+  const p = pid ? L.byId[pid] : null, prog = new Set([].concat((p?.prog || {})[d] || []));
+  let i = 0, set = 1, timer = null, left = 0, resting = false;
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const finish = async () => {
+    clearInterval(timer);
+    if (p) await save(p, { done: [...new Set([...[].concat(p.done || []), d])] });
+    if (r.area === 'Workout') { const m = rtnMins(r); await create('workouts', { date: d, type: /pilates/i.test(titleOf(r)) ? 'Pilates' : /yoga/i.test(titleOf(r)) ? 'Yoga' : 'Strength', minutes: String([15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a)), done: true, notes: `Routine: ${titleOf(r)}` }).catch(() => {}); }
+    C.closeSheet(); C.toast(`${rtnEmo(r)} ${titleOf(r)} done. Well done!`); C.render();
+  };
+  const listBody = () => `<div class="rlist">${steps.map(s => `<button type="button" class="rli ${prog.has(s.id) ? 'on' : ''}" data-lt="${s.id}"><span class="sttick">${prog.has(s.id) ? '✓' : ''}</span><span class="rsm"><b>${esc(stepName(s))}</b><small>${esc([s.s, stepSub(s)].filter(Boolean).join(' · '))}</small></span>${stepUrl(s) ? `<a class="chip small" href="${esc(stepUrl(s))}" target="_blank" rel="noopener">▶</a>` : ''}</button>`).join('')}</div>`;
+  const stepBody = () => { const s = steps[i], sets = num(s.sets) || 0, secs = num(s.secs) || (num(s.mins) && s.t !== 'video' ? num(s.mins) * 60 : 0), ph = stepPhoto(s), u = stepUrl(s);
+    return `<div class="rrun"><p class="mxk">${esc(s.s || '')} · step ${i + 1} of ${steps.length}</p><h2>${esc(stepName(s))}</h2>${sets ? `<p class="rset">Set ${set} of ${sets}${s.reps ? ` · ${esc(s.reps)} reps` : ''}</p>` : s.reps ? `<p class="rset">${esc(s.reps)} reps</p>` : ''}
+      ${ph ? `<img class="rph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      ${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">▶ Open the video</a>` : ''}
+      ${stepRef(s)?.how || stepRef(s)?.tip ? `<p class="lnone">${esc(stepRef(s).how || stepRef(s).tip)}</p>` : ''}
+      <div class="sktimer" ${left > 0 ? '' : 'hidden'}><b data-rleft>${fmt(left)}</b><span>${resting ? 'Rest' : 'Keep going'}</span><button type="button" class="btn small" data-rskip>Skip</button></div>
+      <div class="rbtns">${i ? '<button type="button" class="btn" data-rback>Back</button>' : ''}${secs && !left ? `<button type="button" class="btn" data-rtime="${secs}">⏱ Start ${fmt(secs)}</button>` : ''}<button type="button" class="btn primary" data-rnext>${sets && set < sets ? 'Set done ✓' : i < steps.length - 1 ? 'Done ✓ Next' : 'Finish 🎉'}</button></div></div>`; };
+  const sh = C.sheet({ title: `${rtnEmo(r)} ${titleOf(r)}`, body: `<div data-rr></div>`, foot: mode === 'list' ? '<div class="spacer"></div><button class="btn primary" data-rfin>All done</button>' : '' });
+  const re = () => { sh.querySelector('[data-rr]').innerHTML = mode === 'list' ? listBody() : stepBody(); };
+  const tick = () => { left--; const el = sh.querySelector('[data-rleft]'); if (!sh.isConnected) return clearInterval(timer); if (left <= 0) { clearInterval(timer); timer = null; left = 0; navigator.vibrate?.([60, 40, 60]); resting = false; return re(); } if (el) el.textContent = fmt(left); };
+  const startT = (s, rest) => { clearInterval(timer); left = s; resting = rest; timer = setInterval(tick, 1000); re(); };
+  re();
+  sh.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-lt]'))) { const sid = b.dataset.lt; prog.has(sid) ? prog.delete(sid) : prog.add(sid); re(); if (p) save(p, { prog: { ...(p.prog || {}), [d]: [...prog] } }); if (prog.size === steps.length) finish(); return; }
+    if (q1('[data-rfin]')) return finish();
+    if (q1('[data-rskip]')) { clearInterval(timer); left = 0; resting = false; return re(); }
+    if ((b = q1('[data-rtime]'))) return startT(+b.dataset.rtime, false);
+    if (q1('[data-rback]')) { clearInterval(timer); left = 0; i--; set = 1; return re(); }
+    if (q1('[data-rnext]')) { const s = steps[i], sets = num(s.sets) || 0;
+      if (sets && set < sets) { set++; const rest = num(s.rest) || (r.area === 'Workout' ? 45 : 0); return rest ? startT(rest, true) : re(); }
+      if (i >= steps.length - 1) return finish(); clearInterval(timer); left = 0; i++; set = 1; return re(); }
+  });
+}
+
+/* the page: suggestions, the week, copying and your routines */
+function rtnWeekHTML(ws, area) {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)), fit = o => !area || o.r.area === area;
+  return `<div class="rweek">${days.map(d => { const l = rtnOn(d, true).filter(fit); return `<section class="rday ${d === t ? 'now' : ''}"><div class="rdh"><b>${d === t ? 'Today' : esc(dayName(d))}</b><small>${fromISO(d).getDate()}</small>${l.some(o => !o.sug) ? `<button type="button" class="iconbtn small" data-rcopyday="${d}" aria-label="Copy ${esc(dayName(d))}">⧉</button>` : ''}</div>${l.map(occChip).join('') || '<span class="lnone">–</span>'}</section>`; }).join('')}</div>`;
+}
+// what the app proposes: a week plan, a missing step, a saved video
+function rtnIdeas() {
+  const out = [], t = today(), ws = weekMon(t), rs = recs('rtn'), have = rs.length;
+  if (!have) return out;
+  const wo = rs.filter(r => r.area === 'Workout'), planned = new Set(); for (let i = 0; i < 7; i++) for (const o of rtnOn(addDays(ws, i), true)) planned.add(o.r.area + addDays(ws, i));
+  const thisWeekWo = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter(d => planned.has('Workout' + d)).length;
+  if (wo.length && thisWeekWo < 3 && !(C.prefs().rtnSugWk === ws)) out.push({ k: 'week', title: `${3 - thisWeekWo} more workouts this week`, why: 'Your routines on free days, with a rest day in between', act: 'rtnsugweek' });
+  const skinAM = rs.filter(r => r.area === 'Skin' && /morning|am\b|ochtend/i.test(titleOf(r))), retPM = rs.some(r => r.area === 'Skin' && [].concat(r.steps || []).some(s => /retin|tretin|adapal/i.test(stepName(s))));
+  if (retPM && skinAM.length && !skinAM.some(r => [].concat(r.steps || []).some(s => s.s === 'Protect')) && !(C.prefs().rtnSugSpf)) out.push({ k: 'spf', title: `Add SPF to ${titleOf(skinAM[0])}`, why: 'You use a retinoid at night', act: 'rtnsugspf', id: skinAM[0].id });
+  const used = new Set(rs.flatMap(r => [].concat(r.steps || []).map(s => s.ref))), saved = recs('vworkouts').filter(v => !used.has(v.id) && !v.archived && !recs('workouts').some(w => w.vw === v.id)).slice(0, 1);
+  for (const v of saved) if (!(C.prefs().rtnSugSkip || []).includes(v.id)) out.push({ k: 'saved', title: `Make a routine of “${titleOf(v)}”`, why: 'A video you saved and have not done yet', act: 'rtnsugvid', id: v.id });
+  return out;
+}
+async function rtnIdeaAct(act, id) {
+  const t = today(), ws = weekMon(t);
+  if (act === 'rtnsugweek') {
+    const wo = recs('rtn').filter(r => r.area === 'Workout'), free = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter(d => d >= t && !rtnOn(d, true).some(o => o.r.area === 'Workout'));
+    const pickDays = []; for (const d of free) if (!pickDays.some(x => Math.abs(diffDays(x, d)) < 2)) pickDays.push(d);
+    const need = Math.max(0, 3 - Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter(d => rtnOn(d, true).some(o => o.r.area === 'Workout')).length), use = pickDays.slice(0, need);
+    if (!use.length) return C.toast('No free days left this week');
+    await putMany(use.map((d, k) => ({ id: C.uuid(), kind: 'rplan', data: { routine: wo[k % wo.length].id, dates: [d], time: '', sug: true, created: Date.now() } })), null, 'Week plan suggested');
+    await C.savePrefs({ rtnSugWk: ws }); C.toast(`✨ ${plural(use.length, 'suggestion')} in your week: accept the ones you want`);
+  } else if (act === 'rtnsugspf') { const r = L.byId[id]; if (r) await save(r, { steps: [...[].concat(r.steps || []), newStep({ s: 'Protect', t: 'text', name: 'Sunscreen SPF 50' })] }); await C.savePrefs({ rtnSugSpf: true }); C.toast('SPF added'); }
+  else if (act === 'rtnsugvid') { const v = L.byId[id]; if (v) { const nid = await create('rtn', { name: titleOf(v), area: 'Workout', steps: [newStep({ s: secGuess('Workout', v), t: 'video', ref: v.id, mins: num(v.minutes) || '' })], remind: 'bundle' }); C.toast('Routine made'); setTimeout(() => rtnPlan(nid), 250); } }
+  else if (act === 'skip') { await C.savePrefs(id === 'week' ? { rtnSugWk: ws } : id === 'spf' ? { rtnSugSpf: true } : { rtnSugSkip: [...(C.prefs().rtnSugSkip || []), id] }); }
+  C.render();
+}
+function routinesPage(host) {
+  setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
+  const area = L.rtnArea || '', off = L.rtnWk || 0, ws = addDays(weekMon(today()), 7 * off), rs = recs('rtn').filter(r => !area || r.area === area);
+  const ideas = rtnIdeas(), sugN = sugsOf('rplan').filter(p => [].concat(p.dates || []).some(d => d >= ws && d <= addDays(ws, 6))).length, tpls = recs('rtpl');
+  const card = r => `<div class="rcard"><button type="button" class="rcm" data-rtnedit="${r.id}"><span class="rce">${rtnEmo(r)}</span><span class="rsm"><b>${esc(titleOf(r))}</b><small>${esc([r.area, plural([].concat(r.steps || []).length, 'step'), `±${rtnMins(r)} min`].join(' · '))}</small><small class="rsecs">${esc(rtnSecs(r.area).filter(s => [].concat(r.steps || []).some(x => (x.s || RTN_OTHER) === s)).join(' › '))}</small></span>${r.check ? '<span class="chip small on">Check this</span>' : ''}</button>
+    <div class="rcb"><button type="button" class="btn small primary" data-rtnrun="${r.id}">▶ Start</button><button type="button" class="btn small" data-rtnplan="${r.id}">📅 Plan</button><button type="button" class="btn small" data-rtndup="${r.id}">Duplicate</button></div></div>`;
+  host.innerHTML = `<div class="viewhead"><h1>Routines</h1><span class="sub">Build, plan and copy</span><div class="spacer"></div><button class="btn primary" data-rtnnew>+ New routine</button></div>
+    <div class="seg rareas" role="group" aria-label="Kind"><button type="button" data-rtnarea="" aria-pressed="${!area}">All</button>${RTN_AREAS.map(([a, e]) => `<button type="button" data-rtnarea="${a}" aria-pressed="${area === a}">${e} ${a}</button>`).join('')}</div>
+    ${ideas.length ? `<div class="rideas">${ideas.map(o => `<div class="rsug sugcard"><span>✨ <b>${esc(o.title)}</b><small>${esc(o.why)}</small></span><span class="sugbtns"><button type="button" data-rtnidea="${o.act}" data-id="${o.id || ''}" aria-label="Accept">✓</button><button type="button" data-rtnidea="skip" data-id="${o.id || o.k}" aria-label="Skip">✕</button></span></div>`).join('')}</div>` : ''}
+    <div class="lweeknav"><button class="iconbtn" data-rtnwk="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(ws)} to ${shortDate(addDays(ws, 6))}</b><button class="iconbtn" data-rtnwk="1" aria-label="Next week">${svg(P.right)}</button></div>
+    ${sugN ? `<div class="sugbar"><span>✨ <b>${plural(sugN, 'suggestion')}</b> in this week. Only what you accept counts.</span><button type="button" class="btn small primary" data-sugall="rplan" data-from="${ws}" data-to="${addDays(ws, 6)}">Accept all ${sugN}</button></div>` : ''}
+    ${rtnWeekHTML(ws, area)}
+    <div class="rtools"><span class="rowlbl">This week</span><button type="button" class="btn small" data-rtncopywk="1">⧉ Copy to next week</button><button type="button" class="btn small" data-rtncopywk="4">⧉ Next 4 weeks</button><button type="button" class="btn small" data-rtntpl>Save as template</button>${tpls.map(tp => `<button type="button" class="btn small" data-rtnusetpl="${tp.id}">Use “${esc(titleOf(tp))}”</button>`).join('')}</div>
+    <h2 class="rh2">Your routines</h2>
+    ${rs.length ? `<div class="rcards">${rs.sort((a, b) => (b.check ? 1 : 0) - (a.check ? 1 : 0) || titleOf(a).localeCompare(titleOf(b))).map(card).join('')}</div>` : quiet(`No ${area ? area.toLowerCase() + ' ' : ''}routines yet. Tap + New routine and build one from videos, ${area === 'Workout' ? 'exercises' : 'your products'} and your own steps.`)}`;
+  if (host.dataset.rtnw) return; host.dataset.rtnw = '1';
+  host.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if (q1('[data-sug]')) return;
+    if ((b = q1('[data-rtnarea]'))) { L.rtnArea = b.dataset.rtnarea; return routinesPage(host); }
+    if ((b = q1('[data-rtnwk]'))) { L.rtnWk = (L.rtnWk || 0) + Number(b.dataset.rtnwk); return routinesPage(host); }
+    if (q1('[data-rtnnew]')) return rtnBuilder(null, L.rtnArea || 'Workout');
+    if ((b = q1('[data-rtnedit]'))) return rtnBuilder(b.dataset.rtnedit);
+    if ((b = q1('[data-rtnrun]'))) { const occ = rtnOn(today()).find(o => o.r.id === b.dataset.rtnrun); return rtnRun(b.dataset.rtnrun, today(), 'steps', occ?.p.id || ''); }
+    if ((b = q1('[data-rtnplan]'))) return rtnPlan(b.dataset.rtnplan);
+    if ((b = q1('[data-rtndup]'))) { const r = L.byId[b.dataset.rtndup]; const nid = await create('rtn', { ...dataOf(r), name: `${titleOf(r)} (copy)`, check: false }); C.toast('Copy made'); return rtnBuilder(nid); }
+    if ((b = q1('[data-rocc]'))) { const [pid, d] = b.dataset.rocc.split('|'); return rtnOccSheet(pid, d); }
+    if ((b = q1('[data-rcopyday]'))) { const occ = rtnOn(b.dataset.rcopyday)[0]; if (occ) rtnOccSheet(occ.p.id, b.dataset.rcopyday); return; }
+    if ((b = q1('[data-rtncopywk]'))) return rtnCopyWeek(ws, Number(b.dataset.rtncopywk));
+    if (q1('[data-rtntpl]')) return rtnSaveTemplate(ws);
+    if ((b = q1('[data-rtnusetpl]'))) return rtnUseTemplate(b.dataset.rtnusetpl, ws);
+    if ((b = q1('[data-rtnidea]'))) return rtnIdeaAct(b.dataset.rtnidea, b.dataset.id);
+  });
+}
+// routines of one kind this week, on top of its own page (Train, Skin, Hair, Nails, Cleaning)
+function rtnStrip(area) {
+  const ws = weekMon(today()), n = recs('rtn').filter(r => r.area === area).length;
+  return `<section class="panel rstrip"><div class="lph3"><h3 class="mh">${rtnArea(area)[1]} ${area === 'Workout' ? 'Workout' : area} routines this week</h3><span><button type="button" class="chip link" data-rstripnew="${area}">+ New</button> <button type="button" class="chip link" data-rstripgo="${area}">${n ? 'All routines ›' : 'Build one ›'}</button></span></div>${rtnWeekHTML(ws, area)}</section>`;
+}
+document.addEventListener('click', e => {
+  if (!C) return; const s = e.target.closest?.('[data-rstripgo]'), n = e.target.closest?.('[data-rstripnew]'), o = !e.target.closest?.('[data-sug]') && e.target.closest?.('.rstrip [data-rocc], .trtn [data-rocc]');
+  if (s) { L.rtnArea = s.dataset.rstripgo; C.go('care/routines'); } else if (n) rtnBuilder(null, n.dataset.rstripnew); else if (o) { const [pid, d] = o.dataset.rocc.split('|'); rtnOccSheet(pid, d); }
+  const st = e.target.closest?.('[data-trstart]'); if (st) { const [pid, d] = st.dataset.trstart.split('|'), p = L.byId[pid]; if (p) rtnRun(p.routine, d, 'steps', pid); }
+  const mv = e.target.closest?.('[data-trmove]'); if (mv) { const [pid, d] = mv.dataset.trmove.split('|'), p = L.byId[pid]; if (p) { const nx = addDays(d, 1); save(p, { skip: [...new Set([...[].concat(p.skip || []), d])], dates: [...new Set([...[].concat(p.dates || []), nx])], times: { ...(p.times || {}), [nx]: (p.times || {})[d] || p.time || '' } }).then(() => { C.toast('Moved to tomorrow'); C.render(); }); } }
+});
+// Today: what is planned today, at its time, with Start and Move to tomorrow; today's suggestions with Accept, Other, Skip
+function rtnToday() {
+  setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
+  const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t);
+  if (!l.length && !sm.length) return '';
+  return `<section class="panel tblk trtn" data-tblk="routines"><div class="lph3"><h3 class="mh">Routines today</h3><button class="chip link" data-act="go" data-v="care/routines">All ›</button></div>
+    ${l.map(o => o.sug ? `<div class="trrow sug"><span>✨ ${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>suggestion${o.time ? ' · ' + esc(o.time) : ''}</small></span>${sugBtns(o.p.id)}</div>`
+      : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb"><button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button><button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
+    ${sm.map(m => `<div class="trrow sug"><span>✨ 🍽 <b>${esc(titleOf(m))}</b><small>${esc(m.slot || 'Meal')} suggestion</small></span>${sugBtns(m.id)}</div>`).join('')}</section>`;
+}
+/* converting what you already had, once: nail routines, skincare per day, workout plans and the video week, day routines.
+   The old records stay as they are; each new routine says "Check this" until you open and save it. */
+let rtnMigDone = false;
+async function rtnMigrate() {
+  if (rtnMigDone || !C || !L.all.length) return; rtnMigDone = true;
+  if (C.prefs().rtnMig) return;
+  const rows = [], plan = (routine, extra) => rows.push({ id: C.uuid(), kind: 'rplan', data: { routine, from: today(), until: '', created: Date.now(), ...extra } }), now = Date.now();
+  const mk = data => { const id = C.uuid(); rows.push({ id, kind: 'rtn', data: { check: true, from: 'converted', remind: 'bundle', created: now, ...data } }); return id; };
+  try {
+    // nails: each routine with its steps in part order
+    const ord = p => NPARTS.findIndex(x => x[0] === p);
+    for (const nr of recs('nroutines')) {
+      const st = recs('nsteps').filter(s => !([].concat(s.only || []).length) || [].concat(s.only).includes(nr.id)).filter(s => !(nr.parts || []).length || [].concat(nr.parts).includes(s.part)).sort((a, b) => ord(a.part) - ord(b.part) || (num(a.order) || 0) - (num(b.order) || 0));
+      mk({ name: titleOf(nr), area: 'Nails', emoji: nr.emoji || '', steps: [...(nr.url ? [newStep({ s: RTN_OTHER, t: 'video', url: nr.url, name: 'Video' })] : []), ...st.map(s => newStep({ s: s.part || RTN_OTHER, t: 'item', ref: s.id, mins: num(s.minutes) || '' }))] });
+    }
+    // skin: the days that share the same products become one routine
+    for (const eve of [false, true]) { const groups = new Map(); for (const wd of WEEKDAYS) { const ps = skinSlot(wd, eve); if (!ps.length) continue; const key = ps.map(b => b.id).join(','); if (!groups.has(key)) groups.set(key, { ps, days: [] }); groups.get(key).days.push(wd); }
+      for (const g of groups.values()) { const id = mk({ name: `${eve ? 'Evening' : 'Morning'} skincare${groups.size > 1 ? ` (${g.days.length === 7 ? 'every day' : g.days.join(', ')})` : ''}`, area: 'Skin', emoji: eve ? '🌙' : '☀️', steps: g.ps.map(b => newStep({ s: SKIN_SEC[b.step] || 'Treat', t: 'item', ref: b.id })) }); plan(id, { days: g.days, time: eve ? '21:30' : '07:15' }); } }
+    // workout plans with their exercises, and the video week
+    for (const pl of recs('plans')) mk({ name: titleOf(pl), area: 'Workout', steps: [].concat(pl.exercises || []).filter(x => L.byId[x]).map(x => newStep({ s: 'Main', t: 'item', ref: x })), notes: pl.notes || '' });
+    const fw = recs('fsched')[0]; if (fw) { const byV = new Map(); WEEK.forEach(([k], i) => { const v = fw[k]; if (v && L.byId[v]) { if (!byV.has(v)) byV.set(v, []); byV.get(v).push(WEEKDAYS[i]); } });
+      for (const [v, days] of byV) { const x = L.byId[v], id = mk({ name: titleOf(x), area: 'Workout', steps: [newStep({ s: secGuess('Workout', x), t: 'video', ref: v, mins: num(x.minutes) || '' })] }); plan(id, { days, time: '' }); } }
+    // morning and evening routines from Routines (habits)
+    for (const rt of ['Morning', 'Evening']) { const st = recs('routines').filter(s => s.routine === rt); if (!st.length) continue; const days = [...new Set(st.flatMap(s => [].concat(s.onDays || [])))];
+      const id = mk({ name: `${rt} routine`, area: 'Day', emoji: rt === 'Morning' ? '☀️' : '🌙', steps: st.map(s => newStep({ s: rt === 'Morning' ? 'Wake' : 'Mind', t: 'item', ref: s.id })) }); plan(id, { days: days.length ? WEEKDAYS.filter(w => days.includes(w)) : [...WEEKDAYS], time: rt === 'Morning' ? '07:00' : '21:00' }); }
+    if (rows.length) await putMany(rows, null, 'Routines converted');
+    await C.savePrefs({ rtnMig: true });
+    if (rows.length) { C.toast(`🔁 ${plural(rows.filter(r => r.kind === 'rtn').length, 'routine')} converted. Check them once under Routines.`); C.render(); }
+  } catch (e) { console.error(e); rtnMigDone = false; }
+}
 function weekFill(fill) {
   const start = weekStart(L.week), days = Array.from({ length: 7 }, (_, i) => addDays(start, i)), t = today();
   const meals = recs('meals');
   fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="week" data-v="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(days[0])} to ${shortDate(days[6])}</b><button class="iconbtn" data-act="week" data-v="1" aria-label="Next week">${svg(P.right)}</button>${L.week ? '<button class="chip" data-act="week" data-v="0">This week</button>' : ''}${mealCleanBtn()}</div>
-  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${MEALS.map(s => { const m = meals.filter(x => x.date === d && x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${m.length ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
+  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${MEALS.map(s => { const m = meals.filter(x => x.date === d && x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
+  setTimeout(sugShift, 0); fill.insertAdjacentHTML('afterbegin', sugMealBar(days[0], days[6]));
 }
 // a month at a glance: what is planned, and the days you don't eat at home (tap a day to mark it)
 function monthFill(fill) {
@@ -5851,7 +6260,7 @@ function choreWeekFill(fill) {
     fill.innerHTML = seg + (rooms.size ? `<div class="cwrooms">${[...rooms].map(([k, l]) => `<section class="panel cwroom"><div class="lph3"><h3>${roomEmo(k)} ${esc(roomName(k))}</h3><small class="muted">${mins(l.map(x => x[0]))} min</small></div>${l.map(([r, d]) => `<div class="cwrow"><b>${esc(r.name)}</b><small>${dayName(d)} · ${num(r.mins) || 10} min</small></div>`).join('')}</section>`).join('')}</div>` : quiet('Nothing to clean this week.'));
     return;
   }
-  fill.innerHTML = seg + `<p class="lnone">${pick ? 'Now tap the day to move it to.' : 'Drag a chore to another day, or tap it and then tap a day.'}</p><div class="cwdays">${plan.map(([d, l]) => `<section class="cwday ${choreFree(d) ? 'free' : ''} ${pick ? 'target' : ''}" data-cwday="${d}"><div class="cwh"><b>${dayName(d)}</b><small>${choreFree(d) ? 'free day' : l.length ? mins(l) + ' min' : 'nothing'}</small></div>${l.map(r => chip(r, d)).join('')}</section>`).join('')}</div>`;
+  fill.innerHTML = rtnStrip('Cleaning') + seg + `<p class="lnone">${pick ? 'Now tap the day to move it to.' : 'Drag a chore to another day, or tap it and then tap a day.'}</p><div class="cwdays">${plan.map(([d, l]) => `<section class="cwday ${choreFree(d) ? 'free' : ''} ${pick ? 'target' : ''}" data-cwday="${d}"><div class="cwh"><b>${dayName(d)}</b><small>${choreFree(d) ? 'free day' : l.length ? mins(l) + ' min' : 'nothing'}</small></div>${l.map(r => chip(r, d)).join('')}</section>`).join('')}</div>`;
   if (fill.dataset.cww) return; fill.dataset.cww = '1';
   const move = (id, d) => { const r = L.byId[id]; L.chorePick = null; if (!r || choreFree(d)) return choreWeekFill(fill); save(r, { plan: d }).then(() => choreWeekFill(fill)); C.toast(`Moved to ${dayName(d)}`); };
   fill.addEventListener('dragstart', e => { const c = e.target.closest('[data-cwid]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.cwid); });
@@ -6440,6 +6849,7 @@ function keypadSheet(preset = {}) {
   });
 }
 function openEditor(kind, id, preset = {}) {
+  if (kind === 'rtn') return rtnBuilder(id, preset.area);
   if (kind === 'ftx' && !id && !preset._full && !preset.bill && !preset.debt) return keypadSheet(preset);
   if (preset._full) { preset = { ...preset }; delete preset._full; }
   if (kind === 'plans' && !preset.raw) { planBuilder(id); return; }
@@ -6875,6 +7285,7 @@ function todayExtras() {
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
   try { const n = shopToAdd(); out.ltk = n ? `<section class="panel tblk" data-tblk="ltk"><div class="lph3"><h3 class="mh">Shop my stuff</h3><button class="chip link" data-act="go" data-v="social/shop">Open</button></div><p class="dline"><span>To add to LTK</span><b>${plural(n, 'item')}</b></p></section>` : ''; } catch { out.ltk = ''; }
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
+  try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -10350,6 +10761,8 @@ function calEvents(from, to, all) {
   const add = e => { const d = typeof e.date === 'string' ? e.date.slice(0, 10) : ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; ev.push({ ...e, date: d, time: typeof e.time === 'string' ? e.time : '', title: String(e.title ?? ''), sub: e.sub == null ? '' : String(e.sub) }); };
   const safe = (area, f) => { try { f(); } catch (err) { console.error('calendar', area, err); bad.add(area); } };
   const sv = (r, patch) => save(r, patch);
+  // planned routines (accepted ones only)
+  safe('Routines', () => { for (let d = from; d <= to; d = addDays(d, 1)) for (const o of rtnOn(d)) add({ id: `rtn:${o.p.id}:${d}`, cat: rtnArea(o.r.area)[2], date: d, time: o.time, title: `${rtnEmo(o.r)} ${titleOf(o.r)}`, sub: `±${rtnMins(o.r)} min`, done: o.done, open: o.r.id }); });
   // Life
   safe('Life', () => {
   for (const n of recs('calnote')) if (inR(n.date, from, to)) add({ id: 'note:' + n.id, cat: 'life', date: n.date, time: n.allday ? '' : n.time, title: (n.emoji ? n.emoji + ' ' : '') + (n.name || 'Agenda'), sub: [n.time && n.end && !n.allday ? `${n.time} to ${n.end}` : '', n.where].filter(Boolean).join(' · '), move: d => sv(n, { date: d }), open: n.id });

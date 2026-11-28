@@ -17,6 +17,9 @@ Read `DESIGN.md` before changing how the app looks or works: it holds the owner'
 - **No empty space, ever, on every device (standing rule, unless she says otherwise for a page).** Every page fills the screen on iPhone, iPad portrait and landscape, and laptop: content uses the full width, cards in a row stretch, a lone card spans its row, columns balance (move blocks so no column ends far above the other), grids have no half-empty last row. Check every changed page at 390, 820, 1024, 1180, 1440 and 1728 px with screenshots before showing her, and fix gaps without being asked.
 - **Use slide toggles (segmented controls) wherever a choice is one of a few options** (views, filters, accounts, periods), not loose chips. The light style: a white slider on a soft track, adapted to the device look (dark mode gets a dark track with a lighter slider). Chips stay for multi-select and long lists.
 
+## Suggestions are never final
+- **The app and the nightly round only suggest; nothing is final until she accepts it (standing rule, everywhere).** Never put meals, workouts, routines, plans or other proposals straight into her planner, calendar or lists. Show them as suggestions she accepts, swaps or skips. Only an accepted suggestion counts (groceries, calendar, notifications, stats).
+
 ## Think as an expert
 For every part of the app, think and design as an expert in that field (a stylist for Closet, a financial coach for Finance, a chef and dietitian for Kitchen, a nail tech for Nails, a coach for Life, and so on). Aim for the best app in that field: propose what such an expert would build and ask the questions from that knowledge.
 
