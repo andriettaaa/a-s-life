@@ -2061,6 +2061,64 @@ function stampWish(kind, id, data) {
   const dropped = kind === 'wishes' ? data.status === 'Dropped' || (data.archived && data.status !== 'Bought') : kind === 'inventory' ? ['Returned', 'Gone', 'Teruggestuurd', 'Weg'].includes(data.status) : kind === 'beauty' || kind === 'supplements' ? !!data.wish : kind === 'fwait' ? data.status === 'Let go' : !!data.dropped;
   return { ...data, wishOut: dropped ? 'dropped' : 'bought', wishOutOn: today() };
 }
+/* ---------- follow-up questions: right after you save something, the logical next steps as suggestions you tap or skip ----------
+   (DESIGN: Follow-up questions in the rest of the app). Nothing happens unless you tap it. */
+L.fuQueue = L.fuQueue || [];
+const FU_SHOPS = /kruidvat|etos|douglas|ici paris|sephora|rituals|lookfantastic|notino|di\b|holland|ah\b|albert heijn|jumbo|action|hema|ikea|zara|h&m|primark|bol\b|amazon|coolblue|mediamarkt|blokker|xenos|jysk|kwantum/i;
+// recent expenses that could be this purchase: last 3 weeks, everyday spends, not yet linked to it, the best match first
+function fuSpends(id, re, price) {
+  const t = today(), from = addDays(t, -21);
+  return recs('ftx').filter(x => x.date >= from && x.date <= t && fEveryday(x) && !(x.items || []).some(e => e.id === id) && (!re || re.test(`${x.name} ${titleOf(L.byId[x.category] || {})}`)))
+    .sort((a, b) => (price ? Math.abs((num(a.amount) || 0) - price) - Math.abs((num(b.amount) || 0) - price) : 0) || b.date.localeCompare(a.date)).slice(0, 3);
+}
+const fuSpendChip = (x, k, r) => [`💶 ${eur(num(x.amount) || 0)} at ${shopOfTx(x.name) || x.name} · ${shortDate(x.date)}`, () => save(x, { items: [...[].concat(x.items || []), { k, id: r.id, n: titleOf(r), q: 1 }] })];
+// one sheet with the questions as cards; a tapped chip runs once and is marked
+function fuSheet(title, cards) {
+  cards = cards.filter(c => c && c.chips?.length); if (!cards.length) return;
+  const run = new Map(); let n = 0;
+  const html = cards.map(c => `<div class="fucard"><b>${c.t}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}<div class="lwrap">${c.chips.map(([l, fn]) => { const k = 'f' + n++; run.set(k, fn); return `<button type="button" class="chip" data-fu="${k}">${esc(l)}</button>`; }).join('')}</div></div>`).join('');
+  const sh = C.sheet({ title, body: `<p class="lnone">Tap what fits, skip the rest.</p><div class="fucards">${html}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-fu]'); if (!b || b.disabled) return; const fn = run.get(b.dataset.fu); b.disabled = true;
+    b.closest('.lwrap').querySelectorAll('.chip').forEach(x => { x.disabled = true; }); b.setAttribute('aria-pressed', 'true');
+    L.noFollow = true; try { await fn?.(); } catch (err) { console.error(err); C.toast('Could not save. Try again.'); } finally { L.noFollow = false; } });
+}
+const toList = (name, category = 'Verzorging') => create('ingredients', { name, list: true, stock: false, category }).then(() => C.toast('On your shopping list'));
+const NEXT_APPT = { Dentist: [182, 'Dentist check-up'], Hair: [56, 'Hair'], Nails: [21, 'Nails'], Physio: [14, 'Physio'], Beauty: [42, 'Beauty'], Massage: [42, 'Massage'] };
+// what changed, and which questions follow from it
+function followCheck(kind, id, before, data) {
+  if (L.batch || L.noFollow || !C) return;
+  const r = { ...data, id, kind }, was = before || {}, isNew = !before;
+  const q = () => {
+    if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
+      const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
+      return fuSheet(`${titleOf(r)} added`, [
+        { t: '🔁 Does it replace one?', sub: 'The old one moves to finished', chips: [...same.map(b => [titleOf(b), () => save(b, { finished: true, finishedOn: today() })]), ['No, it is extra', () => { }]] },
+        { t: '💶 Link the spend', chips: fuSpends(id, FU_SHOPS, num(r.price)).map(x => fuSpendChip(x, 'beauty', r)) }]);
+    }
+    if (kind === 'supplements' && !was.finished && r.finished) return fuSheet(`${titleOf(r)} is finished`, [
+      { t: '💊 What now?', chips: [['🛒 Buy again: on my list', () => toList(titleOf(r))], ['🔄 Try another', () => { C.closeSheet(); openEditor('supplements', null, { notes: `Instead of ${titleOf(r)}` }); }], ['✋ Stop', () => { }]] }]);
+    if (kind === 'wishes' && was.status !== 'Bought' && r.status === 'Bought') return fuSheet(`${titleOf(r)} bought 🎉`, [
+      { t: '🏠 Where does it go?', chips: [['👗 Into my closet', () => { const cid = C.uuid(); return C.closetAdd?.(cid, { name: titleOf(r), price: num(r.price), photo: r.photo || '', url: r.url || '' }).then(() => C.closetPatch?.(cid, { status: 'closet', bought: today() })); }], ['🛋️ Into my home', () => create('inventory', { name: titleOf(r), status: 'Gekocht', bought: today(), price: num(r.price), photo: r.photo || '' })], ['Neither', () => { }]] },
+      { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'wishes', r)) }]);
+    if (kind === 'appts' && !was.done && r.done) { const nx = NEXT_APPT[r.type], when = addDays(r.date || today(), nx?.[0] || 0);
+      return fuSheet(`${titleOf(r)} done`, [
+        num(r.price) ? { t: '💶 Cost to Money', chips: [[`Add ${eur(num(r.price))} as a spend`, () => create('ftx', { name: titleOf(r), amount: num(r.price), date: r.date || today(), appt: id })], ['Already in there', () => { }]] } : null,
+        nx ? { t: '📅 Next appointment', sub: `Usually after ${nx[0] >= 56 ? Math.round(nx[0] / 30) + ' months' : Math.round(nx[0] / 7) + ' weeks'}`, chips: [[`Plan around ${shortDate(when)}`, () => create('appts', { type: r.type, what: nx[1], date: when, provider: r.provider || '', place: r.place || '' })], ['Not now', () => { }]] } : null]); }
+    if (kind === 'chores' && r.last === today() && was.last !== today()) { const f = FREQ[r.freq]; let ran = '';
+      return fuSheet(`${titleOf(r)} done ✨`, [
+        { t: '🧴 Ran out of something?', sub: f ? `Next time: ${shortDate(addDays(today(), f))} (${r.freq.toLowerCase()})` : '', chips: [['Cleaner', () => toList('Cleaner', 'Huishouden')], ['Sponges', () => toList('Sponges', 'Huishouden')], ['Bin bags', () => toList('Bin bags', 'Huishouden')], ['Something else…', () => { ran = (prompt('What ran out?') || '').trim(); return ran ? toList(ran, 'Huishouden') : null; }]] }]); }
+    if (kind === 'inventory' && invStatus(r) === 'Gekocht' && (isNew || invStatus(was) !== 'Gekocht')) return fuSheet(`${titleOf(r)} bought`, [
+      !r.room ? { t: '🛋️ Which room?', chips: ROOMS.slice(0, 8).map(x => [roomName ? roomName(x) : x, () => save(L.byId[id] || r, { room: x })]) } : null,
+      { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'inventory', r)) },
+      { t: '🧾 Receipt and warranty', chips: [['Add receipt or warranty', () => { C.closeSheet(); openEditor('inventory', id); }], ['Not needed', () => { }]] }]);
+    if (kind === 'naillog' && isNew && r.what !== 'Removed' && r.what !== 'Care') return fuSheet('Nails done 💅', [
+      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null,
+      { t: '🗓️ Redo', chips: [['In 3 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 21) })], ['In 4 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 28) })], ['Not now', () => { }]] }]);
+  };
+  // after the editor closed: the questions come next
+  setTimeout(() => { try { q(); } catch (e) { console.error(e); } }, 450);
+}
+
 async function put(kind, id, data) {
   data = stampWish(kind, id, applyRule(kind, id, data));
   const before = L.byId[id] ? { ...L.byId[id] } : null;
@@ -2068,6 +2126,7 @@ async function put(kind, id, data) {
   apply(id, kind, data);
   try { await C.sbWrite('records', 'up', { user_id: C.uid(), id, kind, data, updated_at: new Date().toISOString() }); }
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
+  try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -13345,6 +13404,7 @@ return {
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
   count: () => L.all.length,
+  fuSheet: (title, cards) => { try { fuSheet(title, cards); } catch (e) { console.error(e); } },
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },

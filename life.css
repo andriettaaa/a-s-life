@@ -2757,3 +2757,8 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .frpart { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
 .frpart[aria-pressed="false"] { opacity: .45; border-style: dashed; } .frpart[aria-pressed="true"] { border-color: var(--accent); }
 .frpart span { display: grid; width: 22px; height: 22px; } .frpart span svg { width: 22px; height: 22px; }
+/* follow-up questions after saving */
+.fucards { display: grid; gap: 8px; margin-top: 8px; }
+.fucard { display: grid; gap: 6px; background: var(--surface-2); border-radius: 14px; padding: 12px; } .fucard > b { font-size: 15px; } .fucard > small { color: var(--muted); font-size: 12.5px; margin-top: -3px; }
+.fucard .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
+.fucard .chip:disabled:not([aria-pressed="true"]) { opacity: .45; }
