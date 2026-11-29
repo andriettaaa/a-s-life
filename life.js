@@ -11217,7 +11217,7 @@ async function importFile(file) {
    name; when sharing is not possible it downloads, and when that fails too you get told instead of nothing happening */
 async function exportAll() {
   const name = `as-life-lists-${today()}.json`;
-  const text = JSON.stringify({ app: 'Jetta’s Closet', exported: new Date().toISOString(), records: L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })) }, null, 1);
+  const text = JSON.stringify({ app: 'A’s Life', exported: new Date().toISOString(), records: L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })) }, null, 1);
   const file = new File([text], name, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
@@ -14635,7 +14635,6 @@ function cvAfter(host) {
   try {
     cvIcsRefresh(); cvRhythmFill();
     const c = calLoad(), [from, to] = calRange(c), t = today();
-    host.querySelector('.caltools .calnav')?.insertAdjacentHTML('beforeend', '<button type="button" class="btn small cvsetbtn" data-cvset aria-label="Rhythm and calendars">🔁 Rhythm and calendars</button>');
     const split = host.querySelector('.calsplit'); if (!split) return;
     const sgs = cvSugs().filter(r => r.date >= from && r.date <= to), open = sgs.filter(r => r.date >= t);
     let top = cvAheadHTML('cal');
