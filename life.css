@@ -3938,3 +3938,15 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .tile.tlink:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .tile.tlink:active, .mpair p.tlink:active { transform: scale(.98); }
 .tile.tlink:focus-visible, .mpair p.tlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* budget coach: change the amount or put a suggestion away */
+.bcact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bcown { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 10px; }
+.bcown .field { flex: 1 1 140px; }
+.bcown input { width: 100%; }
+
+/* loyalty card: the original photo folds away under the code */
+.cbph { margin: 10px 4px 0; }
+.cbph summary { cursor: pointer; list-style: none; display: inline-flex; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; font-size: 13px; font-weight: 600; }
+.cbph summary::-webkit-details-marker { display: none; }
+.cbph[open] summary { margin-bottom: 8px; }

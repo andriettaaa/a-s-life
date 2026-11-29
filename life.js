@@ -7282,7 +7282,9 @@ async function cardShow(id) {
   const raw = String(c.number || '').replace(/\s/g, ''), fmt = c.format || 'Streepjescode';
   const sh = C.sheet({ title: c.name || 'Card', body: `<div class="cardbig" style="--cc:${esc(cardColor(c))}"><div class="cbtop">${logoHTML(c)}<b>${esc(c.name || '')}</b></div>
     <div class="cbcode">${raw ? (fmt === 'Alleen nummer' ? '' : '<div data-code class="cbsvg">Loading…</div>') + `<p class="cbnum">${esc(String(c.number).replace(/(\d{4})(?=\d)/g, '$1 '))}</p>` : `<p>No number yet. Tap Edit or scan the code.</p>`}</div>
-    ${c.front || c.back ? `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(C.photoURL(p))}" alt="">`).join('')}</div>` : ''}</div>
+    ${c.front || c.back ? (() => { const ph = `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(C.photoURL(p))}" alt="" loading="lazy">`).join('')}</div>`;
+      // with a code to scan, the photo of the card stays folded away so the till only sees one code
+      return raw && fmt !== 'Alleen nummer' ? `<details class="cbph"><summary>📷 Show the original card</summary>${ph}</details>` : ph; })() : ''}</div>
     <p class="lnone">Turn up your screen brightness if the till cannot read the code.</p>
     <div class="cbbar"><button class="btn" data-cbhere>📍 I'm at this shop</button><button class="btn" data-cbscan>📷 Scan code</button><button class="btn" data-cbedit>Edit</button></div>` });
   save(c, { used: (num(c.used) || 0) + 1, lastUsed: Date.now() });
@@ -11503,6 +11505,13 @@ document.addEventListener('click', async e => {
     case 'retdone': await retDone(d.id); break;
     case 'retkeep': { const r = L.byId[d.id]; if (r) { await save(r, { kept: true }); C.toast('💛 Kept'); C.render(); } break; }
     case 'budsug': { const c = L.byId[d.id]; if (!c) break; await save(c, { budget: Number(d.v), ...(d.roll ? { rollover: true } : {}) }); C.toast(`${titleOf(c)}: budget ${fEur0(Number(d.v))}`); C.render(); break; }
+    case 'budown': { const card = b.closest('.bcsug'); if (!card || card.querySelector('.bcown')) break;
+      card.insertAdjacentHTML('beforeend', `<form class="bcown"><label class="field"><span>Your budget a month</span><input type="number" inputmode="decimal" min="0" step="5" value="${esc(d.v)}" required></label><button class="btn small primary">Save</button><button type="button" class="btn small" data-bcclose>Cancel</button></form>`);
+      const f = card.querySelector('.bcown'), inp = f.querySelector('input'); inp.focus(); inp.select();
+      f.querySelector('[data-bcclose]').onclick = () => f.remove();
+      f.onsubmit = async ev => { ev.preventDefault(); const c = L.byId[d.id], v = Math.max(0, Number(String(inp.value).replace(',', '.')) || 0); if (!c) return; await save(c, { budget: v, coachNo: null, ...(d.roll ? { rollover: true } : {}) }); C.toast(`${titleOf(c)}: budget ${fEur0(v)}`); C.render(); };
+      break; }
+    case 'budno': { const c = L.byId[d.id]; if (!c) break; await save(c, { coachNo: Number(d.v) }); C.toast(`Hidden. ${titleOf(c)} comes back when your spending changes.`); C.render(); break; }
     case 'budall': { const box = b.closest('#m-coach'); for (const b of box?.querySelectorAll('[data-act="budsug"]') || []) { const c = L.byId[b.dataset.id]; if (c) await save(c, { budget: Number(b.dataset.v), ...(b.dataset.roll ? { rollover: true } : {}) }); } C.toast('✓ Your plan is set'); C.render(); break; }
     case 'fnothing': { const r = recs('fset')[0]; (r ? save(r, { nothingOn: today() }) : create('fset', { nothingOn: today() }).catch(() => {})); C.toast('Nothing spent today. Noted.'); break; }
     case 'fpay': case 'fskip': {
@@ -11609,9 +11618,9 @@ function budgetCoach() {
   const bills = recs('fbills').filter(b => !b.paused && !(b.ends && b.ends < t)), monthlyFixed = fSum(bills.filter(fMonthly).map(b => ({ amount: fPerMonth(b) }))), potBills = bills.filter(b => !fMonthly(b));
   const inc = recs('fincome').filter(x => x.date && x.date < m0 && x.date >= addMonths(m0, -3) && x.type !== 'Other'), pay = inc.length ? fSum(inc) / 3 : 0;
   const everyday = sugs.filter(x => !x.burst).reduce((n, x) => n + x.v, 0), pots = [...potBills.map(b => ({ e: b.type === 'Insurance' ? '🛡️' : '🧾', n: b.name, why: (b.cadence || '').toLowerCase(), v: Math.round(fPerMonth(b) * 100) / 100 })), ...sugs.filter(x => x.burst).map(x => ({ e: x.c.emoji || '🫙', n: x.c.name, why: 'spends in bursts, rolls over', v: x.v }))];
-  const potSum = pots.reduce((n, x) => n + x.v, 0), save = Math.max(0, pay - monthlyFixed - everyday - potSum), off = sugs.filter(x => Math.abs(x.v - x.b) >= 5 || (x.burst && !x.c.rollover));
+  const potSum = pots.reduce((n, x) => n + x.v, 0), save = Math.max(0, pay - monthlyFixed - everyday - potSum), off = sugs.filter(x => (Math.abs(x.v - x.b) >= 5 || (x.burst && !x.c.rollover)) && !(num(x.c.coachNo) && Math.abs(num(x.c.coachNo) - x.v) < 10));
   const spark = m3 => { const mx = Math.max(...m3, 1); return `<div class="bcspark" aria-hidden="true">${m3.map(v => `<i style="height:${Math.max(6, 100 * v / mx)}%"></i>`).join('')}</div>`; };
-  const cards = off.map(x => `<div class="bcsug"><div class="bctop"><b>${esc(x.c.emoji || '🫙')} ${esc(x.c.name || '')}</b><button class="btn small primary" data-act="budsug" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>Use ${fEur0(x.v)}</button></div>${spark(x.m3)}<small class="muted">${x.fixed ? `Costs exactly ${fEur0(Math.round(x.avg * 100) / 100)} a month` : x.burst ? `Spends in bursts: about ${fEur0(Math.round(x.avg))} a month over a year, as a pot that rolls over` : `You spend about ${fEur0(Math.round(x.avg))} a month`} · budget now ${x.b ? fEur0(x.b) : 'none'}</small></div>`).join('');
+  const cards = off.map(x => `<div class="bcsug"><div class="bctop"><b>${esc(x.c.emoji || '🫙')} ${esc(x.c.name || '')}</b><button class="btn small primary" data-act="budsug" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>Use ${fEur0(x.v)}</button></div><div class="bcact"><button class="chip" data-act="budown" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>✏️ Other amount</button><button class="chip" data-act="budno" data-id="${x.c.id}" data-v="${x.v}">✕ Not now</button></div>${spark(x.m3)}<small class="muted">${x.fixed ? `Costs exactly ${fEur0(Math.round(x.avg * 100) / 100)} a month` : x.burst ? `Spends in bursts: about ${fEur0(Math.round(x.avg))} a month over a year, as a pot that rolls over` : `You spend about ${fEur0(Math.round(x.avg))} a month`} · budget now ${x.b ? fEur0(x.b) : 'none'}</small></div>`).join('');
   const parts = pay ? [['Repeats', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
   const tot = parts.reduce((n, x) => n + x[1], 0) || 1;
   const plan = pay ? `<div class="bcplan"><b>Your pay of about ${fEur0(Math.round(pay))}, split</b><div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}" title="${l} ${fEur0(v)}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
