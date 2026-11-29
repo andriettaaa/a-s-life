@@ -3001,3 +3001,74 @@ button.tfold::before { content: '▸'; }
 .tghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; max-width: 70vw; padding: 7px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.tdragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 @media (max-width: 480px) { .trow { gap: 4px; padding-right: 6px; } .trow .settog { font-size: 12px; } }
+
+/* Kitchen: what I have, use first, ready meals in the freezer (29 Nov) */
+span.utag.u-have, .lmain span.utag.u-have, .lcard .meta span.utag.u-have { --uc: var(--c3); }
+span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have.all { --uc: var(--c5); }
+.usefirst, .fzmeals { margin-bottom: 14px; }
+.usefirst .lph3, .fzmeals .lph3 { align-items: center; }
+.usefirst > .lnone, .fzmeals > .lnone { margin: 4px 0 0; }
+.ufitems { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.ufitems .chip small { color: var(--muted); font-weight: 500; margin-left: 2px; }
+.ufitems .chip.hot { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.ufitems .chip.hot small { color: var(--danger); }
+.ufrecs, .fzgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.ufrec { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ufmain, .fzmain { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.ufmain b, .fzmain b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ufmain span, .fzmain span:not(.fzemo) { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ufdone { flex: none; font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.fzgrid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: 10px; }
+.fzm { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.fzemo { font-size: 24px; line-height: 1; }
+.fzact .stepper { flex: 0 1 auto; min-width: 0; } .fzact .stepper button { width: 30px; }
+.fzact { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 520px) { .fzgrid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .ufrecs { grid-template-columns: minmax(0, 1fr); } }
+/* Kitchen as chef: prep for tomorrow, batch cooking, busy days */
+.kprepcard, .kbatch { display: grid; gap: 8px; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); background: var(--surface); min-width: 0; }
+.kprepcard { border-style: solid; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.kph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .kph b { font-size: 15.5px; }
+.kpline { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.kpemo { flex: none; font-size: 17px; line-height: 1.2; }
+.kpbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tblk.kprep .kpline { padding: 4px 0; } .tblk.kprep .kpbtns { margin-top: 6px; }
+.kbatch.on { border-style: solid; border-color: var(--line); }
+.kbh { display: flex; gap: 10px; align-items: flex-start; min-width: 0; } .kbh > div { display: grid; gap: 2px; min-width: 0; }
+.kbh b { font-size: 15px; overflow-wrap: anywhere; } .kbemo { flex: none; font-size: 24px; line-height: 1; }
+.kbatch .chip small { font-weight: 500; }
+.sugwhy { flex-basis: 100%; padding-left: 80px; margin-top: -2px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.lpanel .sugwhy { padding-left: 62px; }
+.kbsess { display: grid; gap: 12px; margin: 12px 0; }
+.kbph { display: grid; gap: 6px; } .kbph > b { font-size: 14.5px; }
+.kbsteps, .kbveg { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.kbtag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+@media (max-width: 480px) { .sugwhy { padding-left: 0; } }
+/* Kitchen as chef and dietitian: cheapest shop, plate check, your taste */
+.cheapcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 10px 0 14px; display: grid; gap: 10px; min-width: 0; }
+.cheapcard .lnone { margin: 0; }
+.cchead { display: grid; gap: 2px; } .cchead b { font-size: 16px; } .cchead small { color: var(--muted); font-size: 12px; }
+.ccshops { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+.ccshop { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.ccshop b { font-size: 18px; } .ccshop small { color: var(--muted); font-size: 12px; }
+.ccshop .ccn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.ccshop .ccn em { font-style: normal; font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; color: color-mix(in srgb, var(--c5) 75%, var(--ink)); background: color-mix(in srgb, var(--c5) 16%, var(--surface)); }
+.ccshop.best { border-color: color-mix(in srgb, var(--c5) 45%, var(--line)); }
+.ccshop.on { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ccsplit { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c3) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--c3) 45%, var(--line)); }
+.ccsplit > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .ccsplit small { color: var(--muted); font-size: 12px; }
+.ccdetail { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; } .ccdetail .dsub { margin: 0 0 4px; } .ccdetail b.muted { font-weight: 400; color: var(--muted); }
+.pcrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 6px; min-width: 0; }
+.pcrow .pcname { color: var(--muted); font-size: 12px; flex-basis: 100%; }
+.platechk { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.platechk i { font-style: normal; font-size: 11px; font-weight: 600; line-height: 1.6; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+.platechk i.ok { color: color-mix(in srgb, var(--c5) 75%, var(--ink)); background: color-mix(in srgb, var(--c5) 15%, var(--surface)); }
+.platechk i.no { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.pctip { color: var(--muted); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+.platechk.mini { gap: 1px; margin-left: 5px; vertical-align: -1px; }
+.platechk.mini i { padding: 0 2px; font-size: 10px; line-height: 1.3; background: none; }
+.platechk.mini i.no { opacity: .3; filter: grayscale(1); }
+.ktonight .pcrow { margin: 2px 0 4px; }
+.tastetop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--c6) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c6) 28%, var(--line)); }
+.tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
+span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
+.ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }

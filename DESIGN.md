@@ -407,3 +407,32 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Social:** Today · Create (Ideas, Planning, Posts, Feed) · Work (Tasks, Projects, Goals) · Earn (Deals, Income, LTK shop, was Shop my stuff) · Library (Inspiration, Tips, Toolkit, Brand). Insights go to Stats.
 - **Ideas:** Admin › Ideas are mostly content ideas. The app sorts them: content ideas to Social › Ideas, the rest stays. She sees the list first, unticks what stays, and taps Move.
 - **Closet (29 Nov):** three tabs: Closet (alone, with 📊 Closet stats as a link at the bottom) · Outfits (Looks, Diary, Travel) · Wishes. Clothing wishes stay in both Closet › Wishes and Life › Wishlist.
+
+## Kitchen as chef and dietitian (29 Nov, with pictures)
+All of these are suggestions she accepts, swaps or skips; rules and her own data, no AI.
+1. **Prep for tomorrow:** in the evening a card on Today and a push at her own time (Settings) when tomorrow's planned meal needs a step ahead: defrost, soak, marinate, dough to rise. Done / Remind me later.
+2. **Cook from what you have:** Recipes can sort by how many ingredients she has at home ("6 of 7 at home"), things to use first on top.
+3. **Leftovers:** after cooking more servings than eaten, the app asks every time: lunch tomorrow, freezer, or both.
+4. **Use first:** Pantry shows what goes off first (use-by in the next days) with recipes that use it and Plan one.
+5. **Cheapest shop:** the grocery list priced per shop, from prices the app learns from her receipts and purchases plus this week's deals; also a split (e.g. Lidl + AH deals).
+7. **Batch cooking:** the app looks in her calendar for a free afternoon each week and proposes a session: 2 to 3 meals in a smart order (oven first, chop once), with time.
+8. **Freezer meals:** portions in the freezer are counted (soup 2, curry 1) and suggested on busy days.
+9. **Busy days:** on days with a full calendar or late home, the meal plan suggests a freezer portion or a recipe of 20 minutes or less.
+10. **Plate check:** each logged or planned meal shows veg, protein and fibre as ✓ or ✗ with one tip. Never calories.
+11. **Your taste:** the app learns what she likes from her recipe reviews (tags and scores) and marks fitting recipes "✨ your taste".
+
+## Body as dermatologist, trainer and sleep coach (29 Nov, with pictures)
+All suggestions she accepts or skips; rules and her own data, no AI.
+1. **SPF by the UV index:** the UV forecast (weather she already has) says when to reapply SPF; card on Today and Care › Skin, and a push.
+2. **Clash check:** a warning when products that irritate together sit in the same routine or night (retinoid with acids, benzoyl peroxide with retinoid or vitamin C...), with a fix to move one.
+3. **One new product at a time:** a new skin product gets a 2-day patch test and 2 weeks before the next new one; she logs redness.
+4. **Ready to train?** one tap before Start for soreness and energy; sleep and cycle phase fill in by themselves; the app suggests Lighter, Full or Rest.
+5. **Sleep rhythm:** how steady her bedtime is this week, and a wind-down push at her time.
+6. **Steps:** steps from Apple Health against a goal of **10,000**, and a walk suggestion when she is behind in the afternoon.
+7. **Supplement timing:** when to take what (with food, iron with vitamin C, apart from coffee, tea and calcium, magnesium in the evening).
+8. **Cycle week ahead:** a push 3 days before her period: period products on the list, lighter workouts, a comfort meal suggested.
+9. **Before and after:** two photos side by side with a slider for skin, hair and nails, and a monthly photo nudge.
+10. **Check-ups:** dentist, hygienist, mole check, smear test and more in one place, with a reminder a month ahead.
+11. **Desk breaks:** a 3-minute mobility break every 2 hours on days with work in her calendar (card only, no push).
+12. **Heat and hair:** heat styling counted per month, with a heat protectant check and a heat-free week nudge.
+- Pushes: SPF, wind-down and cycle week. No push for desk breaks.
