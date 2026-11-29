@@ -3072,3 +3072,40 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+/* Mind as coach: what lifts your mood, worry time, if-then habits, reading goal, values compass */
+.mclift, .mcpark, .mcread, .vpick, .ithen { display: grid; gap: 8px; min-width: 0; }
+.mclift .lph3, .mcpark .lph3, .mcread .lph3, .vpick .lph3, .ithen .lph3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .mclift h3, .mcpark h3, .mcread h3, .vpick h3, .ithen h3 { margin: 0; flex: 1 1 auto; }
+.mcbar { position: relative; display: block; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: visible; }
+.mcbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.mcbar.big { height: 12px; } .mcbar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); opacity: .45; border-radius: 2px; }
+.mcfx { display: flex; flex-wrap: wrap; gap: 8px; } .mcfx > .mcfxrow { flex: 1 1 230px; }
+.mcfxrow { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.mcchip { justify-self: start; font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 999px; max-width: 100%; }
+.mcfxrow.up .mcchip { color: color-mix(in srgb, var(--c5) 70%, var(--ink)); background: color-mix(in srgb, var(--c5) 16%, var(--surface)); }
+.mcfxrow.down .mcchip { color: color-mix(in srgb, var(--danger) 75%, var(--ink)); background: color-mix(in srgb, var(--danger) 11%, var(--surface)); }
+.mcfxrow small { font-size: 12.5px; line-height: 1.35; }
+.mcparkrow { display: flex; gap: 8px; min-width: 0; } .mcparkrow .finp { flex: 1 1 auto; min-width: 0; } .mcparkrow .btn { flex: none; }
+.mcwcard .mcwrow, .mcwrow { display: flex; align-items: center; gap: 10px; min-width: 0; } .mcwrow > div { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; } .mcwico { font-size: 24px; flex: none; }
+.mcwsheet { display: grid; gap: 8px; } .mcwsheet .lbig { margin: 4px 0; overflow-wrap: anywhere; }
+.mcwbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.mcwbtns .btn { display: grid; justify-items: center; gap: 4px; height: auto; padding: 12px 6px; white-space: normal; text-align: center; line-height: 1.2; } .mcwbtns .btn span { font-size: 22px; }
+.itlist { display: grid; gap: 6px; } .itrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); min-width: 0; } .itrow > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.itbuild { display: grid; gap: 6px; } .itbuild .dsub { margin: 4px 0 0; } .itpreview { margin: 2px 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.hgrid .hname small { display: block; font-size: 11px; font-weight: 400; }
+.mcgoal { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); } .mcgoal .finp { width: 68px; padding: 4px 8px; text-align: center; }
+.mcbooks { display: flex; flex-wrap: wrap; gap: 10px; } .mcbooks > .mcbook { flex: 1 1 260px; }
+.mcbook { display: flex; gap: 12px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.mcbook img, .mcbookph { width: 64px; height: 92px; flex: none; object-fit: cover; border-radius: 8px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.mcbookb { flex: 1 1 auto; display: grid; gap: 4px; align-content: start; min-width: 0; } .mcbookb small { font-size: 12.5px; }
+.mcbookt { all: unset; cursor: pointer; display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; } .mcbookb .dbtns { margin-top: 2px; }
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.vchip { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 600; min-width: 0; }
+.vchip span { font-size: 18px; } .vchip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.vchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vmine { display: flex; flex-wrap: wrap; gap: 8px; } .vmine > .vmv { flex: 1 1 120px; }
+.vmv { display: grid; justify-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; background: var(--surface-2); text-align: center; min-width: 0; } .vmv span { font-size: 26px; } .vmv small { font-size: 12px; }
+.vcomp { display: grid; gap: 6px; margin: 6px 0 10px; } .vcomp .dsub { margin: 0; }
+.vcrows { display: flex; flex-wrap: wrap; gap: 6px; } .vcrows > .vcrow { flex: 1 1 170px; }
+.vcrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.vcrow b { color: color-mix(in srgb, var(--c5) 70%, var(--ink)); letter-spacing: 1px; } .vcrow.none b { color: var(--muted); }
+.vcq { margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); font-size: 14px; line-height: 1.4; }
