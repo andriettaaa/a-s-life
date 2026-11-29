@@ -70,6 +70,8 @@ How to add it:
 1. Open [`supabase/functions/offers/index.ts`](supabase/functions/offers/index.ts) on GitHub and click **Copy raw file**.
 2. In Supabase open **Edge Functions**, tap **Deploy a new function**, pick **Via Editor**, name it exactly `offers`, select all, paste and tap **Deploy function**.
 3. Open the function's **Details** and turn **Verify JWT** off (it checks your sign-in itself). Save.
+4. Tell the function who you are: in Supabase open **Authentication › Users**, copy the **UID** of your own account, then open **Edge Functions › Secrets** and add `SPEND_USER_ID` with that UID. Only you can then use it from the app.
+5. Only for iPhone Shortcuts (Apple Health, sharing to the app): add a secret `OFFERS_TOKEN` with a long random password of your own, and fill that password in the Shortcut yourself.
 
 With notifications from part B set up, the app also sends: leave-on-time for appointments with a place, SPF by the UV index, wind-down, your cycle week ahead and prep for tomorrow's meals. You switch each one on or off in **Settings › Notifications**.
 
