@@ -129,9 +129,9 @@ const GOOD_LABELS = [...NUTRI, 'Meal prep', 'Freezes well', 'Office lunch', 'Mic
 const canMakeNow = r => { const ids = [].concat(r.ingredients || []); return ids.length > 0 && ids.every(id => { const i = L.byId[id]; return i && (i.stock || (cntOf(i) || 0) > 0); }); };
 const FILL_LEVELS = ['Full', 'Three quarters', 'Half', 'Almost empty'];
 // how much is left in an open product, in percent (0 to 100); the older fill words still read
-const LEFT_STEPS = [[100, 'Full'], [75, '3/4'], [50, 'Half'], [25, '1/4'], [10, 'Nearly empty']];
+const LEFT_STEPS = [[100, 'Full'], [75, '¾'], [50, '½'], [33, '⅓'], [10, 'Almost out']];
 const FILL_PCT = { Full: 100, 'Three quarters': 75, Half: 50, 'Almost empty': 10 };
-const LEFT_KINDS = new Set(['ingredients', 'beauty']);
+const LEFT_KINDS = new Set(['ingredients', 'beauty', 'nprods']);
 const leftOf = r => { const n = num(r?.left); return n != null ? Math.max(0, Math.min(100, n)) : r?.fill && r.fill !== 'Full' ? FILL_PCT[r.fill] ?? null : null; };
 const SHOP_TYPES = ['Supermarket', 'Toko', 'Butcher', 'Fishmonger', 'Greengrocer', 'Market', 'Household', 'Drugstore', 'Perfumery', 'Brand store', 'Webshop', 'Other'];
 // the shops you keep in Kitchen › Shops and Beauty › Deals; the weekly tasks read the deals of every shop that has them on
@@ -451,6 +451,10 @@ const MOOD_FACTORS = ['Work', 'People', 'Sleep', 'Food', 'Cycle', 'Social media'
 const CYCLE_SYM = ['Cramps', 'Headache', 'Bloating', 'Fatigue', 'Acne', 'Tender breasts', 'Back pain', 'Cravings', 'Nausea', 'Diarrhoea', 'Constipation', 'Insomnia'];
 const HAIR_STYLES = ['Wash-and-go', 'Afro or puff', 'Twist-out', 'Braid-out', 'Box braids', 'Knotless braids', 'Twists', 'Cornrows', 'Faux locs', 'Bantu knots', 'Other'];
 const PROTECTIVE = new Set(['Box braids', 'Knotless braids', 'Twists', 'Cornrows', 'Faux locs', 'Bantu knots']);
+// a hair entry can mix styles; older entries hold one style as text
+const stylesOf = r => [].concat(r?.style || []).filter(Boolean);
+const styleTxt = r => stylesOf(r).join(' + ');
+const isProtective = r => stylesOf(r).some(s => PROTECTIVE.has(s));
 const RES_AREAS = ['Skin', 'Training', 'Hair', 'Nails', 'Sleep', 'Cycle', 'Mind', 'Food', 'Money', 'Home', 'Closet', 'Social', 'Other'];
 const ROUTINE_AREAS = ['Body', 'Hair', 'Skin', 'Mind', 'Kitchen', 'Money', 'Home', 'Closet', 'Social', 'Training'];
 const ROUTINE_PAGE = { Body: 'care/sleep', Hair: 'care/hair', Skin: 'care/skin', Mind: 'care/checkin', Kitchen: 'kitchen/foodlog', Money: 'money/impulse', Home: 'home/houselog', Closet: 'closet', Social: 'social/today', Training: 'fit/routine' };
@@ -515,7 +519,7 @@ const KINDS = {
       F('location', 'Kept in', 'select', { options: ['Koelkast', 'Vriezer', 'Voorraadkast', 'Keukenkast', 'Fruitmand', 'Broodtrommel', 'Kelder / Berging', 'Overig'] }),
       F('stock', 'In stock', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('list', 'On grocery list', 'check', { half: 1 }),
       F('expires', 'Best before', 'date', { half: 1 }), F('frozen', 'Frozen on', 'date', { half: 1 }), F('portions', 'Portions', 'num', { half: 1 }), F('shop', 'Buy at', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('amount', 'How much is left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('staple', 'Basic: always keep in stock', 'check', { half: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }),
-      F('qty', 'Amount', 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('qty', 'Amount', 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('backups', 'Unopened packs in stock', 'backups', { half: 1 }), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['brand', 'Brand'], ['category', 'Category'], ['type', 'Type'], ['form', 'Form'], ['location', 'Where it is']],
     filters: [['all', 'All'], ['in', 'In stock'], ['low', 'Running low'], ['soon', 'Use soon'], ['out', 'Out of stock'], ['basic', 'Basics']],
     filter: (r, f) => f === 'basic' ? !!r.staple : f === 'in' ? !!r.stock : f === 'out' ? !r.stock : f === 'low' ? !!r.low : f === 'soon' ? useSoon(r) : true,
@@ -639,7 +643,7 @@ const KINDS = {
       F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => D.type !== 'Fragrance' }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }),
       F('how', 'How to use', 'text', { when: D => D.type !== 'Fragrance' }), F('startOn', 'Start using on', 'date', { half: 1, when: D => D.type !== 'Fragrance' }),
       F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => D.type !== 'Fragrance' }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => D.type !== 'Fragrance' }),
-      F('qty', 'How many', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('left', 'Open: how much is left', 'pct'),
+      F('left', 'Open: how much is left', 'pct'), F('qty', 'Unopened in stock', 'backups', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('pao', 'Good for after opening (months)', 'num', { half: 1 }), F('lasts', 'A bottle lasts (months)', 'num', { half: 1 }), F('staple', '📌 Staple (holy grail)', 'check', { half: 1 }), F('use', 'Do you use it', 'select', { options: ['Using', 'Not using', 'Later', 'Use up'], half: 1 }),
       F('expiry', 'Use before', 'date', { half: 1 }), F('rating', 'Rating', 'rating', { half: 1 }),
       F('fav', 'Favourite', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }),
@@ -650,7 +654,7 @@ const KINDS = {
     filter: (r, f) => f === 'own' ? !r.wish : f === 'want' ? !!r.wish : true,
     hide: r => r.finished || r.archived, hideLabel: 'Show finished',
     quick: r => ({ on: !!r.low, label: 'Running low', act: () => save(r, { low: !r.low }) }),
-    sub: r => [r.low ? 'running low' : '', num(r.qty) != null ? `${num(r.qty)} in stock` : '', leftOf(r) != null ? `open, ${leftOf(r)}%` : '', r.wish ? 'Wishlist' : '', r.brand, r.variant, r.type, r.texture, r.am && r.pm ? 'AM + PM' : r.am ? 'AM' : r.pm ? 'PM' : ''].filter(Boolean).join(' · '),
+    sub: r => [r.low ? 'running low' : '', leftOf(r) != null ? `open, ${leftOf(r)}%` : '', num(r.qty) ? `${num(r.qty)} unopened` : '', r.wish ? 'Wishlist' : '', r.brand, r.variant, r.type, r.texture, r.am && r.pm ? 'AM + PM' : r.am ? 'AM' : r.pm ? 'PM' : ''].filter(Boolean).join(' · '),
     side: r => r.expiry ? (r.expiry < today() ? 'expired' : diffDays(today(), r.expiry) <= 30 ? 'use by ' + shortDate(r.expiry) : '') : ''
   },
   supplements: {
@@ -882,7 +886,7 @@ const KINDS = {
       F('breakouts', 'Breakouts', 'select', { options: SKIN_LEVELS, half: 1 }), F('redness', 'Redness', 'select', { options: SKIN_LEVELS, half: 1 }),
       F('dryness', 'Dryness', 'select', { options: SKIN_LEVELS, half: 1 }), F('oiliness', 'Oiliness', 'select', { options: SKIN_LEVELS, half: 1 }),
       F('score', 'Skin score (1 to 10)', 'num', { half: 1, main: 1 }), F('spots', 'New spots', 'select', { options: ['0', '1', '2', '3'], keep: 1, seg: 1, show: o => o === '3' ? '3+' : o, main: 1 }),
-      F('glow', 'Glow', 'rating', { half: 1 }), F('used', 'Products used', 'rel', { to: 'beauty', multi: 1 }),
+      F('glow', 'Glow', 'rating', { half: 1 }), F('used', 'Products used', 'rel', { to: 'beauty', multi: 1, relFilter: b => !NOT_FACE.includes(b.type), relLabel: 'face products' }),
       F('sleep', 'Sleep', 'num', { unit: 'hours', half: 1 }), F('stress', 'Stress', 'select', { options: ['Low', 'Medium', 'High'], half: 1 }),
       F('cycle', 'Cycle day', 'num', { half: 1 }), F('weather', 'Weather', 'text', { half: 1 }), F('food', 'Food and drink', 'text'), F('notes', 'Notes', 'long')],
     title: r => r.date ? niceDate(r.date) : 'Diary entry', sorts: [['-date', 'Newest']],
@@ -1182,13 +1186,13 @@ const KINDS = {
     mainOnly: true,
     fields: [F('type', 'What you did', 'select', { options: ['Wash day', 'Refresh', 'Scalp oil', 'Night routine', 'Style in', 'Style out', 'Trim'], keep: 1, main: 1 }),
       F('washsteps', 'Steps', 'multi', { options: ['Pre-poo', 'Shampoo', 'Deep condition', 'Leave-in', 'Oil', 'Style'], keep: 1, main: 1, when: D => !D.type || D.type === 'Wash day' }),
-      F('style', 'Style', 'select', { options: HAIR_STYLES, main: 1 }), F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1, main: 1 }),
+      F('style', 'Style (pick all you mixed)', 'multi', { options: HAIR_STYLES, main: 1 }), F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1, main: 1, relFilter: b => b.type === 'Hair', relLabel: 'hair products' }),
       F('lasted', 'How long the style lasted', 'select', { options: ['1 to 3 days', '4 to 7 days', '1 to 2 weeks', 'Longer'], keep: 1, seg: 1, main: 1 }),
       F('date', 'Date', 'date', { half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }),
       F('moisture', 'Moisture', 'emo', { scale: EMO.hair }), F('breakage', 'Little breakage', 'emo', { scale: EMO.hair }), F('tangles', 'Easy to detangle', 'emo', { scale: EMO.hair }), F('shine', 'Shine and curl pattern', 'emo', { scale: EMO.hair }),
       F('scalp', 'Scalp', 'multi', { options: ['Fine', 'Itchy', 'Dry', 'Flaky', 'Sensitive', 'Oily', 'Tender'] }), F('length', 'Length (stretched)', 'num', { unit: 'cm', half: 1 }),
       F('front', 'Photo front', 'pphoto'), F('back', 'Photo back', 'pphoto'), F('side', 'Photo side', 'pphoto'), F('notes', 'Notes', 'long')],
-    title: r => `${r.type || 'Hair'}${r.style && /Style/.test(r.type || '') ? ': ' + r.style : ''}`, sorts: [['-date', 'Newest']],
+    title: r => `${r.type || 'Hair'}${stylesOf(r).length && /Style/.test(r.type || '') ? ': ' + styleTxt(r) : ''}`, sorts: [['-date', 'Newest']],
     sub: r => [niceDate(r.date), ...['moisture', 'breakage', 'shine'].map(k => emoOf('hair', r[k])), r.length ? r.length + ' cm' : '', relNames(r.steps).slice(0, 3).join(', ')].filter(Boolean).join(' · ')
   },
   naillog: {
@@ -1238,10 +1242,10 @@ const KINDS = {
   },
   nprods: {
     one: 'product', many: 'Nail supplies', facet: 'cat', photo: 'photo', display: 'cards',
-    fields: [F('name', 'Name'), F('cat', 'Type', 'select', { options: NPROD_CATS.flatMap(c => c[1]), half: 1 }), F('brand', 'Brand', 'text', { half: 1 }), F('left', 'How much is left', 'pct'),
+    fields: [F('name', 'Name'), F('cat', 'Type', 'select', { options: NPROD_CATS.flatMap(c => c[1]), half: 1 }), F('brand', 'Brand', 'text', { half: 1 }), F('left', 'How much is left', 'pct'), F('backups', 'Unopened in stock', 'backups', { half: 1 }),
       F('photo', 'Photo', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('ml', 'Volume (ml)', 'num', { half: 1 }), F('warranty', 'Warranty until', 'date', { half: 1 }), F('care', 'Care', 'text'),
       F('score', 'Review', 'rating'), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
-    sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% over' : ''].filter(Boolean).join(' · ')
+    sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% left' : '', bkOf(r) ? bkOf(r) + ' unopened' : ''].filter(Boolean).join(' · ')
   },
   devices: {
     one: 'device', many: 'Devices', photo: 'photo',
@@ -2116,6 +2120,8 @@ function followCheck(kind, id, before, data) {
     if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
     // Training: a workout with logged sets (the trainings sheet calls fitFollow itself)
     if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
+    // a product went empty and there is an unopened one: open it?
+    if (!isNew && BK_KINDS.has(kind) && bkOf(r) > 0 && isEmptied(r) && !isEmptied(was)) return backupAsk(id);
     if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
       const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
       const isSkin = !['Fragrance', 'Makeup', 'Teeth'].includes(r.type);
@@ -2323,24 +2329,69 @@ function row(r) {
   return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
 }
 function leftChip(r) {
-  const p = leftOf(r);
-  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left. Adjust` : 'Mark as open'}">${p != null ? `<i class="leftbar" style="--p:${p}%"></i>${p}%` : 'Open?'}</button>`;
+  const p = leftOf(r), n = bkOf(r);
+  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Open?'}${n ? `<small>+${n}</small>` : ''}</button>`;
 }
-// change how much is left without opening the whole product
+/* how much is left: a bottle you tap or drag (the tap height is the level), arrow keys work too; quick buttons beside it */
+const BK_KINDS = new Set(['beauty', 'nprods', 'ingredients']);
+// unopened backups: beauty keeps them in qty (its In stock count), the pantry and nail supplies in backups
+const bkKey = r => r.kind === 'beauty' ? 'qty' : 'backups';
+const bkOf = r => BK_KINDS.has(r?.kind) ? Math.max(0, Math.floor(num(r[bkKey(r)]) || 0)) : 0;
+const leftWord = p => p == null ? 'Sealed' : p === 0 ? 'Empty' : p + '% left';
+function bottleHTML(p, attrs = '', tag = 'button', label = 'How much is left') {
+  const v = p ?? 100, live = tag === 'button';
+  return `<${tag} ${live ? `type="button" role="slider" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${leftWord(p)}"` : 'aria-hidden="true"'} class="bottle ${p == null ? 'sealed' : ''} ${p != null && p <= 10 ? 'low' : ''}" style="--p:${v}%" ${attrs}><span class="bcap"></span><span class="bneck"></span><span class="bbody"><i class="bliq"></i>${live ? '<i class="btick" style="--t:75%"></i><i class="btick" style="--t:50%"></i><i class="btick" style="--t:25%"></i>' : ''}${p == null && live ? '<span class="bseal">Sealed</span>' : ''}</span></${tag}>`;
+}
+const levelHTML = (p, k) => `<div class="lbottle">${bottleHTML(p, `data-pct="${k}" data-v="${p ?? ''}"`)}<div class="lbside"><b class="lbval">${leftWord(p)}</b><small class="lnone">Tap or slide the bottle to the level</small>
+  <div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-pct="${k}" data-v="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div></div></div>`;
+const bkStepper = (n, k = '') => `<span class="stepper bkstep" role="group" aria-label="Unopened in stock"><button type="button" data-bk="${k}" data-v="-1" aria-label="One less" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button type="button" data-bk="${k}" data-v="1" aria-label="One more">+</button></span>`;
+(() => {
+  if (typeof document === 'undefined') return;
+  let drag = null, quiet = 0, kt = null;
+  const lvl = (el, y) => { const b = el.querySelector('.bbody').getBoundingClientRect(); return Math.max(0, Math.min(100, Math.round((b.bottom - y) / b.height * 20) * 5)); };
+  const show = (el, v) => { el.style.setProperty('--p', v + '%'); el.classList.remove('sealed'); el.classList.toggle('low', v <= 10); el.querySelector('.bseal')?.remove(); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', leftWord(v)); el.dataset.v = v; const o = el.closest('.lbottle')?.querySelector('.lbval'); if (o) o.textContent = leftWord(v); };
+  // after the click the field is drawn again: keep the keyboard on the bottle
+  const commit = (el, keep) => { const k = el.dataset.pct, box = el.closest('.sheet') || document; el.click(); if (!keep) return; const n = box.querySelector(`button.bottle[data-pct="${k}"]`); if (n && document.activeElement !== n) n.focus({ preventScroll: true }); };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest?.('button.bottle'); if (!el || e.button > 0) return; e.preventDefault(); drag = el; try { el.setPointerCapture(e.pointerId); } catch {} show(el, lvl(el, e.clientY)); });
+  document.addEventListener('pointermove', e => { if (drag) show(drag, lvl(drag, e.clientY)); });
+  const end = e => { if (!drag) return; const el = drag; drag = null; if (e.type === 'pointerup') { quiet = Date.now() + 400; commit(el); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  // the browser's own click after a drag is swallowed: the bottle already passed its level on
+  document.addEventListener('click', e => { if (e.isTrusted && Date.now() < quiet && e.target.closest?.('button.bottle, .lbottle')) { quiet = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('keydown', e => { const el = e.target.closest?.('button.bottle'); if (!el) return;
+    const cur = el.dataset.v === '' ? 100 : Number(el.dataset.v), m = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 25, PageDown: -25 }[e.key];
+    const v = e.key === 'Home' ? 0 : e.key === 'End' ? 100 : m != null ? Math.max(0, Math.min(100, cur + m)) : null; if (v == null) return;
+    e.preventDefault(); show(el, v); clearTimeout(kt); kt = setTimeout(() => { if (el.isConnected) commit(el, true); }, 450); });
+})();
+// what changes with the level: nearly empty with no backup means running low (the pantry: on the list or out of stock)
+function leftPatch(r, p) {
+  const out = { left: p, fill: '' };
+  if (p != null && p <= 10 && !bkOf(r) && (r.kind !== 'ingredients' || (cntOf(r) ?? 1) <= 1)) { if (r.kind === 'ingredients' && p === 0) Object.assign(out, { stock: false, ...(r.staple ? { list: true } : {}) }); else out.low = true; }
+  return out;
+}
+const isEmptied = x => num(x?.left) === 0 || !!x?.finished;
+// one backup opened: one less in stock, the new one is full and opened today
+const openBackupPatch = r => { const n = bkOf(r) - 1; return { [bkKey(r)]: Math.max(0, n), left: 100, fill: '', opened: today(), finished: false, ...(r.kind === 'ingredients' ? { stock: true } : {}), ...(n > 0 ? { low: false } : {}) }; };
+function backupAsk(id) {
+  const r = L.byId[id]; if (!r || !bkOf(r)) return;
+  const sh = C.sheet({ title: 'Open a backup?', body: `<div class="bkask">${bottleHTML(null, '', 'span')}<div><b>${esc(titleOf(r))} is empty</b><p class="lnone">You have ${plural(bkOf(r), 'unopened one', 'unopened ones')} in stock. Open one now? It starts full, opened today.</p></div></div>`,
+    foot: '<button class="btn" data-close>No</button><div class="spacer"></div><button class="btn primary" data-bkyes>Yes, open one</button>' });
+  sh.querySelector('[data-bkyes]').addEventListener('click', async () => { const cur = L.byId[id]; if (!cur) return C.closeSheet(); const p = openBackupPatch(cur); L.noFollow = true; try { await save(cur, p); } finally { L.noFollow = false; } C.closeSheet(); C.toast(`📦 New one opened · ${plural(p[bkKey(cur)], 'backup')} left`); C.render(); });
+}
+// change how much is left without opening the whole product: the bottle, the quick buttons and the backups
 function leftSheet(id) {
-  const r = L.byId[id]; if (!r) return;
-  let p = leftOf(r);
-  const sh = C.sheet({ title: titleOf(r), body: `<p class="muted">How much is left in the open product?</p><div class="lpct"><div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-lp="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div>
-    <div class="lpctr"><input type="range" min="0" max="100" step="5" data-lpr value="${p ?? 100}" aria-label="How much is left"><b data-lpv>${p == null ? 'Not open' : p + '%'}</b></div></div>`,
-    foot: `<button class="btn" data-lpused>Empty, thrown away</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>` });
-  const show = () => { sh.querySelector('[data-lpv]').textContent = p == null ? 'Not open' : p + '%'; sh.querySelectorAll('[data-lp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lp === '' ? p == null : Number(b.dataset.lp) === p)); };
-  const store = () => { const cur = L.byId[id]; if (cur) save(cur, { left: p, fill: '', ...(p != null && p <= 10 && (cntOf(cur) ?? 1) <= 1 ? { low: true } : {}) }); };
+  const r0 = L.byId[id]; if (!r0) return;
+  let p = leftOf(r0);
+  const body = () => { const r = L.byId[id] || r0; return levelHTML(p, 'left') + (BK_KINDS.has(r.kind) ? `<div class="fset lbk"><div><b>Unopened in stock</b><span>Backups you have not opened yet</span></div>${bkStepper(bkOf(r))}</div>` : ''); };
+  const sh = C.sheet({ title: titleOf(r0), body: `<p class="muted">How much is left in the open one?</p><div data-lsb>${body()}</div>`,
+    foot: `<button class="btn" data-lpused>Used up</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>` });
+  const re = () => { sh.querySelector('[data-lsb]').innerHTML = body(); };
+  const store = () => { const cur = L.byId[id]; if (cur) save(cur, leftPatch(cur, p)); };
   sh.addEventListener('click', e => {
-    const b = e.target.closest('[data-lp]'); if (b) { p = b.dataset.lp === '' ? null : Number(b.dataset.lp); if (p != null) sh.querySelector('[data-lpr]').value = p; show(); store(); return; }
-    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; const n = cntOf(cur); save(cur, { left: null, fill: '', ...(n != null ? countPatch(cur, -1) : { stock: false }) }); C.closeSheet(); C.toast('Updated: one is used up'); }
+    const b = e.target.closest('[data-pct]'); if (b) { p = b.dataset.v === '' ? null : Number(b.dataset.v); re(); store(); return; }
+    const k = e.target.closest('[data-bk]'); if (k) { const cur = L.byId[id]; if (!cur) return; save(cur, { [bkKey(cur)]: Math.max(0, bkOf(cur) + Number(k.dataset.v)) }); re(); return; }
+    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) C.toast(pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'); }
   });
-  sh.addEventListener('change', e => { if (e.target.matches('[data-lpr]')) { p = Number(e.target.value); show(); store(); } });
-  sh.addEventListener('input', e => { if (e.target.matches('[data-lpr]')) { p = Number(e.target.value); show(); } });
 }
 // a product tile looks like a closet piece: the whole photo on a soft stage, name and price under it
 function prodCard(r, act = 'open') {
@@ -2362,7 +2413,7 @@ function card(r) {
   const K = KINDS[r.kind], ph = photoOf(r);
   return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(K.sub?.(r) || '')}</span></div></button>`;
 }
-const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${stepper(r)}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
+const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) || LEFT_KINDS.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : ''}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
 /* every block folds: the first two on a page start open, the rest closed; what you open or close is remembered per page on this device */
 const foldKey = title => 'fold:' + (C?.view?.() || '') + ':' + norm(title).slice(0, 40);
 const foldOpen = title => { try { const v = localStorage.getItem(foldKey(title)); if (v != null) return v === '1'; } catch {} return (L.panelN = (L.panelN || 0) + 1) <= 2; };
@@ -3351,7 +3402,7 @@ function beautyReviews(r) {
   const wk = r.opened ? Math.floor(diffDays(r.opened, today()) / 7) : null, has = a => vs.some(v => v.after === a);
   const due = wk == null ? (vs.length ? '' : 'First use') : wk >= 8 && !has('8 weeks') ? '8 weeks' : wk >= 4 && !has('4 weeks') ? '4 weeks' : wk >= 1 && !has('1 week') ? '1 week' : !vs.length ? 'First use' : '';
   const fillRow = `<div class="lwrap bfill"><span class="lnone">Open one:</span>${leftChip(r)}</div>`;
-  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">In stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.'}</span></div>`;
+  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.'}</span></div>`;
   return lowBtn + `<section class="ltipsteps"><div class="lph3"><h3>Reviews</h3><button type="button" class="chip ${due ? 'on' : ''}" data-act="newreview" data-id="${r.id}" data-v="${esc(due || 'Later')}">${due ? `Write your ${esc(due.toLowerCase())} review` : 'Add a review'}</button></div>
     ${vs.length ? `<div class="lrows">${vs.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.after || 'Review')}${reviewAvg(v) ? ` · ${reviewAvg(v).toFixed(1)} / 5` : ''}</b><span>${esc([v.date && niceDate(v.date), v.again && 'buy again: ' + v.again.toLowerCase(), v.reason].filter(Boolean).join(' · '))}</span></button></div>`).join('')}</div>` : '<p class="lnone">No reviews yet. Rate how your skin reacts, how it feels, and whether you would buy it again.</p>'}</section>`;
 }
@@ -3433,10 +3484,13 @@ function skinWeek(host) {
   });
 }
 function skinAdd(wd, eve) {
-  const list = skinOrder(recs('beauty').filter(b => skinUsable(b) && !(eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
-  const sh = C.sheet({ title: `Add to ${wd} ${eve ? 'evening' : 'morning'}`, body: list.length ? `<div class="lrows">${list.map(b => `<label class="lrow lbatch"><input type="checkbox" value="${b.id}"><span class="lmain"><b>${esc(b.name)}</b><span>${esc([b.brand, b.step, b.type].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>
-      <label class="lrow lbatch" style="margin-top:10px"><input type="checkbox" data-alldays><span class="lmain"><b>Every ${eve ? 'evening' : 'morning'}</b><span>Add it to all seven days at once</span></span></label>` : quiet('Every product is on this moment already. Add a new product under Beauty.'),
+  let wide = false;
+  const listOf = () => skinOrder(recs('beauty').filter(b => skinUsable(b) && (wide || !NOT_FACE.includes(b.type)) && !(eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
+  const draw = () => { const list = listOf(); return `<div class="lwrap"><button type="button" class="chip ghost" data-skall aria-pressed="${wide}">${wide ? 'Only face products' : 'Show all products'}</button></div>` + (list.length ? `<div class="lrows">${list.map(b => `<label class="lrow lbatch"><input type="checkbox" value="${b.id}"><span class="lmain"><b>${esc(b.name)}</b><span>${esc([b.brand, b.step, b.type].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>
+      <label class="lrow lbatch" style="margin-top:10px"><input type="checkbox" data-alldays><span class="lmain"><b>Every ${eve ? 'evening' : 'morning'}</b><span>Add it to all seven days at once</span></span></label>` : quiet('Every product is on this moment already. Add a new product under Beauty.')); };
+  const sh = C.sheet({ title: `Add to ${wd} ${eve ? 'evening' : 'morning'}`, body: `<div data-skab>${draw()}</div>`,
     foot: `<button class="btn" data-act="new" data-v="beauty">New product</button><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-skok>Add</button>` });
+  sh.addEventListener('click', e => { if (!e.target.closest('[data-skall]')) return; const on = new Set([...sh.querySelectorAll('.lrows input:checked')].map(i => i.value)); wide = !wide; sh.querySelector('[data-skab]').innerHTML = draw(); sh.querySelectorAll('.lrows input').forEach(i => { i.checked = on.has(i.value); }); });
   sh.querySelector('[data-skok]').onclick = async () => {
     const ids = [...sh.querySelectorAll('.lrows input:checked')].map(i => i.value), all = sh.querySelector('[data-alldays]')?.checked;
     for (const id of ids) { const b = L.byId[id]; await setSkinDays(b, eve, all ? WEEKDAYS : [...new Set([...(eve ? pmDaysOf(b) : amDaysOf(b)), wd])]); }
@@ -4793,12 +4847,15 @@ const stepPhoto = s => { const x = stepRef(s); return x ? (photoOf(x) || x.photo
 function rtnSources(area) {
   const live = l => l.filter(r => !r.archived && !r.finished && !r.wish);
   if (area === 'Workout') return { video: live(recs('vworkouts')), item: recs('exercises'), itemLabel: 'Exercise' };
-  if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !['Hair', 'Makeup', 'Fragrance', 'Nails'].includes(b.type)), itemLabel: 'Product' };
+  if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !NOT_FACE.includes(b.type)), itemLabel: 'Product' };
   if (area === 'Hair') return { video: recs('ideas').filter(r => r.area === 'Hair' && (r.url || r.link)), item: live(recs('beauty')).filter(b => b.type === 'Hair'), itemLabel: 'Product' };
   if (area === 'Nails') return { video: recs('ntuts'), item: [...recs('nsteps'), ...live(recs('nprods')), ...recs('nbits')], itemLabel: 'Step or product' };
   if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines'), ...live(recs('beauty')).filter(b => ['Teeth', 'Body'].includes(b.type)), ...recs('devices')], itemLabel: 'Habit, product or device' };
   return { video: recs('reslinks').filter(r => r.area === 'Home' && r.url), item: recs('chores'), itemLabel: 'Chore' };
 }
+// the way out of a part's own products: every product you have (beauty, nail supplies, supplements)
+const PROD_AREAS = new Set(['Skin', 'Hair', 'Nails', 'Day']);
+const allProducts = () => ['beauty', 'nprods', 'supplements'].flatMap(k => recs(k)).filter(r => !r.archived && !r.finished && !r.wish).sort((a, b) => azCmp(titleOf(a), titleOf(b)));
 const SKIN_SEC = { 'Makeup remover': 'Cleanse', Cleanser: 'Cleanse', Exfoliant: 'Treat', Toner: 'Treat', Essence: 'Treat', Treatment: 'Treat', Serum: 'Treat', 'Eye cream': 'Treat', 'Spot treatment': 'Treat', Moisturiser: 'Moisturise', 'Face oil': 'Moisturise', Mask: 'Moisturise', 'Lip care': 'Moisturise', Sunscreen: 'Protect' };
 const ROOM_SEC = { Keuken: 'Kitchen', Badkamer: 'Bathroom', Toilet: 'Bathroom', Woonkamer: 'Living room', Slaapkamer: 'Bedroom' };
 // the section a thing from your lists belongs in
@@ -4841,7 +4898,7 @@ const occChip = o => `<span class="rchip ${o.sug ? 'sug' : ''} ${o.done ? 'done'
 function rtnBuilder(id, area) {
   const r = id && L.byId[id];
   const D = r ? JSON.parse(JSON.stringify({ name: r.name || '', area: r.area || 'Workout', emoji: r.emoji || '', steps: r.steps || [], remind: r.remind || 'bundle', notes: r.notes || '', cycle: !!r.cycle, cycleFrom: r.cycleFrom || '' })) : { name: '', area: area || L.rtnArea || 'Workout', steps: [], remind: 'bundle', notes: '', cycle: false, cycleFrom: '' };
-  let add = null, edit = null, q = '', view = 'order';
+  let add = null, edit = null, q = '', view = 'order', allP = false;
   const stepRow = (s, i, list) => `<div class="rstep" data-si="${s.id}">${stepPhoto(s) ? `<img src="${esc(C.photoURL(stepPhoto(s)))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="rsic">${s.t === 'video' ? '▶' : s.t === 'text' ? '✍️' : itemEmo(stepRef(s) || { name: stepName(s), kind: 'routines' })}</span>`}
     <span class="rsm"><b>${s.pin ? '📌 ' : ''}${esc(stepName(s))}</b><small>${esc([stepSub(s), s.days?.length && !s.pin ? s.days.join(' ') : ''].filter(Boolean).join(' · '))}</small>${D.cycle && !s.pin ? `<span class="rnights">${[[[1], '🍋 Exfoliate'], [[2], '✨ Retinoid'], [[3, 4], '🌿 Recover']].map(([ns, l]) => `<button type="button" data-rsnight="${s.id}" data-n="${ns.join(',')}" aria-pressed="${ns.every(n => [].concat(s.nights || []).includes(n))}">${l}</button>`).join('')}</span>` : ''}</span>
     <span class="rsb"><button type="button" class="iconbtn small rspin ${s.pin ? 'on' : ''}" data-rspin="${s.id}" aria-label="${s.pin ? 'Not a staple' : 'Make it a staple'}" aria-pressed="${!!s.pin}">📌</button><button type="button" class="iconbtn small" data-rsup="${s.id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-rsdown="${s.id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="iconbtn small" data-rsedit="${s.id}" aria-label="Edit">✎</button><button type="button" class="iconbtn small" data-rsdel="${s.id}" aria-label="Remove">✕</button></span></div>
@@ -4851,7 +4908,7 @@ function rtnBuilder(id, area) {
     const src = rtnSources(D.area), match = x => !q || norm(titleOf(x)).includes(norm(q));
     const pick = (l, t) => `<input class="finp" data-rq value="${esc(q)}" placeholder="Search" autocomplete="off"><div class="rpick">${l.filter(match).slice(0, 30).map(x => `<button type="button" data-rpick="${x.id}" data-t="${t}">${photoOf(x) || x.photo ? `<img src="${esc(C.photoURL(photoOf(x) || x.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${t === 'video' ? '▶' : itemEmo(x)}</span>`}<b>${esc(titleOf(x))}</b></button>`).join('') || '<p class="lnone">Nothing found.</p>'}</div>`;
     const body = add.mode === 'video' ? pick(src.video, 'video') + `<form class="lqadd" data-rlink><input class="finp" type="url" placeholder="Or paste a video link (TikTok, Instagram, YouTube)"><button class="btn small" type="submit">Add</button></form>`
-      : add.mode === 'item' ? pick(src.item, 'item')
+      : add.mode === 'item' ? (PROD_AREAS.has(D.area) ? `<div class="lwrap rallp"><button type="button" class="chip ghost" data-rallp aria-pressed="${allP}">${allP ? `Only ${esc(D.area.toLowerCase())} products` : 'Show all products'}</button></div>` : '') + pick(allP && PROD_AREAS.has(D.area) ? [...new Map([...src.item, ...allProducts()].map(x => [x.id, x])).values()] : src.item, 'item')
       : add.mode === 'text' ? `<form class="rtext" data-rtext><input class="finp" name="n" placeholder="What to do, e.g. Plank" required><div class="rgrid"><input class="finp" name="sets" inputmode="numeric" placeholder="Sets"><input class="finp" name="reps" inputmode="numeric" placeholder="Reps"><input class="finp" name="secs" inputmode="numeric" placeholder="Seconds"><input class="finp" name="mins" inputmode="numeric" placeholder="Minutes"></div><button class="btn small primary" type="submit">Add step</button></form>`
       : `<div class="rsugs">${rtnSuggest(D.area, sec, D).map((o, i) => `<div class="rsug"><span>✨ <b>${esc(o.x ? titleOf(o.x) : o.text)}</b><small>${esc(o.why)}</small></span><button type="button" class="btn small" data-rsugadd="${i}">Add</button></div>`).join('') || '<p class="lnone">No suggestion for this part yet.</p>'}</div>`;
     return `<div class="radd"><div class="seg" role="group">${[['video', '▶ Video'], ['item', esc(src.itemLabel)], ['text', '✍️ Type'], ['sug', '✨ Suggest']].map(([k, l]) => `<button type="button" data-rmode="${k}" aria-pressed="${add.mode === k}">${l}</button>`).join('')}</div>${body}</div>`;
@@ -4885,6 +4942,7 @@ function rtnBuilder(id, area) {
     if ((b = q1('[data-rrem]'))) { D.remind = b.dataset.rrem; return re(); }
     if ((b = q1('[data-radd]'))) { add = add?.sec === b.dataset.radd ? null : { sec: b.dataset.radd, mode: 'item' }; q = ''; edit = null; return re(); }
     if ((b = q1('[data-rmode]'))) { add.mode = b.dataset.rmode; q = ''; return re(); }
+    if ((b = q1('[data-rallp]'))) { allP = !allP; return re(); }
     if ((b = q1('[data-rpick]'))) { const x = L.byId[b.dataset.rpick]; if (x) D.steps.push(newStep({ s: add.sec, t: b.dataset.t, ref: x.id, mins: num(x.minutes) || '' })); return re(); }
     if ((b = q1('[data-rsugadd]'))) { const o = rtnSuggest(D.area, add.sec, D)[+b.dataset.rsugadd]; if (o) D.steps.push(newStep(o.x ? { s: add.sec, t: o.t, ref: o.x.id } : { s: add.sec, t: 'text', name: o.text })); return re(); }
     if ((b = q1('[data-rsup]'))) return move(b.dataset.rsup, -1);
@@ -7106,11 +7164,8 @@ function fieldInner(kind, f, D) {
     case 'plate': return span + plateHTML(D);
     case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.scan && !v ? `<button type="button" class="btn small primary" data-scanbc="${f.k}">Scan</button>` : ''}${f.paste && !v ? `<button type="button" class="btn small${f.scan ? '' : ' primary'}" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
-    case 'pct': {
-      const p = leftOf({ left: v, fill: D.fill });
-      return span + `<div class="lpct"><div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-pct="${f.k}" data-v="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div>
-        <div class="lpctr"><input type="range" min="0" max="100" step="5" data-pctr="${f.k}" value="${p ?? 100}" ${p == null ? 'disabled' : ''} aria-label="${esc(f.label)}"><b data-pctv="${f.k}">${p == null ? 'Not open' : p + '%'}</b></div></div>`;
-    }
+    case 'pct': return span + levelHTML(leftOf({ left: v, fill: D.fill }), f.k);
+    case 'backups': return span + bkStepper(Math.max(0, Math.floor(num(v) || 0)), f.k);
     case 'emo': { const sc = f.scale || EMO.mood; return span + `<div class="lemo">${sc.map(([n, e, l]) => `<button type="button" data-rate="${f.k}" data-v="${n}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${v === n}"><span>${e}</span><small>${esc(l)}</small></button>`).join('')}</div>`; }
     case 'rating': { const x = sc10(v), st = SCORE_STYLE(kind), n10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       const show = st === 'plates' ? `<div class="scplates">${[1, 2, 3, 4, 5].map(i => { const f = Math.max(0, Math.min(1, ((x || 0) - (i - 1) * 2) / 2)); return `<span class="scplate ${f >= 1 ? 'on' : f >= .5 ? 'half' : 'off'}">🍽</span>`; }).join('')}</div>`
@@ -7169,11 +7224,12 @@ function fieldInner(kind, f, D) {
     }
     case 'rel': {
       // tap one of your own records; a dropdown when there are many; the search still adds a new one
-      const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to];
-      const all0 = recs(f.to).filter(x => ids.includes(x.id) || !(T.hide?.(x))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+      const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to], wide = !f.relFilter || !!D['_relall_' + f.k];
+      const allChip = f.relFilter ? `<button type="button" class="chip ghost relall" data-relall="${f.k}" aria-pressed="${wide}">${wide ? `Only ${esc(f.relLabel || 'these')}` : 'Show all products'}</button>` : '';
+      const all0 = recs(f.to).filter(x => ids.includes(x.id) || (!(T.hide?.(x)) && (wide || f.relFilter(x, D)))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
       const find = `<input type="search" data-relq="${f.k}" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
-      if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}</div>${find}`;
-      return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}</div>
+      if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}${allChip}</div>${find}`;
+      return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
     default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
@@ -7296,7 +7352,7 @@ function openEditor(kind, id, preset = {}) {
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
     if (!n) { box.innerHTML = ''; return; }
-    const m = recs(f.to).filter(x => !have.includes(x.id) && norm(titleOf(x)).includes(n)).sort((a, b) => norm(titleOf(a)).indexOf(n) - norm(titleOf(b)).indexOf(n)).slice(0, 10);
+    const m = recs(f.to).filter(x => !have.includes(x.id) && norm(titleOf(x)).includes(n) && (!f.relFilter || D['_relall_' + k] || f.relFilter(x, D))).sort((a, b) => norm(titleOf(a)).indexOf(n) - norm(titleOf(b)).indexOf(n)).slice(0, 10);
     const exact = recs(f.to).some(x => norm(titleOf(x)) === n);
     box.innerHTML = m.map(x => `<button type="button" class="chip" data-relpick="${k}" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')
       + (exact || KINDS[f.to].fields[0].k !== 'name' ? '' : `<button type="button" class="chip ghost" data-relnew="${k}" data-v="${esc(q.trim())}">+ New ${esc(KINDS[f.to].one)} “${esc(q.trim())}”</button>`);
@@ -7497,7 +7553,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'optadd') { C.closeSheet(); return openEditor('invopts', null, { item: d.id }); }
     if (d.act === 'optopen') { C.closeSheet(); return openEditor('invopts', d.id); }
     if (d.act === 'optbuy') { C.closeSheet(); return invBuy(d.id, d.v || null); }
-    if (d.act === 'cnt') { const r0 = L.byId[d.id]; if (!r0) return; const p = countPatch({ ...r0, ...D, kind: r0.kind }, Number(d.v)); Object.assign(D, p); for (const [k, v] of Object.entries(p)) { const inp = sh.querySelector(`input[data-k="${k}"]`); if (inp) inp.value = v ?? ''; const ck = sh.querySelector(`[data-chk="${k}"]`); if (ck) { ck.setAttribute('aria-pressed', !!v); ck.innerHTML = (v ? svg(P.check) : '') + esc(K.fields.find(f => f.k === k)?.label || k); } } await save(r0, p).catch(() => C.toast('Could not save. Try again.')); const st = b.closest('.stepper'); if (st) st.outerHTML = stepper({ ...r0, ...D, kind: r0.kind, id: r0.id }); return; }
+    if (d.act === 'cnt') { const r0 = L.byId[d.id]; if (!r0) return; const p = countPatch({ ...r0, ...D, kind: r0.kind }, Number(d.v)); Object.assign(D, p); for (const [k, v] of Object.entries(p)) { const inp = sh.querySelector(`input[data-k="${k}"]`); if (inp) inp.value = v ?? ''; const ck = sh.querySelector(`[data-chk="${k}"]`); if (ck) { ck.setAttribute('aria-pressed', !!v); ck.innerHTML = (v ? svg(P.check) : '') + esc(K.fields.find(f => f.k === k)?.label || k); } } await save(r0, p).catch(() => C.toast('Could not save. Try again.')); for (const k of Object.keys(p)) if (fdef(k)?.type === 'backups') redraw(k); const st = b.closest('.stepper'); if (st) st.outerHTML = stepper({ ...r0, ...D, kind: r0.kind, id: r0.id }); return; }
     if (d.act === 'blowsheet') { const b = L.byId[d.id]; if (!b) return; sh.querySelector('[data-chk="low"]')?.click(); const on = !!D.low; const btn = sh.querySelector('[data-act="blowsheet"]'); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.innerHTML = on ? svg(P.check) + ' Running low' : 'Running low?'; } return save(b, { low: on }).then(() => C.toast(on ? 'On the running low list' : 'Taken off the running low list')); }
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
@@ -7515,6 +7571,8 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rate) { const n = Number(d.v); D[d.rate] = D[d.rate] === n ? 0 : n; redraw(d.rate); }
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
+    else if (d.bk) { D[d.bk] = Math.max(0, Math.floor(num(D[d.bk]) || 0) + Number(d.v)); redraw(d.bk); }
+    else if (d.relall) { D['_relall_' + d.relall] = !D['_relall_' + d.relall]; redraw(d.relall); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
     else if (d.besttime) { D.time = d.besttime; redraw('time'); }
     else if (d.rectile) { D.recipe = D.recipe === d.rectile ? '' : d.rectile; redraw('recipe'); }
@@ -7592,13 +7650,15 @@ function viewRecord(r) {
   const K = KINDS[r.kind]; if (!K) return openEditor(r.kind, r.id);
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
   const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
-  const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
+  const lvl = LEFT_KINDS.has(r.kind), tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3);
+  // a product: the bottle with how much is left and the backups, one tap to change
+  const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
-  const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
+  const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
   const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
-    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}
+    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -12237,9 +12297,9 @@ function hairPage(host) {
     const prods = recs('beauty').filter(b => b.type === 'Hair' && !b.wish && !b.finished && !b.archived);
     const sd = N.style ? daysAgo(N.style.date) : null;
     body = `<div class="tiles lt3"><div class="tile"><div class="k">🚿 Next wash day</div><div class="v">${N.next <= t ? 'Today' : esc(shortDate(N.next))}</div><div class="h">${N.lastWash ? 'last one ' + esc(niceDate(N.lastWash.date)) : 'log your first wash day'}</div></div>
-      <div class="tile"><div class="k">💇🏾‍♀️ Style</div><div class="v">${N.style ? esc(N.style.style || 'In') : 'Out'}</div><div class="h">${N.style ? `${sd} days in${PROTECTIVE.has(N.style.style) ? `, out by ${esc(shortDate(addDays(N.style.date, 42)))}` : ''}` : 'no protective style in'}</div></div>
+      <div class="tile"><div class="k">💇🏾‍♀️ Style</div><div class="v">${N.style ? (() => { const l = stylesOf(N.style); return l.length ? esc(l[0]) + (l.length > 1 ? ` <small title="${esc(styleTxt(N.style))}">+${l.length - 1}</small>` : '') : 'In'; })() : 'Out'}</div><div class="h">${N.style ? `${sd} days in${isProtective(N.style) ? `, out by ${esc(shortDate(addDays(N.style.date, 42)))}` : ''}` : 'no protective style in'}</div></div>
       <div class="tile"><div class="k">📏 Length</div><div class="v">${(() => { const x = N.l.filter(r => num(r.length)).pop(); return x ? x.length + ' cm' : '–'; })()}</div><div class="h">stretched, measured monthly</div></div></div>
-      ${sd != null && PROTECTIVE.has(N.style.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: N.style.style })}</div>` : ''}
+      ${sd != null && isProtective(N.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: stylesOf(N.style) })}</div>` : ''}
       <div class="lplanhead">${newBtn('hairlog', '🚿 Wash day', { type: 'Wash day' })}${newBtn('hairlog', '💧 Refresh', { type: 'Refresh' })}${newBtn('hairlog', '🫒 Scalp oil', { type: 'Scalp oil' })}${newBtn('hairlog', '🌙 Night routine', { type: 'Night routine' })}${newBtn('hairlog', '💇🏾‍♀️ Style in', { type: 'Style in' })}</div>
       <div class="panels">${areaRoutines('Hair')}
       ${panel('Your hair products', prods.length ? `<div class="lrows">${prods.map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b><span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
@@ -12251,11 +12311,14 @@ function hairPage(host) {
     const prod = new Map(); for (const r of wash) { const s = scoreAvg(r, ['moisture', 'breakage', 'tangles', 'shine']); if (s == null) continue; for (const id of [].concat(r.steps || [])) { const e = prod.get(id) || []; e.push(s); prod.set(id, e); } }
     const pr = [...prod.entries()].map(([id, v]) => [relName(id), avgOf(v), v.length]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
     const pairs = N.l.filter(r => r.type === 'Style in').map(i => { const o = N.l.find(r => r.type === 'Style out' && r.date >= i.date); return { i, o, days: diffDays(i.date, o ? o.date : t), score: o ? scoreAvg(o, ['moisture', 'breakage', 'tangles', 'shine']) : null }; });
+    const sc = new Map(); for (const r of N.l) if (r.type !== 'Style out') for (const x of stylesOf(r)) sc.set(x, (sc.get(x) || 0) + 1);
+    const styleN = [...sc.entries()].sort((a, b) => b[1] - a[1]);
     const withP = N.l.filter(r => r.front || r.back || r.side), a = withP[0], z = withP[withP.length - 1];
     const fig = (r, k) => r?.[k] ? `<figure class="sdfig"><img data-spath="${esc(r[k])}" alt=""><figcaption>${esc(niceDate(r.date))}</figcaption></figure>` : '';
     body = `<div class="panels">${panel('📏 Length over time', aLine(len.map(r => r.date), len.map(r => num(r.length)), { label: 'Length', unit: ' cm' }))}
       ${panel('🧴 What works', pr.length ? `<div class="lrows">${pr.map(([n, v, c]) => `<div class="lrow"><span class="lmain"><b>${esc(n)}</b><span>${c} wash ${c === 1 ? 'day' : 'days'}</span></span><span class="lside">${emoOf('hair', v)} ${r1(v)}/5</span></div>`).join('')}</div><p class="lnone">How your hair felt on wash days with each product (moisture, breakage, detangling, shine).</p>` : quiet('Log your wash days with the products you used and how your hair felt.'))}
-      ${panel('💇🏾‍♀️ Styles', pairs.length ? `<div class="lrows">${pairs.reverse().map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.i.style || 'Style')}</b><span>${esc(niceDate(x.i.date))} · ${x.days} days${x.o ? '' : ' (still in)'}</span></span><span class="lside">${x.score != null ? emoOf('hair', x.score) + ' after' : ''}</span></div>`).join('')}</div>` : quiet('Log Style in and Style out to see how long your styles stay in.'))}
+      ${styleN.length ? panel('💇🏾‍♀️ Styles you wore', `<div class="lwrap">${styleN.map(([x, n]) => `<span class="chip on">${esc(x)} <b>×${n}</b></span>`).join('')}</div><p class="lnone">Every style you picked counts, also when you mixed two.</p>`) : ''}
+      ${panel('💇🏾‍♀️ Styles', pairs.length ? `<div class="lrows">${pairs.reverse().map(x => `<div class="lrow"><span class="lmain"><b>${esc(styleTxt(x.i) || 'Style')}</b><span>${esc(niceDate(x.i.date))} · ${x.days} days${x.o ? '' : ' (still in)'}</span></span><span class="lside">${x.score != null ? emoOf('hair', x.score) + ' after' : ''}</span></div>`).join('')}</div>` : quiet('Log Style in and Style out to see how long your styles stay in.'))}
       ${withP.length > 1 ? panel('📸 Before and after', ['front', 'back', 'side'].map(k => a[k] && z[k] ? `<p class="dsub">${k}</p><div class="sdcompare">${fig(a, k)}${fig(z, k)}</div>` : '').join('') || quiet('Take photos from the same side to compare.')) : ''}</div>`;
   } else body = `<div class="panels">${resTips(HAIR_RES, 'Hair')}${resLinks('Hair')}</div>`;
   host.innerHTML = `<div class="viewhead"><h1>Hair</h1><span class="sub">4c, wash day every ${N.every} days</span></div>${hairTopHTML(N)}${tabsHTML('data-hairt', H, [['routine', 'Routine'], ['diary', 'Diary'], ['stats', 'Analysis'], ['res', 'Resources']])}${body}`;
@@ -12458,7 +12521,7 @@ function thingsBody() {
   const all = recs('nprods'), grp = c => NPROD_CATS.find(g => g[1].includes(c))?.[0] || 'Overig';
   const tools = `<div class="ntools"><span class="spacer"></span>${NPROD_CATS.map(([g, l]) => `<button class="btn small" data-lnew="nprods" data-pre='${esc(JSON.stringify({ cat: l[0] }))}'>+ ${esc(g.split(' ')[0])}</button>`).join('')}</div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🧴</p><p><b>No supplies yet.</b> Add your base, top, builder, prep liquids, nail art and devices, and you see what is nearly empty.</p></div>`;
-  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
+  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<div class="nrow"><button type="button" class="nrowm" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>${leftChip(r)}</div>`; }).join('')}` : ''; }).join('');
 }
 
 // tutorials: rows per category, a grid with chips, and on the steps of your routines
