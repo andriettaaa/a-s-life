@@ -43,13 +43,15 @@ function localNow(tz: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute), wd: String(p.weekday).toLowerCase().slice(0, 3) };
 }
-const toMins = (t: string) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+const toMins = (t: string) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+// a time zone from Settings that Intl does not know falls back to Amsterdam instead of stopping the run
+const safeTz = (tz: unknown) => { try { new Intl.DateTimeFormat('en-GB', { timeZone: String(tz) }); return String(tz); } catch { return 'Europe/Amsterdam'; } };
 
 /* ---------- money ---------- */
 const num = (v: unknown) => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
 const eur = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(n);
 function billDates(b: Rec, from: string, to: string) {
-  if (b.active === false || !b.anchor) return [];
+  if (b.active === false || !b.anchor || typeof b.anchor !== 'string') return [];
   const out: string[] = [], n = Math.max(1, num(b.every) || 1), ok = (d: string) => d >= from && d <= to && (!b.ends || d <= b.ends);
   if (b.cadence === 'Weekly') { for (let d = b.anchor, i = 0; d <= to && i < 2000; d = addDays(d, 7 * n), i++) if (ok(d)) out.push(d); return out; }
   const step = b.cadence === 'Yearly' ? 12 : b.cadence === 'Every N months' ? n : 1;
@@ -58,7 +60,7 @@ function billDates(b: Rec, from: string, to: string) {
 }
 function payPeriod(recs: Rec[], today: string) {
   let p = recs.find(r => r.kind === 'fset')?.payday as string | undefined;
-  if (!p) return { start: addDays(today, -30), next: null as string | null };
+  if (!p || typeof p !== 'string') return { start: addDays(today, -30), next: null as string | null };
   for (let i = 0; p <= today && i < 600; i++) p = addMonths(p, 1);
   return { start: addMonths(p, -1), next: p };
 }
@@ -75,14 +77,14 @@ const wdOf = (day: string) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][
 function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
   const mon = addDays(today, -((fromISO(today).getUTCDay() + 6) % 7)), W = prefs?.wplan?.weeks?.[mon] || {}, out: string[] = [];
   const type = W.days?.[today]; if (type) out.push({ office: 'Office day', home: 'Home day', off: 'Free day' }[type as string] || '');
-  if (wdOf(today) === 'mon' && (W.top3 || []).some(Boolean)) out.push('Top 3: ' + (W.top3 as string[]).filter(Boolean).join(', '));
+  if (wdOf(today) === 'mon' && Array.isArray(W.top3) && W.top3.some(Boolean)) out.push('Top 3: ' + (W.top3 as string[]).filter(Boolean).join(', '));
   const nameOf = (r: Rec) => r.recipe ? (recs.find(x => x.id === r.recipe)?.name || r.what || 'planned') : (r.what || (r.away ? 'out' : 'planned'));
   for (const slot of ['Lunch', 'Dinner']) { const m = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === slot); if (m) out.push(`${slot}: ${nameOf(m)}`); }
   const w = recs.find(r => r.kind === 'workouts' && r.date === today && !r.done); if (w) out.push(w.type === 'Rest' ? 'Rest day' : 'Workout: ' + (w.name || recs.find(x => x.id === (w.plan || w.video))?.name || w.type || 'planned'));
   const chores = Object.entries(W.chores || {}).filter(([, d]) => d === today).map(([id]) => recs.find(r => r.id === id)?.name).filter(Boolean) as string[];
-  if ((W.laundry || []).includes(today)) chores.push('laundry');
+  if (Array.isArray(W.laundry) && W.laundry.includes(today)) chores.push('laundry');
   if (chores.length) out.push('Home: ' + listOf(chores, 3));
-  const bins = (prefs?.wplan?.bins || []).filter((b: any) => b.wd && b.wd.toLowerCase().slice(0, 3) === wdOf(addDays(today, 1)) && (!b.from || Math.round((fromISO(addDays(today, 1)).getTime() - fromISO(b.from).getTime()) / 864e5 / 7) % (Number(b.every) || 1) === 0)).map((b: any) => b.name);
+  const bins = (Array.isArray(prefs?.wplan?.bins) ? prefs.wplan.bins : []).filter((b: any) => b?.wd && String(b.wd).toLowerCase().slice(0, 3) === wdOf(addDays(today, 1)) && (!b.from || Math.round((fromISO(addDays(today, 1)).getTime() - fromISO(b.from).getTime()) / 864e5 / 7) % (Number(b.every) || 1) === 0)).map((b: any) => b.name);
   if (bins.length) out.push('Bin out tonight: ' + bins.join(', '));
   const todo = Object.entries(W.todo || {}).filter(([, d]) => d === today).map(([id]) => recs.find(r => r.id === id)?.name).filter(Boolean) as string[];
   if (todo.length) out.push('To do: ' + listOf(todo, 3));
@@ -117,7 +119,7 @@ function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '
   if (rt.length) lines.push(`Morning routine: ${rt.length} ${rt.length === 1 ? "step" : "steps"}`);
   const tasks = recs.filter(r => r.kind === 'tasks' && open(r) && r.date && r.date <= today);
   if (tasks.length) lines.push(`Tasks: ${listOf(tasks.map(t => t.name + (t.date < today ? ' (late)' : '')), 3)}`);
-  const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date === today).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date === today).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
   for (const a of appts.slice(0, 2)) lines.push(`${a.time ? a.time + ' ' : ''}${a.name || 'Appointment'}`);
   return lines.length ? { title: 'Good morning', body: lines.join('\n'), url: './#overview', tag: 'morning' } : null;
 }
@@ -130,7 +132,7 @@ function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   if (rt.length) lines.push('Routine: ' + listOf(rt, 5));
   const night = recs.find(r => r.kind === 'bsched')?.[wd];
   const pm = recs.filter(r => r.kind === 'beauty' && !r.finished && !r.archived && !r.wish && (Array.isArray(r.pmDays) ? onDay(r.pmDays, wd) && r.pmDays.length : r.pm));
-  if (night || pm.length) lines.push(`Skincare: ${night ? night.toLowerCase() : 'evening'}${pm.length ? `, ${pm.length} ${pm.length === 1 ? "product" : "products"}` : ''}`);
+  if (night || pm.length) lines.push(`Skincare: ${night ? String(night).toLowerCase() : 'evening'}${pm.length ? `, ${pm.length} ${pm.length === 1 ? "product" : "products"}` : ''}`);
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times || []) as string[]).includes('PM')).map(r => r.name);
   if (sups.length) lines.push('Supplements: ' + listOf(sups));
   return lines.length ? { title: 'This evening', body: lines.join('\n'), url: './#overview', tag: 'evening' } : null;
@@ -143,7 +145,7 @@ function bills(recs: Rec[], today: string) {
   return { title: `Tomorrow: ${eur(total)} goes out`, body: due.map(b => `${b.name} ${eur(num(b.amount) || 0)}`).join('\n'), url: openUrl('money/repeats', due.map(b => b.id)), tag: 'bills' };
 }
 function payday(recs: Rec[], today: string) {
-  const set = recs.find(r => r.kind === 'fset'); if (!set?.payday) return null;
+  const set = recs.find(r => r.kind === 'fset'); if (!set?.payday || typeof set.payday !== 'string') return null;
   const { next } = payPeriod(recs, addDays(today, -1));
   if (next !== today) return null; // payday is today when yesterday's period ends today
   const nextPay = addMonths(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
@@ -168,12 +170,12 @@ function weekahead(recs: Rec[], prefs: any, today: string) {
   const dinners = meals.filter(m => m.slot === 'Dinner' && !m.away).length, away = meals.filter(m => m.away).length;
   if (dinners || away) lines.push([dinners ? `${dinners} dinner${dinners === 1 ? '' : 's'} planned` : 'No dinners planned yet', away ? `${away} meal${away === 1 ? '' : 's'} out` : ''].filter(Boolean).join(', '));
   else lines.push('No meals planned yet');
-  const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date >= from && r.date <= to).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   if (appts.length) lines.push('Appointments: ' + appts.slice(0, 3).map(a => a.name || a.what || 'appointment').join(', ') + (appts.length > 3 ? ` +${appts.length - 3}` : ''));
   const paid = new Set(recs.filter(r => r.kind === 'fpaid').map(p => p.bill + '@' + p.date));
   const out = recs.filter(r => r.kind === 'fbills' && r.active !== false).flatMap(b => billDates(b, from, to).filter(d => !paid.has(b.id + '@' + d)).map(() => num(b.amount) || 0));
   if (out.length) lines.push(`${out.length} bill${out.length === 1 ? '' : 's'} going out, ${eur(out.reduce((a, b) => a + b, 0))}`);
-  const trip = (prefs?.trips || []).filter((t: any) => t.start && t.start > today && t.start <= addDays(today, 21)).sort((a: any, b: any) => a.start.localeCompare(b.start))[0];
+  const trip = (Array.isArray(prefs?.trips) ? prefs.trips : []).filter((t: any) => typeof t?.start === 'string' && t.start > today && t.start <= addDays(today, 21)).sort((a: any, b: any) => a.start.localeCompare(b.start))[0];
   if (trip) { const n = Math.round((fromISO(trip.start).getTime() - fromISO(today).getTime()) / 864e5); lines.push(`${trip.name || trip.dest?.name || 'Your trip'} in ${n} days`); }
   // the shopping day for the coming week, or the question when you haven't picked one
   const wk = addDays(today, 1), picked = shopPicked(prefs, wk);
@@ -186,7 +188,7 @@ function weekahead(recs: Rec[], prefs: any, today: string) {
 function reminders(recs: Rec[], prefs: any, today: string) {
   const lines: string[] = [], ids: string[] = [], q = prefs?.quit;
   let page = 'overview';
-  if (q?.date) {
+  if (typeof q?.date === 'string' && q.date) {
     const d = Math.round((fromISO(today).getTime() - fromISO(q.date).getTime()) / 864e5);
     const ms: Record<number, string> = { 1: '1 day', 3: '3 days', 7: '1 week', 14: '2 weeks', 30: '1 month', 60: '2 months', 90: '3 months', 182: '6 months', 365: '1 year' };
     if (ms[d]) { const saved = d * (num(q.perDay) || 0) / (num(q.perPack) || 20) * (num(q.packPrice) || 0); lines.push(`${ms[d]} smoke-free!${saved ? ` You saved ${eur(saved)}.` : ''}`); page = 'body/clean'; ids.push(''); }
@@ -197,7 +199,7 @@ function reminders(recs: Rec[], prefs: any, today: string) {
   for (const g of recs.filter(r => r.kind === 'gifts' && r.occasion === 'Birthday' && String(r.date || '').slice(5) === in14 && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) continue; const n = bdays.get(k) || 0; bdays.delete(k); lines.push(`${k}'s birthday is in 2 weeks${n ? `: you have ${n} gift ${n === 1 ? 'idea' : 'ideas'}` : '. Time to think of a gift'}`); ids.push(g.id); page = 'care/gifts'; }
   for (const b of recs.filter(r => r.kind === 'fbills' && r.trialEnds === addDays(today, 2))) { lines.push(`Free trial of ${b.name} ends in 2 days`); ids.push(b.id); page = 'money/repeats'; }
   for (const i of recs.filter(r => r.kind === 'inventory' && r.warranty === addDays(today, 14))) { lines.push(`Warranty of ${i.name} ends in 2 weeks`); ids.push(i.id); page = 'home/inventory'; }
-  for (const i of recs.filter(r => r.kind === 'item' && ['Kleermaker', 'Stomerij', 'Uitgeleend', 'In de was', 'In de koffer'].includes(r.where) && r.whereSince)) {
+  for (const i of recs.filter(r => r.kind === 'item' && ['Kleermaker', 'Stomerij', 'Uitgeleend', 'In de was', 'In de koffer'].includes(r.where) && typeof r.whereSince === 'string' && r.whereSince)) {
     const d = Math.round((fromISO(today).getTime() - fromISO(i.whereSince).getTime()) / 864e5);
     if (d > 0 && d % 14 === 0) { ids.push(i.id); page = 'closet'; } if (d > 0 && d % 14 === 0) lines.push(i.where === 'Uitgeleend' ? `${i.name || 'A piece'} is lent out${i.loanTo ? ' to ' + i.loanTo : ''} for ${d / 7} weeks` : `${i.name || 'A piece'} has been "${i.where}" for ${d / 7} weeks`);
   }
@@ -254,7 +256,7 @@ function drinkNudge(recs: Rec[], prefs: any, today: string, hour: number) {
 
 // two days before your period is due, from your own average cycle
 function period(recs: Rec[], today: string) {
-  const starts = recs.filter(r => r.kind === 'cycles' && r.start).map(r => r.start).sort();
+  const starts = recs.filter(r => r.kind === 'cycles' && typeof r.start === 'string' && r.start).map(r => r.start).sort();
   if (!starts.length) return null;
   const gaps: number[] = []; for (let i = 1; i < starts.length; i++) { const g = Math.round((fromISO(starts[i]).getTime() - fromISO(starts[i - 1]).getTime()) / 864e5); if (g >= 15 && g <= 60) gaps.push(g); }
   const recent = gaps.slice(-6), avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : 28;
@@ -367,29 +369,41 @@ function socialweek(recs: Rec[], today: string) {
 /* ---------- sending ---------- */
 async function send(uid: string, msg: { title: string; body: string; url?: string; tag?: string }) {
   const { data: subs } = await sb.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', uid);
+  let ok = 0;
   for (const s of subs || []) {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 3600 }); }
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 3600 }); ok++; }
     catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await sb.from('push_subs').delete().eq('endpoint', s.endpoint); else console.error(e); }
   }
-  return (subs || []).length;
+  // the devices that really got it, not the number of subscriptions
+  return ok;
 }
 // claims a slot for today; false when it was already sent
 async function claim(uid: string, slot: string, day: string) {
   const { error } = await sb.from('push_log').insert({ user_id: uid, slot, day });
   return !error;
 }
-async function loadAll(uid: string) {
+// records of this user, only the kinds given (or all of them); suggestions left out: they are not final until she accepts them
+async function loadRecs(uid: string, kinds?: string[]) {
   const rows: Rec[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).range(from, from + 999);
+    let q = sb.from('records').select('id,kind,data').eq('user_id', uid);
+    if (kinds) q = q.in('kind', kinds);
+    const { data, error } = await q.range(from, from + 999);
     if (error) throw error;
-    // suggestions are not final until she accepts them: leave them out of every message
-    rows.push(...data.filter((r: any) => !r.data?.sug).map((r: any) => ({ ...r.data, id: r.id, kind: r.kind })));
-    if (data.length < 1000) break;
+    const list = data || [];
+    rows.push(...list.filter((r: any) => !r.data?.sug).map((r: any) => ({ ...(r.data || {}), id: r.id, kind: r.kind })));
+    if (list.length < 1000) break;
   }
-  // closet pieces that are away (tailor, dry cleaner, lent out): for the two-weekly nudge
-  const { data: its } = await sb.from('items').select('id,data').eq('user_id', uid).limit(5000);
-  for (const r of its || []) if (r.data?.where && r.data.where !== 'In de kast' && (r.data.status || 'closet') === 'closet') rows.push({ ...r.data, id: r.id, kind: 'item' });
+  return rows;
+}
+async function loadAll(uid: string, withItems = true) {
+  const rows = await loadRecs(uid);
+  // closet pieces that are away (tailor, dry cleaner, lent out): only for the two-weekly nudge in reminders,
+  // and only the pieces that are not in the closet are read
+  if (withItems) {
+    const { data: its } = await sb.from('items').select('id,data').eq('user_id', uid).not('data->>where', 'is', null).neq('data->>where', 'In de kast').limit(5000);
+    for (const r of its || []) if (r.data?.where && r.data.where !== 'In de kast' && (r.data.status || 'closet') === 'closet') rows.push({ ...r.data, id: r.id, kind: 'item' });
+  }
   return rows;
 }
 async function outfitToday(uid: string, day: string) {
@@ -403,7 +417,7 @@ async function outfitToday(uid: string, day: string) {
 const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function dayTimes(prefs: any, day: string) {
   const c = { wakeOffice: '06:30', wakeHome: '07:30', wakeWeekend: '09:00', sleep: 8, ...(prefs?.day || {}) };
-  const office = ((prefs?.food?.office || ['Mon', 'Tue', 'Thu']) as string[]).map(x => x.toLowerCase().slice(0, 3));
+  const office = ((Array.isArray(prefs?.food?.office) ? prefs.food.office : ['Mon', 'Tue', 'Thu']) as string[]).map(x => String(x).toLowerCase().slice(0, 3));
   const wake = (d: string) => { const wd = WD[new Date(d + 'T12:00:00Z').getUTCDay()]; return toMins(['sat', 'sun'].includes(wd) ? c.wakeWeekend : office.includes(wd) ? c.wakeOffice : c.wakeHome); };
   const bed = Math.min(wake(addDays(day, 1)) + 1440 - (Number(c.sleep) || 8) * 60, 1470);
   return { wake: wake(day), bed, tomorrowOffice: office.includes(WD[new Date(addDays(day, 1) + 'T12:00:00Z').getUTCDay()]), wakeTomorrow: wake(addDays(day, 1)) };
@@ -450,16 +464,16 @@ const WDS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function routinesOn(recs: Rec[], day: string) {
   const wd = WDS[(fromISO(day).getUTCDay() + 6) % 7], byId = new Map(recs.filter(r => r.kind === 'rtn').map(r => [r.id, r]));
   return recs.filter((p: any) => p.kind === 'rplan' && byId.has(p.routine) && ![].concat(p.skip || []).includes(day) && ([].concat(p.dates || []).includes(day) || ([].concat(p.days || []).includes(wd) && day >= (p.from || '') && (!p.until || day <= p.until))))
-    .map((p: any) => ({ p, r: byId.get(p.routine) as any, time: (p.times || {})[day] || p.time || '', done: [].concat(p.done || []).includes(day) })).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    .map((p: any) => ({ p, r: byId.get(p.routine) as any, time: (p.times || {})[day] || p.time || '', done: [].concat(p.done || []).includes(day) })).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
 }
 // body care: a new brush head (on the day it is due, then weekly), the dentist every 6 months (on Mondays), a new product to review after 2 weeks
 const dd = (a: string, b: string) => Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 864e5);
 function bodycare(recs: Rec[], day: string) {
   const lines: string[] = [];
-  for (const v of recs.filter((r: any) => r.kind === 'devices' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`); }
+  for (const v of recs.filter((r: any) => r.kind === 'devices' && typeof r.headSince === 'string' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`); }
   const dent = recs.filter((a: any) => a.kind === 'appts' && (a.type === 'Dentist' || /tandarts|dentist|mondhyg|hygi[eë]nist/i.test(`${a.what || ''}`))) as any[];
-  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => a.date < day || a.done).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) lines.push(last ? 'Your dentist check-up is due: plan it this week' : 'Plan a dentist or hygienist check-up (every 6 months)'); }
-  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && (r.opened || r.bought)) as any[]) if (dd(b.opened || b.bought, day) === 14) lines.push(`How do you like ${b.name || 'your new product'}? Rate it in the app`);
+  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => typeof a.date === 'string' && a.date && (a.date < day || a.done)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) lines.push(last ? 'Your dentist check-up is due: plan it this week' : 'Plan a dentist or hygienist check-up (every 6 months)'); }
+  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && typeof (r.opened || r.bought) === 'string') as any[]) if (dd(b.opened || b.bought, day) === 14) lines.push(`How do you like ${b.name || 'your new product'}? Rate it in the app`);
   return lines.length ? { title: 'Body care', body: lines.slice(0, 3).join('\n'), url: './#care/bodycare', tag: 'bodycare' } : null;
 }
 function routinesMsg(recs: Rec[], day: string) {
@@ -474,7 +488,7 @@ const BUNDLES: Record<string, string[]> = {
 };
 const SUNDAY = ['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask'];
 async function runUser(uid: string, prefs: any, force = false, only: string[] | null = null) {
-  const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = cfg.tz || 'Europe/Amsterdam', now = localNow(tz);
+  const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), now = localNow(tz);
   const on = (k: string) => k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force);
   const inHour = (t: number) => force || (now.mins >= t && now.mins < t + 60);
   // quiet hours (Settings › Notifications): nothing goes out between from and to, except when you ask for a test
@@ -482,43 +496,63 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   if (!force && cfg.quiet?.on !== false && qf != null && qt != null && qf !== qt && (qf < qt ? now.mins >= qf && now.mins < qt : now.mins >= qf || now.mins < qt)) return 0;
   const moment = (b: string) => cfg.moments?.[b] !== false;
   const dt = dayTimes(prefs, now.day), wkend = ['sat', 'sun'].includes(now.wd);
+  const h = Math.floor(now.mins / 60), firstHalf = now.mins % 60 < 30, live = !only && moment('now');
+
+  // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
-  if (!only && cfg.drink?.on && moment('now')) {
-    const h = Math.floor(now.mins / 60);
-    if ([10, 12, 14, 16, 18, 20].includes(h) && now.mins % 60 < 30) {
-      const m = drinkNudge(await loadAll(uid), prefs, now.day, h);
-      if (m && (force || await claim(uid, 'drink' + h, now.day))) await send(uid, m);
-    }
-  }
+  const drinkDue = live && !!cfg.drink?.on && [10, 12, 14, 16, 18, 20].includes(h) && firstHalf;
   // purchases to sort: at 21:00 the ones from today, on Sunday at 18:00 the whole week (still without products)
-  if (!only && prefs?.sortNudge !== false && moment('now')) {
-    const h = Math.floor(now.mins / 60), sun = now.wd === 'sun' && h === 18, eve = h === 21;
-    if ((sun || eve) && now.mins % 60 < 30) {
-      const recs = await loadAll(uid), from = sun ? addDays(now.day, -6) : now.day;
-      const l = recs.filter(r => r.kind === 'ftx' && !r.sorted && !r.bill && !r.transfer && !r.debt && (num(r.amount) || 0) > 0 && r.date >= from && r.date <= now.day && (!(r.items || []).length || r.items.some((e: any) => !e.id)));
-      const k = sun ? 'sort:week' : 'sort:day';
-      if (l.length && (force || await claim(uid, k, now.day)))
-        await send(uid, { title: '🛍 What did you buy?', body: `${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sun ? 'this week' : 'today'} to sort: ${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today', tag: 'sort' });
-    }
-  }
+  const sortSun = now.wd === 'sun' && h === 18, sortDue = live && prefs?.sortNudge !== false && (sortSun || h === 21) && firstHalf;
   // cuticle oil twice a day: at 11:00 and 22:00 a nudge when the tick on Today is still open
-  if (!only && prefs?.nails?.oil !== false && moment('now')) {
-    const h = Math.floor(now.mins / 60), k = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
-    if (k && now.mins % 60 < 30 && !((prefs?.dayplan || {})[now.day]?.done || []).includes(k)) {
-      const recs = await loadAll(uid);
-      if (recs.some(r => r.kind === 'naillog' || (r.kind === 'ingredients' && /cuticle/i.test(String(r.name || ''))) || (r.kind === 'nprods' && r.cat === 'Cuticle oil')) && (force || await claim(uid, k, now.day)))
-        await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Time to oil your cuticles. Tick it off on Today.' : 'Cuticle oil before bed. Tick it off on Today.', url: './#overview', tag: 'oil' });
-    }
+  const oilK = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
+  const dayDone = (prefs?.dayplan || {})[now.day]?.done, oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
+  // routines with "at its time": checked on every tick, from the two small routine lists only
+  const rtnDue = live;
+  // the bundles (or the separate messages when bundling is off)
+  const bundled = cfg.bundle?.on !== false && cfg.bundle !== false;
+  const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: Math.min(dt.bed - 30, 1410) };
+  const dueBundles = bundled ? Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b])) : [];
+  const dueSlot = (k: string) => { if (k === 'bedtime') return inHour(Math.min(dt.bed - 30, 1410)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
+  const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
+  const full = dueBundles.length > 0 || slots.length > 0;
+  // nothing can be due: stop here, before any read
+  if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue) return 0;
+  // one read per run, shared by every block: everything when a bundle or message is due (closet pieces only when
+  // reminders is part of it), else only the kinds the small nudges look at
+  const kinds = new Set<string>();
+  if (drinkDue) ['drinklog', 'water'].forEach(k => kinds.add(k));
+  if (sortDue) kinds.add('ftx');
+  if (oilDue) ['naillog', 'ingredients', 'nprods'].forEach(k => kinds.add(k));
+  if (rtnDue) ['rtn', 'rplan'].forEach(k => kinds.add(k));
+  const withItems = (bundled ? dueBundles.flatMap(b => BUNDLES[b]) : slots).includes('reminders') && on('reminders');
+  let loaded: Promise<Rec[]> | null = null;
+  const recsOnce = () => (loaded ||= full ? loadAll(uid, withItems) : loadRecs(uid, [...kinds]));
+
+  if (drinkDue) {
+    const m = drinkNudge(await recsOnce(), prefs, now.day, h);
+    if (m && (force || await claim(uid, 'drink' + h, now.day))) await send(uid, m);
+  }
+  if (sortDue) {
+    const recs = await recsOnce(), from = sortSun ? addDays(now.day, -6) : now.day;
+    const l = recs.filter(r => r.kind === 'ftx' && !r.sorted && !r.bill && !r.transfer && !r.debt && (num(r.amount) || 0) > 0 && r.date >= from && r.date <= now.day && (!Array.isArray(r.items) || !r.items.length || r.items.some((e: any) => !e?.id)));
+    const k = sortSun ? 'sort:week' : 'sort:day';
+    if (l.length && (force || await claim(uid, k, now.day)))
+      await send(uid, { title: '🛍 What did you buy?', body: `${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: ${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today', tag: 'sort' });
+  }
+  if (oilDue) {
+    const recs = await recsOnce();
+    if (recs.some(r => r.kind === 'naillog' || (r.kind === 'ingredients' && /cuticle/i.test(String(r.name || ''))) || (r.kind === 'nprods' && r.cat === 'Cuticle oil')) && (force || await claim(uid, oilK, now.day)))
+      await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Time to oil your cuticles. Tick it off on Today.' : 'Cuticle oil before bed. Tick it off on Today.', url: './#overview', tag: 'oil' });
   }
   // routines with "at its time": a message in the hour before they start, once per routine and day
-  if (!only && moment('now')) {
-    const recs0 = await loadAll(uid);
-    for (const o of routinesOn(recs0, now.day).filter(o => !o.done && o.time && o.r.remind === 'time')) {
-      const [h, m] = String(o.time).split(':').map(Number), t0 = h * 60 + (m || 0);
+  if (rtnDue) {
+    for (const o of routinesOn(await recsOnce(), now.day).filter(o => !o.done && o.time && o.r.remind === 'time')) {
+      const [th, tm] = String(o.time).split(':').map(Number), t0 = th * 60 + (tm || 0);
       if (now.mins >= t0 - 60 && now.mins < t0 && (force || await claim(uid, 'rtn:' + o.p.id, now.day)))
         await send(uid, { title: `${o.r.name || 'Routine'} at ${o.time}`, body: `${[].concat(o.r.steps || []).length} steps${o.r.mins ? ', about ' + o.r.mins + ' min' : ''}. Tap to start.`, url: './#care/routines', tag: 'rtn' });
     }
   }
+  if (!full) return 0;
   const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
     : k === 'routines' ? routinesMsg(recs, now.day) : k === 'bodycare' ? bodycare(recs, now.day)
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
@@ -526,13 +560,10 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     : k === 'shopday' ? shopday(recs, prefs, now.wd, now.day) : k === 'shopask' ? shopAsk(prefs, now.day) : k === 'eatbf' ? eatNudge(recs, now.day, 'Breakfast') : k === 'eatlunch' ? eatNudge(recs, now.day, 'Lunch') : k === 'eatsnack' ? eatNudge(recs, now.day, 'snack')
     : k === 'foodweek' ? foodweek(recs, now.day, prefs) : k === 'movelist' ? movelist(recs, now.day, prefs) : k === 'bedtime' ? bedtime(recs, prefs, now.day, now.wd) : k === 'weekly' ? weekly(recs, now.day) : k === 'fillstep' ? fillstep(now.day) : k === 'keepup' ? keepup(recs, now.day) : null;
   let sent = 0;
-  if (cfg.bundle?.on !== false && cfg.bundle !== false) {
+  const recs = await recsOnce();
+  if (bundled) {
     // at most four a day: a morning, midday, evening and bedtime message that each gather what's due
-    const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: Math.min(dt.bed - 30, 1410) };
-    const due = Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b]));
-    if (!due.length) return 0;
-    const recs = await loadAll(uid);
-    for (const b of due) {
+    for (const b of dueBundles) {
       const msgs = []; for (const k of BUNDLES[b].filter(on)) { const m = await msgOf(recs, k); if (m) msgs.push(m); }
       if (!msgs.length) continue;
       if (!force && !(await claim(uid, 'b:' + b, now.day))) continue;
@@ -542,10 +573,6 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     }
     return sent;
   }
-  const due = (k: string) => { if (k === 'bedtime') return inHour(Math.min(dt.bed - 30, 1410)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
-  const slots = only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && due(k));
-  if (!slots.length) return 0;
-  const recs = await loadAll(uid);
   for (const k of slots) {
     const msg = await msgOf(recs, k); if (!msg) continue;
     if (!force && !(await claim(uid, k, now.day))) continue;
@@ -560,7 +587,7 @@ Deno.serve(async req => {
   try {
     // a test from the Settings page: signed in as you, sends to your devices right away
     const jwt = req.headers.get('authorization')?.replace(/^Bearer /, '');
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) || {};
     if (body.test) {
       const { data: u } = await sb.auth.getUser(jwt || '');
       if (!u?.user) return json({ error: 'not signed in' }, 401);
@@ -583,10 +610,12 @@ Deno.serve(async req => {
     if (req.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) return json({ error: 'forbidden' }, 403);
     const { data: subs } = await sb.from('push_subs').select('user_id');
     const users = [...new Set((subs || []).map((s: any) => s.user_id))];
+    // everyone's settings in one read; runUser stops early for a user when nothing can be due
+    const { data: ps } = users.length ? await sb.from('prefs').select('user_id,data').in('user_id', users) : { data: [] as any[] };
+    const prefsOf = new Map((ps || []).map((p: any) => [p.user_id, p.data]));
     let sent = 0;
     for (const uid of users) {
-      const { data: p } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
-      try { sent += await runUser(uid, p?.data); } catch (e) { console.error(uid, e); }
+      try { sent += await runUser(uid, prefsOf.get(uid)); } catch (e) { console.error(uid, e); }
     }
     return json({ users: users.length, sent });
   } catch (e) { console.error(e); return json({ error: String(e) }, 500); }

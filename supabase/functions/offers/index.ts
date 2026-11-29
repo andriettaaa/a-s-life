@@ -286,7 +286,7 @@ async function igSync(uid: string) {
   let added = 0, copies = 0, waiting = 0;
   const flush = async () => { while (rows.length) { const { error: e } = await sb.from('records').upsert(rows.splice(0, 25)); if (e) throw e; } };
   for (const m of media) {
-    const old: any = byIg.get(m.id), ts = new Date(m.timestamp), date = m.timestamp.slice(0, 10), time = m.timestamp.slice(11, 16);
+    const stamp = String(m.timestamp || new Date().toISOString()), old: any = byIg.get(m.id), ts = new Date(stamp), date = stamp.slice(0, 10), time = stamp.slice(11, 16);
     const fmt = m.media_product_type === 'REELS' || m.media_type === 'VIDEO' ? 'Short Video' : m.media_type === 'CAROUSEL_ALBUM' ? 'Carousel' : m.media_product_type === 'STORY' ? 'Story' : 'Image Post';
     const cap = String(m.caption || ''), first = cap.split('\n')[0].replace(/#\S+/g, '').trim();
     const d: any = old ? { ...old.data } : { name: first.slice(0, 70) || 'Instagram post', created: ts.getTime(), stage: 'Posted', platforms: ['Instagram'], format: fmt, date, time };
@@ -627,7 +627,7 @@ async function healthIn(uid: string, body: any) {
   const TYPES: Record<string, string> = { walking: 'Walk', running: 'Run', cycling: 'Cycling', yoga: 'Yoga', pilates: 'Pilates', hiit: 'HIIT', strength: 'Strength', 'traditional strength training': 'Strength', 'functional strength training': 'Strength', 'high intensity interval training': 'HIIT', dance: 'Cardio', elliptical: 'Cardio', rowing: 'Cardio', flexibility: 'Stretching', 'core training': 'Strength' };
   const wos = (Array.isArray(body.workouts) ? body.workouts : String(body.workouts || '').split('\n').filter(Boolean).map((l: string) => { const [t, m, d] = l.split(/[;,]/).map(x => x.trim()); return { type: t, minutes: m, date: d }; })).slice(0, 10);
   let wn = 0;
-  for (const w of wos as any[]) {
+  for (const w of (wos as any[]).filter(w => w && typeof w === 'object')) {
     const wd = day(w.date) || anyDay(w.date) || date, raw = str(w.type, 60), type = TYPES[raw.toLowerCase()] || 'Other', min = healthNum(w.minutes) == null ? null : Math.round(healthNum(w.minutes)! * 10) / 10, hk = `${wd}|${raw}|${min}`;
     if (!raw || S.find('workouts', r => r.hk === hk)) continue;
     const plan = S.find('workouts', r => r.date === wd && !r.done && !r.skipped);
@@ -672,13 +672,13 @@ async function healthIn(uid: string, body: any) {
    Shortcut asks "Hoe sliep je?" once and sends the answer back as mark = rate */
 // a time as a Shortcut sends it ("07:05", "22 nov 2026 at 23:40", "2026-11-22T23:40:00+01:00", or "7.05" without a colon)
 const clockOf = (v: unknown) => { const t = String(v ?? ''), m = t.match(/(\d{1,2}):(\d{2})/) || (/^\s*\d{1,2}\.\d{2}\s*$/.test(t) ? t.match(/(\d{1,2})\.(\d{2})/) : null); if (!m) return ''; const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? `${String(h).padStart(2, '0')}:${m[2]}` : ''; };
-const mins = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+const mins = (hm: string) => { const [h, m] = String(hm || '').split(':').map(Number); return h * 60 + m; };
 const RATE: [RegExp, string, number][] = [[/super|top|excellent|geweldig/, 'Excellent', 5], [/goed|good/, 'Good', 4], [/matig|fair|ok|gaat/, 'Fair', 3], [/slecht|poor|bad|moe/, 'Poor', 2]];
 async function sleepMark(uid: string, body: any) {
   const mark = str(body.mark, 12).toLowerCase(), { h, hm } = nlClock(), t = nlToday(), nowIso = new Date().toISOString();
   const S = await healthStore(uid, ['sleep']), night = (d: string) => S.find('sleep', r => r.date === d);
   // without the evening charger there is no bedtime yet: suggest the one from your latest night of the last two weeks
-  const bedGuess = () => S.list('sleep').filter(x => x.data?.bed && x.data.date && x.data.date < t && gapDays(x.data.date, t) <= 14).sort((a, b) => b.data.date.localeCompare(a.data.date))[0]?.data.bed || '23:00';
+  const bedGuess = () => S.list('sleep').filter(x => x.data?.bed && x.data.date && x.data.date < t && gapDays(x.data.date, t) <= 14).sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)))[0]?.data.bed || '23:00';
   const answer = (r: any) => {
     const d = r?.data || {}, hrs = num(d.hours), need = !d.quality && d.rested == null;
     const said = hrs != null && d.bed && d.up ? `Je sliep ${nlNum(hrs)} uur (${d.bed} tot ${d.up})` : d.up ? `Op om ${d.up}` : '';
@@ -707,7 +707,7 @@ async function sleepMark(uid: string, body: any) {
   if (mark === 'rate' || mark === 'times') {
     const q = str(body.quality, 40).toLowerCase(), hit = q ? RATE.find(([re]) => re.test(q)) : null, bed = clockOf(body.bed), up = clockOf(body.up);
     if (!hit && !bed && !up) return { error: 'send quality (Super, Goed, Matig, Slecht), bed or up' };
-    const r = night(t) || S.list('sleep').filter(x => x.data?.date && x.data.date <= t).sort((a, b) => b.data.date.localeCompare(a.data.date)).find(x => gapDays(x.data.date, t) <= 1);
+    const r = night(t) || S.list('sleep').filter(x => x.data?.date && x.data.date <= t).sort((a, b) => String(b.data.date).localeCompare(String(a.data.date))).find(x => gapDays(x.data.date, t) <= 1);
     const d = r?.data || {}, patch: Record<string, unknown> = { date: r ? d.date : t, source: d.source || 'iPhone' };
     if (hit) Object.assign(patch, { quality: hit[1], rested: hit[2] });
     if (bed) patch.bed = bed; if (up) patch.up = up;
@@ -725,7 +725,7 @@ async function readBody(req: Request): Promise<any> {
   try {
     if (/form-urlencoded|multipart/i.test(type)) { const f = await req.formData(), o: Record<string, unknown> = {}; for (const [k, v] of f.entries()) if (typeof v === 'string') o[k] = v; return o; }
     const t = await req.text(); if (!t.trim()) return {};
-    try { return JSON.parse(t); } catch { return Object.fromEntries(new URLSearchParams(t)); }
+    try { const j = JSON.parse(t); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch { return Object.fromEntries(new URLSearchParams(t)); }
   } catch { return {}; }
 }
 Deno.serve(async req => {
@@ -1243,14 +1243,14 @@ Deno.serve(async req => {
         store: str(o?.store, 60), name: str(o?.name, 160), price: num(o?.price), was: num(o?.was), deal: str(o?.deal, 120), unit: str(o?.unit, 60),
         category: str(o?.category, 60), from: day(o?.from) || start, until: day(o?.until) || end, url: str(o?.url, 500), photo: str(o?.photo, 500), week: start
       })).filter((o: any) => o.name && o.store);
-      const p = body.plan || {};
+      const p = body.plan && typeof body.plan === 'object' ? body.plan : {}, arr = (v: unknown) => Array.isArray(v) ? v : [];
       const plan = clean({
         name: `Week of ${start}`, start, end, made: new Date().toISOString(),
-        dinners: (p.dinners || []).slice(0, 10).map(meal), lunches: (p.lunches || []).slice(0, 6).map(meal),
-        breakfasts: (p.breakfasts || []).slice(0, 6).map(meal), snacks: (p.snacks || []).slice(0, 6).map(meal), drinks: (p.drinks || []).slice(0, 6).map(meal),
-        quit: (p.quit || []).slice(0, 6).map(meal), quitTips: str(p.quitTips, 1500),
-        shared: (p.shared || []).slice(0, 30).map((s: any) => clean({ name: str(s?.name, 120), store: str(s?.store, 40), price: num(s?.price), deal: str(s?.deal, 120), in: (Array.isArray(s?.in) ? s.in : []).map((x: unknown) => str(x, 140)).slice(0, 12) })),
-        shopping: (p.shopping || []).slice(0, 80).map((s: any) => clean({ name: str(s?.name, 120), store: str(s?.store, 60), price: num(s?.price), deal: str(s?.deal, 120), qty: str(s?.qty, 40), have: s?.have === true ? true : undefined, market: s?.market === true ? true : undefined, category: str(s?.category, 40), left: str(s?.left, 120) })),
+        dinners: arr(p.dinners).slice(0, 10).map(meal), lunches: arr(p.lunches).slice(0, 6).map(meal),
+        breakfasts: arr(p.breakfasts).slice(0, 6).map(meal), snacks: arr(p.snacks).slice(0, 6).map(meal), drinks: arr(p.drinks).slice(0, 6).map(meal),
+        quit: arr(p.quit).slice(0, 6).map(meal), quitTips: str(p.quitTips, 1500),
+        shared: arr(p.shared).slice(0, 30).map((s: any) => clean({ name: str(s?.name, 120), store: str(s?.store, 40), price: num(s?.price), deal: str(s?.deal, 120), in: (Array.isArray(s?.in) ? s.in : []).map((x: unknown) => str(x, 140)).slice(0, 12) })),
+        shopping: arr(p.shopping).slice(0, 80).map((s: any) => clean({ name: str(s?.name, 120), store: str(s?.store, 60), price: num(s?.price), deal: str(s?.deal, 120), qty: str(s?.qty, 40), have: s?.have === true ? true : undefined, market: s?.market === true ? true : undefined, category: str(s?.category, 40), left: str(s?.left, 120) })),
         tips: str(p.tips, 1200),
         prep: (Array.isArray(p.prep) ? p.prep : []).slice(0, 15).map((x: any) => clean({ task: str(x?.task ?? x, 200), for: str(x?.for, 120), mins: num(x?.mins) })).filter((x: any) => x.task),
         prepDay: day(p.prepDay)
