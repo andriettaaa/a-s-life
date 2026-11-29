@@ -436,3 +436,17 @@ All suggestions she accepts or skips; rules and her own data, no AI.
 11. **Desk breaks:** a 3-minute mobility break every 2 hours on days with work in her calendar (card only, no push).
 12. **Heat and hair:** heat styling counted per month, with a heat protectant check and a heat-free week nudge.
 - Pushes: SPF, wind-down and cycle week. No push for desk breaks.
+
+## Mind as coach (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **What lifts your mood:** after 3 weeks of check-ins, her own patterns (walked, 7 h+ sleep, workouts, friends, cycle phase, late screen) as + / − chips.
+2. **Worry time:** park a worry in 2 taps; they come back at her own worry time (set in Settings) for 10 minutes; then let go, act or keep.
+3. **If-then habits:** "After <something I already do>, I <new habit>", the hook suggested from her day and routines.
+4. **Reading goal:** books this year, now reading with page, pages per day to finish by a date.
+5. **Breathe when it is a lot:** after a check-in with stress 4 or 5, 1 minute box breathing.
+6. **Values compass:** she picks 5 values; the Sunday review shows how the week lined up.
+7. **Three good things:** in the evening, three lines and a photo; on a low day one from last month comes back.
+8. **Reframe a thought:** catch, check, change in three steps (CBT).
+9. **Self-compassion break:** after a low check-in, three short steps in her own words.
+11. **Moments jar:** a happy moment with a photo in 2 taps; on 31 December the year as a story.
+12. **Phone-free evening:** screen time from an iPhone Shortcut; phone down at her wind-down time (from Body).
