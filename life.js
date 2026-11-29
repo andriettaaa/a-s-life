@@ -180,6 +180,8 @@ const inFreezer = () => recs('ingredients').filter(i => i.location === 'Vriezer'
 const freezerAge = i => i.frozen ? Math.round((fromISO(today()) - fromISO(i.frozen)) / 864e5) : null;
 const HELPS = ['Stop smoking'];
 const FEELS = ['Comfort', 'Light', 'Fresh', 'Hearty', 'Quick', 'Savoury', 'Sweet', 'Spicy'];
+// the review after cooking: how your body felt afterwards and what to change next time
+const REV_AFTER = ['Light', 'Full', 'Energised', 'Heavy'], REV_NEXT = ['More spice', 'Less salt', 'Double it'];
 const TEXTURES = ['Crispy', 'Creamy', 'Crunchy', 'Soft', 'Chewy', 'Saucy', 'Dry', 'Mushy'];
 const QUIT = 'Stop smoking', helpsQuit = r => [].concat(r.helps || []).includes(QUIT);
 // pantry and kitchen gear speak Dutch; older English categories are translated by Kitchen › Settings › Tidy up
@@ -561,9 +563,11 @@ const KINDS = {
       F('liked', 'Ingredients I liked', 'multi', { options: [] }), F('disliked', 'Ingredients I didn’t like', 'multi', { options: [] }),
       F('effort', 'Effort', 'select', { options: ['Easy', 'OK', 'Too much work'], half: 1 }), F('portion', 'Portion', 'select', { options: ['Too little', 'Just right', 'Too much'], half: 1 }),
       F('reheat', 'Next day / reheated', 'select', { options: ['Great', 'OK', 'Not good', 'Didn’t try'], half: 1 }), F('mins', 'It really took', 'num', { unit: 'min', half: 1 }),
+      F('againIn', 'Make it again in', 'select', { options: ['2 weeks', 'Monthly'], half: 1 }), F('feltAfter', 'After eating I felt', 'select', { options: REV_AFTER, half: 1 }),
+      F('nextTime', 'Next time', 'multi', { options: REV_NEXT }),
       F('photo', 'Photo of your dish', 'photo'), F('notes', 'What I’d change', 'long')],
     title: r => relName(r.recipe) || 'Review', sorts: [['-date', 'Newest']],
-    sub: r => [r.date && niceDate(r.date), r.score ? stars(r.score) : '', r.again ? `again: ${r.again.toLowerCase()}` : ''].filter(Boolean).join(' · ')
+    sub: r => [r.date && niceDate(r.date), r.score ? stars(r.score) : '', r.again ? `again: ${(r.againIn || r.again).toLowerCase()}` : '', r.feltAfter ? 'felt ' + r.feltAfter.toLowerCase() : '', [].concat(r.nextTime || []).join(', ').toLowerCase()].filter(Boolean).join(' · ')
   },
   inbox: {
     one: 'link', many: 'Inbox', facet: 'status',
@@ -583,7 +587,7 @@ const KINDS = {
       F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], keep: 1, seg: 1, main: 1 }),
       F('ate', 'Eaten', 'check', { half: 1 }), F('photo', 'Photo of what you ate', 'photo'), F('notes', 'Notes', 'long')],
     title: r => ((r.parts || []).length > 1 ? partsTitle(r.parts) : '') || relName(r.recipe) || relNames(r.ing).join(', ') || r.what || (r.away ? 'Not at home' : '') || r.slot || 'Meal',
-    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot].filter(Boolean).join(' · ')
+    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot, r.fromLeft ? 'leftover' : ''].filter(Boolean).join(' · ')
   },
   mealprep: {
     one: 'meal prep', many: 'Meal prep', facet: 'status',
@@ -1036,6 +1040,7 @@ const KINDS = {
     one: 'exercise', many: 'Exercises', facet: 'muscles',
     fields: [F('name', 'Name'), F('muscles', 'Muscles', 'multi', { options: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves', 'Full body', 'Cardio'] }),
       F('equipment', 'Equipment', 'multi', { options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Kettlebell', 'Machine', 'Cable', 'Resistance band', 'Mat', 'Bench', 'Pull-up bar', 'Other'] }),
+      F('step', 'Smallest weight step', 'num', { unit: 'kg', half: 1 }),
       F('vw', 'Video from your library', 'rel', { to: 'vworkouts' }), F('link', 'Other video or how-to link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z']], sub: r => [[].concat(r.muscles || []).join(', '), [].concat(r.equipment || []).join(', '), r.vw && L.byId[r.vw] ? '▶ ' + relName(r.vw) : ''].filter(Boolean).join(' · '),
     side: r => { const p = prOf(r.id); return p ? `PR ${p.weight} kg × ${p.reps || 1}` : ''; }
@@ -2089,6 +2094,11 @@ function followCheck(kind, id, before, data) {
   if (L.batch || L.noFollow || !C) return;
   const r = { ...data, id, kind }, was = before || {}, isNew = !before;
   const q = () => {
+    // Kitchen: "I made this" on a recipe, or a planned meal with a recipe ticked as eaten
+    if (kind === 'recipes' && (num(r.cooks) || 0) > (num(was.cooks) || 0)) return cookFollow(L.byId[id] || r, recs('meals').find(m => m.date === today() && m.recipe === id && !m.fromLeft));
+    if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
+    // Training: a workout with logged sets (the trainings sheet calls fitFollow itself)
+    if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
     if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
       const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
       return fuSheet(`${titleOf(r)} added`, [
@@ -2117,6 +2127,25 @@ function followCheck(kind, id, before, data) {
   };
   // after the editor closed: the questions come next
   setTimeout(() => { try { q(); } catch (e) { console.error(e); } }, 450);
+}
+
+/* after cooking: what is used up in your pantry, what happens to the leftovers, then the review. Nothing changes unless you tap. */
+function cookFollow(rec, meal) {
+  if (!rec) return;
+  // once per dish and day: "I made this" and ticking the planned meal as eaten ask the same
+  const d = meal?.date || today(), key = rec.id + '|' + d; if ((L.fuCook ||= new Set()).has(key)) return; L.fuCook.add(key);
+  const ings = [].concat(rec.ingredients || []).map(i => L.byId[i]).filter(i => i && i.stock).slice(0, 6);
+  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => C.toast(`${i.name} is on your shopping list`));
+  const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
+  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
+  const tmr = addDays(d, 1), m = meal && L.byId[meal.id];
+  const fridge = where => create('ingredients', { name: 'Leftover: ' + titleOf(rec), category: 'Restjes', stock: true, portions: 1, ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) });
+  const left = (!m || (['Lunch', 'Dinner'].includes(m.slot) && !m.leftover)) ? { t: '🥡 Leftovers?', sub: 'So nothing goes to waste', chips: [
+    ['🥪 Lunch tomorrow', async () => { await create('meals', { date: tmr, slot: 'Lunch', recipe: rec.id, fromLeft: true }); if (m) await save(L.byId[m.id] || m, { leftover: 'Fridge' }); C.toast(`On your lunch plan for ${tmr === addDays(today(), 1) ? 'tomorrow' : shortDate(tmr)}`); }],
+    ['🧊 Freezer', () => m ? leftover(m.id, 'Freezer') : fridge('Freezer').then(() => C.toast('Leftover in the freezer'))],
+    ['None', () => m ? save(L.byId[m.id] || m, { leftover: 'None' }) : null]] } : null;
+  const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, left, review]);
 }
 
 async function put(kind, id, data) {
@@ -2719,27 +2748,50 @@ function reviewPanel(id) {
   return `<div class="wmoney"><p><b>${vs.length ? `${avg ? stars(avg) + ' · ' : ''}${plural(vs.length, 'review')}` : 'Not reviewed yet'}</b><span>${last ? esc([last.again ? `make again: ${last.again.toLowerCase()}` : '', last.notes || ''].filter(Boolean).join(' · ')) : 'Tap through a few questions after eating, and the app learns what you like.'}</span></p>
     <div class="dbtns"><button type="button" class="btn small primary" data-rvw="${id}">Review</button>${vs.length ? `<button type="button" class="btn small" data-rvwall="${id}">All reviews</button>` : ''}</div></div>`;
 }
+/* make it again: "in 2 weeks" or "monthly" puts the recipe back in your meal plan as a suggestion (sug: true) around
+   that date, so you accept, swap or skip it then; "not again" keeps it out of every suggestion (noSug on the recipe) */
+const REV_AGAIN = [['In 2 weeks', 'Yes', '2 weeks', 14], ['Monthly', 'Yes', 'Monthly', 30], ['Maybe', 'Maybe', '', 0], ['Not again', 'No', '', 0]];
+const noSugRec = id => !!L.byId[id]?.noSug;
+async function againPlan(recipeId, v) {
+  const r = L.byId[recipeId]; if (!r) return '';
+  if (v.again === 'No') {
+    const open = sugsOf('meals').filter(m => m.recipe === recipeId);
+    await save(r, { noSug: true });
+    for (const m of open) await save(m, { sug: 'skip' });
+    return `${titleOf(r)} stays out of your suggestions`;
+  }
+  const days = REV_AGAIN.find(x => x[2] && x[2] === v.againIn)?.[3]; if (r.noSug) await save(r, { noSug: false });
+  if (!days) return '';
+  const when = addDays(v.date || today(), days), ate = recs('meals').find(m => m.recipe === recipeId && m.date === v.date);
+  const slot = ate?.slot || (['Breakfast', 'Lunch', 'Dinner'].includes(r.category) ? r.category : 'Dinner');
+  // one suggestion per recipe: an open one moves to the new date
+  const open = sugsOf('meals').find(m => m.recipe === recipeId && m.again);
+  open ? await save(open, { date: when, slot }) : await create('meals', { date: when, slot, recipe: recipeId, sug: true, again: true });
+  return `${titleOf(r)} comes back as a suggestion around ${shortDate(when)}`;
+}
 // the review sheet: tappable blocks, ingredients cycle between neutral, liked and not liked
 function openReview(recipeId, date = today()) {
   const r = L.byId[recipeId]; if (!r) return;
   const ings = [].concat(r.ingredients || []).map(i => L.byId[i]?.name).filter(Boolean);
-  const D = { recipe: recipeId, date, score: 0, liked: [], disliked: [], texture: [], feel: [] };
+  const D = { recipe: recipeId, date, score: 0, liked: [], disliked: [], texture: [], feel: [], nextTime: [] };
   const one = (k, title, opts) => `<div class="rvb"><p class="dsub">${title}</p><div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-rk="${k}" data-v="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join('')}</div></div>`;
   const many = (k, title, opts) => `<div class="rvb"><p class="dsub">${title}</p><div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-rm="${k}" data-v="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join('')}</div></div>`;
   const sh = C.sheet({
     title: 'How was ' + titleOf(r) + '?',
     body: `<div class="rvw">
       <div class="rvb"><p class="dsub">Overall</p><div data-rvscore>${fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, {})}</div></div>
-      ${one('again', 'Make it again?', ['Yes', 'Maybe', 'No'])}
+      ${one('againPick', 'Make it again?', REV_AGAIN.map(x => x[0]))}
       ${one('taste', 'Flavour', ['Too bland', 'Just right', 'Too strong'])}
       ${one('salt', 'Salt', ['Too little', 'Just right', 'Too much'])}
       ${one('spice', 'Heat', ['Too mild', 'Just right', 'Too hot'])}
       ${many('texture', 'Texture I liked', TEXTURES)}
       ${many('feel', 'It felt', FEELS)}
+      ${one('feltAfter', 'After eating I felt', REV_AFTER)}
       ${ings.length ? `<div class="rvb"><p class="dsub">Ingredients · tap once if you liked it, twice if you didn't</p><div class="lwrap">${ings.map(n => `<button type="button" class="chip" data-ri="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}
       ${one('effort', 'Effort', ['Easy', 'OK', 'Too much work'])}
       ${one('portion', 'Portion', ['Too little', 'Just right', 'Too much'])}
       ${one('reheat', 'Next day / reheated', ['Great', 'OK', 'Not good', 'Didn’t try'])}
+      ${many('nextTime', 'Next time', REV_NEXT)}
       <div class="field full"><label for="rv-n">What I’d change</label><textarea id="rv-n" rows="3" placeholder="e.g. more garlic, less rice, use oat cream"></textarea></div>
       <div class="field"><label for="rv-d">Eaten on</label><input id="rv-d" type="date" value="${esc(date)}"></div></div>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rsave>Save review</button>`
@@ -2756,14 +2808,16 @@ function openReview(recipeId, date = today()) {
       b.classList.toggle('rvlike', !liked && !dis); b.classList.toggle('rvno', liked); b.textContent = (!liked && !dis ? '👍 ' : liked ? '👎 ' : '') + n;
     }
     if (b.hasAttribute('data-rsave')) {
-      const out = { ...D, notes: sh.querySelector('#rv-n').value.trim(), date: sh.querySelector('#rv-d').value || today(), created: Date.now() };
+      const pick = REV_AGAIN.find(x => x[0] === D.againPick), out = { ...D, notes: sh.querySelector('#rv-n').value.trim(), date: sh.querySelector('#rv-d').value || today(), created: Date.now(), again: pick?.[1] || '', againIn: pick?.[2] || '' };
+      delete out.againPick;
       for (const k of Object.keys(out)) if (out[k] === '' || out[k] === 0 || (Array.isArray(out[k]) && !out[k].length)) delete out[k];
       b.disabled = true;
       try {
         await put('rreviews', C.uuid(), out);
         // a good score also lands on the recipe itself, and the feel tags help "What shall I eat?"
         if (out.score || out.feel) { const cur = L.byId[recipeId]; await save(cur, { ...(out.score ? { rating: out.score } : {}), ...(out.feel ? { feel: [...new Set([...[].concat(cur.feel || []), ...out.feel])] } : {}) }); }
-        C.closeSheet(); C.toast('Thanks. The app now knows a bit more about what you like.');
+        const back = out.again ? await againPlan(recipeId, out) : '';
+        C.closeSheet(); C.toast(back || 'Thanks. The app now knows a bit more about what you like.');
       } catch { sh.querySelector('[data-msg]').textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
   });
@@ -2772,6 +2826,7 @@ function openReview(recipeId, date = today()) {
 const CHOOSE = { meal: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], time: [['15', '15 min'], ['30', '30 min'], ['60', 'An hour'], ['', 'Any time']], mood: FEELS };
 function chooseScore(r, q, ctx) {
   let s = 0; const why = [];
+  if (r.noSug) return { r, s: -99, why, off: true };
   const catOk = { Breakfast: ['Breakfast'], Lunch: ['Lunch', 'Soup', 'Side Dish'], Dinner: ['Dinner', 'Soup'], Snack: ['Snack', 'Appetizer', 'Baking', 'Dessert'] }[q.meal] || [];
   if (q.meal && r.category) { if (catOk.includes(r.category)) s += 3; else return { r, s: -99, why, off: true }; }
   const mins = (num(r.prep) || 0) + (num(r.cook) || 0);
@@ -3461,12 +3516,9 @@ function foodCheckPanel() {
     <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 1)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
     ${ideas.length ? `<p class="lnone">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}`);
 }
-// after cooking: tick the meal and the veg in the food check, then count off what is used up
+// after cooking: tick the meal and the veg in the food check; the follow-up questions then ask about the pantry, leftovers and the review
 function cookedPanel(r) {
-  const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
-  return `<section class="ltipsteps cooked"><div class="lph3"><h3>Made it?</h3><button type="button" class="btn small primary" data-act="cooked" data-id="${r.id}">I made this</button></div>
-    <div data-cookedbody hidden>${ings.length ? `<p class="lnone">What is used up or lower? Tap − on what you used.</p><div class="lrows">${ings.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b></span><span class="stepper" data-istep="${i.id}"><button type="button" data-act="icnt" data-id="${i.id}" data-v="-1">−</button><b>${cntOf(i) == null ? (i.stock ? 'in stock' : 'empty') : esc(unitShort(cntOf(i), unitOf(i)))}</b><button type="button" data-act="icnt" data-id="${i.id}" data-v="1">+</button></span><button type="button" class="chip" data-act="iout" data-id="${i.id}">Empty</button></div>`).join('')}</div>` : ''}
-    <div class="dbtns"><button type="button" class="btn small" data-act="cleft" data-v="Fridge" data-id="${r.id}">Leftover in fridge</button><button type="button" class="btn small" data-act="cleft" data-v="Freezer" data-id="${r.id}">Leftover in freezer</button><button type="button" class="btn small" data-act="creview" data-id="${r.id}">How did it taste?</button></div></div></section>`;
+  return `<section class="ltipsteps cooked"><div class="lph3"><h3>Made it?</h3><button type="button" class="btn small primary" data-act="cooked" data-id="${r.id}">I made this</button></div></section>`;
 }
 async function cooked(r) {
   const t = today(), h = new Date().getHours(), plan = recs('meals').find(m => m.date === t && m.recipe === r.id);
@@ -4643,7 +4695,7 @@ async function sugAct(id, act) {
     else if (act === 'skip') { await save(r, { sug: 'skip' }); C.toast('Skipped'); }
     else if (r.kind === 'meals') {
       const ws = weekMon(r.date), used = new Set(L.all.filter(x => x.kind === 'meals' && x.date >= ws && x.date <= addDays(ws, 6) && x.sug !== 'skip').map(x => x.recipe || x.what));
-      const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name)), n = pool[0];
+      const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name) && !noSugRec(m.recipe)), n = pool[0];
       if (n) { await save(r, { recipe: n.recipe || '', what: n.recipe ? '' : (n.name || 'Meal') }); C.toast('↻ Another suggestion'); }
       else { await save(r, { sug: 'skip' }); openSlot(r.date, r.slot); }
     } else if (r.kind === 'rplan') {
@@ -5813,7 +5865,6 @@ function stepTimers(step) {
 }
 function cookMode(r, f = 1) {
   const pr = parseRecipe(r), steps = pr.steps.length ? pr.steps : ['Cook it the way the recipe says.'];
-  const pantry = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
   const timers = [], got = new Set(); let i = 0, lock = null, tick = null;
   const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
   const el = document.createElement('div'); el.className = 'cook'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cook mode: ' + (r.name || 'recipe'));
@@ -5833,8 +5884,8 @@ function cookMode(r, f = 1) {
       body = `<p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
         ${need.length ? `<div class="ckneed"><p class="dsub">For this step</p><ul>${need.map(l => `<li>${esc(scaleLine(l, f))}</li>`).join('')}</ul></div>` : ''}
         ${tm.length ? `<div class="dbtns">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)}</button>`).join('')}</div>` : ''}`;
-    } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2>${pantry.filter(x => x.stock).length ? `<p class="muted">Did you use something up? Tick it and it comes off your pantry.</p><div class="ckchecks">${pantry.filter(x => x.stock).map(x => `<label class="ckcheck"><input type="checkbox" data-used="${x.id}"><span>${esc(x.name)}</span></label>`).join('')}</div>` : ''}
-      <div class="dbtns"><button class="btn primary" data-ckdone>Save and review it</button><button class="btn" data-ckclose>Just close</button></div>`;
+    } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2><p class="muted">Save it, then tap what is used up in your pantry, what happens to the leftovers and how it was.</p>
+      <div class="dbtns"><button class="btn primary" data-ckdone>Save: I made this</button><button class="btn" data-ckclose>Just close</button></div>`;
     el.innerHTML = `<div class="ckbar"><button class="iconbtn" data-ckclose aria-label="Close cook mode">${svg(P.x)}</button><div class="ckdots" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i class="${k === i ? 'on' : k < i ? 'past' : ''}"></i>`).join('')}</div></div>${bar}<div class="ckbody">${body}</div>
       <div class="cknav"><button class="btn" data-ckprev ${i ? '' : 'disabled'}>Back</button><div class="spacer"></div>${i < total - 1 ? `<button class="btn primary" data-cknext>${i === 0 ? 'Start' : i === steps.length ? 'Finish' : 'Next'}</button>` : ''}</div>`;
   };
@@ -5849,10 +5900,9 @@ function cookMode(r, f = 1) {
     const ts = t.closest('[data-tstart]'); if (ts) { timers.push({ end: Date.now() + Number(ts.dataset.tstart) * 1000, label: ts.dataset.tl, step: i }); draw(); return; }
     const tp = t.closest('[data-tstop]'); if (tp) { timers.splice(Number(tp.dataset.tstop), 1); draw(); return; }
     if (t.closest('[data-ckdone]')) {
-      const used = [...el.querySelectorAll('[data-used]:checked')].map(c => L.byId[c.dataset.used]).filter(Boolean);
+      // counts as cooked; the follow-up questions then ask about the pantry, the leftovers and the review
       close();
-      if (used.length) { try { await putMany(used.map(x => ({ id: x.id, kind: 'ingredients', data: { ...dataOf(x), stock: false } })), null, `Took ${plural(used.length, 'thing')} off your pantry`); } catch { C.toast('Could not update the pantry. Try again.'); } }
-      openReview(r.id, today());
+      try { await cooked(L.byId[r.id] || r); } catch (err) { failed(err); }
     }
   });
   el.addEventListener('change', e => { const g = e.target.closest('[data-got]'); if (g) g.checked ? got.add(+g.dataset.got) : got.delete(+g.dataset.got); });
@@ -6868,7 +6918,7 @@ function woTodayCard() {
   const t = today(), w = recs('workouts').find(x => x.date === t && !x.done && !x.skipped && (x.plan || (x.exercises || []).length)); if (!w) return '';
   const ex = [].concat(w.exercises?.length ? w.exercises : L.byId[w.plan]?.exercises || []).filter(id => L.byId[id]); if (!ex.length) return '';
   return `<section class="panel wotoday"><div class="wohead"><small>${esc(titleOf(w))} · ${plural(ex.length, 'exercise')}${w.minutes ? ` · ~${w.minutes} min` : ''}</small><b>Ready?</b><button class="btn small" data-act="worun" data-id="${w.id}">▶ Start</button></div>
-    ${ex.map(id => { const l = lastSet(id); return `<div class="worow"><span class="lmain"><b>${esc(relName(id))}</b><small>${l ? `${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` · last ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></span></div>`; }).join('')}</section>`;
+    ${ex.map(id => { const l = lastSet(id); return `<div class="worow"><span class="lmain"><b>${esc(relName(id))}</b><small>${l ? `${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` · last ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small>${(nx => nx ? `<small class="wonext">${esc(nx)}</small>` : '')(nextLine(id, w.plan))}</span></div>`; }).join('')}</section>`;
 }
 function woRun(id) {
   const w = L.byId[id]; if (!w) return;
@@ -6876,7 +6926,7 @@ function woRun(id) {
   const st = ex.map(e => { const l = lastSet(e), n = num(l?.sets) || 3; return { e, rows: Array.from({ length: n }, () => ({ w: num(l?.weight) ?? '', r: num(l?.reps) || 10, ok: false })) }; });
   let rest = 0, timer = null, msg = '';
   const body = () => `${msg ? `<p class="wobest">${esc(msg)}</p>` : ''}${rest > 0 ? `<div class="worest"><small>Rest</small><b>${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</b><button class="chip" data-wrskip>Skip</button></div>` : ''}
-    ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></div>
+    ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}${(nx => nx ? ` · <b class="wonext">${esc(nx)}</b>` : '')(nextLine(x.e, w.plan))}</small></div>
       ${x.rows.map((r, j) => `<div class="woset ${r.ok ? 'ok' : ''}"><span>Set ${j + 1}</span><label><input class="finp" inputmode="decimal" data-ww="${i}:${j}" value="${r.w === '' ? '' : String(r.w).replace('.', ',')}" aria-label="Weight set ${j + 1}"> kg</label><label>× <input class="finp" inputmode="numeric" data-wr="${i}:${j}" value="${r.r}" aria-label="Reps set ${j + 1}"></label><button type="button" class="ffck ${r.ok ? 'on' : ''}" data-wok="${i}:${j}" aria-label="Set ${j + 1} done">${r.ok ? '✓' : ''}</button></div>`).join('')}
       <button class="chip link" data-wadd="${i}">+ Set</button></section>`; }).join('')}`;
   const sh = C.sheet({ title: titleOf(w), body: `<div data-wobody>${body()}</div>`, foot: '<button class="btn" data-close>Stop</button><div class="spacer"></div><button class="btn primary" data-wofin>Finish</button>', onClose: () => clearInterval(timer) });
@@ -7375,7 +7425,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'mkpost') return ideaToPost(d.id);
     if (d.act === 'newreview') { C.closeSheet(); return openEditor('breviews', null, { product: d.id, date: today(), after: d.v }); }
     if (d.act === 'bfill') { const r0 = L.byId[d.id]; if (!r0) return; const p = { fill: d.v, ...(d.v === 'Almost empty' && (num(r0.qty) ?? 1) <= 1 ? { low: true } : {}) }; Object.assign(D, p); sh.querySelectorAll('[data-act="bfill"]').forEach(x => { const on = x.dataset.v === d.v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const sel = sh.querySelector('select[data-k="fill"]'); if (sel) sel.value = d.v; if (p.low) { const lb = sh.querySelector('[data-act="blowsheet"]'); if (lb) { lb.classList.add('on'); lb.setAttribute('aria-pressed', 'true'); lb.innerHTML = svg(P.check) + ' Running low'; } const ck = sh.querySelector('[data-chk="low"]'); if (ck) { ck.setAttribute('aria-pressed', 'true'); ck.innerHTML = svg(P.check) + 'Running low'; } } return save(r0, p).then(() => p.low && !r0.low && C.toast(`${r0.name} is running low`)); }
-    if (d.act === 'cooked') { const r0 = L.byId[d.id]; if (!r0) return; await cooked(r0); const bd = sh.querySelector('[data-cookedbody]'); if (bd) bd.hidden = false; b.disabled = true; b.textContent = 'In your day check'; return; }
+    if (d.act === 'cooked') { const r0 = L.byId[d.id]; if (!r0) return; b.disabled = true; await cooked(r0); C.closeSheet(); return; }
     if (d.act === 'icnt' || d.act === 'iout') { const i = L.byId[d.id]; if (!i) return; if (d.act === 'iout') await save(i, { stock: false, [CK(i)]: cntOf(i) != null ? 0 : undefined, ...(i.staple ? { list: true } : {}) }); else await countStep(d.id, Number(d.v)); const i2 = L.byId[d.id], lab = sh.querySelector(`[data-istep="${d.id}"] b`); if (lab && i2) lab.textContent = cntOf(i2) == null ? (i2.stock ? 'in stock' : 'empty') : unitShort(cntOf(i2), unitOf(i2)); return; }
     if (d.act === 'cleft') { const r0 = L.byId[d.id]; if (!r0) return; const where = d.v; try { await create('ingredients', { name: 'Leftover: ' + titleOf(r0), category: 'Restjes', stock: true, portions: 1, ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) }); C.toast(where === 'Freezer' ? 'Leftover in the freezer' : 'Leftover in the fridge: eat it within 3 days'); b.disabled = true; } catch { C.toast('Could not save.'); } return; }
     if (d.act === 'creview') { C.closeSheet(); return openEditor('rreviews', null, { recipe: d.id, date: today() }); }
@@ -12564,7 +12614,7 @@ const SUG_RE = {
 };
 function sugPool(kind) {
   const [re, from] = SUG_RE[kind] || []; if (!re) return [];
-  if (from === 'recipes') return recs('recipes').filter(r => !r.archived && re.test([r.name, r.category, ...[].concat(r.tags || [])].join(' ') + ' ' + JSON.stringify(r.ingredients || r.ings || '').slice(0, 600)))
+  if (from === 'recipes') return recs('recipes').filter(r => !r.archived && !r.noSug && re.test([r.name, r.category, ...[].concat(r.tags || [])].join(' ') + ' ' + JSON.stringify(r.ingredients || r.ings || '').slice(0, 600)))
     .map(r => ({ id: r.id, kind: 'recipes', name: titleOf(r), sub: ['Your recipe', totalTime(r) ? totalTime(r) + ' min' : ''].filter(Boolean).join(' · '), emo: REC_EMO?.[r.category] || '🍲' }));
   if (from === 'vworkouts') return recs('vworkouts').filter(v => re.test([v.name, v.type, v.instructor].join(' ')))
     .map(v => ({ id: v.id, kind: 'vworkouts', name: titleOf(v), sub: ['Video', v.type, v.minutes ? v.minutes + ' min' : ''].filter(Boolean).join(' · '), emo: '▶' }));
@@ -13118,6 +13168,89 @@ function lastOf(exId) {
   const s = recs('sets').filter(x => x.exercise === exId && x.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   return s ? { date: s.date, sets: [], top: { kg: s.weight, reps: s.reps } } : null;
 }
+/* ---------- progressive overload: double progression ----------
+   Per exercise, from your logbook: first more reps within the rep range of your plan; more weight (the smallest step,
+   2.5 kg unless the exercise says otherwise) only when every set reached the top of the range two sessions in a row.
+   Three sessions without progress is a stall: a lighter week or a new plan. All of it is a suggestion she takes or leaves. */
+function exSessions(exId) {
+  const out = new Map();
+  for (const w of recs('workouts')) {
+    if (!w.done || !w.date || !Array.isArray(w.log)) continue;
+    const done = (w.log.find(x => x.ex === exId)?.sets || []).filter(s => s.done && num(s.reps)); if (!done.length) continue;
+    const kg = Math.max(...done.map(s => num(s.kg) || 0));
+    out.set(w.date, { date: w.date, kg, reps: done.filter(s => (num(s.kg) || 0) === kg).map(s => num(s.reps)), n: done.length, plan: w.plan || '' });
+  }
+  // the set log keeps one line per exercise and day: the heaviest set, and how many sets
+  for (const s of recs('sets')) { if (s.exercise !== exId || !s.date || out.has(s.date) || !num(s.reps)) continue; const n = num(s.sets) || 1; out.set(s.date, { date: s.date, kg: num(s.weight) || 0, reps: Array(n).fill(num(s.reps)), n, plan: '' }); }
+  return [...out.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+// the rep range from your plan ("3 × 8–12"); one number (3 × 10) reads as 2 either side, nothing as 8 to 12
+function repRange(exId, pid) {
+  for (const p of [L.byId[pid], ...recs('plans')].filter(Boolean)) {
+    const it = Array.isArray(p.items) ? p.items.find(x => x && x.t === 'ex' && x.id === exId) : planRxOld(p).find(x => x.id === exId); if (!it) continue;
+    const txt = String(Array.isArray(p.items) ? it.reps ?? '' : String(it.rx || '').replace(/^\s*\d+\s*×\s*/, '')), sets = num(it.sets) || 3;
+    const m = txt.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/); if (m && +m[2] > +m[1]) return { lo: +m[1], hi: +m[2], sets };
+    const n = num(txt.match(/\d+/)?.[0]); return n ? { lo: Math.max(1, n - 2), hi: n + 2, sets } : { lo: 8, hi: 12, sets };
+  }
+  return { lo: 8, hi: 12, sets: 0 };
+}
+const weightStep = e => { const eq = [].concat(e?.equipment || []); return num(e?.step) || (eq.includes('Kettlebell') ? 4 : eq.includes('Dumbbells') ? 2 : 2.5); };
+const fmtKg = n => String(Math.round(n * 100) / 100);
+const nxTxt = x => `${x.sets} × ${x.reps}${x.kg ? ` at ${fmtKg(x.kg)} kg` : ''}`;
+const liftScore = s => s.kg * 100 + s.reps.reduce((a, b) => a + b, 0);
+function nextFor(exId, pid) {
+  const ss = exSessions(exId); if (!ss.length) return null;
+  const e = L.byId[exId], { lo, hi, sets } = repRange(exId, pid || ss[0].plan), s0 = ss[0], s1 = ss[1], n = sets || s0.n || 3, step = weightStep(e);
+  const atTop = s => s.reps.length >= n && s.reps.every(r => r >= hi);
+  const stall = ss.length >= 4 && Math.max(...ss.slice(0, 3).map(liftScore)) <= liftScore(ss[3]);
+  const out = (kg, reps, kind, why) => ({ sets: n, reps, kg, kind, why, stall, lo, hi, prev: s0.kg, step });
+  if (stall) return s0.kg > 0 ? out(Math.max(step, Math.round(s0.kg * .9 / step) * step), lo, 'deload', `No progress for 3 sessions. Take about 10% off and build back up from ${lo} reps, or swap it in your next plan.`)
+    : out(0, Math.min(...s0.reps), 'stall', 'No progress for 3 sessions. Try a harder variation, a slower tempo or a pause, or swap it in your next plan.');
+  if (atTop(s0) && s1 && s1.kg === s0.kg && atTop(s1)) return s0.kg > 0 ? out(s0.kg + step, lo, 'weight', `Every set hit ${hi} reps two sessions in a row. With good form, add ${fmtKg(step)} kg and build up from ${lo} reps again.`)
+    : out(0, hi, 'harder', `Every set hit ${hi} reps two sessions in a row. Make it harder: hold a weight, slow down or add a pause.`);
+  if (atTop(s0)) return out(s0.kg, hi, 'hold', `Every set hit ${hi} reps. Do it once more at this weight; then the weight can go up.`);
+  const low = Math.min(...s0.reps), want = Math.min(hi, Math.max(lo, low + 1));
+  return out(s0.kg, want, 'reps', low + 1 < lo ? `Build up to ${lo} reps on every set first.` : `One more rep on every set. The weight goes up once all sets hit ${hi}, two sessions in a row.`);
+}
+// a next time you accepted, until you train that exercise again
+const aimOf = exId => { const a = L.byId[exId]?.aim; return a && a.on >= (exSessions(exId)[0]?.date || '') ? a : null; };
+const nextLine = (exId, pid) => { const a = aimOf(exId); if (a) return `aim ${nxTxt(a)}`; const x = nextFor(exId, pid); return x ? `next ${nxTxt(x)}` : ''; };
+// how long you have trained a plan, and whether its exercises went up since the start
+function planWeeks(pid) {
+  const ws = recs('workouts').filter(w => w.done && w.plan === pid && w.date).sort((a, b) => a.date.localeCompare(b.date)); if (!ws.length) return { weeks: 0, progress: false };
+  const start = ws[0].date, ex = [...new Set(ws.flatMap(w => Array.isArray(w.log) ? w.log.map(x => x.ex) : [].concat(w.exercises || [])))];
+  const progress = ex.some(id => { const ss = exSessions(id).filter(s => s.date >= start); return ss.length >= 2 && liftScore(ss[0]) > liftScore(ss[ss.length - 1]); });
+  return { weeks: Math.floor(diffDays(start, today()) / 7), progress };
+}
+const woExIds = w => [...new Set([...(Array.isArray(w.log) ? w.log.filter(x => (x.sets || []).some(s => s.done)).map(x => x.ex) : []), ...recs('sets').filter(s => s.date === w.date && s.exercise).map(s => s.exercise)])].filter(id => L.byId[id]);
+// protein per serving: your own number, the protein field, else the estimate from the ingredients
+const protOf = r => num(r.nprot) ?? num(String(r.protein || '').match(/\d+/)?.[0]) ?? (() => { try { const n = nutriOf(r); return n.counted ? n.per.p : null; } catch { return null; } })();
+/* after a workout: next time per exercise, a new plan when it is time, a cool-down video and a protein meal. Only what you tap counts. */
+function fitFollow(w) {
+  if (!w) return; (L.fuWo ||= new Set()).add(w.id);
+  const ids = woExIds(w), cards = [];
+  for (const id of ids.slice(0, 8)) {
+    const x = nextFor(id, w.plan); if (!x) continue;
+    const aim = y => () => save(L.byId[id], { aim: { sets: y.sets, reps: y.reps, kg: y.kg, on: w.date } }).then(() => C.toast('Saved: you see it when you start next time'));
+    const chips = x.kind === 'weight' ? [[`👍 Up to ${fmtKg(x.kg)} kg`, aim(x)], ['Form not there yet: stay', aim({ ...x, kg: x.prev, reps: x.hi })]]
+      : x.kind === 'deload' ? [['👍 Lighter next time', aim(x)], ['Keep the weight', aim({ ...x, kg: x.prev, reps: x.hi })]]
+      : [['👍 Aim for this', aim(x)], ['Not this time', () => { }]];
+    cards.push({ t: `<span class="fuk">💪 ${esc(titleOf(L.byId[id]))}</span>Next time: ${esc(nxTxt(x))}`, sub: x.why, chips });
+  }
+  const p = L.byId[w.plan];
+  if (p && !(p.keepUntil && p.keepUntil > today())) {
+    const pw = planWeeks(p.id), stalled = ids.filter(id => nextFor(id, p.id)?.stall).map(id => titleOf(L.byId[id]));
+    if ((pw.weeks >= 6 && pw.progress) || stalled.length) cards.push({ t: '🔄 Ready for a new plan?', sub: stalled.length ? `${stalled.join(', ')} stalled for 3 sessions. A new plan with other exercises or rep ranges gets you moving again.` : `${pw.weeks} weeks on ${titleOf(p)}, with progress. After 6 to 8 weeks a new plan keeps your body adapting.`,
+      chips: [['Build a new plan', () => { C.closeSheet(); planBuilder(); }], ['Ask me in 2 weeks', () => save(p, { keepUntil: addDays(today(), 14) })], ['Keep this plan', () => save(p, { keepUntil: addDays(today(), 42) })]] });
+  }
+  const pm = L.byId[FITCFG().pmGym], cool = pm?.url ? pm : recs('vworkouts').filter(v => v.url && (['Stretching', 'Yoga'].includes(v.type) || /stretch|mobility|cool.?down/i.test(v.name || '')))
+    .sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (num(b.rating) || 0) - (num(a.rating) || 0) || (num(a.minutes) || 99) - (num(b.minutes) || 99))[0];
+  if (cool && !w.video) cards.push({ t: '🧘🏾‍♀️ Cool down', sub: 'A few calm minutes of stretching to wind down after training.', chips: [[`▶ ${titleOf(cool)}${num(cool.minutes) ? ` · ${num(cool.minutes)} min` : ''}`, () => { window.open(cool.url, '_blank', 'noopener'); }], ['Skip', () => { }]] });
+  const have = r => { const l = [].concat(r.ingredients || []); return l.length ? l.filter(i => L.byId[i]?.stock).length / l.length : 0; };
+  const pro = recs('recipes').filter(r => !r.archived && !r.noSug).map(r => ({ r, g: protOf(r) })).filter(x => x.g >= 20).sort((a, b) => (b.g / 10 + have(b.r) * 3) - (a.g / 10 + have(a.r) * 3)).slice(0, 2);
+  if (pro.length) cards.push({ t: '🍳 Protein to recover', sub: 'About 20 to 40 g of protein in your next meal helps your muscles grow.', chips: [...pro.map(({ r, g }) => [`${titleOf(r)} · ${Math.round(g)} g protein`, () => { C.closeSheet(); openEditor('recipes', r.id); }]), ['Not now', () => { }]] });
+  fuSheet(`${titleOf(w)} done 💪`, cards);
+}
 const vidBtn = (url, label = 'Video') => url ? `<a class="chip link" href="${esc(url)}" target="_blank" rel="noopener">▶ ${esc(label)}</a>` : '';
 /* example videos for your exercises: the old links go, a video from your Video library (with steps) takes their place.
    A video matches an exercise when one of its moves, or its name, is the exercise's name (or the other way round). */
@@ -13158,7 +13291,7 @@ function planCard(pid, d, title) {
   const rxs = planRx(p), vrow = x => { const v = L.byId[x.id]; return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>▶ ${esc(titleOf(v))}</b><span>${esc([x.min || v.minutes ? (x.min || v.minutes) + ' min' : '', v.type].filter(Boolean).join(' · '))}</span></button>${vidBtn(v.url)}</div></div>`; };
   const order = Array.isArray(p.items) ? planItems(p) : rxs.map(x => ({ t: 'ex', id: x.id }));
   const rows = order.map(x => x.t === 'vw' ? vrow(x) : rxs.find(r => r.id === x.id)).map(x => typeof x === 'string' ? x : x ? (({ id, rx }) => { const e = L.byId[id]; if (!e) return ''; const last = lastOf(id), pr = prOf(id);
-    return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${id}"><b>${esc(titleOf(e))}</b><span>${esc([rx, last?.top?.kg != null ? `last ${last.top.kg} kg × ${last.top.reps || '?'}` : '', pr ? `PR ${pr.weight} kg` : ''].filter(Boolean).join(' · '))}</span></button>${exVidBtn(e)}</div>${e.notes ? `<details class="fitform"><summary>How to do it</summary><p>${esc(e.notes)}</p></details>` : ''}</div>`; })(x) : '').join('');
+    return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${id}"><b>${esc(titleOf(e))}</b><span>${esc([rx, last?.top?.kg != null ? `last ${last.top.kg} kg × ${last.top.reps || '?'}` : '', pr ? `PR ${pr.weight} kg` : ''].filter(Boolean).join(' · '))}</span>${(nx => nx ? `<span class="wonext">${esc(nx)}</span>` : '')(nextLine(id, pid))}</button>${exVidBtn(e)}</div>${e.notes ? `<details class="fitform"><summary>How to do it</summary><p>${esc(e.notes)}</p></details>` : ''}</div>`; })(x) : '').join('');
   const done = recs('workouts').find(x => x.date === d && x.plan === pid && x.done);
   return panel(title, `<div class="lrow"><button class="lmain" data-act="open" data-id="${p.id}"><b>${esc(titleOf(p))}</b><span>${esc(p.type || '')}</span></button></div>${rows}
     ${p.notes ? `<details class="fitform"><summary>Warm-up, rest and tips</summary><p class="lpre">${esc(p.notes)}</p></details>` : ''}
@@ -13206,13 +13339,19 @@ const DRAFT_KEY = 'aslife-train';
 function trainSheet(pid, d, after) {
   const p = L.byId[pid]; if (!p) return;
   let D = null; try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (s && s.pid === pid && s.d === d) D = s; } catch {}
-  D ||= { pid, d, start: Date.now(), log: planRx(p).map(x => { const last = lastOf(x.id); return { ex: x.id, sets: [...Array(x.sets).keys()].map(i => ({ kg: last?.sets?.[i]?.kg ?? last?.top?.kg ?? '', reps: last?.sets?.[i]?.reps ?? x.reps ?? '', done: false })) }; }) };
+  D ||= { pid, d, start: Date.now(), log: planRx(p).map(x => { const last = lastOf(x.id), a = aimOf(x.id);
+    // a next time you accepted fills in the sets; otherwise last time's numbers
+    if (a) return { ex: x.id, sets: [...Array(num(a.sets) || x.sets).keys()].map(() => ({ kg: a.kg || '', reps: a.reps || '', done: false })) };
+    return { ex: x.id, sets: [...Array(x.sets).keys()].map(i => ({ kg: last?.sets?.[i]?.kg ?? last?.top?.kg ?? '', reps: last?.sets?.[i]?.reps ?? x.reps ?? '', done: false })) }; }) };
+  const NX = new Map(D.log.map(x => [x.ex, aimOf(x.ex) ? null : nextFor(x.ex, pid)]));
   const keep = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(D)); } catch {} };
   const body = () => `<p class="dsub">Before you start</p>${painPick('pb', D)}
     <div class="fset fsetcol"><div><b>Energy</b><span>1 = empty, 5 = full of energy</span></div><div class="painrow">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="chip small ${D.energy === n ? 'on' : ''}" data-tset="energy" data-v="${n}">${n}</button>`).join('')}</div></div>
     <p class="dsub">Your exercises</p>
     ${D.log.map((x, i) => { const e = L.byId[x.ex], rx = planRx(p).find(r => r.id === x.ex)?.rx || '';
+      const a = aimOf(x.ex), nx = NX.get(x.ex);
       return `<div class="trex"><div class="lrow"><span class="lmain"><b>${esc(e ? titleOf(e) : 'Exercise')}</b><span>${esc(rx)}</span></span>${exVidBtn(e)}</div>
+      ${a ? `<div class="trnext"><span><b>✓ Your aim: ${esc(nxTxt(a))}</b></span></div>` : nx ? `<div class="trnext"><span><b>✨ Suggested: ${esc(nxTxt(nx))}</b><small>${esc(nx.why)}</small></span><button type="button" class="chip small" data-tnext="${i}">Use</button></div>` : ''}
       ${x.sets.map((st, j) => `<div class="trset ${st.done ? 'done' : ''}"><span class="muted">Set ${j + 1}</span><input class="finp" inputmode="decimal" data-tkg="${i}|${j}" value="${esc(st.kg ?? '')}" placeholder="kg" aria-label="Kilo set ${j + 1}"><input class="finp" inputmode="numeric" data-treps="${i}|${j}" value="${esc(st.reps ?? '')}" placeholder="reps" aria-label="Reps set ${j + 1}"><button type="button" class="chip ${st.done ? 'on' : ''}" data-tdone="${i}|${j}" aria-pressed="${st.done}">${st.done ? '✓' : 'Done'}</button></div>`).join('')}
       <button type="button" class="chip small" data-tadd="${i}">+ Set</button></div>`; }).join('')}
     <p class="dsub">After</p>${painPick('pa', D)}
@@ -13229,6 +13368,7 @@ function trainSheet(pid, d, after) {
     if (ds.pain) { D[ds.pain] = D[ds.pain] === +ds.v ? undefined : +ds.v; keep(); return draw(); }
     if (ds.tset) { const v = ds.tset === 'mood' ? ds.v : +ds.v; D[ds.tset] = D[ds.tset] === v ? undefined : v; keep(); return draw(); }
     if (ds.tdone) { const [i, j] = ds.tdone.split('|').map(Number); const st = D.log[i].sets[j]; st.done = !st.done; keep(); return draw(); }
+    if (ds.tnext !== undefined) { const x = D.log[+ds.tnext], nx = NX.get(x.ex); if (!nx) return; while (x.sets.length < nx.sets) x.sets.push({ kg: '', reps: '', done: false }); x.sets.forEach(st => { if (!st.done) { st.kg = nx.kg || ''; st.reps = nx.reps; } }); keep(); return draw(); }
     if (ds.tadd !== undefined) { const x = D.log[+ds.tadd], l = x.sets[x.sets.length - 1] || {}; x.sets.push({ kg: l.kg ?? '', reps: l.reps ?? '', done: false }); keep(); return draw(); }
     if (b.hasAttribute('data-tlater')) { keep(); C.closeSheet(); C.toast('Kept: open Start training again to go on'); return; }
     if (b.hasAttribute('data-tsave')) {
@@ -13239,16 +13379,18 @@ function trainSheet(pid, d, after) {
         exercises: log.filter(x => x.sets.some(s => s.done)).map(x => x.ex) };
       for (const [k] of PAIN_AREAS) for (const pre of ['pb', 'pa']) if (D[pre + k] != null) data[pre + k] = D[pre + k];
       for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
-      L.batch = true;
+      L.batch = true; let wid = '';
       try {
         const cur = recs('workouts').find(x => x.date === d && x.plan === pid);
-        cur ? await put('workouts', cur.id, { ...dataOf(cur), ...data }) : await create('workouts', data);
+        if (cur) { await put('workouts', cur.id, { ...dataOf(cur), ...data }); wid = cur.id; } else wid = await create('workouts', data);
         // one line per exercise in your set log: the heaviest set you did, for your records and the strength chart
         for (const x of log) { const done = x.sets.filter(s => s.done && s.kg != null); if (!done.length) continue; const top = done.reduce((a, b2) => (b2.kg > a.kg || (b2.kg === a.kg && (b2.reps || 0) > (a.reps || 0)) ? b2 : a));
           await create('sets', { date: d, exercise: x.ex, weight: top.kg, reps: top.reps || undefined, sets: done.length }); }
       } catch { C.toast('Could not save. Try again.'); return; } finally { L.batch = false; }
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       C.closeSheet(); C.toast('Training saved'); after?.();
+      // then the follow-up: next time per exercise, a new plan when it is time, a cool-down and a protein meal
+      setTimeout(() => { try { fitFollow(L.byId[wid]); } catch (err) { console.error(err); } }, 450);
     }
   });
 }
