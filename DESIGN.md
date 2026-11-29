@@ -384,3 +384,10 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 
 ## Later
 - Make her Claude scheduled tasks lighter (smaller model, stop early when nothing is new, Albo less often, current tab names): only when the app is finished; she comes back to it.
+
+## Products, hair styles, pickers, typing and the More fold (29 Nov)
+- How much is left in an open product: a bottle you tap or slide, plus quick buttons Full, ¾, ½, ⅓, Almost out. Next to it a stepper for unopened backups in stock. When a product is empty and there is a backup: ask "Open a backup?" (stock −1, the new one is full).
+- Hair log: style is multi-select (she mixes styles); log and stats count every picked style.
+- Product pickers only show products of that part (hair routine shows hair products, skin shows skin, nails shows nails, kitchen shows pantry), with "Show all products" as a way out. Everywhere in the app.
+- Predictive text while typing: her own earlier entries in that field (most used first) plus common words per field (brands, shops, dishes). The app also suggests the right category and other fields from what she types (a suggestion she taps).
+- Her own "More": per kind of card she chooses per field Show, More or Hide and the order; both from an "Edit this form" button in the form and in each section's Settings. Back to standard any time.
