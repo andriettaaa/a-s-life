@@ -721,7 +721,8 @@ const byOrder = (list, order, key = x => x.key) => { const pos = x => { const i 
 const navAll = () => byOrder(SECTIONS.filter(s => s.key !== 'settings'), NAV().order);
 const navSections = () => [...navAll().filter(s => !(NAV().hidden || []).includes(s.key)), SECTIONS.find(s => s.key === 'settings')];
 const secSettings = sec => [sec + '/settings', 'Settings', GEAR];
-const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.order, v => v[0]);
+// your own order counts once you saved it in the tree (v2); older saved orders belong to the old menu
+const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), sec === 'closet' || NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0]);
 const isSecSettings = v => /\/settings$/.test(String(v)) && SECTIONS.some(s => s.key === secOf(v) && !['overview', 'settings'].includes(s.key));
 // the tabs of a section: hidden ones out, and tabs that share a page (a "merge") as one tab with the merge's name; the page shows chips to switch
 const viewsShown = sec => { const h = NAV().views?.[sec]?.hidden || [], M = window.LIFE?.merges || {}, seen = new Set();
@@ -1165,19 +1166,22 @@ const MOB_TABS = {
   closet: [['hanger', 'Closet', v => ['closet', 'stats', 'todo'].includes(v[0])], ['heart', 'Wishes', v => v[0] === 'wishlist'], ['grid', 'Outfits', v => ['outfits', 'calendar'].includes(v[0])], ['plane', 'Travel', () => true]]
 };
 function mobTabs(sec, views, bar, sub, sub2) {
-  const def = MOB_TABS[sec]; if (!def || innerWidth >= 700) return false;
-  const vs = views.filter(v => !/\/settings$/.test(v[0]) && !/\/todo$/.test(v[0])), groups = def.map(() => []);
-  for (const v of vs) { const i = def.findIndex(d => d[2](v)); groups[i < 0 ? def.length - 1 : i].push(v); }
+  if (innerWidth >= 700) return false;
+  const vs = views.filter(v => !/\/settings$/.test(v[0]) && !/\/todo$/.test(v[0])), sgroups = SECTIONS.find(x => x.key === sec)?.groups || {};
+  // the same tree as iPad and laptop (DESIGN.md › Menu as one tree): a loose page or a merge is a tab, a group is a tab; only the closet keeps its own four
+  let def, groups;
+  if (MOB_TABS[sec] && sec === 'closet') { def = MOB_TABS[sec]; groups = def.map(() => []); for (const v of vs) { const i = def.findIndex(d => d[2](v)); groups[i < 0 ? def.length - 1 : i].push(v); } }
+  else { def = []; groups = []; for (const v of vs) { const g = sgroups[v[3]] ? v[3] : '', k = g ? 'g:' + g : 'v:' + v[0], i = def.findIndex(d => d[3] === k); if (i >= 0) groups[i].push(v); else { def.push(g ? [sgroups[g][1], sgroups[g][0], null, k, 1] : [v[2], v[1], null, k, 1]); groups.push([v]); } } }
   const cur = groups.findIndex(g => g.some(v => v[0] === S.view));
   if (cur >= 0) pref.set('mob:' + sec + '/' + cur, S.view);
   const target = i => { const last = pref.get('mob:' + sec + '/' + i, ''); return groups[i].some(v => v[0] === last) ? last : groups[i][0]?.[0]; };
   bar.classList.add('mobtabs'); bar.hidden = false;
-  bar.innerHTML = def.map((d, i) => groups[i].length ? `<button data-view="${target(i)}" aria-current="${i === cur}"><span class="mtico">${lico(d[0]) || d[0]}</span><span>${d[1]}</span></button>` : '').join('');
+  bar.innerHTML = def.map((d, i) => groups[i].length ? `<button data-view="${target(i)}" aria-current="${i === cur}"><span class="mtico">${d[4] ? icon(d[0]) : lico(d[0]) || d[0]}</span><span>${esc(d[1])}</span></button>` : '').join('');
   // the section's own settings (⚙︎) and what still misses info (red number) stay reachable on a phone
   const gear = views.find(v => /\/settings$/.test(v[0]));
   let tdn = 0; try { tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0; } catch {}
   const tdv = sec === 'closet' ? 'todo' : sec + '/todo', hasTd = tdn && (sec === 'closet' || window.LIFE?.has?.(tdv));
-  bar.style.gridTemplateColumns = `repeat(4, minmax(0, 1fr))${hasTd ? ' 34px' : ''}${gear ? ' 34px' : ''}`;
+  bar.style.gridTemplateColumns = `repeat(${def.length}, minmax(0, 1fr))${hasTd ? ' 30px' : ''}${gear ? ' 30px' : ''}`; bar.classList.toggle('many', def.length > 5);
   if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn} to fill in"><span class="mtico">${lico('check')}</span><span class="mtn">${tdn}</span></button>`);
   if (gear) bar.insertAdjacentHTML('beforeend', `<button data-view="${gear[0]}" class="mobextra" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings"><span class="mtico">${lico('gear')}</span></button>`);
   // the open group's pages: pages that share a merge or a sub-group show as one button, their own pages in a row under it

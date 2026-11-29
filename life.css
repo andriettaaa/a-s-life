@@ -2963,3 +2963,15 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .duplist { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 8px; padding: 4px 6px; border-radius: 12px; background: var(--surface-2); }
 .dupone { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .dupone input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+
+/* Stats and reports: a link at the bottom of every Today, and one page with all of them */
+.statslink { display: flex; align-items: center; gap: 10px; width: 100%; margin: 16px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.statslink b { font-weight: 650; }
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0 6px; }
+.statcard { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.statcard span { color: var(--muted); font-size: 13px; }
+
+/* iPhone: up to six top tabs fit (the menu tree) */
+.secbar.mobtabs .mtico svg { width: 20px; height: 20px; }
+.secbar.mobtabs.many { gap: 2px; }
+.secbar.mobtabs.many button { font-size: 10.5px; padding: 7px 0; letter-spacing: -.01em; }
