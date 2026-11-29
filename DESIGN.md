@@ -560,3 +560,9 @@ Rules and her own data, no AI; suggestions she taps or skips.
 9. **Outfit repeat check:** only on content days, a note when an outfit was posted recently, with a fresh swap.
 10. **Style DNA:** her style mix from what she wears most; wishes outside her style get a note.
 12. **Packing from outfits:** the packing list follows from the planned travel outfits ("8 pieces make 9 outfits").
+
+## Eating out from a purchase (Nov 2026)
+- **New choice "Eten buiten de deur"** under "What you bought" on a purchase (next to Pantry, Closet, Beauty, Supplements): for lunch, coffee, takeaway and eating out.
+- **It asks at every moment:** a notification right after an Apple Pay payment at a food place, on the sort card on Today, and from the purchase itself when she taps the choice.
+- **Filling in, all three:** the app remembers what she usually takes at that place and suggests it (one tap to confirm); she can always pick from earlier dishes or type something new; and the nightly round (or the watch round) looks up the menu of the place so she can pick a dish with calories. Everything stays editable afterwards.
+- The meal goes into her food log with meal type (Breakfast, Lunch, Dinner, Snack as a slide toggle), the amount paid and the place. Only what she confirms counts.
