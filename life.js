@@ -9040,7 +9040,7 @@ function todayExtras() {
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { const a = asstToday(); if (a) out.learn = a + (out.learn || ''); } catch (e) { console.error(e); }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
-  try { const b = bodyToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
+  try { const b = moveToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
   try { out.mind = mindToday(); } catch (e) { console.error(e); out.mind = ''; }
@@ -15928,7 +15928,7 @@ function deskRun(slot) {
 document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-desk]'); if (!b) return; const slot = +b.dataset.v; if (b.dataset.desk === 'start') deskRun(slot); else deskSave({ later: Date.now() + 30 * 6e4 }).then(() => C.toast('Okay, in 30 minutes')); });
 
 // on Today: steps, the walk suggestion and the desk break in one small card
-function bodyToday() {
+function moveToday() {
   const t = today(), hasSteps = recs('nlog').some(r => r.steps != null && r.steps !== '' && r.date >= addDays(t, -14));
   const rows = [deskCard(), walkNudge(t), walkSugRows(t)].join('');
   if (!hasSteps && !rows) return '';
