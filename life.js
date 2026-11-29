@@ -3400,7 +3400,7 @@ function socialPlan(host) {
       <div class="mcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${cells.map(d => { if (!d) return '<span></span>'; const de = es.filter(e => e.d === d);
         return `<div class="mday ${d < t ? 'past' : ''} ${d === t ? 'now' : ''}"><span>${fromISO(d).getDate()}</span>${de.slice(0, 4).map(e => `<button class="mstep ${STEP_CLS[e.k]} ${e.done ? 'done' : ''}" data-act="open" data-id="${e.p.id}" title="${esc(e.label + ': ' + titleOf(e.p))}"><i></i><em>${esc(titleOf(e.p))}</em></button>`).join('')}${de.length > 4 ? `<small>+${de.length - 4}</small>` : ''}</div>`; }).join('')}</div>`;
   }
-  host.innerHTML = `<div class="viewhead"><h1>Planning</h1><span class="sub">Script, film, edit and post</span></div><div class="lplanhead">${seg}<button class="btn small" data-batchday>Plan a batch day</button>${legend}</div>${body}`;
+  host.innerHTML = `<div class="viewhead"><h1>Planning</h1><span class="sub">Script, film, edit and post</span></div><div class="lplanhead">${seg}<button class="btn small" data-batchday>Plan a batch day</button>${legend}</div>${scCreateTop()}${body}`;
   if (!host.dataset.spwired) {
     host.dataset.spwired = '1';
     const KB_STAGE = ['Planned', 'Scripting', 'Filming', 'Scheduled'];
@@ -3524,6 +3524,287 @@ function socialInsights(host) {
     ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more. Remake the idea in a new way: Instagram shows reposted reels less often.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
   </div>`;
 }
+/* ---------- Social as content strategist (DESIGN.md › Social as content strategist), items 1 to 6: filming day, hook bank,
+   media kit, rate check, trend timer and reply time. Rules on her own posts, numbers and calendar, no AI. Everything is a
+   suggestion she taps; nothing changes until she does. ---------- */
+const SC_SPOTS = [['Kitchen', /\b(kitchen|keuken|stove|counter|cooking)\b/i], ['Mirror', /\b(mirror|spiegel|fit ?check)\b/i], ['Outside', /\b(outside|outdoors?|buiten|street|park|walk)\b/i],
+  ['Bathroom', /\b(bathroom|badkamer|sink|shower|vanity)\b/i], ['Desk', /\b(desk|bureau|laptop|office)\b/i], ['Car', /\b(car|auto)\b/i]];
+const scHM = s => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
+const scMins = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+const scShots = p => String(p.shots || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•]|\[.?\])\s*/, '').trim()).filter(Boolean);
+const scShotList = p => { const l = scShots(p); return l.length ? l : ['The whole post (no shot list yet)']; };
+const scWord = p => { const n = [].concat(p.platforms || []); return n.includes('TikTok') && !n.includes('Instagram') ? 'TikTok' : /short video|bts/i.test(p.format || '') ? 'reel' : p.format === 'Carousel' ? 'carousel' : p.format === 'Story' ? 'story' : 'post'; };
+
+/* 1. Filming day: posts in the next 10 days that still need filming, grouped by outfit and spot, with the time it takes */
+function scOutfitOf(p) {
+  const o = p.outfitId || p.look; if (o) { const x = (C.outfits?.() || []).find(y => y.id === o); if (x) return x.name; }
+  const ids = [].concat(p.items || []).filter(x => typeof x === 'string'); if (ids.length) { const m = new Map((C.closetItems?.() || []).map(i => [i.id, i.name])); const n = ids.map(i => m.get(i)).filter(Boolean); if (n.length) return n.slice(0, 3).join(' + '); }
+  return String(p.outfit || '').split('\n')[0].trim();
+}
+const scSpotOf = p => { const txt = [p.name, p.location, p.script, p.shots, p.desc].join(' '); return (SC_SPOTS.find(([, re]) => re.test(txt)) || [String(p.location || '').trim() || 'Anywhere'])[0]; };
+function scFilmPosts() {
+  const t = today(), end = addDays(t, 10), inR = d => d && d >= t && d <= end;
+  return recs('posts').filter(p => { const i = SOCIAL_STAGES.indexOf(p.stage || 'Planned'); return i >= 1 && i <= 3 && p.format !== 'Live' && (inR(p.date) || inR(p.filmOn)); }).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+}
+function scFilmPlan(posts) {
+  const groups = new Map();
+  for (const p of posts) { const o = scOutfitOf(p) || 'No outfit set', s = scSpotOf(p), k = norm(o) + '|' + s; if (!groups.has(k)) groups.set(k, { outfit: o, spot: s, posts: [] }); groups.get(k).posts.push(p); }
+  const list = [...groups.values()].sort((a, b) => (a.outfit === 'No outfit set') - (b.outfit === 'No outfit set') || a.outfit.localeCompare(b.outfit) || a.spot.localeCompare(b.spot));
+  const shots = posts.reduce((n, p) => n + scShotList(p).length, 0), mins = shots * 3 + 10 * list.length;
+  return { list, shots, mins, outfits: new Set(list.map(g => norm(g.outfit))).size, spots: new Set(list.map(g => g.spot)).size };
+}
+// the next weekend morning or afternoon without anything in the calendar (routines and social steps don't count)
+function scFreeSlot() {
+  const t = today();
+  for (let i = 1; i <= 21; i++) {
+    const d = addDays(t, i), wd = fromISO(d).getDay(); if (wd !== 0 && wd !== 6) continue;
+    let ev = []; try { ev = calEvents(d, d).filter(e => e.date === d && !String(e.id).startsWith('rtn:') && !['social', 'money', 'orders', 'closet'].includes(e.cat) && !e.done); } catch (e) { console.error(e); }
+    if (ev.some(e => !e.time && /^(trip|note):/.test(e.id))) continue;
+    for (const [lab, a, b] of [['morning', 540, 750], ['afternoon', 780, 1050]]) if (!ev.some(e => { const m = scHM(e.time); return m != null && m >= a - 30 && m < b; })) return { d, lab, time: lab === 'morning' ? '09:30' : '13:30' };
+  }
+  return null;
+}
+const scSlotText = s => s ? `${dayName(s.d)} ${shortDate(s.d)}, ${s.lab}` : '';
+function scFilmCard() {
+  const posts = scFilmPosts(); if (posts.length < 2) return '';
+  const pl = scFilmPlan(posts), slot = scFreeSlot();
+  return `<section class="panel scs-card"><div class="scs-top"><span class="scs-emo" aria-hidden="true">🎬</span><div><b>Filming day</b><small>${plural(posts.length, 'post')} · ${plural(pl.outfits, 'outfit')} · ${plural(pl.spots, 'spot')} · about ${scMins(pl.mins)}</small></div></div>
+    <p class="scs-p">${slot ? `Film them in one go on <b>${esc(scSlotText(slot))}</b>: your calendar is free then.` : 'Film them in one go: one outfit and one spot at a time saves the most time.'}</p>
+    <div class="dbtns"><button type="button" class="btn small primary" data-scfd>Open shoot plan</button></div></section>`;
+}
+function scShootSheet() {
+  const ids = scFilmPosts().map(p => p.id); if (!ids.length) return;
+  const slot = scFreeSlot();
+  const body = () => {
+    const posts = ids.map(id => L.byId[id]).filter(Boolean), pl = scFilmPlan(posts), byOutfit = new Map();
+    for (const g of pl.list) { if (!byOutfit.has(g.outfit)) byOutfit.set(g.outfit, []); byOutfit.get(g.outfit).push(g); }
+    const postHTML = p => { const done = new Set([].concat(p.scShotsDone || [])), l = scShotList(p), filmed = SOCIAL_STAGES.indexOf(p.stage) >= SOCIAL_STAGES.indexOf('Editing');
+      return `<div class="scs-post ${filmed ? 'done' : ''}"><div class="scs-ph"><b>${esc(titleOf(p))}</b><small>${esc([p.format, p.date && 'post ' + relDay(p.date), filmed ? '✓ filmed' : `${done.size ? [...done].filter(x => l.includes(x)).length : 0} of ${l.length} shots`].filter(Boolean).join(' · '))}</small></div>
+        <div class="scs-shots">${l.map(s => `<label class="scs-shot"><input type="checkbox" data-scshot="${p.id}" value="${esc(s)}" ${filmed || done.has(s) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div></div>`; };
+    return `<p class="scs-p">${plural(posts.length, 'post')}, ${plural(pl.shots, 'shot')} and ${plural(pl.list.length, 'set-up')}: about <b>${scMins(pl.mins)}</b> <small class="muted">(3 min per shot, 10 min per set-up)</small></p>
+      ${slot ? `<div class="scs-slot"><span>📅 Free: <b>${esc(scSlotText(slot))}</b></span><button type="button" class="chip" data-scfdon="${slot.d}">Film on ${esc(dayName(slot.d))} ${esc(shortDate(slot.d))}</button></div>` : ''}
+      ${[...byOutfit.entries()].map(([o, gs]) => `<section class="scs-grp"><h4>👗 ${esc(o)}</h4>${gs.map(g => `<div class="scs-spot"><p class="dsub">📍 ${esc(g.spot)} · about ${scMins(g.posts.reduce((n, p) => n + scShotList(p).length * 3, 10))}</p>${g.posts.map(postHTML).join('')}</div>`).join('')}</section>`).join('')}
+      <p class="lnone">Ticking every shot of a post moves it to Edit.</p>`;
+  };
+  const sh = C.sheet({ title: '🎬 Shoot plan', body: `<div data-scfdb>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  const draw = () => { const b = sh.querySelector('[data-scfdb]'), y = sh.querySelector('.sb')?.scrollTop; if (b) b.innerHTML = body(); if (y != null) sh.querySelector('.sb').scrollTop = y; };
+  sh.addEventListener('change', async e => {
+    const c = e.target.closest('[data-scshot]'); if (!c) return; const p = L.byId[c.dataset.scshot]; if (!p) return;
+    const l = scShotList(p), done = new Set([].concat(p.scShotsDone || []).filter(x => l.includes(x))); c.checked ? done.add(c.value) : done.delete(c.value);
+    const all = l.every(s => done.has(s)), wasFilmed = SOCIAL_STAGES.indexOf(p.stage) >= SOCIAL_STAGES.indexOf('Editing');
+    const patch = { scShotsDone: [...done] }; if (all && !wasFilmed) patch.stage = 'Editing'; if (!c.checked && wasFilmed) patch.stage = 'Filming';
+    await save(p, patch); if (patch.stage === 'Editing') C.toast(`🎬 Filmed: ${titleOf(p)}. Next step: edit.`); draw();
+  });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-scfdon]'); if (!b) return; const d = b.dataset.scfdon;
+    try { await putMany(ids.map(id => L.byId[id]).filter(Boolean).map(r => ({ id: r.id, kind: 'posts', data: { ...dataOf(r), filmOn: d } })), null, `Filming day ${shortDate(d)}`); C.toast(`🎬 Filming day on ${dayName(d)} ${shortDate(d)}`); b.outerHTML = '<span class="muted">✓ In your planning</span>'; } catch (err) { failed(err); }
+  });
+}
+
+/* 2. Hook bank: the hooks of her posts ranked by average views, each with a version to reuse; saved hooks are her own list */
+KINDS.hooks = { kind: 'hooks', one: 'hook', many: 'Saved hooks', beforeSave: D => { D.saved ||= today(); },
+  fields: [F('text', 'Hook', 'text'), F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }), F('saved', 'Saved on', 'date', { half: 1 }), F('notes', 'Notes', 'long')],
+  title: r => r.text || 'Hook', sorts: [['-saved', 'Newest'], ['text', 'A to Z']], sub: r => [relName(r.pillar), r.saved && 'saved ' + shortDate(r.saved)].filter(Boolean).join(' · ') };
+const scHookOf = p => (String(p.hook || '').trim() || String(p.script || p.caption || '').split('\n').map(x => x.trim()).find(Boolean) || '').slice(0, 140);
+// a hook as a template to reuse: the opening words that make it work, the rest left open
+function scHookTpl(h) {
+  const s = String(h).trim().replace(/\s+/g, ' '), w = s.split(' ');
+  const R = [[/^pov\b/i, 3, '…'], [/^(how|why|what|when)\s+(i|to|you|we|my)\b/i, 2, ' …'], [/^(stop|don'?t|never)\b/i, 1, ' … (do this instead)'], [/^i tried\b/i, 2, ' … for [time]'], [/^\d+\s/, 2, ' …'], [/^(things|nobody|no one|you need|if you|this is|the one|my)\b/i, 2, ' …']];
+  for (const [re, n, tail] of R) if (re.test(s)) return w.slice(0, n).join(' ').replace(/^\d+/, '[number]').replace(/[,.!?;]+$/, '') + tail;
+  return w.slice(0, Math.min(3, w.length)).join(' ').replace(/[,.!?;:]+$/, '') + '…';
+}
+function scHookRank() {
+  const m = new Map();
+  for (const p of recs('posts')) { if (p.stage !== 'Posted' || !reach(p)) continue; const h = scHookOf(p); if (!h) continue; const k = norm(h), e = m.get(k) || { text: h, n: 0, sum: 0, pillar: p.pillar || '' }; e.n++; e.sum += reach(p); m.set(k, e); }
+  return [...m.values()].map(e => ({ ...e, avg: e.sum / e.n, tpl: scHookTpl(e.text) })).sort((a, b) => b.avg - a.avg);
+}
+function scHookBank() {
+  const top = scHookRank().slice(0, 10), have = new Set(recs('hooks').map(h => norm(h.text)));
+  return `<section class="panel scs-hooks"><div class="lph3"><h3>🪝 Hook bank</h3><button type="button" class="btn small" data-act="new" data-v="hooks">+ Save a hook</button></div>
+    ${top.length ? `<p class="lnone">The first words of your posts, best first by average views. The template is the part that works again.</p><ol class="scs-hl">${top.map((e, i) => `<li><span class="scs-rank">${i + 1}</span><span class="lmain"><b>${esc(e.text)}</b><span>Template: <i>${esc(e.tpl)}</i></span><small>${kfmt(Math.round(e.avg))} views on average · ${plural(e.n, 'post')}</small></span>${have.has(norm(e.tpl)) ? '<span class="muted scs-saved">✓ saved</span>' : `<button type="button" class="chip small" data-schsave="${esc(e.tpl)}" data-pillar="${esc(e.pillar)}">Save</button>`}</li>`).join('')}</ol>`
+      : quiet('Posts with a hook (or a script) and views show up here, best first.')}</section>`;
+}
+// in the post form: her saved hooks and the best templates, one tap puts it in the hook field
+function scHookChips(D) {
+  const seen = new Set(), out = [], add = (v, t) => { const k = norm(v); if (!v || seen.has(k)) return; seen.add(k); out.push({ v, t }); };
+  for (const h of recs('hooks').sort((a, b) => (D.pillar && b.pillar === D.pillar) - (D.pillar && a.pillar === D.pillar))) add(h.text, 'Saved hook');
+  for (const e of scHookRank()) add(e.tpl, `${kfmt(Math.round(e.avg))} views on average: ${e.text}`);
+  return out.length ? `<div class="lwrap scs-pick">${out.slice(0, 6).map(x => `<button type="button" class="chip" data-schook="${esc(x.v)}" title="${esc(x.t)}">${esc(x.v)}</button>`).join('')}</div>` : '<span class="muted">Your best hooks show up here once your posts have views.</span>';
+}
+{ const f = KINDS.posts.fields, i = f.findIndex(x => x.k === 'hook'); if (i >= 0 && !f.some(x => x.k === 'schook')) f.splice(i + 1, 0, F('schook', 'Pick a hook', 'info', { main: 1, html: D => scHookChips(D) })); }
+if (PAGES['social/kit'] && !PAGES['social/kit'].segs.some(s => s.kind === 'hooks')) PAGES['social/kit'].segs.unshift({ kind: 'hooks', label: 'Hooks', top: scHookBank });
+
+/* 4. Rate check: a range per deliverable from her views and engagement, plus usage rights and exclusivity; she sets the rate */
+const SC_DELIV = [['Reel', [10, 25], 'per 1,000 views'], ['TikTok', [10, 25], 'per 1,000 views'], ['Story set', [5, 10], 'per 1,000 story views, 3 frames'], ['Static post', [6, 15], 'per 1,000 views'], ['UGC video', null, 'flat, not posted by you']];
+function scNums() {
+  const l = recs('posts').filter(p => p.stage === 'Posted' && p.date && reach(p) > 0 && daysAgo(p.date) >= 0 && daysAgo(p.date) <= 90);
+  const avg = x => x.length ? x.reduce((n, p) => n + reach(p), 0) / x.length : 0, views = l.reduce((n, p) => n + reach(p), 0), eng = l.reduce((n, p) => n + engage(p) + (num(p.saves) || 0), 0);
+  const ig = num(accOf('Instagram')?.followers) || 0, all = avg(l);
+  const reel = avg(l.filter(p => onNet(p, 'Instagram') && /short video|bts/i.test(p.format || ''))) || avg(l.filter(p => onNet(p, 'Instagram'))) || all;
+  const tt = avg(l.filter(p => onNet(p, 'TikTok'))) || all, stat = avg(l.filter(p => ['Image Post', 'Carousel'].includes(p.format))) || all * 0.5;
+  const story = avg(l.filter(p => p.format === 'Story')) || (ig ? ig * 0.06 : all * 0.25);
+  return { l, all, er: views ? 100 * eng / views : 0, views: { Reel: reel, TikTok: tt, 'Story set': story * 3, 'Static post': stat } };
+}
+const scRound = x => x >= 100 ? Math.round(x / 25) * 25 : Math.max(5, Math.round(x / 5) * 5);
+const scEur = n => '€' + Math.round(n).toLocaleString('en-GB');
+function scMonths(s) { s = String(s || '').toLowerCase(); if (!s.trim() || /\b(none|no|organic|geen|nee)\b/.test(s)) return 0; const y = /(\d+)\s*(year|jaar)/.exec(s); if (y) return 12 * +y[1]; const m = /(\d+)\s*(months?|maand|mnd|mo)\b/.exec(s); if (m) return +m[1]; if (/\b(a|one|1)\s*year\b/.test(s)) return 12; return /\b(month|maand)\b/.test(s) ? 1 : 0; }
+const scExcl = s => !!String(s || '').trim() && !/^(no|none|nee|geen|-)$/i.test(String(s).trim());
+function scRate(k, n, extra = {}) {
+  const d = SC_DELIV.find(x => x[0] === k), bonus = n.er > 4 ? Math.min(0.3, (n.er - 4) * 0.05) : 0, mo = extra.months || 0, ex = extra.excl ? 0.2 : 0, mult = 1 + bonus + 0.3 * mo + ex;
+  const parts = []; let lo, hi;
+  if (!d[1]) { lo = 150; hi = 300; parts.push('flat €150 to €300 for the video'); }
+  else { const v = n.views[k]; if (!v) return { k, none: true, formula: 'Add views to your posts to see a range.' }; lo = v / 1000 * d[1][0]; hi = v / 1000 * d[1][1]; parts.push(`${kfmt(Math.round(v))} views × €${d[1][0]} to €${d[1][1]} ${d[2]}`); }
+  if (bonus) parts.push(`+${Math.round(bonus * 100)}% engagement (${n.er.toFixed(1)}%)`);
+  if (mo) parts.push(`+${Math.round(30 * mo)}% usage rights (${plural(mo, 'month')} paid)`);
+  if (ex) parts.push('+20% exclusivity');
+  return { k, lo: scRound(lo * mult), hi: scRound(hi * mult), formula: parts.join(' · ') };
+}
+const scRange = r => r.none ? 'no range yet' : `${scEur(r.lo)} to ${scEur(r.hi)}`;
+// deliverables written as text ("1 reel, 3 stories, 2 TikToks"): how many of each
+function scDelivCount(text) {
+  const s = String(text || '').toLowerCase(), out = {}, n = re => { let t = 0, m; const g = new RegExp(re.source, 'g'); while ((m = g.exec(s))) t += +(m[1] || 1); return t; };
+  const c = { Reel: n(/(?:(\d+)\s*x?\s*)?(?:ig |instagram )?reels?\b/), TikTok: n(/(?:(\d+)\s*x?\s*)?tik ?toks?\b/), 'Story set': 0, 'Static post': n(/(?:(\d+)\s*x?\s*)?(?:static|feed|image|photo|carousel)\s*(?:posts?)?\b/), 'UGC video': n(/(?:(\d+)\s*x?\s*)?ugc\b/) };
+  const st = n(/(?:(\d+)\s*x?\s*)?(?:stor(?:y|ies)|story frames?)\b/), sets = n(/(?:(\d+)\s*x?\s*)?story sets?\b/); c['Story set'] = sets || (st ? Math.ceil(st / 3) : 0);
+  for (const [k, v] of Object.entries(c)) if (v) out[k] = v; return out;
+}
+function scDealRate(D) {
+  const n = scNums(), extra = { months: scMonths(D.rights), excl: scExcl(D.exclusive) }, cnt = scDelivCount(D.deliverables), ks = Object.keys(cnt);
+  if (!n.l.length && !ks.includes('UGC video')) return '<span class="muted">Add views to your posted posts and the app suggests a price range here.</span>';
+  const rows = (ks.length ? ks : SC_DELIV.map(d => d[0])).map(k => ({ ...scRate(k, n, extra), c: cnt[k] || 1 }));
+  const ok = rows.filter(r => !r.none), lo = ok.reduce((s, r) => s + r.lo * r.c, 0), hi = ok.reduce((s, r) => s + r.hi * r.c, 0), mid = scRound((lo + hi) / 2);
+  return `<div class="scs-rate">${rows.map(r => `<div class="scs-rrow"><span>${ks.length && r.c > 1 ? r.c + '× ' : ''}${esc(r.k)}</span><b>${esc(scRange(r))}</b><small>${esc(r.formula)}</small></div>`).join('')}
+    ${ks.length && ok.length ? `<div class="scs-rrow tot"><span>Total</span><b>${scEur(lo)} to ${scEur(hi)}</b>${num(D.fee) === mid ? '' : `<button type="button" class="chip small" data-scfee="${mid}" ${D.id ? `data-id="${D.id}"` : ''}>Use ${scEur(mid)} as the fee</button>`}</div>` : ''}
+    <small class="muted">${ks.length ? '' : 'Write the deliverables (like “1 reel, 3 stories”) for a total. '}A suggestion from your numbers; you set the fee.</small></div>`;
+}
+{ const o = dealCard; dealCard = (r, ...a) => { const h = o(r, ...a); if (r?.kind !== 'deals' || ['Paid', 'Declined'].includes(r.status)) return h; let x = ''; try { x = `<div class="dlcard scs-dealrate"><div class="dlhead"><b>💶 Rate check</b>${num(r.fee) ? `<span class="muted">fee ${esc(eur(num(r.fee)))}</span>` : ''}</div>${scDealRate(r)}</div>`; } catch (e) { console.error(e); } return h + x; }; }
+{ const f = KINDS.deals.fields, i = f.findIndex(x => x.k === 'fee'); if (i >= 0 && !f.some(x => x.k === 'scrate')) f.splice(f.findIndex(x => x.k === 'deliverables') + 1 || i + 1, 0, F('scrate', 'Rate check', 'info', { html: D => scDealRate(D) })); }
+
+/* 3. Media kit: one page that is always up to date, to share as text or save as PDF; her details come from her settings */
+const scMK = () => C.prefs().mediakit || {};
+function scKit() {
+  const mk = scMK(), n = scNums(), accs = recs('accounts').filter(a => a.active !== false && num(a.followers) != null).sort((a, b) => num(b.followers) - num(a.followers));
+  const name = mk.name || accs.find(a => a.display)?.display || C.prefs().name || '', top = [...n.l].sort((a, b) => reach(b) - reach(a)).slice(0, 3);
+  const aud = accs.map(a => [a.platform, [a.audienceAge && a.audienceAge + ' years', a.audienceGender && a.audienceGender + ' women/men', a.audienceCity].filter(Boolean).join(' · ')]).filter(x => x[1]);
+  const rates = SC_DELIV.map(([k]) => ({ ...scRate(k, n), own: String(mk.rates?.[k] || '').trim() }));
+  return { mk, n, accs, name, top, aud, rates, fol: accs.reduce((s, a) => s + num(a.followers), 0) };
+}
+function scMediaKit(host) {
+  const k = scKit(), { mk, n, accs } = k, h = a => '@' + String(a.handle || '').replace(/^@/, ''), av = accs.find(a => a.avatar)?.avatar;
+  const panel = (t, body) => `<section class="panel lpanel"><div class="lph3"><h3>${esc(t)}</h3></div>${body}</section>`;
+  const tile = (l, v, s) => `<div class="tile"><div class="k">${l}</div><div class="v">${v}</div><div class="h">${s}</div></div>`;
+  host.innerHTML = `<div class="viewhead"><h1>Media kit</h1><span class="sub">Always up to date, for brands</span></div>
+  <div class="scs-mkbar"><button type="button" class="btn small primary" data-scmk="share">Share</button><button type="button" class="btn small" data-scmk="print">Print or PDF</button><button type="button" class="btn small" data-scmk="edit">Edit details</button></div>
+  <article class="scs-mk">
+    <section class="panel scs-mkhero">${av ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(av))}" alt="" onerror="this.remove()">` : ''}<div><h2>${esc(k.name || 'Your name')}</h2><p>${accs.filter(a => a.handle).map(a => `<span>${esc(a.platform)} ${esc(h(a))}</span>`).join('') || '<span class="muted">Add your accounts under Brand</span>'}</p>${mk.about ? `<p class="scs-about">${esc(mk.about)}</p>` : `<button type="button" class="chip small scs-noprint" data-scmk="edit">+ A line about you</button>`}</div></section>
+    <div class="tiles">${tile('Followers', k.fol ? kfmt(k.fol) : '–', accs.length ? plural(accs.length, 'platform') : 'add your accounts')}${tile('Average views', n.all ? kfmt(Math.round(n.all)) : '–', 'per post, last 90 days')}${tile('Engagement', n.all ? n.er.toFixed(1) + '%' : '–', 'likes, comments, shares, saves')}${tile('Posts', String(n.l.length), 'last 90 days')}</div>
+    <div class="panels">
+      ${panel('Followers per platform', accs.length ? `<div class="lrows">${accs.map(a => `<div class="lrow"><span class="lmain"><b>${esc(a.platform || 'Account')}</b><span>${esc(a.handle ? h(a) : '')}</span></span><b class="lside">${kfmt(num(a.followers))}</b></div>`).join('')}</div>` : quiet('Add your accounts with followers under Brand.'))}
+      ${panel('Rates', `<div class="scs-rate">${k.rates.map(r => `<div class="scs-rrow"><span>${esc(r.k)}</span><b>${esc(r.own || scRange(r))}</b><small>${r.own ? 'your rate' : esc('Suggested: ' + r.formula)}</small></div>`).join('')}</div><small class="muted">Usage rights add 30% per month of paid use, exclusivity 20%.</small>`)}
+      ${panel('Top posts', k.top.length ? `<div class="lrows">${k.top.map(p => `<div class="lrow">${p.photo ? `<span class="lthumb"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="lmain"><b>${esc(titleOf(p))}</b><span>${esc([[].concat(p.platforms || []).join(' + '), p.format, shortDate(p.date)].filter(Boolean).join(' · '))}</span></span><b class="lside">${kfmt(reach(p))} views</b></div>`).join('')}</div>` : quiet('Posts from the last 90 days with views show up here.'))}
+      ${panel('Audience', `${k.aud.length ? `<div class="lrows">${k.aud.map(([pf, t]) => `<div class="lrow"><span class="lmain"><b>${esc(pf)}</b><span>${esc(t)}</span></span></div>`).join('')}</div>` : ''}${mk.audience ? `<p class="scs-p">${esc(mk.audience)}</p>` : k.aud.length ? '' : quiet('Add who follows you (age, cities, women/men) to your accounts, or write it under Edit details.')}`)}
+      ${panel('Contact', mk.email || mk.contact ? `<div class="lrows">${mk.email ? `<div class="lrow"><span class="lmain"><b>Email</b><span>${esc(mk.email)}</span></span></div>` : ''}${mk.contact ? `<div class="lrow"><span class="lmain"><b>Also</b><span>${esc(mk.contact)}</span></span></div>` : ''}</div>` : `${quiet('Add how brands reach you.')}<button type="button" class="btn small scs-noprint" data-scmk="edit">Add contact</button>`)}
+    </div></article>`;
+}
+function scKitText() {
+  const k = scKit(), L2 = [], clean = s => String(s || '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s{2,}/g, ' ').trim();
+  L2.push([k.name, k.accs.filter(a => a.handle).map(a => '@' + String(a.handle).replace(/^@/, '')).join(' · ')].filter(Boolean).join(' · '));
+  if (k.mk.about) L2.push(k.mk.about);
+  if (k.accs.length) L2.push('Followers: ' + k.accs.map(a => `${a.platform} ${kfmt(num(a.followers))}`).join(' · '));
+  if (k.n.all) L2.push(`Average views (last 90 days): ${kfmt(Math.round(k.n.all))} · Engagement: ${k.n.er.toFixed(1)}%`);
+  if (k.top.length) L2.push('Top posts: ' + k.top.map(p => `${titleOf(p)} (${kfmt(reach(p))} views)`).join(' · '));
+  if (k.aud.length || k.mk.audience) L2.push('Audience: ' + [...k.aud.map(([p, t]) => `${p} ${t}`), k.mk.audience].filter(Boolean).join(' · '));
+  L2.push('Rates: ' + k.rates.filter(r => r.own || !r.none).map(r => `${r.k} ${r.own || scRange(r)}`).join(' · '));
+  if (k.mk.email || k.mk.contact) L2.push('Contact: ' + [k.mk.email, k.mk.contact].filter(Boolean).join(' · '));
+  return L2.map(clean).filter(Boolean).join('\n');
+}
+function scKitEdit() {
+  const mk = scMK(), f = (k, l, v, ph = '') => `<div class="field"><label for="scmk-${k}">${l}</label><input id="scmk-${k}" data-scmkf="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}"></div>`;
+  const sh = C.sheet({ title: 'Media kit details', body: `<div class="form">${f('name', 'Name', mk.name, 'The name brands see')}${f('about', 'A line about you', mk.about, 'What you make and for whom')}
+      <div class="field"><label for="scmk-audience">Audience notes</label><textarea id="scmk-audience" data-scmkf="audience" rows="3" placeholder="Who follows you and why">${esc(mk.audience || '')}</textarea></div>${f('email', 'Email for brands', mk.email)}${f('contact', 'Other contact (optional)', mk.contact)}
+      <p class="dsub">Your rates (leave empty to show the suggestion)</p>${SC_DELIV.map(([k]) => f('rate-' + k, k, mk.rates?.[k], 'like €400')).join('')}</div>`,
+    foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-scmksave>Save</button>' });
+  sh.querySelector('[data-scmksave]').onclick = async () => {
+    const v = k => sh.querySelector(`[data-scmkf="${k}"]`)?.value.trim() || '', next = { name: v('name'), about: v('about'), audience: v('audience'), email: v('email'), contact: v('contact'), rates: Object.fromEntries(SC_DELIV.map(([k]) => [k, v('rate-' + k)]).filter(x => x[1])) };
+    try { await C.savePrefs({ mediakit: next }); C.closeSheet(); C.toast('✓ Media kit saved'); C.render(); } catch { C.toast('Could not save. Try again.'); }
+  };
+}
+function scKitPrint() {
+  const kit = document.querySelector('.scs-mk'); if (!kit) return;
+  for (let el = kit.parentElement; el && el !== document.body; el = el.parentElement) el.classList.add('scs-keep');
+  kit.querySelectorAll('details.panel').forEach(d => { if (!d.open) { d.open = true; d.dataset.scsShut = '1'; } });
+  const done = () => { document.body.classList.remove('scs-print'); document.querySelectorAll('.scs-keep').forEach(el => el.classList.remove('scs-keep')); kit.querySelectorAll('[data-scs-shut]').forEach(d => { d.open = false; delete d.dataset.scsShut; }); window.removeEventListener('afterprint', done); };
+  document.body.classList.add('scs-print'); window.addEventListener('afterprint', done); window.print(); setTimeout(() => { if (!matchMedia('print').matches) done(); }, 1500);
+}
+{ const sec = SECTIONS.find(s => s.key === 'social'); if (sec && !sec.views.some(v => v[0] === 'mediakit')) { const i = sec.views.findIndex(v => v[0] === 'shop'); sec.views.splice(i < 0 ? sec.views.length : i + 1, 0, ['mediakit', 'Media kit', P.doc, '', '', 'searn']); } }
+PAGES['social/mediakit'] = { render: scMediaKit, adds: ['accounts', 'deals'] };
+
+/* 5. Trend timer: a saved sound or trend older than a week, not used yet; trends fade in about two weeks */
+const SC_TREND = /^(sound|trend|audio)$/i;
+{ const f = KINDS.inspo.fields.find(x => x.k === 'type'); if (f) for (const o of ['Sound', 'Trend']) if (!f.options.includes(o)) f.options.splice(f.options.length - 1, 0, o); if (!KINDS.inspo.hide) { KINDS.inspo.hide = r => !!r.archived; KINDS.inspo.hideLabel = 'Show let go'; } }
+function scTrends() {
+  const used = recs('posts').map(p => norm([p.sound, p.notes].join(' '))).filter(Boolean);
+  return recs('inspo').filter(r => (SC_TREND.test(r.type || '') || r.trend) && !r.used && !r.archived && !r.scPlanned).map(r => {
+    const d = r.saved || (r.created ? iso(new Date(r.created)) : ''); return { r, age: d ? diffDays(d, today()) : null }; })
+    .filter(x => x.age != null && x.age > 7 && x.age <= 30 && !(norm(x.r.name) && used.some(s => s.includes(norm(x.r.name))))).sort((a, b) => b.age - a.age);
+}
+function scTrendCard() {
+  const x = scTrends()[0]; if (!x) return ''; const r = x.r, snd = !/trend/i.test(r.type || '');
+  return `<section class="panel scs-card scs-trend"><div class="scs-top"><span class="scs-emo" aria-hidden="true">${snd ? '🎵' : '📈'}</span><div><b>Saved ${snd ? 'sound' : 'trend'} · ${x.age} days old</b><small>${esc([titleOf(r), r.creator].filter(Boolean).join(' · '))}</small></div></div>
+    <p class="scs-p">Trends fade in about 2 weeks. Use it this week?</p><div class="dbtns"><button type="button" class="btn small primary" data-sctr="plan" data-id="${r.id}">Plan a post</button><button type="button" class="btn small" data-sctr="go" data-id="${r.id}">Let go</button></div></section>`;
+}
+
+/* 6. Reply time: half an hour after a post goes live, 15 minutes of replying helps the reach; once per post */
+function scReplyPost() {
+  const now = Date.now();
+  return recs('posts').filter(p => p.stage === 'Posted' && p.date && scHM(p.time) != null && !p.scReplied).map(p => { const at = fromISO(p.date); at.setHours(0, scHM(p.time), 0, 0); return { p, min: Math.round((now - at) / 6e4) }; })
+    .filter(x => x.min >= 30 && x.min <= 180).sort((a, b) => a.min - b.min)[0] || null;
+}
+function scReplyCard() {
+  const x = scReplyPost(); if (!x) return ''; const live = x.min < 60 ? x.min + ' min' : scMins(Math.round(x.min / 5) * 5);
+  return `<section class="panel scs-card scs-reply"><div class="scs-top"><span class="scs-emo" aria-hidden="true">💬</span><div><b>Your ${esc(scWord(x.p))} is live for ${live}.</b><small>${esc(titleOf(x.p))}</small></div></div>
+    <p class="scs-p">15 minutes replying now helps the reach.</p><div class="dbtns"><button type="button" class="btn small primary" data-scrp="start" data-id="${x.p.id}">Start 15 min</button><button type="button" class="btn small" data-scrp="done" data-id="${x.p.id}">Done</button></div></section>`;
+}
+function scReplyTimer(p) {
+  let left = 15 * 60, end = Date.now() + left * 1000, paused = false, tm = 0;
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const sh = C.sheet({ title: '💬 Reply time', body: `<div class="scs-timer"><b data-sct>${fmt(left)}</b><small>${esc(titleOf(p))}</small></div>
+      <ol class="scs-tips"><li>Answer questions first, then every other comment.</li><li>Pin the best comment.</li><li>Reply to DMs about this ${esc(scWord(p))}.</li><li>Leave a real comment on 5 posts in your niche.</li></ol>`,
+    foot: '<button class="btn" data-scpause>Pause</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>', onClose: () => clearInterval(tm) });
+  const out = sh.querySelector('[data-sct]'), pb = sh.querySelector('[data-scpause]');
+  tm = setInterval(() => { if (!sh.isConnected) return clearInterval(tm); if (paused) return; left = Math.max(0, Math.round((end - Date.now()) / 1000)); out.textContent = fmt(left); if (!left) { clearInterval(tm); out.textContent = '✓ Done'; pb.hidden = true; C.toast('💬 15 minutes done. Nice work.'); } }, 1000);
+  pb.onclick = () => { paused = !paused; if (!paused) end = Date.now() + left * 1000; pb.textContent = paused ? 'Go on' : 'Pause'; };
+}
+
+/* where they show: Social › Create (Planning and Ideas), Social › Today and Today (one card at a time) */
+function scCreateTop() { const h = scFilmCard() + scTrendCard(); return h ? `<div class="scs-grid">${h}</div>` : ''; }
+const scTodayCard = () => scReplyCard() || scTrendCard();
+{ const s = PAGES['social/ideas']?.segs?.[0]; if (s && !s.top) s.top = scCreateTop; }
+{ const o = PAGES['social/today']?.render; if (o) PAGES['social/today'].render = h => { o(h); try { const c = scTodayCard(); if (c) h.querySelector('.viewhead')?.insertAdjacentHTML('afterend', `<div class="scs-grid">${c}</div>`); } catch (e) { console.error(e); } }; }
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const c = scTodayCard(); if (c) out.routines = `<div class="scs-grid">${c}</div>` + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-scfd],[data-sctr],[data-scrp],[data-schook],[data-schsave],[data-scmk],[data-scfee]'); if (!b || !C) return; const d = b.dataset;
+  try {
+    if (d.scfd !== undefined) scShootSheet();
+    else if (d.schook) { const inp = b.closest('.sheet')?.querySelector('[data-k="hook"]'); if (!inp) return; inp.value = d.schook; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); }
+    else if (d.schsave) { await create('hooks', { text: d.schsave, ...(d.pillar ? { pillar: d.pillar } : {}), saved: today() }); C.toast('🪝 Hook saved'); }
+    else if (d.scfee && d.id) { const r = L.byId[d.id]; if (!r) return; await save(r, { fee: +d.scfee }); C.toast(`Fee set to ${scEur(+d.scfee)}. Change it any time.`); b.remove(); }
+    else if (d.scfee) { const inp = b.closest('.sheet')?.querySelector('[data-k="fee"]'); if (!inp) return; inp.value = String(d.scfee); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); C.toast(`Fee set to ${scEur(+d.scfee)}. Change it if you like.`); }
+    else if (d.scmk === 'share') { const t = scKitText(); try { await navigator.clipboard.writeText(t); C.toast('📋 Media kit copied as text'); } catch { C.sheet({ title: 'Media kit as text', body: `<textarea class="scs-copy" rows="12" readonly>${esc(t)}</textarea>` }); } }
+    else if (d.scmk === 'print') scKitPrint();
+    else if (d.scmk === 'edit') scKitEdit();
+    else if (d.sctr) { const r = L.byId[d.id]; if (!r) return;
+      if (d.sctr === 'plan') { const snd = !/trend/i.test(r.type || ''), idea = { name: `${snd ? 'Use the sound' : 'Do the trend'}: ${titleOf(r)}`, status: 'Idea', type: 'Post idea', format: 'Short Video', source: 'Trend timer', desc: [r.why, r.creator && 'Saved from ' + r.creator].filter(Boolean).join('\n') };
+        if (r.link) idea.url = r.link; if (r.pillar) idea.pillar = r.pillar; await create('cideas', idea); await save(r, { scPlanned: today() }); C.toast('💡 Post idea saved under Ideas. Plan it this week.'); }
+      else { await save(r, { archived: true }); C.toast(`Let go: ${titleOf(r)}`); } }
+    else if (d.scrp) { const p = L.byId[d.id]; if (!p) return; await save(p, { scReplied: Date.now() }); if (d.scrp === 'start') scReplyTimer(p); }
+  } catch (err) { failed(err); }
+});
+// the rate check in the collab form follows the deliverables, usage rights and exclusivity while she types
+document.addEventListener('change', e => {
+  const k = e.target.dataset?.k; if (!['deliverables', 'rights', 'exclusive'].includes(k)) return; const sh = e.target.closest('.sheet'), box = sh?.querySelector('[data-f="scrate"] .linfo'); if (!box) return;
+  const v = x => sh.querySelector(`[data-k="${x}"]`)?.value || ''; try { box.innerHTML = scDealRate({ deliverables: v('deliverables'), rights: v('rights'), exclusive: v('exclusive') }); } catch (err) { console.error(err); }
+});
+
 /* Skincare week: seven days, a morning and an evening each, with the products in the order you use them.
    Tap + to add products to a moment, × to take one off that day, Order to drag your own order. */
 async function setSkinDays(b, eve, days) {
