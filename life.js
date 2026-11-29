@@ -9081,7 +9081,7 @@ const kindLabel = kind => kind === 'closet' ? 'Closet pieces' : KINDS[kind]?.man
 const fedLabel = l => l.split(' (')[0].replace(/^[^\p{L}\p{N}]+\s*/u, '');
 // the fields of a form as she can arrange them: label, where the standard puts it, and whether it is locked in front
 function formFields(kind) {
-  if (kind === 'closet') return C.closetForm?.() || [];
+  if (kind === 'closet') return C?.closetForm?.() || [];
   const K = KINDS[kind]; if (!K) return [];
   const title = K.fields.find(f => f.type === 'text')?.k;
   const l = K.fields.map((f, i) => ({ k: f.k, label: fedLabel(f.label), std: (K.mainOnly ? f.main : i < 6 || FORM_SPECIAL.includes(f.type)) ? 'show' : 'more', lock: f.k === title || f.k === 'name', f }));
@@ -9517,7 +9517,7 @@ function viewRecord(r) {
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
+  const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
@@ -17526,7 +17526,8 @@ function closetMatch(kind, id) {
   const what = `${m.colors.length ? m.colors.join(' and ').toLowerCase() + ' ' : ''}${m.catName}`;
   const head = m.n ? `You have ${m.n} ${what} · ${m.avg ? `worn ${m.avg}× on average` : 'never worn yet'}` : `You have no ${what} yet`;
   const outs = m.outfits ? `This one would make ${plural(m.outfits, 'new outfit')} with what you own (the ${m.pairWith.join(' and ')} it goes with)` : `Nothing you own pairs with it yet (${m.pairWith.join(' or ')})`;
-  return `<div class="wscard clmatch"><small>👗 Already in your closet</small><b>${esc(head)}</b>${m.pieces.length ? `<div class="clmthumbs">${m.pieces.map(p => `<span class="clmthumb" title="${esc(p.name)} · ${p.wears}×">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc(String(p.name).slice(0, 1))}</em>`}<i>${p.wears}×</i></span>`).join('')}</div>` : ''}<small>${esc(outs)}${m.n >= 3 && m.avg < 2 ? '. You already have a few that wait to be worn.' : !m.n && m.outfits ? '. It fills a gap.' : ''}</small></div>`;
+  return `<div class="wscard clmatch"><small>👗 Already in your closet</small><b>${esc(head)}</b>${m.pieces.length ? `<div class="clmthumbs">${m.pieces.map(p => `<span class="clmthumb" title="${esc(p.name)} · ${p.wears}×">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc(String(p.name).slice(0, 1))}</em>`}<i>${p.wears}×</i></span>`).join('')}</div>` : ''}<small>${esc(outs)}${m.n >= 3 && m.avg < 2 ? '. You already have a few that wait to be worn.' : !m.n && m.outfits ? '. It fills a gap.' : ''}</small></div>`
+    + (window.csWishCards?.(m, kind === 'closet' ? { id } : (r => ({ name: r?.name, type: r?.type, tags: r?.tags }))(L.byId[id])) || ''); // the closet stylist: 30 wears, palette, fit, style
 }
 // on the wish's own sheet: the price watch with its target, and what is already in the closet
 function asstWishView(r) {
