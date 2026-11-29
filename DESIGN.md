@@ -518,3 +518,17 @@ Rules and her own data, no AI; suggestions she taps or skips.
 - **At home:** an ingredient counts as at home when the original or any alternative is in the pantry.
 - **Groceries:** 1) at home (original or alternative) ⇒ nothing on the list; 2) the original is on offer this week ⇒ the original; 3) otherwise her usual alternative (the one she used most, else the first); the list line shows the other options and a price hint when known.
 - **Search:** one search bar on Recipes for names and ingredients, Dutch and English (kip finds chicken, kipfilet, kippendij, drumsticks); best matches on top with the matching ingredient shown, recipes without it lower instead of hidden.
+
+## Today and Calendar as planner (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Evening wind-down:** from 20:00 a "Tomorrow ready" card: outfit for tomorrow, bag items, lunch, first thing tomorrow, as ticks.
+2. **Leave on time:** for appointments with a place, a "Leave at 09:05" card and push, from travel time (bike, public transport, car or walk, picked per appointment, default bike) and the weather (rain adds time). Rules and distance, no paid route service.
+3. **Day load:** in the morning how full the day is (things and free hours); on a full day a suggestion to move flexible things (chores, admin) to a quieter day.
+4. **Free time finder:** the free blocks of the week in the Calendar; drop a workout, chore or meet-up in as a suggestion.
+5. **Rhythm of the week:** her fixed weekly rhythm (Mon gym, Wed batch cook, Fri content, Sun money date) as a template that fills each week as suggestions.
+6. **Calendars in the app:** her iPhone and work calendars come in via a calendar link (ICS), read-only, next to the app's own plans.
+8. **Weekly look-ahead:** on Sunday the week ahead from every part (birthdays, bills, period, trips, deadlines) with what to prepare.
+9. **Quick add by typing:** "tandarts di 9:30" or "dinner with Lisa fri 19:00" becomes an appointment (Dutch and English).
+10. **Done list:** in the evening what she did today, as a small win list.
+11. **Focus block:** a focus timer for one task with a short break after.
+12. **Month at a glance:** colour dots per day (appointments, workouts, period, bills, posts), tap a day for the list.
