@@ -3436,3 +3436,40 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 @media (min-width: 900px) { #m-spcal { display: flex; flex-direction: column; } #m-spcal .fcheat { flex: 1 1 auto; grid-template-rows: auto; grid-auto-rows: minmax(44px, 1fr); max-height: 520px; } #m-spcal .fcheat button { height: 100%; } }
 .fcnamebar { display: flex; gap: 8px; align-items: center; margin: 8px 0; } .fcnamebar .finp { flex: 1 1 auto; min-width: 0; } .fcnamebar .btn { flex: none; }
 .fcsplitseg { display: flex; flex-wrap: wrap; max-width: 100%; } .fcsplitseg button { flex: 1 1 auto; }
+/* Home as home organiser (hm): cards in a wrapping row, so every row is full on every width */
+.hmgrid { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 12px; align-items: stretch; }
+.hmgrid > .hmcard { flex: 1 1 320px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.hmgrid.hmrooms > .hmcard { flex-basis: 300px; display: block; }
+.hmgrid.hmday { margin: 0; }
+.hmcard .mh small { font-weight: 500; font-size: .85em; text-transform: none; letter-spacing: 0; font-family: inherit; }
+.hmcard .lnone { margin: 0; }
+.hmseg { align-self: flex-start; }
+.hmseg button { min-width: 64px; }
+.hmrows { display: grid; gap: 6px; }
+.hmrow { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; border-top: 1px solid var(--line); }
+.hmrows > .hmrow:first-child { border-top: 0; }
+.hmrow > .hmemo { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); font-size: 16px; }
+.hmmain { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; }
+.hmmain b { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; } .hmmain small { color: var(--muted); font-size: 12.5px; }
+.hmfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.hmbig { margin: 0; font-weight: 650; font-size: 15px; }
+.hmsug { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: 13.5px; }
+.hmticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.hmticks .lquick { white-space: normal; text-align: left; }
+.hmtk { display: inline-flex; align-items: center; gap: 4px; }
+.hmnums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hmnums > div { display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.hmnums b { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; } .hmnums small { color: var(--muted); font-size: 12px; }
+.hmtips { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.hmfold > summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; padding: 4px 0; }
+.hmstock.low { border-color: color-mix(in srgb, #d0574a 45%, var(--line)); }
+.hmstock.onlist { opacity: .75; }
+.chip.hmdue { white-space: normal; text-align: left; }
+.hmwhat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hmwhat .btn { justify-content: center; padding: 14px 6px; font-size: 15px; }
+.hmedit { flex-wrap: wrap; } .hmedit .settog { flex: 1 1 220px; min-width: 0; } .hmeditf { display: flex; gap: 6px; flex-wrap: wrap; }
+.hmsugrow { flex-wrap: wrap; } .hmsugrow .hmmain { flex-basis: 160px; } .hmsugrow .lwrap { flex: 1 1 260px; }
+.hmthumb { flex: none; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; border: 0; padding: 0; background: var(--surface-2); display: grid; place-items: center; font-size: 16px; }
+.hmthumb img { width: 100%; height: 100%; object-fit: cover; }
+.hmroom > summary { cursor: pointer; list-style: none; } .hmroom > summary::-webkit-details-marker { display: none; }
+.hmroom[open] > summary { margin-bottom: 6px; }
