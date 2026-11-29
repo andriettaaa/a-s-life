@@ -1595,6 +1595,18 @@ const KINDS = {
     sorts: [['name', 'A to Z'], ['expires', 'Expires first']],
     sub: r => [r.category, [].concat(r.type || []).join(', '), r.location].filter(Boolean).join(' · '),
     side: r => r.expires ? (r.expires < today() ? 'expired' : diffDays(today(), r.expires) <= 60 ? 'expires ' + shortDate(r.expires) : '') : ''
+  },
+  // Home: one thing a day out of the house, and what is worth something per room (for the contents insurance)
+  declutter: {
+    one: 'thing', many: 'Declutter', facet: 'what',
+    fields: [F('name', 'What'), F('what', 'Goes to', 'select', { options: ['sell', 'give', 'toss'], keep: 1, seg: 1, show: o => ({ sell: 'Sell', give: 'Give away', toss: 'Toss' })[o] || o }), F('date', 'Date', 'date', { half: 1 }), F('price', 'Price', 'money', { half: 1 }), F('sold', 'Sold', 'check', { half: 1 }), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+    sorts: [['-date', 'Newest']], sub: r => [niceDate(r.date), ({ sell: 'to sell', give: 'give away', toss: 'toss' })[r.what], r.sold ? 'sold' : ''].filter(Boolean).join(' · '), side: r => r.what === 'sell' && num(r.price) ? eur(num(r.price)) : '',
+    quick: r => r.what === 'sell' ? { on: !!r.sold, label: 'Sold', act: () => save(r, { sold: !r.sold, soldOn: r.sold ? '' : today() }) } : null
+  },
+  hinv: {
+    one: 'valuable', many: 'Home inventory', facet: 'room',
+    fields: [F('name', 'What'), F('room', 'Room', 'select', { options: ROOMS.filter(x => x !== 'Schoonmaak'), show: roomName, keep: 1, half: 1 }), F('value', 'Value', 'money', { half: 1 }), F('bought', 'Bought on', 'date', { half: 1 }), F('brand', 'Brand', 'text', { half: 1 }), F('serial', 'Serial number', 'text', { half: 1 }), F('photo', 'Photo', 'photo'), F('receipt', 'Receipt', 'doc'), F('notes', 'Notes', 'long')],
+    sorts: [['room', 'Room'], ['name', 'A to Z']], sub: r => [roomName(r.room || ''), r.brand, r.bought ? shortDate(r.bought) : ''].filter(Boolean).join(' · '), side: r => num(r.value) ? eur(num(r.value)) : ''
   }
 };
 for (const [k, K] of Object.entries(KINDS)) K.kind = k;
@@ -1845,7 +1857,7 @@ const SECTIONS = [
   { key: 'money', label: 'Finance', icon: P.wallet, tile: moneyTile,
     groups: { plan: ['Plan', P.target], look: ['Review', P.trend] },
     views: [['today', 'Today', P.sun], ['spending', 'Spending', P.coins], ['repeats', 'Repeats', P.repeat], ['impulse', 'Impulses', P.heart], ['cards', 'Cards', P.card], ['plan', 'Goals', P.target, 'plan'], ['debt', 'Debt', P.card, 'plan'], ['insurance', 'Insurance', P.doc], ['forecast', 'Forecast', P.trend, 'plan'], ['year', 'Year', P.calendar, 'look'], ['networth', 'Net worth', P.wallet, 'look'], ['reviews', 'Reviews', P.doc, 'look'], ['todo', 'To do', P.check]] },
-  { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['todo', 'To do', P.check]] },
+  { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['valuables', 'Valuables', P.box], ['todo', 'To do', P.check]] },
   { key: 'social', label: 'Social', icon: P.phone, tile: socialTile,
     groups: { work: ['Work', P.check], create: ['Create', P.phone], grow: ['Grow', P.trend], library: ['Library', P.book] },
     views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['shop', 'Shop my stuff', P.tag, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
@@ -1887,7 +1899,7 @@ const NAV_FIX = {
   money: { flat: 1, hide: ['todo', 'year', 'networth', 'reviews'], order: ['today', 'spending', 'repeats', 'insurance', 'impulse', 'plan', 'debt', 'forecast', 'cards'],
     set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], repeats: ['Repeats', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], plan: ['Goals', 0, 0, 'fgoal'], debt: ['Debt', 0, 0, 'fgoal'], forecast: ['Forecast', 0, 0, 'fgoal'],
       cards: ['Loyalty cards', 0, 0, 'wallet'], reviews: ['Months'], year: ['Year'], networth: ['Net worth'] } },
-  home: { hide: ['todo'], set: { today: ['Today'], chores: ['Schedule', 0, 0, 'clean'], houselog: ['Log', 0, 0, 'clean'], inventory: ['Moving list', 0, 0, 'move'], mood: ['Moodboard', 0, 0, 'move'], plants: ['Plants'], repairs: ['Repairs'] } },
+  home: { hide: ['todo'], set: { today: ['Today'], chores: ['Schedule', 0, 0, 'clean'], houselog: ['Log', 0, 0, 'clean'], inventory: ['Moving list', 0, 0, 'move'], mood: ['Moodboard', 0, 0, 'move'], plants: ['Plants'], repairs: ['Repairs'], valuables: ['Valuables'] } },
   social: { flat: 1, hide: ['todo', 'insights'], order: ['today', 'ideas', 'plan', 'posts', 'feed', 'tasks', 'projects', 'goals', 'collabs', 'income', 'shop', 'inspo', 'tips', 'kit', 'brand'],
     set: { today: ['Today'], ideas: ['Ideas', 0, 0, 'screate'], plan: ['Planning', 0, 0, 'screate'], posts: ['Posts', 0, 0, 'screate'], feed: ['Feed', 0, 0, 'screate'], tasks: ['Tasks', 0, 0, 'swork'], projects: ['Projects', 0, 0, 'swork'], goals: ['Goals', 0, 0, 'swork'],
       collabs: ['Deals', 0, 0, 'searn'], income: ['Income', 0, 0, 'searn'], shop: ['LTK shop', 0, 0, 'searn'], inspo: ['Inspiration', 0, 0, 'slib'], tips: ['Tips', 0, 0, 'slib'], kit: ['Toolkit', 0, 0, 'slib'], brand: ['Brand', 0, 0, 'slib'] } }
@@ -2024,10 +2036,11 @@ const PAGES = {
   'money/networth': { title: 'Net worth', segs: [{ key: 'nw', label: 'Net worth', kind: 'faccounts', fill: fNetFill, tools: false }, { kind: 'faccounts' }, { kind: 'fchecks' }, { kind: 'fset', label: 'Payday and buffer' }] },
   'money/reviews': { render: moneyReviews, adds: ['ftx', 'fincome'] },
   'home/today': { render: homeToday, adds: ['chores', 'plants', 'inventory', 'invopts', 'movecosts', 'repairs'] },
-  'home/chores': { title: 'Cleaning', segs: [{ key: 'week', label: 'This week', kind: 'chores', fill: choreWeekFill, tools: false }, { key: 'plan', label: 'Due now', kind: 'chores', fill: choreFill, tools: false }, { kind: 'chores', label: 'All chores' }] },
-  'home/plants': { title: 'Plants', segs: [{ kind: 'plants', top: () => plantsTop() }] },
+  'home/chores': { title: 'Cleaning', segs: [{ key: 'week', label: 'This week', kind: 'chores', fill: f => { choreWeekFill(f); f.insertAdjacentHTML('afterbegin', hmZoneTop()); }, tools: false }, { key: 'plan', label: 'Due now', kind: 'chores', fill: f => { choreFill(f); f.insertAdjacentHTML('afterbegin', hmZoneTop()); }, tools: false }, { kind: 'chores', label: 'All chores', top: hmZoneTop }] },
+  'home/plants': { title: 'Plants', segs: [{ kind: 'plants', top: () => hmPlantSeason() + plantsTop() }] },
   'home/inventory': { title: 'Moving', segs: [{ key: 'rooms', label: 'By room', kind: 'inventory', fill: invRooms, tools: false }, { key: 'status', label: 'Per status', kind: 'inventory', fill: invByStatus, tools: false }, { key: 'prio', label: 'By priority', kind: 'inventory', fill: invByPrio, tools: false }, { key: 'board', label: 'Moodboard', kind: 'invopts', fill: invBoard, tools: false }, { key: 'analyse', label: 'Analysis', kind: 'inventory', fill: invAnalysis, tools: false }, { kind: 'inventory', label: 'All products' }, { kind: 'invopts', label: 'Options' }, { kind: 'movecosts', label: 'Moving costs' }] },
-  'home/repairs': { title: 'Repairs', segs: [{ kind: 'repairs' }] },
+  'home/repairs': { title: 'Repairs', segs: [{ kind: 'repairs', top: hmMaintTop }] },
+  'home/valuables': { title: 'Home inventory', segs: [{ key: 'rooms', label: 'By room', kind: 'hinv', fill: hmInvFill, tools: false }, { kind: 'hinv', label: 'All valuables' }] },
   'fit/today': { render: fitToday, adds: ['workouts', 'vworkouts', 'fitgoals', 'sets', 'body', 'exercises'] },
   'fit/routine': { render: fitRoutine, adds: ['plans', 'vworkouts', 'exercises'] },
   'fit/log': { render: fitLog, adds: ['paincheck', 'body', 'workouts'] },
@@ -2335,7 +2348,7 @@ const choreFree = d => { const c = C?.prefs?.().chores || {}; if ((c.free || [])
 const choreDue = r => { if (r.plan && r.plan >= today() && r.plan > (r.last || '')) return r.plan; let d = r.last ? addDays(r.last, FREQ[r.freq] || 7) : today(); if (d < today()) d = today(); for (let i = 0; i < 21 && choreFree(d); i++) d = addDays(d, 1); return d; };
 const choreLate = r => r.last ? addDays(r.last, FREQ[r.freq] || 7) < today() : false;
 const choreGroup = r => { const n = FREQ[r.freq] || 7; return n <= 2 ? 'Daily' : n <= 14 ? 'Weekly' : 'Monthly and longer'; };
-const plantDue = r => r.every ? (r.last ? addDays(r.last, Number(r.every)) : today()) : '';
+const plantDue = r => r.every ? (r.last ? addDays(r.last, hmPlantEvery(r)) : today()) : ''; // longer in winter (Home organiser)
 function prOf(exId) {
   let best = null;
   for (const s of L.all) if (s.kind === 'sets' && s.exercise === exId && num(s.weight) != null)
@@ -7593,12 +7606,9 @@ function homeToday(host) {
   const wty = recs('inventory').filter(i => i.warranty && i.warranty >= t && i.warranty <= addDays(t, 90)).sort((a, b) => a.warranty.localeCompare(b.warranty));
   // a quarter of an hour a day: the due chores that fit in about 15 minutes
   const q15 = []; let mm = 0; for (const c of chores) { const m = num(c.mins) || 10; if (mm + m <= 15 || !q15.length) { q15.push(c); mm += m; } }
-  const house = recs('ingredients').filter(i => ['Household', 'Personal care'].includes(i.category)).sort((a, b) => (b.list ? 1 : 0) - (a.list ? 1 : 0) || norm(a.name).localeCompare(norm(b.name)));
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
-  host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>
+  host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>${hmHomeCards()}
   <div class="panels kpanels">
-    ${q15.length ? panel(`⏱ Today ± ${mm} minutes`, `<p class="lnone">A short daily round, if that rhythm suits you: pick the one you actually keep up.</p><div class="lrows">${q15.map(row).join('')}</div>`) : ''}
-    ${panel('🧻 Household stock', `${house.length ? `<div class="lrows">${house.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b><span>${i.list ? '🛒 on your list' : i.low ? 'nearly empty' : i.stock ? 'enough' : 'empty'}</span></span><div class="lwrap"><button class="chip small" data-hstock="${i.id}" data-v="low">Nearly empty</button><button class="chip small" data-hstock="${i.id}" data-v="out">Empty</button><button class="chip small" data-hstock="${i.id}" data-v="got">Bought</button></div></div>`).join('')}</div>` : quiet('Add loo roll, washing powder and the like here. Nearly empty? Then it goes onto your grocery list by itself.')}${newBtn('ingredients', '+ Huishoudspul', { category: 'Household', stock: true })}`)}
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
       return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? inv.length + ' things' : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
     ${wty.length ? panel('Warranty ending', `<div class="lrows">${wty.map(i => `<div class="lrow"><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b><span>warranty until ${esc(niceDate(i.warranty))} · ${esc(relDay(i.warranty))}${i.receipt ? ' · receipt saved' : ' · no receipt yet'}</span></button></div>`).join('')}</div><p class="lnone">Something broken? Claim it before the date.</p>`, ['home/inventory', 'Inventory']) : ''}
@@ -7609,6 +7619,292 @@ function homeToday(host) {
     ${panel('Still to buy', wish.length ? `<p class="lbig">${plural(wish.length, 'thing')}</p><p class="lnone">${must.length} must-have${must.length === 1 ? '' : 's'}${wishCost ? ', about ' + eur(wishCost) + ' for what has a price' : ''}.</p><div class="lrows">${must.slice(0, 5).map(row).join('')}</div>` : `<p class="lnone">${inv.length ? `You own ${plural(inv.length, 'thing')}${worth ? ' worth ' + eur(worth) : ''}.` : 'Keep track of what you own and what you still want for the house.'}</p>`, ['home/inventory', 'Open inventory'])}
   </div>`;
 }
+
+/* ---------- Home as home organiser: time boxes, laundry weather, upkeep, plants by season, declutter, stock, zones, guests, season jobs, home inventory ----------
+   Rules and her own data, no AI. Everything is a suggestion she ticks, accepts or skips. */
+const hmP = () => C?.prefs?.() || {};
+const hmSave = patch => C.savePrefs(patch).catch(() => C.toast('Could not save. Try again.'));
+const hmCard = (cls, title, body, more = '') => `<section class="panel hmcard ${cls}"><div class="lph3"><h3 class="mh">${title}</h3>${more}</div>${body}</section>`;
+const hmGo = (v, l) => `<button class="chip link" data-act="go" data-v="${v}">${esc(l)}</button>`;
+const hmMonth = (d = today()) => Number(d.slice(5, 7));
+const hmIsoWeek = (d = today()) => { const x = fromISO(d); x.setDate(x.getDate() + 3 - ((x.getDay() + 6) % 7)); const y1 = new Date(x.getFullYear(), 0, 4); return 1 + Math.round(((x - y1) / 864e5 - 3 + ((y1.getDay() + 6) % 7)) / 7); };
+const hmHouse = r => ['Household', 'Huishouden'].includes(r.category);
+const hmLogRoom = c => { const s = [].concat(c?.space || [])[0]; return s ? roomName(s) : ''; };
+
+// 1. I have 5, 15 or 30 minutes: the most overdue chores that fit, by their own minutes (5 when not set)
+const hmOver = (c, t = today()) => c.last ? diffDays(addDays(c.last, FREQ[c.freq] || 7), t) : 999;
+const hmMinsOf = c => num(c.mins) || 5;
+function hmPick(budget, t = today()) {
+  const due = recs('chores').filter(c => choreDue(c) <= t && c.last !== t).sort((a, b) => hmOver(b, t) - hmOver(a, t) || hmMinsOf(a) - hmMinsOf(b));
+  const out = []; let m = 0; for (const c of due) { if (m + hmMinsOf(c) <= budget) { out.push(c); m += hmMinsOf(c); } }
+  return { due, out, m };
+}
+const hmBudget = () => { if (!L.hmMins) { try { L.hmMins = Number(localStorage.getItem('hm:mins')) || 15; } catch { L.hmMins = 15; } } return L.hmMins; };
+function hmTimeCard(onToday) {
+  if (!recs('chores').length) return onToday ? '' : hmCard('hmtime', '⏱ I have…', quiet('Add your chores with how long they take; then pick 5, 15 or 30 minutes here.'), hmGo('home/chores', 'Chores'));
+  const b = hmBudget(), { due, out, m } = hmPick(b), t = today();
+  if (onToday && !due.length) return '';
+  const seg = `<div class="seg hmseg" role="group" aria-label="Minutes">${[5, 15, 30].map(v => `<button type="button" data-hmmins="${v}" aria-pressed="${b === v}">${v} min</button>`).join('')}</div>`;
+  const late = c => { const o = hmOver(c, t); return o >= 999 ? 'never done' : o > 0 ? `${plural(o, 'day')} late` : 'due today'; };
+  const body = !due.length ? quiet('✓ Nothing due. Enjoy the free time.')
+    : !out.length ? quiet(`Nothing fits in ${b} minutes. The shortest is ${titleOf(due.slice().sort((x, y) => hmMinsOf(x) - hmMinsOf(y))[0])}.`)
+    : `<div class="hmrows">${out.map(c => `<div class="hmrow"><span class="hmemo">${roomEmo([].concat(c.space || [])[0])}</span><span class="hmmain"><b>${esc(titleOf(c))}</b><small>${hmMinsOf(c)} min · ${late(c)}</small></span></div>`).join('')}</div>
+      <div class="hmfoot"><small class="muted">${m} of ${b} min${due.length > out.length ? ` · ${due.length - out.length} more waiting` : ''}</small><span class="spacer"></span><button class="btn small primary" data-hmstart>⏱ Start</button></div>`;
+  return hmCard('hmtime', '⏱ I have…', seg + body);
+}
+function hmRun() {
+  const { out } = hmPick(hmBudget()); if (!out.length) return;
+  const t0 = Date.now(), done = new Map(); let tick = null;
+  const mm = () => { const s = Math.floor((Date.now() - t0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const sh = C.sheet({ title: `⏱ ${hmBudget()} minutes`, body: `<div class="chrun"><div class="chtime" data-hmt>00:00</div><p class="lnone">Tick a chore when it is done; it goes in your cleaning log.</p><div class="chsteps">${out.map(c => `<button type="button" class="chstep" data-hmtick="${c.id}"><span class="bx"></span>${esc(titleOf(c))} · ${hmMinsOf(c)} min</button>`).join('')}</div><p class="lnone" data-hmn>0 of ${out.length}</p></div>`,
+    foot: '<div class="spacer"></div><button class="btn primary" data-hmend>✓ Done</button>' });
+  tick = setInterval(() => { const el = sh.querySelector('[data-hmt]'); if (!el) return clearInterval(tick); el.textContent = mm(); }, 1000);
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-hmtick]');
+    if (b) { const c = L.byId[b.dataset.hmtick]; if (!c) return; b.disabled = true;
+      L.noFollow = true; try { if (done.has(c.id)) { const d = done.get(c.id); done.delete(c.id); b.classList.remove('on'); await save(c, { last: d.prev, prevLast: '' }); if (d.log) await del(d.log).catch(() => {}); }
+        else { const prev = c.last || ''; b.classList.add('on'); const log = await create('houselog', { date: today(), chore: c.id, name: titleOf(c), room: hmLogRoom(c), minutes: hmMinsOf(c) }); done.set(c.id, { prev, log }); await save(L.byId[c.id] || c, { last: today(), prevLast: prev }); } } catch (err) { failed(err); } finally { L.noFollow = false; }
+      b.disabled = false; const n = sh.querySelector('[data-hmn]'); if (n) n.textContent = `${done.size} of ${out.length}`; return; }
+    if (e.target.closest('[data-hmend]')) { clearInterval(tick); C.closeSheet(); C.toast(done.size ? `✨ ${plural(done.size, 'chore')} done in ${Math.max(1, Math.round((Date.now() - t0) / 60000))} min` : 'Saved'); C.render(); }
+  });
+}
+
+// 2. Laundry weather: the best drying day of the next 3 days, and fresh bedding every 2 weeks
+function hmDryDays(t = today()) {
+  const out = [];
+  for (let i = 0; i < 3; i++) { const d = addDays(t, i), w = (() => { try { return C.wxDay?.(d) || null; } catch { return null; } })(); if (!w) continue;
+    const rain = w.c >= 51 || (w.p != null && w.p >= 40) || (w.r != null && w.r >= 0.5), sunny = w.c <= 1, wind = w.w == null ? null : Math.round(w.w);
+    if (!rain && (wind == null || wind >= 10) && (w.hi >= 10 || sunny)) out.push({ d, w, sunny, wind, score: (wind || 10) + w.hi + (sunny ? 5 : 0) - (w.p || 0) / 10 }); }
+  return out.sort((a, b) => b.score - a.score);
+}
+const hmDayWord = d => d === today() ? 'Today' : d === addDays(today(), 1) ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+const HM_BED_RE = /bedding|bed ?sheets|change the bed|beddengoed|lakens|bed verschonen|bed verschonen/i;
+function hmBedding() {
+  const c = recs('chores').find(x => HM_BED_RE.test(x.name || '')), t = today();
+  if (c) { const due = choreDue(c); return { chore: c, due, last: c.last, on: due <= t }; }
+  const last = hmP().hmBed?.last || '', due = last ? addDays(last, 14) : t; return { chore: null, due, last, on: due <= t };
+}
+function hmLaundryCard(onToday) {
+  const best = hmDryDays()[0], bed = hmBedding(), sug = hmP().hmLaundry, t = today(), has = sug?.date && sug.date >= t;
+  if (onToday && !best && !bed.on && !has) return '';
+  const word = b => b.wind >= 15 && b.sunny ? 'dry, sunny and windy' : b.wind >= 10 ? 'dry and windy' : b.sunny ? 'dry and sunny' : 'dry';
+  const top = best ? `<p class="hmbig">🧺 ${hmDayWord(best.d)} ${word(best)} · good day to hang outside</p><p class="lnone">${best.w.hi}°${best.wind != null ? ` · wind ${best.wind} km/h` : ''}${best.w.p != null ? ` · ${best.w.p}% rain` : ''}</p>`
+    : `<p class="hmbig">🧺 No drying day outside the next 3 days</p><p class="lnone">Use the rack inside, near an open window, and wash a smaller load.</p>`;
+  const sugRow = has ? `<div class="hmsug"><span>💡 Suggested: laundry on <b>${esc(hmDayWord(sug.date))}</b></span><span class="spacer"></span><button class="btn small primary" data-hmlaundry="yes">Accept</button><button class="btn small" data-hmlaundry="skip">Skip</button></div>`
+    : best ? `<div class="hmfoot"><span class="spacer"></span><button class="btn small" data-hmlaundry="plan" data-d="${best.d}">Plan laundry</button></div>` : '';
+  const bedRow = `<div class="hmrow"><span class="hmemo">🛏</span><span class="hmmain"><b>Fresh bedding every 2 weeks</b><small>${bed.last ? `last changed ${esc(shortDate(bed.last))}` : 'not logged yet'} · ${bed.on ? 'due now' : 'next ' + esc(relDay(bed.due))}</small></span>${bed.on ? `<button class="btn small" data-hmbed>Changed ✓</button>` : ''}</div>`;
+  return hmCard('hmlaundry', 'Laundry weather', top + sugRow + bedRow);
+}
+const HM_LAUNDRY_RE = /laundry|washing|wassen|was draaien|^was\b/i;
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmlaundry],[data-hmbed],[data-hmmins],[data-hmstart]'); if (!b || !C) return;
+  if (b.dataset.hmmins) { L.hmMins = Number(b.dataset.hmmins); try { localStorage.setItem('hm:mins', L.hmMins); } catch {} C.render(); return; }
+  if (b.hasAttribute('data-hmstart')) return hmRun();
+  if (b.hasAttribute('data-hmbed')) { const bd = hmBedding(); if (bd.chore) await save(bd.chore, { last: today(), prevLast: bd.chore.last || '' }); else await hmSave({ hmBed: { last: today() } }); C.toast('🛏 Fresh bedding logged'); C.render(); return; }
+  const v = b.dataset.hmlaundry, sug = hmP().hmLaundry;
+  if (v === 'plan') { await hmSave({ hmLaundry: { date: b.dataset.d } }); C.toast('💡 Laundry suggested. Accept it when it suits you.'); }
+  if (v === 'skip') { await hmSave({ hmLaundry: null }); C.toast('Skipped'); }
+  if (v === 'yes' && sug?.date) { const c = recs('chores').find(x => HM_LAUNDRY_RE.test(x.name || ''));
+    if (c) await save(c, { plan: sug.date }); else await create('chores', { name: 'Laundry', freq: 'Weekly', space: ['Wasruimte'], mins: '15', plan: sug.date });
+    await hmSave({ hmLaundry: null }); C.toast(`🧺 Laundry on your chores for ${hmDayWord(sug.date).toLowerCase()}`); }
+  C.render();
+});
+
+// 3. Home upkeep: a built-in list with intervals, each on or off and editable
+const HM_MAINT = [['kettle', '☕', 'Descale the kettle', 30], ['smoke', '🚨', 'Test the smoke alarm', 30], ['smokebat', '🔋', 'New smoke alarm battery', 365], ['freezer', '🧊', 'Defrost the freezer', 365], ['hood', '🍳', 'Clean the cooker hood filter', 91],
+  ['dish', '🍽', 'Clean the dishwasher filter', 30], ['wash', '🫧', 'Clean the washing machine', 30], ['fridge', '🥶', 'Clean out the fridge', 91], ['drain', '🚿', 'Clear the shower drain', 30], ['mattress', '🛏', 'Turn the mattress', 91]];
+const HM_EVERY = [[30, 'Monthly'], [91, 'Every 3 months'], [182, 'Every 6 months'], [365, 'Yearly']];
+function hmMaint(all) {
+  const cfg = hmP().hmMaint || {}, t = today();
+  return HM_MAINT.map(([k, emo, name, every]) => { const c = cfg[k] || {}, ev = num(c.every) || every, last = c.last || '', base = last ? addDays(last, ev) : t, due = c.later && c.later > base ? c.later : base;
+    return { k, emo, name, every: ev, last, due, on: !c.off, late: diffDays(due, t) }; }).filter(m => all || m.on);
+}
+const hmMaintDue = () => hmMaint().filter(m => m.due <= today()).sort((a, b) => b.late - a.late);
+const hmEveryName = d => (HM_EVERY.find(x => x[0] === d) || [0, `Every ${d} days`])[1];
+function hmMaintTop() {
+  const due = hmMaintDue(), all = hmMaint();
+  const chips = due.length ? `<p class="lnone">Tap one when it is done.</p><div class="lwrap">${due.map(m => `<button class="chip hmdue" data-hmmdone="${m.k}">${m.emo} ${esc(m.name)} · ${m.last ? (m.late > 0 ? `${m.late} d late` : 'due') : 'never logged'}</button>`).join('')}</div>` : `<p class="hmbig">✓ All upkeep done</p>`;
+  const list = `<details class="hmfold"><summary>All upkeep · ${all.length} jobs</summary><div class="hmrows">${all.map(m => `<div class="hmrow"><span class="hmemo">${m.emo}</span><span class="hmmain"><b>${esc(m.name)}</b><small>${esc(hmEveryName(m.every))} · ${m.last ? 'last ' + esc(shortDate(m.last)) : 'not logged'} · ${m.due <= today() ? 'due now' : 'next ' + esc(shortDate(m.due))}</small></span>${tick('Done', m.last === today(), `data-hmmdone="${m.k}"`)}</div>`).join('')}</div></details>`;
+  return `<div class="hmgrid">${hmCard('hmmaint', '🔧 Home upkeep', chips + list, '<button class="chip link" data-hmmedit>Edit list</button>')}</div>`;
+}
+function hmMaintNudge() {
+  const due = hmMaintDue(); if (!due.length) return ''; const m = due[0];
+  return hmCard('hmmaint', '🔧 Home upkeep', `<div class="hmrow"><span class="hmemo">${m.emo}</span><span class="hmmain"><b>${esc(m.name)}</b><small>${m.last ? `last done ${esc(shortDate(m.last))}` : 'not logged yet'} · ${esc(hmEveryName(m.every).toLowerCase())}</small></span></div><div class="hmfoot"><small class="muted">${due.length > 1 ? `+${due.length - 1} more in Repairs` : ''}</small><span class="spacer"></span><button class="btn small primary" data-hmmdone="${m.k}">Done</button><button class="btn small" data-hmmlater="${m.k}">Later</button></div>`, hmGo('home/repairs', 'Repairs'));
+}
+const hmMaintPut = (k, patch) => { const cfg = { ...(hmP().hmMaint || {}) }; cfg[k] = { ...(cfg[k] || {}), ...patch }; return hmSave({ hmMaint: cfg }); };
+function hmMaintSheet() {
+  const body = () => `<p class="muted">Switch off what you don't have, set how often, and when you last did it.</p><div class="hmrows">${hmMaint(true).map(m => `<div class="hmrow hmedit"><label class="settog"><input type="checkbox" data-hmmon="${m.k}" ${m.on ? 'checked' : ''}> ${m.emo} ${esc(m.name)}</label><span class="hmeditf"><select class="pill" data-hmmev="${m.k}" aria-label="How often">${HM_EVERY.map(([d, l]) => `<option value="${d}" ${d === m.every ? 'selected' : ''}>${l}</option>`).join('')}</select><input type="date" class="pill" data-hmmlast="${m.k}" value="${esc(m.last)}" aria-label="Last done"></span></div>`).join('')}</div>`;
+  const sh = C.sheet({ title: '🔧 Home upkeep', body: `<div data-hmmbody>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-hmmclose>Done</button>' });
+  sh.addEventListener('change', async e => { const x = e.target; if (x.dataset.hmmon) await hmMaintPut(x.dataset.hmmon, { off: !x.checked }); if (x.dataset.hmmev) await hmMaintPut(x.dataset.hmmev, { every: Number(x.value) }); if (x.dataset.hmmlast) await hmMaintPut(x.dataset.hmmlast, { last: x.value, later: '' }); C.render(); });
+  sh.addEventListener('click', e => { if (e.target.closest('[data-hmmclose]')) C.closeSheet(); });
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmmdone],[data-hmmlater],[data-hmmedit]'); if (!b || !C) return;
+  if (b.hasAttribute('data-hmmedit')) return hmMaintSheet();
+  if (b.dataset.hmmlater) { await hmMaintPut(b.dataset.hmmlater, { later: addDays(today(), 7) }); C.toast('⏭ In a week'); }
+  if (b.dataset.hmmdone) { const m = hmMaint(true).find(x => x.k === b.dataset.hmmdone); if (!m) return; const cf = (hmP().hmMaint || {})[m.k] || {};
+    if (cf.last === today()) await hmMaintPut(m.k, { last: cf.prevLast || '', prevLast: '' }); else { await hmMaintPut(m.k, { last: today(), prevLast: cf.last || '', later: '' }); C.toast(`✓ ${m.name} · next ${shortDate(addDays(today(), m.every))}`); } }
+  C.render();
+});
+
+// 4. Plants by season: from October to March they drink less, so the interval grows by 1.4 (or her own winter interval)
+const hmWinter = (d = today()) => { const m = hmMonth(d); return m >= 10 || m <= 3; };
+function hmPlantEvery(r) { const e = num(r.every); if (!e) return 0; if (!hmWinter()) return e; return num(r.winterEvery) || Math.round(e * 1.4); }
+const HM_HEAT_RE = /radiator|heater|heating|verwarming|kachel|cv\b|vensterbank|window ?sill/i;
+function hmPlantSeason() {
+  const pl = recs('plants').filter(p => num(p.every)); if (!pl.length) return '';
+  if (!hmWinter()) return hmCard('hmplants', '🌱 Spring and summer rhythm', `<p class="lnone">Growing season: water at the normal rhythm, feed every 2 to 4 weeks and turn pots a quarter now and then.</p>`);
+  const rows = pl.map(p => { const e = num(p.every), w = hmPlantEvery(p), spot = p.spot || p.location || '', hot = HM_HEAT_RE.test(spot);
+    return `<div class="hmrow"><span class="hmemo">🪴</span><span class="hmmain"><b>${esc(titleOf(p))}</b><small>winter: every ${w} days instead of ${e}${hot ? ' · near the heating: check the soil, it can dry out faster' : ''}</small></span></div>`; }).join('');
+  const hot = pl.filter(p => HM_HEAT_RE.test(p.spot || p.location || ''));
+  const tips = hot.length ? [`${hot.map(titleOf).join(', ')}: move a little away from the radiator, dry warm air burns leaf tips.`, 'Group plants or put them on a tray with wet pebbles for more humidity.']
+    : ['Keep plants about 1 metre from radiators; warm dry air dries leaf tips.', 'Group plants together for more humidity.'];
+  tips.push('Less light in winter: move them closer to the window.', 'No plant food until spring.');
+  return hmCard('hmplants', '❄️ Winter rhythm', `<p class="lnone">October to March plants grow slowly and need less water. Due dates already follow this.</p><div class="hmrows">${rows}</div><ul class="hmtips">${tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+}
+
+// 5. Declutter a little: one thing a day to sell, give away or toss
+const HM_WHAT = { sell: ['💶', 'Sell'], give: ['🎁', 'Give away'], toss: ['🗑', 'Toss'] };
+function hmDeclutterCard() {
+  const t = today(), mon = t.slice(0, 7), all = recs('declutter'), month = all.filter(r => (r.date || '').startsWith(mon)), todays = all.filter(r => r.date === t);
+  const earned = all.filter(r => r.sold && (r.soldOn || r.date || '').startsWith(mon)).reduce((n, r) => n + (num(r.price) || 0), 0);
+  const sell = all.filter(r => r.what === 'sell' && !r.sold).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const head = todays.length ? `<p class="hmbig">✓ Today: ${esc(todays.map(titleOf).join(', '))}</p>` : `<p class="lnone">One thing out of the house each day. It adds up.</p>`;
+  const nums = `<div class="hmnums"><div><b>${month.length}</b><small>this month</small></div><div><b>${esc(fEur0(earned))}</b><small>from selling</small></div><div><b>${sell.length}</b><small>to sell</small></div></div>`;
+  const list = sell.length ? `<p class="dsub">Sell list</p><div class="hmrows">${sell.slice(0, 5).map(r => `<div class="hmrow"><button class="hmmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${num(r.price) ? esc(eur(num(r.price))) : 'no price yet'} · since ${esc(shortDate(r.date))}</small></button><button class="btn small" data-hmsold="${r.id}">Sold ✓</button></div>`).join('')}</div>` : '';
+  return hmCard('hmdecl', '📦 One thing a day', head + nums + `<div class="hmfoot"><span class="spacer"></span><button class="btn small primary" data-hmdecl>+ Add today's thing</button></div>` + list);
+}
+function hmDeclSheet() {
+  const sh = C.sheet({ title: "📦 Today's thing", body: `<div class="field"><label for="hmdn">What is it? (optional)</label><input id="hmdn" data-hmdn placeholder="Old lamp, a mug, jeans…" autocomplete="off"></div><p class="lnone">Then tap where it goes.</p><div class="hmwhat">${Object.entries(HM_WHAT).map(([k, [e, l]]) => `<button type="button" class="btn" data-hmwhat="${k}">${e} ${l}</button>`).join('')}</div>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-hmwhat]'); if (!b) return; b.disabled = true;
+    const name = sh.querySelector('[data-hmdn]').value.trim() || 'Something', what = b.dataset.hmwhat;
+    try { const id = await create('declutter', { date: today(), name, what }); C.closeSheet(); C.toast(`${HM_WHAT[what][0]} ${name} · ${HM_WHAT[what][1].toLowerCase()}`, what === 'sell' ? { label: 'Add price', run: () => openEditor('declutter', id) } : undefined); C.render(); } catch (err) { b.disabled = false; failed(err); } });
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmdecl],[data-hmsold]'); if (!b || !C) return;
+  if (b.hasAttribute('data-hmdecl')) return hmDeclSheet();
+  const r = L.byId[b.dataset.hmsold]; if (!r) return; await save(r, { sold: true, soldOn: today() }); C.toast(`💶 Sold${num(r.price) ? ' for ' + eur(num(r.price)) : ''}`); C.render();
+});
+
+// 6. Household stock: chips per item, tap to switch low or fine, the low ones go on the list in one tap
+const HM_BASICS = ['Toilet paper', 'Dish soap', 'Laundry detergent', 'Sponges', 'Bin bags', 'Toothpaste'];
+function hmStockCard() {
+  const items = recs('ingredients').filter(i => hmHouse(i) || (i.category === 'Personal care' || i.category === 'Verzorging') && /tooth|tandpasta/i.test(i.name || '')).sort((a, b) => azCmp(titleOf(a), titleOf(b)));
+  const low = i => !!i.low || !i.stock, have = new Set(items.map(i => norm(i.name))), miss = HM_BASICS.filter(n => !have.has(norm(n)));
+  const lowN = items.filter(i => low(i) && !i.list).length;
+  const chips = items.length ? `<div class="lwrap">${items.map(i => `<button class="chip hmstock ${i.list ? 'onlist' : low(i) ? 'low' : 'ok'}" data-hmst="${i.id}" aria-pressed="${low(i)}">${i.list ? '🛒' : low(i) ? '🔴' : '🟢'} ${esc(i.name)}</button>`).join('')}</div><p class="lnone">Tap to switch between enough and low.</p>` : quiet('Add your basics with one tap below.');
+  const add = miss.length ? `<p class="dsub">Add the basics</p><div class="lwrap">${miss.map(n => `<button class="chip small" data-hmstadd="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : '';
+  return hmCard('hmstock', '🧻 Household stock', chips + (lowN ? `<div class="hmfoot"><span class="spacer"></span><button class="btn small primary" data-hmstlist>🛒 Put low ones on my list (${lowN})</button></div>` : '') + add, hmGo('kitchen/groceries', 'Groceries'));
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmst],[data-hmstlist],[data-hmstadd]'); if (!b || !C) return;
+  if (b.dataset.hmst) { const r = L.byId[b.dataset.hmst]; if (!r) return; const lowNow = !!r.low || !r.stock; await save(r, lowNow ? { stock: true, low: false, list: false } : { low: true, stock: true }); C.render(); return; }
+  if (b.dataset.hmstadd) { await create('ingredients', { name: b.dataset.hmstadd, category: 'Huishouden', stock: true }); C.toast('✓ Added'); C.render(); return; }
+  const l = recs('ingredients').filter(i => (hmHouse(i) || /tooth|tandpasta/i.test(i.name || '')) && (i.low || !i.stock) && !i.list);
+  if (l.length) await putMany(l.map(r => ({ id: r.id, kind: r.kind, data: { ...dataOf(r), list: true } })), null, `${plural(l.length, 'thing')} on your list`);
+  C.toast(`🛒 ${plural(l.length, 'thing')} on your grocery list`);
+});
+
+// 8. Zone of the week: one room per week gets 15 extra minutes, all rooms come round in a month
+const HM_DEEP = { Keuken: ['Degrease the hood and the tiles', 'Wipe out the cupboards', 'Clean the oven and microwave'], Badkamer: ['Descale the shower head and taps', 'Scrub the grout', 'Wash the bath mat and shower curtain'],
+  Slaapkamer: ['Vacuum under the bed', 'Dust lamps and skirting boards', 'Sort one drawer'], Woonkamer: ['Vacuum the sofa and under the cushions', 'Dust shelves, frames and lamps', 'Wipe switches and door handles'],
+  Entree: ['Wipe the front door and handles', 'Sort the shoe rack', 'Mop behind the door'], Werkkamer: ['Clean screen and keyboard', 'Sort the papers', 'Dust the desk and cables'], Toilet: ['Descale under the rim', 'Wipe walls and the flush', 'Clean the bin'],
+  Wasruimte: ['Clean the washing machine seal', 'Clean the dryer filter', 'Wipe the shelves'], Balkon: ['Sweep and scrub the floor', 'Wipe the railing', 'Clean the plant pots'] };
+const HM_DEEP_ANY = ['Dust high places', 'Wipe the skirting boards', 'Clean the windows inside'];
+function hmZones() { const rs = [...new Set(recs('chores').flatMap(c => [].concat(c.space || [])).filter(x => x && !['Hele huis', 'Schoonmaak', 'Overig'].includes(x)))].sort((a, b) => ROOMS.indexOf(a) - ROOMS.indexOf(b)); return rs.length ? rs : ['Keuken', 'Badkamer', 'Slaapkamer', 'Woonkamer']; }
+function hmZoneTop() {
+  const rs = hmZones(), w = hmIsoWeek(), room = rs[w % rs.length], tasks = HM_DEEP[room] || HM_DEEP_ANY, wk = weekMon(), got = (hmP().hmZone || {})[wk] || {};
+  const next = [1, 2, 3].map(i => rs[(w + i) % rs.length]).filter((x, i, a) => x !== room && a.indexOf(x) === i);
+  return `<div class="hmgrid">${hmCard('hmzone', `${roomEmo(room)} This week: ${esc(roomName(room))} deep clean <small class="muted">(+15 min)</small>`, `<div class="hmticks">${tasks.map((x, i) => tick(x, !!got[i], `data-hmzone="${i}" data-room="${esc(room)}"`)).join('')}</div>${next.length ? `<p class="lnone">Next: ${esc(next.map(roomName).join(' · '))}</p>` : ''}`)}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmzone]'); if (!b || !C) return; const i = b.dataset.hmzone, wk = weekMon(), all = { ...(hmP().hmZone || {}) }, cur = { ...(all[wk] || {}) };
+  for (const k of Object.keys(all)) if (k < addDays(wk, -28)) delete all[k];
+  if (cur[i]) { const id = cur[i]; delete cur[i]; if (L.byId[id]) await del(id).catch(() => {}); }
+  else { const tasks = HM_DEEP[b.dataset.room] || HM_DEEP_ANY; cur[i] = await create('houselog', { date: today(), name: tasks[i], room: roomName(b.dataset.room), minutes: 5 }).catch(() => 1); }
+  all[wk] = cur; await hmSave({ hmZone: all }); if (Object.keys(cur).length === 3) C.toast('✨ Zone of the week done'); C.render();
+});
+
+// 9. Guests coming: a calendar item tomorrow with a guest word gives a short list the day before
+const HM_GUEST_RE = /\b(guests?|visite|logeren|logeert|logé|dinner with|diner met|borrel|party|feest|verjaardag|birthday|etentje|bezoek|visit)\b/i;
+function hmGuestEvents(d = addDays(today(), 1)) {
+  return [...recs('calnote').map(r => ({ id: r.id, date: r.date, title: (r.emoji ? r.emoji + ' ' : '') + (r.name || '') })), ...recs('appts').map(r => ({ id: r.id, date: r.date, title: r.what || '' }))].filter(x => x.date === d && HM_GUEST_RE.test(x.title));
+}
+const hmGuestN = s => { const m = String(s).match(/\b(\d{1,2})\s*(p\b|pers|people|persons|guests|gasten|mensen|man)?/i); const n = m ? Number(m[1]) : 0; return n >= 2 && n <= 40 ? n : 0; };
+function hmGuestList(ev) { const n = hmGuestN(ev.title), stay = /logeren|logeert|logé|stay/i.test(ev.title);
+  return ['Clean the bathroom', 'Fresh towels out', 'Tidy the living room', ...(stay ? ['Make up the guest bed'] : []), n ? `Groceries for ${n} people` : 'Groceries for your guests']; }
+function hmGuestCard() {
+  const evs = hmGuestEvents(); if (!evs.length) return ''; const got = hmP().hmGuest || {};
+  return evs.map(ev => { const l = hmGuestList(ev), on = new Set(got[ev.id] || []);
+    return hmCard('hmguest', `👯 Tomorrow: ${esc(ev.title)}`, `<div class="hmticks">${l.map((x, i) => tick(x, on.has(i), `data-hmguest="${ev.id}" data-i="${i}"`)).join('')}</div><div class="hmfoot"><span class="spacer"></span><button class="btn small" data-hmgroc="${ev.id}">🛒 Groceries</button></div>`); }).join('');
+}
+function hmGuestShop(id) {
+  const ev = hmGuestEvents().find(x => x.id === id) || { title: '' }, n = hmGuestN(ev.title), party = /borrel|party|feest|verjaardag|birthday/i.test(ev.title), dinner = /dinner|diner|etentje/i.test(ev.title);
+  const list = [...(party ? ['Drinks', 'Crisps and nuts', 'Cheese and crackers', 'Ice cubes'] : []), ...(dinner ? [`Dinner for ${n || 'everyone'}`, 'Dessert', 'Bread', 'Wine or drinks'] : []), 'Coffee and tea', 'Biscuits', 'Toilet paper', 'Flowers'].filter((x, i, a) => a.indexOf(x) === i);
+  const sh = C.sheet({ title: '🛒 For your guests', body: `<p class="muted">Suggestions${n ? ` for ${n} people` : ''}. Tap what you want on your list.</p><div class="lwrap">${list.map(x => `<button class="chip" data-hmgadd="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-hmgadd]'); if (!b || b.disabled) return; b.disabled = true; b.classList.add('on'); await toList(b.dataset.hmgadd, /toilet/i.test(b.dataset.hmgadd) ? 'Huishouden' : 'Overig'); });
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmguest],[data-hmgroc]'); if (!b || !C) return;
+  if (b.dataset.hmgroc) return hmGuestShop(b.dataset.hmgroc);
+  const all = { ...(hmP().hmGuest || {}) }, s = new Set(all[b.dataset.hmguest] || []), i = Number(b.dataset.i); s.has(i) ? s.delete(i) : s.add(i); all[b.dataset.hmguest] = [...s];
+  for (const k of Object.keys(all)) if (!L.byId[k] || (L.byId[k].date || '') < addDays(today(), -7)) delete all[k];
+  await hmSave({ hmGuest: all }); C.render();
+});
+
+// 10. Season switch: spring (mid March to April) and autumn (mid September to October) jobs, ticked per year
+const HM_SEASON = { spring: [['radiators', 'Bleed the radiators'], ['wardrobe', 'Swap your wardrobe to summer', 'closet'], ['windows', 'Clean the windows'], ['smokebat', 'Check the smoke alarm batteries'], ['balcony', 'Clean the balcony and gutters'], ['garden', 'Get the garden furniture out']],
+  autumn: [['radiators', 'Bleed the radiators'], ['wardrobe', 'Swap your wardrobe to winter', 'closet'], ['windows', 'Clean the windows'], ['smokebat', 'Check the smoke alarm batteries'], ['balcony', 'Clean the gutters and balcony'], ['bike', 'Check your bike lights']] };
+const hmSeasonNow = (d = today()) => { const m = hmMonth(d), day = Number(d.slice(8, 10)); return (m === 3 && day >= 15) || m === 4 ? 'spring' : (m === 9 && day >= 15) || m === 10 ? 'autumn' : ''; };
+function hmSeasonCard() {
+  const s = hmSeasonNow(); if (!s) return ''; const key = today().slice(0, 4) + '-' + s, on = new Set((hmP().hmSeason || {})[key] || []), l = HM_SEASON[s];
+  return hmCard('hmseason', `${s === 'spring' ? '🌷 Spring switch' : '🍂 Autumn switch'} <small class="muted">${on.size} of ${l.length}</small>`, `<div class="hmticks">${l.map(([k, label, go]) => `<span class="hmtk">${tick(label, on.has(k), `data-hmseason="${k}"`)}${go ? `<button class="chip link small" data-act="go" data-v="${go}">Closet ›</button>` : ''}</span>`).join('')}</div>`);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hmseason]'); if (!b || !C) return; const s = hmSeasonNow(); if (!s) return; const key = today().slice(0, 4) + '-' + s, all = { ...(hmP().hmSeason || {}) }, on = new Set(all[key] || []), k = b.dataset.hmseason;
+  on.has(k) ? on.delete(k) : on.add(k); all[key] = [...on]; await hmSave({ hmSeason: all });
+  if (k === 'smokebat' && on.has(k)) await hmMaintPut('smokebat', { last: today() });
+  C.render();
+});
+
+// 12. Home inventory: what is worth something, per room, for the contents insurance
+function hmValuables() {
+  const out = [], add = (r, room, value, src) => out.push({ id: r.id, name: titleOf(r), room: room || 'Overig', value: num(value) || 0, bought: r.bought || r.date || '', brand: r.brand || '', photo: r.photo || '', src });
+  for (const r of recs('hinv')) add(r, r.room, r.value, 'Home inventory');
+  for (const r of recs('inventory').filter(i => invStatus(i) === 'Gekocht' && i.room)) add(r, r.room, r.price, 'Moving list');
+  for (const r of recs('gear').filter(g => g.own !== false && num(g.price))) add(r, r.room || 'Keuken', r.price, 'Kitchen gear');
+  for (const r of recs('devices').filter(g => num(g.price))) add(r, r.room || 'Badkamer', r.price, 'Devices');
+  for (const r of recs('fitgear').filter(g => g.own !== false && num(g.price))) add(r, r.room || 'Woonkamer', r.price, 'Fitness gear');
+  return out;
+}
+const HM_INV_ROOMS = ['Woonkamer', 'Slaapkamer', 'Keuken', 'Werkkamer', 'Badkamer', 'Entree', 'Balkon', 'Overig'];
+function hmInvSugs() { const skip = new Set(hmP().hmInvSkip || []), linked = new Set(recs('hinv').map(r => r.src).filter(Boolean)), from = addDays(today(), -365);
+  return recs('ftx').filter(x => num(x.amount) >= 50 && (x.date || '') >= from && !x.bill && !x.debt && !skip.has(x.id) && !linked.has(x.id) && !/rent|huur|insur|verzeker|grocer|boodschap|supermarkt|albert heijn|\bah\b|jumbo|lidl|aldi|\bplus\b|dirk|tank|fuel|energie|zorg/i.test((x.name || '') + ' ' + relName(x.category))).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+function hmInvCard() {
+  const v = hmValuables(), tot = v.reduce((n, x) => n + x.value, 0), rooms = new Set(v.map(x => x.room)), sug = hmInvSugs().length;
+  return hmCard('hminv', '🛋 Home inventory', `<div class="hmnums"><div><b>${v.length}</b><small>things</small></div><div><b>${esc(fEur0(tot))}</b><small>total value</small></div><div><b>${rooms.size}</b><small>rooms</small></div></div>${sug ? `<p class="lnone">💡 ${plural(sug, 'purchase')} of €50 or more to add.</p>` : '<p class="lnone">For your contents insurance: photo, value and date per room.</p>'}`, hmGo('home/valuables', 'Open'));
+}
+function hmInvFill(fill) {
+  const v = hmValuables(), tot = v.reduce((n, x) => n + x.value, 0), by = new Map();
+  for (const x of v) { if (!by.has(x.room)) by.set(x.room, []); by.get(x.room).push(x); }
+  const sugs = hmInvSugs().slice(0, 6);
+  const sugHTML = sugs.length ? hmCard('hminvsug', '💡 From your purchases', `<p class="lnone">Purchases of €50 or more. Pick a room to add one, or skip it.</p><div class="hmrows">${sugs.map(x => `<div class="hmrow hmsugrow"><span class="hmmain"><b>${esc(x.name || 'Purchase')}</b><small>${esc(eur(num(x.amount)))} · ${esc(shortDate(x.date))}</small></span><span class="lwrap">${HM_INV_ROOMS.slice(0, 6).map(rm => `<button class="chip small" data-hminvadd="${x.id}" data-room="${rm}">${roomEmo(rm)} ${esc(roomName(rm))}</button>`).join('')}<button class="chip small link" data-hminvskip="${x.id}">Skip</button></span></div>`).join('')}</div>`) : '';
+  const cards = [...by].sort((a, b) => b[1].reduce((n, x) => n + x.value, 0) - a[1].reduce((n, x) => n + x.value, 0)).map(([rm, l]) => `<details class="panel hmcard hmroom"><summary class="lph3"><h3 class="mh">${roomEmo(rm)} ${esc(roomName(rm))} <small class="muted">· ${plural(l.length, 'thing')} · ${esc(fEur0(l.reduce((n, x) => n + x.value, 0)))}</small></h3><span class="fchev" aria-hidden="true"></span></summary><div class="hmrows">${l.sort((a, b) => b.value - a.value).map(x => `<div class="hmrow"><button class="hmthumb" data-act="open" data-id="${x.id}" aria-hidden="true" tabindex="-1">${x.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">` : '📷'}</button><button class="hmmain" data-act="open" data-id="${x.id}"><b>${esc(x.name)}</b><small>${[x.bought ? shortDate(x.bought) : 'no date', x.src, x.photo ? '' : 'no photo yet'].filter(Boolean).map(esc).join(' · ')}</small></button><span class="lside">${x.value ? esc(fEur0(x.value)) : '–'}</span></div>`).join('')}</div></details>`).join('');
+  fill.innerHTML = `<div class="hmgrid">${hmCard('hmtotal', '🏠 Total for your insurance', `<div class="hmnums"><div><b>${esc(fEur0(tot))}</b><small>total value</small></div><div><b>${v.length}</b><small>things</small></div><div><b>${v.filter(x => !x.photo).length}</b><small>without photo</small></div></div><div class="hmfoot"><span class="spacer"></span>${newBtn('hinv', '+ Add a thing')}<button class="btn small primary" data-hminvcsv>⬇ Export (CSV)</button></div>`)}${sugHTML}</div>${cards ? `<div class="hmgrid hmrooms">${cards}</div>` : quiet('Nothing yet. Add a valuable, or pick a room for a purchase above.')}`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-hminvadd],[data-hminvskip],[data-hminvcsv]'); if (!b || !C) return;
+  if (b.dataset.hminvskip) { await hmSave({ hmInvSkip: [...(hmP().hmInvSkip || []), b.dataset.hminvskip].slice(-300) }); C.render(); return; }
+  if (b.dataset.hminvadd) { const x = L.byId[b.dataset.hminvadd]; if (!x) return; await create('hinv', { name: x.name || 'Purchase', room: b.dataset.room, value: num(x.amount), bought: x.date || '', src: x.id, ...(x.receipt ? { photo: x.receipt } : {}) }); C.toast(`${roomEmo(b.dataset.room)} Added to ${roomName(b.dataset.room)}`); C.render(); return; }
+  const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`, rows = hmValuables().sort((a, b) => roomName(a.room).localeCompare(roomName(b.room)) || b.value - a.value);
+  const csv = [['Room', 'Item', 'Brand', 'Value (EUR)', 'Bought on', 'Source', 'Photo'].map(q).join(','), ...rows.map(x => [roomName(x.room), x.name, x.brand, x.value ? x.value.toFixed(2) : '', x.bought, x.src, x.photo ? C.photoURL(x.photo) : ''].map(q).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `home-inventory-${today()}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  C.toast('⬇ Home inventory exported');
+});
+
+// the Home cards together: on Home › Today all of them, on Today only what needs you now
+const hmHomeCards = () => `<div class="hmgrid">${[hmTimeCard(), hmGuestCard(), hmLaundryCard(), hmSeasonCard(), hmStockCard(), hmDeclutterCard(), hmInvCard()].join('')}</div>`;
+function hmTodayCards() { const h = [hmTimeCard(true), hmGuestCard(), hmLaundryCard(true), hmMaintNudge()].join(''); return h ? `<div class="hmgrid hmday" data-tblk="hmday">${h}</div>` : ''; }
 
 /* ---------- fitness ---------- */
 // ideas from your own life; nothing is saved or shared until you tap Save, and never amounts or private things by itself
@@ -8579,6 +8875,7 @@ function todayExtras() {
   try { const p = prepCard(true); if (p) out.meals = p + (out.meals || ''); } catch (e) { console.error(e); }
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
+  try { out.hmday = hmTodayCards(); } catch (e) { console.error(e); out.hmday = ''; }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
