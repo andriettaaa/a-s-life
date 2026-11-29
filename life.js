@@ -12887,6 +12887,238 @@ const nightOn = d => {
 };
 const slotOn = (d, eve) => skinSlot(wdOf(d), eve).filter(b => prodStartsOk(b, d));
 const NIGHT_COL = { 'Acid night': 'var(--c3)', 'Retinoid night': 'var(--c6)', 'Recovery night': 'var(--c5)' };
+/* ---------- Body as dermatologist: SPF by the UV index, clash check, one new product at a time, before and after ----------
+   All rules over her own data and the weather she already has, no AI. Nothing here changes a routine by itself:
+   a fix only runs when she taps it, and Keep remembers her choice per pair (prefs.clashKeep). */
+// 1. SPF by the UV index: the hours with UV 3 or more today, and a reapply every 2 hours after her morning routine
+const bxHM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const bxAnd = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
+function uvPlan(d = today()) {
+  let h = null; try { h = C.wxUV?.(d); } catch {} if (!Array.isArray(h)) return null;
+  const v = h.map(x => (x == null || x === '' ? NaN : Number(x))), max = Math.max(...v.filter(Number.isFinite)); if (!(max >= 3)) return null;
+  const hi = v.map((x, i) => x >= 3 ? i : -1).filter(i => i >= 0), from = hi[0], to = hi[hi.length - 1] + 1;
+  let wake = 7 * 60 + 30; try { wake = wakeOn(d); } catch {}
+  const times = []; for (let t = Math.max(from * 60, wake + 30) + 120; t < to * 60; t += 120) times.push(t);
+  return { max: Math.round(max), from, to, times, word: max >= 8 ? 'very high' : max >= 6 ? 'high' : 'moderate' };
+}
+const spfState = (d = today()) => (C.prefs().spf || {})[d] || '';
+const uvText = u => `☀️ UV ${u.max} today, high from ${bxHM(u.from * 60)} to ${bxHM(u.to * 60)}. ${u.times.length ? `Reapply your SPF at ${bxAnd(u.times.map(bxHM))}.` : 'Your morning SPF covers it; reapply when you are outside for long.'}`;
+function uvCard(where) {
+  const u = uvPlan(); if (!u) return '';
+  const st = spfState(); if (st && where === 'today') return '';
+  return `<div class="bx-card bx-uv${st ? ' bx-done' : ''}"><p class="bx-line">${esc(uvText(u))}</p>${st ? `<small class="muted">${st === 'done' ? '✓ Done for today' : 'Skipped today'}</small>` : `<span class="bx-btns"><button type="button" class="btn small primary" data-bxspf="done">Done</button><button type="button" class="btn small" data-bxspf="skip">Skip today</button></span>`}</div>`;
+}
+
+// 2. Clash check: pairs of products that irritate together in one routine, night or morning
+const bxGroups = b => { try { return new Set(groupsOf(b).map(g => g.k)); } catch { return new Set(); } };
+const bxExf = (b, g) => g.has('aha') || g.has('bha') || b.step === 'Exfoliant' || !!b.acid;
+const CLASH_TXT = {
+  retacid: ['Retinoid and an acid together', 'Both speed up how fast your skin renews: together they cause redness, peeling and a weak barrier.', 'Move the acid to another night'],
+  retbpo: ['Retinoid and benzoyl peroxide', 'Benzoyl peroxide can break down some retinoids and both dry out. Benzoyl peroxide in the morning, the retinoid at night.', 'Move benzoyl peroxide to the morning'],
+  vitcbpo: ['Vitamin C and benzoyl peroxide', 'Benzoyl peroxide oxidises vitamin C, so it stops working. Vitamin C in the morning, benzoyl peroxide in the evening or on other days.', ''],
+  twoexf: ['Two exfoliants in one routine', 'One exfoliant per routine is enough; two at once strips your barrier.', 'Move one to another night'],
+  amret: ['Retinoid in a morning routine', 'Sunlight breaks retinoids down and makes your skin more sensitive. Use it in the evening.', 'Move it to the evening']
+};
+function bxPairs(list, am) {
+  const out = [], g = new Map(list.map(b => [b.id, bxGroups(b)]));
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j], ga = g.get(a.id), gb = g.get(b.id);
+    if (ga.has('retinoid') && bxExf(b, gb) && !gb.has('retinoid')) out.push({ rule: 'retacid', keep: a, move: b });
+    else if (gb.has('retinoid') && bxExf(a, ga) && !ga.has('retinoid')) out.push({ rule: 'retacid', keep: b, move: a });
+    else if (bxExf(a, ga) && bxExf(b, gb)) out.push({ rule: 'twoexf', keep: a, move: b });
+    if (ga.has('retinoid') && gb.has('bpo')) out.push({ rule: 'retbpo', keep: a, move: b });
+    else if (gb.has('retinoid') && ga.has('bpo')) out.push({ rule: 'retbpo', keep: b, move: a });
+    if (ga.has('vitc') && gb.has('bpo')) out.push({ rule: 'vitcbpo', keep: a, move: b });
+    else if (gb.has('vitc') && ga.has('bpo')) out.push({ rule: 'vitcbpo', keep: b, move: a });
+  }
+  if (am) for (const b of list) if (g.get(b.id).has('retinoid')) out.push({ rule: 'amret', keep: b, move: b });
+  return out;
+}
+const bxKey = c => `${c.rule}|${[c.keep.id, c.move.id].sort().join('|')}`;
+const bxIsAM = r => /morning|ochtend|\bam\b|\bday\b/i.test(r.name || '') || L.all.some(p => p.kind === 'rplan' && p.routine === r.id && !p.sug && p.time && p.time < '12:00');
+const bxProd = s => { const x = stepRef(s); return x?.kind === 'beauty' && !NOT_FACE.includes(x.type) ? x : null; };
+// every clash over her skin routines and the skincare week, one per pair and place, with the days or nights it happens
+function skinClashList() {
+  const keep = new Set(C.prefs().clashKeep || []), found = new Map();
+  const add = (c, src) => { const k = bxKey(c) + '|' + src.id; if (keep.has(bxKey(c))) return; const o = found.get(k) || { ...c, key: bxKey(c), src, when: [] }; if (src.when && !o.when.includes(src.when)) o.when.push(src.when); found.set(k, o); };
+  for (const r of recs('rtn').filter(x => x.area === 'Skin')) {
+    const steps = [].concat(r.steps || []), am = bxIsAM(r);
+    const sets = r.cycle ? [1, 2, 3, 4].map(n => [n, steps.filter(s => s.pin || !s.nights?.length || s.nights.includes(n))]) : (steps.some(s => s.days?.length) ? WEEKDAYS.map(wd => [wd, steps.filter(s => !s.days?.length || s.pin || s.days.includes(wd))]) : [[0, steps]]);
+    for (const [n, ss] of sets) { const ps = [...new Map(ss.map(bxProd).filter(Boolean).map(b => [b.id, b])).values()];
+      for (const c of bxPairs(ps, am)) add(c, { type: 'rtn', id: r.id, name: titleOf(r), cycle: !!r.cycle, when: r.cycle ? nightLabel(n) : n ? n : '' }); }
+  }
+  for (const eve of [false, true]) for (const wd of WEEKDAYS) { let ps = []; try { ps = skinSlot(wd, eve); } catch {}
+    for (const c of bxPairs(ps, !eve)) add(c, { type: 'week', id: eve ? 'pm' : 'am', eve, name: eve ? 'your evening skincare' : 'your morning skincare', when: wd }); }
+  return [...found.values()];
+}
+// what the fix button does, or '' when the fix is only advice
+function bxFixable(c) {
+  if (c.rule === 'vitcbpo') return false;
+  if (c.src.type === 'rtn') return c.src.cycle && c.rule === 'retacid';
+  return c.src.type === 'week' && (c.rule === 'amret' ? true : c.rule === 'retbpo' ? c.src.eve : c.src.eve && ['retacid', 'twoexf'].includes(c.rule));
+}
+async function bxFix(c) {
+  if (c.src.type === 'rtn') {
+    const r = L.byId[c.src.id]; if (!r) return;
+    const steps = JSON.parse(JSON.stringify([].concat(r.steps || [])));
+    for (const s of steps) { if (s.ref === c.move.id && !s.pin) s.nights = [1]; if (s.ref === c.keep.id && !s.pin && (!s.nights?.length || s.nights.includes(1))) s.nights = [2]; }
+    await save(r, { steps }); C.toast(`🍋 ${c.move.name} moved to the exfoliate night`); return;
+  }
+  const b = L.byId[c.move.id]; if (!b) return; const pm = pmDaysOf(b), am = amDaysOf(b);
+  if (c.rule === 'amret') { await setSkinDays(b, true, [...new Set([...pm, ...c.when])]); await setSkinDays(L.byId[b.id], false, am.filter(d => !c.when.includes(d))); C.toast(`🌙 ${b.name} moved to the evening`); return; }
+  if (c.rule === 'retbpo') { await setSkinDays(b, false, [...new Set([...am, ...c.when])]); await setSkinDays(L.byId[b.id], true, pm.filter(d => !c.when.includes(d))); C.toast(`☀️ ${b.name} moved to the morning`); return; }
+  // an acid or second exfoliant: off those evenings, onto evenings without a retinoid or another exfoliant
+  const clash = wd => skinSlot(wd, true).some(x => x.id !== b.id && (bxGroups(x).has('retinoid') || bxExf(x, bxGroups(x))));
+  const free = WEEKDAYS.filter(wd => !pm.includes(wd) && !clash(wd)).slice(0, c.when.length);
+  await setSkinDays(b, true, [...pm.filter(d => !c.when.includes(d)), ...free]);
+  C.toast(free.length ? `🍋 ${b.name} moved to ${bxAnd(free)}` : `${b.name} taken off ${bxAnd(c.when)}: no free evening left`);
+}
+function clashCard(c) {
+  const [title, why, fix] = CLASH_TXT[c.rule], fx = bxFixable(c) && fix;
+  const pair = c.rule === 'amret' ? esc(c.keep.name) : `${esc(c.keep.name)} and ${esc(c.move.name)}`;
+  const DAYN = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  const when = c.when.length ? (c.src.type === 'week' ? ` on ${bxAnd(c.when.map(d => DAYN[d] || d))}` : c.src.cycle ? `, ${bxAnd(c.when)}` : /^[A-Z][a-z]{2}$/.test(c.when[0]) ? ` on ${bxAnd(c.when)}` : '') : '';
+  return `<div class="bx-card bx-clash" data-bxkey="${esc(c.key)}"><b>⚠️ ${esc(title)}</b><p class="bx-line">${pair} in ${esc(c.src.name)}${esc(when)}.</p><small class="muted">${esc(why)}${!fx && c.src.type === 'rtn' && c.rule === 'retacid' ? ' Turn on skin cycling in this routine, then the acid gets its own night.' : ''}</small>
+    <span class="bx-btns">${fx ? `<button type="button" class="btn small primary" data-bxfix="${esc(c.key)}" data-src="${esc(c.src.id)}">${esc(fix)}</button>` : ''}<button type="button" class="btn small" data-bxkeep="${esc(c.key)}">Keep</button></span></div>`;
+}
+
+// 3. One new product at a time: a 2-day patch test, then 2 weeks before the next new one
+const bxFace = b => b?.kind === 'beauty' && !NOT_FACE.includes(b.type) && !b.wish && !b.archived && !b.finished;
+function bxInRoutine() { const s = new Set(); for (const r of recs('rtn').filter(x => x.area === 'Skin')) for (const st of [].concat(r.steps || [])) if (st.ref) s.add(st.ref); for (const b of recs('beauty')) if (amDaysOf(b).length || pmDaysOf(b).length) s.add(b.id); return s; }
+const bxUsed = () => new Set(recs('skinlog').flatMap(x => [].concat(x.used || [])));
+// the products she already had when this started count as known; saved once, so only later products are "new"
+function bxBase() {
+  const p = C.prefs().patchBase; if (Array.isArray(p)) return new Set(p);
+  if (!L.bxBaseSaving && L.all.length) { L.bxBaseSaving = true; const inR = bxInRoutine(), ids = recs('beauty').filter(b => inR.has(b.id) || b.opened).map(b => b.id); setTimeout(() => C.savePrefs({ patchBase: ids }).catch(() => {}), 1200); return new Set(ids); }
+  return new Set(recs('beauty').map(b => b.id));
+}
+// new: a face product now in a routine or opened, that she never used before and that has no patch test yet
+function bxNew() {
+  const base = bxBase(), inR = bxInRoutine(), used = bxUsed(), t = today();
+  return recs('beauty').filter(b => bxFace(b) && !b.patch && !base.has(b.id) && !used.has(b.id) && (inR.has(b.id) || (b.opened && diffDays(b.opened, t) <= 14)) && !(b.patchWait && b.patchWait > t));
+}
+const bxTests = () => recs('beauty').filter(b => b.patch?.from && !b.patch.skip);
+// the last patch test that started, and the day the next new product is welcome
+function bxWindow(except) { const last = bxTests().filter(b => b.id !== except).sort((a, b) => b.patch.from.localeCompare(a.patch.from))[0]; const until = last ? addDays(last.patch.from, 14) : ''; return until > today() ? { last, until } : null; }
+function patchCard(b, where) {
+  const p = b.patch || {}, t = today(), w = !p.from && bxWindow(b.id);
+  if (w) return `<div class="bx-card bx-patch"><b>🧪 One new product at a time</b><p class="bx-line">${esc(b.name)} is new, and you started ${esc(w.last.name)} on ${esc(shortDate(w.last.patch.from))}. Wait until ${esc(shortDate(w.until))}?</p><small class="muted">When something stings or breaks you out, you know which product it was.</small>
+    <span class="bx-btns"><button type="button" class="btn small primary" data-bxwait="${b.id}" data-until="${w.until}">Wait until ${esc(shortDate(w.until))}</button><button type="button" class="btn small" data-bxstart="${b.id}">Add anyway</button></span></div>`;
+  const tick = (k, l) => `<button type="button" class="bx-tick" data-bxday="${b.id}" data-k="${k}" aria-pressed="${!!p[k]}">${p[k] ? '✓ ' : ''}${l}</button>`;
+  const done = p.red != null;
+  if (done && where !== 'product') return '';
+  return `<div class="bx-card bx-patch"><b>🧪 New: ${esc(b.name)}</b><p class="bx-line">Patch test 2 days, then 2 weeks before the next new one${p.from ? ` (${esc(shortDate(addDays(p.from, 14)))})` : ''}.</p><small class="muted">A little behind your ear or on your jaw, morning and evening. No reaction after 2 days: use it as planned.</small>
+    <span class="bx-btns">${tick('d1', 'Day 1')}${tick('d2', 'Day 2')}<span class="bx-q">Any redness?</span><span class="seg bx-seg" role="group" aria-label="Any redness"><button type="button" data-bxred="${b.id}" data-v="1" aria-pressed="${p.red === true}">Yes</button><button type="button" data-bxred="${b.id}" data-v="0" aria-pressed="${p.red === false}">No</button></span>${p.from ? '' : `<button type="button" class="chip link" data-bxskip="${b.id}">Not new</button>`}</span>
+    ${p.red === true ? `<small class="bx-warn">Redness logged on ${esc(shortDate(p.redOn || t))}. Stop using it for now; when it was mild, try again once your skin is calm.</small>` : p.red === false ? `<small class="muted">✓ No redness. Next new product from ${esc(shortDate(addDays(p.from || t, 14)))}.</small>` : ''}</div>`;
+}
+function patchCards(where) {
+  const t = today(), list = [...bxTests().filter(b => b.patch.red == null && diffDays(b.patch.from, t) <= 14), ...bxNew()];
+  return [...new Map(list.map(b => [b.id, b])).values()].map(b => patchCard(b, where)).join('');
+}
+// on the product: its patch test, the reactions she logged, and clashes it is part of
+function productBodyPanel(b) {
+  if (!bxFace(b) && !b.patch) return '';
+  const cl = skinClashList().filter(c => c.keep.id === b.id || c.move.id === b.id), isNew = bxNew().some(x => x.id === b.id), re = [].concat(b.reactions || []);
+  const pt = b.patch?.from || isNew ? patchCard(b, 'product') : '';
+  const rx = re.length || b.patch?.red ? `<div class="bx-card"><b>Reactions</b>${[...(b.patch?.red ? [{ date: b.patch.redOn || b.patch.from, what: 'Redness in the patch test' }] : []), ...re].map(x => `<p class="bx-line">⚠️ ${esc(shortDate(x.date))}: ${esc(x.what || 'Reaction')}</p>`).join('')}</div>` : '';
+  return `<div class="bx-prod" data-bxprod="${b.id}">${pt}${cl.map(clashCard).join('')}${rx}<button type="button" class="chip link" data-bxreact="${b.id}">+ Log a reaction</button></div>`;
+}
+
+// Care › Skin: the UV line, clashes and patch tests on top of the week
+function skinBodyTop() { const h = uvCard('skin') + skinClashList().map(clashCard).join('') + patchCards('skin'); return h ? `<section class="panel bx-panel" data-bxtop>${h}</section>` : ''; }
+// Today: the SPF card and today's patch test ticks
+function skinTodayCard() {
+  const u = uvCard('today'), pt = bxTests().filter(b => b.patch.red == null && diffDays(b.patch.from, today()) <= 2).map(b => patchCard(b, 'today')).join('');
+  return u || pt ? `<section class="panel tblk bx-today" data-tblk="skinbody"><div class="lph3"><h3 class="mh">Skin today</h3><button class="chip link" data-act="go" data-v="care/skin">Skincare ›</button></div>${u}${pt}</section>` : '';
+}
+
+// 9. Before and after: two photos of the same part, with a slider to wipe between them
+const BA_SRC = { skin: { kind: 'skinlog', ang: [['front', 'Front'], ['left', 'Left'], ['right', 'Right']], priv: true, label: 'Skin' }, hair: { kind: 'hairlog', ang: [['front', 'Front'], ['back', 'Back'], ['side', 'Side']], priv: true, label: 'Hair' }, nails: { kind: 'naillog', ang: [['photo', 'Photo']], priv: false, label: 'Nails' } };
+const baList = part => { const S = BA_SRC[part]; return recs(S.kind).filter(x => x.date && S.ang.some(([k]) => x[k])).sort((a, b) => (a.date + (a.time === 'Evening' ? 'b' : 'a')).localeCompare(b.date + (b.time === 'Evening' ? 'b' : 'a'))); };
+const baImg = (part, path, cls) => !path ? `<div class="${cls} bx-none">No photo from this side</div>` : BA_SRC[part].priv ? `<img class="${cls}" data-spath="${esc(path)}" alt="" draggable="false">` : `<img class="${cls}" src="${esc(C.photoURL(path))}" referrerpolicy="no-referrer" alt="" draggable="false">`;
+const baBtn = part => baList(part).length >= 2 ? `<button type="button" class="btn small" data-bxcmp="${part}">↔ Compare</button>` : '';
+function baSheet(part) {
+  const S = BA_SRC[part], list = baList(part); if (list.length < 2) return C.toast('Add at least 2 entries with a photo');
+  const st = { a: list[0].id, b: list[list.length - 1].id, ang: S.ang.find(([k]) => list[0][k] && list[list.length - 1][k])?.[0] || S.ang[0][0], mode: 'slider', x: 50 };
+  const lbl = x => `${niceDate(x.date)}${x.time ? ' ' + x.time.toLowerCase() : ''}`;
+  const pick = k => `<label class="bx-pick"><span>${k === 'a' ? 'Before' : 'After'}</span><select class="pill" data-bxpick="${k}">${list.map(x => `<option value="${x.id}" ${x.id === st[k] ? 'selected' : ''}>${esc(lbl(x))}</option>`).join('')}</select></label>`;
+  const body = () => { const A = L.byId[st.a], B = L.byId[st.b], gap = A && B ? diffDays(A.date, B.date) : 0;
+    return `<div class="bx-picks">${pick('a')}${pick('b')}</div>
+      <div class="bx-segs">${S.ang.length > 1 ? `<div class="seg" role="group" aria-label="Side">${S.ang.map(([k, l]) => `<button type="button" data-bxang="${k}" aria-pressed="${st.ang === k}">${l}</button>`).join('')}</div>` : ''}<div class="seg" role="group" aria-label="View"><button type="button" data-bxmode="slider" aria-pressed="${st.mode === 'slider'}">Slider</button><button type="button" data-bxmode="side" aria-pressed="${st.mode === 'side'}">Side by side</button></div></div>
+      ${st.mode === 'slider' ? `<div class="bx-ba" style="--x:${st.x}%" data-bxba>${baImg(part, B?.[st.ang], 'bx-after')}<div class="bx-before">${baImg(part, A?.[st.ang], 'bx-bimg')}</div><div class="bx-handle" role="slider" tabindex="0" aria-label="Before and after" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.x}"><span>↔</span></div><i class="bx-tag l">Before</i><i class="bx-tag r">After</i></div>`
+        : `<div class="bx-side"><figure>${baImg(part, A?.[st.ang], 'bx-simg')}<figcaption>Before · ${esc(A ? lbl(A) : '')}</figcaption></figure><figure>${baImg(part, B?.[st.ang], 'bx-simg')}<figcaption>After · ${esc(B ? lbl(B) : '')}</figcaption></figure></div>`}
+      <p class="lnone">${gap ? `${plural(Math.abs(gap), 'day')} apart. ` : ''}Same light and the same spot make the difference easiest to see.</p>`; };
+  const sh = C.sheet({ title: `${S.label}: before and after`, body: `<div data-bxcb>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.classList.add('bx-cmpsheet');
+  const draw = () => { sh.querySelector('[data-bxcb]').innerHTML = body(); fillSigned(sh); };
+  fillSigned(sh);
+  sh.addEventListener('change', e => { const p = e.target.closest('[data-bxpick]'); if (p) { st[p.dataset.bxpick] = p.value; draw(); } });
+  sh.addEventListener('click', e => { const a = e.target.closest('[data-bxang]'), m = e.target.closest('[data-bxmode]'); if (a) { st.ang = a.dataset.bxang; draw(); } if (m) { st.mode = m.dataset.bxmode; draw(); } });
+  // drag with a finger or the mouse anywhere on the photo; arrows on the handle
+  let drag = false;
+  const setX = (box, clientX) => { const r = box.getBoundingClientRect(); st.x = Math.max(0, Math.min(100, Math.round(1000 * (clientX - r.left) / r.width) / 10)); box.style.setProperty('--x', st.x + '%'); box.querySelector('.bx-handle')?.setAttribute('aria-valuenow', Math.round(st.x)); };
+  sh.addEventListener('pointerdown', e => { const box = e.target.closest('[data-bxba]'); if (!box) return; drag = true; box.setPointerCapture?.(e.pointerId); setX(box, e.clientX); e.preventDefault(); });
+  sh.addEventListener('pointermove', e => { if (!drag) return; const box = sh.querySelector('[data-bxba]'); if (box) setX(box, e.clientX); });
+  const end = () => { drag = false; }; sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+  sh.addEventListener('keydown', e => { if (!e.target.closest('.bx-handle') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return; const box = sh.querySelector('[data-bxba]'); st.x = Math.max(0, Math.min(100, st.x + (e.key === 'ArrowLeft' ? -5 : 5))); box.style.setProperty('--x', st.x + '%'); e.preventDefault(); });
+}
+// Care › Overview on the 1st to the 7th: a photo of skin, hair and nails for the month, until she has them or waves it away
+function photoNudge() {
+  const t = today(), m = t.slice(0, 7); if (Number(t.slice(8)) > 7 || C.prefs().photoNudge === m) return '';
+  const has = part => baList(part).some(x => x.date.startsWith(m)), open = Object.keys(BA_SRC).filter(p => !has(p)); if (!open.length) return '';
+  const nv = { skin: 'skinlog', hair: 'hairlog', nails: 'naillog' };
+  return `<section class="panel bx-nudge"><div class="lph3"><h3 class="mh">📷 Monthly photo for skin, hair and nails</h3><button type="button" class="iconbtn small" data-bxnudge aria-label="Not this month">✕</button></div><p class="lnone">Same spot, daylight by a window, no filter. Next month you compare them side by side.</p><span class="bx-btns">${open.map(p => `<button type="button" class="btn small" data-act="new" data-v="${nv[p]}">+ ${BA_SRC[p].label}</button>`).join('')}<button type="button" class="chip link" data-bxnudge>Done this month</button></span></section>`;
+}
+
+// the taps on all of the above, wherever the cards are (pages, Today and sheets)
+document.addEventListener('click', async e => {
+  if (!C) return; const q = s => e.target.closest?.(s); let b;
+  try {
+    if ((b = q('[data-bxspf]'))) { await C.savePrefs({ spf: { [today()]: b.dataset.bxspf } }); C.toast(b.dataset.bxspf === 'done' ? '☀️ Nice, SPF done' : 'Skipped for today'); return; }
+    if ((b = q('[data-bxkeep]'))) { await C.savePrefs({ clashKeep: [...new Set([...(C.prefs().clashKeep || []), b.dataset.bxkeep])] }); C.toast('Kept as it is'); bxRedraw(b); return; }
+    if ((b = q('[data-bxfix]'))) { const c = skinClashList().find(x => x.key === b.dataset.bxfix && x.src.id === b.dataset.src); if (c) { b.disabled = true; await bxFix(c); bxRedraw(b); } return; }
+    if ((b = q('[data-bxday]'))) { const r = L.byId[b.dataset.bxday]; if (!r) return; const p = { ...(r.patch || {}) }, k = b.dataset.k; p.from ||= today(); p[k] = p[k] ? '' : today(); await save(r, { patch: p }); bxRedraw(b); return; }
+    if ((b = q('[data-bxred]'))) { const r = L.byId[b.dataset.bxred]; if (!r) return; const red = b.dataset.v === '1', p = { ...(r.patch || {}), from: r.patch?.from || today(), red, redOn: red ? today() : '' }; await save(r, { patch: p }); C.toast(red ? 'Logged on the product. Stop using it for now.' : '✓ Patch test passed'); bxRedraw(b); return; }
+    if ((b = q('[data-bxstart]'))) { const r = L.byId[b.dataset.bxstart]; if (r) { await save(r, { patch: { from: today() } }); C.toast('🧪 Patch test started'); bxRedraw(b); } return; }
+    if ((b = q('[data-bxskip]'))) { const r = L.byId[b.dataset.bxskip]; if (r) { await save(r, { patch: { skip: true } }); bxRedraw(b); } return; }
+    if ((b = q('[data-bxwait]'))) { const r = L.byId[b.dataset.bxwait]; if (r) { await save(r, { patchWait: b.dataset.until, startOn: b.dataset.until }); C.toast(`Planned from ${shortDate(b.dataset.until)}`); bxRedraw(b); } return; }
+    if ((b = q('[data-bxreact]'))) { const r = L.byId[b.dataset.bxreact]; if (!r) return; const sh = C.sheet({ title: 'Log a reaction', body: `<p class="lnone">${esc(r.name)}</p><div class="lwrap">${['Redness', 'Stinging', 'Itching', 'Breakouts', 'Dry patches', 'Swelling'].map(x => `<button type="button" class="chip" data-bxrx="${x}">${x}</button>`).join('')}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button>' });
+      sh.addEventListener('click', async ev => { const x = ev.target.closest('[data-bxrx]'); if (!x) return; await save(L.byId[r.id], { reactions: [...[].concat(L.byId[r.id].reactions || []), { date: today(), what: x.dataset.bxrx }] }); C.closeSheet(); C.toast('Logged on the product'); }); return; }
+    if ((b = q('[data-bxcmp]'))) return baSheet(b.dataset.bxcmp);
+    if (q('[data-bxnudge]')) { await C.savePrefs({ photoNudge: today().slice(0, 7) }); return; }
+  } catch (err) { failed(err); }
+});
+// a card inside a sheet (the product page, the routine builder) draws itself again; pages follow the normal render
+function bxRedraw(el) {
+  const pr = el.closest?.('[data-bxprod]'); if (pr && L.byId[pr.dataset.bxprod]) { setTimeout(() => { const n = document.querySelector(`[data-bxprod="${pr.dataset.bxprod}"]`); if (n) n.outerHTML = productBodyPanel(L.byId[pr.dataset.bxprod]); }, 30); return; }
+  const rb = el.closest?.('[data-bxrtn]'); if (rb) { const id = rb.dataset.bxrtn; C.closeSheet(); setTimeout(() => rtnBuilder(id), 250); }
+}
+// the routine builder: clashes of the saved routine on top; a new face product picked while another is in its 2 weeks gets a gentle note
+{ const orig = rtnBuilder; rtnBuilder = (id, area) => { orig(id, area); try { const r = id && L.byId[id]; if (!r || r.area !== 'Skin') return; const cl = skinClashList().filter(c => c.src.type === 'rtn' && c.src.id === id); const box = document.querySelector('.sheet.rtnsheet [data-rb], .rtnsheet [data-rb]'); if (cl.length && box) box.insertAdjacentHTML('beforebegin', `<div class="bx-rtn" data-bxrtn="${id}">${cl.map(clashCard).join('')}</div>`); } catch (e) { console.error(e); } }; }
+// (in the capture phase: the builder redraws its list on the same tap)
+document.addEventListener('click', e => {
+  const p = e.target.closest?.('.rtnsheet [data-rpick]'); if (!p || !C) return;
+  const x = L.byId[p.dataset.rpick], sh = p.closest('.rtnsheet'); if (!bxFace(x) || x.patch || bxBase().has(x.id) || bxUsed().has(x.id)) return;
+  const w = bxWindow(x.id); if (!w) return;
+  setTimeout(() => { const rb = sh.querySelector('[data-rb]'); if (!rb || sh.querySelector('.bx-onenote')) return;
+    rb.insertAdjacentHTML('beforebegin', `<div class="bx-card bx-patch bx-onenote"><b>🧪 One new product at a time: wait until ${esc(shortDate(w.until))}?</b><small class="muted">${esc(w.last.name)} started on ${esc(shortDate(w.last.patch.from))}. With one new product at a time you know what caused a reaction.</small><span class="bx-btns"><button type="button" class="btn small" data-bxundo>Wait</button><button type="button" class="btn small primary" data-bxok>Add anyway</button></span></div>`);
+    const note = sh.querySelector('.bx-onenote');
+    note.addEventListener('click', ev => { if (ev.target.closest('[data-bxok]')) note.remove();
+      if (ev.target.closest('[data-bxundo]')) { const sec = [...sh.querySelectorAll('.rsec')].find(s => s.querySelector('.radd')), rows = sec ? [...sec.querySelectorAll('.rstep')] : []; note.remove(); rows[rows.length - 1]?.querySelector('[data-rsdel]')?.click(); C.toast(`Add it from ${shortDate(w.until)}`); } }); }, 0);
+}, true);
+// the product page
+{ const orig = viewRecord; viewRecord = r => { const out = orig(r); try { if (r?.kind === 'beauty') { const h = productBodyPanel(r), v = [...document.querySelectorAll('.rview')].pop(); if (h && v) { const at = v.querySelector('.rvlist') || v.querySelector('.rvnotes'); at ? at.insertAdjacentHTML('beforebegin', h) : v.insertAdjacentHTML('beforeend', h); } } } catch (e) { console.error(e); } return out; }; }
+// the pages: Care › Skin, the skin diary, hair and nails get their cards and a Compare button; Care › Overview the monthly nudge
+const bxCmpIn = (h, part) => { if (h.querySelector('[data-bxcmp]')) return; const btn = baBtn(part); if (!btn) return; const bar = h.querySelector('.lplanhead'); if (bar) return bar.insertAdjacentHTML('beforeend', btn); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', `<div class="lplanhead">${btn}</div>`) : h.insertAdjacentHTML('afterbegin', `<div class="lplanhead">${btn}</div>`); };
+const bxHooks = { skinWeek: h => { h.querySelector('[data-bxtop]')?.remove(); const t = skinBodyTop(); if (t) { const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', t) : h.insertAdjacentHTML('afterbegin', t); } bxCmpIn(h, 'skin'); }, skinDiary: h => bxCmpIn(h, 'skin'), hairPage: h => bxCmpIn(h, 'hair'), nailsPage: h => bxCmpIn(h, 'nails') };
+{ const o = skinWeek; skinWeek = h => { o(h); try { bxHooks.skinWeek(h); } catch (e) { console.error(e); } }; }
+{ const o = skinDiary; skinDiary = h => { o(h); try { bxHooks.skinDiary(h); } catch (e) { console.error(e); } }; }
+{ const o = hairPage; hairPage = h => { o(h); try { bxHooks.hairPage(h); } catch (e) { console.error(e); } }; }
+{ const o = nailsPage; nailsPage = h => { o(h); try { bxHooks.nailsPage(h); } catch (e) { console.error(e); } }; }
+for (const [k, f] of [['care/skin', 'skinWeek'], ['care/diary', 'skinDiary'], ['care/hair', 'hairPage'], ['care/nails', 'nailsPage']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { bxHooks[f](h); } catch (e) { console.error(e); } }; }
+{ const r = PAGES['care/overview']?.render; if (r) PAGES['care/overview'].render = h => { r(h); try { h.querySelector('.bx-nudge')?.remove(); const n = photoNudge(); if (n) (h.querySelector('.careafter') ? h.querySelector('.careafter').insertAdjacentHTML('afterbegin', n) : h.insertAdjacentHTML('beforeend', n)); } catch (e) { console.error(e); } }; }
+// Today: the skin card goes in front of the routines block
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const s = skinTodayCard(); if (s) out.routines = s + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
 const techSteps = t => String(t.steps || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
 const minsOf = list => list.reduce((n, x) => n + (num(x.minutes) || 0), 0);
 function skinMonth(host) {
