@@ -1713,7 +1713,7 @@ async function recipeFromPages(files, one, book) {
     C.toast(`📷 Uploading ${plural(files.length, 'page')}…`);
     const paths = []; for (const f of files) paths.push(await C.uploadPhoto(f));
     const groups = one ? [paths] : paths.map(x => [x]);
-    for (const g of groups) await create('recipes', { name: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g) });
+    for (const g of groups) await create('recipes', { name: '', draftName: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g) });
     C.toast(`📖 Saved. ${groups.length > 1 ? `${groups.length} recipes are` : 'The recipe is'} typed out within the hour.`); C.render();
   } catch (err) { failed(err); }
 }
@@ -1764,7 +1764,7 @@ const savedText = r => { const v = savedOf(r); return v ? `saved ${eur(v)} (${Ma
 const savedDate = r => { const c = PRICED[r.kind]; return c ? r[c[1]] || r.bought || r.date || (r.created ? iso(new Date(r.created)) : '') : ''; };
 // a wish only counts once you bought it
 const savedList = (from, to) => Object.keys(PRICED).flatMap(k => recs(k)).filter(r => savedOf(r) && (r.kind !== 'wishes' || r.status === 'Bought') && (!from || inR(savedDate(r), from, to)));
-const titleOf = r => { const K = KINDS[r.kind]; return (K?.title ? K.title(r) : r.name) || 'Untitled'; };
+const titleOf = r => { const K = KINDS[r.kind]; return (K?.title ? K.title(r) : r.name) || r.draftName || 'Untitled'; };
 
 /* ---------- overview tiles ----------
    Each area gives the overview page one small card: what matters today, with the quick ticks that work
@@ -6819,7 +6819,7 @@ function openRecipe(r) {
   const missing = altPlan(r), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
   let serv = base;
   const sh = C.sheet({
-    title: r.name || 'Recipe', wide: true,
+    title: titleOf(r), wide: true,
     body: `<div class="lrecipe">${r.photo ? `<img referrerpolicy="no-referrer" class="lrimg" src="${esc(C.photoURL(r.photo))}" alt="" onerror="this.remove()">` : ''}
       <div class="lrbody">
         <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : ''].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
@@ -9508,7 +9508,7 @@ function openEditor(kind, id, preset = {}) {
 }
 /* opening an item: a full page first (photo or colour field, three tiles with the key facts, tags, the details),
    then one big action. Editing is one tap away. Kinds with a page of their own (recipes) keep it. */
-const VIEW_SKIP = new Set(['photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow', 'fillAsked', 'pagePhoto', 'pagePhotos']);
+const VIEW_SKIP = new Set(['photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow', 'fillAsked', 'pagePhoto', 'pagePhotos', 'draftName']);
 function factOf(f, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (f.type === 'money') return eur(num(v)); if (f.type === 'date') return niceDate(v); if (f.type === 'rating') return scFmt(sc10(v)) + '/10';
