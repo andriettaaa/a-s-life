@@ -133,7 +133,7 @@ function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   if (night || pm.length) lines.push(`Skincare: ${night ? night.toLowerCase() : 'evening'}${pm.length ? `, ${pm.length} ${pm.length === 1 ? "product" : "products"}` : ''}`);
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times || []) as string[]).includes('PM')).map(r => r.name);
   if (sups.length) lines.push('Supplements: ' + listOf(sups));
-  return lines.length ? { title: 'This evening', body: lines.join('\n'), url: tomorrowOutfit ? './#care/today' : './#overview', tag: 'evening' } : null;
+  return lines.length ? { title: 'This evening', body: lines.join('\n'), url: './#overview', tag: 'evening' } : null;
 }
 function bills(recs: Rec[], today: string) {
   const tom = addDays(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
@@ -236,8 +236,8 @@ function sleepask(recs: Rec[], today: string) {
   const n = recs.find(r => r.kind === 'sleep' && r.date === today);
   if (n && (n.quality || (n.rested != null && n.rested !== ''))) return null;
   const hrs = n && n.hours != null && n.hours !== '' ? String(n.hours).replace('.', ',') : '';
-  const said = hrs && n.bed && n.up ? `Je sliep ${hrs} uur (${n.bed} tot ${n.up}). ` : n?.up ? `Op om ${n.up}. ` : '';
-  return { title: 'Hoe sliep je?', body: said + 'Tik om je nacht in één tik te beoordelen.', url: './#care/sleep', tag: 'sleepask' };
+  const said = hrs && n.bed && n.up ? `You slept ${hrs} h (${n.bed} to ${n.up}). ` : n?.up ? `Up at ${n.up}. ` : '';
+  return { title: 'How did you sleep?', body: said + 'Tap to rate your night in one tap.', url: './#care/sleep', tag: 'sleepask' };
 }
 
 // at 10, 12, 14, 16, 18 and 20 hours, only when you are behind on your drinks goal (Kitchen › Drinken)
@@ -249,7 +249,7 @@ function drinkNudge(recs: Rec[], prefs: any, today: string, hour: number) {
   const expected = goal * Math.min(1, (hour - 8) / 12);
   if (total >= expected * 0.85) return null;
   const l = (ml: number) => (Math.round(ml / 100) / 10).toFixed(1).replace('.', ',');
-  return { title: 'Even drinken? 💧', body: `Je zit op ${l(total)} van ${l(goal)} L. Tik om een glas toe te voegen.`, url: './#kitchen/drinks', tag: 'drink' };
+  return { title: 'Time for a drink? 💧', body: `You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, url: './#kitchen/drinks', tag: 'drink' };
 }
 
 // two days before your period is due, from your own average cycle
@@ -343,7 +343,7 @@ function movelist(recs: Rec[], today: string, prefs: any) {
   const m = String(prefs?.move?.month || '2027-07'), months = Math.max(1, (Number(m.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(m.slice(5, 7)) - Number(today.slice(5, 7)));
   const first = open.filter(r => ['Eerste week', 'Must-have'].includes(r.priority)).map(r => r.name).slice(0, 4);
   const eur = (n: number) => '€' + Math.round(n).toLocaleString('nl-NL');
-  return { title: 'Je verhuislijst', body: `${done} van ${items.length} gekocht. Nog nodig: ${eur(need)}${saved ? `, ${eur(saved)} gespaard` : ''}. Zet ${eur(Math.max(0, need - saved) / months)} per maand opzij.${first.length ? `\nEerst: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
+  return { title: 'Your move list', body: `${done} of ${items.length} bought. Still needed: ${eur(need)}${saved ? `, ${eur(saved)} saved` : ''}. Put ${eur(Math.max(0, need - saved) / months)} aside per month.${first.length ? `\nEerst: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
 }
 // Sundays: what has been in the freezer for 3 months or more
 function freezer(recs: Rec[], today: string) {
@@ -410,31 +410,31 @@ function dayTimes(prefs: any, day: string) {
 }
 // weekdays from 23 Nov to 18 Dec 2026: the step of today from the fill-in plan (15 minutes), with a link to the page
 const FILLPLAN: [string, string, string, string][] = [
-  ['2026-11-23', 'Neem alle suggesties over', 'Closet › To do, Group by "Missing field", tik per groep op "Take all suggestions".', 'todo'],
-  ['2026-11-24', 'Seizoen in een keer', 'Group by Type, "Select all" per groep, kies Season in de balk.', 'todo'],
-  ['2026-11-25', 'Gelegenheid in een keer', 'Hetzelfde als gisteren, nu met Occasion.', 'todo'],
-  ['2026-11-26', 'Kleur en materiaal, 15 stuks', 'One by one, filter op Colour of Material, kijk op het label.', 'todo'],
-  ['2026-11-27', 'Foto\'s van stukken zonder foto', 'Filter op Photo en maak 5 tot 10 foto\'s.', 'todo'],
-  ['2026-11-30', 'Check je voorraadkast', 'Tik op "Check pantry": Enough, Almost out of Out.', 'kitchen/pantry'],
-  ['2026-12-01', 'Check huishouden en vriezer', 'Tik op "Check household" en daarna op "Check freezer".', 'kitchen/pantry'],
-  ['2026-12-02', 'Soort en bewaarplek', 'Kitchen › To do, Ingredients: tik op "Let Claude fill in" of vul Category en Kept in.', 'kitchen/todo'],
-  ['2026-12-03', 'Links bij recepten zonder stappen', 'Plak bij recepten zonder stappen of foto de link van het origineel.', 'kitchen/todo'],
-  ['2026-12-04', 'Cijfer voor wat je al kookte', 'One by one: Rating en Feels like.', 'kitchen/todo'],
-  ['2026-12-07', 'Check je beautyproducten', 'Tik op "Check beauty" en ga kaartje voor kaartje.', 'care/beauty'],
-  ['2026-12-08', 'Beauty laten aanvullen', 'Body › To do, Beauty: tik op "Let Claude fill in".', 'body/todo'],
-  ['2026-12-09', 'Je routine: ochtend of avond', 'Zet Morning of evening en de Step in je routine.', 'care/skin'],
-  ['2026-12-10', 'Wat de nachtronde niet vond', 'Body › To do, Beauty: plak een link bij wat nog leeg is.', 'body/todo'],
-  ['2026-12-11', 'Huiddagboek en parfum', 'Een korte notitie in je huiddagboek, en een Scent family bij je parfums.', 'care/diary'],
-  ['2026-12-14', 'Deel je workoutvideo\'s', 'Deel 3 tot 5 video\'s met Naar A\'s Life.', 'fit/library'],
-  ['2026-12-15', 'Oefeningen laten aanvullen', 'Body › To do, Exercises: tik op "Let Claude fill in".', 'body/todo'],
-  ['2026-12-16', 'Supplementen', 'Tik op "Let Claude fill in", vul zelf Amount, When to take en Use before.', 'body/todo'],
-  ['2026-12-17', 'Afspraken en check in', 'Zet je volgende afspraken met tijd, plek en bij wie. Doe een check in.', 'care/health'],
-  ['2026-12-18', 'Sportspullen', 'Tik op "Check things", vul daarna Category en een foto.', 'fit/gear']
+  ['2026-11-23', 'Take all suggestions', 'Closet › To do, Group by "Missing field", tap "Take all suggestions" per group.', 'todo'],
+  ['2026-11-24', 'Season in one go', 'Group by Type, "Select all" per group, pick Season in the bar.', 'todo'],
+  ['2026-11-25', 'Occasion in one go', 'The same as yesterday, now with Occasion.', 'todo'],
+  ['2026-11-26', 'Colour and material, 15 pieces', 'One by one, filter on Colour or Material, look at the label.', 'todo'],
+  ['2026-11-27', 'Photos of pieces without one', 'Filter on Photo and take 5 to 10 photos.', 'todo'],
+  ['2026-11-30', 'Check your pantry', 'Tap "Check pantry": Enough, Almost out or Out.', 'kitchen/pantry'],
+  ['2026-12-01', 'Check household and freezer', 'Tap "Check household" and then "Check freezer".', 'kitchen/pantry'],
+  ['2026-12-02', 'Category and where it is kept', 'Kitchen › To do, Ingredients: tap "Let Claude fill in" or fill in Category and Kept in.', 'kitchen/todo'],
+  ['2026-12-03', 'Links for recipes without steps', 'Paste the link of the original with recipes that have no steps or photo.', 'kitchen/todo'],
+  ['2026-12-04', 'Rate what you already cooked', 'One by one: Rating and Feels like.', 'kitchen/todo'],
+  ['2026-12-07', 'Check your beauty products', 'Tap "Check beauty" and go card by card.', 'care/beauty'],
+  ['2026-12-08', 'Let beauty be filled in', 'Body › To do, Beauty: tap "Let Claude fill in".', 'body/todo'],
+  ['2026-12-09', 'Your routine: morning or evening', 'Set Morning or evening and the Step in your routine.', 'care/skin'],
+  ['2026-12-10', 'What the night round did not find', 'Body › To do, Beauty: paste a link where it is still empty.', 'body/todo'],
+  ['2026-12-11', 'Skin diary and perfume', 'A short note in your skin diary, and a Scent family for your perfumes.', 'care/diary'],
+  ['2026-12-14', 'Share your workout videos', 'Share 3 to 5 videos with the share button (Naar A\'s Life).', 'fit/library'],
+  ['2026-12-15', 'Let exercises be filled in', 'Body › To do, Exercises: tap "Let Claude fill in".', 'body/todo'],
+  ['2026-12-16', 'Supplements', 'Tap "Let Claude fill in", fill in Amount, When to take and Use before yourself.', 'body/todo'],
+  ['2026-12-17', 'Appointments and check-in', 'Set your next appointments with time, place and who. Do a check-in.', 'care/health'],
+  ['2026-12-18', 'Sports gear', 'Tap "Check things", then fill in Category and a photo.', 'fit/gear']
 ];
 function fillstep(today: string) {
   const i = FILLPLAN.findIndex(s => s[0] === today); if (i < 0) return null;
   const [, t, how, page] = FILLPLAN[i];
-  return { title: `Je kwartiertje: ${t}`, body: `Stap ${i + 1} van ${FILLPLAN.length}. ${how}`, url: `./#${page}`, tag: 'fillstep' };
+  return { title: `Your 15 minutes: ${t}`, body: `Step ${i + 1} of ${FILLPLAN.length}. ${how}`, url: `./#${page}`, tag: 'fillstep' };
 }
 const clock = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // half an hour before bed: wind down, what's left for tonight, when the alarm goes
@@ -443,7 +443,7 @@ function bedtime(recs: Rec[], prefs: any, day: string, wd: string) {
   const ev = evening(recs, wd); if (ev) lines.push(...ev.body.split('\n'));
   lines.push('Licht dimmen, schermen weg, 2 minuten journalen.');
   if (t.tomorrowOffice) lines.push('Klaarzetten: outfit, lunch en tas.');
-  return { title: 'Tijd om af te bouwen', body: lines.slice(0, 6).join('\n'), url: './#overview', tag: 'bedtime' };
+  return { title: 'Time to wind down', body: lines.slice(0, 6).join('\n'), url: './#overview', tag: 'bedtime' };
 }
 // planned routines on a day (the same rules as the app: weekdays from a date until an end, or loose dates; skipped days left out)
 const WDS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -507,7 +507,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     if (k && now.mins % 60 < 30 && !((prefs?.dayplan || {})[now.day]?.done || []).includes(k)) {
       const recs = await loadAll(uid);
       if (recs.some(r => r.kind === 'naillog' || (r.kind === 'ingredients' && /cuticle/i.test(String(r.name || ''))) || (r.kind === 'nprods' && r.cat === 'Cuticle oil')) && (force || await claim(uid, k, now.day)))
-        await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Even je nagelriemen invetten. Vink hem af op Vandaag.' : 'Nog even cuticle oil voor het slapen. Vink hem af op Vandaag.', url: './#overview', tag: 'oil' });
+        await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Time to oil your cuticles. Tick it off on Today.' : 'Cuticle oil before bed. Tick it off on Today.', url: './#overview', tag: 'oil' });
     }
   }
   // routines with "at its time": a message in the hour before they start, once per routine and day
@@ -536,7 +536,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
       const msgs = []; for (const k of BUNDLES[b].filter(on)) { const m = await msgOf(recs, k); if (m) msgs.push(m); }
       if (!msgs.length) continue;
       if (!force && !(await claim(uid, 'b:' + b, now.day))) continue;
-      const title = msgs.length === 1 ? msgs[0].title : ({ morning: 'Goedemorgen', midday: 'Even tussendoor', evening: 'Vanavond', bedtime: 'Tijd om af te bouwen' } as Record<string, string>)[b];
+      const title = msgs.length === 1 ? msgs[0].title : ({ morning: 'Good morning', midday: 'A quick moment', evening: 'This evening', bedtime: 'Time to wind down' } as Record<string, string>)[b];
       const body = msgs.length === 1 ? msgs[0].body : msgs.map(m => `${m.title}: ${String(m.body).split('\n')[0]}`).join('\n');
       if (await send(uid, { title, body: body.slice(0, 600), url: msgs[0].url, tag: 'bundle-' + b })) sent++;
     }

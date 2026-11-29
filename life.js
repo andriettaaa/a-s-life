@@ -100,6 +100,9 @@ const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const STORES = ['Dirk', 'Aldi', 'Albert Heijn'];
 const UNITS = ['stuks', 'gram', 'ml', 'portie'];
 const CLEAN_TRIGGERS = ['Na het eten', 'Stress', 'Verveling', 'Sociaal', 'Ochtend', 'Anders'];
+// some stored values are Dutch from before the app went English: they stay as they are in your data and show in English
+const OPT_EN = { 'Na het eten': 'After eating', Verveling: 'Boredom', Sociaal: 'Social', Ochtend: 'Morning', Anders: 'Other', Trek: 'Craving', Gebruikt: 'Smoked', Gekocht: 'Bought', 'Nog proberen': 'To try', Gedaan: 'Done', Bewaard: 'Saved', Precies: 'Exact', Bijna: 'Close', Ja: 'Yes', Misschien: 'Maybe', Nee: 'No' };
+const optEn = o => OPT_EN[o] || o;
 const CLEAN_HELPS = ['Snack of kauwgom', 'Thee', 'Wandeling', 'Ademhaling', 'Iemand appen', 'Journalen', 'Content bedenken', 'Douchen', 'Iets anders'];
 // what kind of dish a recipe is, per category: the suggestions in the editor and the second filter row
 const DISH_TYPES = {
@@ -671,10 +674,10 @@ const KINDS = {
   },
   cleanlog: {
     one: 'moment', ones: 'moments', many: 'Clean log', facet: 'type',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }), F('type', 'What', 'select', { options: ['Trek', 'Gebruikt', 'Gekocht'], half: 1 }), F('trigger', 'When', 'select', { options: CLEAN_TRIGGERS, half: 1 }),
+    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }), F('type', 'What', 'select', { options: ['Trek', 'Gebruikt', 'Gekocht'], half: 1, show: optEn }), F('trigger', 'When', 'select', { options: CLEAN_TRIGGERS, half: 1, show: optEn }),
       F('amount', 'Amount', 'money', { half: 1 }), F('count', 'How many', 'num', { half: 1 }), F('helped', 'What helped', 'multi', { options: CLEAN_HELPS }), F('notes', 'Notes', 'long')],
     title: r => `${r.type || 'Moment'} · ${r.date ? shortDate(r.date) : ''}`, sorts: [['-date', 'Newest']],
-    sub: r => [r.time, r.trigger, [].concat(r.helped || []).join(', '), num(r.amount) ? eur(num(r.amount)) : ''].filter(Boolean).join(' · ')
+    sub: r => [r.time, optEn(r.trigger), [].concat(r.helped || []).join(', '), num(r.amount) ? eur(num(r.amount)) : ''].filter(Boolean).join(' · ')
   },
   ltk: {
     one: 'LTK month', many: 'LTK',
@@ -1215,7 +1218,7 @@ const KINDS = {
       F('brand', 'Brand', 'text', { half: 1 }), F('set', 'From set', 'rel', { to: 'nsets', half: 1 }), F('num', 'Number in the set', 'text', { half: 1 }), F('wanted', 'Still want it', 'check'),
       F('photo', 'Photo or swatch', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('ml', 'Volume (ml)', 'num', { half: 1 }),
       F('score', 'Score', 'rating'), F('coverage', 'Coverage', 'select', { options: ['1 laag', '2 lagen', '3 lagen'], half: 1 }), F('spread', 'How it spreads', 'multi', { options: ['Zelfnivellerend', 'Strepen', 'Te dun', 'Te dik', 'Krimpt'] }),
-      F('truecol', 'Colour vs the bottle', 'select', { options: ['Precies', 'Bijna', 'Anders'], half: 1 }), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
+      F('truecol', 'Colour vs the bottle', 'select', { options: ['Precies', 'Bijna', 'Anders'], half: 1, show: optEn }), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1, show: optEn }), F('notes', 'Notes', 'long')],
     title: r => r.name || (r.set && L.byId[r.set] ? nSetCode(L.byId[r.set]) + ' ' + (r.num || '') : 'Colour'),
     sub: r => [nCode(r), r.finish, r.brand, r.wanted ? '🛒 want' : ''].filter(Boolean).join(' · ')
   },
@@ -1257,7 +1260,7 @@ const KINDS = {
   ntuts: {
     one: 'tutorial', many: 'Nail tutorials', facet: 'cats', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('url', 'Link (TikTok, YouTube, Instagram)', 'url'), F('cats', 'Category', 'multi', { options: NTUT_CATS.map(c => c[0]) }), F('subs', 'Topic', 'multi', { options: NTUT_CATS.flatMap(c => c[1]) }),
-      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1 }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
+      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
     sub: r => [tutSource(r.url), [].concat(r.cats || []).join(', '), r.status].filter(Boolean).join(' · ')
   },
   cyclelog: {
@@ -10159,7 +10162,7 @@ async function cleanSet(patch) { try { await C.savePrefs({ clean: { ...(C.prefs(
 // "Ik heb trek": ten minutes with something to do, then a note of what it was and what helped
 function cravingSheet() {
   let left = 600, timer = null, helped = new Set(), trig = '';
-  const chips = (list, sel, attr) => list.map(x => `<button type="button" class="chip ${sel(x) ? 'on' : ''}" ${attr}="${esc(x)}">${esc(x)}</button>`).join('');
+  const chips = (list, sel, attr) => list.map(x => `<button type="button" class="chip ${sel(x) ? 'on' : ''}" ${attr}="${esc(x)}">${esc(optEn(x))}</button>`).join('');
   const body = () => `<div class="crave"><p class="lbig" data-ctime>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</p><p class="lnone">A craving usually fades within 10 minutes. Pick something to do.</p>
     <div class="lwrap">${chips(CLEAN_HELPS.slice(0, 8), x => helped.has(x), 'data-chelp')}</div>
     <div class="breath" data-breath hidden><i></i><span>Breathe in…</span></div>
@@ -10186,7 +10189,7 @@ function cleanPage(host) {
   const c = CLEAN(), st = cleanStats(), t = today(), done = new Set(c.prep || []);
   const wishes = typeof allWishes === 'function' ? allWishes() : [];
   const rewardSel = days => `<select class="pill" data-creward="${days}" aria-label="Reward"><option value="">Pick a reward</option>${wishes.slice(0, 60).map(w => `<option value="${esc(w.name)}" ${c.rewards?.[days] === w.name ? 'selected' : ''}>${esc(w.name)}${num(w.price) ? ' · ' + eur(num(w.price)) : ''}</option>`).join('')}</select>`;
-  const trig = {}; for (const l of st.logs.filter(l => l.trigger)) trig[l.trigger] = (trig[l.trigger] || 0) + 1;
+  const trig = {}; for (const l of st.logs.filter(l => l.trigger)) trig[optEn(l.trigger)] = (trig[optEn(l.trigger)] || 0) + 1;
   const helps = {}; for (const l of st.logs.filter(l => l.type === 'Trek')) for (const h of [].concat(l.helped || [])) helps[h] = (helps[h] || 0) + 1;
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n}×)`).join(', ');
   host.innerHTML = `${head('Smoke-free')}
@@ -10878,8 +10881,10 @@ function visionStrip() {
   // the whole picture, never cropped (text on a pin stays readable): portrait and landscape pins sit on a soft blur of themselves
   return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsbg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" aria-hidden="true"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; C?.render(); } });
-setInterval(() => { if (C && String(C.view?.()) === 'overview' && document.querySelector('.vstrip') && !document.querySelector('.scrim')) C.render(); }, 6e4);
+// only the strip itself is swapped, so Today never jumps or loses what you are typing
+const vsSwap = () => { const el = document.querySelector('.vstrip'); if (!el) return; const t = document.createElement('div'); t.innerHTML = visionStrip(); const n = t.firstElementChild; if (n && n.outerHTML !== el.outerHTML) el.replaceWith(n); };
+document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; vsSwap(); } });
+setInterval(() => { if (C && String(C.view?.()) === 'overview') vsSwap(); }, 6e4);
 // three looks for the pin of the day, switched on the card itself: big with a blurred fill, a cropped strip, or a row of pins
 const AFF_LOOKS = [['big', 'Big'], ['strip', 'Strip'], ['row', 'Row']];
 const affLook = () => { const v = C.prefs?.().affLook; return AFF_LOOKS.some(x => x[0] === v) ? v : 'big'; };
@@ -12217,7 +12222,7 @@ function tutsBody() {
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
     + (() => { const l = all.filter(r => ![].concat(r.cats || []).length); return l.length ? `<div class="nrowt"><b>No category yet</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; })();
   const l = all.filter(r => (!F2.cat || [].concat(r.cats || []).includes(F2.cat)) && (!F2.st || r.status === F2.st));
-  return tools + `<div class="nchips"><button class="chip ${!F2.cat && !F2.st ? 'on' : ''}" data-ntc="">All</button>${cats.filter(c => all.some(r => [].concat(r.cats || []).includes(c))).map(c => `<button class="chip ${F2.cat === c ? 'on' : ''}" data-ntc="${esc(c)}">${esc(c)}</button>`).join('')}${['Bewaard', 'Nog proberen', 'Gedaan'].map(s => `<button class="chip ${F2.st === s ? 'on' : ''}" data-nts="${s}">${s === 'Bewaard' ? '⭐ ' : ''}${s}</button>`).join('')}</div><div class="ngrid">${l.map(card).join('')}</div>`;
+  return tools + `<div class="nchips"><button class="chip ${!F2.cat && !F2.st ? 'on' : ''}" data-ntc="">All</button>${cats.filter(c => all.some(r => [].concat(r.cats || []).includes(c))).map(c => `<button class="chip ${F2.cat === c ? 'on' : ''}" data-ntc="${esc(c)}">${esc(c)}</button>`).join('')}${['Bewaard', 'Nog proberen', 'Gedaan'].map(s => `<button class="chip ${F2.st === s ? 'on' : ''}" data-nts="${s}">${s === 'Bewaard' ? '⭐ ' : ''}${optEn(s)}</button>`).join('')}</div><div class="ngrid">${l.map(card).join('')}</div>`;
 }
 function tutLinkSheet(makeRoutine = false) {
   const sh = C.sheet({ title: makeRoutine ? 'Routine from a video' : 'Add a tutorial', body: `<form data-ntlform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the link here" required autofocus><select class="pill" name="cat"><option value="">Category (otherwise the night run picks one)</option>${NTUT_CATS.map(c => `<option>${esc(c[0])}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">The video is added straight away. Overnight the night run reads the description and adds the steps${makeRoutine ? ', and tomorrow you turn it into a routine with one tap' : ''}.</p>` });

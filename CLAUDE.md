@@ -20,6 +20,9 @@ Read `DESIGN.md` before changing how the app looks or works: it holds the owner'
 ## Suggestions are never final
 - **The app and the nightly round only suggest; nothing is final until she accepts it (standing rule, everywhere).** Never put meals, workouts, routines, plans or other proposals straight into her planner, calendar or lists. Show them as suggestions she accepts, swaps or skips. Only an accepted suggestion counts (groceries, calendar, notifications, stats).
 
+## AI with care for the planet
+- Use AI as little and as lightly as possible (standing rule, for her app and the versions of others). Rules and code in the app first; AI only for what really needs it. Scheduled tasks first check cheaply whether there is new work and stop when there is none, run no more often than useful, and use the smallest model that does the job well.
+
 ## Think as an expert
 For every part of the app, think and design as an expert in that field (a stylist for Closet, a financial coach for Finance, a chef and dietitian for Kitchen, a nail tech for Nails, a coach for Life, and so on). Aim for the best app in that field: propose what such an expert would build and ask the questions from that knowledge.
 
