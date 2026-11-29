@@ -183,6 +183,10 @@ button.lrow.lmain, .lrow > .lmain:only-child { padding-left: 12px; }
 .mbig small { font-size: .45em; vertical-align: .7em; margin-right: 4px; }
 .mbig sup { font-size: .4em; vertical-align: 1.15em; }
 .mbig.neg { color: var(--danger); }
+.mbig.mbigtxt { font-size: clamp(30px, 6vw, 44px); }
+.affform { display: grid; gap: 10px; }
+.affform .affout { font-weight: 700; margin: 0; }
+.affform .affout:empty { display: none; }
 .mmuted { color: var(--muted); margin: 6px 0; font-size: 14.5px; }
 .mnote { font-size: 13.5px; background: var(--surface); border-radius: 12px; padding: 8px 12px; margin: 8px 0 0; }
 .mcalc { background: var(--surface); border-radius: 14px; padding: 12px 16px; align-self: start; }
@@ -2013,6 +2017,8 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .stcard.ph-luteal { background: linear-gradient(135deg, #a07ab8, #6f4f8c); }
 .stcard.money { background: linear-gradient(135deg, #6b3f22, #a8673d); }
 .stcard.money b { font-size: 28px; }
+.stcard.money b.sttxt { font-size: 22px; }
+.stcard .stcheck { justify-self: start; margin-top: 6px; }
 .stbar { display: block; height: 8px; border-radius: 9px; background: rgba(255,255,255,.25); overflow: hidden; margin: 4px 0 2px; } .stbar i { display: block; height: 100%; background: #fff; border-radius: 9px; }
 /* Finance: budget coach */
 .bcsugs { display: grid; gap: 8px; } @media (min-width: 700px) { .bcsugs { grid-template-columns: 1fr 1fr; } }
@@ -2699,3 +2705,6 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .stcard { container-type: inline-size; }
 @container (max-width: 300px) { .stcard .stmore { display: none; } }
 .stcard .sttip b, .stcard.money .sttip b { font-size: inherit; line-height: inherit; font-weight: 700; }
+/* a small word before a number ("about −€2,416"): on its own line in narrow tiles so the amount fits */
+.tile .v .vpre { font-size: .55em; font-weight: 600; opacity: .75; letter-spacing: 0; }
+@media (max-width: 560px) { .tiles.lt3 .tile .v .vpre { display: block; font-size: 12px; line-height: 1.2; } .tiles.lt3 .tile { min-width: 0; } }
