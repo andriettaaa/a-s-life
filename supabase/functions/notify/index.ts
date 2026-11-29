@@ -369,6 +369,40 @@ function socialweek(recs: Rec[], today: string) {
   return ev.length || open ? { title: ev.length ? `Content next week: ${ev.length} step${ev.length === 1 ? '' : 's'}` : 'Content next week', body: lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\nand ${lines.length - 8} more` : ''), url: './#social/plan', tag: 'socialweek' } : null;
 }
 
+// Prep for tomorrow (Kitchen settings, own time): tomorrow's planned meals that need a step ahead tonight.
+// The same rules as the app: defrost, soak, marinate, overnight oats, dough to rise, slow cooker.
+const KP_FROMFROZEN = /\b(peas|erwt|spinach|spinazie|berr|bessen|blueberr|frambo|aardbei|corn|mais|edamame|sperzie|green beans|broccoli|bloemkool|veg|groente|fruit|mango|ice|ijs|fries|friet|herbs|kruiden|ginger|gember)/i;
+const KP_DEFROST = /chicken|\bkip|beef|\brund|gehakt|mince|pork|varken|fish|\bvis\b|salmon|zalm|\bcod\b|kabeljauw|shrimp|prawn|garnal|lamb|\blam\b|turkey|kalkoen|sausage|worst|steak|biefstuk|bread|brood|dough|deeg|pastry|stock|bouillon|tofu|filet|thigh|dij|soup|soep|curry|stew|stoof|sauce|saus/i;
+const KP_RULES: [string, (t: string) => string][] = [
+  ['oats', t => /overnight oats|overnight-oats/.test(t) ? 'make the overnight oats tonight.' : ''],
+  ['soak', t => { const m = /\b(?:dried|gedroogde?)\s+((?:black |kidney |white |pinto |butter )?(?:chickpeas|kikkererwten|beans|bonen|lentils|linzen|peas|erwten))/.exec(t); if (m) return `soak the ${m[1]} tonight.`; if (/\bsoak|\bweken\b|overnight in water/.test(t) && !/overnight oats/.test(t)) { const p = /(chickpeas|kikkererwten|beans|bonen|lentils|linzen|cashews)/.exec(t); if (p) return `soak the ${p[1]} tonight.`; } return ''; }],
+  ['marinate', t => /marinat|marinade/.test(t) ? 'put it in the marinade tonight.' : ''],
+  ['dough', t => /\byeast\b|\bgist\b|dough (?:to )?rise|let (?:the )?dough|rise overnight|laten rijzen|\bproof|\bprove\b/.test(t) ? 'make the dough tonight so it can rise.' : ''],
+  ['slow', t => /slow ?cooker/.test(t) ? 'fill the slow cooker pot tonight.' : '']
+];
+function prepFor(recs: Rec[], day: string) {
+  const tom = addDays(day, 1), byId = new Map(recs.map(r => [r.id, r])), low = (v: unknown) => String(v || '').trim().toLowerCase();
+  const frz = recs.filter(r => r.kind === 'ingredients' && r.location === 'Vriezer' && r.stock !== false && (r.stock || r.frozen));
+  const out: string[] = [];
+  for (const m of recs.filter(r => r.kind === 'meals' && r.date === tom && !r.away)) {
+    const r = m.recipe ? byId.get(m.recipe) : null, name = r?.name || m.what || 'your meal', tips: string[] = [];
+    const add = (s: string) => { if (!tips.includes(s)) tips.push(s); };
+    if (m.freezer) add('move it from the freezer to the fridge tonight.');
+    const il = Array.isArray(r?.ilines) ? r!.ilines : [];
+    const lines = il.filter((x: any) => x && x.h == null).map((x: any) => low(typeof x === 'string' ? x : [x.q, x.u, x.n].filter(Boolean).join(' ')));
+    const steps = Array.isArray(r?.steps) ? r!.steps.map(low) : [low(r?.instructions)];
+    const ids = new Set([...(Array.isArray(r?.ingredients) ? r!.ingredients : []), ...(Array.isArray(m.ing) ? m.ing : [])]);
+    let frzTip = '';
+    for (const i of frz) { const n = low(i.name); if (n.length < 3 || KP_FROMFROZEN.test(n)) continue; if (ids.has(i.id) || lines.some((l: string) => l.includes(n))) { frzTip ||= `take the ${n} out of the freezer tonight.`; } }
+    for (const l of lines) { const x = /(?:frozen|diepvries|bevroren)\s+([a-zà-ÿ][a-zà-ÿ -]{2,28})/.exec(l); if (x && KP_DEFROST.test(x[1])) frzTip ||= `take the ${x[1].trim()} out of the freezer tonight.`; }
+    if (frzTip) add(frzTip);
+    const txt = [low(r?.name), low(r?.summary), low(r?.notes), ...lines, ...steps, low(m.what), low(m.notes)].filter(Boolean).join(' \n ');
+    for (const [, f] of KP_RULES) { const s = f(txt); if (s) add(s); }
+    if (tips.length) out.push(`${name}: ${tips.join(' ').replace(/^./, c => c.toUpperCase())}`);
+  }
+  return out.length ? { title: 'Prep for tomorrow', body: out.slice(0, 4).join('\n'), url: './#kitchen/today', tag: 'prep' } : null;
+}
+
 /* ---------- sending ---------- */
 async function send(uid: string, msg: { title: string; body: string; url?: string; tag?: string }) {
   const { data: subs } = await sb.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', uid);
@@ -511,6 +545,9 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const dayDone = (prefs?.dayplan || {})[now.day]?.done, oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
   // routines with "at its time": checked on every tick, from the two small routine lists only
   const rtnDue = live;
+  // prep for tomorrow: in the hour from her own time (Kitchen settings), and once more after "Remind me later"; not once she ticked Done
+  const tom = addDays(now.day, 1), pl = prefs?.prepLater || {}, prepAt = toMins(String(prefs?.prepAt || '20:00')), later = pl.d === tom && pl.at ? toMins(String(pl.at)) : null;
+  const prepK = only || prefs?.prepOff || prefs?.prepDone?.[tom] ? '' : now.mins >= prepAt && now.mins < prepAt + 60 ? 'prep' : later != null && now.mins >= later && now.mins < later + 60 ? 'prep:later' : '';
   // the bundles (or the separate messages when bundling is off)
   const bundled = cfg.bundle?.on !== false && cfg.bundle !== false;
   const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: Math.min(dt.bed - 30, 1410) };
@@ -519,7 +556,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
   const full = dueBundles.length > 0 || slots.length > 0;
   // nothing can be due: stop here, before any read
-  if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue) return 0;
+  if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue && !prepK) return 0;
   // one read per run, shared by every block: everything when a bundle or message is due (closet pieces only when
   // reminders is part of it), else only the kinds the small nudges look at
   const kinds = new Set<string>();
@@ -527,6 +564,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   if (sortDue) kinds.add('ftx');
   if (oilDue) ['naillog', 'ingredients', 'nprods'].forEach(k => kinds.add(k));
   if (rtnDue) ['rtn', 'rplan'].forEach(k => kinds.add(k));
+  if (prepK) ['meals', 'recipes', 'ingredients'].forEach(k => kinds.add(k));
   const withItems = (bundled ? dueBundles.flatMap(b => BUNDLES[b]) : slots).includes('reminders') && on('reminders');
   let loaded: Promise<Rec[]> | null = null;
   const recsOnce = () => (loaded ||= full ? loadAll(uid, withItems) : loadRecs(uid, [...kinds]));
@@ -554,6 +592,10 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
       if (now.mins >= t0 - 60 && now.mins < t0 && (force || await claim(uid, 'rtn:' + o.p.id, now.day)))
         await send(uid, { title: `${o.r.name || 'Routine'} at ${o.time}`, body: `${[].concat(o.r.steps || []).length} steps${o.r.mins ? ', about ' + o.r.mins + ' min' : ''}. Tap to start.`, url: './#care/routines', tag: 'rtn' });
     }
+  }
+  if (prepK) {
+    const m = prepFor(await recsOnce(), now.day);
+    if (m && await claim(uid, prepK, now.day)) await send(uid, m);
   }
   if (!full) return 0;
   const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
