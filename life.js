@@ -2767,14 +2767,7 @@ document.addEventListener('click', e => {
    you quit, but it can make cravings easier: something crunchy for the hands and mouth, regular meals so hunger
    doesn't feel like a craving, and drinks that replace the moments you used to smoke. */
 const QUIT_FOODS = ['Wortel', 'Komkommer', 'Bleekselderij', 'Paprika', 'Radijs', 'Appel', 'Kiwi', 'Sinaasappel', 'Broccoli', 'Popcorn (no sugar)', 'Sugar-free gum', 'Kruidenthee', 'Bruisend water', 'Gember', 'Munt', 'Zoethout (thee)'];
-const QUIT_TIPS = [
-  ['Something crunchy at hand', 'Carrot, cucumber or celery sticks, an apple or unsweetened popcorn give your hands and mouth something to do.'],
-  ['Eat regularly', 'Hunger and a craving feel alike. Three meals and a snack in between keep your blood sugar steady.'],
-  ['Ride out the wave', 'A craving usually passes within a few minutes. Drink a glass of water or a cup of tea while you wait.'],
-  ['Swap the moment', 'Coffee and alcohol often bring the urge back. Try tea after dinner, or a walk instead of the smoke break.'],
-  ['Fruit and vegetables', 'Many people find a cigarette tastes worse after fruit or vegetables, and smoking uses up vitamin C: paprika, kiwi, citrus and broccoli have plenty.'],
-  ['Get help', 'Support makes quitting much more likely. The Stoplijn (0800 1995, free) and ikstopnu.nl help, and your GP can advise on nicotine replacement.']
-];
+const QUIT_TIPS = { map: f => ['quit:wave', 'quit:swap', 'quit:fruit', 'quit:help'].map(k => [ADVICE[k].title, ADVICE[k].t, k]).map(f) };
 // the smoke-free counter: from your quit date and what you used to smoke (prefs.quit)
 const QUIT_MS = [[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [60, '2 months'], [90, '3 months'], [182, '6 months'], [365, '1 year']];
 function quitStats() {
@@ -2805,7 +2798,7 @@ function quitPage(host) {
   const missing = QUIT_FOODS.filter(n => !recs('ingredients').some(i => deUml(i.name) === deUml(n) && helpsQuit(i)));
   host.innerHTML = `${head('Stop smoking')}<div class="panels" style="margin-bottom:16px">${quitCounter()}</div><div class="ldeals">
   <div class="tiles lt3">${fTile('Recipes', String(rs.length), 'tagged Stop smoking')}${fTile('In your pantry', String(ings.length), 'things that help')}${fTile('On offer', String(deals.length), 'this week, that fit')}</div>
-  <div class="panels">${panel('What helps', `<div class="lrows qtips">${QUIT_TIPS.map(([t, d]) => `<div class="lrow"><span class="lmain"><b>${esc(t)}</b><span>${esc(d)}</span></span></div>`).join('')}</div>`)}
+  <div class="panels">${panel('What helps', `<div class="lrows qtips">${QUIT_TIPS.map(([t, d, k]) => `<button type="button" class="lrow advrow" data-adv="${k}"><span class="lmain"><b>${esc(t)} ${evTag(ADVICE[k].ev)}</b><span>${esc(d)}</span></span></button>`).join('')}</div>`)}
     ${panel('Keep these at home', `${ings.length ? `<div class="lwrap">${ings.map(i => `<button class="chip ${i.stock ? 'on' : ''}" data-act="open" data-id="${i.id}">${esc(i.name)}${i.stock ? '' : ' · out'}</button>`).join('')}</div>` : quiet('Nothing tagged yet.')}
       ${missing.length ? `<p class="dsub">Ideas</p><div class="lwrap">${missing.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div><button class="btn small" data-act="quitadd">Add these to my pantry</button>` : ''}`)}</div>
   ${(plan?.quit || []).length || plan?.quitTips ? panel('This week', `${plan.quitTips ? `<p class="lnone">${esc(plan.quitTips)}</p>` : ''}${(plan.quit || []).length ? `<div class="dmeals">${plan.quit.map(m => `<div class="dmeal"><div class="dmb"><b>${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Idea')}</b>${m.why ? `<p>${esc(m.why)}</p>` : ''}</div></div>`).join('')}</div>` : ''}`, ['kitchen/deals', 'Deals of the week']) : ''}
@@ -5025,7 +5018,7 @@ function bodyCarePage(host) {
     <div class="panels bcgrid">${brush}${devs.map(devCard).join('')}
     <section class="panel"><div class="lph3"><h3 class="mh">In use</h3><button type="button" class="btn small" data-bcnew="${T === 'All' ? 'Teeth' : T}">+ Product</button></div>${prods.length ? `<div class="bcprods">${prods.map(prodRow).join('')}</div>` : quiet(`Add your ${T === 'Body' ? 'shower gel, deodorant and lotion' : 'toothpaste, floss and toothbrush'}. Scan the barcode and the rest fills in.`)}
       ${devs.length ? '' : `<button type="button" class="chip link" data-bcdev>+ Electric toothbrush or other device</button>`}</section>
-    ${next.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Next</h3></div>${next.join('')}</section>` : ''}${productIdeasHTML(types, 3)}</div>`;
+    ${next.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Next</h3></div>${next.join('')}</section>` : ''}${T !== 'Body' ? `<section class="panel"><div class="lph3"><h3 class="mh">🔬 What works</h3></div>${advTiles(['teeth:brush', 'teeth:between', 'teeth:electric', 'teeth:acid'])}</section>` : ''}${productIdeasHTML(types, 3)}</div>`;
   if (host.dataset.bcw) return; host.dataset.bcw = '1';
   host.addEventListener('click', async e => {
     const q1 = s => e.target.closest(s); let b;
@@ -11548,7 +11541,7 @@ document.addEventListener('change', e => { const c = e.target; if (C && c.matche
 document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-reset]')) return; const [, wk, k] = c.dataset.reset.split(':'), key = 'reset:' + wk; let s = new Set(); try { s = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {} c.checked ? s.add(k) : s.delete(k); try { localStorage.setItem(key, JSON.stringify([...s])); } catch {} c.closest('.lrow')?.classList.toggle('gone', c.checked); });
 
 /* Life › Body */
-const PHASES = d => d <= 5 ? ['Period', 'Take it easy: walking, stretching, yoga. Iron-rich food helps (red meat, spinach, egg).'] : d <= 13 ? ['Follicular phase', 'Usually more energy: a good moment for heavy strength training.'] : d <= 16 ? ['Ovulation', 'Often your strongest days. Mind your warm-up.'] : ['Luteal phase', 'Energy can dip. Moderate training, an extra snack, look after your skin.'];
+const PHASES = d => { const ph = d <= 5 ? 'Period' : d <= 13 ? 'Follicular' : d <= 16 ? 'Ovulation' : 'Luteal', a = cycleAdv(ph).find(x => x.ev && x.topic === 'cycle' && !/fertile/.test(x.key)); return [{ Period: 'Period', Follicular: 'Follicular phase', Ovulation: 'Ovulation', Luteal: 'Luteal phase' }[ph], a ? a.t : '']; };
 function bodyToday(host) {
   const t = today(), cs = cleanStats(), cy = cycleStats(), nl = nlOn(t) || {};
   const sl = recs('sleep').filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date))[0], slept = sl?.date === t ? sl : null;
@@ -11893,7 +11886,7 @@ function resTips(list, area, extra) {
   const fresh = mark ? resDefaults(list, area).filter(d => !(mark.seen || []).includes(d.key)) : [];
   const tip = t => edit ? `<div class="lrow resedit"><span class="lmain"><b>${esc(t.title)}</b><span>${esc(String(t.text || t.url || '').slice(0, 90))}</span></span><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="-1" aria-label="Move up">↑</button><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="1" aria-label="Move down">↓</button><button class="btn small" data-act="open" data-id="${t.id}" aria-label="Edit">✏️</button><button class="btn small" data-act="resdel" data-id="${t.id}" aria-label="Delete">🗑</button></div>`
     : t.url ? `<div class="lrow"><a class="lmain" href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b>${t.text ? `<span>${esc(t.text)}</span>` : ''}</a></div>`
-    : `<details class="fitres"><summary><b>${esc(t.title)}</b></summary><p class="lpre">${esc(t.text)}</p>${extra ? extra(t) : ''}</details>`;
+    : (a => `<details class="fitres"><summary><b>${esc(t.title)}</b>${a ? ' ' + evTag(a.ev) : ''}</summary><p class="lpre">${esc(t.text)}</p>${a ? `<button type="button" class="linkbtn" data-adv="${esc(a.key)}">📚 Sources and things to try ›</button>` : ''}${extra ? extra(t) : ''}</details>`)(area && advByTitle(area, t.title));
   const bar = area ? `<div class="resbar">${edit ? `<button class="btn small primary" data-act="resdone">Done</button><button class="btn small" data-act="resgroup" data-v="${esc(area)}">+ Block</button><button class="btn small" data-act="resreset" data-v="${esc(area)}">Back to the original</button>` : `<button class="btn small" data-act="resedit" data-v="${esc(area)}">✏️ Edit tips</button>`}${fresh.length ? `<button class="btn small primary" data-act="resnew" data-v="${esc(area)}">${plural(fresh.length, 'new tip')} from the app</button>` : ''}</div>` : '';
   return bar + groups.map(({ g, l }) => panel(g, edit ? `<div class="lrows">${l.map(tip).join('')}</div><button class="btn small mmore" data-act="resadd" data-v="${esc(area)}" data-g="${esc(g)}">+ Tip</button>` : l.map(tip).join(''))).join('');
 }
@@ -12375,11 +12368,9 @@ function sleepRate(id, q) {
   (r ? save(r, { quality: x[0], rested: x[1] }) : create('sleep', { date: today(), quality: x[0], rested: x[1] })).then(() => C.toast(`${x[2]} Saved`)).catch(() => {});
 }
 const sleepHours = r => { if (num(r.hours) != null) return num(r.hours); const b = hhmm(r.bed), u = hhmm(r.up); if (b == null || u == null) return null; let d = u - b; if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
-const SLEEP_RES = [['Sleeping better', [
-  ['A steady rhythm', 'The same bedtime and wake time, also at the weekend (within an hour), is the strongest thing you can do for your sleep.'],
-  ['Caffeine and screens', 'No coffee or matcha after 14:00. Put your phone away 30 minutes before bed; reading or stretching helps you wind down.'],
-  ['Joints and alcohol', 'Both help you fall asleep, but give lighter, more broken sleep. Your log shows how you feel the morning after.'],
-  ['Your cycle', 'Many people sleep worse in the days before their period. A cooler room and a fixed evening routine help.'],
+const SLEEP_RES = [['Sleeping better', [['A steady rhythm', 'Get up at about the same time every day, also at weekends.'], ['Daylight and dim evenings', 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.'],
+  ['Caffeine', 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.'], ['A cool, dark room', 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.'],
+  ['How much sleep', 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.'], ['Sleep and your cycle', 'Lighter, more broken sleep is common in the days before your period.'],
   ['When to see someone', 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.']]]];
 function sleepPage(host) {
   const l = byDate('sleep'), t = today(), last = l[0];
@@ -12412,10 +12403,10 @@ const ADVICE = {};
    Every tip the app gives has an evidence label and its sources. No evidence, no tip: where research does not back a tip,
    the app only suggests something concrete from your own app (a recipe, a workout, a routine). */
 const EV = { strong: ['🟢', 'Strong evidence', 'Backed by guidelines, large reviews or many studies.'], some: ['🟡', 'Some evidence', 'Backed by a few studies or expert guidance; not settled yet.'] };
-const SRC_TYPES = { study: ['🔬', 'Studies'], official: ['🏛️', 'Official'], expert: ['🩺', 'Experts'] };
+const SRC_TYPES = { study: ['🔬', 'Studies', 'Study'], official: ['🏛️', 'Official', 'Official guidance'], expert: ['🩺', 'Experts', 'Expert'] };
 const SRC_TOPICS = [['cycle', '🌱', 'Cycle', 'care/cycle'], ['food', '🍽', 'Food', 'kitchen/today'], ['training', '💪', 'Training', 'fit/routine'], ['sleep', '😴', 'Sleep', 'care/sleep'],
   ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['money', '💶', 'Money', 'money/today']];
-const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}">${EV[ev][0]} ${EV[ev][1].split(' ')[0]}</span>` : '';
+const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}"><i class="evdot"></i>${EV[ev][1].split(' ')[0]}</span>` : '';
 const srcType = u => /pubmed|ncbi|doi\.org|cochrane|jamanetwork|nejm|bmj|thelancet|springer|wiley|sciencedirect|frontiersin|mdpi|nature\.com|academic\.oup|journals\./i.test(u) ? 'study' : /youtube|youtu\.be|instagram|tiktok|substack|blog/i.test(u) ? 'expert' : 'official';
 // every source in the app: the researched list plus the reading lists that already lived on the Skin, Hair, Nails and Sleep tabs
 function allSources() {
@@ -12425,8 +12416,11 @@ function allSources() {
   try { add('skin', SKIN_RES); add('hair', HAIR_RES); add('nails', NAIL_RES); add('sleep', SLEEP_RES); } catch { }
   return out;
 }
+const RES_TOPIC = { Training: 'training', Sleep: 'sleep', Skin: 'skin', Hair: 'hair', Nails: 'nails' };
+const advByTitle = (area, title) => Object.values(ADVICE).find(a => a.topic === RES_TOPIC[area] && a.title === title && a.ev);
+const advTiles = keys => `<div class="ccoach">${keys.map(k => ADVICE[k]).filter(Boolean).map(a => `<button type="button" class="${a.ev ? '' : 'cc-try'}" data-adv="${esc(a.key)}"><b>${esc(a.title)}</b><p>${esc(a.t)}</p>${a.ev ? evTag(a.ev) : ''}</button>`).join('')}</div>`;
 const srcById = id => SOURCES.find(s => s.id === id);
-const srcRow = s => `<a class="srcrow" href="${esc(s.url)}" target="_blank" rel="noopener"><span>${SRC_TYPES[s.type]?.[0] || '🔗'}</span><span><b>${esc(s.title)}</b><small>${esc([s.by, SRC_TYPES[s.type]?.[1].replace(/s$/, '')].filter(Boolean).join(' · '))} ↗</small></span></a>`;
+const srcRow = s => `<a class="srcrow" href="${esc(s.url)}" target="_blank" rel="noopener"><span>${SRC_TYPES[s.type]?.[0] || '🔗'}</span><span><b>${esc(s.title)}</b><small>${esc([s.by, SRC_TYPES[s.type]?.[2]].filter(Boolean).join(' · '))} ↗</small></span></a>`;
 
 // suggestions from your own app per kind of tip: recipes, video workouts and routines, refreshed with ↻
 const SUG_RE = {
@@ -12499,34 +12493,171 @@ const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); retur
 function sourcesPage(host) {
   const all = allSources(), ty = L.srcType || 'all', tp = L.srcTopic || '';
   const shown = all.filter(s => (ty === 'all' || s.type === ty) && (!tp || s.topic === tp));
-  const tipsFor = s => Object.values(ADVICE).filter(a => [].concat(a.src || []).includes(s.id));
+  const tipsFor = s => { const seen = new Set(); return Object.values(ADVICE).filter(a => a.ev && [].concat(a.src || []).includes(s.id) && !seen.has(a.title) && seen.add(a.title)); };
   const seg = `<div class="seg" role="group" aria-label="Kind of source">${[['all', 'All'], ...Object.entries(SRC_TYPES).map(([k, v]) => [k, v[1]])].map(([k, l]) => `<button type="button" data-srcf="${k}" aria-pressed="${ty === k}">${l}</button>`).join('')}</div>`;
   const chips = `<div class="lwrap srcchips">${SRC_TOPICS.filter(t => all.some(s => s.topic === t[0])).map(([k, e, l]) => `<button type="button" class="chip ${tp === k ? 'on' : ''}" data-srct="${k}" aria-pressed="${tp === k}">${e} ${l} <small>${all.filter(s => s.topic === k).length}</small></button>`).join('')}</div>`;
   const groups = SRC_TOPICS.map(([k, e, l]) => [k, e, l, shown.filter(s => s.topic === k)]).filter(g => g[3].length);
   host.innerHTML = `<div class="viewhead"><h1>📚 Sources</h1><span class="sub">Where the app's advice comes from. A tip only shows when research or official guidance backs it.</span></div>
     <div class="srcbar">${seg}${chips}</div>
-    <div class="srcgrid">${groups.map(([k, e, l, list]) => panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}">${EV[a.ev]?.[0] || ''} ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>`)).join('') || quiet('No sources for this filter.')}</div>
+    <div class="srcgrid">${groups.map(([k, e, l, list]) => panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}"><i class="evdot ev-${a.ev}"></i> ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>`)).join('') || quiet('No sources for this filter.')}</div>
     <p class="lnone srcnote">Sources are general information, not medical advice. For anything that worries you, ask your GP.</p>`;
 }
 
+// the researched sources: every link was opened and checked (Nov 2026)
+const S = (id, topic, type, title, by, url) => ({ id, topic, type, title, by, url });
+SOURCES.push(
+  S('mcnulty-2020', 'cycle', 'study', 'The effects of menstrual cycle phase on exercise performance in eumenorrheic women: a systematic review and meta-analysis', 'Sports Medicine, 2020', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7497427/'),
+  S('colenso-semple-2023', 'cycle', 'study', 'Current evidence shows no influence of women\'s menstrual cycle phase on acute strength performance or adaptations to resistance exercise training', 'Frontiers in Sports and Active Living, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834/'),
+  S('kissow-2022', 'cycle', 'study', 'Effects of follicular and luteal phase-based menstrual cycle resistance training on muscle strength and mass', 'Sports Medicine, 2022', 'https://researchprofiles.ku.dk/en/publications/effects-of-follicular-and-luteal-phase-based-menstrual-cycle-resi/'),
+  S('acl-2023', 'cycle', 'study', 'Effects of the menstrual cycle phase on anterior cruciate ligament injury risk surrogates: a systematic review', 'PLoS One, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9879429/'),
+  S('wilcox-2000', 'cycle', 'study', 'The timing of the "fertile window" in the menstrual cycle: day specific estimates from a prospective study', 'BMJ, 2000', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC27529/'),
+  S('bull-2019', 'cycle', 'study', 'Real-world menstrual cycle characteristics of more than 600,000 menstrual cycles', 'npj Digital Medicine, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244/'),
+  S('nhs-nfp', 'cycle', 'official', 'Natural family planning', 'NHS', 'https://www.nhs.uk/contraception/methods-of-contraception/natural-family-planning/'),
+  S('hmb-iron-2021', 'cycle', 'study', 'A review of clinical guidelines on iron deficiency and anaemia in women with heavy menstrual bleeding', 'Advances in Therapy, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7695235/'),
+  S('nhs-heavy-periods', 'cycle', 'official', 'Heavy periods', 'NHS', 'https://www.nhs.uk/conditions/heavy-periods/'),
+  S('nhs-iron', 'food', 'official', 'Vitamins and minerals: iron', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/iron/'),
+  S('nhs-period-pain', 'cycle', 'official', 'Period pain', 'NHS', 'https://www.nhs.uk/conditions/period-pain/'),
+  S('heat-2026', 'cycle', 'study', 'Heat therapy for primary dysmenorrhea: a systematic review and meta-analysis', 'Frontiers in Medicine, 2026', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/'),
+  S('nhs-pms', 'cycle', 'official', 'PMS (premenstrual syndrome)', 'NHS', 'https://www.nhs.uk/conditions/pre-menstrual-syndrome/'),
+  S('tucker-2024', 'cycle', 'study', 'The effect of the menstrual cycle on energy intake: a systematic review and meta-analysis', 'Nutrition Reviews, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11819481/'),
+  S('shechter-2010', 'cycle', 'study', 'Sleep, hormones, and circadian rhythms throughout the menstrual cycle', 'International Journal of Endocrinology, 2010', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2817387/'),
+  S('sundstrom-2014', 'cycle', 'study', 'Menstrual cycle influence on cognitive function and emotion processing', 'Frontiers in Neuroscience, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4241821/'),
+  S('geller-2014', 'cycle', 'study', 'Perimenstrual flare of adult acne', 'Journal of Clinical and Aesthetic Dermatology, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4142818/'),
+  S('aad-adult-acne', 'skin', 'official', 'Adult acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/really-acne/adult-acne'),
+  S('aad-acne-tips', 'skin', 'official', 'Acne: tips for managing', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips'),
+  S('skin-barrier-2025', 'cycle', 'study', 'Menopause, menstrual cycle, and skin barrier function', 'Skin Research and Technology, 2025', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12206585/')
+);
+// one tip: key, where it belongs, title, short chip, the tip, evidence, sources, what to suggest from your app, longer text for the sheet
+const A = (key, topic, title, chip, t, ev, src, sug, long) => { ADVICE[key] = { key, topic, title, chip, t, ev, src, sug, long }; };
+const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['wilcox-2000', 'bull-2019', 'nhs-nfp'], '',
+  'You can get pregnant in the 5 days before ovulation and on ovulation day. The app guesses ovulation at 14 days before your next period, but in real cycles it often falls earlier or later, so the window is an estimate. Never use it as birth control.'];
+// Period
+A('cycle:Period:food', 'cycle', '🍲 Iron', ['🥩', 'Iron-rich food'], 'Heavy periods can lower your iron: include iron-rich food like red meat, beans, lentils or fortified cereal.', 'some', ['hmb-iron-2021', 'nhs-iron', 'nhs-heavy-periods'], 'iron',
+  'Heavy periods can lower your iron, which makes you tired. Include iron-rich food like red meat, beans, lentils or fortified cereal; vitamin C in the same meal helps you absorb it. Often tired, short of breath or bleeding through a pad or tampon every hour or two? See your GP.');
+A('cycle:Period:sport', 'cycle', '🚶🏾‍♀️ Movement', ['🚶🏾‍♀️', 'Gentle movement'], 'Gentle movement like walking, yoga or swimming can ease cramps; harder training is fine if you feel up to it.', 'some', ['nhs-period-pain', 'mcnulty-2020'], 'gentle');
+A('cycle:Period:energy', 'cycle', '🔥 Cramps', ['🔥', 'Heat for cramps'], 'A heat pad or a warm bath eases cramps, and rest when your body asks for it.', 'strong', ['heat-2026', 'nhs-period-pain'], 'wind',
+  'Heat on your belly (a heat pad, hot water bottle or warm bath) eases period pain; reviews of many trials back it. Painkillers like ibuprofen also help. Pain that stops you from doing normal things is worth a visit to your GP.');
+A('cycle:Period:fertile', ...FERTILE);
+// Follicular
+A('cycle:Follicular:sport', 'cycle', '🏋🏾‍♀️ Training', ['🏋🏾‍♀️', 'Train as usual'], 'Train hard whenever you feel good: research finds no clear gain from timing heavy training to this phase.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength',
+  'Many apps say to train heaviest now. Reviews of the research find no clear difference in strength or muscle growth between phases, so the best plan is a steady one: train hard when you feel good, lighter when you do not.');
+A('cycle:Follicular:skin', 'cycle', '✨ New products', ['🧴', 'One new product at a time'], 'Add one new product at a time and give it a few weeks: there is little evidence for a "best skin" week.', 'some', ['aad-acne-tips', 'skin-barrier-2025'], 'skin');
+A('cycle:Follicular:food', 'cycle', '🥗 Try this', null, 'No special diet for this phase: vegetables, fish and whole grains are good all month.', '', ['tucker-2024'], 'veg');
+A('cycle:Follicular:fertile', ...FERTILE);
+// Ovulation
+A('cycle:Ovulation:sport', 'cycle', '🔥 Warm-up', ['🔥', 'Warm up well'], 'Warm up well every session: there is no reliable strength peak now and the evidence on looser joints is mixed.', 'some', ['mcnulty-2020', 'colenso-semple-2023', 'acl-2023'], 'strength');
+A('cycle:Ovulation:fertile', ...FERTILE);
+A('cycle:Ovulation:food', 'cycle', '🍳 Try this', null, 'No special diet for ovulation: protein spread over the day helps your training all month.', '', ['tucker-2024'], 'protein');
+A('cycle:Ovulation:energy', 'cycle', '🧘🏾‍♀️ Try this', null, 'No proven tip for this phase. Something from your app to try today.', '', [], 'stretch');
+// Luteal
+A('cycle:Luteal:food', 'cycle', '🥜 Cravings', ['🥜', 'Protein snack'], 'Hungrier or craving sweets is common now: regular smaller meals with protein and fibre can help.', 'some', ['tucker-2024', 'nhs-pms'], 'snack');
+A('cycle:Luteal:sport', 'cycle', '🏃🏾‍♀️ Keep moving', ['🏃🏾‍♀️', 'Keep training'], 'Keep training as usual: regular exercise can ease PMS. Adjust rest or effort to how you feel.', 'some', ['nhs-pms', 'mcnulty-2020', 'colenso-semple-2023'], 'gentle');
+A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms', 'shechter-2010', 'sundstrom-2014'], 'wind');
+A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['geller-2014', 'aad-adult-acne', 'aad-acne-tips'], 'skin',
+  'A flare in the week before your period is common in adult acne (forehead, cheeks and around the mouth). Keep your usual routine instead of adding more products, do not pick, and see a dermatologist if it keeps coming back.');
+A('cycle:Luteal:fertile', ...FERTILE);
+const COACH_AREAS = [['food', 'Food'], ['sport', 'Sport'], ['energy', 'Energy'], ['skin', 'Skin'], ['fertile', 'Fertile']];
+const cycleAdv = ph => COACH_AREAS.map(([k]) => ADVICE[`cycle:${ph}:${k}`]).filter(Boolean).sort((a, b) => (b.ev ? 1 : 0) - (a.ev ? 1 : 0));
+SOURCES.push(
+  S('gr-rgv-2015', 'food', 'official', 'Richtlijnen goede voeding 2015', 'Gezondheidsraad, 2015', 'https://www.gezondheidsraad.nl/documenten/adviezen/2015/11/04/richtlijnen-goede-voeding-2015'),
+  S('kromhout-2016', 'food', 'study', 'The 2015 Dutch food-based dietary guidelines', 'European Journal of Clinical Nutrition, 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5399142/'),
+  S('vc-groente', 'food', 'official', 'Groente', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/groente.aspx'),
+  S('vc-eiwitten', 'food', 'official', 'Eiwitten', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/eiwitten.aspx'),
+  S('issn-protein-2017', 'food', 'study', 'International Society of Sports Nutrition position stand: protein and exercise', 'J Int Soc Sports Nutrition, 2017', 'https://pubmed.ncbi.nlm.nih.gov/28642676/'),
+  S('morton-2018', 'food', 'study', 'Protein supplementation and resistance training gains in muscle mass and strength: a meta-analysis', 'British Journal of Sports Medicine, 2018', 'https://pubmed.ncbi.nlm.nih.gov/28698222/'),
+  S('vc-vocht', 'food', 'official', 'Vochtbalans', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vocht.aspx'),
+  S('vc-ijzer', 'food', 'official', 'IJzer in voeding', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/ijzer.aspx'),
+  S('lpi-vitc', 'food', 'expert', 'Vitamin C', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-C'),
+  S('nhs-teeth', 'teeth', 'official', 'How to keep your teeth clean', 'NHS', 'https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/'),
+  S('cochrane-fluoride-2019', 'teeth', 'study', 'Fluoride toothpastes of different concentrations for preventing dental caries', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30829399/'),
+  S('cochrane-interdental-2019', 'teeth', 'study', 'Home use of interdental cleaning devices, in addition to toothbrushing', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30968949/'),
+  S('cochrane-powered-2014', 'teeth', 'study', 'Powered versus manual toothbrushing for oral health', 'Cochrane, 2014', 'https://pubmed.ncbi.nlm.nih.gov/24934383/'),
+  S('wait-scoping-2024', 'teeth', 'study', 'Should we wait to brush our teeth? A scoping review on caries and erosive tooth wear', 'Caries Research, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38621371/'),
+  S('delayed-brushing-2020', 'teeth', 'study', 'Does delayed toothbrushing after erosive foods or drinks decrease tooth wear? A meta-analysis', 'Clinical Oral Investigations, 2020', 'https://pubmed.ncbi.nlm.nih.gov/33052542/'),
+  S('thuisarts-stoppen', 'quit', 'official', 'Ik wil stoppen met roken', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/stoppen-met-roken/ik-wil-stoppen-met-roken'),
+  S('ikstopnu-volhouden', 'quit', 'official', 'Gestopt met roken: hoe hou ik vol?', 'Ikstopnu (Trimbos-instituut)', 'https://www.ikstopnu.nl/zo-blijf-je-gestopt-met-roken/'),
+  S('mcclernon-2007', 'quit', 'study', 'The effects of foods, beverages, and other factors on cigarette palatability', 'Nicotine & Tobacco Research, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17454706/'),
+  S('haibach-2013', 'quit', 'study', 'A longitudinal evaluation of fruit and vegetable consumption and cigarette smoking', 'Nicotine & Tobacco Research, 2013', 'https://pubmed.ncbi.nlm.nih.gov/22614546/'),
+  S('cochrane-nrt-2018', 'quit', 'study', 'Nicotine replacement therapy versus control for smoking cessation', 'Cochrane, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29852054/'),
+  S('cochrane-phone-2019', 'quit', 'study', 'Telephone counselling for smoking cessation', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/31045250/'),
+  S('cochrane-combined-2016', 'quit', 'study', 'Combined pharmacotherapy and behavioural interventions for smoking cessation', 'Cochrane, 2016', 'https://pubmed.ncbi.nlm.nih.gov/27009521/'),
+  S('rijksoverheid-hulp', 'quit', 'official', 'Kan ik hulp krijgen als ik wil stoppen met roken?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/roken/vraag-en-antwoord/hulp-bij-stoppen-met-roken'),
+  S('acsm-2009', 'training', 'official', 'ACSM position stand: progression models in resistance training for healthy adults', 'Medicine & Science in Sports & Exercise, 2009', 'https://europepmc.org/article/MED/19204579'),
+  S('schoenfeld-2017', 'training', 'study', 'Weekly resistance training volume and increases in muscle mass: a meta-analysis', 'Journal of Sports Sciences, 2017', 'https://europepmc.org/article/MED/27433992'),
+  S('rest-2024', 'training', 'study', 'Give it a rest: inter-set rest interval duration and muscle hypertrophy (meta-analysis)', 'Frontiers in Sports and Active Living, 2024', 'https://europepmc.org/article/MED/39205815'),
+  S('refalo-2023', 'training', 'study', 'Resistance training proximity-to-failure and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2023', 'https://europepmc.org/article/MED/36334240'),
+  S('schoenfeld-2015', 'training', 'study', 'Repetition duration during resistance training and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2015', 'https://europepmc.org/article/MED/25601394'),
+  S('swain-2020', 'training', 'study', 'No consensus on causality of spine postures or physical exposure and low back pain: a review of reviews', 'Journal of Biomechanics, 2020', 'https://europepmc.org/article/MED/31451200'),
+  S('neck-posture-2023', 'training', 'study', 'Is neck pain related to head and neck posture? A meta-analysis', 'Indian Journal of Orthopaedics, 2023', 'https://europepmc.org/article/MED/36825268'),
+  S('office-neck-2024', 'training', 'study', 'Exercise for office workers with chronic neck pain: a meta-analysis', 'Applied Ergonomics, 2024', 'https://europepmc.org/article/MED/38219373'),
+  S('who-2020', 'training', 'official', 'WHO 2020 guidelines on physical activity and sedentary behaviour', 'British Journal of Sports Medicine, 2020', 'https://europepmc.org/article/MED/33239350'),
+  S('cochrane-ergo-2018', 'training', 'study', 'Ergonomic interventions for preventing upper limb and neck disorders in office workers', 'Cochrane, 2018', 'https://europepmc.org/article/MED/30350850'),
+  S('nhs-neck-pain', 'training', 'official', 'Neck pain', 'NHS', 'https://www.nhs.uk/conditions/neck-pain/'),
+  S('nhs-back-pain', 'training', 'official', 'Back pain', 'NHS', 'https://www.nhs.uk/conditions/back-pain/'),
+  S('thuisarts-nek', 'training', 'official', 'Pijn in je nek, stijve nek', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/nekpijn'),
+  S('nibud-buffer-2026', 'money', 'official', 'Hoeveel geld heb je als financiële buffer nodig?', 'Kassa (BNNVARA) on Nibud advice, 2026', 'https://www.bnnvara.nl/kassa/artikelen/hoeveel-geld-heb-je-als-financiele-buffer-nodig-op-je-spaarrekening'),
+  S('wijzer-5-stappen', 'money', 'official', '5 stappen om je inkomsten en uitgaven op een rij te zetten', 'Wijzer in geldzaken', 'https://www.wijzeringeldzaken.nl/geldzaken-op-orde/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten.pdf'),
+  S('kellogg-debt', 'money', 'expert', 'To beat debt, consider starting small (Gal & McShane)', 'Kellogg Insight, 2014', 'https://insight.kellogg.northwestern.edu/article/to_beat_debt_consider_starting_small'),
+  S('thaler-2004', 'money', 'study', 'Save More Tomorrow: using behavioral economics to increase employee saving', 'Journal of Political Economy, 2004', 'https://ideas.repec.org/a/ucp/jpolec/v112y2004is1ps164-s187.html'),
+  S('thuisarts-slaap', 'sleep', 'official', 'Ik wil beter slapen: slaapadviezen', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/slecht-slapen/ik-wil-beter-slapen-slaapadviezen'),
+  S('nhs-sleep', 'sleep', 'official', 'How to fall asleep faster and sleep better', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/'),
+  S('sleep-regularity-2025', 'sleep', 'study', 'Sleep regularity as an important component of sleep hygiene: a systematic review', 'Sleep Medicine Reviews, 2025', 'https://europepmc.org/article/MED/41259946'),
+  S('brown-2022', 'sleep', 'study', 'Recommendations for daytime, evening and nighttime indoor light exposure', 'PLoS Biology, 2022', 'https://europepmc.org/article/MED/35298459'),
+  S('drake-2013', 'sleep', 'study', 'Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed', 'Journal of Clinical Sleep Medicine, 2013', 'https://europepmc.org/article/MED/24235903'),
+  S('okamoto-2012', 'sleep', 'study', 'Effects of thermal environment on sleep and circadian rhythm', 'Journal of Physiological Anthropology, 2012', 'https://europepmc.org/article/MED/22738673'),
+  S('nsf-2015', 'sleep', 'official', 'National Sleep Foundation\'s sleep duration recommendations', 'Sleep Health, 2015', 'https://europepmc.org/article/MED/29073412')
+);
+// food
+A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'gr-rgv-2015', 'vc-groente'], 'veg',
+  'Aim for at least 250 g of vegetables and 2 pieces of fruit a day, choose wholegrain bread and grains, and eat fish (preferably oily) once a week. The Dutch Health Council rates the evidence for a lower risk of heart disease and stroke as convincing.');
+A('food:protein', 'food', '🍳 Protein', ['🍳', 'Protein over the day'], 'About 0.8 g protein per kg a day; with strength training around 1.6 g per kg, spread over your meals.', 'some', ['vc-eiwitten', 'morton-2018', 'issn-protein-2017'], 'protein',
+  'Most adults need about 0.8 g of protein per kg body weight a day. If you strength train, around 1.6 g per kg spread over your meals helps muscle gains a bit; more than that adds little.');
+A('food:drink', 'food', '💧 Drinking', ['💧', '1.5 litres a day'], 'Drink at least about 1.5 litres a day: water, tea, coffee and milk all count. More when it is hot or you sweat.', 'some', ['vc-vocht'], '');
+A('food:iron', 'food', '🥩 Iron', ['🥩', 'Iron with vitamin C'], 'Iron from meat, fish, legumes, wholegrain, nuts and greens; fruit or vegetables in the same meal help you absorb it.', 'strong', ['vc-ijzer', 'lpi-vitc', 'nhs-iron'], 'iron');
+// teeth
+A('teeth:brush', 'teeth', '🪥 Brushing', ['🪥', '2 × 2 minutes'], 'Brush twice a day for two minutes with fluoride toothpaste (at least 1,350 ppm), once last thing at night.', 'strong', ['cochrane-fluoride-2019', 'nhs-teeth'], '');
+A('teeth:between', 'teeth', '🧵 Between your teeth', ['🧵', 'Interdental brushes'], 'Cleaning between your teeth on top of brushing may calm your gums a little; interdental brushes seem to work slightly better than floss.', 'some', ['cochrane-interdental-2019', 'nhs-teeth'], '');
+A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['cochrane-powered-2014', 'nhs-teeth'], '');
+A('teeth:acid', 'teeth', '🍋 After acidic food', ['🍋', 'No need to wait'], 'Newer reviews find waiting to brush after acidic food does not protect your enamel when you use fluoride toothpaste; sipping acidic drinks less often helps most.', 'some', ['wait-scoping-2024', 'delayed-brushing-2020'], '');
+// smoke-free
+A('quit:wave', 'quit', 'Ride out the wave', ['🌊', 'It passes'], 'A strong craving usually passes in 3 to 5 minutes: distract yourself until it fades, with water, tea or a short walk.', 'some', ['thuisarts-stoppen', 'ikstopnu-volhouden'], '');
+A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen', 'mcclernon-2007'], '');
+A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and people who eat more of them stay quit more often (a link, not proof).', 'some', ['mcclernon-2007', 'haibach-2013', 'lpi-vitc'], 'veg');
+A('quit:help', 'quit', 'Get help', ['🤝', 'Get help'], 'Nicotine replacement raises your chance of quitting by 50 to 60%; coaching by phone (Stoplijn 0800 1995) or your GP helps too, and both together work best.', 'strong', ['cochrane-nrt-2018', 'cochrane-phone-2019', 'cochrane-combined-2016', 'rijksoverheid-hulp'], '');
+// training
+A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['acsm-2009', 'schoenfeld-2017', 'rest-2024'], 'strength');
+A('training:rir', 'training', 'Reps in the tank', ['🛢️', '1–3 reps left'], 'Finish most sets with 1 to 3 reps left in the tank: going all the way to failure gives no clear extra muscle.', 'strong', ['refalo-2023'], 'strength');
+A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['acsm-2009'], 'strength');
+A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control: anything from 1 to 4 seconds works about equally well, so a special slow tempo is not needed.', 'some', ['schoenfeld-2015', 'acsm-2009'], '');
+A('training:posture', 'training', 'There is no perfect posture', ['🪑', 'Change position'], 'Sitting posture has only a loose link with neck and back pain: changing position often matters more than holding a "good" one.', 'some', ['swain-2020', 'neck-posture-2023'], 'stretch');
+A('training:officepain', 'training', 'What helps office pain', ['💪', 'Strength for your neck'], 'Strength exercises for your neck, shoulders and upper back can reduce neck pain in office workers; staying active beats resting.', 'some', ['office-neck-2024', 'nhs-back-pain', 'thuisarts-nek'], 'stretch');
+A('training:breaks', 'training', 'Move between sitting', ['🚶🏾‍♀️', 'Short breaks'], 'Swapping sitting for any movement, even light, is good for you; there is no proven ideal interval, so a reminder every 30 to 60 minutes is sensible.', 'some', ['who-2020', 'cochrane-ergo-2018', 'nhs-neck-pain'], 'stretch');
+A('training:gp', 'training', 'When to see someone', ['🩺', 'See your GP'], 'See your GP if neck or back pain is not better after a few weeks, stops daily things, is worse at night, or comes with pins and needles, numbness or weakness.', 'strong', ['nhs-neck-pain', 'nhs-back-pain', 'thuisarts-nek'], '');
+A('training:cycle', 'training', 'Training and your cycle', ['🌱', 'Train as usual'], 'Reviews find no clear difference in strength or muscle growth between cycle phases: train hard when you feel good, lighter when you do not.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength');
+// money
+A('money:buffer', 'money', 'A buffer', ['🛟', 'Keep a buffer'], 'Keep a buffer for surprise costs. How much depends on your situation: the Nibud BufferBerekenaar tells you; saving about 10% of your income gets you there.', 'some', ['nibud-buffer-2026', 'wijzer-5-stappen'], '');
+A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['kellogg-debt'], '');
+A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen', 'thaler-2004'], '');
+A('money:fixed', 'money', 'Know your fixed costs', ['🧾', 'Fixed costs first'], 'List your income and fixed costs per month, include yearly bills, and see what is left for daily spending and saving.', 'some', ['wijzer-5-stappen'], '');
+// sleep
+A('sleep:rhythm', 'sleep', 'A steady rhythm', ['⏰', 'Same wake time'], 'Get up at about the same time every day, also at weekends.', 'some', ['thuisarts-slaap', 'nhs-sleep', 'sleep-regularity-2025'], 'wind');
+A('sleep:light', 'sleep', 'Daylight and dim evenings', ['🌞', 'Daylight early'], 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.', 'some', ['thuisarts-slaap', 'brown-2022'], 'wind');
+A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['drake-2013', 'thuisarts-slaap'], '');
+A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep', 'okamoto-2012'], '');
+A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['nsf-2015'], '');
+A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['shechter-2010', 'nhs-pms'], 'wind');
+A('sleep:gp', 'sleep', 'When to see someone', ['🩺', 'See your GP'], 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.', 'some', ['thuisarts-slaap'], '');
+
 const PHASE_TIPS = {
-  Period: ['🩸', 'Rest is fine: walks, stretching and light training. Iron-rich food (meat, spinach, lentils if you like them) and warm meals. Plan lighter work days if you can. Skin can be drier: extra moisture.'],
-  Follicular: ['🌱', 'Energy rises: a good time for your heaviest gym sessions and new things. Fresh food and lots of vegetables. Good days for planning and starting projects.'],
-  Ovulation: ['☀️', 'Often your strongest and most social days: good for filming content, meetings and hard workouts. Warm up well.'],
-  Luteal: ['🍂', 'You may tire sooner and crave sweets: plan protein and a hearty snack, and keep sugar steady. Keep the weights, rest a bit longer. Skin can break out: be gentle and consistent.']
+  Period: ['🩸', 'Day 1 until your period stops. Tap a tile for what research backs and things from your app to try.'],
+  Follicular: ['🌱', 'From the end of your period until ovulation. Tap a tile for what research backs and things from your app to try.'],
+  Ovulation: ['☀️', 'Around ovulation, an estimate. Tap a tile for what research backs and things from your app to try.'],
+  Luteal: ['🍂', 'From ovulation until your next period. Tap a tile for what research backs and things from your app to try.']
 };
 // the cycle coach: per phase what helps for food, sport, energy and skin (general guidance, not medical advice)
-const PHASE_COACH = {
-  Period: { nl: 'Period', food: 'Warm meals and iron: beef, spinach, an egg. Drink enough.', sport: 'Walks, stretching, gentle pilates. Heavier is fine if you feel good.', energy: 'Plan less and allow rest; an early night helps.', skin: 'Skin can be drier: extra hydration, no new actives.' },
-  Follicular: { nl: 'Follicular', food: 'Fresh and colourful: lots of vegetables, fish and whole grains.', sport: 'Your strongest weeks to build: train heavier and try new things.', energy: 'Energy rises: good for planning, learning and new projects.', skin: 'Skin is often at its best: a good moment for a new product or exfoliant.' },
-  Ovulation: { nl: 'Ovulation', food: 'Light and nourishing, with enough protein around training.', sport: 'Peak strength: intervals and heavy sets, warm up well.', energy: 'Social and visible: good for filming, meetings and presenting.', skin: 'More oil possible: light textures and a double cleanse.' },
-  Luteal: { nl: 'Luteal', food: 'Protein and a hearty snack; keep blood sugar steady. Craving sweets is normal.', sport: 'Keep training, rest longer between sets; more pilates and walks in the last days.', energy: 'You may tire sooner: plan buffer time and say no more often.', skin: 'Breakouts around the chin: BHA, hands off, enough sleep.' }
-};
+const PHASE_COACH = { Period: { nl: 'Period' }, Follicular: { nl: 'Follicular' }, Ovulation: { nl: 'Ovulation' }, Luteal: { nl: 'Luteal' } };
 // the cycle tile on Today: phase, where you are, when the fertile window and the period come, short tips and today's tip, and what you logged last
-const PHASE_SHORT = { Period: [['⚡', 'Allow rest'], ['🚶🏾‍♀️', 'Gentle movement'], ['🍲', 'Warm and iron'], ['💧', 'Extra hydration'], ['✂️', 'Edit, don’t film']],
-  Follicular: [['⚡', 'Energy rising'], ['🏋🏾‍♀️', 'Go heavy'], ['🥗', 'Fresh and colourful'], ['✨', 'Skin calm'], ['📝', 'Plan and script']],
-  Ovulation: [['⚡', 'Peak energy'], ['🔥', 'Intervals and heavy'], ['🥙', 'Light, enough protein'], ['🫧', 'More oil possible'], ['🎬', 'Film and go live']],
-  Luteal: [['🔋', 'Tire sooner'], ['🧘🏾‍♀️', 'Longer rests'], ['🥜', 'Protein snack'], ['🌿', 'Be gentle'], ['♻️', 'Reuse good posts']] };
+const PHASE_SHORT = new Proxy({}, { get: (_, ph) => cycleAdv(ph).filter(a => a.ev && a.chip).map(a => a.chip) });
 // Safe to spend: the same build as the cycle tile; the extra lines only show when the tile is wide enough (see .stmore)
 function moneyTile() {
   const st = fState(), hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
@@ -12543,7 +12674,7 @@ function cycleTile() {
   const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = cyclePhase(cy.day), pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
   const ov = addDays(cy.next, -14), fs = addDays(ov, -5), fe = addDays(ov, 1), inP = (a, b) => t >= a && t <= b;
   const when = [inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : cy.next === t ? 'period due today' : 'period any day now'].filter(Boolean).join(' · ');
-  const tips = [pc.sport, pc.food, pc.skin, PHASE_CONTENT[ph], pc.energy].filter(Boolean), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
+  const tips = cycleAdv(ph).filter(a => a.ev).map(a => a.t), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
   const lg = recs('cyclelog').filter(l => l.date && l.date >= cy.last && l.date <= t && ([].concat(l.symptoms || []).length || l.notes)).sort((a, b) => b.date.localeCompare(a.date))[0];
   const last = lg ? `${[].concat(lg.symptoms || []).slice(0, 2).join(', ').toLowerCase() || String(lg.notes).slice(0, 40)} (day ${diffDays(cy.last, lg.date) + 1})` : '';
   return `<button type="button" class="stcard ph-${esc(ph.toLowerCase())}" data-overgo="care/cycle"><small>${ic} Cycle · day ${cy.day} of ${cy.avg}</small><b class="stbig">${esc(pc.nl || ph)}</b>
@@ -12551,8 +12682,7 @@ function cycleTile() {
     <span class="stpills stmore">${(PHASE_SHORT[ph] || []).map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>
     ${tip ? `<span class="sttip stmore"><b>Today:</b> ${esc(tip)}</span>` : ''}${last ? `<span class="stlast stmore">Last logged: ${esc(last)}</span>` : ''}</button>`;
 }
-const PHASE_CONTENT = { Period: 'Edit and plan rather than film; batch captions.', Follicular: 'Plan and script a lot; try a new format.', Ovulation: 'Film and go live: you shine on camera now.', Luteal: 'Keep it simple: reuse good posts and film easy formats.' };
-const cycleCoachHTML = ph => { const c = PHASE_COACH[ph]; if (!c) return ''; return `<div class="ccoach">${[['🍽', 'Food', c.food], ['🏃🏾‍♀️', 'Sport', c.sport], ['⚡', 'Energy', c.energy], ['✨', 'Skin', c.skin], ['📱', 'Content', PHASE_CONTENT[ph] || '']].filter(x => x[2]).map(([e, l, t]) => `<div><b>${e} ${l}</b><p>${esc(t)}</p></div>`).join('')}</div>`; };
+const cycleCoachHTML = ph => { const l = cycleAdv(ph); if (!l.length) return ''; return `<div class="ccoach">${l.map(a => `<button type="button" class="${a.ev ? '' : 'cc-try'}" data-adv="${esc(a.key)}"><b>${esc(a.title)}</b><p>${esc(a.t)}</p>${a.ev ? evTag(a.ev) : '<span class="evtag ev-try">✨ From your app</span>'}</button>`).join('')}</div>`; };
 function cycleInsights() {
   const cy = cycleStats(); if (!cy.last) return '';
   const t = today(), next = cy.next, ov = addDays(next, -14), fert = [addDays(ov, -5), addDays(ov, 1)], ph = cyclePhase(cy.day), tip = PHASE_TIPS[ph];
@@ -13038,27 +13168,8 @@ const MUSCLES = [
   ['Hips and hip flexors', 'They lift your knee and tighten from long sitting, which tilts your pelvis and loads your lower back.', ['Hip flexor stretch', 'Pigeon', '90/90', 'Hip mobility flow'], /hip|pigeon|90\/90|mobility/i],
   ['Neck and upper traps', 'They hold your head up; with your head forward at a screen they work overtime and get stiff and sore.', ['Neck release', 'Chin tucks', 'Upper trap stretch', 'Face pull'], /neck|trap|nek/i]
 ];
-const FIT_TIPS = [
-  ['Form and technique', [
-    ['Sets, reps and rest', 'For shape and strength: 3 to 4 sets of 8 to 12 reps for most exercises, 1.5 to 2 minutes rest for big lifts (hip thrust, RDL, split squat) and about 1 minute for small ones.'],
-    ['Two reps in the tank', 'Stop each set when you could still do about 2 more good reps. Close to failure builds muscle; real failure with bad form builds injuries.'],
-    ['Progressive overload', 'Your muscles grow when the work slowly gets harder. Hit the top of your rep range on all sets? Add 2.5 kg next time, or one rep per set. Your logbook shows last time\'s weights.'],
-    ['Tempo', 'Lower the weight slowly (2 to 3 seconds), pause briefly, then push up with control. You feel the muscle more and swing less.'],
-    ['Common mistakes', 'Hip thrust: chin down and ribs closed, do not arch your back at the top. RDL: hips back, not down, and the bar close to your legs. Split squat: front foot flat, knee in line with your toes. Rows: shoulders down, do not shrug.'],
-    ['Film yourself', 'Once every few weeks, film a set from the side and compare it with the video of the exercise. That is the quickest way to check your form.']]],
-  ['Posture and office pain', [
-    ['What sitting does', 'Long sitting shortens your hip flexors and chest, and weakens your glutes, upper back and deep neck muscles. Your head goes forward and your shoulders round: that is where neck, shoulder and back pain often come from.'],
-    ['What helps', 'Strengthen what got weak (glutes, upper back, face pulls, rows) and stretch what got tight (hip flexors, chest, neck). Your Gym C day and your evening stretches do exactly that.'],
-    ['Move every 30 to 45 minutes', 'Stand up, roll your shoulders back, do 5 chin tucks and a chest opener. Short and often works better than long and rarely.'],
-    ['Your desk', 'Screen at eye height, elbows at about 90 degrees, feet flat on the floor and your back against the chair. A laptop on a stand with a separate keyboard helps a lot.'],
-    ['When to see someone', 'Pain that stays for weeks, gets worse, wakes you up, or comes with tingling or numbness: see your GP or a physiotherapist.']]],
-  ['Training with your cycle', [
-    ['Period (day 1 to 5)', 'Energy is often lower. Lighter weights, more mobility, walks and stretching are fine; train if it feels good.'],
-    ['Follicular (day 6 to 13)', 'Energy and strength usually rise. A good time for your heaviest sets and trying a bit more weight.'],
-    ['Ovulation (around day 14 to 16)', 'Often your strongest days. Warm up well: some research suggests looser joints around this time.'],
-    ['Luteal (day 17 onwards)', 'You may tire sooner and feel warmer. Keep the weights, but allow a few more minutes of rest or one set less near your period.'],
-    ['Listen to your logbook', 'Everybody is different. Your analysis shows your own energy and effort per phase, so after a few months you know your own pattern.']]]
-];
+const FIT_TIPS = [['Form and technique', ['training:sets', 'training:rir', 'training:overload', 'training:tempo']], ['Posture and office pain', ['training:posture', 'training:officepain', 'training:breaks', 'training:gp']], ['Training with your cycle', ['training:cycle']]]
+  .map(([g, ks]) => [g, ks.map(k => [ADVICE[k].title, ADVICE[k].long || ADVICE[k].t])]);
 function fitRes(host) {
   const pool = [...recs('exercises').filter(e => e.link || (e.vw && L.byId[e.vw])).map(e => ({ n: titleOf(e), u: e.link || L.byId[e.vw].url, id: e.id })), ...recs('vworkouts').filter(v => v.url).map(v => ({ n: titleOf(v), u: v.url, id: v.id }))];
   const own = re => pool.filter(x => re.test(x.n)).slice(0, 6);

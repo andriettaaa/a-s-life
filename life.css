@@ -2725,3 +2725,9 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .srcchips small { opacity: .6; margin-left: 2px; }
 .srcgrid { columns: 1; column-gap: 12px; } .srcgrid > * { break-inside: avoid; margin: 0 0 12px; } @media (min-width: 900px) { .srcgrid { columns: 2; } }
 .srcnote { text-align: center; margin-top: 12px; }
+.ev-try { background: var(--surface-2); color: var(--muted); }
+.advrow { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.fitres summary .evtag { margin-left: 6px; vertical-align: 2px; }
+.evdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: currentColor; }
+.ev-strong .evdot { background: #3f9b5a; } .ev-some .evdot { background: #d9a520; }
+.srctips .evdot.ev-strong { background: #3f9b5a; } .srctips .evdot.ev-some { background: #d9a520; }
