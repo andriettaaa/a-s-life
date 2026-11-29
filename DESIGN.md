@@ -357,3 +357,11 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Every advice tile is tappable: a sheet with the explanation, an evidence label (🟢 Strong, 🟡 Some), the sources with links, 3 suggestions from her own app (recipes, videos, workouts) with Plan and Skip and a refresh button, and a button to the page.
 - Sources: studies, official bodies and known experts. One central page (Settings › Sources, per topic, filter on evidence) plus a link from every section. All advice in the app gets sources.
 - No evidence, no tip: a tip without evidence is removed; in its place the app suggests something concrete from her app (a workout, a stretch).
+- Vitamins and smoking (Supplements and Smoke-free): worth considering (vitamin C, vitamin D, folate) with Add or Skip, what to avoid (beta-carotene, high-dose vitamin A, vitamin E pills, antioxidant multis) with a warning when one of her own supplements matches, and that no pill helps you quit. Nothing is added unless she taps Add.
+
+## Versions for others (friend, brother)
+- Setup 1 + 3: one app, each person their own free Supabase project (they create the account themselves with a step-by-step wizard in the app), so nobody can see another person's data. Who wants deep changes gets their own copy of the code (a fork) later.
+- The repo gets plain instructions for any AI helper (not only Claude), so her brother can use his own AI on his copy.
+- First run: a setup (name, which parts, colours, own categories), everything changeable later in Settings.
+- "View as new user": she sees exactly what they see, without touching her own data.
+- After 7 December she keeps a Claude plan with scheduled tasks, so the nightly round and the deal tasks keep running for her.

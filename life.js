@@ -1914,7 +1914,7 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() }, { kind: 'suplog' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
@@ -10196,6 +10196,7 @@ function cleanPage(host) {
   <div class="panels">
     ${st.start && st.before ? panel('Prepare', `<div class="lrows">${PREP_STEPS.map(([k, l]) => `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-cprep="${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(l)}</b></span>${k === 'swaps' ? '<button class="btn small" data-act="cleanswaps">On the list</button>' : k === 'help' ? '<a class="btn small" href="https://www.jellinek.nl/" target="_blank" rel="noopener">Jellinek</a>' : ''}</label>`).join('')}</div>`) : ''}
     ${st.start ? panel('Milestones', `<div class="lrows mfrows cmiles">${CLEAN_STEPS.map(([n, l, txt]) => { const hit = !st.before && st.streak >= n; return `<div class="lrow ${hit ? '' : 'later'}"><span class="lmain"><b>${hit ? '✓ ' : ''}${esc(l)}</b><span>${esc(txt)}</span></span>${[7, 30, 90].includes(n) ? rewardSel(n) : ''}</div>`; }).join('')}</div>`) : ''}
+    ${suppAdvHTML()}
     ${panel('What you see', st.logs.length ? `<p class="lnone">${top(trig) ? 'Cravings came mostly: ' + esc(top(trig)) + '.' : ''} ${top(helps) ? 'What helped: ' + esc(top(helps)) + '.' : ''}</p><div class="lrows">${st.logs.slice().sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))).slice(0, 8).map(row).join('')}</div>` : quiet('Every time you tap I have a craving, you see here when it comes up and what helps.'))}
     ${panel('Settings', `<div class="fset"><div><b>Price per piece</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="price" value="${esc(c.price)}"></div><div class="fset"><div><b>Per work day</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="work" value="${esc(c.work)}"></div><div class="fset"><div><b>Per day off</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="free" value="${esc(c.free)}"></div>${st.start ? `<div class="fset"><div><b>Stopdatum</b></div><input class="finp" type="date" data-cleanset="date" value="${esc(st.start)}"></div>` : ''}<p class="lnone">Recipes and snacks that help are under <button class="chip link" data-act="go" data-v="kitchen/recipes">Recipes</button>.</p>`)}
   </div>`;
@@ -12405,7 +12406,7 @@ const ADVICE = {};
 const EV = { strong: ['🟢', 'Strong evidence', 'Backed by guidelines, large reviews or many studies.'], some: ['🟡', 'Some evidence', 'Backed by a few studies or expert guidance; not settled yet.'] };
 const SRC_TYPES = { study: ['🔬', 'Studies', 'Study'], official: ['🏛️', 'Official', 'Official guidance'], expert: ['🩺', 'Experts', 'Expert'] };
 const SRC_TOPICS = [['cycle', '🌱', 'Cycle', 'care/cycle'], ['food', '🍽', 'Food', 'kitchen/today'], ['training', '💪', 'Training', 'fit/routine'], ['sleep', '😴', 'Sleep', 'care/sleep'],
-  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['money', '💶', 'Money', 'money/today']];
+  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['supps', '💊', 'Supplements', 'care/supplements'], ['money', '💶', 'Money', 'money/today']];
 const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}"><i class="evdot"></i>${EV[ev][1].split(' ')[0]}</span>` : '';
 const srcType = u => /pubmed|ncbi|doi\.org|cochrane|jamanetwork|nejm|bmj|thelancet|springer|wiley|sciencedirect|frontiersin|mdpi|nature\.com|academic\.oup|journals\./i.test(u) ? 'study' : /youtube|youtu\.be|instagram|tiktok|substack|blog/i.test(u) ? 'expert' : 'official';
 // every source in the app: the researched list plus the reading lists that already lived on the Skin, Hair, Nails and Sleep tabs
@@ -12487,7 +12488,7 @@ document.addEventListener('click', e => {
   if (d.srct) { L.srcTopic = d.srct === L.srcTopic ? '' : d.srct; return C.render(); }
 }, true);
 // a small row that leads from a page to its sources
-const SRC_VIEW = { 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
+const SRC_VIEW = { 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'care/supplements': 'supps', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
 const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); return t ? `<button type="button" class="srclink" data-advall="${topic}">📚 Where this advice comes from: ${t[2]} sources ›</button>` : ''; };
 // Life › Sources: every source per topic, filtered by kind, with the tips that lean on it
 function sourcesPage(host) {
@@ -12647,6 +12648,50 @@ A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep
 A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['nsf-2015'], '');
 A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['shechter-2010', 'nhs-pms'], 'wind');
 A('sleep:gp', 'sleep', 'When to see someone', ['🩺', 'See your GP'], 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.', 'some', ['thuisarts-slaap'], '');
+
+SOURCES.push(
+  S('vc-vitamine-c', 'supps', 'official', 'Vitamine C', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-c.aspx'),
+  S('suvimax-2005', 'supps', 'study', 'Serum beta-carotene, vitamins C and E, zinc and selenium by sex, age, diet, smoking and alcohol in French adults', 'European Journal of Clinical Nutrition, 2005', 'https://europepmc.org/article/MED/16034362'),
+  S('atbc-1994', 'supps', 'study', 'The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers (ATBC)', 'New England Journal of Medicine, 1994', 'https://europepmc.org/article/MED/8127329'),
+  S('caret-1996', 'supps', 'study', 'Effects of a combination of beta carotene and vitamin A on lung cancer and cardiovascular disease (CARET)', 'New England Journal of Medicine, 1996', 'https://europepmc.org/article/MED/8602180'),
+  S('lpi-carotenoids', 'supps', 'expert', 'Carotenoids', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/dietary-factors/phytochemicals/carotenoids'),
+  S('nhs-vitamin-a', 'supps', 'official', 'Vitamins and minerals: vitamin A', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/vitamin-a/'),
+  S('lpi-vitamin-e', 'supps', 'expert', 'Vitamin E', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-E'),
+  S('cochrane-antiox-2012', 'supps', 'study', 'Antioxidant supplements for prevention of mortality in healthy participants and patients with various diseases', 'Cochrane, 2012', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8407395/'),
+  S('folate-smokers-1994', 'supps', 'study', 'Local and systemic effects of cigarette smoking on folate and vitamin B-12', 'American Journal of Clinical Nutrition, 1994', 'https://europepmc.org/article/MED/8092091'),
+  S('lpi-folate', 'supps', 'expert', 'Folate', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/folate'),
+  S('vc-foliumzuur', 'supps', 'official', 'Foliumzuur (vitamine B11)', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/foliumzuur.aspx'),
+  S('vitd-smoking-2021', 'supps', 'study', 'Smoking behavior and circulating vitamin D levels in adults: a meta-analysis', 'Food Science & Nutrition, 2021', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8497833/'),
+  S('vc-vitamine-d', 'supps', 'official', 'Vitamine D', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-d.aspx'),
+  S('cochrane-cytisine-2023', 'quit', 'study', 'Nicotine receptor partial agonists for smoking cessation', 'Cochrane, 2023', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10169257/')
+);
+// vitamins and smoking: what to consider, what to get from food, and what to avoid (a warning the app must show)
+A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c', 'suvimax-2005'], 'veg');
+A('supp:vitd', 'supps', '☀️ Vitamin D', ['☀️', '10 µg vitamin D'], 'Smokers tend to have lower vitamin D. Dutch advice: 10 µg a day if you are not outside most days between 11 and 15h or have a darker skin; in winter the sun is too low.', 'some', ['vitd-smoking-2021', 'vc-vitamine-d']);
+A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['folate-smokers-1994', 'lpi-folate', 'vc-foliumzuur'], 'veg');
+A('supp:quit', 'supps', '🤝 What helps you quit', ['🤝', 'No pill helps you quit'], 'No vitamin or supplement is proven to help you quit. Nicotine replacement raises your chance by about half, and cytisine or varenicline from your GP work too.', 'strong', ['cochrane-nrt-2018', 'cochrane-cytisine-2023']);
+A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['atbc-1994', 'caret-1996', 'lpi-carotenoids']);
+A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['caret-1996', 'nhs-vitamin-a', 'cochrane-antiox-2012']);
+A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['atbc-1994', 'cochrane-antiox-2012', 'lpi-vitamin-e']);
+A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect smokers: a review of 78 trials found no benefit, and some raised mortality a little. Quitting is what protects you.', 'strong', ['cochrane-antiox-2012', 'atbc-1994']);
+const SUPP_GROUPS = [['Worth considering', ['supp:vitc', 'supp:vitd', 'supp:folate']], ['Avoid', ['supp:betacarotene', 'supp:vita', 'supp:vite', 'supp:antiox']], ['Good to know', ['supp:quit']]];
+// her own supplements that clash with a warning: check the label
+const SUPP_WARN_RE = { 'supp:betacarotene': /beta.?carot|bètacarot|betacaroteen/i, 'supp:vita': /vitamin[e]? ?a\b|retinol|levertraan|cod liver|fish liver/i, 'supp:vite': /vitamin[e]? ?e\b|tocopher/i, 'supp:antiox': /antiox|multi/i };
+const SUPP_ADD = { 'supp:vitc': ['Vitamin C', 'Low dose (e.g. 100 mg) when you eat little fruit. Smokers need about 35 mg a day extra.'], 'supp:vitd': ['Vitamin D', '10 µg a day (Voedingscentrum advice when you are inside a lot or in winter).'], 'supp:folate': ['Folic acid', '400 µg a day from when you want to get pregnant.'] };
+function suppAdvHTML() {
+  const mine = recs('supplements').filter(s => !s.finished), skip = new Set(C.prefs().suppSkip || []);
+  const HAS_RE = { 'supp:vitc': /vitamin[e]? ?c\b|ascorb/i, 'supp:vitd': /vitamin[e]? ?d\b|\bd3\b/i, 'supp:folate': /foli|folate|folaat/i }, has = k => HAS_RE[k] && mine.some(s => HAS_RE[k].test(titleOf(s)));
+  const clash = k => SUPP_WARN_RE[k] ? mine.filter(s => SUPP_WARN_RE[k].test(`${titleOf(s)} ${s.notes || ''}`)) : [];
+  const row = k => { const a = ADVICE[k]; if (!a) return ''; const cl = clash(k), add = SUPP_ADD[k] && !has(k) && !skip.has(k);
+    return `<div class="supprow ${/^⛔/.test(a.title) ? 'warn' : ''}"><button type="button" class="suppmain" data-adv="${k}"><b>${esc(a.title)} ${evTag(a.ev)}</b><span>${esc(a.t)}</span>${cl.length ? `<em class="suppclash">⚠️ Check the label of ${esc(cl.map(titleOf).join(', '))}</em>` : ''}${SUPP_ADD[k] && has(k) ? '<em class="suppok">✓ Already in your supplements</em>' : ''}</button>
+      ${add ? `<span class="advbtns"><button type="button" class="btn small primary" data-suppadd="${k}">Add</button><button type="button" class="btn small ghost" data-suppskip="${k}">Skip</button></span>` : ''}</div>`; };
+  return panel('💊 Vitamins and smoking', `<p class="lnone">What research says about vitamins when you smoke or just quit. Adding one puts it in your supplements; nothing is added unless you tap Add.</p>${SUPP_GROUPS.map(([g, ks]) => `<div class="advh"><b>${g}</b></div>${ks.map(row).join('')}`).join('')}`);
+}
+document.addEventListener('click', e => {
+  if (!C) return; const a = e.target.closest?.('[data-suppadd],[data-suppskip]'); if (!a) return; e.stopPropagation();
+  if (a.dataset.suppadd) { const [name, notes] = SUPP_ADD[a.dataset.suppadd] || []; if (name) create('supplements', { name, notes, times: ['AM'] }).then(() => C.toast(`${name} added to your supplements`)).catch(() => C.toast('Could not save. Try again.')); return; }
+  const k = a.dataset.suppskip; C.savePrefs({ suppSkip: [...new Set([...(C.prefs().suppSkip || []), k])] }).then(() => C.render()).catch(() => {});
+}, true);
 
 const PHASE_TIPS = {
   Period: ['🩸', 'Day 1 until your period stops. Tap a tile for what research backs and things from your app to try.'],
