@@ -2678,3 +2678,14 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .bcprods { display: grid; } .bcprod { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); width: 100%; }
 .bcprod img, .bcprod .rsic { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 @media (min-width: 700px) { .caretiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.card.pinned { box-shadow: 0 0 0 3px var(--accent); } .card.pinned .meta b::before { content: '📌 '; }
+.rspin { opacity: .35; } .rspin.on { opacity: 1; }
+.rnights { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .rnights button { all: unset; cursor: pointer; font-size: 11.5px; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); } .rnights button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.rcyc { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0; } .rcyc span { display: grid; } .rcyc small { color: var(--muted); font-size: 12px; }
+.rnight { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+.nuopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.nuopt { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface-2); } .nuopt span { font-size: 22px; } .nuopt small { color: var(--muted); font-size: 12px; }
+.prodchk { display: grid; justify-items: center; text-align: center; gap: 6px; } .prodchk img, .prodemo { width: 140px; height: 170px; object-fit: cover; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 48px; } .prodchk b { font-size: 18px; } .prodchk small { color: var(--muted); } .bwarn { color: #b06a1c; }
+.pibtns { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.careafter { margin-top: 12px; }
+.prodchk p b.bwarn { font-size: inherit; }

@@ -342,3 +342,11 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Brushing from Apple Health** (the Oral-B app shares it): the app reads her brushing sessions through a Shortcuts automation, ticks off Brush teeth in her routine and shows her brushing week. She can add a session herself when she brushed without the app.
 - **Reminders:** new brush head every 3 months, dentist or hygienist every 6 months, running low (a suggestion for the shopping list), and a review of a new product after 2 weeks.
 - **Routine steps link to products**, like skincare: Brush teeth with her toothbrush and toothpaste.
+
+## Staples, skin cycling and what she uses (Nov 2026)
+- **Staples (📌)** can be marked in routines: skin, hair and nails, teeth and body, morning and evening, workouts, and the closet capsule. A staple is always in the routine, gets a "buy again" suggestion when it runs low, a holy grail badge in Products, and counts in "your basis costs per month".
+- **Something new for a staple** is only suggested after 6 and 12 months, when it is almost empty, or at once when she rates it 3 or lower; she answers Show, Not now or Keep it forever.
+- **Routine view:** a slide toggle Order (in the sections, the default) and Basis (staples on top, what changes below).
+- **Skin cycling** for the changing skin products: 4 nights (exfoliate, retinoid, recover, recover). The app says each evening which night it is; a skipped night picks up where she left off; she can change one night by hand.
+- **What she uses:** a one-time check card by card (Using, Not using, Toss), then after 6 months open the app asks "Still using?". Period after opening per kind of product, filled in by the app and changeable per product. What she no longer uses: toss, give away, keep for later, or use it up first.
+- **Waste per year:** products tossed and food thrown away, in money and count.
