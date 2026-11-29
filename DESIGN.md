@@ -450,3 +450,18 @@ Rules and her own data, no AI; suggestions she taps or skips.
 9. **Self-compassion break:** after a low check-in, three short steps in her own words.
 11. **Moments jar:** a happy moment with a photo in 2 taps; on 31 December the year as a story.
 12. **Phone-free evening:** screen time from an iPhone Shortcut; phone down at her wind-down time (from Body).
+
+## Admin and Wishlist as assistant and stylist (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Expiry radar:** ID, passport, licence, contracts and insurance with an end date; a nudge 3 months ahead and before a trip when it runs out during it.
+2. **Gift planner:** upcoming birthdays and moments with budget, saved ideas and an order-by date.
+3. **Trip timeline:** T−30 check passport, T−7 packing list, T−2 outfits, T−1 check in, each on Today on its day.
+4. **Warranty vault:** warranty end dates from purchases, a nudge a month before.
+5. **Already in your closet:** on a clothing wish, what she already has of that kind and colour (with how often worn) and how many new outfits it would make.
+6. **Read it or let it go:** on Sunday 3 saved links older than a month: read, keep or let go.
+7. **Price target:** a wish can have a target price; once a week the app checks the shop page (structured price data, no AI) and the deals, and nudges when it is at or under target.
+8. **Still want it?** once a month, wishes older than 30 days: still want, buy, let go.
+9. **People cards:** per person sizes, favourite colours, allergies, birthday, and "she said she wanted…" notes in 2 taps; gifts and dinners use them.
+10. **Dutch admin year:** tax return before 1 May, health insurance switch before 1 January, allowances check, and more, a nudge a month ahead.
+11. **Admin quarter hour:** on Sunday 3 small admin jobs on Today.
+12. **Trial and contract alarm:** free trials and contracts that turn paid or renew, a nudge 3 days before with keep or cancel.
