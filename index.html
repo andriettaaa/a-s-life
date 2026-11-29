@@ -2278,7 +2278,7 @@ function tripMoneyHTML(t) {
   const ds = tripDates(t), b = t.budget, tx = window.LIFE?.tripSpend?.(ds[0], ds[ds.length - 1]), spent = t.spent ?? (ds[0] <= today() ? tx : null), left = b != null && spent != null ? b - spent : null;
   const daysLeft = ds.filter(d => d >= today()).length || ds.length, per = left != null ? left / daysLeft : b != null ? b / ds.length : null;
   return `<div class="ttiles"><div class="tile"><div class="k">💶 Budget</div><div class="v">${b != null ? eur(b) : '–'}</div><div class="h">${b != null ? '' : 'set it under Edit trip'}</div></div>
-    <div class="tile"><div class="k">🧾 Spent</div><div class="v">${spent != null ? eur(spent) : '–'}</div><div class="h">${t.spent != null ? 'typed in' : tx != null && ds[0] <= today() ? 'from Finance on these dates' : 'nothing yet'}</div></div>
+    <div class="tile tlink" data-act="go" data-v="money/spending" role="link" tabindex="0"><div class="k">🧾 Spent</div><div class="v">${spent != null ? eur(spent) : '–'}</div><div class="h">${t.spent != null ? 'typed in' : tx != null && ds[0] <= today() ? 'from Finance on these dates' : 'nothing yet'}</div></div>
     <div class="tile"><div class="k">${left != null && left < 0 ? '⚠️ Over' : '👛 Left'}</div><div class="v">${left != null ? eur(Math.abs(left)) : '–'}</div><div class="h">${b != null && spent != null ? Math.round(100 * spent / (b || 1)) + '% used' : ''}</div></div>
     <div class="tile"><div class="k">📅 Per day</div><div class="v">${per != null ? eur(Math.max(0, per)) : '–'}</div><div class="h">${per != null ? `for ${daysLeft} day${daysLeft > 1 ? 's' : ''}` : ''}</div></div></div>
     ${b != null && spent != null ? `<div class="meter" style="height:10px"><div style="width:${Math.min(100, 100 * spent / (b || 1))}%"></div></div>` : ''}
@@ -3673,10 +3673,10 @@ function statsOverview(host) {
   const spend = monthCols(S.items.filter(i => !isInbox(i) && !isWishAll(i)), i => i.bought, i => Number(i.price));
 
   host.innerHTML = `<div class="tiles">
-      <div class="tile"><div class="k">On the rail</div><div class="v">${live.length}</div><div class="h">${gone} sold or donated${back ? ` · ${eur0(back)} back` : ''}</div></div>
+      <div class="tile tlink" data-act="go" data-v="closet" role="link" tabindex="0"><div class="k">On the rail</div><div class="v">${live.length}</div><div class="h">${gone} sold or donated${back ? ` · ${eur0(back)} back` : ''}</div></div>
       <div class="tile"><div class="k">Closet value</div><div class="v">${eur0(value)}</div><div class="h">${saved ? `what you paid · ${eur0(saved)} saved vs original price` : 'what you paid'}</div></div>
       <div class="tile"><div class="k">Avg cost per wear</div><div class="v">${avgCpw == null ? '—' : eur(avgCpw)}</div><div class="h">across priced pieces</div></div>
-      <div class="tile"><div class="k">Worn last 30 days</div><div class="v">${live.length ? Math.round(worn30 / live.length * 100) : 0}%</div><div class="h">${worn30} of ${live.length} pieces</div></div>
+      <div class="tile tlink" data-act="go" data-v="calendar" role="link" tabindex="0"><div class="k">Worn last 30 days</div><div class="v">${live.length ? Math.round(worn30 / live.length * 100) : 0}%</div><div class="h">${worn30} of ${live.length} pieces</div></div>
     </div>
     <div class="panels">
       <div class="panel wide"><h3>Waiting for a wear</h3><p class="hint">Not worn in 90 days, or never. Plan one of these into next week.</p>
