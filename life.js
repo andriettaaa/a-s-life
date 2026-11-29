@@ -14635,7 +14635,6 @@ function cvAfter(host) {
   try {
     cvIcsRefresh(); cvRhythmFill();
     const c = calLoad(), [from, to] = calRange(c), t = today();
-    host.querySelector('.caltools .calnav')?.insertAdjacentHTML('beforeend', '<button type="button" class="btn small cvsetbtn" data-cvset aria-label="Rhythm and calendars">🔁 Rhythm and calendars</button>');
     const split = host.querySelector('.calsplit'); if (!split) return;
     const sgs = cvSugs().filter(r => r.date >= from && r.date <= to), open = sgs.filter(r => r.date >= t);
     let top = cvAheadHTML('cal');
