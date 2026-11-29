@@ -1511,13 +1511,27 @@ const KINDS = {
   },
   gifts: {
     one: 'gift', many: 'Gifts', facet: 'status', photo: 'photo',
-    fields: [F('name', 'Gift'), F('for', 'For'), F('date', 'Date (birthday or moment)', 'date', { half: 1 }), F('occasion', 'Occasion', 'select', { options: ['Birthday', 'Christmas', 'Sinterklaas', 'Anniversary', "Mother's Day", "Father's Day", 'Graduation', 'Housewarming', 'Baby shower', 'Thank you'], half: 1 }),
+    beforeSave: D => giftPersonFix(D),
+    fields: [F('name', 'Gift'), F('for', 'For'), F('person', 'Person card', 'rel', { to: 'people', half: 1 }), F('date', 'Date (birthday or moment)', 'date', { half: 1 }), F('occasion', 'Occasion', 'select', { options: ['Birthday', 'Christmas', 'Sinterklaas', 'Anniversary', "Mother's Day", "Father's Day", 'Graduation', 'Housewarming', 'Baby shower', 'Thank you'], half: 1 }),
       F('status', 'Status', 'select', { options: GIFT_STATUS, half: 1 }), F('type', 'Type', 'select', { options: ['Physical', 'Experience', 'DIY', 'Subscription', 'Digital', 'Card'], half: 1 }),
       F('price', 'Price', 'money', { half: 1 }), F('shop', 'Where to buy', 'text', { half: 1 }), F('given', 'Given on', 'date', { half: 1 }),
       F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['for', 'By person'], ['-created', 'Newest'], ['name', 'A to Z']],
     hide: r => r.status === 'Given', hideLabel: 'Show given',
     sub: r => [r.for && 'for ' + r.for, r.occasion, r.status, eur(r.price)].filter(Boolean).join(' · ')
+  },
+  // people cards (DESIGN: Admin and Wishlist 9): sizes, colours, likes and what she said she wanted, for gifts and dinners
+  people: {
+    one: 'person', ones: 'people', many: 'People', photo: 'photo',
+    fields: [F('name', 'Name'), F('birthday', 'Birthday', 'date', { half: 1 }), F('relation', 'Who', 'select', { options: ['Family', 'Friend', 'Partner', 'Colleague', 'Kid'], half: 1 }),
+      F('sizeTop', 'Size tops', 'text', { half: 1 }), F('sizeBottom', 'Size bottoms', 'text', { half: 1 }), F('sizeShoe', 'Shoe size', 'text', { half: 1 }), F('sizeRing', 'Ring size', 'text', { half: 1 }),
+      F('colours', 'Favourite colours', 'multi', { options: ['Black', 'White', 'Beige', 'Brown', 'Grey', 'Navy', 'Blue', 'Green', 'Pink', 'Red', 'Purple', 'Yellow', 'Gold', 'Silver'] }),
+      F('likes', 'Likes', 'multi', { options: ['Books', 'Candles', 'Coffee', 'Tea', 'Plants', 'Skincare', 'Perfume', 'Jewellery', 'Chocolate', 'Wine', 'Games', 'Music', 'Travel', 'Sports'] }),
+      F('dislikes', 'Not for them', 'multi', { options: ['Clutter', 'Alcohol', 'Strong scents', 'Sweets'] }),
+      F('allergies', 'Allergies and diet', 'multi', { options: ['Nuts', 'Gluten', 'Lactose', 'Vegan', 'Vegetarian', 'Fragrance', 'Nickel', 'Pets'] }),
+      F('budget', 'Usual gift budget', 'money', { half: 1 }), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+    sorts: [['name', 'A to Z'], ['birthday', 'Birthday']],
+    sub: r => [r.relation, r.birthday ? 'birthday ' + shortDate(r.birthday) : '', (r.wants || []).filter(w => !w.done).length ? plural((r.wants || []).filter(w => !w.done).length, 'wish', 'wishes') : ''].filter(Boolean).join(' · ')
   },
   reports: {
     one: 'report', many: 'Reports', facet: 'type',
@@ -1976,7 +1990,7 @@ const PAGES = {
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
   'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: habitWeek }] },
-  'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftsTop() }] },
+  'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftPlanTop() }, { kind: 'people', label: 'People', fill: peopleFill, tools: false }] },
   'care/mindful': { title: 'Mindfulness', segs: [{ kind: 'mindful', top: mindTop }, { kind: 'meditation', label: 'Sessions' }] },
   'care/growth': { title: 'Goals', segs: [{ kind: 'lgoals', top: growthTop }, { kind: 'courses' }, { kind: 'hobbies' }] },
   'care/docs': { title: 'Documents', segs: [{ kind: 'documents' }] },
@@ -2135,6 +2149,7 @@ async function load() {
   comboMigrate().catch(console.error);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
+  setTimeout(() => priceWeekly().catch(() => {}), 6000);
 }
 function apply(id, kind, data) {
   const i = L.all.findIndex(r => r.id === id);
@@ -2481,7 +2496,7 @@ function leftSheet(id) {
 function prodCard(r, act = 'open') {
   const K = KINDS[r.kind] || {}, ph = r.closet ? r.photo : photoOf(r), price = num(r.price);
   const sub = [...(r.closet ? [r.brand, price ? eur(price) : ''] : [K.sub?.(r), price && !String(K.sub?.(r) || '').includes(eur(price)) ? eur(price) : '']), WISHY[r.kind] || r.closet ? wishLine(r.closet ? 'closet' : r.kind, r.id, price, r.closet ? r.plan : undefined) : ''].filter(Boolean).join(' · ');
-  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}<span>${esc(sub)}</span></div></button>`;
+  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}${asstTag(r)}<span>${esc(sub)}</span></div></button>`;
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
@@ -7187,7 +7202,7 @@ function wishLine(kind, id, price, plan) {
     return paid ? (u ? `${eur(paid / u)} per use · ${plural(u, 'use')}` : 'not used yet') : '';
   }
   const w = r ? wishWaitLeft(r) : null, g = wishGoal(id), p = num(price ?? r?.price) || 0, pl = plan ?? r?.planBuy;
-  return [w != null && w > 0 ? `waiting, decide in ${w} h` : '', pl ? `planned ${shortDate(pl)}` : '', g && (num(g.saved) || 0) < (num(g.target) || 0) ? `${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target) || 0)} saved` : '', affordLine(p, id)].filter(Boolean).join(' · ');
+  return [wishAsstLine(kind, id), w != null && w > 0 ? `waiting, decide in ${w} h` : '', pl ? `planned ${shortDate(pl)}` : '', g && (num(g.saved) || 0) < (num(g.target) || 0) ? `${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target) || 0)} saved` : '', affordLine(p, id)].filter(Boolean).join(' · ');
 }
 // the money part of a wish's sheet
 function wishPanel(kind, id) {
@@ -7209,7 +7224,8 @@ function wishSmart(r) {
   const cards = [];
   if (left != null && left > 0) cards.push(`<div class="wscard wsmain"><small>Wait ${num(r.wait) ? num(r.wait) + " hours" : WAIT_DAYS + " days"} before you buy</small><b>${left >= 24 ? `${Math.floor(left / 24)}d ${left % 24}h` : left + 'h'} left</b><small>Still want it after? Then it is a real wish.</small></div>`);
   else if (left != null) cards.push(`<div class="wscard wsmain ok"><small>You waited</small><b>Still want it?</b><small>Then buy it with a clear head, or let it go.</small></div>`);
-  cards.push(`<div class="wscard"><small>🔔 Watch the price</small><b>${r.watch ? (tgt ? `Tell me below ${eur(tgt)}` : 'Watching') : 'Off'}</b><small>${[p ? 'now ' + eur(p) : '', low ? 'lowest seen ' + eur(low) : ''].filter(Boolean).join(' · ') || 'Turn it on under More'}</small></div>`);
+  { const hit = atPrice(r); cards.push(`<div class="wscard${hit ? ' wsmain ok' : ''}"><small>🔔 Watch the price</small><b>${hit ? `🎯 At your price: ${eur(hit.price)}` : r.watch || tgt ? (tgt ? `Tell me below ${eur(tgt)}` : 'Watching') : 'Off'}</b><small>${hit ? esc(`target ${eur(tgt)} · ${hit.where}`) : [num(r.nowPrice) != null ? 'now ' + eur(num(r.nowPrice)) : p ? 'now ' + eur(p) : '', low ? 'lowest seen ' + eur(low) : '', r.checkedAt ? 'checked ' + relDay(iso(new Date(r.checkedAt))) : tgt && r.url ? 'checked once a week' : ''].filter(Boolean).join(' · ') || 'Turn it on under More'}</small></div>`); }
+  { const cl = closetMatch('wishes', r.id); if (cl) cards.push(cl); }
   { const af = affordCard(p); if (af) cards.push(af); }
   if (p && wears) cards.push(`<div class="wscard"><small>Cost per ${r.category === 'Clothing' ? 'wear' : 'use'}</small><b>${eur(p / wears)} if you ${r.category === 'Clothing' ? 'wear' : 'use'} it ${wears} times</b></div>`);
   // for the new home: one tap puts this wish as an option under a kind of product on the moving list (it counts in the budget only once you pick it)
@@ -7340,7 +7356,7 @@ function wishToday(host) {
   const pmax = Math.max(1, ...pr.map(r => r.v), ...have.map(r => r.v));
   const prio = pr.length ? `<p class="mlegend"><span><i style="background:var(--c1)"></i>Wanted</span>${have.length ? '<span><i style="background:var(--c5)"></i>Money you have</span>' : ''}</p>${vHBars([...pr, ...have], { max: pmax })}
     <p class="mmuted">${!st ? 'Set up Finance to see this against what is safe to spend.' : must <= 0 ? 'No must-haves with a price yet.' : must <= safe ? `Your must-haves (${fEur0(must)}) fit in what is safe to spend now.` : `Your must-haves need ${fEur0(must - safe)} more than is safe to spend now${gSaved ? `, or ${fEur0(Math.max(0, must - gSaved))} past what your goals hold` : ''}.`}</p>` : quiet('Nothing on your wishlists yet.');
-  host.innerHTML = `${head('Wishlists')}${wishTopHTML()}
+  host.innerHTML = `${head('Wishlists')}${stillWantCard()}${wishTopHTML()}
   <div class="tiles">${fTile('Wishes', String(all.length), `on ${plural(groups.length, 'list')}`)}${fTile('All together', fEur0(total), 'for what has a price')}${fTile('Saved by letting go', `<span class="mgood">${fEur0(savedAll)}</span>`, plural(hist.filter(h => h.out === 'dropped').length, 'wish', 'wishes') + ' let go')}${wishBudget() ? fTile('Wishlist budget', fEur0(Math.max(0, wishBudget() - wishSpent())), `left of ${fEur0(wishBudget())} this ${fMode() === 'month' ? 'month' : 'pay'} · ${fEur0(wishSpent())} spent`, wishSpent() > wishBudget() ? 'mneg' : '') : fTile('Longest wanted', old ? daysSince(old.since) + ' days' : '–', old ? esc(old.name) : 'nothing yet')}</div>
   <div class="panels">
     ${panel('Money per wishlist', `${catDonut}${groups.length ? asTable(catTable) : ''}`)}
@@ -8462,7 +8478,7 @@ function viewRecord(r) {
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : '';
+  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
@@ -8578,6 +8594,7 @@ function todayExtras() {
   try { const n = shopToAdd(); out.ltk = n ? `<section class="panel tblk" data-tblk="ltk"><div class="lph3"><h3 class="mh">Shop my stuff</h3><button class="chip link" data-act="go" data-v="social/shop">Open</button></div><p class="dline"><span>To add to LTK</span><b>${plural(n, 'item')}</b></p></section>` : ''; } catch { out.ltk = ''; }
   try { const p = prepCard(true); if (p) out.meals = p + (out.meals || ''); } catch (e) { console.error(e); }
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
+  try { const a = asstToday(); if (a) out.learn = a + (out.learn || ''); } catch (e) { console.error(e); }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
   return out;
 }
@@ -14725,6 +14742,292 @@ async function fragSugClick(e) {
   return true;
 }
 
+/* ---------- Admin and Wishlist as assistant and stylist (DESIGN: items 2, 5, 7, 8 and 9) ----------
+   Rules on her own data, no AI. People cards, the gift planner, what a clothing wish adds to the closet, the weekly
+   price check against her target and once a month "still want it?". Everything is a suggestion she taps. */
+KIND_EMO.people = '🧑';
+const asMonth = () => today().slice(0, 7);
+const firstName = s => String(s || '').trim().split(/\s+/)[0] || '';
+const GIFT_CHOSEN = ['To buy', 'Ordered', 'Received', 'Wrapped'];
+const GIFT_EMO = { Birthday: '🎂', Christmas: '🎄', Sinterklaas: '🎁', Anniversary: '💞', "Mother's Day": '💐', "Father's Day": '👔', Graduation: '🎓', Housewarming: '🏡', 'Baby shower': '🍼', 'Thank you': '💌' };
+const SWATCH = { Black: '#1f1f1f', White: '#f4f1ea', Beige: '#d8c3a5', Brown: '#7a4b2a', Grey: '#9a9a9a', Navy: '#24324f', Blue: '#4a78c2', Green: '#4f7a4a', Pink: '#e9a3b8', Red: '#c23b33', Purple: '#7f5aa6', Yellow: '#e8c547', Gold: '#c9a54a', Silver: '#c0c4c8' };
+// 9 · people: the card a gift links to (its person, or the card with the same name as its "for")
+function giftPerson(g) {
+  const id = [].concat(g?.person || [])[0]; if (id && L.byId[id]?.kind === 'people') return L.byId[id];
+  const f = norm(g?.for); if (!f) return null;
+  const ps = recs('people'); return ps.find(p => norm(p.name) === f) || ps.find(p => norm(firstName(p.name)) === norm(firstName(f))) || null;
+}
+function giftPersonFix(D) {
+  const id = [].concat(D.person || [])[0], p = id && L.byId[id];
+  if (p && !String(D.for || '').trim()) D.for = p.name || '';
+  if (!id && String(D.for || '').trim()) { const m = giftPerson({ for: D.for }); if (m) D.person = m.id; }
+}
+const openWants = p => [].concat(p?.wants || []).filter(w => w && w.text && !w.done);
+const pChips = (l, cls = '', pre = '') => [].concat(l || []).filter(Boolean).map(v => `<span class="chip ${cls}">${pre}${esc(v)}</span>`).join('');
+function personFacts(p) {
+  const sz = [['Top', p.sizeTop], ['Bottom', p.sizeBottom], ['Shoe', p.sizeShoe], ['Ring', p.sizeRing]].filter(x => x[1]);
+  const rows = [
+    sz.length ? ['Sizes', sz.map(([k, v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join('')] : null,
+    [].concat(p.colours || []).length ? ['Colours', [].concat(p.colours).map(c => `<span class="chip"><i class="ppldot" style="background:${SWATCH[c] || '#bbb'}"></i>${esc(c)}</span>`).join('')] : null,
+    [].concat(p.likes || []).length ? ['Likes', pChips(p.likes)] : null,
+    [].concat(p.dislikes || []).length ? ['Not for them', pChips(p.dislikes, 'pno', '✕ ')] : null,
+    [].concat(p.allergies || []).length ? ['Allergies', pChips(p.allergies, 'pwarn', '⚠️ ')] : null
+  ].filter(Boolean);
+  return rows.map(([k, v]) => `<div class="pfrow"><small>${k}</small><div class="lwrap">${v}</div></div>`).join('');
+}
+function personCard(p) {
+  const t = today(), bd = p.birthday ? nextBday({ date: p.birthday, occasion: 'Birthday' }, t) : '', d = bd ? diffDays(t, bd) : null, w = openWants(p);
+  const ideas = recs('gifts').filter(g => giftPerson(g)?.id === p.id && (g.status || 'Idea') === 'Idea').length;
+  return `<article class="pplcard"><div class="pchead"><span class="gav" style="background:linear-gradient(160deg,${toneOf(p)})">${esc(String(p.name || '?').slice(0, 1).toUpperCase())}</span><div class="lmain"><b>${esc(p.name || 'Person')}</b><small>${esc([bd ? `🎂 ${shortDate(bd)}${d === 0 ? ' · today' : d <= 60 ? ` · in ${plural(d, 'day')}` : ''}` : 'no birthday yet', p.relation, ideas ? plural(ideas, 'idea') : ''].filter(Boolean).join(' · '))}</small></div><button type="button" class="chip link" data-asst="pedit" data-id="${p.id}">Edit</button></div>
+    ${personFacts(p) || '<p class="lnone">Add sizes, colours and likes with Edit.</p>'}
+    ${w.length ? `<div class="pwants"><small>💬 Said they wanted</small>${w.slice(-3).reverse().map(x => `<div class="pwant"><span>${esc(x.text)} <small>${x.date ? esc(relDay(x.date)) : ''}</small></span>${x.idea && L.byId[x.idea] ? '<span class="muted">idea ✓</span>' : `<button type="button" class="chip" data-asst="want2idea" data-id="${p.id}" data-v="${esc(x.at || x.text)}">→ Gift idea</button>`}</div>`).join('')}</div>` : ''}
+    <div class="dbtns"><button type="button" class="btn small" data-asst="said" data-id="${p.id}">💬 They said…</button><button type="button" class="btn small" data-asst="pgift" data-id="${p.id}">+ Gift idea</button></div></article>`;
+}
+function peopleFill(fill) {
+  const nb = p => p.birthday ? nextBday({ date: p.birthday, occasion: 'Birthday' }) : '9999';
+  const ps = recs('people').sort((a, b) => nb(a).localeCompare(nb(b)) || azCmp(a.name || '', b.name || '')), have = new Set(ps.map(p => norm(p.name)));
+  const loose = [...new Set(recs('gifts').filter(g => String(g.for || '').trim() && !giftPerson(g)).map(g => String(g.for).trim()))].filter(n => !have.has(norm(n)));
+  fill.innerHTML = `<section class="panel ppanel"><div class="lph3"><h3 class="mh">People</h3><span class="muted">${ps.length || ''}</span></div><div class="gpacts"><button type="button" class="btn small primary" data-asst="said">💬 She said she wanted…</button><button type="button" class="btn small" data-act="new" data-v="people">+ Person</button></div>
+    ${ps.length ? `<div class="pplcards">${ps.map(personCard).join('')}</div>` : '<p class="lnone">One card per person: birthday, sizes, favourite colours, allergies and what they said they wanted. Gifts and dinners use them.</p>'}
+    ${loose.length ? `<p class="dsub">From your gifts, no card yet</p><div class="lwrap">${loose.map(n => `<button type="button" class="chip" data-asst="pnew" data-v="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : ''}</section>`;
+}
+// "She said she wanted…": a person and a line, in two taps
+function saidSheet(pid) {
+  let sel = pid || '';
+  const ps = recs('people').sort((a, b) => azCmp(a.name || '', b.name || ''));
+  const sh = C.sheet({ title: '💬 She said she wanted…', body: `<div class="form"><p class="lnone">Who said it?</p><div class="lwrap" data-saidps>${ps.map(p => `<button type="button" class="chip" data-saidp="${p.id}" aria-pressed="${p.id === sel}">${esc(p.name || 'Person')}</button>`).join('')}<input class="laddopt" data-saidnew placeholder="+ New person" aria-label="New person"></div><div class="field"><label for="said-t">What did they want?</label><input id="said-t" type="text" placeholder="e.g. the green Stanley cup" enterkeyhint="done"></div></div>`, foot: '<div class="spacer"></div><button class="btn primary" data-saidsave>Save</button>' });
+  setTimeout(() => sh.querySelector(sel || ps.length ? '#said-t' : '[data-saidnew]')?.focus(), 60);
+  const go = async () => {
+    const text = sh.querySelector('#said-t').value.trim(), nn = sh.querySelector('[data-saidnew]').value.trim();
+    if (!text) { C.toast('Type what they wanted'); return; }
+    try {
+      let p = sel && L.byId[sel];
+      if (!p && nn) { const id = await create('people', { name: nn }); p = L.byId[id]; }
+      if (!p) { C.toast('Tap who said it'); return; }
+      await save(p, { wants: [...[].concat(p.wants || []), { text, date: today(), at: String(Date.now()) }] });
+      C.closeSheet(); C.toast(`💬 Saved for ${firstName(p.name)}`); C.render();
+    } catch (e) { failed(e); }
+  };
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-saidp]'); if (b) { sel = sel === b.dataset.saidp ? '' : b.dataset.saidp; sh.querySelectorAll('[data-saidp]').forEach(x => x.setAttribute('aria-pressed', x.dataset.saidp === sel)); sh.querySelector('#said-t').focus(); return; }
+    if (e.target.closest('[data-saidsave]')) go();
+  });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'said-t') { e.preventDefault(); go(); } });
+}
+// 2 · gift planner: birthdays (from the people cards and gifts) and other dated moments
+function giftMoments(from = today(), days = 60) {
+  const to = addDays(from, days), map = new Map();
+  const add = (p, name, date, occasion) => { if (!date || date < from || date > to || !(p || String(name || '').trim())) return; const k = (p?.id || norm(name)) + '|' + date; if (!map.has(k)) map.set(k, { key: k, person: p, name: p?.name || String(name).trim(), date, occasion }); };
+  for (const p of recs('people')) if (p.birthday) add(p, p.name, nextBday({ date: p.birthday, occasion: 'Birthday' }, from), 'Birthday');
+  for (const g of recs('gifts')) { if (!g.date) continue; const p = giftPerson(g); if (g.occasion === 'Birthday' ? p?.birthday : g.status === 'Given') continue; add(p, g.for, nextBday(g, from), g.occasion || 'Gift'); }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+const momentOf = key => giftMoments(today(), 400).find(m => m.key === key);
+const sameWho = (m, g) => m.person ? giftPerson(g)?.id === m.person.id : !giftPerson(g) && norm(g.for) === norm(m.name);
+function momentGifts(m) {
+  const mine = recs('gifts').filter(g => sameWho(m, g) && g.status !== 'Given'), fits = g => !g.date || nextBday(g, today()) === m.date;
+  const chosen = mine.find(g => GIFT_CHOSEN.includes(g.status) && fits(g)) || null;
+  const ideas = mine.filter(g => (g.status || 'Idea') === 'Idea' && fits(g));
+  const wants = openWants(m.person).filter(w => !(w.idea && L.byId[w.idea]));
+  return { chosen, ideas, wants };
+}
+function giftBudget(m) {
+  const B = C.prefs().giftBudget || {}, pk = m.person?.id || norm(m.name);
+  const own = num(m.person?.budget) ?? num(B.person?.[pk]); if (own != null) return { v: own, from: 'for ' + firstName(m.name) };
+  const occ = num(B.occasion?.[m.occasion]); if (occ != null) return { v: occ, from: 'for every ' + String(m.occasion).toLowerCase() };
+  const past = recs('gifts').filter(g => sameWho(m, g) && ['Given', 'Received', 'Wrapped', 'Ordered'].includes(g.status) && num(g.price)).map(g => num(g.price));
+  return past.length ? { v: Math.round(past.reduce((a, b) => a + b, 0) / past.length), from: `average of ${plural(past.length, 'past gift')}` } : null;
+}
+function orderBy(m, mg) { const online = mg.chosen ? !!mg.chosen.url : mg.ideas.some(g => g.url); return { date: addDays(m.date, online ? -7 : -5), online }; }
+function giftPlanRow(m) {
+  const t = today(), d = diffDays(t, m.date), mg = momentGifts(m), b = giftBudget(m), ob = orderBy(m, mg), n = mg.ideas.length + mg.wants.length;
+  const done = mg.chosen && ['Ordered', 'Received', 'Wrapped'].includes(mg.chosen.status), late = !done && ob.date <= t;
+  return `<div class="gplan"><div class="gphead"><span class="gpemo" aria-hidden="true">${GIFT_EMO[m.occasion] || '🎁'}</span><div class="lmain"><b>${esc(firstName(m.name))} · ${esc(shortDate(m.date))} · ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`}</b><small>${esc(m.occasion)}${m.person ? '' : ' · no card yet'}</small></div></div>
+    <div class="lwrap gpchips"><button type="button" class="chip" data-asst="budget" data-v="${esc(m.key)}">💶 ${b ? `Budget ${fEur0(b.v)}` : 'Set a budget'}</button>${mg.chosen ? `<button type="button" class="chip on" data-act="open" data-id="${mg.chosen.id}">🎁 ${esc(titleOf(mg.chosen))} · ${esc(mg.chosen.status)}</button>` : `<span class="chip">💡 ${n ? plural(n, 'saved idea') : 'no ideas yet'}</span>`}${done ? '' : `<span class="chip ${late ? 'hot' : ''}">📦 ${late && ob.date < t ? 'Order now' : `Order by ${ob.date === t ? 'today' : shortDate(ob.date)}`}${ob.online ? ' (online)' : ''}</span>`}</div>
+    ${mg.chosen ? '' : `<div class="dbtns"><button type="button" class="btn small primary" data-asst="pick" data-v="${esc(m.key)}">Pick a gift</button></div>`}</div>`;
+}
+function giftPlanTop() {
+  const ms = giftMoments(today(), 60).slice(0, 6);
+  return `<section class="panel gpanel"><div class="lph3"><h3 class="mh">Coming up</h3><span class="muted">next 60 days</span></div><div class="gpacts"><button type="button" class="btn small" data-asst="said">💬 She said she wanted…</button><button type="button" class="btn small" data-act="new" data-v="gifts">+ Gift idea</button></div>
+    ${ms.length ? `<div class="gplans">${ms.map(giftPlanRow).join('')}</div>` : '<p class="lnone">No birthdays or moments in the next 60 days. Add people with a birthday under People.</p>'}</section>`;
+}
+function pickSheet(key) {
+  const m = momentOf(key); if (!m) return;
+  const draw = () => { const mg = momentGifts(m), b = giftBudget(m);
+    const row = (main, sub, act) => `<div class="lrow"><span class="lmain"><b>${main}</b><span>${sub}</span></span>${act}</div>`;
+    return `${m.person ? `<div class="pfacts">${personFacts(m.person)}</div>` : ''}${b ? `<p class="lnone">Budget ${fEur0(b.v)} (${esc(b.from)})</p>` : ''}
+      ${mg.ideas.length || mg.wants.length ? `<div class="lrows">${mg.ideas.map(g => row(esc(titleOf(g)), esc([eur(num(g.price)), g.shop, b && num(g.price) > b.v ? 'over budget' : ''].filter(Boolean).join(' · ') || 'gift idea'), `${g.url ? `<a class="chip link" href="${esc(g.url)}" target="_blank" rel="noopener">Link</a>` : ''}<button type="button" class="btn small primary" data-pickg="${g.id}">Pick</button>`)).join('')}${mg.wants.map(w => row('💬 ' + esc(w.text), esc('they said so ' + (w.date ? relDay(w.date) : '')), `<button type="button" class="btn small primary" data-pickw="${esc(w.at || w.text)}">Pick</button>`)).join('')}</div>` : '<p class="lnone">No saved ideas yet for this one.</p>'}`; };
+  const sh = C.sheet({ title: `${GIFT_EMO[m.occasion] || '🎁'} A gift for ${m.name}`, body: `<div data-pickb>${draw()}</div>`, foot: '<button class="btn" data-picknew>+ New idea</button><div class="spacer"></div><button class="btn" data-pickclose>Close</button>' });
+  const base = { for: m.name, ...(m.person ? { person: m.person.id } : {}), occasion: m.occasion };
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-pickclose]')) { C.closeSheet(); return; }
+    if (e.target.closest('[data-picknew]')) { C.closeSheet(); openEditor('gifts', null, { ...base, date: m.date, status: 'Idea' }); return; }
+    const g = e.target.closest('[data-pickg]'), w = e.target.closest('[data-pickw]'); if (!g && !w) return;
+    try {
+      let name = '';
+      if (g) { const r = L.byId[g.dataset.pickg]; if (!r) return; name = titleOf(r); await save(r, { ...base, date: r.date || m.date, status: 'To buy', chosen: today() }); }
+      else { const p = m.person, list = [].concat(p.wants || []), x = list.find(y => (y.at || y.text) === w.dataset.pickw); if (!x) return; name = x.text; const id = await create('gifts', { ...base, date: m.date, name: x.text, status: 'To buy', chosen: today(), notes: `They said they wanted this (${niceDate(x.date) || 'earlier'}).` }); await save(L.byId[p.id], { wants: list.map(y => y === x ? { ...y, idea: id, done: true } : y) }); }
+      C.closeSheet(); C.toast(`🎁 Picked: ${name}. Order by ${shortDate(orderBy(m, momentGifts(m)).date)}`); C.render();
+    } catch (err) { failed(err); }
+  });
+}
+function budgetSheet(key) {
+  const m = momentOf(key); if (!m) return; const b = giftBudget(m); let who = 'person';
+  const sh = C.sheet({ title: `💶 Budget for ${m.name}`, body: `<div class="form"><div class="field"><label for="gb-v">Budget</label><input id="gb-v" inputmode="decimal" value="${b ? String(b.v).replace('.', ',') : ''}" placeholder="€"></div><div class="seg fseg2" role="group" aria-label="Applies to"><button type="button" data-gbw="person" aria-pressed="true">For ${esc(firstName(m.name))}</button><button type="button" data-gbw="occasion" aria-pressed="false">For every ${esc(String(m.occasion).toLowerCase())}</button></div>${b ? `<p class="lnone">Now: ${esc(b.from)}.</p>` : ''}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-gbsave>Save</button>' });
+  sh.addEventListener('click', async e => {
+    const s = e.target.closest('[data-gbw]'); if (s) { who = s.dataset.gbw; sh.querySelectorAll('[data-gbw]').forEach(x => x.setAttribute('aria-pressed', x === s)); return; }
+    if (!e.target.closest('[data-gbsave]')) return;
+    const v = numIn(sh.querySelector('#gb-v').value);
+    try {
+      if (who === 'person' && m.person) await save(m.person, { budget: v });
+      else { const B = C.prefs().giftBudget || {}, part = who === 'person' ? 'person' : 'occasion', k = who === 'person' ? norm(m.name) : m.occasion; await C.savePrefs({ giftBudget: { ...B, [part]: { ...(B[part] || {}), [k]: v } } }); }
+      C.closeSheet(); C.toast('Budget saved'); C.render();
+    } catch (err) { failed(err); }
+  });
+}
+// 5 · already in your closet: what she has of that kind and colour, and the outfits a new one would make
+const isClothWish = r => r?.kind === 'wishes' && r.category === 'Clothing';
+function likeOf(kind, id) {
+  if (typeof window.closetLike !== 'function') return null;
+  if (kind === 'closet') return window.closetLike({ id });
+  const r = L.byId[id]; if (!isClothWish(r)) return null;
+  const colors = r.color ? [r.color] : String(r.name || '').split(/\s+/);
+  return (r.type && window.closetLike({ words: r.type, colors })) || window.closetLike({ words: r.name || '', colors });
+}
+function closetMatch(kind, id) {
+  const m = likeOf(kind, id); if (!m) return '';
+  const what = `${m.colors.length ? m.colors.join(' and ').toLowerCase() + ' ' : ''}${m.catName}`;
+  const head = m.n ? `You have ${m.n} ${what} · ${m.avg ? `worn ${m.avg}× on average` : 'never worn yet'}` : `You have no ${what} yet`;
+  const outs = m.outfits ? `This one would make ${plural(m.outfits, 'new outfit')} with what you own (the ${m.pairWith.join(' and ')} it goes with)` : `Nothing you own pairs with it yet (${m.pairWith.join(' or ')})`;
+  return `<div class="wscard clmatch"><small>👗 Already in your closet</small><b>${esc(head)}</b>${m.pieces.length ? `<div class="clmthumbs">${m.pieces.map(p => `<span class="clmthumb" title="${esc(p.name)} · ${p.wears}×">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc(String(p.name).slice(0, 1))}</em>`}<i>${p.wears}×</i></span>`).join('')}</div>` : ''}<small>${esc(outs)}${m.n >= 3 && m.avg < 2 ? '. You already have a few that wait to be worn.' : !m.n && m.outfits ? '. It fills a gap.' : ''}</small></div>`;
+}
+// on the wish's own sheet: the price watch with its target, and what is already in the closet
+function asstWishView(r) {
+  if (!WISHY.wishes(r)) return '';
+  const h = atPrice(r), tg = num(r.target), cards = [];
+  if (h) cards.push(`<div class="wscard wsmain ok"><small>🎯 At your price</small><b>${fEur0(h.price)}</b><small>${esc(`target ${fEur0(tg)} · ${h.where}`)}</small>${h.url ? `<a class="btn small" href="${esc(h.url)}" target="_blank" rel="noopener">Open the shop</a>` : ''}</div>`);
+  else if (tg != null) cards.push(`<div class="wscard"><small>🔔 Price target</small><b>Tell me at ${fEur0(tg)} or less</b><small>${esc([num(r.nowPrice) != null ? 'now ' + eur(num(r.nowPrice)) : '', num(r.lowest) != null ? 'lowest seen ' + eur(num(r.lowest)) : '', r.checkedAt ? 'checked ' + relDay(iso(new Date(r.checkedAt))) : r.url ? 'checked once a week' : 'add a link to check the shop'].filter(Boolean).join(' · '))}</small></div>`);
+  const cl = closetMatch('wishes', r.id); if (cl) cards.push(cl);
+  return cards.length ? `<div class="wsmart">${cards.join('')}</div>` : '';
+}
+// on a wish card (the line under it is cut short): one small tag, at your price first, else what it adds to the closet
+function asstTag(r) {
+  try {
+    const kind = r.closet ? 'closet' : r.kind; if (kind !== 'closet' && kind !== 'wishes') return '';
+    const h = kind === 'wishes' ? atPrice(L.byId[r.id] || r) : null; if (h) return `<span class="asttag hit">🎯 ${fEur0(h.price)} at your price</span>`;
+    const m = kind === 'closet' || isClothWish(L.byId[r.id]) ? likeOf(kind, r.id) : null;
+    return m ? `<span class="asttag">👗 ${m.n ? `${m.n} like it` : 'new for you'}${m.outfits ? ` · +${m.outfits} outfits` : ''}</span>` : '';
+  } catch (e) { console.error(e); return ''; }
+}
+// the short words on a wish row: at your price, and what is in the closet
+function wishAsstLine(kind, id) {
+  try {
+    const r = kind === 'closet' ? null : L.byId[id], out = [];
+    if (r?.kind === 'wishes') { const h = atPrice(r); if (h) out.push(`🎯 At your price: ${fEur0(h.price)} (target ${fEur0(num(r.target))})`); }
+    const m = kind === 'closet' || isClothWish(r) ? likeOf(kind, id) : null;
+    if (m) out.push(`${m.n ? `you have ${m.n} like it` : 'none like it yet'}${m.outfits ? ` · +${m.outfits} outfits` : ''}`);
+    return out.join(' · ');
+  } catch (e) { console.error(e); return ''; }
+}
+// 7 · price target: the shop page once a week (structured price data, read by the offers function) and this week's deals
+const PRICE_EVERY = 7 * 864e5;
+const DEALSTOP = new Set(['the', 'and', 'with', 'for', 'van', 'met', 'een', 'het', 'der', 'die', 'das', 'women', 'woman', 'dames', 'heren', 'men']);
+const dealWords = s => norm(s).replace(/[^a-z0-9à-ÿ ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !DEALSTOP.has(w));
+function wishDeals(r) {
+  const t = today(), ww = dealWords(r.name), bw = dealWords(r.brand);
+  return [...recs('offers'), ...recs('bdeals')].filter(d => num(d.price) != null && (!d.until || d.until >= t) && (!d.from || d.from <= addDays(t, 7))).filter(d => {
+    if ([].concat(d.wish || []).includes(r.id)) return true; if (!ww.length) return false;
+    const dw = new Set([...dealWords(d.name), ...dealWords(d.brand)]), hit = ww.filter(w => dw.has(w)).length;
+    return hit >= Math.min(2, ww.length) && (!bw.length || bw.some(w => dw.has(w)) || hit >= 3);
+  });
+}
+function atPrice(r) {
+  const tg = num(r?.target); if (tg == null || !WISHY.wishes(r)) return null;
+  const hits = [], np = num(r.nowPrice);
+  if (np != null && np <= tg && r.checkedAt && Date.now() - r.checkedAt < 2 * PRICE_EVERY + 864e5) hits.push({ price: np, where: hostOf(r.url) || 'the shop page', url: r.url });
+  for (const d of wishDeals(r)) if (num(d.price) <= tg) hits.push({ price: num(d.price), where: `deal at ${d.store || 'a shop'}`, url: d.url || r.url });
+  return hits.sort((a, b) => a.price - b.price)[0] || null;
+}
+const priceDue = r => WISHY.wishes(r) && /^https?:\/\//.test(r.url || '') && (num(r.target) != null || r.watch) && (!r.checkedAt || Date.now() - r.checkedAt >= PRICE_EVERY);
+// on app open, quietly: only when a wish is due, at most 20 at once, each at most once a week
+async function priceWeekly() {
+  if (!C?.callFn || L.priceRun || L.missing || !navigator.onLine) return;
+  const due = recs('wishes').filter(priceDue).slice(0, 20); if (!due.length) return;
+  L.priceRun = true;
+  let res = null; try { res = await C.callFn('offers', { action: 'pricecheck', items: due.map(r => ({ id: r.id, url: r.url })) }); } catch { return; }
+  const by = new Map([].concat(res?.prices || []).map(x => [x.id, x]));
+  L.batch = true; L.quiet = true;
+  try { for (const r of due) { const cur = L.byId[r.id]; if (!cur) continue; const p = num(by.get(r.id)?.price), patch = { checkedAt: Date.now() };
+    if (p != null && p > 0) { patch.nowPrice = p; const low = num(cur.lowest); if (low == null || p < low) patch.lowest = p; }
+    await put('wishes', r.id, { ...dataOf(cur), ...patch }).catch(() => {}); } }
+  finally { L.batch = false; L.quiet = false; C.render(); }
+}
+// 8 · still want it? once a month, wishes older than 30 days, one by one
+const SW_DAYS = 30;
+const swState = () => { const s = C.prefs().stillWant || {}; return s.month === asMonth() ? s : { month: asMonth(), asked: [], done: '' }; };
+function stillWantList() {
+  const st = swState(), cut = addDays(today(), -SW_DAYS), asked = new Set(st.asked || []), out = [];
+  for (const r of recs('wishes')) { if (!WISHY.wishes(r) || asked.has(r.id)) continue; const s = r.since || (r.created ? iso(new Date(r.created)) : ''); if (s && s <= cut) out.push({ kind: 'wishes', id: r.id, name: titleOf(r), price: num(r.price) || 0, photo: r.photo || '', url: r.url || '', since: s, shop: r.shop || '' }); }
+  const links = new Map((C.closetItems?.() || []).map(i => [i.id, i]));
+  for (const w of C.closetWish?.() || []) { if (asked.has(w.id) || !w.since || w.since > cut) continue; const it = links.get(w.id) || {}; out.push({ kind: 'closet', id: w.id, name: w.name || 'Piece', price: num(w.price) || 0, photo: w.photo || '', url: it.link || w.url || '', since: w.since, shop: w.shop || it.shop || '' }); }
+  return out.sort((a, b) => a.since.localeCompare(b.since));
+}
+function stillWantCard(onToday = false) {
+  if (!C || swState().done === asMonth()) return '';
+  const l = stillWantList(); if (!l.length) return '';
+  const body = `<div class="aswcard"><span class="swheart" aria-hidden="true">♡</span><div class="lmain"><b>${plural(l.length, 'wish', 'wishes')} older than ${SW_DAYS} days</b><small>Still want them? Once a month, one by one.</small></div><button type="button" class="btn small primary" data-asst="still">Go through ${l.length}</button></div>`;
+  return onToday ? `<section class="panel tblk" data-tblk="stillwant"><div class="lph3"><h3 class="mh">Still want it?</h3></div>${body}</section>` : `<section class="panel swpanel">${body}</section>`;
+}
+function stillSheet() {
+  const tally = { keep: 0, buy: 0, go: 0, saved: 0 }, total = stillWantList().length;
+  const sh = C.sheet({ title: '♡ Still want it?', body: '<div data-swb></div>', foot: '<button class="btn" data-swstop>Stop for this month</button><div class="spacer"></div>' });
+  const mark = (id, done) => { const st = swState(); return C.savePrefs({ stillWant: { ...st, asked: [...new Set([...(st.asked || []), ...(id ? [id] : [])])], ...(done ? { done: asMonth() } : {}) } }).catch(() => {}); };
+  const draw = () => {
+    const l = stillWantList(), w = l[0], box = sh.querySelector('[data-swb]');
+    if (!w) { mark('', true); box.innerHTML = `<div class="swdone"><b>All done for ${new Date().toLocaleDateString('en-GB', { month: 'long' })} 🎉</b><p class="lnone">${[tally.keep && `kept ${tally.keep}`, tally.buy && `${tally.buy} to buy`, tally.go && `let go of ${tally.go}${tally.saved ? ` (${eur(tally.saved)} not spent)` : ''}`].filter(Boolean).join(' · ') || 'Nothing changed.'}</p><button type="button" class="btn primary" data-swclose>Close</button></div>`; return; }
+    box.innerHTML = `<div class="swone"><p class="dsub">${total - l.length + 1} of ${total}</p><div class="swpic">${w.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" onerror="this.remove()">` : ''}<span>${w.kind === 'closet' ? '👗' : '💝'}</span></div>
+      <b class="swname">${esc(w.name)}</b><p class="lnone">${esc([w.price ? eur(w.price) : '', w.shop, `on your list for ${plural(daysSince(w.since), 'day')}`].filter(Boolean).join(' · '))}</p>${(() => { const x = wishAsstLine(w.kind, w.id); return x ? `<p class="lnone swhint">${esc(x)}</p>` : ''; })()}
+      <div class="seg swbtns" role="group" aria-label="Still want it?"><button type="button" data-sw="keep">♡ Still want</button><button type="button" data-sw="buy">🛒 Buy</button><button type="button" data-sw="go">Let go</button></div></div>`;
+  };
+  draw();
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-swclose]')) { C.closeSheet(); C.render(); return; }
+    if (e.target.closest('[data-swstop]')) { await mark('', true); C.closeSheet(); C.render(); return; }
+    const b = e.target.closest('[data-sw]'); if (!b) return;
+    const w = stillWantList()[0]; if (!w) return; const a = b.dataset.sw;
+    try {
+      if (a === 'buy') { if (w.url) window.open(w.url, '_blank', 'noopener'); w.kind === 'closet' ? await C.closetPatch?.(w.id, { planBuy: today() }) : await save(L.byId[w.id], { planBuy: today() }); tally.buy++; }
+      else if (a === 'go') { w.kind === 'closet' ? await C.closetPatch?.(w.id, { status: 'passed', passedDate: today() }) : await save(L.byId[w.id], { ...DROP_PATCH.wishes(), archived: true }); tally.go++; tally.saved += w.price || 0; }
+      else tally.keep++;
+      await mark(w.id); draw();
+    } catch (err) { failed(err); }
+  });
+}
+// Today: gifts from 21 days before, wishes at your price, and once a month "still want it?"
+function asstToday() {
+  if (!C) return '';
+  const parts = [], ms = giftMoments(today(), 21).slice(0, 3);
+  if (ms.length) parts.push(`<section class="panel tblk" data-tblk="giftplan"><div class="lph3"><h3 class="mh">Gifts coming up</h3><button class="chip link" data-act="go" data-v="care/gifts">Gifts</button></div><div class="gplans">${ms.map(giftPlanRow).join('')}</div></section>`);
+  const hits = recs('wishes').map(r => [r, atPrice(r)]).filter(x => x[1]).slice(0, 4);
+  if (hits.length) parts.push(`<section class="panel tblk" data-tblk="atprice"><div class="lph3"><h3 class="mh">🎯 At your price</h3><button class="chip link" data-act="go" data-v="wish/master">Wishes</button></div>${hits.map(([r, h]) => `<div class="tprow"><button type="button" class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${esc(`${fEur0(h.price)} (target ${fEur0(num(r.target))}) · ${h.where}`)}</small></button>${h.url ? `<a class="btn small" href="${esc(h.url)}" target="_blank" rel="noopener">Shop</a>` : ''}</div>`).join('')}</section>`);
+  const sw = stillWantCard(true); if (sw) parts.push(sw);
+  return parts.join('');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-asst]'); if (!b || !C) return;
+  const d = b.dataset;
+  try {
+    if (d.asst === 'said') saidSheet(d.id);
+    else if (d.asst === 'pgift') { const p = L.byId[d.id]; if (p) openEditor('gifts', null, { for: p.name || '', person: p.id, status: 'Idea' }); }
+    else if (d.asst === 'pnew') { await create('people', { name: d.v }); C.toast(`Card made for ${d.v}`); C.render(); }
+    else if (d.asst === 'want2idea') { const p = L.byId[d.id]; if (!p) return; const list = [].concat(p.wants || []), x = list.find(y => (y.at || y.text) === d.v); if (!x) return; const id = await create('gifts', { name: x.text, for: p.name || '', person: p.id, status: 'Idea', notes: `They said they wanted this (${niceDate(x.date) || 'earlier'}).` }); await save(L.byId[p.id], { wants: list.map(y => y === x ? { ...y, idea: id } : y) }); C.toast('Saved as a gift idea'); C.render(); }
+    else if (d.asst === 'pedit') openEditor('people', d.id);
+    else if (d.asst === 'pick') pickSheet(d.v);
+    else if (d.asst === 'budget') budgetSheet(d.v);
+    else if (d.asst === 'still') stillSheet();
+  } catch (err) { failed(err); }
+});
+
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
@@ -14750,6 +15053,7 @@ return {
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
   search, openFound, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
+  closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,
   // a new closet piece: recent spends that could be it (last 3 weeks, a clothing category or shop, or the shop or brand you typed; the closest amount first)
   closetSpends: (id, price, words = []) => { try { if (!C || L.status !== 'ok') return [];

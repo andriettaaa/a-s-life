@@ -3072,3 +3072,42 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+/* Admin and Wishlist as assistant and stylist: gift planner, people cards, already in your closet, still want it? */
+.gplans { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.gplan { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.gphead { display: flex; align-items: center; gap: 10px; min-width: 0; } .gphead .lmain { display: grid; min-width: 0; } .gphead small { color: var(--muted); font-size: 12px; }
+.gpemo { font-size: 26px; line-height: 1; flex: none; }
+.gpchips .chip.on { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.gpchips .chip.hot { border-color: color-mix(in srgb, var(--danger, #c23b33) 50%, var(--line)); color: var(--danger, #c23b33); }
+.gpanel .lph3 .dbtns, .ppanel .lph3 .dbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pplcards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.pplcard { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.pchead { display: flex; align-items: center; gap: 10px; } .pchead .lmain { display: grid; flex: 1; min-width: 0; } .pchead small { color: var(--muted); font-size: 12px; }
+.pfrow { display: grid; grid-template-columns: 86px 1fr; gap: 8px; align-items: start; } .pfrow > small { color: var(--muted); font-size: 12px; padding-top: 6px; }
+.pfrow .lwrap { gap: 4px; } .pfrow .chip { font-size: 12px; }
+.ppldot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; box-shadow: 0 0 0 1px var(--line); vertical-align: -1px; }
+.chip.pno { opacity: .8; text-decoration: line-through; text-decoration-color: var(--muted); } .chip.pwarn { border-color: color-mix(in srgb, #e0873a 55%, var(--line)); }
+.pwants { display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); } .pwants > small { color: var(--muted); font-size: 12px; }
+.pwant { display: flex; align-items: center; gap: 8px; justify-content: space-between; } .pwant > span:first-child { min-width: 0; } .pwant small { color: var(--muted); font-size: 11px; }
+.pfacts { display: grid; gap: 6px; margin-bottom: 10px; }
+.clmatch { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); } .clmatch small { color: var(--muted); font-size: 12px; } .clmatch b { font-size: 15px; }
+.clmthumbs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.clmthumb { position: relative; width: 52px; height: 66px; border-radius: 10px; overflow: hidden; flex: none; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-weight: 700; }
+.clmthumb img { width: 100%; height: 100%; object-fit: cover; } .clmthumb i { position: absolute; right: 3px; bottom: 3px; font: 600 10px/1.4 var(--body, inherit); font-style: normal; padding: 0 4px; border-radius: 6px; background: var(--surface); color: var(--ink); }
+.aswcard { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .aswcard .lmain { display: grid; flex: 1 1 180px; min-width: 0; } .aswcard small { color: var(--muted); font-size: 12px; }
+.swheart { font-size: 26px; color: var(--accent); line-height: 1; }
+.swpanel { margin-bottom: 14px; }
+.swone { display: grid; gap: 8px; justify-items: center; text-align: center; } .swone .dsub { margin: 0; }
+.swpic { position: relative; width: min(170px, 46vw); aspect-ratio: 4 / 5; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); font-size: 48px; }
+.swpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.swname { font-size: 18px; } .swbtns { width: 100%; max-width: 420px; display: flex; } .swbtns button { flex: 1; }
+.swdone { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 10px 0; }
+.tprow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .tprow:first-of-type { border-top: 0; }
+.tprow .lmain { display: grid; flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; } .tprow small { color: var(--muted); font-size: 12px; }
+.gpacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.gphead b { white-space: normal; overflow-wrap: anywhere; }
+.rview > .wsmart { margin: 0 18px; }
+span.asttag, .lcard .meta span.asttag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.6; padding: 0 7px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); background: var(--surface-2); }
+span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+.swhint { margin: 0; }
+.pplcard, .gplan { display: flex; flex-direction: column; } .pplcard > .dbtns, .gplan > .dbtns { margin-top: auto; }
