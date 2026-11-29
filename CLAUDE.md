@@ -28,6 +28,7 @@ For every part of the app, think and design as an expert in that field (a stylis
 For a redesign of several pages, first ask every question about the whole app (rounds of visual examples with clickable answers), write the answers in `DESIGN.md`, and only then build everything in one go. Do not ask her to approve parts in between.
 
 ## Making a change
+0. **Always say how long the build will take** before you start (a rough estimate in hours or minutes), so she can choose.
 1. Work on a new branch and open a draft PR.
 2. Raise `VERSION` in `sw.js` and `APP_VERSION` in `index.html` (hangtag-vNNN) by one.
 3. Test with Playwright at 390, 820 and 1280 px against `python3 -m http.server` with a stubbed supabase-js. There should be no console errors and no horizontal scroll.

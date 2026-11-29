@@ -350,3 +350,10 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Skin cycling** for the changing skin products: 4 nights (exfoliate, retinoid, recover, recover). The app says each evening which night it is; a skipped night picks up where she left off; she can change one night by hand.
 - **What she uses:** a one-time check card by card (Using, Not using, Toss), then after 6 months open the app asks "Still using?". Period after opening per kind of product, filled in by the app and changeable per product. What she no longer uses: toss, give away, keep for later, or use it up first.
 - **Waste per year:** products tossed and food thrown away, in money and count.
+
+## Tiles on Today, categories and sources
+- Cycle and Safe to spend tiles share one build: label, big value, bar, one line. On small tiles (two side by side on iPhone) only that basis shows; on wide tiles (iPad, laptop) the extra lines show: Cycle gets tip labels, a tip for today and the last log; Safe to spend gets bills before payday, buffer, spent this pay, spent today and the next bill. Not too busy.
+- Spending categories sort by use (most used in the last 180 days first). No duplicate emoji: Lunch 🥪, Bank transfer 🏦, Misc 📦, Saving 🐷. Habits stays as is.
+- Every advice tile is tappable: a sheet with the explanation, an evidence label (🟢 Strong, 🟡 Some), the sources with links, 3 suggestions from her own app (recipes, videos, workouts) with Plan and Skip and a refresh button, and a button to the page.
+- Sources: studies, official bodies and known experts. One central page (Settings › Sources, per topic, filter on evidence) plus a link from every section. All advice in the app gets sources.
+- No evidence, no tip: a tip without evidence is removed; in its place the app suggests something concrete from her app (a workout, a stretch).

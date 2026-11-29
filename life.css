@@ -2689,3 +2689,13 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .pibtns { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
 .careafter { margin-top: 12px; }
 .prodchk p b.bwarn { font-size: inherit; }
+/* Today: the cycle and money tiles share one build: label, big word, bar, one line */
+.stcard { align-content: start; } .stcard > small { font-size: 13px; opacity: .9; } .stcard .stbig { font-size: 30px; line-height: 1.05; font-weight: 800; margin-bottom: 4px; }
+.stcard .stbar { display: block; height: 9px; border-radius: 9px; background: rgba(255,255,255,.28); overflow: hidden; margin: 2px 0 4px; } .stcard .stbar i { display: block; height: 100%; background: #fff; border-radius: 9px; }
+.stcard .stpills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; -webkit-line-clamp: unset; overflow: visible; } .stpills em { font-style: normal; font-size: 12px; background: rgba(255,255,255,.2); border-radius: 99px; padding: 3px 8px; }
+.sttip { margin-top: 4px; } .sttip b { font-size: inherit; } .stlast { opacity: .8 !important; font-size: 12.5px !important; }
+
+/* the cycle and money tiles show their extra lines only when the tile is wide enough: small tiles stay calm */
+.stcard { container-type: inline-size; }
+@container (max-width: 300px) { .stcard .stmore { display: none; } }
+.stcard .sttip b, .stcard.money .sttip b { font-size: inherit; line-height: inherit; font-weight: 700; }

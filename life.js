@@ -3921,6 +3921,12 @@ function fOccs(from, to) {
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 const fMoved = x => !!(x.category && L.byId[x.category]?.nospend);
+// categories in the order she uses them: most used in the last 180 days first, then the rest by name
+function catsByUse(list = recs('fcats')) {
+  const from = addDays(today(), -180), n = new Map();
+  for (const x of recs('ftx')) if (x.category && (x.date || '') >= from) n.set(x.category, (n.get(x.category) || 0) + 1);
+  return [...list].sort((a, b) => (n.get(b.id) || 0) - (n.get(a.id) || 0) || norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+}
 const fEveryday = x => !x.bill && !x.debt && !x.transfer && !fMoved(x);
 const fSpentBy = catId => { const s = fStart(), t = today(); return fSum(recs('ftx').filter(x => fEveryday(x) && x.category === catId && x.date >= s && x.date <= t)); };
 function fState() {
@@ -3979,7 +3985,7 @@ const cardDebt = a => recs('fdebts').find(d => d.account === a.id) || null;
 const cardOwed = a => { const d = cardDebt(a); return d ? fDebtBal(d) : a?.type === 'Pay later' ? fSum(recs('ftx').filter(x => x.account === a.id && !x.debt)) : null; };
 // purchases this pay without a category: pick one per line; other unsorted lines with the same name get it too
 function fUnsorted() {
-  const s = fStart(), t = today(), cats = recs('fcats').sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0) || norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+  const s = fStart(), t = today(), cats = catsByUse().sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0));
   const list = () => recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0));
   const opts = `<option value="">Category</option>${cats.map(c => `<option value="${c.id}">${esc(titleOf(c))}${c.nospend ? ' (not spending)' : ''}</option>`).join('')}`;
   const body = () => { const l = list(); return l.length ? `<p class="lnone">${plural(l.length, 'purchase')} this pay without a category. Pick one: other purchases with the same name get it too.</p><div class="lrows">${l.map(x => `<div class="lrow funs"><span class="lmain"><b>${esc(x.name || 'Purchase')}</b><span>${esc(niceDate(x.date))} · ${eur(num(x.amount) || 0)}</span></span><select class="pill" data-unscat="${x.id}" aria-label="Category for ${esc(x.name || 'purchase')}">${opts}</select></div>`).join('')}</div>` : quiet('Everything this pay has a category. 🎉'); };
@@ -7005,7 +7011,7 @@ function fieldInner(kind, f, D) {
     case 'rel': {
       // tap one of your own records; a dropdown when there are many; the search still adds a new one
       const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to];
-      const all = recs(f.to).filter(x => ids.includes(x.id) || !(T.hide?.(x))).sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+      const all0 = recs(f.to).filter(x => ids.includes(x.id) || !(T.hide?.(x))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
       const find = `<input type="search" data-relq="${f.k}" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
       if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}</div>${find}`;
       return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}</div>
@@ -7081,7 +7087,7 @@ const allShops = () => { const out = []; for (const r of L.all || []) for (const
 /* a new purchase as a keypad: the amount big, a number pad, category tiles, the account; the full form is one tap away */
 function keypadSheet(preset = {}) {
   let ppl = 1, amt = '', cat = preset.category || '', acc = preset.account || fAccs().find(a => !isOwe(a))?.id || fAccs()[0]?.id || '', name = preset.name || '';
-  const cats = recs('fcats').filter(c => !c.nospend).sort((a, b) => recs('ftx').filter(x => x.category === b.id).length - recs('ftx').filter(x => x.category === a.id).length).slice(0, 8);
+  const cats = catsByUse(recs('fcats').filter(c => !c.nospend)).slice(0, 8);
   const draw = () => `<div class="kpamt">€ ${amt ? amt.replace('.', ',') : '0'}</div>
     <input class="finp kpname" data-kpname placeholder="What? (optional)" value="${esc(name)}">
     ${cats.length ? `<div class="kpcats">${cats.map(c => `<button type="button" class="kpcat ${c.id === cat ? 'on' : ''}" data-kpcat="${c.id}"><span>${esc(c.emoji || '🏷️')}</span><small>${esc(c.name || '')}</small></button>`).join('')}</div>` : ''}
@@ -12411,6 +12417,35 @@ const PHASE_COACH = {
   Ovulation: { nl: 'Ovulation', food: 'Light and nourishing, with enough protein around training.', sport: 'Peak strength: intervals and heavy sets, warm up well.', energy: 'Social and visible: good for filming, meetings and presenting.', skin: 'More oil possible: light textures and a double cleanse.' },
   Luteal: { nl: 'Luteal', food: 'Protein and a hearty snack; keep blood sugar steady. Craving sweets is normal.', sport: 'Keep training, rest longer between sets; more pilates and walks in the last days.', energy: 'You may tire sooner: plan buffer time and say no more often.', skin: 'Breakouts around the chin: BHA, hands off, enough sleep.' }
 };
+// the cycle tile on Today: phase, where you are, when the fertile window and the period come, short tips and today's tip, and what you logged last
+const PHASE_SHORT = { Period: [['⚡', 'Allow rest'], ['🚶🏾‍♀️', 'Gentle movement'], ['🍲', 'Warm and iron'], ['💧', 'Extra hydration'], ['✂️', 'Edit, don’t film']],
+  Follicular: [['⚡', 'Energy rising'], ['🏋🏾‍♀️', 'Go heavy'], ['🥗', 'Fresh and colourful'], ['✨', 'Skin calm'], ['📝', 'Plan and script']],
+  Ovulation: [['⚡', 'Peak energy'], ['🔥', 'Intervals and heavy'], ['🥙', 'Light, enough protein'], ['🫧', 'More oil possible'], ['🎬', 'Film and go live']],
+  Luteal: [['🔋', 'Tire sooner'], ['🧘🏾‍♀️', 'Longer rests'], ['🥜', 'Protein snack'], ['🌿', 'Be gentle'], ['♻️', 'Reuse good posts']] };
+// Safe to spend: the same build as the cycle tile; the extra lines only show when the tile is wide enough (see .stmore)
+function moneyTile() {
+  const st = fState(), hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
+  const spentToday = fSum(recs('ftx').filter(x => x.date === t && !x.transfer && !fMoved(x) && !x.bill));
+  const next = st.due.filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextTxt = next ? `${next.bill.name || 'Bill'} ${E(next.amount)} ${next.date === t ? 'today' : `in ${plural(diffDays(t, next.date), 'day')}`}` : '';
+  const pills = [st.billsBefore ? ['🧾', `Bills ${E(st.billsBefore)}`] : null, st.buf ? ['🛟', `Buffer ${E(st.buf)}`] : null, st.overdue.length ? ['⚠️', `${plural(st.overdue.length, 'bill')} overdue`] : null, ['💳', `Spent this pay ${E(fSum(recs('ftx').filter(x => x.date >= st.start && x.date <= t && !x.transfer && !fMoved(x) && !x.bill)))}`]].filter(Boolean);
+  return `<button type="button" class="stcard money" data-overgo="money/today"><small>💶 Safe to spend today</small><b class="stbig">${hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay))}</b>
+    <span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday · ${plural(st.days, 'day')}` : 'this month'}</span>
+    ${pills.length ? `<span class="stpills stmore">${pills.map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>` : ''}
+    <span class="sttip stmore"><b>Today:</b> ${spentToday ? `you spent ${E(spentToday)}` : 'nothing spent yet'}</span>${nextTxt ? `<span class="stlast stmore">Next: ${esc(nextTxt)}</span>` : ''}</button>`;
+}
+function cycleTile() {
+  const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = cyclePhase(cy.day), pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
+  const ov = addDays(cy.next, -14), fs = addDays(ov, -5), fe = addDays(ov, 1), inP = (a, b) => t >= a && t <= b;
+  const when = [inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : cy.next === t ? 'period due today' : 'period any day now'].filter(Boolean).join(' · ');
+  const tips = [pc.sport, pc.food, pc.skin, PHASE_CONTENT[ph], pc.energy].filter(Boolean), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
+  const lg = recs('cyclelog').filter(l => l.date && l.date >= cy.last && l.date <= t && ([].concat(l.symptoms || []).length || l.notes)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const last = lg ? `${[].concat(lg.symptoms || []).slice(0, 2).join(', ').toLowerCase() || String(lg.notes).slice(0, 40)} (day ${diffDays(cy.last, lg.date) + 1})` : '';
+  return `<button type="button" class="stcard ph-${esc(ph.toLowerCase())}" data-overgo="care/cycle"><small>${ic} Cycle · day ${cy.day} of ${cy.avg}</small><b class="stbig">${esc(pc.nl || ph)}</b>
+    <span class="stbar"><i style="width:${Math.min(100, Math.round(100 * cy.day / cy.avg))}%"></i></span><span>${esc(when)}</span>
+    <span class="stpills stmore">${(PHASE_SHORT[ph] || []).map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>
+    ${tip ? `<span class="sttip stmore"><b>Today:</b> ${esc(tip)}</span>` : ''}${last ? `<span class="stlast stmore">Last logged: ${esc(last)}</span>` : ''}</button>`;
+}
 const PHASE_CONTENT = { Period: 'Edit and plan rather than film; batch captions.', Follicular: 'Plan and script a lot; try a new format.', Ovulation: 'Film and go live: you shine on camera now.', Luteal: 'Keep it simple: reuse good posts and film easy formats.' };
 const cycleCoachHTML = ph => { const c = PHASE_COACH[ph]; if (!c) return ''; return `<div class="ccoach">${[['🍽', 'Food', c.food], ['🏃🏾‍♀️', 'Sport', c.sport], ['⚡', 'Energy', c.energy], ['✨', 'Skin', c.skin], ['📱', 'Content', PHASE_CONTENT[ph] || '']].filter(x => x[2]).map(([e, l, t]) => `<div><b>${e} ${l}</b><p>${esc(t)}</p></div>`).join('')}</div>`; };
 function cycleInsights() {
@@ -13021,11 +13056,11 @@ return {
   todayTop: () => { try { return todayTop(); } catch (e) { console.error(e); return ''; } },
   // Today as one story: the greeting gets the ring, the day comes without its own header
   dayStory: () => { try { return C ? dayPlanHTML(false, 'rest') : ''; } catch (e) { console.error(e); return ''; } },
-  cycleChip: () => { try { if (!C || !recs('cycles').length) return ''; const cy = cycleStats(); if (!cy?.day) return ''; const ph = cyclePhase(cy.day), t = PHASE_TIPS[ph]; if (!t) return ''; const pc = PHASE_COACH[ph] || {}, tips = [pc.sport, pc.food, pc.skin, PHASE_CONTENT[ph], pc.energy].filter(Boolean), tip = tips.length ? tips[Math.floor(Date.UTC(+today().slice(0, 4), +today().slice(5, 7) - 1, +today().slice(8, 10)) / 864e5) % tips.length] : t[1].split(':')[0]; return `<button type="button" class="stcard ph-${esc(ph.toLowerCase())}" data-overgo="care/cycle"><b>${t[0]} Day ${cy.day} · ${esc(PHASE_COACH[ph]?.nl || ph)}</b><span>${esc(tip)} ›</span></button>`; } catch { return ''; } },
+  cycleChip: () => { try { if (!C || !recs('cycles').length) return ''; return cycleTile(); } catch (e) { console.error(e); return ''; } },
   quickAdd: q => { try { return C ? quickAdd(q) : null; } catch { return null; } },
   visionStrip: () => { try { return C ? visionStrip() : ''; } catch { return ''; } },
   dayNow: () => { try { return C ? dayPlanHTML(false, 'now') : ''; } catch (e) { console.error(e); return ''; } },
-  moneyChip: () => { try { if (!C || !recs('faccounts').length) return ''; const st = fState(), hid = moneyHidden(), span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, st.t) / span)); return `<button type="button" class="stcard money" data-overgo="money/today"><small>Safe to spend today</small><b>${hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay))}</b><span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday (${plural(st.days, 'day')})` : 'this month'} ›</span></button>`; } catch { return ''; } },
+  moneyChip: () => { try { if (!C || !recs('faccounts').length) return ''; return moneyTile(); } catch (e) { console.error(e); return ''; } },
   dayStats: () => { try { return C ? dayStats() : null; } catch { return null; } },
   pinAffirm: () => { try { return C ? pnAffirmHTML() : ''; } catch { return ''; } },
   pinAffirmToday: () => { try { return C ? pnAffirmToday(L.pnShift || 0) : null; } catch { return null; } },
