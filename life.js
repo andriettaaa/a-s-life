@@ -2119,7 +2119,7 @@ function useOf(r) {
 }
 const inRoutineUse = r => useOf(r) === 'In my routine';
 const useKey = v => USE.find(u => u[0] === v)?.[3] || (v === 'Toss' ? 'toss' : '');
-function useTag(r) { if (r.kind === 'recipes') return haveTag(r); const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
+function useTag(r) { if (r.kind === 'recipes') return altSearchTag(r) + haveTag(r); const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
 // the filter on a product list: All plus the four labels, each with how many
 function useFilterHTML(list, cur, attr) {
   const n = {}; for (const r of list) { const v = useOf(r); if (v) n[v] = (n[v] || 0) + 1; }
@@ -2299,7 +2299,7 @@ function cookFollow(rec, meal) {
   const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
   const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
-  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...leftoverCards(rec, m, d), review]);
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
 }
 
 async function put(kind, id, data) {
@@ -2670,9 +2670,9 @@ function filtered(page, seg) {
   const uf = USE_KINDS.has(seg.kind) && u.usef?.[seg.key]; if (uf) list = list.filter(r => useOf(r) === uf);
   if (fk && fv) list = list.filter(r => [].concat(r[fk] || []).includes(fv));
   if (K.facet2 && fv && u.facet2) list = list.filter(r => [].concat(r[K.facet2] || []).includes(u.facet2));
-  if (q) list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
+  if (q && seg.kind !== 'recipes') list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
   if (seg.kind === 'recipes') list = list.filter(ingMatch);
-  if (seg.kind === 'recipes' && (f === 'have' || u.sort[seg.key] === 'have')) return haveSort(list);
+  if (seg.kind === 'recipes') return altRank(f === 'have' || u.sort[seg.key] === 'have' ? haveSort(list) : sortList(list, K, u.sort[seg.key] || defSort(K)), u.q, K);
   return sortList(list, K, u.sort[seg.key] || defSort(K));
 }
 // the list tools (sort, group, view, select) open from one button next to the search
@@ -2723,9 +2723,9 @@ function fillList(host, page) {
   } else host.querySelector('[data-usef]')?.remove();
   if (seg.fill) { seg.fill(fill, page); return; }
   // Finance lists say so when something is in there twice, with the button to clean it up
-  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + ingFilterHTML() : '') + (seg.top ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
+  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + altSearchTop() + ingFilterHTML(true) : '') + (seg.top && !(seg.kind === 'recipes' && altSearchOn()) ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
   // under a page's own blocks the list itself folds too, with a name of its own
-  const lh = list.length ? groupedHTML(list, K, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K)) : emptyList(K, all.length), lt = (seg.listLabel || K.many) + ` · ${list.length}`;
+  const lh = list.length ? (seg.kind === 'recipes' && altSearchOn() ? altListHTML(list, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K)) : groupedHTML(list, K, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K))) : emptyList(K, all.length), lt = (seg.listLabel || K.many) + ` · ${list.length}`;
   fill.innerHTML = top + (seg.top && list.length ? `<details class="panel lpanel fpanel listfold" data-foldk="${esc(foldKey(seg.listLabel || K.many))}" ${foldOpen(seg.listLabel || K.many) ? 'open' : ''}><summary class="lph3"><h3>${esc(lt)}</h3><span class="fchev" aria-hidden="true"></span></summary>${lh}</details>` : lh);
   fitGroups(fill);
   drawSel(host, page, list);
@@ -3400,7 +3400,7 @@ function socialPlan(host) {
       <div class="mcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${cells.map(d => { if (!d) return '<span></span>'; const de = es.filter(e => e.d === d);
         return `<div class="mday ${d < t ? 'past' : ''} ${d === t ? 'now' : ''}"><span>${fromISO(d).getDate()}</span>${de.slice(0, 4).map(e => `<button class="mstep ${STEP_CLS[e.k]} ${e.done ? 'done' : ''}" data-act="open" data-id="${e.p.id}" title="${esc(e.label + ': ' + titleOf(e.p))}"><i></i><em>${esc(titleOf(e.p))}</em></button>`).join('')}${de.length > 4 ? `<small>+${de.length - 4}</small>` : ''}</div>`; }).join('')}</div>`;
   }
-  host.innerHTML = `<div class="viewhead"><h1>Planning</h1><span class="sub">Script, film, edit and post</span></div><div class="lplanhead">${seg}<button class="btn small" data-batchday>Plan a batch day</button>${legend}</div>${body}`;
+  host.innerHTML = `<div class="viewhead"><h1>Planning</h1><span class="sub">Script, film, edit and post</span></div><div class="lplanhead">${seg}<button class="btn small" data-batchday>Plan a batch day</button>${legend}</div>${scCreateTop()}${body}`;
   if (!host.dataset.spwired) {
     host.dataset.spwired = '1';
     const KB_STAGE = ['Planned', 'Scripting', 'Filming', 'Scheduled'];
@@ -3524,6 +3524,287 @@ function socialInsights(host) {
     ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more. Remake the idea in a new way: Instagram shows reposted reels less often.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
   </div>`;
 }
+/* ---------- Social as content strategist (DESIGN.md › Social as content strategist), items 1 to 6: filming day, hook bank,
+   media kit, rate check, trend timer and reply time. Rules on her own posts, numbers and calendar, no AI. Everything is a
+   suggestion she taps; nothing changes until she does. ---------- */
+const SC_SPOTS = [['Kitchen', /\b(kitchen|keuken|stove|counter|cooking)\b/i], ['Mirror', /\b(mirror|spiegel|fit ?check)\b/i], ['Outside', /\b(outside|outdoors?|buiten|street|park|walk)\b/i],
+  ['Bathroom', /\b(bathroom|badkamer|sink|shower|vanity)\b/i], ['Desk', /\b(desk|bureau|laptop|office)\b/i], ['Car', /\b(car|auto)\b/i]];
+const scHM = s => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
+const scMins = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+const scShots = p => String(p.shots || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•]|\[.?\])\s*/, '').trim()).filter(Boolean);
+const scShotList = p => { const l = scShots(p); return l.length ? l : ['The whole post (no shot list yet)']; };
+const scWord = p => { const n = [].concat(p.platforms || []); return n.includes('TikTok') && !n.includes('Instagram') ? 'TikTok' : /short video|bts/i.test(p.format || '') ? 'reel' : p.format === 'Carousel' ? 'carousel' : p.format === 'Story' ? 'story' : 'post'; };
+
+/* 1. Filming day: posts in the next 10 days that still need filming, grouped by outfit and spot, with the time it takes */
+function scOutfitOf(p) {
+  const o = p.outfitId || p.look; if (o) { const x = (C.outfits?.() || []).find(y => y.id === o); if (x) return x.name; }
+  const ids = [].concat(p.items || []).filter(x => typeof x === 'string'); if (ids.length) { const m = new Map((C.closetItems?.() || []).map(i => [i.id, i.name])); const n = ids.map(i => m.get(i)).filter(Boolean); if (n.length) return n.slice(0, 3).join(' + '); }
+  return String(p.outfit || '').split('\n')[0].trim();
+}
+const scSpotOf = p => { const txt = [p.name, p.location, p.script, p.shots, p.desc].join(' '); return (SC_SPOTS.find(([, re]) => re.test(txt)) || [String(p.location || '').trim() || 'Anywhere'])[0]; };
+function scFilmPosts() {
+  const t = today(), end = addDays(t, 10), inR = d => d && d >= t && d <= end;
+  return recs('posts').filter(p => { const i = SOCIAL_STAGES.indexOf(p.stage || 'Planned'); return i >= 1 && i <= 3 && p.format !== 'Live' && (inR(p.date) || inR(p.filmOn)); }).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+}
+function scFilmPlan(posts) {
+  const groups = new Map();
+  for (const p of posts) { const o = scOutfitOf(p) || 'No outfit set', s = scSpotOf(p), k = norm(o) + '|' + s; if (!groups.has(k)) groups.set(k, { outfit: o, spot: s, posts: [] }); groups.get(k).posts.push(p); }
+  const list = [...groups.values()].sort((a, b) => (a.outfit === 'No outfit set') - (b.outfit === 'No outfit set') || a.outfit.localeCompare(b.outfit) || a.spot.localeCompare(b.spot));
+  const shots = posts.reduce((n, p) => n + scShotList(p).length, 0), mins = shots * 3 + 10 * list.length;
+  return { list, shots, mins, outfits: new Set(list.map(g => norm(g.outfit))).size, spots: new Set(list.map(g => g.spot)).size };
+}
+// the next weekend morning or afternoon without anything in the calendar (routines and social steps don't count)
+function scFreeSlot() {
+  const t = today();
+  for (let i = 1; i <= 21; i++) {
+    const d = addDays(t, i), wd = fromISO(d).getDay(); if (wd !== 0 && wd !== 6) continue;
+    let ev = []; try { ev = calEvents(d, d).filter(e => e.date === d && !String(e.id).startsWith('rtn:') && !['social', 'money', 'orders', 'closet'].includes(e.cat) && !e.done); } catch (e) { console.error(e); }
+    if (ev.some(e => !e.time && /^(trip|note):/.test(e.id))) continue;
+    for (const [lab, a, b] of [['morning', 540, 750], ['afternoon', 780, 1050]]) if (!ev.some(e => { const m = scHM(e.time); return m != null && m >= a - 30 && m < b; })) return { d, lab, time: lab === 'morning' ? '09:30' : '13:30' };
+  }
+  return null;
+}
+const scSlotText = s => s ? `${dayName(s.d)} ${shortDate(s.d)}, ${s.lab}` : '';
+function scFilmCard() {
+  const posts = scFilmPosts(); if (posts.length < 2) return '';
+  const pl = scFilmPlan(posts), slot = scFreeSlot();
+  return `<section class="panel scs-card"><div class="scs-top"><span class="scs-emo" aria-hidden="true">🎬</span><div><b>Filming day</b><small>${plural(posts.length, 'post')} · ${plural(pl.outfits, 'outfit')} · ${plural(pl.spots, 'spot')} · about ${scMins(pl.mins)}</small></div></div>
+    <p class="scs-p">${slot ? `Film them in one go on <b>${esc(scSlotText(slot))}</b>: your calendar is free then.` : 'Film them in one go: one outfit and one spot at a time saves the most time.'}</p>
+    <div class="dbtns"><button type="button" class="btn small primary" data-scfd>Open shoot plan</button></div></section>`;
+}
+function scShootSheet() {
+  const ids = scFilmPosts().map(p => p.id); if (!ids.length) return;
+  const slot = scFreeSlot();
+  const body = () => {
+    const posts = ids.map(id => L.byId[id]).filter(Boolean), pl = scFilmPlan(posts), byOutfit = new Map();
+    for (const g of pl.list) { if (!byOutfit.has(g.outfit)) byOutfit.set(g.outfit, []); byOutfit.get(g.outfit).push(g); }
+    const postHTML = p => { const done = new Set([].concat(p.scShotsDone || [])), l = scShotList(p), filmed = SOCIAL_STAGES.indexOf(p.stage) >= SOCIAL_STAGES.indexOf('Editing');
+      return `<div class="scs-post ${filmed ? 'done' : ''}"><div class="scs-ph"><b>${esc(titleOf(p))}</b><small>${esc([p.format, p.date && 'post ' + relDay(p.date), filmed ? '✓ filmed' : `${done.size ? [...done].filter(x => l.includes(x)).length : 0} of ${l.length} shots`].filter(Boolean).join(' · '))}</small></div>
+        <div class="scs-shots">${l.map(s => `<label class="scs-shot"><input type="checkbox" data-scshot="${p.id}" value="${esc(s)}" ${filmed || done.has(s) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div></div>`; };
+    return `<p class="scs-p">${plural(posts.length, 'post')}, ${plural(pl.shots, 'shot')} and ${plural(pl.list.length, 'set-up')}: about <b>${scMins(pl.mins)}</b> <small class="muted">(3 min per shot, 10 min per set-up)</small></p>
+      ${slot ? `<div class="scs-slot"><span>📅 Free: <b>${esc(scSlotText(slot))}</b></span><button type="button" class="chip" data-scfdon="${slot.d}">Film on ${esc(dayName(slot.d))} ${esc(shortDate(slot.d))}</button></div>` : ''}
+      ${[...byOutfit.entries()].map(([o, gs]) => `<section class="scs-grp"><h4>👗 ${esc(o)}</h4>${gs.map(g => `<div class="scs-spot"><p class="dsub">📍 ${esc(g.spot)} · about ${scMins(g.posts.reduce((n, p) => n + scShotList(p).length * 3, 10))}</p>${g.posts.map(postHTML).join('')}</div>`).join('')}</section>`).join('')}
+      <p class="lnone">Ticking every shot of a post moves it to Edit.</p>`;
+  };
+  const sh = C.sheet({ title: '🎬 Shoot plan', body: `<div data-scfdb>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  const draw = () => { const b = sh.querySelector('[data-scfdb]'), y = sh.querySelector('.sb')?.scrollTop; if (b) b.innerHTML = body(); if (y != null) sh.querySelector('.sb').scrollTop = y; };
+  sh.addEventListener('change', async e => {
+    const c = e.target.closest('[data-scshot]'); if (!c) return; const p = L.byId[c.dataset.scshot]; if (!p) return;
+    const l = scShotList(p), done = new Set([].concat(p.scShotsDone || []).filter(x => l.includes(x))); c.checked ? done.add(c.value) : done.delete(c.value);
+    const all = l.every(s => done.has(s)), wasFilmed = SOCIAL_STAGES.indexOf(p.stage) >= SOCIAL_STAGES.indexOf('Editing');
+    const patch = { scShotsDone: [...done] }; if (all && !wasFilmed) patch.stage = 'Editing'; if (!c.checked && wasFilmed) patch.stage = 'Filming';
+    await save(p, patch); if (patch.stage === 'Editing') C.toast(`🎬 Filmed: ${titleOf(p)}. Next step: edit.`); draw();
+  });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-scfdon]'); if (!b) return; const d = b.dataset.scfdon;
+    try { await putMany(ids.map(id => L.byId[id]).filter(Boolean).map(r => ({ id: r.id, kind: 'posts', data: { ...dataOf(r), filmOn: d } })), null, `Filming day ${shortDate(d)}`); C.toast(`🎬 Filming day on ${dayName(d)} ${shortDate(d)}`); b.outerHTML = '<span class="muted">✓ In your planning</span>'; } catch (err) { failed(err); }
+  });
+}
+
+/* 2. Hook bank: the hooks of her posts ranked by average views, each with a version to reuse; saved hooks are her own list */
+KINDS.hooks = { kind: 'hooks', one: 'hook', many: 'Saved hooks', beforeSave: D => { D.saved ||= today(); },
+  fields: [F('text', 'Hook', 'text'), F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }), F('saved', 'Saved on', 'date', { half: 1 }), F('notes', 'Notes', 'long')],
+  title: r => r.text || 'Hook', sorts: [['-saved', 'Newest'], ['text', 'A to Z']], sub: r => [relName(r.pillar), r.saved && 'saved ' + shortDate(r.saved)].filter(Boolean).join(' · ') };
+const scHookOf = p => (String(p.hook || '').trim() || String(p.script || p.caption || '').split('\n').map(x => x.trim()).find(Boolean) || '').slice(0, 140);
+// a hook as a template to reuse: the opening words that make it work, the rest left open
+function scHookTpl(h) {
+  const s = String(h).trim().replace(/\s+/g, ' '), w = s.split(' ');
+  const R = [[/^pov\b/i, 3, '…'], [/^(how|why|what|when)\s+(i|to|you|we|my)\b/i, 2, ' …'], [/^(stop|don'?t|never)\b/i, 1, ' … (do this instead)'], [/^i tried\b/i, 2, ' … for [time]'], [/^\d+\s/, 2, ' …'], [/^(things|nobody|no one|you need|if you|this is|the one|my)\b/i, 2, ' …']];
+  for (const [re, n, tail] of R) if (re.test(s)) return w.slice(0, n).join(' ').replace(/^\d+/, '[number]').replace(/[,.!?;]+$/, '') + tail;
+  return w.slice(0, Math.min(3, w.length)).join(' ').replace(/[,.!?;:]+$/, '') + '…';
+}
+function scHookRank() {
+  const m = new Map();
+  for (const p of recs('posts')) { if (p.stage !== 'Posted' || !reach(p)) continue; const h = scHookOf(p); if (!h) continue; const k = norm(h), e = m.get(k) || { text: h, n: 0, sum: 0, pillar: p.pillar || '' }; e.n++; e.sum += reach(p); m.set(k, e); }
+  return [...m.values()].map(e => ({ ...e, avg: e.sum / e.n, tpl: scHookTpl(e.text) })).sort((a, b) => b.avg - a.avg);
+}
+function scHookBank() {
+  const top = scHookRank().slice(0, 10), have = new Set(recs('hooks').map(h => norm(h.text)));
+  return `<section class="panel scs-hooks"><div class="lph3"><h3>🪝 Hook bank</h3><button type="button" class="btn small" data-act="new" data-v="hooks">+ Save a hook</button></div>
+    ${top.length ? `<p class="lnone">The first words of your posts, best first by average views. The template is the part that works again.</p><ol class="scs-hl">${top.map((e, i) => `<li><span class="scs-rank">${i + 1}</span><span class="lmain"><b>${esc(e.text)}</b><span>Template: <i>${esc(e.tpl)}</i></span><small>${kfmt(Math.round(e.avg))} views on average · ${plural(e.n, 'post')}</small></span>${have.has(norm(e.tpl)) ? '<span class="muted scs-saved">✓ saved</span>' : `<button type="button" class="chip small" data-schsave="${esc(e.tpl)}" data-pillar="${esc(e.pillar)}">Save</button>`}</li>`).join('')}</ol>`
+      : quiet('Posts with a hook (or a script) and views show up here, best first.')}</section>`;
+}
+// in the post form: her saved hooks and the best templates, one tap puts it in the hook field
+function scHookChips(D) {
+  const seen = new Set(), out = [], add = (v, t) => { const k = norm(v); if (!v || seen.has(k)) return; seen.add(k); out.push({ v, t }); };
+  for (const h of recs('hooks').sort((a, b) => (D.pillar && b.pillar === D.pillar) - (D.pillar && a.pillar === D.pillar))) add(h.text, 'Saved hook');
+  for (const e of scHookRank()) add(e.tpl, `${kfmt(Math.round(e.avg))} views on average: ${e.text}`);
+  return out.length ? `<div class="lwrap scs-pick">${out.slice(0, 6).map(x => `<button type="button" class="chip" data-schook="${esc(x.v)}" title="${esc(x.t)}">${esc(x.v)}</button>`).join('')}</div>` : '<span class="muted">Your best hooks show up here once your posts have views.</span>';
+}
+{ const f = KINDS.posts.fields, i = f.findIndex(x => x.k === 'hook'); if (i >= 0 && !f.some(x => x.k === 'schook')) f.splice(i + 1, 0, F('schook', 'Pick a hook', 'info', { main: 1, html: D => scHookChips(D) })); }
+if (PAGES['social/kit'] && !PAGES['social/kit'].segs.some(s => s.kind === 'hooks')) PAGES['social/kit'].segs.unshift({ kind: 'hooks', label: 'Hooks', top: scHookBank });
+
+/* 4. Rate check: a range per deliverable from her views and engagement, plus usage rights and exclusivity; she sets the rate */
+const SC_DELIV = [['Reel', [10, 25], 'per 1,000 views'], ['TikTok', [10, 25], 'per 1,000 views'], ['Story set', [5, 10], 'per 1,000 story views, 3 frames'], ['Static post', [6, 15], 'per 1,000 views'], ['UGC video', null, 'flat, not posted by you']];
+function scNums() {
+  const l = recs('posts').filter(p => p.stage === 'Posted' && p.date && reach(p) > 0 && daysAgo(p.date) >= 0 && daysAgo(p.date) <= 90);
+  const avg = x => x.length ? x.reduce((n, p) => n + reach(p), 0) / x.length : 0, views = l.reduce((n, p) => n + reach(p), 0), eng = l.reduce((n, p) => n + engage(p) + (num(p.saves) || 0), 0);
+  const ig = num(accOf('Instagram')?.followers) || 0, all = avg(l);
+  const reel = avg(l.filter(p => onNet(p, 'Instagram') && /short video|bts/i.test(p.format || ''))) || avg(l.filter(p => onNet(p, 'Instagram'))) || all;
+  const tt = avg(l.filter(p => onNet(p, 'TikTok'))) || all, stat = avg(l.filter(p => ['Image Post', 'Carousel'].includes(p.format))) || all * 0.5;
+  const story = avg(l.filter(p => p.format === 'Story')) || (ig ? ig * 0.06 : all * 0.25);
+  return { l, all, er: views ? 100 * eng / views : 0, views: { Reel: reel, TikTok: tt, 'Story set': story * 3, 'Static post': stat } };
+}
+const scRound = x => x >= 100 ? Math.round(x / 25) * 25 : Math.max(5, Math.round(x / 5) * 5);
+const scEur = n => '€' + Math.round(n).toLocaleString('en-GB');
+function scMonths(s) { s = String(s || '').toLowerCase(); if (!s.trim() || /\b(none|no|organic|geen|nee)\b/.test(s)) return 0; const y = /(\d+)\s*(year|jaar)/.exec(s); if (y) return 12 * +y[1]; const m = /(\d+)\s*(months?|maand|mnd|mo)\b/.exec(s); if (m) return +m[1]; if (/\b(a|one|1)\s*year\b/.test(s)) return 12; return /\b(month|maand)\b/.test(s) ? 1 : 0; }
+const scExcl = s => !!String(s || '').trim() && !/^(no|none|nee|geen|-)$/i.test(String(s).trim());
+function scRate(k, n, extra = {}) {
+  const d = SC_DELIV.find(x => x[0] === k), bonus = n.er > 4 ? Math.min(0.3, (n.er - 4) * 0.05) : 0, mo = extra.months || 0, ex = extra.excl ? 0.2 : 0, mult = 1 + bonus + 0.3 * mo + ex;
+  const parts = []; let lo, hi;
+  if (!d[1]) { lo = 150; hi = 300; parts.push('flat €150 to €300 for the video'); }
+  else { const v = n.views[k]; if (!v) return { k, none: true, formula: 'Add views to your posts to see a range.' }; lo = v / 1000 * d[1][0]; hi = v / 1000 * d[1][1]; parts.push(`${kfmt(Math.round(v))} views × €${d[1][0]} to €${d[1][1]} ${d[2]}`); }
+  if (bonus) parts.push(`+${Math.round(bonus * 100)}% engagement (${n.er.toFixed(1)}%)`);
+  if (mo) parts.push(`+${Math.round(30 * mo)}% usage rights (${plural(mo, 'month')} paid)`);
+  if (ex) parts.push('+20% exclusivity');
+  return { k, lo: scRound(lo * mult), hi: scRound(hi * mult), formula: parts.join(' · ') };
+}
+const scRange = r => r.none ? 'no range yet' : `${scEur(r.lo)} to ${scEur(r.hi)}`;
+// deliverables written as text ("1 reel, 3 stories, 2 TikToks"): how many of each
+function scDelivCount(text) {
+  const s = String(text || '').toLowerCase(), out = {}, n = re => { let t = 0, m; const g = new RegExp(re.source, 'g'); while ((m = g.exec(s))) t += +(m[1] || 1); return t; };
+  const c = { Reel: n(/(?:(\d+)\s*x?\s*)?(?:ig |instagram )?reels?\b/), TikTok: n(/(?:(\d+)\s*x?\s*)?tik ?toks?\b/), 'Story set': 0, 'Static post': n(/(?:(\d+)\s*x?\s*)?(?:static|feed|image|photo|carousel)\s*(?:posts?)?\b/), 'UGC video': n(/(?:(\d+)\s*x?\s*)?ugc\b/) };
+  const st = n(/(?:(\d+)\s*x?\s*)?(?:stor(?:y|ies)|story frames?)\b/), sets = n(/(?:(\d+)\s*x?\s*)?story sets?\b/); c['Story set'] = sets || (st ? Math.ceil(st / 3) : 0);
+  for (const [k, v] of Object.entries(c)) if (v) out[k] = v; return out;
+}
+function scDealRate(D) {
+  const n = scNums(), extra = { months: scMonths(D.rights), excl: scExcl(D.exclusive) }, cnt = scDelivCount(D.deliverables), ks = Object.keys(cnt);
+  if (!n.l.length && !ks.includes('UGC video')) return '<span class="muted">Add views to your posted posts and the app suggests a price range here.</span>';
+  const rows = (ks.length ? ks : SC_DELIV.map(d => d[0])).map(k => ({ ...scRate(k, n, extra), c: cnt[k] || 1 }));
+  const ok = rows.filter(r => !r.none), lo = ok.reduce((s, r) => s + r.lo * r.c, 0), hi = ok.reduce((s, r) => s + r.hi * r.c, 0), mid = scRound((lo + hi) / 2);
+  return `<div class="scs-rate">${rows.map(r => `<div class="scs-rrow"><span>${ks.length && r.c > 1 ? r.c + '× ' : ''}${esc(r.k)}</span><b>${esc(scRange(r))}</b><small>${esc(r.formula)}</small></div>`).join('')}
+    ${ks.length && ok.length ? `<div class="scs-rrow tot"><span>Total</span><b>${scEur(lo)} to ${scEur(hi)}</b>${num(D.fee) === mid ? '' : `<button type="button" class="chip small" data-scfee="${mid}" ${D.id ? `data-id="${D.id}"` : ''}>Use ${scEur(mid)} as the fee</button>`}</div>` : ''}
+    <small class="muted">${ks.length ? '' : 'Write the deliverables (like “1 reel, 3 stories”) for a total. '}A suggestion from your numbers; you set the fee.</small></div>`;
+}
+{ const o = collabCard; collabCard = (r, ...a) => { const h = o(r, ...a); if (r?.kind !== 'deals' || ['Paid', 'Declined'].includes(r.status)) return h; let x = ''; try { x = `<div class="dlcard scs-dealrate"><div class="dlhead"><b>💶 Rate check</b>${num(r.fee) ? `<span class="muted">fee ${esc(eur(num(r.fee)))}</span>` : ''}</div>${scDealRate(r)}</div>`; } catch (e) { console.error(e); } return h + x; }; }
+{ const f = KINDS.deals.fields, i = f.findIndex(x => x.k === 'fee'); if (i >= 0 && !f.some(x => x.k === 'scrate')) f.splice(f.findIndex(x => x.k === 'deliverables') + 1 || i + 1, 0, F('scrate', 'Rate check', 'info', { html: D => scDealRate(D) })); }
+
+/* 3. Media kit: one page that is always up to date, to share as text or save as PDF; her details come from her settings */
+const scMK = () => C.prefs().mediakit || {};
+function scKit() {
+  const mk = scMK(), n = scNums(), accs = recs('accounts').filter(a => a.active !== false && num(a.followers) != null).sort((a, b) => num(b.followers) - num(a.followers));
+  const name = mk.name || accs.find(a => a.display)?.display || C.prefs().name || '', top = [...n.l].sort((a, b) => reach(b) - reach(a)).slice(0, 3);
+  const aud = accs.map(a => [a.platform, [a.audienceAge && a.audienceAge + ' years', a.audienceGender && a.audienceGender + ' women/men', a.audienceCity].filter(Boolean).join(' · ')]).filter(x => x[1]);
+  const rates = SC_DELIV.map(([k]) => ({ ...scRate(k, n), own: String(mk.rates?.[k] || '').trim() }));
+  return { mk, n, accs, name, top, aud, rates, fol: accs.reduce((s, a) => s + num(a.followers), 0) };
+}
+function scMediaKit(host) {
+  const k = scKit(), { mk, n, accs } = k, h = a => '@' + String(a.handle || '').replace(/^@/, ''), av = accs.find(a => a.avatar)?.avatar;
+  const panel = (t, body) => `<section class="panel lpanel"><div class="lph3"><h3>${esc(t)}</h3></div>${body}</section>`;
+  const tile = (l, v, s) => `<div class="tile"><div class="k">${l}</div><div class="v">${v}</div><div class="h">${s}</div></div>`;
+  host.innerHTML = `<div class="viewhead"><h1>Media kit</h1><span class="sub">Always up to date, for brands</span></div>
+  <div class="scs-mkbar"><button type="button" class="btn small primary" data-scmk="share">Share</button><button type="button" class="btn small" data-scmk="print">Print or PDF</button><button type="button" class="btn small" data-scmk="edit">Edit details</button></div>
+  <article class="scs-mk">
+    <section class="panel scs-mkhero">${av ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(av))}" alt="" onerror="this.remove()">` : ''}<div><h2>${esc(k.name || 'Your name')}</h2><p>${accs.filter(a => a.handle).map(a => `<span>${esc(a.platform)} ${esc(h(a))}</span>`).join('') || '<span class="muted">Add your accounts under Brand</span>'}</p>${mk.about ? `<p class="scs-about">${esc(mk.about)}</p>` : `<button type="button" class="chip small scs-noprint" data-scmk="edit">+ A line about you</button>`}</div></section>
+    <div class="tiles">${tile('Followers', k.fol ? kfmt(k.fol) : '–', accs.length ? plural(accs.length, 'platform') : 'add your accounts')}${tile('Average views', n.all ? kfmt(Math.round(n.all)) : '–', 'per post, last 90 days')}${tile('Engagement', n.all ? n.er.toFixed(1) + '%' : '–', 'likes, comments, shares, saves')}${tile('Posts', String(n.l.length), 'last 90 days')}</div>
+    <div class="panels">
+      ${panel('Followers per platform', accs.length ? `<div class="lrows">${accs.map(a => `<div class="lrow"><span class="lmain"><b>${esc(a.platform || 'Account')}</b><span>${esc(a.handle ? h(a) : '')}</span></span><b class="lside">${kfmt(num(a.followers))}</b></div>`).join('')}</div>` : quiet('Add your accounts with followers under Brand.'))}
+      ${panel('Rates', `<div class="scs-rate">${k.rates.map(r => `<div class="scs-rrow"><span>${esc(r.k)}</span><b>${esc(r.own || scRange(r))}</b><small>${r.own ? 'your rate' : esc('Suggested: ' + r.formula)}</small></div>`).join('')}</div><small class="muted">Usage rights add 30% per month of paid use, exclusivity 20%.</small>`)}
+      ${panel('Top posts', k.top.length ? `<div class="lrows">${k.top.map(p => `<div class="lrow">${p.photo ? `<span class="lthumb"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="lmain"><b>${esc(titleOf(p))}</b><span>${esc([[].concat(p.platforms || []).join(' + '), p.format, shortDate(p.date)].filter(Boolean).join(' · '))}</span></span><b class="lside">${kfmt(reach(p))} views</b></div>`).join('')}</div>` : quiet('Posts from the last 90 days with views show up here.'))}
+      ${panel('Audience', `${k.aud.length ? `<div class="lrows">${k.aud.map(([pf, t]) => `<div class="lrow"><span class="lmain"><b>${esc(pf)}</b><span>${esc(t)}</span></span></div>`).join('')}</div>` : ''}${mk.audience ? `<p class="scs-p">${esc(mk.audience)}</p>` : k.aud.length ? '' : quiet('Add who follows you (age, cities, women/men) to your accounts, or write it under Edit details.')}`)}
+      ${panel('Contact', mk.email || mk.contact ? `<div class="lrows">${mk.email ? `<div class="lrow"><span class="lmain"><b>Email</b><span>${esc(mk.email)}</span></span></div>` : ''}${mk.contact ? `<div class="lrow"><span class="lmain"><b>Also</b><span>${esc(mk.contact)}</span></span></div>` : ''}</div>` : `${quiet('Add how brands reach you.')}<button type="button" class="btn small scs-noprint" data-scmk="edit">Add contact</button>`)}
+    </div></article>`;
+}
+function scKitText() {
+  const k = scKit(), L2 = [], clean = s => String(s || '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s{2,}/g, ' ').trim();
+  L2.push([k.name, k.accs.filter(a => a.handle).map(a => '@' + String(a.handle).replace(/^@/, '')).join(' · ')].filter(Boolean).join(' · '));
+  if (k.mk.about) L2.push(k.mk.about);
+  if (k.accs.length) L2.push('Followers: ' + k.accs.map(a => `${a.platform} ${kfmt(num(a.followers))}`).join(' · '));
+  if (k.n.all) L2.push(`Average views (last 90 days): ${kfmt(Math.round(k.n.all))} · Engagement: ${k.n.er.toFixed(1)}%`);
+  if (k.top.length) L2.push('Top posts: ' + k.top.map(p => `${titleOf(p)} (${kfmt(reach(p))} views)`).join(' · '));
+  if (k.aud.length || k.mk.audience) L2.push('Audience: ' + [...k.aud.map(([p, t]) => `${p} ${t}`), k.mk.audience].filter(Boolean).join(' · '));
+  L2.push('Rates: ' + k.rates.filter(r => r.own || !r.none).map(r => `${r.k} ${r.own || scRange(r)}`).join(' · '));
+  if (k.mk.email || k.mk.contact) L2.push('Contact: ' + [k.mk.email, k.mk.contact].filter(Boolean).join(' · '));
+  return L2.map(clean).filter(Boolean).join('\n');
+}
+function scKitEdit() {
+  const mk = scMK(), f = (k, l, v, ph = '') => `<div class="field"><label for="scmk-${k}">${l}</label><input id="scmk-${k}" data-scmkf="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}"></div>`;
+  const sh = C.sheet({ title: 'Media kit details', body: `<div class="form">${f('name', 'Name', mk.name, 'The name brands see')}${f('about', 'A line about you', mk.about, 'What you make and for whom')}
+      <div class="field"><label for="scmk-audience">Audience notes</label><textarea id="scmk-audience" data-scmkf="audience" rows="3" placeholder="Who follows you and why">${esc(mk.audience || '')}</textarea></div>${f('email', 'Email for brands', mk.email)}${f('contact', 'Other contact (optional)', mk.contact)}
+      <p class="dsub">Your rates (leave empty to show the suggestion)</p>${SC_DELIV.map(([k]) => f('rate-' + k, k, mk.rates?.[k], 'like €400')).join('')}</div>`,
+    foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-scmksave>Save</button>' });
+  sh.querySelector('[data-scmksave]').onclick = async () => {
+    const v = k => sh.querySelector(`[data-scmkf="${k}"]`)?.value.trim() || '', next = { name: v('name'), about: v('about'), audience: v('audience'), email: v('email'), contact: v('contact'), rates: Object.fromEntries(SC_DELIV.map(([k]) => [k, v('rate-' + k)]).filter(x => x[1])) };
+    try { await C.savePrefs({ mediakit: next }); C.closeSheet(); C.toast('✓ Media kit saved'); C.render(); } catch { C.toast('Could not save. Try again.'); }
+  };
+}
+function scKitPrint() {
+  const kit = document.querySelector('.scs-mk'); if (!kit) return;
+  for (let el = kit.parentElement; el && el !== document.body; el = el.parentElement) el.classList.add('scs-keep');
+  kit.querySelectorAll('details.panel').forEach(d => { if (!d.open) { d.open = true; d.dataset.scsShut = '1'; } });
+  const done = () => { document.body.classList.remove('scs-print'); document.querySelectorAll('.scs-keep').forEach(el => el.classList.remove('scs-keep')); kit.querySelectorAll('[data-scs-shut]').forEach(d => { d.open = false; delete d.dataset.scsShut; }); window.removeEventListener('afterprint', done); };
+  document.body.classList.add('scs-print'); window.addEventListener('afterprint', done); window.print(); setTimeout(() => { if (!matchMedia('print').matches) done(); }, 1500);
+}
+{ const sec = SECTIONS.find(s => s.key === 'social'); if (sec && !sec.views.some(v => v[0] === 'mediakit')) { const i = sec.views.findIndex(v => v[0] === 'shop'); sec.views.splice(i < 0 ? sec.views.length : i + 1, 0, ['mediakit', 'Media kit', P.doc, '', '', 'searn']); } }
+PAGES['social/mediakit'] = { render: scMediaKit, adds: ['accounts', 'deals'] };
+
+/* 5. Trend timer: a saved sound or trend older than a week, not used yet; trends fade in about two weeks */
+const SC_TREND = /^(sound|trend|audio)$/i;
+{ const f = KINDS.inspo.fields.find(x => x.k === 'type'); if (f) for (const o of ['Sound', 'Trend']) if (!f.options.includes(o)) f.options.splice(f.options.length - 1, 0, o); if (!KINDS.inspo.hide) { KINDS.inspo.hide = r => !!r.archived; KINDS.inspo.hideLabel = 'Show let go'; } }
+function scTrends() {
+  const used = recs('posts').map(p => norm([p.sound, p.notes].join(' '))).filter(Boolean);
+  return recs('inspo').filter(r => (SC_TREND.test(r.type || '') || r.trend) && !r.used && !r.archived && !r.scPlanned).map(r => {
+    const d = r.saved || (r.created ? iso(new Date(r.created)) : ''); return { r, age: d ? diffDays(d, today()) : null }; })
+    .filter(x => x.age != null && x.age > 7 && x.age <= 30 && !(norm(x.r.name) && used.some(s => s.includes(norm(x.r.name))))).sort((a, b) => b.age - a.age);
+}
+function scTrendCard() {
+  const x = scTrends()[0]; if (!x) return ''; const r = x.r, snd = !/trend/i.test(r.type || '');
+  return `<section class="panel scs-card scs-trend"><div class="scs-top"><span class="scs-emo" aria-hidden="true">${snd ? '🎵' : '📈'}</span><div><b>Saved ${snd ? 'sound' : 'trend'} · ${x.age} days old</b><small>${esc([titleOf(r), r.creator].filter(Boolean).join(' · '))}</small></div></div>
+    <p class="scs-p">Trends fade in about 2 weeks. Use it this week?</p><div class="dbtns"><button type="button" class="btn small primary" data-sctr="plan" data-id="${r.id}">Plan a post</button><button type="button" class="btn small" data-sctr="go" data-id="${r.id}">Let go</button></div></section>`;
+}
+
+/* 6. Reply time: half an hour after a post goes live, 15 minutes of replying helps the reach; once per post */
+function scReplyPost() {
+  const now = Date.now();
+  return recs('posts').filter(p => p.stage === 'Posted' && p.date && scHM(p.time) != null && !p.scReplied).map(p => { const at = fromISO(p.date); at.setHours(0, scHM(p.time), 0, 0); return { p, min: Math.round((now - at) / 6e4) }; })
+    .filter(x => x.min >= 30 && x.min <= 180).sort((a, b) => a.min - b.min)[0] || null;
+}
+function scReplyCard() {
+  const x = scReplyPost(); if (!x) return ''; const live = x.min < 60 ? x.min + ' min' : scMins(Math.round(x.min / 5) * 5);
+  return `<section class="panel scs-card scs-reply"><div class="scs-top"><span class="scs-emo" aria-hidden="true">💬</span><div><b>Your ${esc(scWord(x.p))} is live for ${live}.</b><small>${esc(titleOf(x.p))}</small></div></div>
+    <p class="scs-p">15 minutes replying now helps the reach.</p><div class="dbtns"><button type="button" class="btn small primary" data-scrp="start" data-id="${x.p.id}">Start 15 min</button><button type="button" class="btn small" data-scrp="done" data-id="${x.p.id}">Done</button></div></section>`;
+}
+function scReplyTimer(p) {
+  let left = 15 * 60, end = Date.now() + left * 1000, paused = false, tm = 0;
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const sh = C.sheet({ title: '💬 Reply time', body: `<div class="scs-timer"><b data-sct>${fmt(left)}</b><small>${esc(titleOf(p))}</small></div>
+      <ol class="scs-tips"><li>Answer questions first, then every other comment.</li><li>Pin the best comment.</li><li>Reply to DMs about this ${esc(scWord(p))}.</li><li>Leave a real comment on 5 posts in your niche.</li></ol>`,
+    foot: '<button class="btn" data-scpause>Pause</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>', onClose: () => clearInterval(tm) });
+  const out = sh.querySelector('[data-sct]'), pb = sh.querySelector('[data-scpause]');
+  tm = setInterval(() => { if (!sh.isConnected) return clearInterval(tm); if (paused) return; left = Math.max(0, Math.round((end - Date.now()) / 1000)); out.textContent = fmt(left); if (!left) { clearInterval(tm); out.textContent = '✓ Done'; pb.hidden = true; C.toast('💬 15 minutes done. Nice work.'); } }, 1000);
+  pb.onclick = () => { paused = !paused; if (!paused) end = Date.now() + left * 1000; pb.textContent = paused ? 'Go on' : 'Pause'; };
+}
+
+/* where they show: Social › Create (Planning and Ideas), Social › Today and Today (one card at a time) */
+function scCreateTop() { const h = scFilmCard() + scTrendCard(); return h ? `<div class="scs-grid">${h}</div>` : ''; }
+const scTodayCard = () => scReplyCard() || scTrendCard();
+{ const s = PAGES['social/ideas']?.segs?.[0]; if (s && !s.top) s.top = scCreateTop; }
+{ const o = PAGES['social/today']?.render; if (o) PAGES['social/today'].render = h => { o(h); try { const c = scTodayCard(); if (c) h.querySelector('.viewhead')?.insertAdjacentHTML('afterend', `<div class="scs-grid">${c}</div>`); } catch (e) { console.error(e); } }; }
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const c = scTodayCard(); if (c) out.routines = `<div class="scs-grid">${c}</div>` + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-scfd],[data-sctr],[data-scrp],[data-schook],[data-schsave],[data-scmk],[data-scfee]'); if (!b || !C) return; const d = b.dataset;
+  try {
+    if (d.scfd !== undefined) scShootSheet();
+    else if (d.schook) { const inp = b.closest('.sheet')?.querySelector('[data-k="hook"]'); if (!inp) return; inp.value = d.schook; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); }
+    else if (d.schsave) { await create('hooks', { text: d.schsave, ...(d.pillar ? { pillar: d.pillar } : {}), saved: today() }); C.toast('🪝 Hook saved'); }
+    else if (d.scfee && d.id) { const r = L.byId[d.id]; if (!r) return; await save(r, { fee: +d.scfee }); C.toast(`Fee set to ${scEur(+d.scfee)}. Change it any time.`); b.remove(); }
+    else if (d.scfee) { const inp = b.closest('.sheet')?.querySelector('[data-k="fee"]'); if (!inp) return; inp.value = String(d.scfee); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); C.toast(`Fee set to ${scEur(+d.scfee)}. Change it if you like.`); }
+    else if (d.scmk === 'share') { const t = scKitText(); try { await navigator.clipboard.writeText(t); C.toast('📋 Media kit copied as text'); } catch { C.sheet({ title: 'Media kit as text', body: `<textarea class="scs-copy" rows="12" readonly>${esc(t)}</textarea>` }); } }
+    else if (d.scmk === 'print') scKitPrint();
+    else if (d.scmk === 'edit') scKitEdit();
+    else if (d.sctr) { const r = L.byId[d.id]; if (!r) return;
+      if (d.sctr === 'plan') { const snd = !/trend/i.test(r.type || ''), idea = { name: `${snd ? 'Use the sound' : 'Do the trend'}: ${titleOf(r)}`, status: 'Idea', type: 'Post idea', format: 'Short Video', source: 'Trend timer', desc: [r.why, r.creator && 'Saved from ' + r.creator].filter(Boolean).join('\n') };
+        if (r.link) idea.url = r.link; if (r.pillar) idea.pillar = r.pillar; await create('cideas', idea); await save(r, { scPlanned: today() }); C.toast('💡 Post idea saved under Ideas. Plan it this week.'); }
+      else { await save(r, { archived: true }); C.toast(`Let go: ${titleOf(r)}`); } }
+    else if (d.scrp) { const p = L.byId[d.id]; if (!p) return; await save(p, { scReplied: Date.now() }); if (d.scrp === 'start') scReplyTimer(p); }
+  } catch (err) { failed(err); }
+});
+// the rate check in the collab form follows the deliverables, usage rights and exclusivity while she types
+document.addEventListener('change', e => {
+  const k = e.target.dataset?.k; if (!['deliverables', 'rights', 'exclusive'].includes(k)) return; const sh = e.target.closest('.sheet'), box = sh?.querySelector('[data-f="scrate"] .linfo'); if (!box) return;
+  const v = x => sh.querySelector(`[data-k="${x}"]`)?.value || ''; try { box.innerHTML = scDealRate({ deliverables: v('deliverables'), rights: v('rights'), exclusive: v('exclusive') }); } catch (err) { console.error(err); }
+});
+
 /* Skincare week: seven days, a morning and an evening each, with the products in the order you use them.
    Tap + to add products to a moment, × to take one off that day, Order to drag your own order. */
 async function setSkinDays(b, eve, days) {
@@ -3880,7 +4161,7 @@ function recHave(r) {
   if (haveCache.ver !== L.ver) haveCache = { ver: L.ver, m: new Map() };
   const hit = haveCache.m.get(r.id); if (hit) return hit;
   const lines = Array.isArray(r.ilines) && r.ilines.length ? r.ilines.filter(x => x && x.h == null && String(x.n || '').trim()) : (r.instructions ? parseText(r).lines.map(ilineParse).filter(x => x.n) : []);
-  const items = lines.length ? lines.filter(x => !HAVE_SKIP.test(deUml(x.n))).map(x => ilIng(x) || pantryHit(x.n)) : [].concat(r.ingredients || []).map(id => L.byId[id]);
+  const items = lines.length ? lines.filter(x => !HAVE_SKIP.test(deUml(x.n))).map(x => altHome(r, x)) : [].concat(r.ingredients || []).map(id => L.byId[id]);
   const home = items.filter(atHome), soon = [...new Set(home.filter(useSoon).map(i => i.id))];
   const out = { have: home.length, total: items.length, share: items.length ? home.length / items.length : 0, soon };
   haveCache.m.set(r.id, out); return out;
@@ -4272,7 +4553,7 @@ function kitTonightHTML() {
   const sug = () => { const l = recs('recipes').filter(x => !x.archived && ['Dinner', 'Soup', undefined, ''].includes(x.category)); const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0); return [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3); };
   if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
   if (false) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
-  const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? (r.ingredients || []).filter(id => !stock.has(id)).map(relName).filter(Boolean) : [];
+  const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? altMissNames(r, stock) : [];
   return `<section class="panel ktonight"><div class="ktph" style="${ph ? '' : `background:linear-gradient(160deg,${toneOf(r || din)})`}">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${foodEmo(name)}</span>`}</div>
     <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[r?.prep && `${r.prep} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
     <div class="dbtns">${r ? `<button class="btn small primary" data-act="open" data-id="${r.id}">👩‍🍳 Cook</button>` : ''}<button class="btn small" data-act="go" data-v="kitchen/meals">Swap</button></div></div></section>`;
@@ -6179,7 +6460,7 @@ function groceryFill(fill) {
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<button class="btn primary stgo" data-storemode>🛒 I'm in the store</button>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -6513,7 +6794,7 @@ function mealBuilder(date, slot, mealId) {
 function openSlot(date, slot) { mealBuilder(date, slot); }
 function openRecipe(r) {
   const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
-  const missing = ings.filter(i => !i.stock && !i.list), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
+  const missing = altPlan(r), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
   let serv = base;
   const sh = C.sheet({
     title: r.name || 'Recipe', wide: true,
@@ -6523,7 +6804,7 @@ function openRecipe(r) {
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
-        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines>${linesHTML(pr.lines, 1, pr.secs)}</ul>` : ''}
+        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
         ${nutriPanel(r)}
@@ -6532,11 +6813,11 @@ function openRecipe(r) {
     foot: `${missing.length ? `<button class="btn" data-miss>Add ${missing.length} missing to list</button>` : ''}<button class="btn" data-plan>Plan it</button><div class="spacer"></div><button class="btn" data-edit>Edit</button>${pr.steps.length || pr.lines.length ? '<button class="btn primary" data-cook>Start cooking</button>' : ''}`
   });
   sh.querySelector('[data-edit]').onclick = () => openEditor('recipes', r.id);
-  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); sh.querySelector('[data-rlines]').innerHTML = linesHTML(pr.lines, serv / base, pr.secs); });
+  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); altLinesSet(sh, r, serv / base); });
   const ck = sh.querySelector('[data-cook]'); if (ck) ck.onclick = () => { C.closeSheet(); cookMode(r, serv / base); };
   sh.querySelector('[data-plan]').onclick = () => planRecipe(r);
   const m = sh.querySelector('[data-miss]');
-  if (m) m.onclick = () => { missing.forEach(i => save(i, { list: true })); C.toast(`${plural(missing.length, 'thing')} added to your list`); C.closeSheet(); };
+  if (m) m.onclick = async () => { C.closeSheet(); await altListAdd(missing).catch(() => {}); C.toast(`${plural(missing.length, 'thing')} added to your list`); };
 }
 
 /* ---------- recipe text: ingredient lines and steps, portions, cook mode ----------
@@ -9236,7 +9517,7 @@ function viewRecord(r) {
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
+  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
@@ -9273,7 +9554,7 @@ function postStory(r) {
     <div class="psverdict"><small>Next time</small>${[['Do more of this', '🔁'], ['Keep testing', '🧪'], ['Skip this', '🙅‍♀️']].map(([v, e]) => `<button type="button" class="chip" data-verdict="${v}" aria-pressed="${r.verdict === v}">${e} ${v}</button>`).join('')}</div></div>`;
 }
 /* a collab as one card: the money, the deadlines on a line from draft to paid, and the deliverables to tick off */
-function dealCard(r) {
+function collabCard(r) {
   const lines = String(r.deliverables || '').split(/\n|;/).map(x => x.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean), done = new Set([].concat(r.delivDone || []));
   const steps = [['✍️', 'Draft', r.draftBy], ['📲', 'Post', r.postBy || r.due], ['🧾', 'Invoice', r.invoiced ? 'done' : ''], ['💶', 'Paid', r.status === 'Paid' ? 'done' : r.payBy]].filter(x => x[2]);
   const t = today(), stepOn = d => d === 'done' || (d && d < t);
@@ -9932,9 +10213,10 @@ const ingHas = (r, term) => { const txt = ingText(r); return ingTerms(term).some
 const ingF = () => (L.ingF ||= { sel: [], mode: 'all' });
 const ingHits = r => ingF().sel.filter(t => ingHas(r, t)).length;
 const ingMatch = r => { const F = ingF(); if (!F.sel.length) return true; const h = ingHits(r); return F.mode === 'any' ? h > 0 : h === F.sel.length; };
-function ingFilterHTML() {
+function ingFilterHTML(noInput) {
   const F = ingF(), sel = new Set(F.sel.map(norm)), soon = recs('ingredients').filter(useSoon).map(i => i.name).filter(n => !sel.has(norm(n))).slice(0, 6);
-  return `<div class="ingf"><input class="finp" type="search" data-ingq data-sug="ing" placeholder="Filter on ingredient, like rice" autocomplete="off" enterkeyhint="done" aria-label="Filter on ingredient">
+  if (noInput && !F.sel.length && !soon.length) return '';
+  return `<div class="ingf">${noInput ? '' : '<input class="finp" type="search" data-ingq data-sug="ing" placeholder="Filter on ingredient, like rice" autocomplete="off" enterkeyhint="done" aria-label="Filter on ingredient">'}
     ${F.sel.length || soon.length ? `<div class="lwrap">${F.sel.map(t => `<button class="chip on" data-ingx="${esc(t)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('')}${F.sel.length > 1 ? `<span class="ingmode"><button class="chip small ${F.mode === 'all' ? 'on' : ''}" data-ingmode="all" aria-pressed="${F.mode === 'all'}">Has all</button><button class="chip small ${F.mode === 'any' ? 'on' : ''}" data-ingmode="any" aria-pressed="${F.mode === 'any'}">Has any</button></span>` : ''}${soon.length ? `${F.sel.length ? '<span class="lsep"></span>' : ''}<span class="muted ingsoon">Use first:</span>${soon.map(n => `<button class="chip small" data-ingadd="${esc(n)}">+ ${esc(n)}</button>`).join('')}` : ''}</div>` : ''}</div>`;
 }
 // a change to the filter: the nearest place that shows it draws again
@@ -9950,6 +10232,206 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || !t.matches?.('[data-ingq]')) return; e.preventDefault(); if (SUG.pick()) return; ingAdd(t, t.value); });
 document.addEventListener('ingchange', e => { if (!C || e.defaultPrevented) return; if (e.target.closest?.('#viewHost') || document.querySelector('#viewHost')?.contains(e.target)) C.render(); });
 
+/* ---------- recipes: alternatives per ingredient, and one search for names and ingredients ----------
+   Every ingredient line keeps its original text. Next to it: her own alternatives (alts, with altn = how often she
+   used each) and the common swaps the app knows (families, Dutch and English). At home, the grocery list and the
+   search all look at the original and its alternatives. Rules only, no AI. */
+// a family is a list of things that can stand in for each other; each thing is "Dutch/English/other names"
+const ALT_FAM = [
+  "guanciale/guanciale|pancetta/pancetta|spekblokjes/diced bacon/spekjes/lardons|bacon/bacon/ontbijtspek/bacon strips",
+  "pecorino/pecorino/pecorino romano|parmezaan/parmesan/parmigiano/parmigiano reggiano/parmezaanse kaas|grana padano/grana padano|geraspte kaas/grated cheese|poederkaas/powdered cheese",
+  "spaghetti/spaghetti|linguine/linguine|tagliatelle/tagliatelle/fettuccine|penne/penne|fusilli/fusilli|rigatoni/rigatoni|macaroni/macaroni|pasta/pasta/volkoren pasta",
+  "crème fraîche/crème fraîche/creme fraiche|zure room/sour cream|kookroom/cooking cream|slagroom/heavy cream/room/cream/whipping cream",
+  "kipfilet/chicken breast/kippenborst/chicken breasts/kipfilets|kippendijfilet/chicken thighs/kippendij/kippendijen/dijfilet/chicken thigh/kipdij",
+  "rundergehakt/ground beef/minced beef/gehakt/mince|half-om-half gehakt/mixed mince/half om half|kipgehakt/ground chicken/chicken mince|varkensgehakt/ground pork",
+  "sjalot/shallot/sjalotten/shallots|ui/onion/uien/onions/gele ui|rode ui/red onion/rode uien",
+  "lente-ui/spring onion/lenteui/bosui/scallions|bieslook/chives",
+  "verse kruiden/fresh herbs|gedroogde kruiden/dried herbs/italiaanse kruiden/italian herbs",
+  "verse peterselie/fresh parsley/peterselie/parsley|gedroogde peterselie/dried parsley",
+  "verse basilicum/fresh basil/basilicum/basil|gedroogde basilicum/dried basil",
+  "verse tijm/fresh thyme/tijm/thyme|gedroogde tijm/dried thyme",
+  "verse oregano/fresh oregano|gedroogde oregano/dried oregano/oregano",
+  "verse koriander/fresh coriander/koriander/cilantro|korianderpoeder/ground coriander/gemalen koriander",
+  "boter/butter/roomboter|margarine/margarine/plantaardige boter/plant butter",
+  "olijfolie/olive oil|zonnebloemolie/sunflower oil|arachideolie/peanut oil|plantaardige olie/vegetable oil",
+  "basmatirijst/basmati rice|jasmijnrijst/jasmine rice|zilvervliesrijst/brown rice|witte rijst/white rice/rijst/rice",
+  "melk/milk/halfvolle melk/volle melk|havermelk/oat milk|sojamelk/soy milk|amandelmelk/almond milk",
+  "griekse yoghurt/greek yogurt/turkse yoghurt|yoghurt/yogurt/plain yogurt|kwark/quark|skyr/skyr",
+  "mozzarella/mozzarella|burrata/burrata",
+  "feta/feta|geitenkaas/goat cheese",
+  "ricotta/ricotta|hüttenkäse/cottage cheese|mascarpone/mascarpone",
+  "citroensap/lemon juice|limoensap/lime juice",
+  "citroen/lemon|limoen/lime",
+  "groentebouillon/vegetable stock/groentebouillonblokje|kippenbouillon/chicken stock/kippenbouillonblokje|runderbouillon/beef stock|bouillonblokje/stock cube/bouillon/broth",
+  "tomatenblokjes/chopped tomatoes/tomaten in blik|gepelde tomaten/peeled tomatoes|passata/passata/tomato passata",
+  "honing/honey|ahornsiroop/maple syrup|agavesiroop/agave syrup",
+  "suiker/sugar/kristalsuiker/witte suiker|rietsuiker/cane sugar|basterdsuiker/brown sugar",
+  "spinazie/spinach/babyspinazie/baby spinach|snijbiet/chard|boerenkool/kale",
+  "champignons/mushrooms/witte champignons|kastanjechampignons/chestnut mushrooms|oesterzwammen/oyster mushrooms",
+  "sojasaus/soy sauce|tamari/tamari|ketjap/kecap manis/ketjap manis",
+  "witte wijnazijn/white wine vinegar/wijnazijn|appelazijn/apple cider vinegar/appelciderazijn|rode wijnazijn/red wine vinegar",
+  "zalm/salmon/zalmfilet/salmon fillet|forel/trout",
+  "kabeljauw/cod|koolvis/pollock|witvis/white fish|schelvis/haddock",
+  "garnalen/shrimp/prawns/garnaal|scampi/king prawns/gamba's",
+  "tortilla/tortilla/wraps/wrap/tortillas|pita/pita/pitabroodje",
+  "eiernoedels/egg noodles/mie/noedels/noodles|rijstnoedels/rice noodles|udon/udon",
+  "paneermeel/breadcrumbs|panko/panko",
+  "bloem/flour/tarwebloem/patentbloem/plain flour|speltbloem/spelt flour",
+  "knoflook/garlic/knoflookteentjes|knoflookpoeder/garlic powder",
+  "gember/ginger/verse gember|gemberpoeder/ground ginger",
+  "sperziebonen/green beans/haricots verts|snijbonen/runner beans",
+  "kikkererwten/chickpeas|witte bonen/white beans|kidneybonen/kidney beans"
+].map(f => f.split('|').map(e => e.split('/')));
+const altK = s => ' ' + deUml(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+// the family of an ingredient line: the longest name that appears in it as whole words; the others in its language
+const ALT_FAMC = new Map();
+function altFamOf(n) {
+  const t = altK(n); if (ALT_FAMC.has(t)) return ALT_FAMC.get(t);
+  let best = null, len = 0, lang = 0;
+  for (const f of ALT_FAM) for (const e of f) e.forEach((m, k) => { const mk = altK(m); if (mk.length > len && t.includes(mk)) { best = [f, e]; len = mk.length; lang = k === 1 ? 1 : 0; } });
+  const out = !best ? [] : best[0].filter(e => e !== best[1] && !e.some(m => t.includes(altK(m)))).map(e => ({ d: e[lang] || e[0], s: e }));
+  ALT_FAMC.set(t, out); return out;
+}
+const altArr = v => [].concat(v || []).map(x => String(x || '').trim()).filter(Boolean);
+// the ingredient lines of a recipe, in the order the recipe view shows them, with her alternatives
+function altRefs(r) {
+  if (Array.isArray(r.ilines) && r.ilines.length) return r.ilines.map((x, j) => [x, j]).filter(([x]) => x && x.h == null && ilineText(x)).map(([x, j]) => ({ j, x, n: String(x.n).trim(), alts: altArr(x.alts), altn: x.altn || {} }));
+  const m = r.ialts || {};
+  return parseRecipe(r).lines.map(l => { const x = ilineParse(l), e = m[norm(x.n)] || {}; return { j: -1, key: norm(x.n), x, n: x.n, alts: altArr(e.alts), altn: e.altn || {} }; });
+}
+// her own first, then the family ones (those at home first), never the original itself; own and fam are names to show
+function altOpts(ref, max = 3) {
+  const seen = new Set([altK(ref.n)]), own = [], fam = [], syn = new Map();
+  for (const a of ref.alts) if (!seen.has(altK(a))) { seen.add(altK(a)); own.push(a); syn.set(a, [a]); }
+  const fl = altFamOf(ref.n).filter(e => !e.s.some(m => seen.has(altK(m)))).map(e => [e, altFindAny(e.s) ? 1 : 0]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  for (const e of fl) { if (own.length + fam.length >= Math.max(max, own.length)) break; fam.push(e.d); syn.set(e.d, e.s); }
+  return { own, fam, syn };
+}
+// what is at home, by name, once per change of the data
+let ALT_HOME = { ver: -1, m: new Map() };
+function altFind(name) {
+  if (ALT_HOME.ver !== L.ver) { const m = new Map(); for (const i of recs('ingredients')) if (atHome(i)) m.set(deUml(i.name).trim(), i); ALT_HOME = { ver: L.ver, m }; }
+  const k = deUml(name).trim(); if (!k) return null;
+  return ALT_HOME.m.get(k) || k.split(' ').map(w => w.length > 3 ? ALT_HOME.m.get(w) : null).find(Boolean) || null;
+}
+const altFindAny = names => { for (const n of names) { const i = altFind(n); if (i) return i; } return null; };
+const altLineOf = (r, x) => { if (Array.isArray(x.alts)) return altArr(x.alts); return altArr(r?.ialts?.[norm(x.n)]?.alts); };
+// at home: the original, or else one of its alternatives (hers or the family's)
+function altHome(r, x) {
+  const orig = ilIng(x) || pantryHit(x.n); if (atHome(orig)) return orig;
+  for (const a of altLineOf(r, x)) { const i = altFind(a); if (i) return i; }
+  for (const e of altFamOf(x.n)) { const i = altFindAny(e.s); if (i) return i; }
+  return orig;
+}
+const altUsual = ref => { const n = ref.altn || {}, best = ref.alts.map(a => [a, num(n[norm(a)]) || 0]).sort((a, b) => b[1] - a[1])[0]; return best && best[1] > 0 ? best[0] : ref.alts[0] || ''; };
+const altItem = n => recs('ingredients').find(i => norm(i.name) === norm(n)) || null;
+// what one line needs on the grocery list: nothing when at home or already listed; the original on offer; else her usual one
+function altBuy(r, ref) {
+  if (!ref.n || HAVE_SKIP.test(deUml(ref.n))) return null;
+  if (atHome(altHome(r, ref.x))) return null;
+  const { own, fam, syn } = altOpts(ref, 3), names = [ref.n, ...own, ...fam];
+  if ((ilIng(ref.x) || altItem(ref.n))?.list || [...own, ...fam].some(a => (syn.get(a) || [a]).some(m => altItem(m)?.list))) return null;
+  const offers = liveOffers(), deal = dealsFor(ref.n, offers)[0];
+  const pick = deal ? ref.n : altUsual(ref) || ref.n, item = pick === ref.n ? ilIng(ref.x) || altItem(ref.n) : altItem(pick);
+  const others = names.filter(n => altK(n) !== altK(pick)).slice(0, 3), pd = deal || dealsFor(pick, offers)[0], price = pd && num(pd.price) ? `🏷️ ${eur(num(pd.price))}${pd.store ? ' at ' + pd.store : ''}` : item && num(item.price) ? `about ${eur(num(item.price))}` : '';
+  return { n: pick, item, note: [`for ${titleOf(r)}`, others.length ? 'or: ' + others.join(', ') : '', price].filter(Boolean).join(' · ') };
+}
+// every line of a recipe that still has to be bought; a recipe without lines uses its linked pantry items
+function altPlan(r) {
+  const refs = altRefs(r);
+  if (!refs.length) return [].concat(r.ingredients || []).map(id => L.byId[id]).filter(i => i && !i.stock && !i.list).map(i => ({ n: i.name, item: i, note: `for ${titleOf(r)}` }));
+  const out = [], seen = new Set();
+  for (const ref of refs) { const b = altBuy(r, ref); if (b && !seen.has(norm(b.n))) { seen.add(norm(b.n)); out.push(b); } }
+  return out;
+}
+// what is not at home for a recipe (on the list or not): the original and none of its alternatives
+const altMissNames = (r, stock) => { const refs = altRefs(r); return refs.length ? refs.filter(ref => ref.n && !HAVE_SKIP.test(deUml(ref.n)) && !atHome(altHome(r, ref.x))).map(ref => ref.n) : (r.ingredients || []).filter(id => !stock?.has(id)).map(relName).filter(Boolean); };
+async function altListAdd(plan) {
+  const at = new Date().toISOString(); L.batch = true;
+  try { for (const p of plan) { const it = p.item && L.byId[p.item.id]; if (it) await save(it, { list: true, listFor: p.note, listAt: at }); else await create('ingredients', { name: p.n, list: true, stock: false, listFor: p.note, listAt: at }); } }
+  finally { L.batch = false; }
+  C.render();
+}
+// the small line under a grocery item: what it is for and what else would do
+const altListNote = i => i.list && i.listFor && (!i.bought || String(i.listAt || '').slice(0, 10) >= i.bought) ? `<small class="altfor">${esc(i.listFor)}</small>` : '';
+// the recipe view: each line with "or:" chips, hers first, the family softer, and + alternative
+function altLinesHTML(r, pr, f) {
+  const refs = altRefs(r), secs = pr.secs || [];
+  return pr.lines.map((l, i) => { const ref = refs[i], o = ref ? altOpts(ref) : { own: [], fam: [], syn: new Map() }, hm = a => altFindAny(o.syn.get(a) || [a]) ? ' ✓' : '';
+    const chips = [...o.own.map(a => `<span class="chip small altown">${esc(a)}${hm(a)}<button type="button" class="altx" data-altx="${esc(a)}" data-alti="${i}" aria-label="Remove ${esc(a)}">×</button></span>`),
+      ...o.fam.map(a => `<button type="button" class="chip small altfam" data-altmine="${esc(a)}" data-alti="${i}" title="Tap to keep as your own alternative">${esc(a)}${hm(a)}</button>`)].join('');
+    return `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li class="altli"><span class="altorig">${esc(scaleLine(l, f))}${ref && atHome(ilIng(ref.x) || pantryHit(ref.n)) ? ' <span class="althome">✓ at home</span>' : ''}</span>${ref ? `<span class="altor ${chips ? 'has' : ''}">${chips ? `<span class="muted">or:</span>${chips}` : ''}<button type="button" class="chip small ghost altadd" data-altadd="${i}">+ alternative</button></span>` : ''}</li>`; }).join('');
+}
+function altLinesSet(sh, r, f) { const ul = sh.querySelector('[data-rlines]'); if (!ul) return; const rr = L.byId[r.id] || r; ul.dataset.altf = f; ul.dataset.altr = rr.id; ul.innerHTML = altLinesHTML(rr, parseRecipe(rr), f); }
+async function altWrite(rid, i, fn) {
+  const r = L.byId[rid]; if (!r) return; const ref = altRefs(r)[i]; if (!ref) return;
+  const v = fn({ alts: [...ref.alts], altn: { ...ref.altn } }); if (!v) return;
+  if (ref.j >= 0) await save(r, { ilines: r.ilines.map((x, k) => k === ref.j ? { ...x, alts: v.alts, altn: v.altn } : x) });
+  else await save(r, { ialts: { ...(r.ialts || {}), [ref.key]: { alts: v.alts, altn: v.altn } } });
+}
+const altAddTo = (v, a) => { a = String(a || '').trim(); if (!a || v.alts.some(x => altK(x) === altK(a))) return a ? v : null; v.alts.push(a); return v; };
+function altRedraw(el) { const ul = el.closest('[data-rlines]'); if (!ul) return; const r = L.byId[ul.dataset.altr]; if (r) ul.innerHTML = altLinesHTML(r, parseRecipe(r), +ul.dataset.altf || 1); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-altadd], [data-altx], [data-altmine]'); if (!b || !C) return; const ul = b.closest('[data-rlines]'); if (!ul) return; e.preventDefault();
+  const rid = ul.dataset.altr, d = b.dataset;
+  if (d.altadd != null) { const li = b.closest('li'); if (li.querySelector('[data-altform]')) return; b.insertAdjacentHTML('afterend', `<form class="altform" data-altform="${d.altadd}"><input type="text" data-sug="ing" data-altin placeholder="Alternative, like bacon" autocomplete="off" enterkeyhint="done" aria-label="Alternative ingredient"><button class="btn small primary" type="submit">Add</button></form>`); b.remove(); li.querySelector('[data-altin]').focus(); return; }
+  if (d.altx) { await altWrite(rid, +d.alti, v => { v.alts = v.alts.filter(x => x !== d.altx); return v; }); altRedraw(ul.firstElementChild || ul); C.toast(`${d.altx} removed`); return; }
+  if (d.altmine) { await altWrite(rid, +d.alti, v => altAddTo(v, d.altmine)); altRedraw(ul.firstElementChild || ul); C.toast(`${d.altmine} is one of your alternatives now`); }
+});
+async function altSubmit(f) {
+  const ul = f.closest('[data-rlines]'), v = f.querySelector('input').value.trim(); if (!ul) return; if (!v) { altRedraw(f); return; }
+  await altWrite(ul.dataset.altr, +f.dataset.altform, x => altAddTo(x, v)); altRedraw(ul.firstElementChild || ul); C.toast(`Added: or ${v}`);
+}
+document.addEventListener('submit', e => { const f = e.target.closest?.('[data-altform]'); if (!f || !C) return; e.preventDefault(); e.stopPropagation(); altSubmit(f); }, true);
+document.addEventListener('sugpick', e => { const f = e.target.closest?.('[data-altform]'); if (f && C) altSubmit(f); });
+// after cooking: did she swap anything? Her pick goes into that line's alternatives (counted), the original stays
+function altCookCards(rec) {
+  const refs = altRefs(rec).map((ref, i) => [ref, i, altOpts(ref, 3)]).filter(([, , o]) => o.own.length + o.fam.length).slice(0, 4);
+  return refs.map(([ref, i, o], k) => ({ t: `🔁 ${esc(ref.n)}`, sub: k ? '' : 'Did you swap anything? Tap what you used.', chips: [['As in the recipe', () => {}], ...[...o.own, ...o.fam].map(a => [a, () => altWrite(rec.id, i, v => { v = altAddTo(v, a) || v; v.altn[norm(a)] = (num(v.altn[norm(a)]) || 0) + 1; return v; }).then(() => C.toast(`Noted: ${a} instead of ${ref.n}`))])] }));
+}
+/* one search on Recipes: names first, then recipes with that ingredient (Dutch or English), then with it as an
+   alternative; the rest stays below instead of hidden when you search for an ingredient */
+Object.assign(ING_SYN, { kip: ['chicken', 'kipfilet', 'kippenborst', 'kippendij', 'kippendijen', 'kippendijfilet', 'kipdij', 'chicken thighs', 'chicken thigh', 'chicken breast', 'drumsticks', 'drumstick', 'kippenpoten', 'kippenpootjes', 'chicken wings', 'kippenvleugels', 'kipgehakt', 'kippenbouillon'],
+  kipfilet: ['chicken breast', 'kippenborst'], kippendij: ['chicken thighs', 'chicken thigh', 'kippendijen', 'kippendijfilet', 'dijfilet'],
+  gehakt: ['minced meat', 'ground beef', 'mince', 'ground meat', 'rundergehakt', 'half om half', 'kipgehakt', 'varkensgehakt', 'gehaktballen', 'minced beef'],
+  spek: ['bacon', 'spekblokjes', 'spekjes', 'ontbijtspek', 'pancetta', 'guanciale', 'lardons'], kaas: ['cheese', 'geraspte kaas', 'parmezaan', 'pecorino', 'parmesan', 'cheddar', 'mozzarella', 'feta', 'geitenkaas', 'grana padano'],
+  pasta: ['pasta', 'spaghetti', 'penne', 'macaroni', 'linguine', 'tagliatelle', 'fusilli', 'rigatoni', 'farfalle', 'lasagne', 'fettuccine'], room: ['cream', 'kookroom', 'cooking cream', 'slagroom'],
+  rundvlees: ['beef', 'rundergehakt', 'biefstuk', 'runderreepjes', 'steak'], vis: ['fish', 'zalm', 'kabeljauw', 'koolvis', 'tonijn', 'salmon', 'cod'], varkensvlees: ['pork', 'varkenshaas', 'karbonade', 'speklappen'],
+  zure_room: ['sour cream'], creme_fraiche: ['crème fraîche', 'creme fraiche'], sjalot: ['shallot', 'shallots', 'sjalotten'], kruiden: ['herbs'], rijst: ['rice', 'basmatirijst', 'jasmijnrijst', 'zilvervliesrijst', 'basmati'] });
+const altTxt = s => ' ' + norm(s).replace(/[^a-z0-9à-ÿ]+/g, ' ') + ' ';
+const altTermHit = (terms, s) => { const t = altTxt(s); return terms.some(w => ingRe(w).test(t)); };
+// which line of the recipe has it: the original first, else an alternative ("or bacon")
+function altIngHit(r, terms) {
+  const refs = altRefs(r), names = [...refs.map(x => x.n), ...relNames(r.ingredients)];
+  const n = names.find(x => altTermHit(terms, x)); if (n) return { n: String(n).replace(/\(.*?\)/g, '').trim(), alt: false };
+  for (const ref of refs) { const o = altOpts(ref, 8), a = [...o.own, ...o.fam].find(x => (o.syn.get(x) || [x]).some(m => altTermHit(terms, m))); if (a) return { n: a, alt: true, of: ref.n }; }
+  return null;
+}
+L.altS = null;
+function altRank(list, qRaw, K) {
+  const q = norm(qRaw); L.altS = null; if (!q) return list;
+  const terms = ingTerms(q), name = [], syn = [], ing = [], alt = [], other = [], rest = [], hits = new Map();
+  for (const r of list) {
+    const tt = norm(titleOf(r) + ' ' + (r.cuisine || ''));
+    if (tt.includes(q) || altTermHit(terms, titleOf(r))) { (tt.includes(q) ? name : syn).push(r); const h = altIngHit(r, terms); if (h && !h.alt) hits.set(r.id, h); continue; }
+    const h = altIngHit(r, terms); if (h) { hits.set(r.id, h); (h.alt ? alt : ing).push(r); continue; }
+    if (norm([K.sub?.(r), r.notes, r.summary, r.category].join(' ')).includes(q)) other.push(r); else rest.push(r);
+  }
+  const isIng = ing.length + alt.length > 0 || terms.length > 1 || sugVocab().ing.some(v => norm(v) === q);
+  L.altS = { q: qRaw.trim(), hits, top: name.length + syn.length + ing.length + alt.length + other.length, rest: isIng ? rest.length : 0, isIng };
+  return [...name, ...syn, ...ing, ...alt, ...other, ...(isIng ? rest : [])];
+}
+const altSearchOn = () => !!(L.altS && C && C.view() === 'kitchen/recipes' && norm(uiOf('kitchen/recipes').q));
+// while searching: the best matches in rank order (no groups), the rest under its own heading
+const altListHTML = (list, draw) => { const S = L.altS, top = list.slice(0, S.top), rest = list.slice(S.top); return (top.length ? draw(top) : '') + (rest.length ? `<h3 class="lgh altrest">Without “${esc(S.q)}” · ${rest.length}</h3>${draw(rest)}` : ''); };
+function altSearchTag(r) { if (!altSearchOn()) return ''; const h = L.altS.hits.get(r.id); return h ? `<span class="utag altfound">${h.alt ? '🔁 or ' : '🔍 '}${esc(h.n)}</span>` : ''; }
+function altSearchTop() {
+  if (!altSearchOn()) return ''; const S = L.altS;
+  return `<div class="altsum"><span>${S.top ? `🔍 ${plural(S.top, 'recipe')} with “${esc(S.q)}” on top` : `No recipe with “${esc(S.q)}” yet`}${S.rest ? `, ${S.rest} more below` : ''}</span>${S.isIng && !ingF().sel.some(x => norm(x) === norm(S.q)) ? `<button type="button" class="chip small" data-altpin="${esc(S.q)}">+ Only with ${esc(S.q)}</button>` : ''}</div>`;
+}
+// "Only with kip": the search becomes an ingredient chip (more chips: has all or any), the search field is free again
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-altpin]'); if (!b || !C) return; uiOf('kitchen/recipes').q = ''; const inp = document.querySelector('#viewHost [data-lq]'); if (inp) inp.value = ''; ingAdd(b, b.dataset.altpin); });
+
 /* ---------- suggestions while you type: every search field, and every field where you type an ingredient ---------- */
 let SUGV = { n: -1, ing: [], all: [] };
 function sugVocab() {
@@ -9958,6 +10440,7 @@ function sugVocab() {
   for (const i of recs('ingredients')) add(i.name, i.stock ? 50 : 10);
   for (const r of recs('recipes')) for (const x of [].concat(r.ilines || [])) if (x && x.n) add(x.n.replace(/\(.*?\)/g, '').replace(/,.*$/, ''), 1);
   for (const k of Object.keys(ING_SYN)) add(k.replace(/_/g, ' '), 5);
+  for (const f of ALT_FAM) for (const e of f) add(e[0], 2);
   const ing = [...cnt.values()].sort((a, b) => b.n - a.n).map(x => x.v);
   SUGV = { n: L.all.length, ing, byKind: new Map() };
   return SUGV;
@@ -9995,7 +10478,7 @@ const SUG = {
     // a form field (data-sugf="kind:field"): her own words in that field, then common ones, 5 at most
     let m;
     if (inp.dataset.sugf) { const [kind, k] = inp.dataset.sugf.split(':'); m = fieldSugs(kind, k, inp.value); }
-    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
+    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : inp.matches('[data-lq]') && C.view() === 'kitchen/recipes' ? [...sugTitles(['recipes']), ...sugVocab().ing] : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
     if (!m.length) return this.hide();
     const b = this.box(), r = inp.getBoundingClientRect(), t = norm(inp.value), w = Math.min(Math.max(r.width, 200), innerWidth - 16); this.inp = inp; this.i = -1;
     // the letters you typed in bold, so you see at a glance why a word is here
@@ -10062,9 +10545,9 @@ function missingFor(wk) {
   const meals = recs('meals').filter(m => wpIn(m.date, wk) && (mealRecipeIds(m).length || mealIngIds(m).length));
   const ids = new Set(), names = new Map();
   for (const m of meals) for (const id of mealIngIds(m)) { const i = L.byId[id]; if (i && !i.stock && !i.list) ids.add(id); }
-  for (const m of meals) for (const r of mealRecipeIds(m).map(id => L.byId[id])) { for (const id of [].concat(r.ingredients || [])) { const i = L.byId[id]; if (i && !i.stock && !i.list) ids.add(id); }
-    for (const x of [].concat(r.ilines || []).filter(x => x && x.n && !x.h)) { const n = norm(x.n); const have = recs('ingredients').find(i => norm(i.name) === n); if (!have) names.set(n, x.n); else if (!have.stock && !have.list) ids.add(have.id); } }
-  return { ids: [...ids], names: [...names.values()].slice(0, 30) };
+  const notes = new Map();
+  for (const m of meals) for (const r of mealRecipeIds(m).map(id => L.byId[id]).filter(Boolean)) for (const p of altPlan(r)) { if (p.item) { if (!p.item.list) { ids.add(p.item.id); notes.set(p.item.id, p.note); } } else if (!names.has(norm(p.n))) { names.set(norm(p.n), p.n); notes.set(norm(p.n), p.note); } }
+  return { ids: [...ids], names: [...names.values()].slice(0, 30), notes };
 }
 function wpBody(step, wk) {
   const k = step.k, end = addDays(wk, 6), W = WK(wk);
@@ -10232,7 +10715,7 @@ function weekPlanPage(host) {
       L.wpMeal = ''; L.wpMealQ = ''; try { await create('meals', data); } catch {} return again();
     }
     if (d.wpmealx) { try { await del(d.wpmealx); } catch {} return again(); }
-    if (b.hasAttribute('data-wpmisslist')) { const m = missingFor(WKN()); L.batch = true; try { for (const id of m.ids) { const r = L.byId[id]; if (r) await save(r, { list: true }); } for (const n of m.names) await create('ingredients', { name: n, list: true }); } finally { L.batch = false; } C.toast(`${plural(m.ids.length + m.names.length, 'thing')} on your shopping list`); return again(); }
+    if (b.hasAttribute('data-wpmisslist')) { const m = missingFor(WKN()); L.batch = true; try { const at = new Date().toISOString(), nt = k => m.notes?.get(k) ? { listFor: m.notes.get(k), listAt: at } : {}; for (const id of m.ids) { const r = L.byId[id]; if (r) await save(r, { list: true, ...nt(id) }); } for (const n of m.names) await create('ingredients', { name: n, ...nt(norm(n)), list: true }); } finally { L.batch = false; } C.toast(`${plural(m.ids.length + m.names.length, 'thing')} on your shopping list`); return again(); }
     if (d.wptodo) { const W = WK(), todo = { ...W.todo }; todo[d.wptodo] === d.d ? delete todo[d.wptodo] : (todo[d.wptodo] = d.d); await saveWk({ todo }); return again(); }
     if (d.wpwish) { const r = L.byId[d.id]; if (!r) return; const a = d.wpwish;
       if (a === 'buy' && r.planBuy) { const { planBuy, ...rest } = dataOf(r); await put(r.kind, r.id, rest).catch(() => {}); C.toast('No longer planned'); }
@@ -10838,9 +11321,9 @@ document.addEventListener('click', async e => {
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
-    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = (L.buyN ||= {})[r.id] ?? stepOf(r), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = (L.buyN ||= {})[r.id] ?? stepOf(r), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
     case 'buyn': { const r = L.byId[d.id]; if (!r) break; const m = (L.buyN ||= {}); m[r.id] = Math.max(stepOf(r), (m[r.id] ?? stepOf(r)) + Number(d.v) * stepOf(r)); C.render(); break; }
-    case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false }); break; }
+    case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false, listFor: null }); break; }
     case 'tolist': { const r = L.byId[d.id]; if (r) { save(r, { list: true }); const inp = $('.lqadd input'); if (inp) { inp.value = ''; inp.focus(); } } break; }
     case 'supp': toggleSupp(d.id, d.t); break;
     case 'envmode': saveFset({ envMode: d.v }); break;
@@ -17169,6 +17652,251 @@ document.addEventListener('click', async e => {
     else if (d.asst === 'pick') pickSheet(d.v);
     else if (d.asst === 'budget') budgetSheet(d.v);
     else if (d.asst === 'still') stillSheet();
+  } catch (err) { failed(err); }
+});
+
+/* ---------- Social as content strategist, items 7 to 12 (DESIGN.md › Social as content strategist): your life as content (7),
+   invoice in one tap (8), pace check (9), story ideas for today (10), gifted products (11) and the brand inbox (12).
+   Rules on her own data, no AI. What the app proposes stays a suggestion until she taps Accept. Her business details live in prefs only. ---------- */
+const sxP = () => C?.prefs?.() || {};
+const sxSave = patch => C.savePrefs(patch).catch(failed);
+const sxCap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+const sxCopy = async (text, ok = 'Copied. Paste it in your email or DM.') => {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+  C.toast('📋 ' + ok);
+};
+const sxRow = (html, cls = '') => html ? `<div class="sxrow${cls ? ' ' + cls : ''}">${html}</div>` : '';
+const sxCard = (k, title, body, more = '') => `<section class="panel sxcard" data-sxcard="${k}"><div class="lph3"><h3 class="mh">${title}</h3>${more}</div>${body}</section>`;
+
+/* two new lists: PR packages (gifted) and pitches from brands (pitches) */
+const SX_PROMISE = ['Story', 'Post', 'Review', 'Nothing'];
+const SX_PITCH = ['New', 'Replied', 'Waiting', 'Negotiating', 'Won', 'Declined'];
+const sxGiftOpen = r => r.promised && r.promised !== 'Nothing' && !r.posted;
+KINDS.gifted = {
+  one: 'gifted product', many: 'Gifted products', facet: 'promised', photo: 'photo', display: 'cards',
+  fields: [F('url', 'Product page (fills in the official photo)', 'url'), F('name', 'Product'), F('brand', 'Brand', 'text', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }),
+    F('promised', 'You promised', 'select', { options: SX_PROMISE, keep: 1, seg: 1 }), F('due', 'Due', 'date', { half: 1, when: D => D.promised && D.promised !== 'Nothing' }),
+    F('thanked', 'Thank-you sent', 'check', { half: 1 }), F('posted', 'Posted link', 'url', { when: D => D.promised !== 'Nothing' }), F('photo', 'Photo', 'photo'),
+    F('value', 'Value', 'money', { half: 1 }), F('contact', 'Contact', 'text', { half: 1 }), F('notes', 'Notes', 'long')],
+  title: r => r.name || r.brand || 'Gifted product', sorts: [['due', 'Due first'], ['-received', 'Newest'], ['brand', 'Brand']],
+  hide: r => !sxGiftOpen(r) && r.thanked, hideLabel: 'Show done',
+  sub: r => [r.brand, r.promised && r.promised !== 'Nothing' ? (r.posted ? '✓ ' + r.promised.toLowerCase() + ' posted' : r.promised + (r.due ? ' ' + relDay(r.due) : '')) : 'nothing promised', r.thanked ? '💌 thanked' : '💌 thank-you to send'].filter(Boolean).join(' · '),
+  quick: r => ({ on: !!r.thanked, label: 'Thanked', act: () => save(r, { thanked: !r.thanked }) })
+};
+KINDS.pitches = {
+  one: 'pitch', many: 'Brand inbox', facet: 'status',
+  fields: [F('name', 'Brand'), F('status', 'Status', 'select', { options: SX_PITCH, keep: 1, seg: 1 }), F('channel', 'Came in by', 'select', { options: ['Email', 'DM'], keep: 1, seg: 1, half: 1 }),
+    F('date', 'Date', 'date', { half: 1 }), F('contact', 'Contact', 'text', { half: 1 }), F('followUp', 'Next follow-up', 'date', { half: 1 }),
+    F('what', 'What they ask', 'long', { rows: 3 }), F('fee', 'Their offer', 'money', { half: 1 }), F('notes', 'Notes', 'long')],
+  sorts: [['-date', 'Newest'], ['followUp', 'Follow up first']],
+  hide: r => ['Won', 'Declined'].includes(r.status), hideLabel: 'Show won and declined',
+  sub: r => [r.status || 'New', r.channel, r.date ? shortDate(r.date) : '', r.followUp && !['Won', 'Declined'].includes(r.status) ? 'follow up ' + relDay(r.followUp) : ''].filter(Boolean).join(' · ')
+};
+KINDS.gifted.kind = 'gifted'; KINDS.pitches.kind = 'pitches';
+LINKFILL.gifted = 'url';
+KIND_EMO.gifted = '🎁'; KIND_EMO.pitches = '📩';
+PAGES['social/gifted'] = { title: 'Gifted', segs: [{ kind: 'gifted', top: () => sxGiftTop() }] };
+{ const sec = SECTIONS.find(s => s.key === 'social'); if (sec && !sec.views.some(v => v[0] === 'gifted')) { const i = sec.views.findIndex(v => v[0] === 'income'); sec.views.splice(i < 0 ? sec.views.length : i + 1, 0, ['gifted', 'Gifted', P.gift, '', '', 'searn']); } }
+
+/* 7 · Your life as content: app events become content ideas she accepts or skips (max 5, skipped ones never come back) */
+function sxLife() {
+  const t = today(), out = [], d30 = addDays(t, -29), skip = new Set(sxP().sxSkip || []);
+  const have = recs('cideas'), haveKey = new Set(have.map(x => x.life).filter(Boolean)), haveName = new Set(have.map(x => norm(x.name)));
+  const add = (key, emo, name, why, format, photo = '') => { if (skip.has(key) || haveKey.has(key) || haveName.has(norm(name)) || out.some(x => x.key === key)) return; out.push({ key, emo, name, why, format, photo }); };
+  try { for (const p of (C.closetWorn?.(d30, t) || []).filter(p => p.n >= 5).sort((a, b) => b.n - a.n).slice(0, 2)) add('wear:' + p.id, '👗', `Styling one ${p.name.toLowerCase()} 3 ways`, `You wore it ${p.n} times in 30 days`, 'Short Video', p.photo); } catch (e) { console.error(e); }
+  try { const past = recs('meals').filter(m => m.recipe && m.date && m.date <= t && !m.away), n = {}; for (const m of past) n[m.recipe] = (n[m.recipe] || 0) + 1;
+    for (const r of recs('recipes').map(r => [r, Math.max(num(r.cooks) || 0, n[r.id] || 0)]).filter(x => x[1] >= 4).sort((a, b) => b[1] - a[1]).slice(0, 2)) add('cook:' + r[0].id, '🍲', `Recipe reel: ${titleOf(r[0])}`, `You cooked it ${r[1]} times`, 'Short Video', r[0].photo || ''); } catch (e) { console.error(e); }
+  try { for (const r of recs('rtn').filter(r => ['Skin', 'Hair'].includes(r.area) && r.created && iso(new Date(r.created)) >= addDays(t, -21))) add('rtn:' + r.id, r.area === 'Hair' ? '💇🏾‍♀️' : '🧴', `GRWM: my ${titleOf(r).toLowerCase()}`, `A new ${r.area.toLowerCase()} routine`, 'Short Video'); } catch (e) { console.error(e); }
+  try { for (const tr of tripList().filter(x => x.start > t && x.start <= addDays(t, 14))) add('trip:' + (tr.id || tr.start), '🧳', `Pack with me: ${tripName(tr)}`, `You leave ${relDay(tr.start)}`, 'Short Video'); } catch (e) { console.error(e); }
+  try { const days = new Set(recs('workouts').filter(w => w.done && w.type !== 'Rest' && w.date > addDays(t, -7) && w.date <= t).map(w => w.date)); if (days.size >= 4) add('train:' + weekMon(t), '🏋🏾‍♀️', 'My week of training', `${days.size} workout days in the last 7 days`, 'Carousel'); } catch (e) { console.error(e); }
+  return out.slice(0, 5);
+}
+function sxLifeStrip() {
+  const l = sxLife(); if (!l.length) return '';
+  return `<section class="panel sxlife"><div class="lph3"><h3 class="mh">✨ From your life</h3><span class="lnone">Suggestions from your app. Only what you accept becomes an idea.</span></div><div class="sxlcards">${l.map(x => `<div class="sxlcard">${x.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sxlemo">${x.emo}</span>`}<div class="sxlmain"><b>${esc(x.name)}</b><small>${esc(x.why)} · ${esc(x.format)}</small></div><div class="sxbtns"><button type="button" class="btn small primary" data-sx="lifeok" data-v="${esc(x.key)}">Accept</button><button type="button" class="btn small ghost" data-sx="lifeskip" data-v="${esc(x.key)}">Skip</button></div></div>`).join('')}</div></section>`;
+}
+
+/* 8 · Invoice in one tap: her business details (Social settings, prefs only), a printable A4 invoice per deal, and a nudge when it is late */
+const SX_BIZ = [['name', 'Business name', 'text', 'Your name or trade name'], ['address', 'Address', 'area', 'Street and number\nPostcode and city'], ['email', 'Email on the invoice', 'email', ''], ['kvk', 'KvK number', 'text', ''], ['vatno', 'VAT number', 'text', 'NL000000000B01'], ['iban', 'IBAN', 'text', 'NL00 BANK 0000 0000 00'], ['vat', 'VAT rate (%)', 'number', '21'], ['prefix', 'Invoice number starts with', 'text', ''], ['next', 'Next invoice number', 'number', '1']];
+const sxBiz = () => { const b = sxP().sxBiz || {}; return { vat: 21, prefix: today().slice(0, 4) + '-', next: 1, ...b }; };
+const sxBizReady = () => { const b = sxBiz(); return !!(b.name && b.iban); };
+const sxInvNo = b => `${b.prefix || ''}${String(num(b.next) || 1).padStart(3, '0')}`;
+function sxBizPanel() {
+  const b = sxBiz();
+  return `<section class="panel setpanel sxbizset"><h3>🧾 Invoice details</h3><p class="muted">On every invoice you make from a deal. Saved in your settings only. The fee on a deal counts as the amount before VAT.</p>
+    ${SX_BIZ.map(([k, l, ty, ph]) => `<div class="fset ${ty === 'area' ? 'fsetcol' : ''}"><div><b>${esc(l)}</b>${k === 'prefix' ? `<span>Next one: ${esc(sxInvNo(b))}</span>` : k === 'vat' ? '<span>Use 0 if you are in the small business scheme (KOR).</span>' : ''}</div>${ty === 'area' ? `<textarea class="finp" rows="2" data-sxbiz="${k}" placeholder="${esc(ph)}">${esc(b[k] || '')}</textarea>` : `<input class="finp" type="${ty}" ${ty === 'number' ? 'inputmode="decimal" min="0"' : ''} data-sxbiz="${k}" value="${esc(b[k] ?? '')}" placeholder="${esc(ph)}">`}</div>`).join('')}</section>`;
+}
+const sxDelivLines = d => String(d.deliverables || '').split(/\n|;/).map(s => s.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
+function sxInvHTML(d) {
+  const b = d.invBiz || sxBiz(), rate = num(d.invVat ?? b.vat) ?? 21, ex = num(d.fee) || 0, vat = Math.round(ex * rate) / 100, tot = ex + vat, lines = sxDelivLines(d);
+  const m = n => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
+  return `<article class="sxinv"><header class="sxinvh"><div><h1>Invoice</h1><p class="sxinvno">${esc(d.invNo || sxInvNo(b))}</p></div><div class="sxfrom"><b>${esc(b.name || 'Your business name')}</b>${esc(b.address || '').replace(/\n/g, '<br>')}${b.email ? `<br>${esc(b.email)}` : ''}${b.kvk ? `<br>KvK ${esc(b.kvk)}` : ''}${b.vatno ? `<br>VAT ${esc(b.vatno)}` : ''}</div></header>
+    <div class="sxinvmeta"><div><small>Bill to</small><b>${esc(titleOf(d))}</b>${d.contact ? `<span>${esc(d.contact)}</span>` : ''}${d.email ? `<span>${esc(d.email)}</span>` : ''}</div><div><small>Invoice date</small><b>${esc(niceDate(d.invDate || today()))}</b><small>Due date</small><b>${esc(niceDate(d.payBy || addDays(d.invDate || today(), 14)))}</b></div></div>
+    <table class="sxinvt"><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>${lines.length ? lines.map((l, i) => `<tr><td>${esc(l)}</td><td>${i === 0 ? m(ex) : ''}</td></tr>`).join('') : `<tr><td>Content collaboration${[].concat(d.platforms || []).length ? ' on ' + esc([].concat(d.platforms).join(' and ')) : ''}</td><td>${m(ex)}</td></tr>`}${d.rights ? `<tr><td>Usage rights: ${esc(d.rights)}</td><td></td></tr>` : ''}</tbody>
+      <tfoot><tr><td>Amount excluding VAT</td><td>${m(ex)}</td></tr><tr><td>VAT ${esc(String(rate))}%</td><td>${m(vat)}</td></tr><tr class="sxtot"><td>Total</td><td>${m(tot)}</td></tr></tfoot></table>
+    <p class="sxpay">Please pay ${m(tot)} by ${esc(niceDate(d.payBy || addDays(d.invDate || today(), 14)))} to ${esc(b.iban || 'your IBAN')}${b.name ? ' in the name of ' + esc(b.name) : ''}, mentioning invoice ${esc(d.invNo || sxInvNo(b))}.</p></article>`;
+}
+async function sxMakeInvoice(id) {
+  let r = L.byId[id]; if (!r) return;
+  if (!num(r.fee)) { C.toast('Add the fee on the deal first'); return; }
+  if (!sxBizReady()) { C.sheet({ title: 'Your invoice details', body: `<p class="lnone">Add your business name and IBAN once (with KvK, VAT number and address), then every deal gets an invoice in one tap.</p><div class="dbtns"><button type="button" class="btn primary" data-sx="bizgo">Open Social settings</button></div>` }); return; }
+  if (!r.invNo) {
+    const b = sxBiz(), no = sxInvNo(b), t = today();
+    await save(r, { invoiced: true, invNo: no, invDate: t, payBy: addDays(t, 14), invVat: num(b.vat) ?? 21, invBiz: { name: b.name || '', address: b.address || '', email: b.email || '', kvk: b.kvk || '', vatno: b.vatno || '', iban: b.iban || '' } });
+    await sxSave({ sxBiz: { ...(sxP().sxBiz || {}), next: (num(b.next) || 1) + 1 } });
+    r = L.byId[id] || { ...r, invoiced: true, invNo: no, invDate: t, payBy: addDays(t, 14) };
+    C.toast(`🧾 Invoice ${no} made. The deal is marked invoiced.`);
+  }
+  C.sheet({ title: 'Invoice ' + r.invNo, wide: true, body: `<div class="sxinvwrap">${sxInvHTML(r)}</div>`, foot: `<button type="button" class="btn ghost" data-close>Close</button><div class="spacer"></div><button type="button" class="btn primary" data-sx="print">🖨 Print or save as PDF</button>` });
+}
+function sxPrint() {
+  const src = document.querySelector('#scrim .sxinv'); if (!src) return;
+  let box = document.getElementById('sxprint'); if (!box) { box = document.createElement('div'); box.id = 'sxprint'; document.body.appendChild(box); }
+  box.innerHTML = src.outerHTML; document.documentElement.classList.add('sxprinting');
+  const done = () => { document.documentElement.classList.remove('sxprinting'); box.innerHTML = ''; removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done); try { window.print(); } catch {} setTimeout(() => { if (!matchMedia('print').matches) done(); }, 1500);
+}
+const sxLate = () => recs('deals').filter(d => d.invoiced && d.status !== 'Paid' && d.status !== 'Declined' && d.payBy && d.payBy < today()).sort((a, b) => a.payBy.localeCompare(b.payBy));
+const sxLateRow = d => { const n = diffDays(d.payBy, today()); return `<div class="sxnudge"><b>🧾 ${esc(titleOf(d))} has not paid ${esc(eur(num(d.fee) * (1 + (num(d.invVat ?? 21) || 0) / 100)))} (${plural(n, 'day')} late)</b><span>Invoice ${esc(d.invNo || '')}${d.invDate ? ' · sent ' + esc(shortDate(d.invDate)) : ''} · due ${esc(shortDate(d.payBy))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="paid" data-id="${d.id}">Paid</button><button type="button" class="btn small" data-sx="remind" data-id="${d.id}">Send a reminder</button><button type="button" class="btn small ghost" data-sx="inv" data-id="${d.id}">Invoice</button></div></div>`; };
+const sxRemindText = d => { const b = sxBiz(), tot = (num(d.fee) || 0) * (1 + (num(d.invVat ?? b.vat) || 0) / 100);
+  return `Hi ${d.contact ? String(d.contact).split(' ')[0] : 'there'},\n\nI hope you are doing well! A friendly reminder that invoice ${d.invNo || ''} for our collaboration (${eur(tot)}, sent on ${niceDate(d.invDate || '')}) was due on ${niceDate(d.payBy)}. Could you let me know when the payment is planned? I have attached the invoice again for you.\n\nThank you so much and have a lovely day!\n\n${b.name || ''}`.trim(); };
+function sxInvPanel() {
+  const ds = recs('deals').filter(d => num(d.fee) && d.status !== 'Declined' && (d.invNo || ['Confirmed', 'Creating', 'Delivered'].includes(d.status)) && !(d.status === 'Paid' && (d.payBy || '') < addDays(today(), -60)))
+    .sort((a, b) => (a.invNo ? 1 : 0) - (b.invNo ? 1 : 0) || (a.payBy || a.due || '9').localeCompare(b.payBy || b.due || '9')).slice(0, 8);
+  const body = ds.length ? `<div class="lrows">${ds.map(d => `<div class="lrow"><button class="lmain" data-act="open" data-id="${d.id}"><b>${esc(titleOf(d))}</b><span>${esc(d.invNo ? [d.invNo, d.status === 'Paid' ? 'paid' : 'due ' + relDay(d.payBy)].join(' · ') : [d.status, 'ready to invoice'].join(' · '))}</span></button><span class="lside">${esc(eur(num(d.fee)))}</span><button type="button" class="btn small ${d.invNo ? '' : 'primary'}" data-sx="inv" data-id="${d.id}">${d.invNo ? 'View' : 'Make invoice'}</button></div>`).join('')}</div>`
+    : quiet('A deal with a fee shows here once it is confirmed. One tap makes the invoice.');
+  return sxCard('inv', '🧾 Invoices', body + (sxBizReady() ? '' : `<p class="lnone">Add your invoice details once in <button type="button" class="chip link" data-sx="bizgo">Social settings</button>.</p>`));
+}
+
+/* 9 · Pace check: many posts and low energy or mood in this week's check-ins ⇒ a lighter week, with old best posts as suggested reposts */
+function sxPace() {
+  const t = today(), mon = weekMon(t), sun = addDays(mon, 6); if (sxP().sxPaceOff === mon) return null;
+  const n = recs('posts').filter(p => p.date >= mon && p.date <= sun).length;
+  const g = recs('sgoals').find(x => !x.done && x.metric === 'Posts' && num(x.target)), span = g && g.start && g.end ? Math.max(1, diffDays(g.start, g.end) + 1) : 7, goal = g ? Math.max(2, Math.round(num(g.target) * 7 / Math.max(7, span))) : null;
+  if (!(n >= 4 || (goal && n >= goal))) return null;
+  const low = new Map(); for (const c of recs('checkin').filter(c => c.date >= mon && c.date <= t)) { const e = num(c.energy), m = num(c.mood); if ((e != null && e <= 2) || (m != null && m <= 2)) { const k = low.get(c.date) || { e: false, m: false }; if (e != null && e <= 2) k.e = true; if (m != null && m <= 2) k.m = true; low.set(c.date, k); } }
+  if (low.size < 3) return null;
+  const used = new Set(recs('cideas').map(x => x.repost).filter(Boolean));
+  const re = recs('posts').filter(p => p.stage === 'Posted' && p.date && p.date <= addDays(t, -90) && !used.has(p.id)).sort((a, b) => (num(b.views) || 0) - (num(a.views) || 0)).slice(0, 2);
+  const what = [...low.values()].every(x => x.e) ? 'energy low' : [...low.values()].every(x => x.m) ? 'mood low' : 'energy or mood low';
+  return { n, days: low.size, what, re };
+}
+function sxPaceCard() {
+  const p = sxPace(); if (!p) return '';
+  return `<section class="panel sxcard sxpace" data-sxcard="pace"><div class="lph3"><h3 class="mh">🌿 ${plural(p.n, 'post')} this week, ${esc(p.what)} ${plural(p.days, 'day')}. A lighter week?</h3></div>
+    <p class="lnone">${p.re.length ? 'Reuse a post that did well instead of making something new. Suggestions only: pick one, or none.' : 'Move one post to next week, or keep the rest simple: a story instead of a reel.'}</p>
+    ${p.re.length ? `<div class="lrows">${p.re.map(x => `<div class="lrow"><button class="lmain" data-act="open" data-id="${x.id}"><b>♻️ ${esc(titleOf(x))}</b><span>${esc([shortDate(x.date), num(x.views) ? kfmt(num(x.views)) + ' views' : '', x.format].filter(Boolean).join(' · '))}</span></button><button type="button" class="btn small" data-sx="repost" data-id="${x.id}">Use as repost</button></div>`).join('')}</div>` : ''}
+    <div class="sxbtns"><button type="button" class="btn small ghost" data-sx="paceoff">Not this week</button><button type="button" class="chip link" data-act="go" data-v="social/plan">Planning</button></div></section>`;
+}
+
+/* 10 · Story ideas for today: three moments from her day (outfit, routine, dinner, workout, a shareable appointment), ticked per date */
+const SX_PRIVATE = /doctor|huisarts|\barts\b|dentist|tandarts|hospital|ziekenhuis|gyn|therap|psych|physio|fysio|health|gezond|blood|bloed|\btest|scan|vaccin|pharm|apotheek|clinic|kliniek|\bmri\b|echo|smear|uitstrijk|\bstd\b|\bsoa\b|consult|specialist|dermatolo|pregnan|zwanger|lawyer|advocaat|bank|tax|belasting|interview|sollicit/i;
+function sxStories(t = today()) {
+  const out = [], add = (key, emo, text, why) => { if (out.length < 3 && !out.some(x => x.key === key)) out.push({ key, emo, text, why }); };
+  try { const oid = C.closetDayOutfit?.(t), o = oid && (C.outfits?.() || []).find(x => x.id === oid), ps = C.closetDayPieces?.(t) || [];
+    if (o || ps.length) add('outfit', '👗', `Outfit of the day: a mirror clip of ${o ? o.name : ps.slice(0, 2).join(' and ')}`, 'Tag the pieces or add your LTK link'); } catch (e) { console.error(e); }
+  try { const r = rtnOn(t).find(x => ['Skin', 'Hair', 'Nails', 'Day'].includes(x.r.area)); if (r) add('rtn:' + r.r.id, r.r.area === 'Hair' ? '💇🏾‍♀️' : r.r.area === 'Nails' ? '💅' : '🧴', `Get ready with me: your ${titleOf(r.r).toLowerCase()}`, `${r.time ? r.time + ' · ' : ''}3 short clips, one per step`); } catch (e) { console.error(e); }
+  try { const m = recs('meals').find(x => x.date === t && x.slot === 'Dinner' && !x.away), name = m ? relName(m.recipe) || m.what || '' : ''; if (name) add('dinner', '🍝', `Cooking ${name}: one clip of the pan, one of the plate`, 'Tonight’s dinner'); } catch (e) { console.error(e); }
+  try { const w = recs('workouts').find(x => x.date === t && x.type !== 'Rest') || rtnOn(t).find(x => x.r.area === 'Workout')?.r; if (w) add('wo', '🏋🏾‍♀️', `${w.kind === 'rtn' ? titleOf(w) : w.type || 'Workout'} today: a 5-second clip or a post-workout selfie`, 'Your workout'); } catch (e) { console.error(e); }
+  try { for (const a of recs('appts').filter(a => a.date === t && !['Doctor', 'Dentist', 'Physio', 'Therapy'].includes(a.type) && !SX_PRIVATE.test([a.type, a.what, a.provider, a.notes].join(' ')))) add('appt:' + a.id, APPT_EMO[a.type] || '📅', `${titleOf(a)}: a before and after`, a.time ? 'at ' + a.time : 'Your appointment');
+    for (const n of recs('calnote').filter(n => n.date === t && n.name && !SX_PRIVATE.test([n.name, n.where, n.notes].join(' ')))) add('cal:' + n.id, '📅', `${n.name}: one moment from it`, n.time ? 'at ' + n.time : 'In your calendar'); } catch (e) { console.error(e); }
+  for (const [k, e, x, w] of [['f1', '☕', 'Your morning coffee or tea moment', 'Easy and calm'], ['f2', '🗳️', 'A poll: ask what they want to see next', 'Gets replies'], ['f3', '🌇', 'One quiet view from your day', 'No talking needed']]) add(k, e, x, w);
+  return out;
+}
+const sxStoryState = (t = today()) => { const s = sxP().sxStory || {}; return s.d === t ? s : { d: t, done: [] }; };
+function sxStoryCard(onToday) {
+  const t = today(), st = sxStoryState(t), done = new Set(st.done || []), l = sxStories(t);
+  if (onToday && (st.hide || l.every(x => done.has(x.key)) || new Date().getHours() >= 13)) return '';
+  const body = `<div class="sxstories">${l.map(x => `<button type="button" class="sxtick ${done.has(x.key) ? 'on' : ''}" data-sx="story" data-v="${esc(x.key)}" aria-pressed="${done.has(x.key)}"><span class="sxbox">${done.has(x.key) ? '✓' : ''}</span><span class="sxsemo">${x.emo}</span><span class="sxst"><b>${esc(x.text)}</b><small>${esc(x.why)}</small></span></button>`).join('')}</div>`;
+  return onToday ? `<section class="panel tblk" data-tblk="sxstory"><div class="lph3"><h3 class="mh">📸 Story ideas for today</h3><button type="button" class="chip link" data-sx="storyhide">Hide for today</button></div>${body}</section>`
+    : sxCard('story', '📸 Story ideas for today', body, `<span class="lnone">${done.size ? `${[...done].filter(k => l.some(x => x.key === k)).length} of ${l.length} shared` : 'from your day'}</span>`);
+}
+
+/* 11 · Gifted products: what she promised, the due date, the thank-you; a nudge 2 days before it is due */
+const sxGiftDue = () => recs('gifted').filter(r => sxGiftOpen(r) && r.due && r.due <= addDays(today(), 2)).sort((a, b) => a.due.localeCompare(b.due));
+const sxGiftThanks = () => recs('gifted').filter(r => !r.thanked && r.received && r.received >= addDays(today(), -30) && r.received <= addDays(today(), -1));
+const sxGiftRow = r => `<div class="sxnudge"><b>🎁 ${esc(r.promised)} for ${esc(r.brand || titleOf(r))} is due ${esc(relDay(r.due))}</b><span>${esc(titleOf(r))}${r.thanked ? '' : ' · thank-you not sent yet'}</span><div class="sxbtns"><button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Add the posted link</button>${r.thanked ? '' : `<button type="button" class="btn small" data-sx="thanks" data-id="${r.id}">Copy a thank-you</button>`}</div></div>`;
+const sxThanksText = r => `Hi${r.contact ? ' ' + String(r.contact).split(' ')[0] : ''}! Thank you so much for the ${r.name || 'package'}${r.brand ? ' from ' + r.brand : ''}. It arrived safely and I love it already. ${r.promised && r.promised !== 'Nothing' ? `I will share it in a ${r.promised.toLowerCase()}${r.due ? ' by ' + shortDate(r.due) : ''}. ` : ''}Thanks for thinking of me! ${sxBiz().name || ''}`.trim();
+function sxGiftTop() {
+  const all = recs('gifted'), open = all.filter(sxGiftOpen).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), due = sxGiftDue(), thx = sxGiftThanks().filter(r => !due.includes(r));
+  const known = new Set(all.map(r => r.from).filter(Boolean)), fromBeauty = recs('beauty').filter(b => b.gifted && !known.has(b.id) && (b.bought || iso(new Date(b.created || 0))) >= addDays(today(), -60)).slice(0, 3);
+  const tiles = `<div class="tiles lt3"><div class="tile"><div class="k">To post</div><div class="v">${open.length}</div><div class="h">${open[0]?.due ? 'next ' + esc(relDay(open[0].due)) : 'nothing promised'}</div></div><div class="tile"><div class="k">Thank-yous to send</div><div class="v">${all.filter(r => !r.thanked).length}</div><div class="h">a short message is enough</div></div><div class="tile"><div class="k">This year</div><div class="v">${all.filter(r => String(r.received || '').startsWith(today().slice(0, 4))).length}</div><div class="h">${esc(eur(all.filter(r => String(r.received || '').startsWith(today().slice(0, 4))).reduce((n, r) => n + (num(r.value) || 0), 0)) || '€0')} in products</div></div></div>`;
+  const nudges = [...due.map(sxGiftRow), ...thx.slice(0, 2).map(r => `<div class="sxnudge"><b>💌 Say thank you to ${esc(r.brand || 'the brand')}</b><span>${esc(titleOf(r))} arrived ${esc(relDay(r.received))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="thanks" data-id="${r.id}">Copy a thank-you</button><button type="button" class="btn small ghost" data-sx="thanked" data-id="${r.id}">Sent</button></div></div>`),
+    ...fromBeauty.map(b => `<div class="sxnudge"><b>🎁 ${esc(titleOf(b))} was a gift${b.giftFrom ? ' from ' + esc(b.giftFrom) : ''}. From a brand?</b><span>Track what you promised and the thank-you here.</span><div class="sxbtns"><button type="button" class="btn small" data-sx="giftfrom" data-id="${b.id}">Gifted by a brand</button></div></div>`)];
+  return `${tiles}<div class="ltools"><button type="button" class="btn small primary" data-sx="giftnew">+ PR package</button></div>${nudges.length ? sxRow(nudges.map(h => `<div class="sxcell">${h}</div>`).join('')) : ''}`;
+}
+
+/* 12 · Brand inbox: every pitch with a status, a quick add, Won becomes a deal on tap, nudges to reply and follow up */
+const SX_PF = [['open', 'Open', r => !['Won', 'Declined'].includes(r.status)], ['New', 'New'], ['Replied', 'Replied'], ['Waiting', 'Waiting'], ['Negotiating', 'Talks'], ['closed', 'Closed', r => ['Won', 'Declined'].includes(r.status)]];
+const SX_NEXT = { New: 'Replied', Replied: 'Waiting', Waiting: 'Negotiating', Negotiating: 'Won' };
+const sxPitchNudges = () => { const t = today(), out = [];
+  for (const r of recs('pitches')) { const st = r.status || 'New', since = r.statusAt || r.date || t;
+    if (st === 'New' && (r.date || t) <= addDays(t, -2)) out.push({ r, k: 'reply', text: `📩 ${titleOf(r)} wrote ${relDay(r.date)}. Reply today?`, btn: ['replied', 'Replied'] });
+    else if (st === 'Waiting' && since <= addDays(t, -5)) out.push({ r, k: 'follow', text: `⏳ No answer from ${titleOf(r)} in ${plural(diffDays(since, t), 'day')}. Follow up?`, btn: ['followed', 'Followed up'] });
+    else if (r.followUp && r.followUp <= t && !['Won', 'Declined'].includes(st)) out.push({ r, k: 'follow', text: `⏰ Follow up with ${titleOf(r)} ${r.followUp === t ? 'today' : '(was ' + relDay(r.followUp) + ')'}`, btn: ['followed', 'Followed up'] }); }
+  return out; };
+const sxPitchNudge = x => `<div class="sxnudge"><b>${esc(x.text)}</b><span>${esc([x.r.channel, x.r.what].filter(Boolean).join(' · ').slice(0, 90))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="${x.btn[0]}" data-id="${x.r.id}">${x.btn[1]}</button>${x.k === 'follow' ? `<button type="button" class="btn small" data-sx="fucopy" data-id="${x.r.id}">Copy a follow-up</button>` : ''}<button type="button" class="btn small ghost" data-act="open" data-id="${x.r.id}">Open</button></div></div>`;
+function sxInbox() {
+  const all = recs('pitches'), f = L.sxPf || 'open', def = SX_PF.find(x => x[0] === f) || SX_PF[0], test = def[2] || (r => (r.status || 'New') === def[0]);
+  const list = all.filter(test).sort((a, b) => (b.date || '').localeCompare(a.date || '')), nud = sxPitchNudges();
+  const seg = `<div class="seg sxpseg" role="group" aria-label="Status">${SX_PF.map(([k, l, fn]) => { const n = all.filter(fn || (r => (r.status || 'New') === k)).length; return `<button type="button" data-sx="pf" data-v="${k}" aria-pressed="${k === f}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>`;
+  const add = `<form class="sxpadd" data-sxpadd><input class="finp" name="brand" placeholder="Brand that reached out" aria-label="Brand" autocomplete="off"><div class="seg sxch" role="group" aria-label="Came in by"><button type="button" data-sx="ch" data-v="Email" aria-pressed="${(L.sxCh || 'Email') === 'Email'}">✉️ Email</button><button type="button" data-sx="ch" data-v="DM" aria-pressed="${L.sxCh === 'DM'}">💬 DM</button></div><button type="submit" class="btn small primary">Add</button></form>`;
+  const rowP = r => { const st = r.status || 'New', nx = SX_NEXT[st];
+    return `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${r.channel === 'DM' ? '💬' : '✉️'} ${esc(titleOf(r))}</b><span>${esc(KINDS.pitches.sub(r))}${r.what ? ' · ' + esc(String(r.what).slice(0, 60)) : ''}</span></button>${st === 'Won' ? (r.deal && L.byId[r.deal] ? `<button type="button" class="chip" data-act="open" data-id="${r.deal}">🤝 Deal</button>` : `<button type="button" class="btn small primary" data-sx="todeal" data-id="${r.id}">Make it a deal</button>`) : nx ? `<button type="button" class="btn small" data-sx="${nx === 'Won' ? 'won' : 'pnext'}" data-id="${r.id}">${nx === 'Won' ? '🏆 Won' : '→ ' + nx}</button>` : ''}</div>`; };
+  return `<section class="panel sxcard sxinbox wide" data-sxcard="inbox"><div class="lph3"><h3 class="mh">📩 Brand inbox</h3><span class="lnone">${plural(all.filter(SX_PF[0][2]).length, 'open pitch', 'open pitches')}</span></div>${add}${seg}
+    ${nud.length ? `<div class="sxnudges">${nud.slice(0, 3).map(sxPitchNudge).join('')}</div>` : ''}
+    ${list.length ? `<div class="lrows">${list.slice(0, 12).map(rowP).join('')}</div>` : quiet(all.length ? 'Nothing here with this status.' : 'Every email or DM from a brand goes here, so nothing gets lost. Add the first one above.')}</section>`;
+}
+
+/* where it shows: Social › Ideas, Earn (Deals and Income), Today, Mind, Social › Today, Social settings */
+const sxEarnNudges = () => { const h = [...sxLate().map(sxLateRow), ...sxGiftDue().map(sxGiftRow)]; return h.length ? sxRow(h.map(x => `<div class="sxcell">${x}</div>`).join('')) : ''; };
+function sxTodayCard() {
+  const rows = [...sxLate().slice(0, 2).map(sxLateRow), ...sxGiftDue().slice(0, 2).map(sxGiftRow), ...sxPitchNudges().slice(0, 2).map(sxPitchNudge)];
+  return rows.length ? `<section class="panel tblk" data-tblk="sxbiz"><div class="lph3"><h3 class="mh">💼 Content business</h3><button class="chip link" data-act="go" data-v="social/collabs">Deals</button></div><div class="sxnudges">${rows.join('')}</div></section>` : '';
+}
+{ const s = PAGES['social/ideas']?.segs?.[0]; if (s) { const o = s.top; s.top = () => { let x = ''; try { x = sxLifeStrip(); } catch (e) { console.error(e); } return x + (o ? o() : ''); }; } }
+{ const s = PAGES['social/collabs']?.segs?.[0]; if (s) { const o = s.top; s.top = () => { let x = ''; try { x = sxEarnNudges() + sxInbox(); } catch (e) { console.error(e); } return x + (o ? o() : ''); }; } }
+const sxInsert = (host, html, where = '.panels') => { if (!html) return; const at = host.querySelector(where); at ? at.insertAdjacentHTML('beforebegin', html) : host.insertAdjacentHTML('beforeend', html); };
+for (const [k, f] of [['social/income', () => sxEarnNudges() + sxRow(sxInvPanel())], ['social/today', () => sxRow(sxPaceCard() + sxStoryCard(false))], ['plan/mind', () => sxRow(sxPaceCard())]]) {
+  const pg = PAGES[k]; if (!pg?.render) continue; const o = pg.render;
+  pg.render = h => { o(h); try { sxInsert(h, f()); } catch (e) { console.error(e); } };
+}
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const s = sxStoryCard(true) + sxTodayCard(); if (s) out.admin = s + (out.admin || ''); } catch (e) { console.error(e); } return out; }; }
+{ const o = secOwn; secOwn = sec => { const h = o(sec); if (sec !== 'social') return h; let x = ''; try { x = sxBizPanel(); } catch (e) { console.error(e); } return h ? h.replace(/<\/div>$/, x + '</div>') : `<div class="secown">${x}</div>`; }; }
+// a deal with a fee: "Make invoice" at the top of its editor
+{ const o = openEditor; openEditor = (kind, id, preset) => { const res = o(kind, id, preset); try { const r = id && L.byId[id]; if (kind === 'deals' && r && num(r.fee)) document.querySelector('#scrim .sb')?.insertAdjacentHTML('afterbegin', `<div class="lpostpub sxinvbar"><button type="button" class="btn small primary" data-sx="inv" data-id="${r.id}">🧾 ${r.invNo ? 'View invoice ' + esc(r.invNo) : 'Make invoice'}</button><span class="lnone">${r.invNo ? `Sent ${esc(shortDate(r.invDate))} · due ${esc(shortDate(r.payBy))}` : `${esc(eur(num(r.fee)))} plus VAT, due in 14 days`}</span></div>`); } catch (e) { console.error(e); } return res; }; }
+
+document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-sxbiz]')) return; const k = c.dataset.sxbiz, v = ['vat', 'next'].includes(k) ? num(c.value) : c.value.trim(); sxSave({ sxBiz: { ...(sxP().sxBiz || {}), [k]: v } }).then(() => C.toast('Saved')); });
+document.addEventListener('submit', async e => { const f = e.target.closest?.('[data-sxpadd]'); if (!f || !C) return; e.preventDefault(); const v = f.brand.value.trim(); if (!v) { f.brand.focus(); return; }
+  try { const t = today(); await create('pitches', { name: v, status: 'New', channel: L.sxCh || 'Email', date: t, statusAt: t, followUp: addDays(t, 2) }); C.toast(`📩 ${v} is in your brand inbox`); C.render(); } catch (err) { failed(err); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-sx]'); if (!b || !C) return;
+  const a = b.dataset.sx, r = b.dataset.id ? L.byId[b.dataset.id] : null, t = today();
+  try {
+    if (a === 'lifeok') { const x = sxLife().find(y => y.key === b.dataset.v); if (!x) return; await create('cideas', { name: x.name, type: 'Post idea', status: 'Idea', source: 'From your life', life: x.key, format: x.format, desc: x.why }); C.toast('💡 Saved under Content ideas'); C.render(); }
+    else if (a === 'lifeskip') { await sxSave({ sxSkip: [...new Set([...(sxP().sxSkip || []), b.dataset.v])].slice(-200) }); C.toast('Skipped. It won’t come back.'); C.render(); }
+    else if (a === 'bizgo') { C.closeSheet(); C.go('social/settings'); }
+    else if (a === 'inv' && r) await sxMakeInvoice(r.id);
+    else if (a === 'print') sxPrint();
+    else if (a === 'paid' && r) { await save(r, { status: 'Paid', paidOn: t }); C.toast(`💶 ${titleOf(r)} paid`); C.render(); }
+    else if (a === 'remind' && r) await sxCopy(sxRemindText(r), 'Reminder copied. Paste it in your email to the brand.');
+    else if (a === 'repost' && r) { await create('cideas', { name: 'Repost: ' + titleOf(r), type: 'Post idea', status: 'Idea', source: 'Pace check', repost: r.id, ...(r.format ? { format: r.format } : {}), ...(r.platforms ? { platforms: r.platforms } : {}), desc: 'A lighter week: reuse what worked.' }); C.toast('♻️ Saved under Content ideas. Plan it when it suits you.'); C.render(); }
+    else if (a === 'paceoff') { await sxSave({ sxPaceOff: weekMon(t) }); C.render(); }
+    else if (a === 'story') { const s = sxStoryState(t), d = new Set(s.done || []); d.has(b.dataset.v) ? d.delete(b.dataset.v) : d.add(b.dataset.v); await sxSave({ sxStory: { ...s, d: t, done: [...d] } }); C.render(); }
+    else if (a === 'storyhide') { await sxSave({ sxStory: { ...sxStoryState(t), d: t, hide: true } }); C.render(); }
+    else if (a === 'giftnew') openEditor('gifted', null, { received: t, promised: 'Story', due: addDays(t, 7) });
+    else if (a === 'giftfrom' && r) { const id = await create('gifted', { name: titleOf(r), brand: r.brand || r.giftFrom || '', contact: r.giftFrom && r.giftFrom !== r.brand ? r.giftFrom : '', received: r.bought || t, promised: 'Story', due: addDays(t, 7), from: r.id, ...(r.photo ? { photo: r.photo } : {}), ...(r.url ? { url: r.url } : {}), ...(num(r.origPrice ?? r.price) ? { value: num(r.origPrice ?? r.price) } : {}) }); C.toast('🎁 Added to Gifted. Check what you promised.'); openEditor('gifted', id); }
+    else if (a === 'thanks' && r) { await sxCopy(sxThanksText(r), 'Thank-you copied. Paste it in your DM or email.'); if (!r.thanked) await save(r, { thanked: true }); C.render(); }
+    else if (a === 'thanked' && r) { await save(r, { thanked: true }); C.render(); }
+    else if (a === 'pf') { L.sxPf = b.dataset.v; C.render(); }
+    else if (a === 'ch') { L.sxCh = b.dataset.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    else if (a === 'pnext' && r) { const nx = SX_NEXT[r.status || 'New']; await save(r, { status: nx, statusAt: t, ...(nx === 'Waiting' ? { followUp: addDays(t, 5) } : {}) }); C.toast(`📩 ${titleOf(r)}: ${nx.toLowerCase()}`); C.render(); }
+    else if (a === 'replied' && r) { await save(r, { status: 'Replied', statusAt: t, followUp: addDays(t, 3) }); C.render(); }
+    else if (a === 'followed' && r) { await save(r, { status: 'Waiting', statusAt: t, followUp: addDays(t, 5) }); C.toast('Next follow-up in 5 days'); C.render(); }
+    else if (a === 'fucopy' && r) await sxCopy(`Hi${r.contact ? ' ' + String(r.contact).split(' ')[0] : ''}! I wanted to follow up on my last message about working together. I would love to hear what you think. Have a lovely day! ${sxBiz().name || ''}`.trim());
+    else if (a === 'won' && r) { await save(r, { status: 'Won', statusAt: t }); C.toast(`🏆 ${titleOf(r)} won. Make it a deal when you are ready.`); C.render(); }
+    else if (a === 'todeal' && r) { const id = await create('deals', { name: titleOf(r), status: 'Confirmed', type: num(r.fee) ? 'Paid' : 'Other', ...(r.contact ? { contact: r.contact } : {}), ...(num(r.fee) ? { fee: num(r.fee) } : {}), ...(r.what ? { agreement: r.what } : {}), pitch: r.id }); await save(L.byId[r.id] || r, { status: 'Won', statusAt: t, deal: id }); C.toast(`🤝 ${titleOf(r)} is a deal now`); openEditor('deals', id); }
   } catch (err) { failed(err); }
 });
 

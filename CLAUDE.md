@@ -39,7 +39,7 @@ For a redesign of several pages, first ask every question about the whole app (r
 - Until 7 December 2026 she has a Max account: use it to the full. Split big work over helpers that run at the same time, merge and test their work, and give her the faster planning.
 
 ## Making a change
-0. **Always say how long the build will take** before you start (a rough estimate in hours or minutes), so she can choose.
+0. **Always give an expected end time per task** (a clock time in her time zone, Europe/Amsterdam, e.g. "klaar rond 16:30"), not a duration, before you start and when you give an update.
 1. Work on a new branch and open a draft PR.
 2. Raise `VERSION` in `sw.js` and `APP_VERSION` in `index.html` (hangtag-vNNN) by one.
 3. Test with Playwright at 390, 820 and 1280 px against `python3 -m http.server` with a stubbed supabase-js. There should be no console errors and no horizontal scroll.
