@@ -1744,9 +1744,9 @@ function skinOrder(list) {
   return [...list].sort((a, b) => pos(a) - pos(b) || norm(a.name).localeCompare(norm(b.name)));
 }
 const NOT_FACE = ['Body', 'Teeth', 'Hair', 'Fragrance', 'Makeup', 'Nails'];
-const skinSlot = (wd, eve) => skinOrder(recs('beauty').filter(b => skinUsable(b) && !NOT_FACE.includes(b.type) && (eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
+const skinSlot = (wd, eve) => skinOrder(recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && !NOT_FACE.includes(b.type) && (eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
 // body care after showering: everything for the body planned on that weekday, morning or evening
-const bodyOn = wd => skinOrder(recs('beauty').filter(b => skinUsable(b) && b.type === 'Body' && (amDaysOf(b).includes(wd) || pmDaysOf(b).includes(wd))));
+const bodyOn = wd => skinOrder(recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && b.type === 'Body' && (amDaysOf(b).includes(wd) || pmDaysOf(b).includes(wd))));
 function routineFor(eve) {
   const type = eve ? nightOf() : '', ps = skinSlot(wdOf(), eve);
   return { type, ps, pick: [] };
@@ -1754,7 +1754,7 @@ function routineFor(eve) {
 const prodChips = ps => ps.map(b => `<button class="chip" data-act="open" data-id="${b.id}">${esc(b.name)}</button>`).join('');
 function careTile() {
   const t = today(), w = waterToday(), goal = Number(C.prefs().waterGoal) || 8, glasses = w?.glasses || 0;
-  const sups = recs('supplements').filter(s => !s.finished);
+  const sups = recs('supplements').filter(s => !s.finished && inRoutineUse(s));
   const doses = sups.reduce((n, s) => n + [].concat(s.times?.length ? s.times : ['AM']).length, 0);
   const taken = recs('suplog').filter(l => l.date === t).length;
   const cy = cycleStats();
@@ -2010,7 +2010,65 @@ const PAGES = {
 { const r = PAGES['money/year']?.render; if (r) PAGES['money/year'].render = h => { r(h); try { const w = wastePanel(); if (w) (h.querySelector('.panels') || h).insertAdjacentHTML('beforeend', w); } catch (e) { console.error(e); } }; }
 for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
 for (const k of ['plan/mindstats', 'body/stats', 'plan/planstats', 'wish/stats', 'kitchen/stats', 'care/skinstats', 'fit/stats', 'social/insights']) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { anaUnify(h, k); } catch (e) { console.error(e); } }; }
-{ const bs = KINDS.beauty.sub; KINDS.beauty.sub = r => [r.staple ? '⭐ staple' : '', pastDate(r) ? 'past its date' : '', r.use === 'Later' ? 'kept for later' : r.use === 'Use up' ? 'use it up' : '', bs(r)].filter(Boolean).join(' · '); }
+{ const bs = KINDS.beauty.sub; KINDS.beauty.sub = r => [r.staple ? '⭐ staple' : '', pastDate(r) ? 'past its date' : '', r.use === 'Use up' || r.useUp ? 'use it up' : '', bs(r)].filter(Boolean).join(' · '); }
+/* ---------- the use label: one per product ----------
+   Every product she owns carries one label: In my routine, Open now and then, Sealed for later or Not using (Toss takes it
+   out of the list, as before). Stored in `useState`; the older `use` stays as it was and maps without losing anything: Using and Use up count as In my
+   routine, Later as Sealed for later (or Not using when it is open). With nothing stored the app reads what it knows:
+   staples and products on routine days are In my routine, an unopened product is Sealed for later, an opened one Open now
+   and then. Only In my routine counts in routines and staple suggestions; Sealed for later does not start the time after opening. */
+const USE_KINDS = new Set(['beauty', 'nprods', 'supplements', 'gear', 'inventory']);
+const USE = [['In my routine', '✓', 'In routine', 'routine'], ['Now and then', '🌗', 'Now & then', 'some'], ['Sealed', '📦', 'Sealed', 'sealed'], ['Not using', '💤', 'Not using', 'notuse']];
+const USE_VALS = USE.map(u => u[0]);
+const USE_NAME = { 'In my routine': 'In my routine', 'Now and then': 'Open now and then', Sealed: 'Sealed for later', 'Not using': 'Not using', Toss: 'Tossed' };
+// products a routine step points to (skin, hair, day, nails), worked out once per change of your data
+function useRefs() {
+  if (L.useRefs?.v === L.ver) return L.useRefs.s;
+  const s = new Set([...recs('rtn').flatMap(r => [].concat(r.steps || []).map(x => x?.ref)), ...recs('nsteps').flatMap(r => [].concat(r.prods || []))].filter(Boolean));
+  L.useRefs = { v: L.ver, s }; return s;
+}
+function useOf(r) {
+  if (!r || !USE_KINDS.has(r.kind) || r.wish) return '';
+  if (r.finished) return r.out === 'Tossed' ? 'Toss' : '';
+  if (r.archived) return '';
+  if (r.kind === 'gear' && (!r.own || r.dropped || r.state === 'Given away')) return '';
+  if (r.kind === 'inventory' && invStatus(r) !== 'Gekocht') return '';
+  const u = r.useState || r.use;
+  if (USE_VALS.includes(u)) return u;
+  if (u === 'Using' || u === 'Use up') return 'In my routine';
+  if (u === 'Later') return r.opened ? 'Not using' : 'Sealed';
+  if (r.kind === 'gear') return ['Give away', 'Broken'].includes(r.state) ? 'Not using' : r.state === 'In use' ? 'In my routine' : '';
+  if (r.kind === 'supplements') return 'In my routine';
+  if (r.kind === 'inventory') return '';
+  if (r.staple || amDaysOf(r).length || pmDaysOf(r).length || useRefs().has(r.id)) return 'In my routine';
+  if (r.openQ === 'Sealed' || (!r.opened && !['Today', 'Earlier'].includes(r.openQ) && leftOf(r) == null && !num(r.score))) return 'Sealed';
+  return 'Now and then';
+}
+const inRoutineUse = r => useOf(r) === 'In my routine';
+const useKey = v => USE.find(u => u[0] === v)?.[3] || (v === 'Toss' ? 'toss' : '');
+function useTag(r) { const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
+// the filter on a product list: All plus the four labels, each with how many
+function useFilterHTML(list, cur, attr) {
+  const n = {}; for (const r of list) { const v = useOf(r); if (v) n[v] = (n[v] || 0) + 1; }
+  if (!USE_VALS.some(v => n[v])) return '';
+  const b = (v, l, c) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${(cur || '') === v}"><span>${esc(l)}</span><small>${c}</small></button>`;
+  return `<div class="seg useseg" role="group" aria-label="How you use them">${b('', 'All', USE_VALS.reduce((s, v) => s + (n[v] || 0), 0))}${USE.map(u => b(u[0], u[2], n[u[0]] || 0)).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = C && e.target.closest?.('[data-usepick], [data-hairuse], [data-nailuse]'); if (!b) return; const d = b.dataset;
+  if (d.usepick != null) { const page = C.view(), u = uiOf(page); (u.usef ||= {})[curSeg(page).key] = d.usepick; }
+  else if (d.hairuse != null) L.hairUse = d.hairuse; else L.nUse = d.nailuse;
+  C.render();
+});
+// the label in each form, as a slide toggle; open now and then starts the time after opening, sealed keeps it sealed
+{
+  const useField = when => F('useState', 'How you use it', 'select', { options: USE_VALS, seg: 1, keep: 1, show: o => USE.find(u => u[0] === o)?.[2] || o, ...(when ? { when } : {}) });
+  const put1 = (k, after, when) => { const fs = KINDS[k].fields, i = fs.findIndex(f => f.k === 'use' && f.type === 'select'); if (i >= 0) fs.splice(i, 1); const j = fs.findIndex(f => f.k === after); fs.splice(j >= 0 ? j + 1 : Math.max(0, fs.length - 1), 0, useField(when)); };
+  put1('beauty', 'staple'); put1('nprods', 'left'); put1('supplements', 'low'); put1('gear', 'state', D => D.own); put1('inventory', 'status', D => (INV_OLD.status[D.status] || D.status) === 'Gekocht');
+  for (const k of ['beauty', 'nprods']) { const b0 = KINDS[k].beforeSave; KINDS[k].beforeSave = D => { b0?.(D); if (D.useState === 'Now and then' && !D.opened) { D.opened = today(); if (!D.openQ || D.openQ === 'Sealed') D.openQ = 'Today'; } if (D.useState === 'Sealed' && !D.opened && k === 'beauty') D.openQ = 'Sealed'; }; }
+}
+// an older value in the form shows as its new label, so the toggle is never empty for a product that has one
+const useFormFix = (kind, r, D) => { if (r && USE_KINDS.has(kind) && !D.useState && D.use && typeof D.use === 'string' && USE_VALS.includes(useOf(r))) D.useState = useOf(r); };
 const segsOf = page => (PAGES[page]?.segs || []).map(s => ({ key: s.key || s.kind, label: s.label || KINDS[s.kind].many, tools: true, ...s }));
 const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: '', sort: {}, filter: {}, all: false });
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
@@ -2320,7 +2378,7 @@ async function countStep(id, dir) {
 function row(r) {
   const K = KINDS[r.kind], q = K.quick?.(r), side = K.side?.(r);
   const ph = photoOf(r);
-  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
+  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${useTag(r)}${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
 }
 function leftChip(r) {
   const p = leftOf(r);
@@ -2346,7 +2404,7 @@ function leftSheet(id) {
 function prodCard(r, act = 'open') {
   const K = KINDS[r.kind] || {}, ph = r.closet ? r.photo : photoOf(r), price = num(r.price);
   const sub = [...(r.closet ? [r.brand, price ? eur(price) : ''] : [K.sub?.(r), price && !String(K.sub?.(r) || '').includes(eur(price)) ? eur(price) : '']), WISHY[r.kind] || r.closet ? wishLine(r.closet ? 'closet' : r.kind, r.id, price, r.closet ? r.plan : undefined) : ''].filter(Boolean).join(' · ');
-  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b><span>${esc(sub)}</span></div></button>`;
+  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}<span>${esc(sub)}</span></div></button>`;
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
@@ -2360,7 +2418,7 @@ const phFill = r => `<span class="lemofill" style="background:linear-gradient(16
 function card(r) {
   if (PRODUCTS.has(r.kind)) return prodCard(r);
   const K = KINDS[r.kind], ph = photoOf(r);
-  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(K.sub?.(r) || '')}</span></div></button>`;
+  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b>${useTag(r)}<span>${esc(K.sub?.(r) || '')}</span></div></button>`;
 }
 const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${stepper(r)}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
 /* every block folds: the first two on a page start open, the rest closed; what you open or close is remembered per page on this device */
@@ -2473,6 +2531,7 @@ function filtered(page, seg) {
   let list = recs(seg.kind);
   if (K.hide && !u.all) list = list.filter(r => !K.hide(r));
   if (K.filter && f) list = list.filter(r => K.filter(r, f));
+  const uf = USE_KINDS.has(seg.kind) && u.usef?.[seg.key]; if (uf) list = list.filter(r => useOf(r) === uf);
   if (fk && fv) list = list.filter(r => [].concat(r[fk] || []).includes(fv));
   if (K.facet2 && fv && u.facet2) list = list.filter(r => [].concat(r[K.facet2] || []).includes(u.facet2));
   if (q) list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
@@ -2519,6 +2578,12 @@ function fillList(host, page) {
     f2.innerHTML = (() => { if (!K.facet2 || !u.facet) return ''; const c2 = {}; for (const r of all) if ([].concat(r[K.facet] || []).includes(u.facet)) for (const v of [].concat(r[K.facet2] || [])) c2[v] = (c2[v] || 0) + 1; const o2 = Object.keys(c2).sort(azCmp); return o2.length ? `<div class="lfacet2" role="group" aria-label="Type">${o2.map(v => `<button class="chip small" data-act="facet2" data-v="${esc(v)}" aria-pressed="${u.facet2 === v}">${esc(v)}<span class="n">${c2[v]}</span></button>`).join('')}</div>` : ''; })();
     f2.hidden = !f2.innerHTML;
   }
+  // how you use them: All, In routine, Now and then, Sealed, Not using, with counts
+  if (USE_KINDS.has(seg.kind) && !seg.fill) {
+    let uh = host.querySelector('[data-usef]'); if (!uh) { uh = document.createElement('div'); uh.dataset.usef = ''; fill.before(uh); }
+    const f = u.filter[seg.key] ?? K.filters?.[0]?.[0], base = all.filter(r => (u.all || !K.hide?.(r)) && (!K.filter || !f || K.filter(r, f)));
+    uh.innerHTML = useFilterHTML(base, u.usef?.[seg.key], 'data-usepick'); uh.hidden = !uh.innerHTML;
+  } else host.querySelector('[data-usef]')?.remove();
   if (seg.fill) { seg.fill(fill, page); return; }
   // Finance lists say so when something is in there twice, with the button to clean it up
   const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + ingFilterHTML() : '') + (seg.top ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
@@ -3328,6 +3393,7 @@ async function setSkinDays(b, eve, days) {
   const k = eve ? 'pmDays' : 'amDays', o = eve ? 'amDays' : 'pmDays', d = dataOf(b);
   const data = { ...d, [k]: WEEKDAYS.filter(x => days.includes(x)), [o]: eve ? amDaysOf(b) : pmDaysOf(b) };
   data.am = data.amDays.length > 0; data.pm = data.pmDays.length > 0;
+  if (days.length && (b.useState || b.use) && !inRoutineUse(b)) data.useState = 'In my routine'; // on a routine day means in your routine
   await put('beauty', b.id, data);
 }
 /* Skin diary photos live in a private bucket "skin": only you, signed in, can open them (links last an hour). */
@@ -5200,7 +5266,7 @@ function bodyCarePage(host) {
 function careOverview(host) {
   const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
   let cy = null; try { cy = cycleStats(); } catch {}
-  const sups = recs('supplements').filter(s => !s.finished && !s.wish), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
+  const sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
   const line = [rt.length ? `${done} of ${rt.length} routines done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
   const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
   const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
@@ -5217,7 +5283,7 @@ function careOverview(host) {
   host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
     <section class="mixhero care"><p class="mxk">Today</p><h2>${esc(line[0] || 'A calm day')}</h2><p class="mxs">${esc(line.slice(1).join(' · '))}</p>${rt.length ? '<div class="mxb"><button class="btn" data-act="go" data-v="care/routines">Your routines</button></div>' : ''}</section>
     <div class="caretiles">${tiles.map(([e, n, s, go, bt]) => `<button type="button" class="caretile" data-carego="${go}" ${bt ? `data-bc="${bt}"` : ''}><span>${e}</span><b>${n}</b><small>${esc(s)}</small></button>`).join('')}</div>
-    <div class="panels careafter">${left ? `<section class="panel pcbanner"><div class="lph3"><h3 class="mh">🧺 Check your products</h3></div><p class="lnone">${plural(left, 'product')} to go: using, not using or toss. Card by card, stop whenever you like.</p><button type="button" class="btn primary" data-pcheck>Start the check</button></section>` : ''}${productIdeasHTML(null, 4)}${wastePanel()}</div>`;
+    <div class="panels careafter">${left ? `<section class="panel pcbanner"><div class="lph3"><h3 class="mh">🧺 Check your products</h3></div><p class="lnone">${plural(left, 'product')} to go: in your routine, now and then, sealed, not using or toss. Card by card, stop whenever you like.</p><button type="button" class="btn primary" data-pcheck>Start the check</button></section>` : ''}${productIdeasHTML(null, 4)}${wastePanel()}</div>`;
   if (host.dataset.cow) return; host.dataset.cow = '1';
   host.addEventListener('click', e => { const b = e.target.closest('[data-carego]'); if (!b) return; if (b.dataset.bc) L.bcT = b.dataset.bc; C.go(b.dataset.carego); });
 }
@@ -5234,9 +5300,10 @@ function paoOf(b) {
   if (/mascara|liner/.test(n)) return 3; if (/vitamin c|vit c|ascorb|retinol|retinal|tretin/.test(n)) return 6;
   if (b.type === 'Fragrance') return 48; if (b.kind === 'nprods' || /polish|lak|gel/.test(n)) return 24; if (b.type === 'Body') return 18; if (b.type === 'Teeth') return 24; return 12;
 }
-const goodUntil = b => b.opened ? addMonths(b.opened, paoOf(b)) : '';
-const pastDate = b => !!b.opened && goodUntil(b) < today();
-const monthsOpen = b => b.opened ? Math.floor(diffDays(b.opened, today()) / 30.4) : null;
+// sealed for later does not start the clock; open now and then does (it gets an opened date when you pick it)
+const goodUntil = b => b.opened && useOf(b) !== 'Sealed' ? addMonths(b.opened, paoOf(b)) : '';
+const pastDate = b => { const g = goodUntil(b); return !!g && g < today(); };
+const monthsOpen = b => b.opened && useOf(b) !== 'Sealed' ? Math.floor(diffDays(b.opened, today()) / 30.4) : null;
 const lastsMonths = b => num(b.lasts) || (b.type === 'Fragrance' ? 8 : b.type === 'Teeth' ? 1.5 : 2.5);
 // what your staples cost a month, roughly: price / how many months a bottle lasts
 const basisCost = refs => refs.map(id => L.byId[id]).filter(x => x && num(x.price)).reduce((n, x) => n + num(x.price) / lastsMonths(x), 0);
@@ -5274,17 +5341,21 @@ const CARE_KINDS = ['beauty', 'nprods'];
 function productIdeas(types) {
   const t = today(), out = [], live = recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && (!types || types.includes(b.type)));
   const onList = n => recs('ingredients').some(i => i.list && norm(i.name).includes(norm(n))) || recs('wishes').some(w => !w.bought && norm(w.name || '').includes(norm(n)));
-  for (const b of live.filter(b => b.staple)) {
+  for (const b of live.filter(b => b.staple && inRoutineUse(b))) {
     if ((b.low || (num(b.left) != null && num(b.left) <= 20)) && !onList(titleOf(b))) out.push({ k: 'restock', b, title: `Buy ${titleOf(b)} again`, why: 'A staple that is almost empty' });
     else if (!b.forever && !(b.snooze > t) && ((monthsOpen(b) != null && monthsOpen(b) >= 6) || (num(b.rating) && num(b.rating) <= 3) || b.low)) out.push({ k: 'new', b, title: `Try something new instead of ${titleOf(b)}?`, why: `📌 Staple${monthsOpen(b) != null ? ` for ${plural(monthsOpen(b), 'month')}` : ''}${num(b.rating) ? ` · rated ${num(b.rating)}/5` : ''}` });
   }
-  for (const b of live.filter(b => !b.staple && b.opened && monthsOpen(b) >= 6 && (!b.useChk || b.useChk < addMonths(t, -6)) && b.use !== 'Later')) out.push({ k: 'using', b, title: `Still using ${titleOf(b)}?`, why: `Opened ${plural(monthsOpen(b), 'month')} ago${pastDate(b) ? ' · past its date' : ''}` });
+  // what you marked Not using comes back as a declutter question: toss, give away or keep
+  for (const b of live.filter(b => useOf(b) === 'Not using' && !(b.snooze > t))) out.push({ k: 'declutter', b, title: `Not using ${titleOf(b)}`, why: `${b.opened ? `Open ${plural(monthsOpen(b) || 0, 'month')}${pastDate(b) ? ' · past its date' : ''}` : 'Still sealed'} · toss, give away or keep it?` });
+  for (const b of live.filter(b => !b.staple && monthsOpen(b) >= 6 && (!b.useChk || b.useChk < addMonths(t, -6)) && !['Not using', 'Sealed'].includes(useOf(b)))) out.push({ k: 'using', b, title: `Still using ${titleOf(b)}?`, why: `Opened ${plural(monthsOpen(b), 'month')} ago${pastDate(b) ? ' · past its date' : ''}` });
   return out;
 }
-const ideaCard = (o, i) => `<div class="rsug sugcard" data-pi="${i}"><span>${o.k === 'restock' ? '🔁' : o.k === 'new' ? '✨' : '🧐'} <b>${esc(o.title)}</b><small>${esc(o.why)}</small></span><span class="pibtns">${o.k === 'restock' ? `<button type="button" class="btn small primary" data-pact="list">Shopping list</button><button type="button" class="btn small" data-pact="wish">Wishlist</button><button type="button" class="btn small" data-pact="skip">✕</button>`
+const ideaCard = (o, i) => `<div class="rsug sugcard" data-pi="${i}"><span>${o.k === 'restock' ? '🔁' : o.k === 'new' ? '✨' : o.k === 'declutter' ? '💤' : '🧐'} <b>${esc(o.title)}</b><small>${esc(o.why)}</small></span><span class="pibtns">${o.k === 'declutter' ? `<button type="button" class="btn small primary" data-pact="no">Decide</button><button type="button" class="btn small" data-pact="later">Not now</button>` : o.k === 'restock' ? `<button type="button" class="btn small primary" data-pact="list">Shopping list</button><button type="button" class="btn small" data-pact="wish">Wishlist</button><button type="button" class="btn small" data-pact="skip">✕</button>`
   : o.k === 'new' ? `<button type="button" class="btn small primary" data-pact="show">Show</button><button type="button" class="btn small" data-pact="later">Not now</button><button type="button" class="btn small" data-pact="forever">Keep it forever</button>`
   : `<button type="button" class="btn small primary" data-pact="yes">Yes</button><button type="button" class="btn small" data-pact="no">No</button>`}</span></div>`;
 function productIdeasHTML(types, max = 4) { const l = productIdeas(types).slice(0, max); L.pIdeas = l; return l.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Your products</h3></div><div class="rideas">${l.map(ideaCard).join('')}</div></section>` : ''; }
+// keep for later and use it up first, in the new labels
+const useAfter = (b, k) => k === 'Use up' ? { useState: 'In my routine', useUp: true, useChk: today() } : k === 'Later' ? { useState: b.opened ? 'Not using' : 'Sealed', ...(b.opened ? {} : { openQ: 'Sealed' }), snooze: addMonths(today(), 6), useChk: today() } : { useState: k, useChk: today() };
 async function toss(b, how) {
   await save(b, { finished: true, out: how, outDate: today() });
   if (how === 'Tossed') await create('waste', { date: today(), what: 'product', name: titleOf(b), value: num(b.price) || null, ref: b.id });
@@ -5293,7 +5364,7 @@ function notUsingSheet(b, after) {
   const sh = C.sheet({ title: titleOf(b), body: `<p class="lnone">${b.opened ? `Opened ${plural(monthsOpen(b), 'month')} ago · good for ${paoOf(b)} months${pastDate(b) ? ' · past its date' : ''}` : 'Not opened'}</p>
     <div class="nuopts">${[['Tossed', '🗑', 'Toss', 'Out of your list, counted as waste'], ['Given away', '🎁', 'Give away', 'To a friend, or Vinted'], ['Later', '📦', 'Keep for later', 'Still good: in a later box'], ['Use up', '🔁', 'Use it up first', 'Back in use until it is empty']].map(([k, e, l, m]) => `<button type="button" class="nuopt" data-nu="${k}"><span>${e}</span><b>${l}</b><small>${m}</small></button>`).join('')}</div>` });
   sh.addEventListener('click', async e => { const x = e.target.closest('[data-nu]'); if (!x) return; const k = x.dataset.nu;
-    if (k === 'Tossed' || k === 'Given away') await toss(b, k); else await save(b, { use: k, useChk: today() });
+    if (k === 'Tossed' || k === 'Given away') await toss(b, k); else await save(b, useAfter(b, k));
     C.closeSheet(); C.toast(k === 'Tossed' ? '🗑 Tossed' : k === 'Given away' ? '🎁 Given away' : k === 'Later' ? '📦 Kept for later' : '🔁 Use it up first'); after ? after() : C.render(); });
 }
 document.addEventListener('click', async e => {
@@ -5305,12 +5376,12 @@ document.addEventListener('click', async e => {
     else if (a === 'show') return openEditor('wishes', null, { name: `Alternative to ${titleOf(x)}`, category: 'Beauty', why: `To try instead of ${titleOf(x)}` });
     else if (a === 'later') await save(x, { snooze: addMonths(today(), 6) });
     else if (a === 'forever') await save(x, { forever: true });
-    else if (a === 'yes') await save(x, { use: 'Using', useChk: today() });
+    else if (a === 'yes') await save(x, { useState: useOf(x) === 'Now and then' ? 'Now and then' : 'In my routine', useChk: today() });
     else if (a === 'no') return notUsingSheet(x);
     C.render();
   } catch (err) { failed(err); }
 });
-/* the one-time product check: card by card, Using, Not using or Toss */
+/* the one-time product check: card by card, In my routine, Open now and then, Sealed for later, Not using or Toss */
 function productCheck() {
   const t = today(), list = recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && !b.useChk).sort((a, b) => (pastDate(b) - pastDate(a)) || (a.opened || '9').localeCompare(b.opened || '9'));
   const total = list.length + recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && b.useChk).length; let i = 0;
@@ -5319,16 +5390,21 @@ function productCheck() {
     return `<div class="prodchk">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="prodemo">${b.kind === 'nprods' ? '💅' : BEAUTY_EMO[b.type] || '🧴'}</span>`}
       <b>${esc(titleOf(b))}</b><small>${esc([b.brand, b.type].filter(Boolean).join(' · '))}</small>
       <p class="lnone">${b.opened ? `Opened ${plural(monthsOpen(b), 'month')} ago · good for ${paoOf(b)} months` : 'Not opened yet'}${pastDate(b) ? ' · <b class="bwarn">past its date</b>' : ''}</p>
-      <div class="rcb"><button type="button" class="btn primary" data-pc="using">✓ Using</button><button type="button" class="btn" data-pc="not">Not using</button><button type="button" class="btn" data-pc="toss">🗑 Toss</button></div>
+      ${useOf(b) ? `<p class="lnone">The app thinks: ${useTag(b)}</p>` : ''}
+      <div class="rcb pcuse"><button type="button" class="btn primary" data-pc="In my routine">✓ In my routine</button><button type="button" class="btn" data-pc="Now and then">🌗 Open, now and then</button><button type="button" class="btn" data-pc="Sealed">📦 Sealed, for later</button><button type="button" class="btn" data-pc="not">💤 Not using</button><button type="button" class="btn" data-pc="toss">🗑️ Toss</button></div>
       <p class="lnone">${done + 1} of ${total} · you can stop and go on later</p></div>`; };
   const sh = C.sheet({ title: 'Check your products', body: `<div data-pcb>${card()}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Stop for now</button>' });
   const next = () => { i++; sh.querySelector('[data-pcb]').innerHTML = card(); };
   sh.addEventListener('click', async e => { const x = e.target.closest('[data-pc]'); if (!x) return; const b = list[i];
-    if (x.dataset.pc === 'using') { save(b, { use: 'Using', useChk: today() }); next(); }
-    else if (x.dataset.pc === 'toss') { toss(b, 'Tossed'); next(); }
-    else { const sub = sh.querySelector('[data-pcb]'); sub.insertAdjacentHTML('beforeend', `<div class="nuopts">${[['Given away', '🎁', 'Give away'], ['Later', '📦', 'Keep for later'], ['Use up', '🔁', 'Use it up first'], ['Tossed', '🗑', 'Toss']].map(([k, e2, l]) => `<button type="button" class="nuopt" data-pcn="${k}"><span>${e2}</span><b>${l}</b></button>`).join('')}</div>`); }
+    const k = x.dataset.pc;
+    // open now and then starts the time after opening; sealed for later keeps it sealed
+    if (k === 'In my routine') { save(b, { useState: k, useChk: today() }); next(); }
+    else if (k === 'Now and then') { save(b, { useState: k, useChk: today(), ...(b.opened ? {} : { opened: today(), openQ: 'Today' }) }); next(); }
+    else if (k === 'Sealed') { save(b, { useState: k, useChk: today(), ...(b.opened ? {} : { openQ: 'Sealed' }) }); next(); }
+    else if (k === 'toss') { toss(b, 'Tossed'); next(); }
+    else if (!sh.querySelector('[data-pcn]')) { const sub = sh.querySelector('[data-pcb] .prodchk'); sub.querySelector('.pcuse').insertAdjacentHTML('afterend', `<p class="lnone">Not using it. What now?</p><div class="nuopts">${[['Not using', '💤', 'Keep it', 'Marked Not using: it comes back as a declutter tip'], ['Given away', '🎁', 'Give away', 'To a friend, or Vinted'], ['Use up', '🔁', 'Use it up first', 'Back in your routine until it is empty'], ['Tossed', '🗑️', 'Toss', 'Out of your list, counted as waste']].map(([k2, e2, l, m]) => `<button type="button" class="nuopt" data-pcn="${k2}"><span>${e2}</span><b>${l}</b><small>${m}</small></button>`).join('')}</div>`); }
   });
-  sh.addEventListener('click', e => { const x = e.target.closest('[data-pcn]'); if (!x) return; const b = list[i], k = x.dataset.pcn; if (k === 'Tossed' || k === 'Given away') toss(b, k); else save(b, { use: k, useChk: today() }); next(); });
+  sh.addEventListener('click', e => { const x = e.target.closest('[data-pcn]'); if (!x) return; const b = list[i], k = x.dataset.pcn; if (k === 'Tossed' || k === 'Given away') toss(b, k); else save(b, useAfter(b, k)); next(); });
 }
 document.addEventListener('click', e => { if (C && e.target.closest?.('[data-pcheck]')) productCheck(); });
 const checkLeft = () => recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && !b.useChk).length;
@@ -5973,7 +6049,7 @@ function planRecipe(r) {
 /* ---------- self-care ---------- */
 function careToday(host) {
   const t = today(), w = waterToday(), goal = Number(C.prefs().waterGoal) || 8, glasses = w?.glasses || 0;
-  const sups = recs('supplements').filter(s => !s.finished).sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
+  const sups = recs('supplements').filter(s => !s.finished && inRoutineUse(s)).sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
   const taken = recs('suplog').filter(l => l.date === t);
   const times = ['AM', 'Midday', 'PM'].filter(tm => sups.some(s => [].concat(s.times?.length ? s.times : ['AM']).includes(tm)));
   const sl = recs('sleep').filter(s => s.date).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -7276,6 +7352,7 @@ function openEditor(kind, id, preset = {}) {
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
+  useFormFix(kind, r, D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
   const sh = C.sheet({
@@ -7593,12 +7670,12 @@ function viewRecord(r) {
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
   const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
   const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
-  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
+  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
   const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
-    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}
+    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -7876,7 +7953,7 @@ function giftsTop() {
 }
 // supplements: today's pill box, morning and evening, plus what runs low
 function pillBox() {
-  const t = today(), sups = recs('supplements').filter(s => !s.finished && !s.wish); if (!sups.length) return '';
+  const t = today(), sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)); if (!sups.length) return '';
   const taken = (id, tm) => recs('suplog').some(l => l.date === t && l.supplement === id && (l.time || 'AM') === tm);
   const slots = [['AM', '🌅 Morning'], ['Midday', '☀️ Midday'], ['PM', '🌙 Evening']].map(([k, l]) => [k, l, sups.filter(s => [].concat(s.times?.length ? s.times : ['AM']).includes(k))]).filter(x => x[2].length);
   const daysLeft = s => { const per = (num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length), n = num(s.left); return n == null ? null : Math.floor(n / per); };
@@ -8475,7 +8552,7 @@ function wpBody(step, wk) {
   if (k === 'skin') {
     const starts = [...recs('beauty').filter(b => wpIn(b.startOn, wk)).map(b => ({ d: b.startOn, t: `Start ${titleOf(b)}`, how: b.how })),
       ...recs('skintech').flatMap(t => String(t.ramp || '').split('\n').map(l => l.match(/^\s*(\d{4}-\d{2}-\d{2})\s*[:=-]?\s*(.*)$/)).filter(m => m && wpIn(m[1], wk)).map(m => ({ d: m[1], t: `${titleOf(t)}: ${m[2]}`, how: (t.steps || '').split('\n')[0] })))];
-    const masks = d => recs('beauty').filter(b => skinUsable(b) && b.step === 'Mask' && (amDaysOf(b).includes(wdShort(d)) || pmDaysOf(b).includes(wdShort(d))));
+    const masks = d => recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && b.step === 'Mask' && (amDaysOf(b).includes(wdShort(d)) || pmDaysOf(b).includes(wdShort(d))));
     const hairAppts = recs('appts').filter(a => wpIn(a.date, wk) && ['Hair', 'Nails'].includes(a.type));
     return `${panel('New this week', starts.length ? `<div class="lrows">${starts.map(s => `<div class="lrow"><span class="lmain"><b>${esc(s.t)}</b><span>${esc([niceDate(s.d), s.how].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div>` : quiet('Nothing new starts this week: keep going with what you do.'))}
       <p class="lnone">Tap Hair wash day on the days you wash your hair.</p>
@@ -10526,7 +10603,7 @@ function dayPlan(d = today()) {
   // supplements, per time of day
   const taken = recs('suplog').filter(l => l.date === d), supAt = { AM: w + 35, Midday: lunchAt, PM: bed - 45 }, supSub = { AM: 'morning', Midday: 'lunch', PM: 'evening' };
   // one line per moment of the day; the sheet ticks them one by one
-  const sups = recs('supplements').filter(x => !x.finished), isTaken = (sp, tm) => taken.some(l => l.supplement === sp.id && (l.time || 'AM') === tm);
+  const sups = recs('supplements').filter(x => !x.finished && inRoutineUse(x)), isTaken = (sp, tm) => taken.some(l => l.supplement === sp.id && (l.time || 'AM') === tm);
   for (const tm of ['AM', 'Midday', 'PM']) {
     const list = sups.filter(sp => [].concat(sp.times?.length ? sp.times : ['AM']).includes(tm)); if (!list.length) continue;
     const n = list.filter(sp => isTaken(sp, tm)).length;
@@ -11866,7 +11943,7 @@ function groupsOf(b) {
 const watchOf = b => { const inci = inciOf(b); return WATCH.filter(w => w.re.test(inci)); };
 const BASIC_STEPS = ['Makeup remover', 'Cleanser', 'Moisturiser', 'Sunscreen'];
 // how often a product is used per week, morning and evening together
-const usesPerWeek = b => skinUsable(b) ? new Set([...amDaysOf(b).map(d => 'a' + d), ...pmDaysOf(b).map(d => 'p' + d)]).size : 0;
+const usesPerWeek = b => skinUsable(b) && inRoutineUse(b) ? new Set([...amDaysOf(b).map(d => 'a' + d), ...pmDaysOf(b).map(d => 'p' + d)]).size : 0;
 /* what a product does for you: the best evidence among its groups for your concerns, weighted by how much a concern
    counts for you, and whether it is a basic (cleanser, moisturiser, SPF) that every routine needs anyway */
 function skinVerdict(b, all = recs('beauty').filter(x => skinUsable(x) && usesPerWeek(x))) {
@@ -12242,7 +12319,7 @@ function hairPage(host) {
       ${sd != null && PROTECTIVE.has(N.style.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: N.style.style })}</div>` : ''}
       <div class="lplanhead">${newBtn('hairlog', '🚿 Wash day', { type: 'Wash day' })}${newBtn('hairlog', '💧 Refresh', { type: 'Refresh' })}${newBtn('hairlog', '🫒 Scalp oil', { type: 'Scalp oil' })}${newBtn('hairlog', '🌙 Night routine', { type: 'Night routine' })}${newBtn('hairlog', '💇🏾‍♀️ Style in', { type: 'Style in' })}</div>
       <div class="panels">${areaRoutines('Hair')}
-      ${panel('Your hair products', prods.length ? `<div class="lrows">${prods.map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b><span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
+      ${panel('Your hair products', prods.length ? `${useFilterHTML(prods, L.hairUse, 'data-hairuse')}<div class="lrows">${prods.filter(b => !L.hairUse || useOf(b) === L.hairUse).map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b>${useTag(b)}<span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
       ${panel('Wash day rhythm', `<div class="fset"><div><b>Wash day every</b><span>The app counts from your last wash day.</span></div><select class="pill" data-hairevery>${[7, 10, 14, 21].map(n => `<option value="${n}" ${N.every === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></div>`)}</div>`;
   } else if (H === 'diary') {
     body = `<div class="lplanhead">${newBtn('hairlog', '+ Entry')}</div>${logRows(byDate('hairlog'), r => thumbs(r, ['front', 'back', 'side'])) || quiet('Log your first wash day with a few photos.')}`;
@@ -12458,7 +12535,7 @@ function thingsBody() {
   const all = recs('nprods'), grp = c => NPROD_CATS.find(g => g[1].includes(c))?.[0] || 'Overig';
   const tools = `<div class="ntools"><span class="spacer"></span>${NPROD_CATS.map(([g, l]) => `<button class="btn small" data-lnew="nprods" data-pre='${esc(JSON.stringify({ cat: l[0] }))}'>+ ${esc(g.split(' ')[0])}</button>`).join('')}</div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🧴</p><p><b>No supplies yet.</b> Add your base, top, builder, prep liquids, nail art and devices, and you see what is nearly empty.</p></div>`;
-  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
+  return tools + useFilterHTML(all, L.nUse, 'data-nailuse') + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g && (!L.nUse || useOf(r) === L.nUse)); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b>${useTag(r)}<small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
 }
 
 // tutorials: rows per category, a grid with chips, and on the steps of your routines
