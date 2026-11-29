@@ -613,6 +613,15 @@ async function healthIn(uid: string, body: any) {
   // the evening run sends the whole day: the newest number for a day replaces the one before; nonsense is left out
   const stepIn = (d: string, v: unknown) => { const n = healthNum(v); if (n == null || n < 0 || n >= 150000) return false; S.set('nlog', S.find('nlog', r => r.date === d), { date: d, steps: Math.round(n) }); return true; };
   if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
+  // screen time for the day, stored in minutes next to the steps: minutes, "3:12", "3h 12m", or seconds when over 1440
+  const screenMin = (v: unknown): number | null => {
+    if (v == null || v === '') return null;
+    const s = String(v).toLowerCase(), c = s.match(/(\d{1,2})\s*:\s*(\d{2})/); if (c) return +c[1] * 60 + +c[2];
+    const h = s.match(/(\d+(?:[.,]\d+)?)\s*(h|u)/), m = s.match(/(\d+)\s*m/);
+    if (h || m) return Math.round((h ? parseFloat(h[1].replace(',', '.')) * 60 : 0) + (m ? +m[1] : 0));
+    const n = healthNum(v); return n == null || n < 0 ? null : Math.round(n > 1440 ? n / 60 : n);
+  };
+  { const sc = screenMin(body.screenTime); if (sc != null && sc <= 1440) { S.set('nlog', S.find('nlog', r => r.date === date), { date, screen: sc }); out.screen = sc; } }
   // toothbrushing from Apple Health (the Oral-B app shares it): one "start;seconds" line per session, start like 2026-11-29 07:31
   // a session already in the app (same day and minute) is left alone, so the evening run can send the whole day again
   { let bn = 0; for (const l of String(body.brushing || '').split(/\n|\r/).map(x => x.trim()).filter(Boolean)) { const [st, sec] = l.split(/[;,]/).map(x => x.trim()), m = st.match(/(\d{4}-\d{2}-\d{2})[ T]?(\d{1,2}[:.]\d{2})?/); if (!m) continue;

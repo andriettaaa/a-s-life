@@ -3072,3 +3072,73 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+/* Mind as coach: box breathing, self-compassion, reframe, three good things, moments jar, phone-free evening */
+.moffer { margin: 0; font-size: 15px; line-height: 1.5; }
+.mbreath { display: grid; justify-items: center; gap: 8px; padding: 18px 0 8px; text-align: center; }
+.mbsq { width: 168px; height: 168px; display: grid; place-items: center; }
+.mbsq i { width: 100%; height: 100%; border-radius: 26px; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); transform: scale(.55); transition: transform 4s ease-in-out, background 4s ease-in-out; }
+.mbreath[data-ph="in"] .mbsq i, .mbreath[data-ph="hold1"] .mbsq i { transform: scale(1); }
+.mbreath[data-ph="hold1"] .mbsq i, .mbreath[data-ph="hold2"] .mbsq i { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.mbreath[data-ph="done"] .mbsq i { transform: scale(.8); border-radius: 50%; }
+.mphase { font-size: 26px; font-weight: 700; }
+.mcount { font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mround { color: var(--muted); font-size: 12.5px; }
+.mbreath.still { padding: 28px 0; } .mbreath.still .mphase { font-size: 34px; } .mbreath.still .mcount { font-size: 28px; color: var(--ink); }
+.msteps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.msteps i { height: 4px; border-radius: 4px; background: var(--line); } .msteps i.on { background: var(--accent); }
+.mcomp { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 6px 0; }
+.mcomp .memo { font-size: 44px; line-height: 1; } .mcomp small { color: var(--muted); font-size: 12.5px; }
+.mcomp b { font-size: 22px; line-height: 1.3; } .mcomp p { margin: 0; color: var(--muted); max-width: 34ch; }
+.mcomp textarea { width: 100%; text-align: left; }
+.mslow { width: min(240px, 100%); height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+.mslow i { display: block; height: 100%; width: 0; background: color-mix(in srgb, var(--accent) 60%, var(--surface)); animation: mslow 20s linear forwards; }
+@keyframes mslow { to { width: 100%; } }
+.mstepbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+.mstepbar span { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 999px; font-size: 13px; color: var(--muted); font-weight: 600; min-width: 0; }
+.mstepbar span b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; background: var(--line); color: var(--ink); }
+.mstepbar span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); } .mstepbar span.on b, .mstepbar span.done b { background: var(--accent); color: #fff; }
+.mquote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-style: italic; overflow-wrap: anywhere; }
+.mtraps { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.mtrap { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.mtrap small { color: var(--muted); font-size: 12px; } .mtrap[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.mphoto { position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.mphoto img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
+.mtoday { display: grid; gap: 12px; }
+.mg3 { display: grid; gap: 8px; min-width: 0; } .mg3 > small { margin-top: -6px; }
+.mg3 .finp { width: 100%; }
+.mg3f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mg3h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mg3.done ol { margin: 0; padding-left: 20px; display: grid; gap: 3px; } .mg3.done li { overflow-wrap: anywhere; }
+.mg3ph { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; }
+.mmemo { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c3) 40%, var(--line)); background: color-mix(in srgb, var(--c3) 12%, var(--surface)); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; width: 100%; }
+.mmemo img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; } .mmemo .memo { font-size: 28px; flex: none; }
+.mmemo span { display: grid; gap: 2px; min-width: 0; } .mmemo small { color: var(--muted); font-size: 12px; } .mmemo b { overflow-wrap: anywhere; font-weight: 600; }
+.mphone { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); } .mphone .lnone { margin: 0; }
+.mgentle { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c6) 12%, var(--surface)); font-size: 13.5px; line-height: 1.45; }
+.mjar { display: grid; gap: 12px; margin-top: 14px; }
+.mjar .lph3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mjbtns { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.mjgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.mjtile { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; padding: 0; cursor: pointer; display: grid; min-width: 0; }
+.mjtile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mjtile span { display: none; } .mjtile small { position: absolute; left: 6px; bottom: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: rgb(0 0 0 / .5); color: #fff; }
+.mjtile.txt { background: color-mix(in srgb, var(--c3) 14%, var(--surface)); align-content: center; padding: 10px; text-align: left; }
+.mjtile.txt span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.mjtile.txt small { background: none; color: var(--muted); padding: 0; }
+.mvisbtn { margin-top: 8px; }
+.mystory { position: fixed; inset: 0; z-index: 9999; background: linear-gradient(165deg, #2b2140, #4a2f4f 55%, #7a4a3d); color: #fff; display: grid; overflow: hidden; touch-action: pan-y; }
+.msbars { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: 56px; display: flex; gap: 4px; z-index: 2; }
+.msbars i { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .3); } .msbars i.done, .msbars i.on { background: #fff; }
+.msx { position: absolute; top: calc(2px + env(safe-area-inset-top, 0px)); right: 8px; z-index: 3; color: #fff; background: rgb(255 255 255 / .12); }
+.msx svg { stroke: #fff; }
+.mscard { align-self: center; justify-self: center; width: min(560px, 100%); max-height: 100dvh; overflow: auto; padding: 56px 20px 28px; display: grid; gap: 12px; justify-items: center; text-align: center; position: relative; z-index: 1; pointer-events: none; }
+.mscard button { pointer-events: auto; }
+.mscard h2 { margin: 0; font-size: 34px; } .mscard p { margin: 0; font-size: 17px; opacity: .9; } .mscard > small { opacity: .75; }
+.mscard .memo { font-size: 60px; line-height: 1; }
+.msgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 100%; } .msgrid.n1 { grid-template-columns: 1fr; }
+.msgrid figure { margin: 0; border-radius: 16px; overflow: hidden; background: rgb(255 255 255 / .1); display: grid; text-align: left; min-width: 0; }
+.msgrid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; } .msgrid.n1 img { aspect-ratio: 4 / 3; }
+.msgrid figcaption { padding: 8px 10px; display: grid; gap: 2px; } .msgrid figcaption b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; } .msgrid figcaption small { opacity: .7; font-size: 11.5px; }
+.msnav { position: absolute; top: 0; bottom: 0; width: 35%; background: none; border: 0; padding: 0; cursor: pointer; z-index: 0; } .msnav.prev { left: 0; } .msnav.next { right: 0; width: 65%; }
+@media (prefers-reduced-motion: reduce) { .mbsq i { transition: none; } .mslow i { animation: none; width: 100%; } }
+.mjtile:not(.txt) span { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 6px 26px; font-size: 12px; line-height: 1.3; color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(transparent, rgb(0 0 0 / .55)); }
