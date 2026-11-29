@@ -3719,3 +3719,93 @@ span.utag.altfound, .lmain span.utag.altfound, .lcard .meta span.utag.altfound {
 .tp-fbtns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .tp-fbtns .btn { min-width: 130px; }
 .tp-ftasks { margin-bottom: 4px; }
+
+/* ---------- Closet as stylist (cs): palette, 30 wears, forgotten pieces, care, sell or donate, season switch, dress code, repeat check, packing ---------- */
+.csnotes { display: flex; flex-wrap: wrap; gap: 6px; }
+.csnote { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); white-space: normal; }
+.csnote.ok { background: color-mix(in srgb, #4f9a5a 14%, var(--surface)); color: color-mix(in srgb, #2f6b3a 80%, var(--ink)); border-color: transparent; }
+.csnote.warn { background: color-mix(in srgb, #e0a33a 16%, var(--surface)); color: var(--ink); border-color: transparent; border-radius: 12px; }
+.cscard { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); min-width: 0; align-content: start; }
+.cscard > small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.cscard > b { font-size: 15px; line-height: 1.3; }
+.cscard .muted { font-size: 13px; }
+.cscard.ok { background: color-mix(in srgb, #4f9a5a 10%, var(--surface)); }
+.cscard.warn { background: color-mix(in srgb, #e0a33a 12%, var(--surface)); }
+.cscard.compact { padding: 10px; border-radius: 14px; }
+.csrowin { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.csrowin > div:last-child { display: grid; gap: 2px; min-width: 0; }
+.csrowin .board, .csrowin .ofpcs, .csrowin .ofempty { width: 64px; flex: none; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: #fff; }
+.csthumbs { flex: none; width: 76px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 10px; background: #fff; border: 1px solid var(--line); aspect-ratio: 1; }
+.csthumbs.n1 { grid-template-columns: 1fr; } .csthumbs.n3 > :first-child { grid-row: span 2; }
+.csthumbs img, .csthumbs span { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 6px; background: #fff; display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+.csbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.csgrid { display: flex; flex-wrap: wrap; gap: 10px; }
+.csgrid > .cscard { flex: 1 1 280px; }
+.cspicks .ofpick { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.cspicks .ofpick .board, .cspicks .ofpick .ofpcs, .cspicks .ofpick .ofempty { background: #fff; }
+.csside { display: grid; gap: 8px; }
+.csside > h3 { margin: 0; }
+.csday { display: grid; gap: 8px; margin-bottom: 12px; }
+/* care and repair on a piece */
+.csfix { display: grid; gap: 8px; }
+.csfix .chips { flex-wrap: wrap; }
+.csfixl { display: grid; gap: 4px; }
+.csfixrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 7px 10px; font: inherit; font-size: 13.5px; cursor: pointer; min-width: 0; }
+.csfixrow > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.csfixrow > small { color: var(--muted); font-size: 12px; flex: none; }
+.csfixrow > i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); }
+.csfixrow.on > i { background: var(--accent); border-color: var(--accent); }
+.csfixrow.on > span { text-decoration: line-through; color: var(--muted); }
+.csfixform { display: flex; gap: 6px; } .csfixform[hidden] { display: none; }
+.csfixform input { flex: 1; min-width: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.csstored { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the palette in Closet settings: 4 rows of 5 swatches */
+.cspal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 6px 0 12px; }
+.csswatch { display: grid; justify-items: center; gap: 3px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 6px 2px; cursor: pointer; font: inherit; min-width: 0; }
+.csswatch i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); }
+.csswatch small { font-size: 10.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csswatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.csswatch[aria-pressed="true"] small { color: var(--ink); font-weight: 700; }
+.csswatch[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.csfitc { flex-wrap: wrap; margin: 6px 0 10px; }
+/* 30 wears */
+.cs30f { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+.cs30f > span { display: grid; gap: 1px; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.cs30f > span b { font: 800 20px var(--display); }
+.wscard.cs30.ok { background: color-mix(in srgb, #4f9a5a 12%, var(--surface)); }
+.wscard.cs30.warn { background: color-mix(in srgb, #e0a33a 14%, var(--surface)); }
+.wscard.cs30 .csverdict { color: var(--ink); font-weight: 700; font-size: 13px; }
+/* style DNA */
+.csdna { display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 10px; }
+.cshint { margin: 10px 0 0; font-size: 13px; }
+/* sell or donate, one by one */
+.cstally { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.cstally span { padding: 5px 10px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; font-weight: 600; }
+.cssell { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.cssell .stage { aspect-ratio: 4 / 5; max-height: 360px; border-radius: 16px; overflow: hidden; background: #fff; display: grid; place-items: center; }
+.cssell .stage img { width: 100%; height: 100%; object-fit: contain; }
+.cssellr { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cssellr h3 { margin: 0; font-size: 22px; }
+.cssellr .csbtns .btn { flex: 1 1 0; justify-content: center; }
+.csdone { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 24px 8px; font-size: 32px; } .csdone b { font-size: 18px; } .csdone p { font-size: 14px; }
+@media (min-width: 700px) { .cssell { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; } }
+/* season switch */
+.csswcols { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .csswcols { grid-template-columns: 1fr 1fr; } }
+.csswl { display: grid; gap: 4px; }
+.csswrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 6px 10px; font: inherit; cursor: pointer; min-width: 0; }
+.csswrow > i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); display: grid; place-items: center; }
+.csswrow[aria-pressed="true"] > i { background: var(--accent); border-color: var(--accent); }
+.csswrow[aria-pressed="true"] > i::after { content: '✓'; color: #fff; font-size: 12px; font-style: normal; font-weight: 700; }
+.csswrow img, .csswrow .csph { flex: none; width: 40px; height: 40px; object-fit: contain; background: #fff; border-radius: 8px; }
+.csswrow > span { display: grid; min-width: 0; } .csswrow small { color: var(--muted); font-size: 12px; }
+/* packing from the travel outfits */
+.cspack { display: grid; gap: 10px; margin-bottom: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.cspackh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.cspackh > div { display: grid; gap: 2px; } .cspackh b { font-size: 16px; }
+.csplist { columns: 2 280px; column-gap: 8px; }
+.csplist > .prow { break-inside: avoid; margin: 0 0 6px; }
+.cspackline { margin: 0 0 10px; font-size: 14px; }
+.cspack0 { margin-bottom: 12px; }
+/* the closet's side column (outfit, stats, stylist) runs long: the grid starts right under the tools */
+@media (min-width: 1100px) { .clwrap.closet { grid-template-rows: auto 1fr; } }
