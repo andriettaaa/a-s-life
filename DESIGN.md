@@ -394,3 +394,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Closet form: no "Material details" text field any more; the materials with their percentages say it all (29 Nov).
 - Use status per product (29 Nov): In my routine, Open now and then, Sealed for later, Not using, Toss. The product check offers these five; every product carries one label with a filter, in beauty and hair, nails, supplements, kitchen gear and home.
 - A "Check your ..." card with the number still to check (never or over 30 days ago) on Pantry (pantry, household, freezer), Supplements, Kitchen gear, Fitness gear and Nail supplies, like Check your products (29 Nov).
+- App link (29 Nov): rename the repo to a-s-life (andriettaaa.github.io/a-s-life), no redirect project: everything in one place; she re-adds the home screen icon. Do it after the current round is live.
