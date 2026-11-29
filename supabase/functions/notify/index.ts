@@ -257,15 +257,15 @@ function drinkNudge(recs: Rec[], prefs: any, today: string, hour: number) {
   return { title: 'Time for a drink? 💧', body: `You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, url: './#kitchen/drinks', tag: 'drink' };
 }
 
-// two days before your period is due, from your own average cycle
+// three days before your period is likely, from your own average cycle: once per cycle (only one day matches)
 function period(recs: Rec[], today: string) {
   const starts = recs.filter(r => r.kind === 'cycles' && typeof r.start === 'string' && r.start).map(r => r.start).sort();
   if (!starts.length) return null;
   const gaps: number[] = []; for (let i = 1; i < starts.length; i++) { const g = Math.round((fromISO(starts[i]).getTime() - fromISO(starts[i - 1]).getTime()) / 864e5); if (g >= 15 && g <= 60) gaps.push(g); }
   const recent = gaps.slice(-6), avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : 28;
   const next = addDays(starts[starts.length - 1], avg);
-  if (addDays(today, 2) !== next) return null;
-  return { title: 'Your period is due in 2 days', body: 'Pack pads or tampons, plan a lighter training and some rest. Log it in Cycle when it starts.', url: './#care/cycle', tag: 'period' };
+  if (addDays(today, 3) !== next) return null;
+  return { title: 'Your period is likely in 3 days', body: 'Check your pads or tampons, make the workouts lighter and plan a comfort meal: one tap each in Cycle.', url: './#care/cycle', tag: 'period' };
 }
 // on your first training day of the week: progress photos and measurements, once a week
 function progress(recs: Rec[], prefs: any, today: string) {
@@ -487,6 +487,12 @@ function fillstep(today: string) {
   const [, t, how, page] = FILLPLAN[i];
   return { title: `Your 15 minutes: ${t}`, body: `Step ${i + 1} of ${FILLPLAN.length}. ${how}`, url: `./#${page}`, tag: 'fillstep' };
 }
+// wind down (Care › Sleep): her own time, else 30 minutes before her usual bedtime from her nights (the app keeps it
+// in prefs.windDown, so no records are read for it); without either, 30 minutes before the bed time from her day rhythm
+function windDownAt(prefs: any, dt: { bed: number }) {
+  const w = prefs?.windDown || {}, t = typeof w.at === 'string' && /^\d{1,2}:\d{2}$/.test(w.at) ? w.at : typeof w.auto === 'string' && /^\d{1,2}:\d{2}$/.test(w.auto) ? w.auto : '';
+  return t ? toMins(t) : Math.min(dt.bed - 30, 1410);
+}
 const clock = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // half an hour before bed: wind down, what's left for tonight, when the alarm goes
 function bedtime(recs: Rec[], prefs: any, day: string, wd: string) {
@@ -574,9 +580,9 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const prepK = only || prefs?.prepOff || prefs?.prepDone?.[tom] ? '' : now.mins >= prepAt && now.mins < prepAt + 60 ? 'prep' : later != null && now.mins >= later && now.mins < later + 60 ? 'prep:later' : '';
   // the bundles (or the separate messages when bundling is off)
   const bundled = cfg.bundle?.on !== false && cfg.bundle !== false;
-  const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: Math.min(dt.bed - 30, 1410) };
+  const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: windDownAt(prefs, dt) };
   const dueBundles = bundled ? Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b])) : [];
-  const dueSlot = (k: string) => { if (k === 'bedtime') return inHour(Math.min(dt.bed - 30, 1410)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
+  const dueSlot = (k: string) => { if (k === 'bedtime') return inHour(windDownAt(prefs, dt)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
   const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
   const full = dueBundles.length > 0 || slots.length > 0;
   // nothing can be due: stop here, before any read

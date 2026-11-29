@@ -1971,8 +1971,8 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
-  'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${bodSuppCard()}${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
+  'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + bodCycleCard() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
   'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: habitWeek }] },
@@ -2012,7 +2012,7 @@ const PAGES = {
   'care/bodycare': { render: bodyCarePage, adds: ['beauty', 'devices', 'brushlog', 'appts'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
   'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
-  'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
+  'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts', top: () => `<div class="panels">${bodCheckupPanel()}</div>` }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
   'money/today': { render: moneyToday, adds: ['ftx', 'fincome', 'fbills', 'fchecks'] },
   'money/cards': { render: cardsPage, adds: ['lcards'] },
   'money/spending': { title: 'Spending', segs: [{ key: 'plan', label: 'Your plan', kind: 'ftx', fill: fEnvFill, tools: false }, { key: 'all', label: 'Everything in and out', kind: 'ftx', fill: fAllFill, tools: false }] },
@@ -8583,6 +8583,7 @@ function todayExtras() {
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
   try { const b = bodyToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
+  try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -13443,7 +13444,7 @@ function hairPage(host) {
       <div class="tile"><div class="k">📏 Length</div><div class="v">${(() => { const x = N.l.filter(r => num(r.length)).pop(); return x ? x.length + ' cm' : '–'; })()}</div><div class="h">stretched, measured monthly</div></div></div>
       ${sd != null && isProtective(N.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: stylesOf(N.style) })}</div>` : ''}
       <div class="lplanhead">${newBtn('hairlog', '🚿 Wash day', { type: 'Wash day' })}${newBtn('hairlog', '💧 Refresh', { type: 'Refresh' })}${newBtn('hairlog', '🫒 Scalp oil', { type: 'Scalp oil' })}${newBtn('hairlog', '🌙 Night routine', { type: 'Night routine' })}${newBtn('hairlog', '💇🏾‍♀️ Style in', { type: 'Style in' })}</div>
-      <div class="panels">${areaRoutines('Hair')}
+      <div class="panels">${bodHeatCard()}${areaRoutines('Hair')}
       ${panel('Your hair products', prods.length ? `${useFilterHTML(prods, L.hairUse, 'data-hairuse')}<div class="lrows">${prods.filter(b => !L.hairUse || useOf(b) === L.hairUse).map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b>${useTag(b)}<span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
       ${panel('Wash day rhythm', `<div class="fset"><div><b>Wash day every</b><span>The app counts from your last wash day.</span></div><select class="pill" data-hairevery>${[7, 10, 14, 21].map(n => `<option value="${n}" ${N.every === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></div>`)}</div>`;
   } else if (H === 'diary') {
@@ -13921,6 +13922,7 @@ function sleepPage(host) {
   host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `Last night ${sleepHours(last) ?? '?'} h ${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
     <div class="lplanhead">${last?.date === t ? `<button class="btn small" data-act="open" data-id="${last.id}">Edit last night</button>` : newBtn('sleep', '🌙 Log last night')}</div>
     <div class="panels">
+      ${bodSleepCard()}
       ${last?.date === t && !sleepUnrated(last) ? '' : panel('🌙 Last night', sleepAsk(last?.date === t ? last : null))}
       ${panel('⏰ Hours and rhythm', `${aLine(days, hrs, { label: 'Hours', unit: ' h', max: 12 })}<div class="tiles lt3"><div class="tile"><div class="k">🛏 Bed on weekdays</div><div class="v">${avgT(recent.filter(r => !wk(r)), 'bed')}</div></div><div class="tile"><div class="k">🛏 Bed at the weekend</div><div class="v">${avgT(recent.filter(wk), 'bed')}</div></div><div class="tile"><div class="k">🌅 Up on weekdays</div><div class="v">${avgT(recent.filter(r => !wk(r)), 'up')}</div></div></div>`)}
       ${panel('🌞 How rested', aLine(days, rest, { label: 'Rested', unit: '/5', max: 5 }))}
@@ -15090,6 +15092,201 @@ async function fragSugClick(e) {
   try { await create('beauty', { name: r.name, brand: r.brand || '', type: 'Fragrance', wish: true, texture: 'Spray', ...(r.family ? { family: r.family } : {}), ...(r.scent ? { scent: r.scent } : {}), ...(num(r.price) ? { price: num(r.price) } : {}), ...(r.size ? { size: r.size } : {}), ...(r.url ? { url: r.url } : {}), ...(r.photo ? { photo: r.photo } : {}), about: r.why || '' }); await save(r, { status: 'On wishlist' }); C.toast('On your perfume wishlist'); } catch { C.toast('Could not save. Try again.'); }
   return true;
 }
+
+/* ---------- Body: sleep rhythm, supplement timing, cycle week ahead, check-ups, heat and hair ----------
+   Rules on her own data, no AI. Nothing is added to her lists, meal plan or workouts unless she taps. */
+const BOD_MONTH = d => fromISO(d).toLocaleDateString('en-GB', { month: 'long' });
+const bodPrefs = k => C.prefs()[k] || {};
+const bodSave = (patch, msg) => C.savePrefs(patch).then(() => { if (msg) C.toast(msg); C.render(); }).catch(() => C.toast('Could not save. Try again.'));
+
+/* 5 · sleep rhythm: the mean and spread of her bedtimes over the last 7 nights with a bed time */
+function bodBedtimes() {
+  const l = recs('sleep').filter(r => r.date && r.date >= addDays(today(), -21) && hhmm(r.bed) != null).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7).reverse();
+  if (l.length < 3) return null;
+  const v = l.map(r => { const m = hhmm(r.bed); return m < 720 ? m + 1440 : m; }), mean = avgOf(v), sd = Math.sqrt(avgOf(v.map(x => (x - mean) ** 2)));
+  return { n: l.length, mean: Math.round(mean), sd: Math.round(sd), nights: l.map((r, i) => ({ d: r.date, m: v[i] })) };
+}
+// her wind-down time: her own, else 30 minutes before her usual bedtime (rounded to 5 minutes)
+function bodWindDown() {
+  const w = bodPrefs('windDown'), b = bodBedtimes(), auto = b ? hm(Math.round((b.mean - 30) / 5) * 5) : '';
+  // the push reads this from her settings, so it never has to read her nights
+  if (auto && w.auto !== auto && L.bodWdSync !== auto) { L.bodWdSync = auto; setTimeout(() => C.savePrefs({ windDown: { ...bodPrefs('windDown'), auto } }).catch(() => {}), 1200); }
+  return { at: w.at || auto, own: !!w.at, auto, b };
+}
+function bodSleepCard() {
+  const W = bodWindDown(), b = W.b, push = C.prefs().notify?.bedtime?.on !== false;
+  const lvl = !b ? null : b.sd <= 30 ? ['Very steady', 'ok'] : b.sd <= 60 ? ['Fairly steady', 'mid'] : ['Uneven', 'low'];
+  const pct = b ? Math.max(6, Math.min(100, Math.round(100 - (b.sd - 15) * 100 / 90))) : 0;
+  const top = b ? `<p class="lbig bodbig">🌙 Bedtime this week: ${hm(b.mean)} ± ${b.sd} min</p>
+    <div class="bodsteady"><span class="tbar bod-${lvl[1]}"><i style="width:${pct}%"></i></span><small>${lvl[0]}</small></div>
+    <div class="bodnights">${b.nights.map(n => `<span><small>${esc(dayName(n.d))}</small><b>${hm(n.m)}</b></span>`).join('')}</div>
+    <p class="lnone">${evTag('strong')} Regular sleep times matter more than an early bedtime. ${b.sd > 30 ? 'Try to go to bed within half an hour of the same time each night.' : 'Keep it up, also at the weekend.'}</p>`
+    : quiet('Log a few nights with your bedtime (or let your phone fill them in) and you see how steady your rhythm is.');
+  const wd = `<div class="fset"><div><b>🕯 Wind down at</b><span>${W.own ? 'Your own time' : W.auto ? '30 minutes before your usual bedtime' : 'Pick a time, or log a few nights first'}</span></div><input type="time" class="finp" data-bodwd value="${esc(W.at)}" aria-label="Wind-down time"></div>
+    <div class="lwrap"><label class="settog"><input type="checkbox" data-bodwdpush ${push ? 'checked' : ''}> Push “Time to wind down”</label>${W.own && W.auto ? `<button class="chip small" data-bod="wdauto">Back to ${W.auto}</button>` : ''}</div>`;
+  return panel('🌙 Sleep rhythm', top + wd);
+}
+
+/* 7 · supplement timing: when to take what, by name, with the reason */
+const BOD_SUPP = [
+  ['multi', /multi/i, 'AM', 'With breakfast: it has vitamins that need some food to be absorbed.', 'some'],
+  ['iron', /\biron\b|ijzer|ferro|ferrous|bisglycin/i, 'Midday', 'With vitamin C (some fruit or a glass of orange juice), 2 hours apart from coffee, tea, dairy and calcium.', 'strong'],
+  ['calcium', /calci|kalk/i, 'PM', 'Apart from iron: they block each other. With dinner is easy.', 'strong'],
+  ['zinc', /\bzinc|\bzink/i, 'PM', 'Not at the same time as iron: they compete to be absorbed.', 'some'],
+  ['magnesium', /magnes/i, 'PM', 'In the evening: it can help you relax before bed.', 'some'],
+  ['b12', /\bb ?12\b|b-?compl|b-?vitamin|methylcobal|cobalamin/i, 'AM', 'In the morning: B vitamins can feel energising and may keep you up at night.', 'some'],
+  ['vitc', /vitamin(e)?\s?c\b|ascorb/i, 'AM', 'Any time; with breakfast is easy.', 'strong'],
+  ['fat', /vitamin(e)?\s+[adek]\d?\b|vitamin(e)?\s?[dk]\d\b|\bd3\b|\bk2\b|omega|fish oil|visolie|krill|alg(a)?e oil|algenolie|cod liver|levertraan/i, 'PM', 'With a meal with some fat (dinner): it needs fat to be absorbed.', 'strong']
+];
+const BOD_SLOT = [['AM', '🌅 Breakfast'], ['Midday', '☀️ Lunch'], ['PM', '🌙 Evening']];
+const BOD_CLASH = [['iron', 'calcium', 'Iron and calcium'], ['iron', 'zinc', 'Iron and zinc'], ['iron', 'multi', 'Iron and your multivitamin']];
+function bodSuppPlan() {
+  const mine = recs('supplements').filter(s => !s.finished && !s.wish), keys = new Set();
+  const out = mine.map(s => { const r = BOD_SUPP.find(x => x[1].test(`${titleOf(s)} ${s.brand || ''}`)); if (r) keys.add(r[0]); return { s, r }; });
+  for (const o of out) if (o.r?.[0] === 'vitc' && keys.has('iron')) o.r = ['vitc', o.r[1], 'Midday', 'Together with your iron: it helps you absorb it.', 'strong'];
+  const now = s => [].concat(s.times?.length ? s.times : ['AM']);
+  const clashes = BOD_CLASH.map(([a, b, l]) => { const A = out.filter(o => o.r?.[0] === a), B = out.filter(o => o.r?.[0] === b); const tm = A.flatMap(x => now(x.s)).find(t => B.some(y => now(y.s).includes(t))); return tm ? `${l} both at ${BOD_SLOT.find(x => x[0] === tm)[1].split(' ')[1].toLowerCase()}: keep them 2 hours apart` : ''; }).filter(Boolean);
+  const change = out.filter(o => o.r && !(now(o.s).length === 1 && now(o.s)[0] === o.r[2]));
+  return { mine, out, clashes, change };
+}
+function bodSuppCard() {
+  const P0 = bodSuppPlan(); if (!P0.mine.length) return '';
+  const groups = BOD_SLOT.map(([k, l]) => [l, P0.out.filter(o => (o.r ? o.r[2] : [].concat(o.s.times?.length ? o.s.times : ['AM'])[0]) === k)]).filter(g => g[1].length);
+  return panel('⏰ When to take what', `${P0.clashes.map(c => `<span class="chip bodwarn">⚠️ ${esc(c)}</span>`).join('')}
+    ${groups.map(([l, list]) => `<div class="bodslot"><p class="dsub">${l}</p>${list.map(o => `<div class="bodsupp"><b>${esc(titleOf(o.s))}</b><span>${o.r ? `${evTag(o.r[4])} ${esc(o.r[3])}` : 'No timing rule for this one: keep your own time.'}</span></div>`).join('')}</div>`).join('')}
+    ${P0.change.length ? `<div class="lwrap"><button class="btn small primary" data-bod="supptimes">Use these times</button><small class="muted">${plural(P0.change.length, 'supplement')} to move. Nothing changes until you tap.</small></div>` : '<p class="lnone">✓ Your times already follow these rules.</p>'}`);
+}
+
+/* 8 · cycle week ahead: three days before her period, products, lighter training and a comfort meal (all on tap) */
+const BOD_PERIOD_RE = /\bpads?\b|period product|tampon|maandverband|inlegkruis|menstrua|menstruatie|period (pants|underwear)|\bcup\b|cupje/i;
+function bodCycleAhead() {
+  const cy = cycleStats(); if (!cy.last || cy.open || cy.late || !cy.next) return null;
+  const d = diffDays(today(), cy.next); if (d < 0 || d > 3) return null;
+  const prods = [...recs('beauty'), ...recs('ingredients'), ...recs('inventory')].filter(r => BOD_PERIOD_RE.test(`${r.name || ''} ${r.variant || ''}`) && !r.wish);
+  const isLow = r => r.low || r.finished || (r.kind === 'ingredients' && r.stock === false) || (num(r.qty) === 0 && (leftOf(r) ?? 100) <= 20);
+  const low = prods.filter(isLow), listed = recs('ingredients').some(i => i.list && BOD_PERIOD_RE.test(i.name || ''));
+  const days = [0, 1, 2].map(i => addDays(cy.next, i)), wo = recs('workouts').filter(w => days.includes(w.date) && !w.done && !w.skipped && w.type !== 'Rest');
+  const favs = recs('recipes').filter(r => r.fav || num(r.rating) >= 4), comfy = r => [].concat(r.feel || []).some(f => ['Comfort', 'Hearty'].includes(f)) ? 0 : 1;
+  // her favourites, the comforting ones first; the pick stays the same for this cycle
+  const base = favs.length ? favs : recs('recipes').filter(r => !comfy(r)), pool = base.some(r => !comfy(r)) ? base.filter(r => !comfy(r)) : base;
+  const meal = pool.length ? pool[Math.abs(diffDays('2026-01-01', cy.last)) % pool.length] : null;
+  const sugd = L.all.find(m => m.kind === 'meals' && m.comfort === cy.next && m.sug !== 'skip');
+  return { cy, d, prods, low, listed, days, wo, meal, sugd };
+}
+function bodCycleBody(A) {
+  const when = A.d === 0 ? 'today' : A.d === 1 ? 'tomorrow' : `in ${A.d} days`, dl = A.days.map(dayName), dtxt = `${dl.slice(0, -1).join(', ')} and ${dl[dl.length - 1]}`;
+  const prod = A.listed ? '<span class="muted">✓ on your list</span>' : !A.prods.length ? `<span class="muted">none in your lists</span><button class="btn small" data-bod="cyprod">Add to list</button>` : A.low.length ? `<span class="muted">${esc(A.low.map(titleOf).join(', '))} running low</span><button class="btn small" data-bod="cyprod">Add to list</button>` : '<span class="muted">✓ in stock</span>';
+  const lighter = A.wo.length && !A.wo.every(w => w.lighter);
+  return `<p class="lbig bodbig">🩸 Period likely ${when}</p><p class="lnone">${shortDate(A.cy.next)}, from your ${A.cy.guessed ? '28-day estimate' : `${A.cy.avg}-day cycle`}. Tap what you want; nothing is planned for you.</p>
+    <div class="bodrow"><span>🧺 Period products</span>${prod}</div>
+    <div class="bodrow"><span>🧘🏾‍♀️ Lighter workouts on ${esc(dtxt)}</span>${A.wo.length ? lighter ? `<button class="btn small" data-bod="cylight">Make ${A.wo.length === 1 ? 'it' : 'them'} lighter</button>` : '<span class="muted">✓ noted</span>' : '<span class="muted">nothing planned: walks and yoga feel good</span>'}</div>
+    <div class="bodrow"><span>🍲 ${A.sugd ? `Comfort meal: ${esc(titleOf(A.sugd))}` : A.meal ? `A comfort meal: ${esc(titleOf(A.meal))}` : 'A comfort meal'}</span>${A.sugd ? `<button class="chip link" data-act="go" data-v="kitchen/meals">${A.sugd.sug === true ? 'Accept in meal plan' : '✓ planned'}</button>` : A.meal ? `<button class="btn small" data-bod="cymeal" data-id="${A.meal.id}">Plan a comfort meal</button>` : '<span class="muted">mark recipes as favourite first</span>'}</div>`;
+}
+function bodCycleCard() { const A = bodCycleAhead(); return A ? `<section class="panel bodcard">${bodCycleBody(A)}</section>` : ''; }
+
+/* 10 · check-ups: dentist, hygienist, mole check, smear test, eye test and a blood check, with the next due date */
+const BOD_CU = [
+  ['dentist', '🦷', 'Dentist', 6, [3, 6, 12], a => (a.type === 'Dentist' || /tandarts|dentist/i.test(`${a.what || ''}`)) && !/mondhyg|hygi[eë]nist/i.test(`${a.what || ''} ${a.notes || ''}`)],
+  ['hygienist', '🪥', 'Hygienist', 6, [3, 4, 6, 12], a => /mondhyg|hygi[eë]nist/i.test(`${a.what || ''} ${a.notes || ''}`)],
+  ['mole', '🔎', 'Mole check', 12, [6, 12, 24], a => /mole|moedervlek|huidarts|dermatolo|skin check|huidcontrole/i.test(`${a.what || ''} ${a.notes || ''}`)],
+  ['smear', '🌸', 'Smear test', 60, [36, 60, 120], a => /smear|uitstrijk|bevolkingsonderzoek|baarmoederhals|cervi|pap ?test|\bhpv\b/i.test(`${a.what || ''} ${a.notes || ''}`)],
+  ['eye', '👓', 'Eye test', 24, [12, 24, 36], a => /\beyes?\b|oogarts|opticien|optician|\bogen\b|oogmeting/i.test(`${a.what || ''} ${a.notes || ''}`)],
+  ['blood', '🩸', 'Blood check (GP)', 12, [6, 12, 24], a => /blood|bloed|\blab\b/i.test(`${a.what || ''} ${a.notes || ''}`), true]
+];
+const BOD_CU_NOTE = { smear: 'In the Netherlands you get a letter for the screening every 5 years from 30.', blood: 'Optional: a yearly check with your GP.', hygienist: 'Often every 6 months; your dentist may say 3 or 4.' };
+function bodCheckups() {
+  const t = today(), P0 = bodPrefs('checkups'), ap = recs('appts').filter(a => a.date);
+  return BOD_CU.map(([k, emo, name, months, opts, match, optional]) => {
+    const p = P0[k] || {}, l = ap.filter(match), every = num(p.months) || months, off = p.off ?? !!optional;
+    const last = [p.last, ...l.filter(a => a.date <= t || a.done).map(a => a.date)].filter(Boolean).sort().pop() || '';
+    const planned = l.filter(a => a.date > t && !a.done).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+    const due = last ? addMonths(last, every) : '';
+    return { k, emo, name, every, opts, off, last, planned, due, later: p.later || '', soon: !!(!off && !planned && due && due <= addDays(t, 31)) };
+  });
+}
+function bodCheckupPanel() {
+  const t = today(), rows = bodCheckups();
+  const st = c => c.off ? 'off' : c.planned ? `planned ${shortDate(c.planned.date)}` : !c.last ? 'add the last date' : c.due <= t ? `due since ${BOD_MONTH(c.due)}` : c.soon ? `due in ${BOD_MONTH(c.due)}` : `next ${fromISO(c.due).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+  return panel('🩺 Check-ups', `<div class="bodcus">${rows.map(c => `<button type="button" class="bodcu${c.off ? ' off' : c.soon ? ' due' : ''}" data-bod="cuset" data-k="${c.k}"><span class="bodem">${c.emo}</span><span class="lmain"><b>${esc(c.name)}</b><small>${c.last ? `last ${esc(niceDate(c.last))} · ` : ''}every ${c.every % 12 ? plural(c.every, 'month') : plural(c.every / 12, 'year')}</small></span><span class="bodst">${esc(st(c))}</span></button>`).join('')}</div>
+    <p class="lnone">The last date comes from your appointments with a matching name, or tap one to set it. A month before one is due, Today asks you to make an appointment.</p>`);
+}
+function bodCheckupSheet(k, mode) {
+  const c = bodCheckups().find(x => x.k === k); if (!c) return;
+  let every = c.every, on = !c.off;
+  const body = () => `${mode === 'done' ? '<p class="muted">When was it?</p>' : BOD_CU_NOTE[k] ? `<p class="muted">${esc(BOD_CU_NOTE[k])}</p>` : ''}<div class="field"><label for="bodcuLast">Last ${esc(c.name.toLowerCase())}</label><input id="bodcuLast" type="date" data-bodculast value="${esc(mode === 'done' ? today() : c.last)}" max="${today()}"></div>
+    ${mode === 'done' ? '' : `<p class="dsub">Every</p><div class="seg" role="group">${c.opts.map(m => `<button type="button" data-bodcuev="${m}" aria-pressed="${m === every}">${m % 12 ? m + ' months' : plural(m / 12, 'year')}</button>`).join('')}</div>
+    <p class="dsub">Reminder</p><div class="seg" role="group"><button type="button" data-bodcuon="1" aria-pressed="${on}">On</button><button type="button" data-bodcuon="0" aria-pressed="${!on}">Off</button></div>`}`;
+  const sh = C.sheet({ title: `${c.emo} ${c.name}`, body: `<div data-bodcub>${body()}</div>`, foot: `<button class="btn" data-bodcuplan>Plan an appointment</button><div class="spacer"></div><button class="btn primary" data-bodcusave>Save</button>` });
+  sh.addEventListener('click', async e => {
+    const ev = e.target.closest('[data-bodcuev]'), o = e.target.closest('[data-bodcuon]');
+    if (ev || o) { const keep = sh.querySelector('[data-bodculast]').value; if (ev) every = Number(ev.dataset.bodcuev); if (o) on = o.dataset.bodcuon === '1'; sh.querySelector('[data-bodcub]').innerHTML = body(); sh.querySelector('[data-bodculast]').value = keep; return; }
+    if (e.target.closest('[data-bodcuplan]')) { C.closeSheet(); return openEditor('appts', null, { type: k === 'dentist' || k === 'hygienist' ? 'Dentist' : 'Doctor', what: c.name }); }
+    if (!e.target.closest('[data-bodcusave]')) return;
+    const all = bodPrefs('checkups'), last = sh.querySelector('[data-bodculast]').value || '';
+    C.closeSheet();
+    await bodSave({ checkups: { ...all, [k]: { ...(all[k] || {}), last, months: every, off: !on, later: '' } } }, mode === 'done' ? `✓ ${c.name} saved` : 'Saved');
+  });
+}
+
+/* 12 · heat and hair: heat styling per month, the protectant check and a heat-free week */
+const BOD_HEAT_RE = /flat ?iron|stijltang|blow ?-?dr|blow-?out|f[öo]hn|silk press|curling|krultang|straighten|hot comb/i, BOD_PROT_RE = /protect|hittebescherm/i;
+const bodHeat = r => r.heat === true || BOD_HEAT_RE.test(`${[].concat(r.style || []).join(' ')} ${r.notes || ''}`);
+const bodProt = r => r.protect === true || BOD_PROT_RE.test(r.notes || '') || [].concat(r.steps || []).some(id => [].concat(L.byId[id]?.concern || []).includes('Heat Protection') || BOD_PROT_RE.test(L.byId[id]?.name || ''));
+function bodHeatCard() {
+  const l = recs('hairlog').filter(r => r.date); if (!l.length) return '';
+  const t = today(), mo = t.slice(0, 7), heat = l.filter(r => r.date.startsWith(mo) && bodHeat(r)), prot = heat.filter(bodProt).length, hf = bodPrefs('heatFree');
+  const since = hf.start && hf.start <= t ? l.filter(r => r.date >= hf.start && bodHeat(r)).map(r => r.date).sort()[0] : null, day = hf.start ? Math.min(7, diffDays(hf.start, since || t) + (since ? 0 : 1)) : 0;
+  const streak = hf.start && diffDays(hf.start, t) < 14 ? `<div class="bodstreak"><p class="dsub">${since ? `Heat used on day ${day + 1}` : day >= 7 ? '🎉 7 heat-free days' : `Heat-free day ${day} of 7`}</p><div class="boddots">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= day ? 'on' : since && i === day + 1 ? 'miss' : ''}"></i>`).join('')}</div>${since || day >= 7 ? '<button class="btn small" data-bod="heatstart">Start again</button>' : ''}</div>` : '';
+  return panel('🔥 Heat and hair', `<p class="lbig bodbig">🔥 Heat ${heat.length === 1 ? 'once' : plural(heat.length, 'time')} this month</p>
+    ${heat.length ? `<p class="dline"><span>Heat protectant</span><b>${prot} of ${heat.length} times${prot < heat.length ? ' ⚠️' : ' ✓'}</b></p>` : '<p class="lnone">No flat iron, blow-dry or curling iron logged this month.</p>'}
+    ${heat.length >= 4 && !streak ? `<div class="bodnudge"><b>A heat-free week would help your ends</b><p class="lnone">Try twists, a braid-out or a bun for 7 days.</p><button class="btn small primary" data-bod="heatstart">Start</button></div>` : ''}${streak}
+    <p class="lnone">${evTag('some')} Heat protectant and a lower setting limit the damage; fewer heat days give your ends time to recover. Tick “Heat used” when you log your hair.</p>`);
+}
+// the hair log form: two simple toggles
+{ const fs = KINDS.hairlog.fields, i = fs.findIndex(f => f.k === 'style');
+  if (!fs.some(f => f.k === 'heat')) fs.splice(i + 1, 0, F('heat', '🔥 Heat used', 'check', { half: 1, main: 1 }), F('protect', 'Heat protectant', 'check', { half: 1, main: 1, when: D => !!D.heat })); }
+
+/* Today: a card for the period ahead and for check-ups due within a month */
+function bodToday() {
+  const out = [], t = today();
+  try { bodWindDown(); } catch {}
+  try { const A = bodCycleAhead(); if (A) out.push(`<section class="panel tblk bodcard" data-tblk="bodcycle">${bodCycleBody(A)}</section>`); } catch (e) { console.error(e); }
+  try { const due = bodCheckups().filter(c => c.soon && !(c.later > t));
+    if (due.length) out.push(`<section class="panel tblk" data-tblk="bodcheck"><div class="lph3"><h3 class="mh">Check-ups</h3><button class="chip link" data-bod="cugo">All</button></div>${due.map(c => `<div class="boddue"><b>${c.emo} ${esc(c.name)} ${c.due <= t ? 'was due in' : 'due in'} ${esc(BOD_MONTH(c.due))}: make an appointment?</b><span class="lwrap"><button class="btn small" data-bod="cuplan" data-k="${c.k}">Plan it</button><button class="btn small primary" data-bod="cudone" data-k="${c.k}">Done</button><button class="btn small ghost" data-bod="culater" data-k="${c.k}">Later</button></span></div>`).join('')}</section>`); } catch (e) { console.error(e); }
+  return out.join('');
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-bod]'); if (!b || !C) return;
+  const a = b.dataset.bod, k = b.dataset.k;
+  try {
+    if (a === 'wdauto') { const w = { ...bodPrefs('windDown') }; delete w.at; return bodSave({ windDown: w }, `🕯 Wind down at ${w.auto || 'your usual time'}`); }
+    if (a === 'supptimes') { const ch = bodSuppPlan().change, before = ch.map(o => [o.s, [].concat(o.s.times || [])]);
+      for (const o of ch) await save(o.s, { times: [o.r[2]] });
+      C.undoPush?.('Changed supplement times', async () => { for (const [s, tm] of before) if (L.byId[s.id]) await save(L.byId[s.id], { times: tm }); }, true); C.toast(`⏰ ${plural(ch.length, 'supplement')} moved`); return C.render(); }
+    if (a === 'cyprod') { const A = bodCycleAhead(); if (!A) return; const list = A.low;
+      for (const r of list) { if (r.kind === 'ingredients') await save(r, { list: true }); else { const g = recs('ingredients').find(i => norm(i.name) === norm(titleOf(r))); g ? await save(g, { list: true }) : await create('ingredients', { name: titleOf(r), category: 'Verzorging', list: true }); } }
+      if (!list.length) await create('ingredients', { name: 'Period products', category: 'Verzorging', list: true });
+      C.toast('🛒 On your grocery list'); return C.render(); }
+    if (a === 'cylight') { const A = bodCycleAhead(); if (!A) return; const tip = '🩸 Period likely: keep it lighter (easy pace, lighter weights, yoga or a walk).';
+      for (const w of A.wo.filter(w => !w.lighter)) await save(w, { lighter: true, notes: [tip, w.notes].filter(Boolean).join('\n') });
+      C.toast(`🧘🏾‍♀️ Noted on ${plural(A.wo.length, 'workout')}`); return C.render(); }
+    if (a === 'cymeal') { const A = bodCycleAhead(), r = L.byId[b.dataset.id]; if (!A || !r) return; const d = A.cy.next < today() ? today() : A.cy.next;
+      await create('meals', { date: d, slot: 'Dinner', recipe: r.id, sug: true, comfort: A.cy.next, why: 'A comfort meal for your period' });
+      C.toast(`✨ Suggested for ${dayName(d)}. Accept it in your meal plan.`); return C.render(); }
+    if (a === 'cuset') return bodCheckupSheet(k);
+    if (a === 'cudone') return bodCheckupSheet(k, 'done');
+    if (a === 'cuplan') { const c = BOD_CU.find(x => x[0] === k); return openEditor('appts', null, { type: k === 'dentist' || k === 'hygienist' ? 'Dentist' : 'Doctor', what: c?.[2] || '' }); }
+    if (a === 'culater') { const all = bodPrefs('checkups'); return bodSave({ checkups: { ...all, [k]: { ...(all[k] || {}), later: addDays(today(), 7) } } }, 'Back in a week'); }
+    if (a === 'cugo') { uiOf('care/health').seg = 'appts'; return C.go('care/health'); }
+    if (a === 'heatstart') return bodSave({ heatFree: { start: today() } }, '🌿 Heat-free week started');
+  } catch (err) { console.error(err); C.toast('Could not save. Try again.'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!C || !t?.matches) return;
+  if (t.matches('[data-bodwd]')) { if (!/^\d{2}:\d{2}$/.test(t.value)) return; bodSave({ windDown: { ...bodPrefs('windDown'), at: t.value } }, `🕯 Wind down at ${t.value}`); }
+  if (t.matches('[data-bodwdpush]')) { const n = C.prefs().notify || {}; bodSave({ notify: { ...n, bedtime: { ...(n.bedtime || {}), on: t.checked } } }, t.checked ? 'Push on' : 'Push off'); }
+});
 
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
