@@ -365,3 +365,10 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - First run: a setup (name, which parts, colours, own categories), everything changeable later in Settings.
 - "View as new user": she sees exactly what they see, without touching her own data.
 - After 7 December she keeps a Claude plan with scheduled tasks, so the nightly round and the deal tasks keep running for her.
+
+## Follow-up questions on a purchase
+- The follow-up question follows the category (she can switch it): Groceries to the pantry, Clothing to the closet, Beauty to products, Sport to gear, a drink on the go to today's drinks, Streaming, Apps and Travel get no question.
+- A meal bought (Lunch, Eating out): the app asks every time what to do with it: put it in today's meals, only the spend, or "Make it at home" (to recipes to try). Never into the pantry by itself.
+- Habits: counts on the Smoke-free page as "Bought after all".
+- After saving: usual buys (log again with one tap), what food on the go costs per month with a saving tip, coffee or tea on the go counts in today's drinks.
+- When she often buys a meal outside: the app suggests a recipe to make it at home, or one she already has, with how to meal prep it (a suggestion she accepts or skips).

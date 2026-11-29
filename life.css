@@ -2719,7 +2719,7 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .srclist > .srcrow:first-child { border-top: 0; }
 .srcrow > span:last-child { display: grid; gap: 2px; min-width: 0; } .srcrow b { font-weight: 600; font-size: 14px; line-height: 1.35; } .srcrow small { color: var(--muted); font-size: 12px; }
 .srctips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 0 8px 28px; } .srctips .chip { font-size: 12px; padding: 3px 9px; }
-.linkbtn { background: none; border: 0; padding: 10px 0 0; font: inherit; color: var(--accent-ink, var(--accent)); cursor: pointer; font-weight: 600; }
+.linkbtn { background: none; border: 0; padding: 10px 0 0; font: inherit; color: color-mix(in srgb, var(--accent) 65%, var(--ink)); cursor: pointer; font-weight: 600; }
 .srclink { display: block; width: 100%; margin: 14px 0 4px; text-align: center; font: inherit; font-size: 13.5px; color: var(--muted); background: transparent; border: 1px dashed var(--line); border-radius: 12px; padding: 10px; cursor: pointer; }
 .srcbar { display: grid; gap: 10px; margin-bottom: 12px; } .srcbar .seg { max-width: 520px; }
 .srcchips small { opacity: .6; margin-left: 2px; }
@@ -2739,3 +2739,16 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 /* the empty version for a new user: a calm band on top with the way back */
 .demoband { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); background: var(--accent); color: var(--accent-ink, #fff); font-size: 13px; text-align: center; }
 .demoband button { font: inherit; font-weight: 600; border: 0; border-radius: 99px; padding: 5px 12px; background: rgba(255,255,255,.22); color: inherit; cursor: pointer; }
+/* the welcome for someone making their own A's Life */
+.loglinks { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; margin-top: 14px; }
+.loglinks .linkbtn, .welcome .linkbtn { text-decoration: none; font-size: 14px; }
+.logseg { margin: 0 auto 12px; width: 100%; max-width: 340px; } .logseg button { flex: 1; }
+.welcome { max-width: 520px; text-align: left; }
+.welcome h1 { text-align: left; margin: 4px 0 10px; }
+.wdots { display: flex; gap: 6px; justify-content: center; margin-bottom: 18px; } .wdots i { width: 28px; height: 5px; border-radius: 9px; background: var(--line); } .wdots i.on { background: var(--accent); } .wdots i.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.wic { font-size: 40px; line-height: 1; }
+.wbody { font-size: 15px; line-height: 1.55; } .wbody p { margin: 0 0 10px; }
+.wsteps, .wlist { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; } .wlist { list-style: none; padding-left: 0; }
+.wbtns { display: flex; gap: 8px; margin: 10px 0 4px; }
+.wnav { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+.welcome .field { margin: 10px 0; }

@@ -1057,7 +1057,7 @@ const KINDS = {
   ftx: {
     one: 'purchase', many: 'Purchases',
     fields: [F('name', 'What'), F('amount', 'Amount', 'money', { half: 1 }), F('date', 'Date', 'date', { half: 1 }),
-      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('tags', 'Tags', 'multi', { options: ['wishlist', 'verhuizen'] }), F('items', 'What you bought', 'buys'), F('returnBy', 'Return by (if you might send it back)', 'date', { half: 1 }), F('receipt', 'Receipt photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('tags', 'Tags', 'multi', { options: ['wishlist', 'verhuizen'] }), F('items', 'What you bought', 'buys'), F('returnBy', 'Return by (if you might send it back)', 'date', { half: 1, when: D => !['meal', 'drink', 'none', 'habit'].includes(catFollow(D)) }), F('receipt', 'Receipt photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['-date', 'Newest'], ['-amount', 'Biggest'], ['name', 'A to Z']],
     sub: r => [niceDate(r.date), relName(r.category), relName(r.account), r.bill ? 'bill' : r.debt ? 'debt payment' : '', isWishTx(r) ? 'wishlist' : ''].filter(Boolean).join(' · '),
     side: r => eur(num(r.amount)),
@@ -4529,6 +4529,7 @@ function moneyToday(host) {
   ${potsPanel()}
   ${subsPanel()}
   ${wishMoneyPanel()}
+  ${foodGoPanel(MP)}
   ${MP('Biggest spending', biggest, `<span class="lnone">this pay · ${esc(shortDate(st.start))} – ${esc(shortDate(t))}</span>`, 'big')}
   `;
   if (!host.dataset.mwired) { host.dataset.mwired = '1'; host.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); e.stopPropagation(); document.getElementById(j.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, true); }
@@ -7128,7 +7129,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -7187,6 +7188,7 @@ function openEditor(kind, id, preset = {}) {
     if (kind === 'sleep' && ['bed', 'up'].includes(t.dataset.k) && D.bed && D.up) { const h = sleepHours({ bed: D.bed, up: D.up }); if (h != null) { D.hours = h; const hi = sh.querySelector('[data-k="hours"]'); if (hi) hi.value = String(h).replace('.', ','); } }
     if (t.dataset.relq) relOpts(t.dataset.relq, t.value);
     if (t.dataset.buyurl !== undefined) { const e3 = D.items?.[+t.dataset.buyurl]; if (e3) e3.url = t.value.trim(); }
+    if (t.dataset.mealin !== undefined) { D.meal = { ...(D.meal || {}), what: t.value }; return; }
     if (t.dataset.buyq !== undefined) { D._buyq = t.value; const box = sh.querySelector('[data-buyres]'); if (box) box.innerHTML = buysResults(D); }
     if (t.dataset.buyp !== undefined) { const e2 = D.items?.[+t.dataset.buyp]; if (e2) { const n = num(String(t.value).replace(/\s|€/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); n == null ? delete e2.p : (e2.p = n); } }
     if (t.dataset.pctr) { D[t.dataset.pctr] = Number(t.value); D.fill = ''; const o = sh.querySelector(`[data-pctv="${t.dataset.pctr}"]`); if (o) o.textContent = t.value + '%'; sh.querySelectorAll(`[data-pct="${t.dataset.pctr}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === t.value)); }
@@ -7338,6 +7340,11 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
     if (d.buyk) { D._buyk = d.buyk; redraw('items'); return; }
+    if (d.followall !== undefined) { D._buyall = true; redraw('items'); return; }
+    if (d.mealk) { if (d.mealk === 'ingredients') D._buyk = 'ingredients'; else if (d.mealk === 'other') D._buyall = true; else { D.meal = { ...(D.meal || {}), k: d.mealk, what: '', do: [] }; } redraw('items'); return; }
+    if (d.mealusual || d.mealwhat) { D.meal = { ...(D.meal || {}), what: d.mealusual || d.mealwhat }; redraw('items'); return; }
+    if (d.mealslot) { D.meal = { ...(D.meal || {}), slot: d.mealslot }; redraw('items'); return; }
+    if (d.mealdo) { const m = D.meal = { ...(D.meal || {}), do: [].concat(D.meal?.do || []) }; const i = m.do.indexOf(d.mealdo); if (i >= 0) m.do.splice(i, 1); else m.do = d.mealdo === 'spend' ? ['spend'] : [...m.do.filter(x => x !== 'spend'), d.mealdo]; redraw('items'); return; }
     if (d.buyline !== undefined) { buysLine(D); redraw('items'); return; }
     if (d.buysplit !== undefined) { const it = D.items || [], tot = num(D.amount) || 0, per = Math.floor(tot / it.length * 100) / 100; it.forEach((e, i) => { e.p = i === it.length - 1 ? Math.round((tot - per * (it.length - 1)) * 100) / 100 : per; }); redraw('items'); return; }
     if (d.buyt) { const e = (D.items || [])[+d.buyt]; if (e) { e.t = e.t === d.v ? '' : d.v; redraw('items'); } return; }
@@ -7386,6 +7393,7 @@ function openEditor(kind, id, preset = {}) {
         const sid = r ? r.id : C.uuid();
         await put(kind, sid, out);
         if (kind === 'ftx') await buysApply(r ? [].concat(r.items || []) : [], out);
+        if (kind === 'ftx') await followApply(sid, out);
         C.closeSheet(); C.toast('Saved');
       } catch (err) { console.error(err); msg.textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
@@ -8540,8 +8548,62 @@ function shopOfTx(name) {
   const mine = [...recs('shops'), ...recs('bshops')].map(r => r.name).filter(Boolean), all = [...mine, ...(window.KNOWN?.shops || [])];
   return all.find(sn => { const w = norm(sn).split(/\s+/)[0]; return w.length > 2 && t.includes(' ' + w + ' '); }) || '';
 }
+// the follow-up question of a purchase follows its category: a meal asks what you ate and what to do with it,
+// groceries go to the pantry, clothes to the closet, a subscription asks nothing (DESIGN: Follow-up questions on a purchase)
+const CAT_FOLLOW = [[/lunch|eating out|uit eten|restaurant|take.?away|food on the go|ontbijt|breakfast|dinner|diner/i, 'meal'], [/coffee|koffie|drinks?\b/i, 'drink'],
+  [/grocer|boodschap|supermarkt/i, 'ingredients'], [/cloth|kleding|shoes|schoenen|fashion/i, 'closet'], [/beauty|make.?up|skin|hair|nail/i, 'beauty'], [/sport|gym|fitness/i, 'fitgear'],
+  [/habit/i, 'habit'], [/stream|^apps?$|subscr|abonnement|travel|reizen|getting around|transport|bank|saving|sparen|debt|schuld|insurance|verzeker|health|work|rent|huur|bills?/i, 'none']];
+const catFollow = D => { const c = D?.category && L.byId[D.category]; if (!c) return ''; const n = titleOf(c); return (CAT_FOLLOW.find(([re]) => re.test(n)) || [])[1] || ''; };
+const mealSlotNow = (D) => { const n = titleOf(L.byId[D.category] || {}); if (/breakfast|ontbijt/i.test(n)) return 'Breakfast'; if (/lunch/i.test(n)) return 'Lunch'; const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack'; };
+const MEAL_DO = [['meals', '🍽 Today’s meals'], ['home', '🏠 Make it at home'], ['spend', '💶 Only the spend']];
+const DRINKS_GO = ['Coffee', 'Tea', 'Matcha', 'Smoothie', 'Juice', 'Soda'];
+function followHTML(D, fk) {
+  const cat = titleOf(L.byId[D.category] || {}), more = `<button type="button" class="chip link" data-followall>Add products instead</button>`;
+  if (fk === 'none') return `<p class="lnone">No follow-up needed for ${esc(cat)}.</p>${more}`;
+  if (fk === 'habit') return `<p class="lnone">🐾 This counts on your Smoke-free page as “Bought after all”.</p>${more}`;
+  const m = D.meal ||= { k: fk === 'drink' ? 'drink' : 'meal', slot: mealSlotNow(D), do: [] }, shop = norm(shopOfTx(D.name) || D.name || '');
+  // what you bought here before, so a usual buy is one tap
+  const usual = {}; for (const x of recs('ftx')) if (x.id !== D.id && x.meal?.what && x.meal.k === m.k && norm(shopOfTx(x.name) || x.name || '') === shop) usual[x.meal.what] = (usual[x.meal.what] || 0) + 1;
+  const us = Object.entries(usual).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, n]) => `<button type="button" class="chip" data-mealusual="${esc(w)}">⭐ ${esc(w)}${n > 1 ? ` <small>${n}×</small>` : ''}</button>`).join('');
+  const seg = `<div class="seg" role="group" aria-label="What was it">${[['meal', '🍽 A meal'], ['drink', '☕ A drink'], ['ingredients', '🛒 Groceries'], ['other', 'Other']].map(([k, l]) => `<button type="button" data-mealk="${k}" aria-pressed="${m.k === k}">${l}</button>`).join('')}</div>`;
+  if (m.k === 'drink') return `${seg}<p class="dsub">What did you drink?</p><div class="lwrap">${DRINKS_GO.map(x => `<button type="button" class="chip" data-mealwhat="${x}" aria-pressed="${m.what === x}">${esc(x)}</button>`).join('')}${us}</div>
+    <button type="button" class="chip lcheck" data-mealdo="drinks" aria-pressed="${m.do.includes('drinks')}">${m.do.includes('drinks') ? svg(P.check) : ''}💧 Count it in today’s drinks</button>`;
+  return `${seg}<p class="dsub">What did you eat?</p><input class="finp" data-mealin value="${esc(m.what || '')}" placeholder="A wrap and a smoothie" aria-label="What did you eat">${us ? `<div class="lwrap">${us}</div>` : ''}
+    <div class="seg fseg2" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-mealslot="${s}" aria-pressed="${m.slot === s}">${s}</button>`).join('')}</div>
+    <p class="dsub">What do you want to do with it?</p><div class="lwrap">${MEAL_DO.map(([k, l]) => `<button type="button" class="chip" data-mealdo="${k}" aria-pressed="${m.do.includes(k)}">${l}</button>`).join('')}</div>
+    <p class="lnone">Nothing goes to your pantry. “Make it at home” adds it to your recipes to try.</p>`;
+}
+// after saving: what you picked happens once (a second save does not double it)
+async function followApply(id, out) {
+  const t = out.date || today(), shop = shopOfTx(out.name) || out.name || '', m = out.meal, fk = catFollow(out);
+  try {
+    if (fk === 'habit' && !recs('cleanlog').some(l => l.tx === id)) await create('cleanlog', { date: t, time: new Date().toTimeString().slice(0, 5), type: 'Gekocht', amount: num(out.amount) || 0, tx: id });
+    if (!m?.what || m.k === 'other' || m.k === 'ingredients') return;
+    const d = [].concat(m.do || []);
+    if (m.k === 'drink' && d.includes('drinks') && !recs('drinklog').some(l => l.tx === id)) await create('drinklog', { date: t, time: new Date().toTimeString().slice(0, 5), drink: m.what, ml: 250, tx: id });
+    if (m.k !== 'meal') return;
+    if (d.includes('meals') && !recs('meals').some(x => x.tx === id)) await create('meals', { date: t, slot: m.slot || 'Lunch', what: m.what, away: true, tx: id });
+    if (d.includes('home') && !recs('recipes').some(x => x.fromTx === id)) await create('recipes', { name: m.what, totry: true, category: m.slot === 'Breakfast' ? 'Breakfast' : m.slot === 'Lunch' ? 'Lunch' : m.slot === 'Snack' ? 'Snack' : 'Dinner', notes: `Bought at ${shop} for ${eur(num(out.amount) || 0)}. Try making it at home.`, fromTx: id });
+  } catch (e) { console.error(e); }
+}
+// food on the go: what lunch and eating out cost this month, and what you buy most, with a way to make it at home
+function foodGoStats() {
+  const m0 = today().slice(0, 7), tx = recs('ftx').filter(x => (x.date || '').startsWith(m0) && (x.meal?.k === 'meal' || catFollow(x) === 'meal'));
+  const sum = fSum(tx), n = tx.length, top = {}; for (const x of recs('ftx').filter(x => x.meal?.k === 'meal' && x.meal.what && x.date >= addDays(today(), -60))) top[norm(x.meal.what)] = { w: x.meal.what, n: (top[norm(x.meal.what)]?.n || 0) + 1 };
+  return { sum, n, per: n ? sum / n : 0, often: Object.values(top).filter(x => x.n >= 3).sort((a, b) => b.n - a.n) };
+}
+function foodGoPanel(wrap = panel) {
+  const s = foodGoStats(); if (!s.n && !s.often.length) return '';
+  const rec = w => recs('recipes').find(r => !r.archived && norm(titleOf(r)).includes(norm(w).split(' ')[0]));
+  return wrap('🥪 Food on the go', `<p class="lnone"><b>${eur(s.sum)}</b> this month for ${plural(s.n, 'meal')}${s.n ? ` · ${eur(s.per)} per meal` : ''}.${s.n >= 6 ? ` Bringing lunch twice a week saves about ${eur(s.per * 8 * 0.6)} a month.` : ''}</p>
+    ${s.often.slice(0, 3).map(o => { const r = rec(o.w); return `<div class="supprow"><span class="suppmain"><b>${esc(o.w)} · bought ${o.n}× in 2 months</b><span>${r ? `You have “${esc(titleOf(r))}”: make it in a batch on Sunday for 3 lunches.` : 'Make it at home: it goes to your recipes to try, with a meal prep tip.'}</span></span>
+      <span class="advbtns">${r ? `<button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Open</button>` : `<button type="button" class="btn small primary" data-gohome="${esc(o.w)}">Try at home</button>`}</span></div>`; }).join('')}`);
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-gohome]'); if (!b || !C) return; const w = b.dataset.gohome; create('recipes', { name: w, totry: true, notes: 'You often buy this. Make a batch on Sunday for 3 lunches: it keeps 3 days in the fridge.' }).then(() => C.toast('Added to recipes to try')).catch(() => C.toast('Could not save. Try again.')); });
 function buysEditor(D) {
-  const items = [].concat(D.items || []), k = D._buyk || (D._buyk = guessKind(D) || 'ingredients'), have = new Set(items.map(buyKey));
+  const LISTS = ['ingredients', 'closet', 'beauty', 'fitgear'], fk = D._buyall || D._buyk ? '' : catFollow(D);
+  if (fk && !LISTS.includes(fk) && !(D.items || []).length) return `<div class="buys">${followHTML(D, fk)}</div>`;
+  const items = [].concat(D.items || []), k = D._buyk || (D._buyk = (LISTS.includes(fk) ? fk : '') || guessKind(D) || 'ingredients'), have = new Set(items.map(buyKey));
   const ccats = C.closetCats?.() || [];
   const rows = items.map((e, i) => `<div class="lrow buyrow"><span class="lmain"><b>${BUY_EMO[e.k] || ''} ${esc(e.n)}</b><span>${esc(buyLabel(e.k))}${e.id ? '' : ' · new'}${e.pre ? ' · from your shopping list' : ''}</span></span>
     <span class="lcount"><button type="button" class="iconbtn small" data-buystep="-1" data-i="${i}" aria-label="One less">${svg(P.minus)}</button><b>${num(e.q) || 1}×</b><button type="button" class="iconbtn small" data-buystep="1" data-i="${i}" aria-label="One more">${svg(P.plus)}</button></span>

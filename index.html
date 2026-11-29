@@ -1318,20 +1318,86 @@ function renderSetupMissing() {
   $('#main').innerHTML = `<div class="login">${HANGER}<h1>Almost there</h1><p>This copy of A’s Life isn't connected to your Supabase project yet. Fill in your project address and publishable key in <span class="mono">config.js</span>, then upload it again.</p></div>`;
   render();
 }
-function renderLogin(msg = '') {
+function renderLogin(msg = '', mode = CFG.own ? 'new' : 'in') {
   UID = null; render();
-  $('#main').innerHTML = `<div class="login"><img class="logo" src="logo.png" alt="A’s Life"><h1>A’s Life</h1><p>Sign in once on this device. Everything syncs between your Mac, iPhone and iPad.</p>
+  const own = !!CFG.own, isNew = own && mode === 'new';
+  $('#main').innerHTML = `<div class="login"><img class="logo" src="logo.png" alt="A’s Life"><h1>A’s Life</h1><p>${isNew ? 'Your own space is ready. Make your account: this email and password only work in your own project.' : 'Sign in once on this device. Everything syncs between your phone, tablet and computer.'}</p>
+    ${own ? `<div class="seg logseg" role="group" aria-label="Sign in or create an account"><button type="button" data-logmode="new" aria-pressed="${isNew}">Create account</button><button type="button" data-logmode="in" aria-pressed="${!isNew}">Sign in</button></div>` : ''}
     <form id="loginForm" novalidate>
       <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
-      <button class="btn primary" type="submit" style="justify-content:center">Sign in</button>
+      <div class="field"><label for="l-pass">Password${isNew ? ' (at least 8 characters)' : ''}</label><input id="l-pass" type="password" autocomplete="${isNew ? 'new-password' : 'current-password'}" required></div>
+      <button class="btn primary" type="submit" style="justify-content:center">${isNew ? 'Create my account' : 'Sign in'}</button>
       <span class="busy" id="l-msg">${esc(msg)}</span>
-    </form></div>`;
+    </form>
+    <div class="loglinks">${own ? `<button type="button" class="linkbtn" data-ownoff>Use a different project</button>` : `<button type="button" class="linkbtn" data-welcome>New here? Make your own A’s Life</button>`}<a class="linkbtn" href="?demo#overview">Look around first</a></div></div>`;
+  $$('[data-logmode]').forEach(b => b.onclick = () => renderLogin('', b.dataset.logmode));
+  $('[data-welcome]')?.addEventListener('click', () => renderWelcome(0));
+  $('[data-ownoff]')?.addEventListener('click', () => { if (!confirm('Disconnect this device from your project? Your data stays safe in your own Supabase.')) return; ownForget(); location.reload(); });
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const btn = e.target.querySelector('button'); btn.disabled = true; $('#l-msg').textContent = 'Signing in…';
-    const { error } = await sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-pass').value });
-    if (error) { $('#l-msg').textContent = error.message === 'Invalid login credentials' ? 'That email and password don\'t match. Check them in Supabase → Authentication → Users.' : error.message; btn.disabled = false; }
+    const btn = e.target.querySelector('button'), email = $('#l-email').value.trim(), password = $('#l-pass').value; btn.disabled = true;
+    if (isNew) {
+      if (password.length < 8) { $('#l-msg').textContent = 'Pick a password of at least 8 characters.'; btn.disabled = false; return; }
+      $('#l-msg').textContent = 'Making your account…';
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) { $('#l-msg').textContent = error.message; btn.disabled = false; return; }
+      if (!data?.session) { $('#l-msg').textContent = 'Almost there: open the email from Supabase and tap the link, then come back and sign in.'; btn.disabled = false; }
+      return;
+    }
+    $('#l-msg').textContent = 'Signing in…';
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { $('#l-msg').textContent = error.message === 'Invalid login credentials' ? 'That email and password don\'t match.' + (own ? '' : ' Check them in Supabase → Authentication → Users.') : error.message; btn.disabled = false; }
+  });
+}
+const ownForget = () => { try { localStorage.setItem('aslife-own', 'null'); } catch { } };
+
+/* ---------- your own A's Life: a step-by-step welcome for someone with their own free Supabase project ---------- */
+// nobody else can see your data: the app talks straight to your own project, set up once per device
+const WELCOME = [
+  ['👋', 'Your own A’s Life', `<p>A’s Life is a planner for your whole life: closet, kitchen, money, body, home and more. You pick which parts you use.</p>
+    <p>Your data lives in your <b>own free Supabase project</b>. Nobody else can see it, also not the person who shared this app with you.</p>
+    <ul class="wlist"><li>⏱️ About 10 minutes, once</li><li>💸 Free: no card needed</li><li>📱 Works on your phone, tablet and computer</li></ul>`],
+  ['🗝️', 'Make a free Supabase account', `<ol class="wsteps"><li>Open <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> and sign up (with GitHub or your email).</li>
+    <li>Tap <b>New project</b>. Name it <span class="mono">my-as-life</span>.</li>
+    <li>Tap <b>Generate a password</b> and keep it in your password app. You will not need it in A’s Life.</li>
+    <li>Pick the region closest to you (for the Netherlands: <b>Central EU (Frankfurt)</b>) and tap <b>Create new project</b>.</li>
+    <li>Wait until the project is ready (about 2 minutes).</li></ol>`],
+  ['🧱', 'Set up your space', `<ol class="wsteps"><li>Tap <b>Copy the setup</b> below.</li>
+    <li>In Supabase, open <b>SQL Editor</b> in the menu on the left (or <a href="https://supabase.com/dashboard/project/_/sql/new" target="_blank" rel="noopener">open it here</a>) and tap <b>New query</b>.</li>
+    <li>Paste, then tap <b>Run</b>. You should see <i>Success. No rows returned</i>.</li></ol>
+    <div class="wbtns"><button type="button" class="btn" data-wcopy>📋 Copy the setup</button></div>`],
+  ['🔌', 'Connect this app', `<ol class="wsteps"><li>In Supabase, open <b>Project Settings</b> (the gear) and then <b>Data API</b>: copy the <b>Project URL</b>.</li>
+    <li>Then open <b>API Keys</b> and copy the <b>publishable</b> key (or the <i>anon public</i> key). Both are safe to give to the app.</li></ol>
+    <div class="field"><label for="w-url">Project URL</label><input id="w-url" type="url" inputmode="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off"></div>
+    <div class="field"><label for="w-key">Publishable or anon key</label><input id="w-key" type="text" placeholder="sb_publishable_… or eyJ…" autocomplete="off" spellcheck="false"></div>
+    <div class="wbtns"><button type="button" class="btn primary" data-wtest>Connect</button></div>`]
+];
+function renderWelcome(step = 0, msg = '') {
+  render();
+  const [ic, title, body] = WELCOME[step], last = step === WELCOME.length - 1;
+  $('#main').innerHTML = `<div class="login welcome"><div class="wdots">${WELCOME.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>
+    <div class="wic">${ic}</div><h1>${title}</h1><div class="wbody">${body}</div><span class="busy" id="w-msg">${esc(msg)}</span>
+    <div class="wnav">${step ? `<button type="button" class="btn ghost" data-wstep="${step - 1}">Back</button>` : `<a class="btn ghost" href="?demo#overview">Look around first</a>`}<div class="spacer"></div>${last ? '' : `<button type="button" class="btn primary" data-wstep="${step + 1}">${step ? 'Done, next' : 'Start'}</button>`}</div>
+    ${step ? '' : `<button type="button" class="linkbtn" data-wback>I already have an account</button>`}</div>`;
+  $$('[data-wstep]').forEach(b => b.onclick = () => renderWelcome(+b.dataset.wstep));
+  $('[data-wback]')?.addEventListener('click', () => renderLogin());
+  $('[data-wcopy]')?.addEventListener('click', async () => {
+    try { const sql = await (await fetch('supabase/setup.sql', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(sql); $('#w-msg').textContent = '✓ Copied. Paste it in the SQL Editor and tap Run.'; }
+    catch { $('#w-msg').innerHTML = 'Copying did not work here. <a href="supabase/setup.sql" target="_blank" rel="noopener">Open the setup</a>, select all and copy it.'; }
+  });
+  $('[data-wtest]')?.addEventListener('click', async () => {
+    const url = $('#w-url').value.trim().replace(/\/+$/, '').replace(/\/rest\/v1.*$/, ''), key = $('#w-key').value.trim(), m = $('#w-msg');
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) { m.textContent = 'The Project URL looks like https://abcdefgh.supabase.co'; return; }
+    if (key.length < 20) { m.textContent = 'Paste the whole key: it is a long line of letters and numbers.'; return; }
+    m.textContent = 'Checking your project…';
+    try {
+      const h = { apikey: key, ...(/^eyJ/.test(key) ? { Authorization: 'Bearer ' + key } : {}) };
+      const res = await fetch(`${url}/rest/v1/records?select=id&limit=1`, { headers: h });
+      if (res.status === 401 || res.status === 403) { m.textContent = 'Supabase does not accept this key. Copy the publishable or anon key again.'; return; }
+      if (!res.ok) { m.textContent = 'Your project is there, but the setup is missing. Go back one step and run it first.'; return; }
+      localStorage.setItem('aslife-own', JSON.stringify({ url, key }));
+      m.textContent = '✓ Connected. One moment…'; setTimeout(() => location.reload(), 600);
+    } catch { m.textContent = 'Could not reach that address. Check the Project URL and your internet.'; }
   });
 }
 
