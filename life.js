@@ -17172,6 +17172,251 @@ document.addEventListener('click', async e => {
   } catch (err) { failed(err); }
 });
 
+/* ---------- Social as content strategist, items 7 to 12 (DESIGN.md › Social as content strategist): your life as content (7),
+   invoice in one tap (8), pace check (9), story ideas for today (10), gifted products (11) and the brand inbox (12).
+   Rules on her own data, no AI. What the app proposes stays a suggestion until she taps Accept. Her business details live in prefs only. ---------- */
+const sxP = () => C?.prefs?.() || {};
+const sxSave = patch => C.savePrefs(patch).catch(failed);
+const sxCap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+const sxCopy = async (text, ok = 'Copied. Paste it in your email or DM.') => {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+  C.toast('📋 ' + ok);
+};
+const sxRow = (html, cls = '') => html ? `<div class="sxrow${cls ? ' ' + cls : ''}">${html}</div>` : '';
+const sxCard = (k, title, body, more = '') => `<section class="panel sxcard" data-sxcard="${k}"><div class="lph3"><h3 class="mh">${title}</h3>${more}</div>${body}</section>`;
+
+/* two new lists: PR packages (gifted) and pitches from brands (pitches) */
+const SX_PROMISE = ['Story', 'Post', 'Review', 'Nothing'];
+const SX_PITCH = ['New', 'Replied', 'Waiting', 'Negotiating', 'Won', 'Declined'];
+const sxGiftOpen = r => r.promised && r.promised !== 'Nothing' && !r.posted;
+KINDS.gifted = {
+  one: 'gifted product', many: 'Gifted products', facet: 'promised', photo: 'photo', display: 'cards',
+  fields: [F('url', 'Product page (fills in the official photo)', 'url'), F('name', 'Product'), F('brand', 'Brand', 'text', { half: 1 }), F('received', 'Received on', 'date', { half: 1 }),
+    F('promised', 'You promised', 'select', { options: SX_PROMISE, keep: 1, seg: 1 }), F('due', 'Due', 'date', { half: 1, when: D => D.promised && D.promised !== 'Nothing' }),
+    F('thanked', 'Thank-you sent', 'check', { half: 1 }), F('posted', 'Posted link', 'url', { when: D => D.promised !== 'Nothing' }), F('photo', 'Photo', 'photo'),
+    F('value', 'Value', 'money', { half: 1 }), F('contact', 'Contact', 'text', { half: 1 }), F('notes', 'Notes', 'long')],
+  title: r => r.name || r.brand || 'Gifted product', sorts: [['due', 'Due first'], ['-received', 'Newest'], ['brand', 'Brand']],
+  hide: r => !sxGiftOpen(r) && r.thanked, hideLabel: 'Show done',
+  sub: r => [r.brand, r.promised && r.promised !== 'Nothing' ? (r.posted ? '✓ ' + r.promised.toLowerCase() + ' posted' : r.promised + (r.due ? ' ' + relDay(r.due) : '')) : 'nothing promised', r.thanked ? '💌 thanked' : '💌 thank-you to send'].filter(Boolean).join(' · '),
+  quick: r => ({ on: !!r.thanked, label: 'Thanked', act: () => save(r, { thanked: !r.thanked }) })
+};
+KINDS.pitches = {
+  one: 'pitch', many: 'Brand inbox', facet: 'status',
+  fields: [F('name', 'Brand'), F('status', 'Status', 'select', { options: SX_PITCH, keep: 1, seg: 1 }), F('channel', 'Came in by', 'select', { options: ['Email', 'DM'], keep: 1, seg: 1, half: 1 }),
+    F('date', 'Date', 'date', { half: 1 }), F('contact', 'Contact', 'text', { half: 1 }), F('followUp', 'Next follow-up', 'date', { half: 1 }),
+    F('what', 'What they ask', 'long', { rows: 3 }), F('fee', 'Their offer', 'money', { half: 1 }), F('notes', 'Notes', 'long')],
+  sorts: [['-date', 'Newest'], ['followUp', 'Follow up first']],
+  hide: r => ['Won', 'Declined'].includes(r.status), hideLabel: 'Show won and declined',
+  sub: r => [r.status || 'New', r.channel, r.date ? shortDate(r.date) : '', r.followUp && !['Won', 'Declined'].includes(r.status) ? 'follow up ' + relDay(r.followUp) : ''].filter(Boolean).join(' · ')
+};
+KINDS.gifted.kind = 'gifted'; KINDS.pitches.kind = 'pitches';
+LINKFILL.gifted = 'url';
+KIND_EMO.gifted = '🎁'; KIND_EMO.pitches = '📩';
+PAGES['social/gifted'] = { title: 'Gifted', segs: [{ kind: 'gifted', top: () => sxGiftTop() }] };
+{ const sec = SECTIONS.find(s => s.key === 'social'); if (sec && !sec.views.some(v => v[0] === 'gifted')) { const i = sec.views.findIndex(v => v[0] === 'income'); sec.views.splice(i < 0 ? sec.views.length : i + 1, 0, ['gifted', 'Gifted', P.gift, '', '', 'searn']); } }
+
+/* 7 · Your life as content: app events become content ideas she accepts or skips (max 5, skipped ones never come back) */
+function sxLife() {
+  const t = today(), out = [], d30 = addDays(t, -29), skip = new Set(sxP().sxSkip || []);
+  const have = recs('cideas'), haveKey = new Set(have.map(x => x.life).filter(Boolean)), haveName = new Set(have.map(x => norm(x.name)));
+  const add = (key, emo, name, why, format, photo = '') => { if (skip.has(key) || haveKey.has(key) || haveName.has(norm(name)) || out.some(x => x.key === key)) return; out.push({ key, emo, name, why, format, photo }); };
+  try { for (const p of (C.closetWorn?.(d30, t) || []).filter(p => p.n >= 5).sort((a, b) => b.n - a.n).slice(0, 2)) add('wear:' + p.id, '👗', `Styling one ${p.name.toLowerCase()} 3 ways`, `You wore it ${p.n} times in 30 days`, 'Short Video', p.photo); } catch (e) { console.error(e); }
+  try { const past = recs('meals').filter(m => m.recipe && m.date && m.date <= t && !m.away), n = {}; for (const m of past) n[m.recipe] = (n[m.recipe] || 0) + 1;
+    for (const r of recs('recipes').map(r => [r, Math.max(num(r.cooks) || 0, n[r.id] || 0)]).filter(x => x[1] >= 4).sort((a, b) => b[1] - a[1]).slice(0, 2)) add('cook:' + r[0].id, '🍲', `Recipe reel: ${titleOf(r[0])}`, `You cooked it ${r[1]} times`, 'Short Video', r[0].photo || ''); } catch (e) { console.error(e); }
+  try { for (const r of recs('rtn').filter(r => ['Skin', 'Hair'].includes(r.area) && r.created && iso(new Date(r.created)) >= addDays(t, -21))) add('rtn:' + r.id, r.area === 'Hair' ? '💇🏾‍♀️' : '🧴', `GRWM: my ${titleOf(r).toLowerCase()}`, `A new ${r.area.toLowerCase()} routine`, 'Short Video'); } catch (e) { console.error(e); }
+  try { for (const tr of tripList().filter(x => x.start > t && x.start <= addDays(t, 14))) add('trip:' + (tr.id || tr.start), '🧳', `Pack with me: ${tripName(tr)}`, `You leave ${relDay(tr.start)}`, 'Short Video'); } catch (e) { console.error(e); }
+  try { const days = new Set(recs('workouts').filter(w => w.done && w.type !== 'Rest' && w.date > addDays(t, -7) && w.date <= t).map(w => w.date)); if (days.size >= 4) add('train:' + weekMon(t), '🏋🏾‍♀️', 'My week of training', `${days.size} workout days in the last 7 days`, 'Carousel'); } catch (e) { console.error(e); }
+  return out.slice(0, 5);
+}
+function sxLifeStrip() {
+  const l = sxLife(); if (!l.length) return '';
+  return `<section class="panel sxlife"><div class="lph3"><h3 class="mh">✨ From your life</h3><span class="lnone">Suggestions from your app. Only what you accept becomes an idea.</span></div><div class="sxlcards">${l.map(x => `<div class="sxlcard">${x.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sxlemo">${x.emo}</span>`}<div class="sxlmain"><b>${esc(x.name)}</b><small>${esc(x.why)} · ${esc(x.format)}</small></div><div class="sxbtns"><button type="button" class="btn small primary" data-sx="lifeok" data-v="${esc(x.key)}">Accept</button><button type="button" class="btn small ghost" data-sx="lifeskip" data-v="${esc(x.key)}">Skip</button></div></div>`).join('')}</div></section>`;
+}
+
+/* 8 · Invoice in one tap: her business details (Social settings, prefs only), a printable A4 invoice per deal, and a nudge when it is late */
+const SX_BIZ = [['name', 'Business name', 'text', 'Your name or trade name'], ['address', 'Address', 'area', 'Street and number\nPostcode and city'], ['email', 'Email on the invoice', 'email', ''], ['kvk', 'KvK number', 'text', ''], ['vatno', 'VAT number', 'text', 'NL000000000B01'], ['iban', 'IBAN', 'text', 'NL00 BANK 0000 0000 00'], ['vat', 'VAT rate (%)', 'number', '21'], ['prefix', 'Invoice number starts with', 'text', ''], ['next', 'Next invoice number', 'number', '1']];
+const sxBiz = () => { const b = sxP().sxBiz || {}; return { vat: 21, prefix: today().slice(0, 4) + '-', next: 1, ...b }; };
+const sxBizReady = () => { const b = sxBiz(); return !!(b.name && b.iban); };
+const sxInvNo = b => `${b.prefix || ''}${String(num(b.next) || 1).padStart(3, '0')}`;
+function sxBizPanel() {
+  const b = sxBiz();
+  return `<section class="panel setpanel sxbizset"><h3>🧾 Invoice details</h3><p class="muted">On every invoice you make from a deal. Saved in your settings only. The fee on a deal counts as the amount before VAT.</p>
+    ${SX_BIZ.map(([k, l, ty, ph]) => `<div class="fset ${ty === 'area' ? 'fsetcol' : ''}"><div><b>${esc(l)}</b>${k === 'prefix' ? `<span>Next one: ${esc(sxInvNo(b))}</span>` : k === 'vat' ? '<span>Use 0 if you are in the small business scheme (KOR).</span>' : ''}</div>${ty === 'area' ? `<textarea class="finp" rows="2" data-sxbiz="${k}" placeholder="${esc(ph)}">${esc(b[k] || '')}</textarea>` : `<input class="finp" type="${ty}" ${ty === 'number' ? 'inputmode="decimal" min="0"' : ''} data-sxbiz="${k}" value="${esc(b[k] ?? '')}" placeholder="${esc(ph)}">`}</div>`).join('')}</section>`;
+}
+const sxDelivLines = d => String(d.deliverables || '').split(/\n|;/).map(s => s.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
+function sxInvHTML(d) {
+  const b = d.invBiz || sxBiz(), rate = num(d.invVat ?? b.vat) ?? 21, ex = num(d.fee) || 0, vat = Math.round(ex * rate) / 100, tot = ex + vat, lines = sxDelivLines(d);
+  const m = n => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
+  return `<article class="sxinv"><header class="sxinvh"><div><h1>Invoice</h1><p class="sxinvno">${esc(d.invNo || sxInvNo(b))}</p></div><div class="sxfrom"><b>${esc(b.name || 'Your business name')}</b>${esc(b.address || '').replace(/\n/g, '<br>')}${b.email ? `<br>${esc(b.email)}` : ''}${b.kvk ? `<br>KvK ${esc(b.kvk)}` : ''}${b.vatno ? `<br>VAT ${esc(b.vatno)}` : ''}</div></header>
+    <div class="sxinvmeta"><div><small>Bill to</small><b>${esc(titleOf(d))}</b>${d.contact ? `<span>${esc(d.contact)}</span>` : ''}${d.email ? `<span>${esc(d.email)}</span>` : ''}</div><div><small>Invoice date</small><b>${esc(niceDate(d.invDate || today()))}</b><small>Due date</small><b>${esc(niceDate(d.payBy || addDays(d.invDate || today(), 14)))}</b></div></div>
+    <table class="sxinvt"><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>${lines.length ? lines.map((l, i) => `<tr><td>${esc(l)}</td><td>${i === 0 ? m(ex) : ''}</td></tr>`).join('') : `<tr><td>Content collaboration${[].concat(d.platforms || []).length ? ' on ' + esc([].concat(d.platforms).join(' and ')) : ''}</td><td>${m(ex)}</td></tr>`}${d.rights ? `<tr><td>Usage rights: ${esc(d.rights)}</td><td></td></tr>` : ''}</tbody>
+      <tfoot><tr><td>Amount excluding VAT</td><td>${m(ex)}</td></tr><tr><td>VAT ${esc(String(rate))}%</td><td>${m(vat)}</td></tr><tr class="sxtot"><td>Total</td><td>${m(tot)}</td></tr></tfoot></table>
+    <p class="sxpay">Please pay ${m(tot)} by ${esc(niceDate(d.payBy || addDays(d.invDate || today(), 14)))} to ${esc(b.iban || 'your IBAN')}${b.name ? ' in the name of ' + esc(b.name) : ''}, mentioning invoice ${esc(d.invNo || sxInvNo(b))}.</p></article>`;
+}
+async function sxMakeInvoice(id) {
+  let r = L.byId[id]; if (!r) return;
+  if (!num(r.fee)) { C.toast('Add the fee on the deal first'); return; }
+  if (!sxBizReady()) { C.sheet({ title: 'Your invoice details', body: `<p class="lnone">Add your business name and IBAN once (with KvK, VAT number and address), then every deal gets an invoice in one tap.</p><div class="dbtns"><button type="button" class="btn primary" data-sx="bizgo">Open Social settings</button></div>` }); return; }
+  if (!r.invNo) {
+    const b = sxBiz(), no = sxInvNo(b), t = today();
+    await save(r, { invoiced: true, invNo: no, invDate: t, payBy: addDays(t, 14), invVat: num(b.vat) ?? 21, invBiz: { name: b.name || '', address: b.address || '', email: b.email || '', kvk: b.kvk || '', vatno: b.vatno || '', iban: b.iban || '' } });
+    await sxSave({ sxBiz: { ...(sxP().sxBiz || {}), next: (num(b.next) || 1) + 1 } });
+    r = L.byId[id] || { ...r, invoiced: true, invNo: no, invDate: t, payBy: addDays(t, 14) };
+    C.toast(`🧾 Invoice ${no} made. The deal is marked invoiced.`);
+  }
+  C.sheet({ title: 'Invoice ' + r.invNo, wide: true, body: `<div class="sxinvwrap">${sxInvHTML(r)}</div>`, foot: `<button type="button" class="btn ghost" data-close>Close</button><div class="spacer"></div><button type="button" class="btn primary" data-sx="print">🖨 Print or save as PDF</button>` });
+}
+function sxPrint() {
+  const src = document.querySelector('#scrim .sxinv'); if (!src) return;
+  let box = document.getElementById('sxprint'); if (!box) { box = document.createElement('div'); box.id = 'sxprint'; document.body.appendChild(box); }
+  box.innerHTML = src.outerHTML; document.documentElement.classList.add('sxprinting');
+  const done = () => { document.documentElement.classList.remove('sxprinting'); box.innerHTML = ''; removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done); try { window.print(); } catch {} setTimeout(() => { if (!matchMedia('print').matches) done(); }, 1500);
+}
+const sxLate = () => recs('deals').filter(d => d.invoiced && d.status !== 'Paid' && d.status !== 'Declined' && d.payBy && d.payBy < today()).sort((a, b) => a.payBy.localeCompare(b.payBy));
+const sxLateRow = d => { const n = diffDays(d.payBy, today()); return `<div class="sxnudge"><b>🧾 ${esc(titleOf(d))} has not paid ${esc(eur(num(d.fee) * (1 + (num(d.invVat ?? 21) || 0) / 100)))} (${plural(n, 'day')} late)</b><span>Invoice ${esc(d.invNo || '')}${d.invDate ? ' · sent ' + esc(shortDate(d.invDate)) : ''} · due ${esc(shortDate(d.payBy))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="paid" data-id="${d.id}">Paid</button><button type="button" class="btn small" data-sx="remind" data-id="${d.id}">Send a reminder</button><button type="button" class="btn small ghost" data-sx="inv" data-id="${d.id}">Invoice</button></div></div>`; };
+const sxRemindText = d => { const b = sxBiz(), tot = (num(d.fee) || 0) * (1 + (num(d.invVat ?? b.vat) || 0) / 100);
+  return `Hi ${d.contact ? String(d.contact).split(' ')[0] : 'there'},\n\nI hope you are doing well! A friendly reminder that invoice ${d.invNo || ''} for our collaboration (${eur(tot)}, sent on ${niceDate(d.invDate || '')}) was due on ${niceDate(d.payBy)}. Could you let me know when the payment is planned? I have attached the invoice again for you.\n\nThank you so much and have a lovely day!\n\n${b.name || ''}`.trim(); };
+function sxInvPanel() {
+  const ds = recs('deals').filter(d => num(d.fee) && d.status !== 'Declined' && (d.invNo || ['Confirmed', 'Creating', 'Delivered'].includes(d.status)) && !(d.status === 'Paid' && (d.payBy || '') < addDays(today(), -60)))
+    .sort((a, b) => (a.invNo ? 1 : 0) - (b.invNo ? 1 : 0) || (a.payBy || a.due || '9').localeCompare(b.payBy || b.due || '9')).slice(0, 8);
+  const body = ds.length ? `<div class="lrows">${ds.map(d => `<div class="lrow"><button class="lmain" data-act="open" data-id="${d.id}"><b>${esc(titleOf(d))}</b><span>${esc(d.invNo ? [d.invNo, d.status === 'Paid' ? 'paid' : 'due ' + relDay(d.payBy)].join(' · ') : [d.status, 'ready to invoice'].join(' · '))}</span></button><span class="lside">${esc(eur(num(d.fee)))}</span><button type="button" class="btn small ${d.invNo ? '' : 'primary'}" data-sx="inv" data-id="${d.id}">${d.invNo ? 'View' : 'Make invoice'}</button></div>`).join('')}</div>`
+    : quiet('A deal with a fee shows here once it is confirmed. One tap makes the invoice.');
+  return sxCard('inv', '🧾 Invoices', body + (sxBizReady() ? '' : `<p class="lnone">Add your invoice details once in <button type="button" class="chip link" data-sx="bizgo">Social settings</button>.</p>`));
+}
+
+/* 9 · Pace check: many posts and low energy or mood in this week's check-ins ⇒ a lighter week, with old best posts as suggested reposts */
+function sxPace() {
+  const t = today(), mon = weekMon(t), sun = addDays(mon, 6); if (sxP().sxPaceOff === mon) return null;
+  const n = recs('posts').filter(p => p.date >= mon && p.date <= sun).length;
+  const g = recs('sgoals').find(x => !x.done && x.metric === 'Posts' && num(x.target)), span = g && g.start && g.end ? Math.max(1, diffDays(g.start, g.end) + 1) : 7, goal = g ? Math.max(2, Math.round(num(g.target) * 7 / Math.max(7, span))) : null;
+  if (!(n >= 4 || (goal && n >= goal))) return null;
+  const low = new Map(); for (const c of recs('checkin').filter(c => c.date >= mon && c.date <= t)) { const e = num(c.energy), m = num(c.mood); if ((e != null && e <= 2) || (m != null && m <= 2)) { const k = low.get(c.date) || { e: false, m: false }; if (e != null && e <= 2) k.e = true; if (m != null && m <= 2) k.m = true; low.set(c.date, k); } }
+  if (low.size < 3) return null;
+  const used = new Set(recs('cideas').map(x => x.repost).filter(Boolean));
+  const re = recs('posts').filter(p => p.stage === 'Posted' && p.date && p.date <= addDays(t, -90) && !used.has(p.id)).sort((a, b) => (num(b.views) || 0) - (num(a.views) || 0)).slice(0, 2);
+  const what = [...low.values()].every(x => x.e) ? 'energy low' : [...low.values()].every(x => x.m) ? 'mood low' : 'energy or mood low';
+  return { n, days: low.size, what, re };
+}
+function sxPaceCard() {
+  const p = sxPace(); if (!p) return '';
+  return `<section class="panel sxcard sxpace" data-sxcard="pace"><div class="lph3"><h3 class="mh">🌿 ${plural(p.n, 'post')} this week, ${esc(p.what)} ${plural(p.days, 'day')}. A lighter week?</h3></div>
+    <p class="lnone">${p.re.length ? 'Reuse a post that did well instead of making something new. Suggestions only: pick one, or none.' : 'Move one post to next week, or keep the rest simple: a story instead of a reel.'}</p>
+    ${p.re.length ? `<div class="lrows">${p.re.map(x => `<div class="lrow"><button class="lmain" data-act="open" data-id="${x.id}"><b>♻️ ${esc(titleOf(x))}</b><span>${esc([shortDate(x.date), num(x.views) ? kfmt(num(x.views)) + ' views' : '', x.format].filter(Boolean).join(' · '))}</span></button><button type="button" class="btn small" data-sx="repost" data-id="${x.id}">Use as repost</button></div>`).join('')}</div>` : ''}
+    <div class="sxbtns"><button type="button" class="btn small ghost" data-sx="paceoff">Not this week</button><button type="button" class="chip link" data-act="go" data-v="social/plan">Planning</button></div></section>`;
+}
+
+/* 10 · Story ideas for today: three moments from her day (outfit, routine, dinner, workout, a shareable appointment), ticked per date */
+const SX_PRIVATE = /doctor|huisarts|\barts\b|dentist|tandarts|hospital|ziekenhuis|gyn|therap|psych|physio|fysio|health|gezond|blood|bloed|\btest|scan|vaccin|pharm|apotheek|clinic|kliniek|\bmri\b|echo|smear|uitstrijk|\bstd\b|\bsoa\b|consult|specialist|dermatolo|pregnan|zwanger|lawyer|advocaat|bank|tax|belasting|interview|sollicit/i;
+function sxStories(t = today()) {
+  const out = [], add = (key, emo, text, why) => { if (out.length < 3 && !out.some(x => x.key === key)) out.push({ key, emo, text, why }); };
+  try { const oid = C.closetDayOutfit?.(t), o = oid && (C.outfits?.() || []).find(x => x.id === oid), ps = C.closetDayPieces?.(t) || [];
+    if (o || ps.length) add('outfit', '👗', `Outfit of the day: a mirror clip of ${o ? o.name : ps.slice(0, 2).join(' and ')}`, 'Tag the pieces or add your LTK link'); } catch (e) { console.error(e); }
+  try { const r = rtnOn(t).find(x => ['Skin', 'Hair', 'Nails', 'Day'].includes(x.r.area)); if (r) add('rtn:' + r.r.id, r.r.area === 'Hair' ? '💇🏾‍♀️' : r.r.area === 'Nails' ? '💅' : '🧴', `Get ready with me: your ${titleOf(r.r).toLowerCase()}`, `${r.time ? r.time + ' · ' : ''}3 short clips, one per step`); } catch (e) { console.error(e); }
+  try { const m = recs('meals').find(x => x.date === t && x.slot === 'Dinner' && !x.away), name = m ? relName(m.recipe) || m.what || '' : ''; if (name) add('dinner', '🍝', `Cooking ${name}: one clip of the pan, one of the plate`, 'Tonight’s dinner'); } catch (e) { console.error(e); }
+  try { const w = recs('workouts').find(x => x.date === t && x.type !== 'Rest') || rtnOn(t).find(x => x.r.area === 'Workout')?.r; if (w) add('wo', '🏋🏾‍♀️', `${w.kind === 'rtn' ? titleOf(w) : w.type || 'Workout'} today: a 5-second clip or a post-workout selfie`, 'Your workout'); } catch (e) { console.error(e); }
+  try { for (const a of recs('appts').filter(a => a.date === t && !['Doctor', 'Dentist', 'Physio', 'Therapy'].includes(a.type) && !SX_PRIVATE.test([a.type, a.what, a.provider, a.notes].join(' ')))) add('appt:' + a.id, APPT_EMO[a.type] || '📅', `${titleOf(a)}: a before and after`, a.time ? 'at ' + a.time : 'Your appointment');
+    for (const n of recs('calnote').filter(n => n.date === t && n.name && !SX_PRIVATE.test([n.name, n.where, n.notes].join(' ')))) add('cal:' + n.id, '📅', `${n.name}: one moment from it`, n.time ? 'at ' + n.time : 'In your calendar'); } catch (e) { console.error(e); }
+  for (const [k, e, x, w] of [['f1', '☕', 'Your morning coffee or tea moment', 'Easy and calm'], ['f2', '🗳️', 'A poll: ask what they want to see next', 'Gets replies'], ['f3', '🌇', 'One quiet view from your day', 'No talking needed']]) add(k, e, x, w);
+  return out;
+}
+const sxStoryState = (t = today()) => { const s = sxP().sxStory || {}; return s.d === t ? s : { d: t, done: [] }; };
+function sxStoryCard(onToday) {
+  const t = today(), st = sxStoryState(t), done = new Set(st.done || []), l = sxStories(t);
+  if (onToday && (st.hide || l.every(x => done.has(x.key)) || new Date().getHours() >= 13)) return '';
+  const body = `<div class="sxstories">${l.map(x => `<button type="button" class="sxtick ${done.has(x.key) ? 'on' : ''}" data-sx="story" data-v="${esc(x.key)}" aria-pressed="${done.has(x.key)}"><span class="sxbox">${done.has(x.key) ? '✓' : ''}</span><span class="sxsemo">${x.emo}</span><span class="sxst"><b>${esc(x.text)}</b><small>${esc(x.why)}</small></span></button>`).join('')}</div>`;
+  return onToday ? `<section class="panel tblk" data-tblk="sxstory"><div class="lph3"><h3 class="mh">📸 Story ideas for today</h3><button type="button" class="chip link" data-sx="storyhide">Hide for today</button></div>${body}</section>`
+    : sxCard('story', '📸 Story ideas for today', body, `<span class="lnone">${done.size ? `${[...done].filter(k => l.some(x => x.key === k)).length} of ${l.length} shared` : 'from your day'}</span>`);
+}
+
+/* 11 · Gifted products: what she promised, the due date, the thank-you; a nudge 2 days before it is due */
+const sxGiftDue = () => recs('gifted').filter(r => sxGiftOpen(r) && r.due && r.due <= addDays(today(), 2)).sort((a, b) => a.due.localeCompare(b.due));
+const sxGiftThanks = () => recs('gifted').filter(r => !r.thanked && r.received && r.received >= addDays(today(), -30) && r.received <= addDays(today(), -1));
+const sxGiftRow = r => `<div class="sxnudge"><b>🎁 ${esc(r.promised)} for ${esc(r.brand || titleOf(r))} is due ${esc(relDay(r.due))}</b><span>${esc(titleOf(r))}${r.thanked ? '' : ' · thank-you not sent yet'}</span><div class="sxbtns"><button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Add the posted link</button>${r.thanked ? '' : `<button type="button" class="btn small" data-sx="thanks" data-id="${r.id}">Copy a thank-you</button>`}</div></div>`;
+const sxThanksText = r => `Hi${r.contact ? ' ' + String(r.contact).split(' ')[0] : ''}! Thank you so much for the ${r.name || 'package'}${r.brand ? ' from ' + r.brand : ''}. It arrived safely and I love it already. ${r.promised && r.promised !== 'Nothing' ? `I will share it in a ${r.promised.toLowerCase()}${r.due ? ' by ' + shortDate(r.due) : ''}. ` : ''}Thanks for thinking of me! ${sxBiz().name || ''}`.trim();
+function sxGiftTop() {
+  const all = recs('gifted'), open = all.filter(sxGiftOpen).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), due = sxGiftDue(), thx = sxGiftThanks().filter(r => !due.includes(r));
+  const known = new Set(all.map(r => r.from).filter(Boolean)), fromBeauty = recs('beauty').filter(b => b.gifted && !known.has(b.id) && (b.bought || iso(new Date(b.created || 0))) >= addDays(today(), -60)).slice(0, 3);
+  const tiles = `<div class="tiles lt3"><div class="tile"><div class="k">To post</div><div class="v">${open.length}</div><div class="h">${open[0]?.due ? 'next ' + esc(relDay(open[0].due)) : 'nothing promised'}</div></div><div class="tile"><div class="k">Thank-yous to send</div><div class="v">${all.filter(r => !r.thanked).length}</div><div class="h">a short message is enough</div></div><div class="tile"><div class="k">This year</div><div class="v">${all.filter(r => String(r.received || '').startsWith(today().slice(0, 4))).length}</div><div class="h">${esc(eur(all.filter(r => String(r.received || '').startsWith(today().slice(0, 4))).reduce((n, r) => n + (num(r.value) || 0), 0)) || '€0')} in products</div></div></div>`;
+  const nudges = [...due.map(sxGiftRow), ...thx.slice(0, 2).map(r => `<div class="sxnudge"><b>💌 Say thank you to ${esc(r.brand || 'the brand')}</b><span>${esc(titleOf(r))} arrived ${esc(relDay(r.received))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="thanks" data-id="${r.id}">Copy a thank-you</button><button type="button" class="btn small ghost" data-sx="thanked" data-id="${r.id}">Sent</button></div></div>`),
+    ...fromBeauty.map(b => `<div class="sxnudge"><b>🎁 ${esc(titleOf(b))} was a gift${b.giftFrom ? ' from ' + esc(b.giftFrom) : ''}. From a brand?</b><span>Track what you promised and the thank-you here.</span><div class="sxbtns"><button type="button" class="btn small" data-sx="giftfrom" data-id="${b.id}">Gifted by a brand</button></div></div>`)];
+  return `${tiles}<div class="ltools"><button type="button" class="btn small primary" data-sx="giftnew">+ PR package</button></div>${nudges.length ? sxRow(nudges.map(h => `<div class="sxcell">${h}</div>`).join('')) : ''}`;
+}
+
+/* 12 · Brand inbox: every pitch with a status, a quick add, Won becomes a deal on tap, nudges to reply and follow up */
+const SX_PF = [['open', 'Open', r => !['Won', 'Declined'].includes(r.status)], ['New', 'New'], ['Replied', 'Replied'], ['Waiting', 'Waiting'], ['Negotiating', 'Talks'], ['closed', 'Closed', r => ['Won', 'Declined'].includes(r.status)]];
+const SX_NEXT = { New: 'Replied', Replied: 'Waiting', Waiting: 'Negotiating', Negotiating: 'Won' };
+const sxPitchNudges = () => { const t = today(), out = [];
+  for (const r of recs('pitches')) { const st = r.status || 'New', since = r.statusAt || r.date || t;
+    if (st === 'New' && (r.date || t) <= addDays(t, -2)) out.push({ r, k: 'reply', text: `📩 ${titleOf(r)} wrote ${relDay(r.date)}. Reply today?`, btn: ['replied', 'Replied'] });
+    else if (st === 'Waiting' && since <= addDays(t, -5)) out.push({ r, k: 'follow', text: `⏳ No answer from ${titleOf(r)} in ${plural(diffDays(since, t), 'day')}. Follow up?`, btn: ['followed', 'Followed up'] });
+    else if (r.followUp && r.followUp <= t && !['Won', 'Declined'].includes(st)) out.push({ r, k: 'follow', text: `⏰ Follow up with ${titleOf(r)} ${r.followUp === t ? 'today' : '(was ' + relDay(r.followUp) + ')'}`, btn: ['followed', 'Followed up'] }); }
+  return out; };
+const sxPitchNudge = x => `<div class="sxnudge"><b>${esc(x.text)}</b><span>${esc([x.r.channel, x.r.what].filter(Boolean).join(' · ').slice(0, 90))}</span><div class="sxbtns"><button type="button" class="btn small primary" data-sx="${x.btn[0]}" data-id="${x.r.id}">${x.btn[1]}</button>${x.k === 'follow' ? `<button type="button" class="btn small" data-sx="fucopy" data-id="${x.r.id}">Copy a follow-up</button>` : ''}<button type="button" class="btn small ghost" data-act="open" data-id="${x.r.id}">Open</button></div></div>`;
+function sxInbox() {
+  const all = recs('pitches'), f = L.sxPf || 'open', def = SX_PF.find(x => x[0] === f) || SX_PF[0], test = def[2] || (r => (r.status || 'New') === def[0]);
+  const list = all.filter(test).sort((a, b) => (b.date || '').localeCompare(a.date || '')), nud = sxPitchNudges();
+  const seg = `<div class="seg sxpseg" role="group" aria-label="Status">${SX_PF.map(([k, l, fn]) => { const n = all.filter(fn || (r => (r.status || 'New') === k)).length; return `<button type="button" data-sx="pf" data-v="${k}" aria-pressed="${k === f}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>`;
+  const add = `<form class="sxpadd" data-sxpadd><input class="finp" name="brand" placeholder="Brand that reached out" aria-label="Brand" autocomplete="off"><div class="seg sxch" role="group" aria-label="Came in by"><button type="button" data-sx="ch" data-v="Email" aria-pressed="${(L.sxCh || 'Email') === 'Email'}">✉️ Email</button><button type="button" data-sx="ch" data-v="DM" aria-pressed="${L.sxCh === 'DM'}">💬 DM</button></div><button type="submit" class="btn small primary">Add</button></form>`;
+  const rowP = r => { const st = r.status || 'New', nx = SX_NEXT[st];
+    return `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${r.channel === 'DM' ? '💬' : '✉️'} ${esc(titleOf(r))}</b><span>${esc(KINDS.pitches.sub(r))}${r.what ? ' · ' + esc(String(r.what).slice(0, 60)) : ''}</span></button>${st === 'Won' ? (r.deal && L.byId[r.deal] ? `<button type="button" class="chip" data-act="open" data-id="${r.deal}">🤝 Deal</button>` : `<button type="button" class="btn small primary" data-sx="todeal" data-id="${r.id}">Make it a deal</button>`) : nx ? `<button type="button" class="btn small" data-sx="${nx === 'Won' ? 'won' : 'pnext'}" data-id="${r.id}">${nx === 'Won' ? '🏆 Won' : '→ ' + nx}</button>` : ''}</div>`; };
+  return `<section class="panel sxcard sxinbox wide" data-sxcard="inbox"><div class="lph3"><h3 class="mh">📩 Brand inbox</h3><span class="lnone">${plural(all.filter(SX_PF[0][2]).length, 'open pitch', 'open pitches')}</span></div>${add}${seg}
+    ${nud.length ? `<div class="sxnudges">${nud.slice(0, 3).map(sxPitchNudge).join('')}</div>` : ''}
+    ${list.length ? `<div class="lrows">${list.slice(0, 12).map(rowP).join('')}</div>` : quiet(all.length ? 'Nothing here with this status.' : 'Every email or DM from a brand goes here, so nothing gets lost. Add the first one above.')}</section>`;
+}
+
+/* where it shows: Social › Ideas, Earn (Deals and Income), Today, Mind, Social › Today, Social settings */
+const sxEarnNudges = () => { const h = [...sxLate().map(sxLateRow), ...sxGiftDue().map(sxGiftRow)]; return h.length ? sxRow(h.map(x => `<div class="sxcell">${x}</div>`).join('')) : ''; };
+function sxTodayCard() {
+  const rows = [...sxLate().slice(0, 2).map(sxLateRow), ...sxGiftDue().slice(0, 2).map(sxGiftRow), ...sxPitchNudges().slice(0, 2).map(sxPitchNudge)];
+  return rows.length ? `<section class="panel tblk" data-tblk="sxbiz"><div class="lph3"><h3 class="mh">💼 Content business</h3><button class="chip link" data-act="go" data-v="social/collabs">Deals</button></div><div class="sxnudges">${rows.join('')}</div></section>` : '';
+}
+{ const s = PAGES['social/ideas']?.segs?.[0]; if (s) { const o = s.top; s.top = () => { let x = ''; try { x = sxLifeStrip(); } catch (e) { console.error(e); } return x + (o ? o() : ''); }; } }
+{ const s = PAGES['social/collabs']?.segs?.[0]; if (s) { const o = s.top; s.top = () => { let x = ''; try { x = sxEarnNudges() + sxInbox(); } catch (e) { console.error(e); } return x + (o ? o() : ''); }; } }
+const sxInsert = (host, html, where = '.panels') => { if (!html) return; const at = host.querySelector(where); at ? at.insertAdjacentHTML('beforebegin', html) : host.insertAdjacentHTML('beforeend', html); };
+for (const [k, f] of [['social/income', () => sxEarnNudges() + sxRow(sxInvPanel())], ['social/today', () => sxRow(sxPaceCard() + sxStoryCard(false))], ['plan/mind', () => sxRow(sxPaceCard())]]) {
+  const pg = PAGES[k]; if (!pg?.render) continue; const o = pg.render;
+  pg.render = h => { o(h); try { sxInsert(h, f()); } catch (e) { console.error(e); } };
+}
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const s = sxStoryCard(true) + sxTodayCard(); if (s) out.admin = s + (out.admin || ''); } catch (e) { console.error(e); } return out; }; }
+{ const o = secOwn; secOwn = sec => { const h = o(sec); if (sec !== 'social') return h; let x = ''; try { x = sxBizPanel(); } catch (e) { console.error(e); } return h ? h.replace(/<\/div>$/, x + '</div>') : `<div class="secown">${x}</div>`; }; }
+// a deal with a fee: "Make invoice" at the top of its editor
+{ const o = openEditor; openEditor = (kind, id, preset) => { const res = o(kind, id, preset); try { const r = id && L.byId[id]; if (kind === 'deals' && r && num(r.fee)) document.querySelector('#scrim .sb')?.insertAdjacentHTML('afterbegin', `<div class="lpostpub sxinvbar"><button type="button" class="btn small primary" data-sx="inv" data-id="${r.id}">🧾 ${r.invNo ? 'View invoice ' + esc(r.invNo) : 'Make invoice'}</button><span class="lnone">${r.invNo ? `Sent ${esc(shortDate(r.invDate))} · due ${esc(shortDate(r.payBy))}` : `${esc(eur(num(r.fee)))} plus VAT, due in 14 days`}</span></div>`); } catch (e) { console.error(e); } return res; }; }
+
+document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-sxbiz]')) return; const k = c.dataset.sxbiz, v = ['vat', 'next'].includes(k) ? num(c.value) : c.value.trim(); sxSave({ sxBiz: { ...(sxP().sxBiz || {}), [k]: v } }).then(() => C.toast('Saved')); });
+document.addEventListener('submit', async e => { const f = e.target.closest?.('[data-sxpadd]'); if (!f || !C) return; e.preventDefault(); const v = f.brand.value.trim(); if (!v) { f.brand.focus(); return; }
+  try { const t = today(); await create('pitches', { name: v, status: 'New', channel: L.sxCh || 'Email', date: t, statusAt: t, followUp: addDays(t, 2) }); C.toast(`📩 ${v} is in your brand inbox`); C.render(); } catch (err) { failed(err); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-sx]'); if (!b || !C) return;
+  const a = b.dataset.sx, r = b.dataset.id ? L.byId[b.dataset.id] : null, t = today();
+  try {
+    if (a === 'lifeok') { const x = sxLife().find(y => y.key === b.dataset.v); if (!x) return; await create('cideas', { name: x.name, type: 'Post idea', status: 'Idea', source: 'From your life', life: x.key, format: x.format, desc: x.why }); C.toast('💡 Saved under Content ideas'); C.render(); }
+    else if (a === 'lifeskip') { await sxSave({ sxSkip: [...new Set([...(sxP().sxSkip || []), b.dataset.v])].slice(-200) }); C.toast('Skipped. It won’t come back.'); C.render(); }
+    else if (a === 'bizgo') { C.closeSheet(); C.go('social/settings'); }
+    else if (a === 'inv' && r) await sxMakeInvoice(r.id);
+    else if (a === 'print') sxPrint();
+    else if (a === 'paid' && r) { await save(r, { status: 'Paid', paidOn: t }); C.toast(`💶 ${titleOf(r)} paid`); C.render(); }
+    else if (a === 'remind' && r) await sxCopy(sxRemindText(r), 'Reminder copied. Paste it in your email to the brand.');
+    else if (a === 'repost' && r) { await create('cideas', { name: 'Repost: ' + titleOf(r), type: 'Post idea', status: 'Idea', source: 'Pace check', repost: r.id, ...(r.format ? { format: r.format } : {}), ...(r.platforms ? { platforms: r.platforms } : {}), desc: 'A lighter week: reuse what worked.' }); C.toast('♻️ Saved under Content ideas. Plan it when it suits you.'); C.render(); }
+    else if (a === 'paceoff') { await sxSave({ sxPaceOff: weekMon(t) }); C.render(); }
+    else if (a === 'story') { const s = sxStoryState(t), d = new Set(s.done || []); d.has(b.dataset.v) ? d.delete(b.dataset.v) : d.add(b.dataset.v); await sxSave({ sxStory: { ...s, d: t, done: [...d] } }); C.render(); }
+    else if (a === 'storyhide') { await sxSave({ sxStory: { ...sxStoryState(t), d: t, hide: true } }); C.render(); }
+    else if (a === 'giftnew') openEditor('gifted', null, { received: t, promised: 'Story', due: addDays(t, 7) });
+    else if (a === 'giftfrom' && r) { const id = await create('gifted', { name: titleOf(r), brand: r.brand || r.giftFrom || '', contact: r.giftFrom && r.giftFrom !== r.brand ? r.giftFrom : '', received: r.bought || t, promised: 'Story', due: addDays(t, 7), from: r.id, ...(r.photo ? { photo: r.photo } : {}), ...(r.url ? { url: r.url } : {}), ...(num(r.origPrice ?? r.price) ? { value: num(r.origPrice ?? r.price) } : {}) }); C.toast('🎁 Added to Gifted. Check what you promised.'); openEditor('gifted', id); }
+    else if (a === 'thanks' && r) { await sxCopy(sxThanksText(r), 'Thank-you copied. Paste it in your DM or email.'); if (!r.thanked) await save(r, { thanked: true }); C.render(); }
+    else if (a === 'thanked' && r) { await save(r, { thanked: true }); C.render(); }
+    else if (a === 'pf') { L.sxPf = b.dataset.v; C.render(); }
+    else if (a === 'ch') { L.sxCh = b.dataset.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    else if (a === 'pnext' && r) { const nx = SX_NEXT[r.status || 'New']; await save(r, { status: nx, statusAt: t, ...(nx === 'Waiting' ? { followUp: addDays(t, 5) } : {}) }); C.toast(`📩 ${titleOf(r)}: ${nx.toLowerCase()}`); C.render(); }
+    else if (a === 'replied' && r) { await save(r, { status: 'Replied', statusAt: t, followUp: addDays(t, 3) }); C.render(); }
+    else if (a === 'followed' && r) { await save(r, { status: 'Waiting', statusAt: t, followUp: addDays(t, 5) }); C.toast('Next follow-up in 5 days'); C.render(); }
+    else if (a === 'fucopy' && r) await sxCopy(`Hi${r.contact ? ' ' + String(r.contact).split(' ')[0] : ''}! I wanted to follow up on my last message about working together. I would love to hear what you think. Have a lovely day! ${sxBiz().name || ''}`.trim());
+    else if (a === 'won' && r) { await save(r, { status: 'Won', statusAt: t }); C.toast(`🏆 ${titleOf(r)} won. Make it a deal when you are ready.`); C.render(); }
+    else if (a === 'todeal' && r) { const id = await create('deals', { name: titleOf(r), status: 'Confirmed', type: num(r.fee) ? 'Paid' : 'Other', ...(r.contact ? { contact: r.contact } : {}), ...(num(r.fee) ? { fee: num(r.fee) } : {}), ...(r.what ? { agreement: r.what } : {}), pitch: r.id }); await save(L.byId[r.id] || r, { status: 'Won', statusAt: t, deal: id }); C.toast(`🤝 ${titleOf(r)} is a deal now`); openEditor('deals', id); }
+  } catch (err) { failed(err); }
+});
+
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),

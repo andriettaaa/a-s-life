@@ -3482,3 +3482,65 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 .stepper .stepn.unk { color: var(--muted); }
 .cntset { display: flex; flex-direction: column; gap: 12px; }
 .cntset .finp { font-size: 22px; text-align: center; }
+
+/* Social as content strategist, 7 to 12: life ideas, invoices, pace check, story ideas, gifted products, brand inbox */
+.sxrow { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 16px; }
+.sxrow > * { flex: 1 1 340px; min-width: 0; margin: 0 !important; }
+.sxcard .lph3 { flex-wrap: wrap; gap: 4px 10px; }
+.sxcard .lph3 .mh { flex: 1 1 auto; min-width: 0; }
+.sxbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.sxnudges { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; }
+.sxnudge { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); box-sizing: border-box; }
+.sxnudge > b { font-size: 14.5px; line-height: 1.35; }
+.sxnudge > span { color: var(--muted); font-size: 13px; }
+.sxnudge .sxbtns { margin-top: auto; padding-top: 8px; }
+.sxcell { display: flex; }
+.sxcell > .sxnudge { flex: 1 1 auto; }
+.sxlife { margin: 0 0 16px; }
+.sxlife .lph3 { flex-wrap: wrap; gap: 4px 10px; }
+.sxlcards { display: flex; flex-wrap: wrap; gap: 12px; }
+.sxlcard { flex: 1 1 260px; min-width: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.sxlcard > img, .sxlcard > .sxlemo { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: var(--surface); display: grid; place-items: center; font-size: 26px; grid-row: span 2; }
+.sxlcard .sxlmain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sxlcard .sxlmain small { color: var(--muted); }
+.sxlcard .sxbtns { grid-column: 2; margin-top: 4px; }
+.sxstories { display: flex; flex-direction: column; gap: 8px; }
+.sxtick { display: grid; grid-template-columns: 24px 28px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
+.sxtick .sxbox { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--surface); box-sizing: border-box; }
+.sxtick.on .sxbox { background: var(--accent); border-color: var(--accent); }
+.sxtick.on .sxst b { text-decoration: line-through; color: var(--muted); }
+.sxtick .sxsemo { font-size: 22px; text-align: center; }
+.sxtick .sxst { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sxtick .sxst small { color: var(--muted); }
+.sxinbox { margin: 0 0 16px; }
+.sxpadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
+.sxpadd .finp { flex: 1 1 200px; min-width: 0; }
+.sxpseg { display: flex; margin: 0 0 10px; }
+.sxpseg button small { opacity: .7; font-weight: 600; }
+.sxinvbar { padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.sxbizset .fsetcol textarea { width: 100%; }
+/* the invoice: on screen inside the sheet, on paper as one A4 page */
+.sxinvwrap { overflow-x: auto; }
+.sxinv { background: #fff; color: #1d1d1f; border-radius: 12px; border: 1px solid var(--line); padding: 28px 26px; font-size: 13.5px; line-height: 1.5; max-width: 760px; margin: 0 auto; box-sizing: border-box; }
+.sxinv h1 { font-size: 26px; margin: 0; letter-spacing: -.02em; color: #1d1d1f; }
+.sxinvh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.sxinvno { margin: 2px 0 0; color: #6e6e73; font-family: var(--mono, monospace); }
+.sxfrom { text-align: right; color: #3a3a3c; } .sxfrom b { display: block; color: #1d1d1f; font-size: 15px; }
+.sxinvmeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.sxinvmeta > div { display: flex; flex-direction: column; } .sxinvmeta small { color: #6e6e73; text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; margin-top: 6px; }
+.sxinvmeta > div:last-child { text-align: right; }
+.sxinvt { width: 100%; border-collapse: collapse; }
+.sxinvt th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: #6e6e73; border-bottom: 1px solid #d2d2d7; padding: 6px 0; }
+.sxinvt td { padding: 8px 0; border-bottom: 1px solid #ececf0; vertical-align: top; }
+.sxinvt th:last-child, .sxinvt td:last-child { text-align: right; white-space: nowrap; padding-left: 16px; }
+.sxinvt tfoot td { border-bottom: 0; padding: 4px 0; } .sxinvt tfoot tr:first-child td { padding-top: 12px; }
+.sxinvt .sxtot td { font-weight: 700; font-size: 16px; border-top: 2px solid #1d1d1f; padding-top: 8px; }
+.sxpay { margin: 22px 0 0; color: #3a3a3c; }
+#sxprint { display: none; }
+@media print {
+  @page { size: A4; margin: 18mm; }
+  html.sxprinting body > :not(#sxprint) { display: none !important; }
+  html.sxprinting body { overflow: visible !important; background: #fff !important; }
+  html.sxprinting #sxprint { display: block; }
+  html.sxprinting #sxprint .sxinv { border: 0; padding: 0; max-width: none; border-radius: 0; font-size: 11pt; }
+}

@@ -5163,6 +5163,9 @@ async function start(session) {
     // the UV index per hour of a day (24 values, local time), for the SPF card
     wxUV: d => WX.uv?.[wxMain()]?.[d] || null,
     closetDayOutfit: d => S.days?.[d]?.outfit || '',
+    // Social › your life as content and story ideas: how often each piece was worn between two dates, and the pieces of one day
+    closetWorn: (from, to) => { const n = {}; for (const [d, r] of Object.entries(S.days || {})) if (d >= from && d <= to && r) for (const id of dayItems(r)) n[id] = (n[id] || 0) + 1; return S.items.filter(i => n[i.id]).map(i => ({ id: i.id, name: i.name || 'Piece', photo: i.photo || '', cat: i.cat || '', n: n[i.id] })); },
+    closetDayPieces: d => dayItems(S.days?.[d] || {}).map(id => S.byId?.[id]?.name).filter(Boolean),
     // Check your closet (in Life): the pieces in your closet, and saving a change on one
     closetCheckList: () => S.items.filter(inCloset).map(it => ({ ...it, kind: 'items' })).sort((a, b) => String(a.cat || a.category || '').localeCompare(String(b.cat || b.category || '')) || String(a.name || '').localeCompare(String(b.name || ''))),
     closetPatch: (id, patch) => { const cur = S.byId[id]; if (!cur) return Promise.resolve(); const doc = { ...noId(cur), ...patch, updated: Date.now() }; for (const k of Object.keys(doc)) if (doc[k] == null) delete doc[k]; return DB.put('items', id, doc); },
