@@ -546,3 +546,17 @@ Rules and her own data, no AI; suggestions she taps or skips.
 10. **Hand care:** cuticle oil twice a day and hand cream as a tiny routine with a streak.
 11. **Allergy watch:** reactions per product (and HEMA-free or not), a warning before using one again.
 12. **Supply restock:** low supplies to the wishlist or shopping list on tap.
+
+## Closet as stylist (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Colour palette:** she picks her best colours once; wishes and outfits show whether they fit.
+2. **30 wears test:** on a clothing wish, how many outfits it makes and how often she wears similar pieces: will she wear it 30 times?
+3. **Wear what you forgot:** a piece not worn in 90 days in an outfit for tomorrow's weather, as a suggestion.
+4. **Care and repair:** per piece a small to-do (button, cobbler, dry clean), with a nudge when its season starts.
+5. **Sell or donate:** pieces not worn in a year, one by one: keep, sell (with a price hint) or donate.
+6. **Season switch:** at the start of a season what goes into storage, what comes out and what is missing.
+7. **Dress for the occasion:** for appointments with a dress code word (meeting, wedding, party, date, sport), three outfits from her closet with the weather; picking one plans it on that day.
+8. **Fit notes:** notes on what fits her (high waist, wide leg, wrap...); matching wishes and outfits get a ✓.
+9. **Outfit repeat check:** only on content days, a note when an outfit was posted recently, with a fresh swap.
+10. **Style DNA:** her style mix from what she wears most; wishes outside her style get a note.
+12. **Packing from outfits:** the packing list follows from the planned travel outfits ("8 pieces make 9 outfits").
