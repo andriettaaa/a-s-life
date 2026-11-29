@@ -2064,6 +2064,8 @@ function stampWish(kind, id, data) {
 /* ---------- follow-up questions: right after you save something, the logical next steps as suggestions you tap or skip ----------
    (DESIGN: Follow-up questions in the rest of the app). Nothing happens unless you tap it. */
 L.fuQueue = L.fuQueue || [];
+// clothing: a clothing category or a clothing shop (for a new closet piece)
+const FU_CLOTHES = /cloth|kleding|shoes|schoenen|fashion|zara|h ?& ?m|\bhm\b|arket|\bcos\b|mango|primark|uniqlo|zalando|about you|weekday|monki|other stories|massimo|bershka|pull ?& ?bear|stradivarius|na-kd|nakd|shein|vinted|asos|wehkamp|nike|adidas|only\b|vero moda|costes|we fashion|sissy.?boy|guess|levi|tommy|calvin|esprit|c ?& ?a\b/i;
 const FU_SHOPS = /kruidvat|etos|douglas|ici paris|sephora|rituals|lookfantastic|notino|di\b|holland|ah\b|albert heijn|jumbo|action|hema|ikea|zara|h&m|primark|bol\b|amazon|coolblue|mediamarkt|blokker|xenos|jysk|kwantum/i;
 // recent expenses that could be this purchase: last 3 weeks, everyday spends, not yet linked to it, the best match first
 function fuSpends(id, re, price) {
@@ -13411,6 +13413,11 @@ return {
   search, openFound, settingsPanels, allShops,
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   canBuyWish: () => fAccs().length > 0,
+  // a new closet piece: recent spends that could be it (last 3 weeks, a clothing category or shop, or the shop or brand you typed; the closest amount first)
+  closetSpends: (id, price, words = []) => { try { if (!C || L.status !== 'ok') return [];
+    const extra = words.map(w => norm(w || '').replace(/[^a-z0-9& ]+/g, ' ').trim()).filter(w => w.length > 2);
+    const re = extra.length ? new RegExp(`${FU_CLOTHES.source}|${extra.join('|')}`, 'i') : FU_CLOTHES;
+    return fuSpends(id, re, num(price)).map(x => ({ id: x.id, name: x.name || '', shop: shopOfTx(x.name) || x.name || '', amount: num(x.amount) || 0, date: x.date, shared: [].concat(x.items || []).some(e => e.k === 'closet') })); } catch (e) { console.error(e); return []; } },
   // the closet links a piece to a bank purchase: it shows under "What you bought" on that purchase
   async linkBuy(txId, entry) { const tx = L.byId[txId]; if (!tx || !C) return; const items = [].concat(tx.items || []).filter(e => !(e.k === entry.k && e.id === entry.id)); await putMany([{ id: tx.id, kind: 'ftx', data: { ...dataOf(tx), items: [...items, entry] } }], null, `Linked ${entry.n || 'a piece'} to ${tx.name || 'a purchase'}`); },
   newRecord: kind => KINDS[kind] && openEditor(kind, null),

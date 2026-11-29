@@ -4293,6 +4293,8 @@ function openEditor(id, opts = {}) {
       closeSheet(); toast(status === 'wishlist' ? (id && !review ? 'Saved' : 'On your wishlist') : review || buying || !id ? 'Added to your closet' : 'Saved');
       const next = inboxItems()[0];
       if (review && next) setTimeout(() => openEditor(next.id), 80);
+      // a piece you just added (not a wish, not an edit): the logical next questions as suggestions; nothing happens unless you tap
+      else if (!id && !review && !buying && status === 'closet' && window.LIFE?.fuSheet) setTimeout(() => { try { closetFollow(newId); } catch (err) { console.error(err); openItem(newId); } }, 450);
       else if (!id || buying) setTimeout(() => openItem(newId), 80);
     } catch (e) {
       st.textContent = !navigator.onLine ? "You're offline. Try again when you're connected." : 'Could not save. Check your connection and try again.';
@@ -4301,6 +4303,96 @@ function openEditor(id, opts = {}) {
   };
   $('#saveItem', sh).addEventListener('click', () => save(false));
   $('#saveWish', sh)?.addEventListener('click', () => save(true));
+  // opened from a follow-up question: straight to the care part, folded open
+  if (opts.focus === 'care') { const more = $('.lmore', sh); if (more) more.open = true; setTimeout(() => $('.caregroups', sh)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
+}
+/* ---------- follow-up questions after adding a piece (DESIGN: Follow-up questions in the rest of the app) ----------
+   bought? (link the spend), goes well with (3 pieces, save as outfit), care label, one in one out. Only what she taps happens. */
+const NEUTRALS = new Set(['Black', 'White', 'Grey', 'Beige', 'Brown', 'Navy', 'Denim', 'Gold', 'Silver']);
+const PAIRS = { tops: ['bottoms', 'shoes', 'outerwear', 'bags', 'accessories'], knitwear: ['bottoms', 'shoes', 'outerwear', 'bags'], bottoms: ['tops', 'shoes', 'knitwear', 'outerwear', 'bags'],
+  dresses: ['shoes', 'outerwear', 'bags', 'accessories', 'knitwear'], outerwear: ['tops', 'bottoms', 'shoes', 'dresses', 'knitwear'], shoes: ['bottoms', 'tops', 'outerwear', 'dresses', 'bags'],
+  bags: ['tops', 'bottoms', 'shoes', 'dresses'], accessories: ['tops', 'dresses', 'bottoms', 'bags'], activewear: ['activewear', 'shoes', 'outerwear'], swim: ['swim', 'accessories', 'bags'] };
+// how well two pieces go together: colours (a shared colour, or neutrals), the same season and occasion; null when they never meet
+function pairScore(a, b) {
+  const sa = a.seasons || [], sb = b.seasons || [];
+  if (sa.length && sb.length && !sa.some(x => sb.includes(x))) return null;
+  const ca = a.colors || [], cb = b.colors || [], bold = l => l.filter(c => !NEUTRALS.has(c) && c !== 'Multi');
+  let n = 0;
+  if (ca.some(c => cb.includes(c))) n += 3;
+  if (cb.length && cb.every(c => NEUTRALS.has(c))) n += 2; else if (ca.length && ca.every(c => NEUTRALS.has(c))) n += 1;
+  if (bold(ca).length && bold(cb).length && !bold(ca).some(c => cb.includes(c))) n -= 3;
+  if (ca.includes('Multi') && bold(cb).length) n -= 1;
+  if (sa.length && sb.length) n += 1;
+  if ((a.occasions || []).some(o => (b.occasions || []).includes(o))) n += 2;
+  if (b.photo) n += 2;
+  return n + Math.min(wearCount(b), 20) / 20;
+}
+function goesWith(it) {
+  const key = catKey(it.cat), order = PAIRS[key] || ['tops', 'bottoms', 'shoes'], season = seasonNow();
+  const pool = S.items.filter(i => i.id !== it.id && inCloset(i) && !i.sell);
+  const out = [];
+  for (const k of order) {
+    if (out.length >= 3) break;
+    const best = pool.filter(i => catKey(i.cat) === k && !out.includes(i)).map(i => [i, pairScore(it, i)]).filter(([, n]) => n != null && n >= 0)
+      .sort((x, y) => y[1] - x[1] || ((y[0].seasons || []).includes(season) ? 1 : 0) - ((x[0].seasons || []).includes(season) ? 1 : 0))[0];
+    if (best) out.push(best[0]);
+  }
+  return out;
+}
+const CARE_QUICK = [
+  ['easy', '🧺 30° · line dry', { wash: 'Machine 30°', dry: 'Line dry' }],
+  ['cotton', '40° · tumble dry low · iron medium', { wash: 'Machine 40°', dry: 'Tumble dry low', iron: 'Iron medium' }],
+  ['delicate', '🧶 Delicate · dry flat · steam only', { wash: 'Delicate cycle', dry: 'Dry flat', iron: 'Steam only' }],
+  ['hand', '🤲 Hand wash · dry flat', { wash: 'Hand wash', dry: 'Dry flat', iron: 'Do not iron' }],
+  ['sport', '🏃🏾‍♀️ 30° · no tumble dry · do not iron', { wash: 'Machine 30°', dry: 'No tumble dry', iron: 'Do not iron' }],
+  ['clean', '✨ Dry clean only', { wash: 'Do not wash', clean: 'Dry clean only' }]
+];
+const CARE_FIRST = { knitwear: ['delicate', 'hand', 'easy', 'clean'], outerwear: ['clean', 'easy', 'delicate', 'cotton'], activewear: ['sport', 'easy', 'cotton'], swim: ['hand', 'sport', 'easy'], dresses: ['easy', 'delicate', 'hand', 'clean'] };
+function closetFollow(id) {
+  const it = S.byId[id]; if (!it || !window.LIFE?.fuSheet) return;
+  const key = catKey(it.cat), patch = p => DB.put('items', id, { ...noId(S.byId[id] || it), ...p, updated: Date.now() });
+  // 1. bought? recent spends that could be it, the closest amount first
+  const spends = it.acquired === 'Gift' ? null : window.LIFE.closetSpends?.(id, it.price, [it.shop, it.brand]) || [];
+  const bought = spends && {
+    t: '💶 Did you buy it?', sub: spends.length ? 'Links the piece to the spend in Money' : 'No clothing spend in the last 3 weeks',
+    chips: [...spends.map(x => [`✅ Yes: link ${eur(x.amount)} at ${x.shop} · ${shortDate(x.date)}`, async () => {
+      const cur = S.byId[id] || it, p = { tx: x.id };
+      if ((cur.price == null || cur.price === '') && !x.shared) p.price = x.amount;
+      if (!cur.bought) Object.assign(p, { bought: x.date, boughtApprox: '', boughtUnknown: false });
+      if (!cur.shop && x.shop) p.shop = x.shop;
+      await window.LIFE.linkBuy(x.id, { k: 'closet', id, n: cur.name || 'Piece', q: 1, ...(p.price != null ? { p: p.price } : {}) });
+      await patch(p); toast(`Linked to ${x.shop}`);
+    }]), ['🎁 Gift', () => patch({ acquired: 'Gift' }).then(() => toast('Marked as a gift'))],
+    ['📦 Had it already', () => (it.bought ? Promise.resolve() : patch({ boughtUnknown: true })).then(() => toast('Noted: you had it already'))]]
+  };
+  // 2. goes well with: 3 pieces from her closet, and the four as an outfit
+  const go = goesWith(it);
+  const goes = go.length && {
+    t: '🤝 Goes well with', sub: 'Tap a piece to open it, or keep the look',
+    chips: [['💾 Save as outfit', async () => {
+      const ids = [id, ...go.map(i => i.id)], pieces = autoLayout(ids), order = { outerwear: 1, dresses: 2, bottoms: 2, tops: 3, knitwear: 3, shoes: 5, bags: 6, accessories: 7 };
+      pieces.forEach(p => p.z = order[catKey(S.byId[p.id]?.cat)] || 4);
+      await DB.put('outfits', uuid(), { name: `${it.name || 'New piece'} look`, occasion: (it.occasions || [])[0] || '', pieces, created: Date.now(), updated: Date.now() }); toast('Outfit saved');
+    }], ...go.map(i => [`${i.name || 'Piece'}`, () => { closeSheet(); setTimeout(() => openItem(i.id), 60); }])]
+  };
+  // 3. care label: the most common labels for this kind of piece, or the care part of the editor
+  const firstC = CARE_FIRST[key] || ['easy', 'cotton', 'delicate', 'hand', 'clean'], quick = firstC.map(k => CARE_QUICK.find(c => c[0] === k)).filter(Boolean).slice(0, 4);
+  const care = !careTags(it).length && {
+    t: '🏷️ Care label', sub: 'What the label inside says',
+    chips: [...quick.map(([, l, c]) => [l, () => patch({ care: { ...(it.care || {}), ...c } }).then(() => toast('Care saved'))]),
+      ['✏️ Fill in from the label', () => { closeSheet(); setTimeout(() => openEditor(id, { focus: 'care' }), 60); }]]
+  };
+  // 4. one in, one out: older pieces of the same kind, the least worn first
+  const made = it.created || Date.now(), lw = i => S.lastWorn?.[i.id] || '';
+  const old = S.items.filter(i => i.id !== id && inCloset(i) && !i.sell && catKey(i.cat) === key && (i.created || 0) < made)
+    .sort((a, b) => ((b.sub && b.sub === it.sub) ? 1 : 0) - ((a.sub && a.sub === it.sub) ? 1 : 0) || wearCount(a) - wearCount(b) || lw(a).localeCompare(lw(b))).slice(0, 3);
+  const out = old.length && {
+    t: '🔄 One in, one out?', sub: 'Goes on your Vinted list; you decide later to sell or give it away',
+    chips: [...old.map(i => [`👋 ${i.name || 'Piece'}`, () => DB.put('items', i.id, { ...noId(S.byId[i.id] || i), sell: 'Vinted', updated: Date.now() }).then(() => toast(`${i.name || 'Piece'} is on your Vinted list`))]), ['No, keep all', () => { }]]
+  };
+  const cards = [bought, goes, care, out].filter(c => c && c.chips.length);
+  if (!cards.length) return openItem(id);
+  window.LIFE.fuSheet(`${it.name || 'Piece'} added 🎉`, cards);
 }
 // distinct values you've used for a property, most used first
 function valuesOf(k) {
