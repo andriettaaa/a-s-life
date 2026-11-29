@@ -1944,7 +1944,7 @@ const PAGES = {
   'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
-  'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
+  'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
   'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: habitWeek }] },
   'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftsTop() }] },
   'care/mindful': { title: 'Mindfulness', segs: [{ kind: 'mindful', top: mindTop }, { kind: 'meditation', label: 'Sessions' }] },
@@ -2253,7 +2253,7 @@ async function del(id) {
 }
 async function putMany(rows, progress, label) {
   const now = new Date().toISOString();
-  const befores = rows.map(r => [r.id, r.kind, L.byId[r.id] ? dataOf(L.byId[r.id]) : null]);
+  const befores = rows.map(r => [r.id, L.byId[r.id]?.kind || r.kind, L.byId[r.id] ? dataOf(L.byId[r.id]) : null]); // the kind it had, so Undo also undoes a move (idea to post, Admin idea to Social)
   C.undoPush?.(label || `Imported ${plural(rows.length, 'record')}`, async () => {
     const back = befores.filter(b => b[2]), gone = befores.filter(b => !b[2]).map(b => b[0]);
     if (back.length) await putMany(back.map(([id, kind, data]) => ({ id, kind, data })), null, 'restore');
@@ -6424,6 +6424,69 @@ async function movePostIdeas() {
     await putMany(list.map(r => { const { stage, ...d } = dataOf(r); return { id: r.id, kind: 'cideas', data: { ...d, status: 'Idea', type: d.type || 'Post idea' } }; }), null, `Moved ${plural(list.length, 'post idea')} to Content ideas`);
   } catch (e) { try { localStorage.removeItem(key); } catch {} failed(e); }
 }
+/* ---------- Admin ideas that are really content ideas: they belong in Social › Ideas ----------
+   Rules only, no AI. A word that says she wants to MAKE something (a reel, a GRWM, a vlog, a caption) counts right away.
+   A softer word (video, post, story, tutorial) or a TikTok, Instagram or YouTube link counts only when nothing says it is
+   self-care (hair, skin, nails). She ticks what moves; what she unticks stays in Admin and is not asked about again.
+   The record keeps its id, so everything that points at it still finds it, and Undo puts it back. */
+const IDEA_MAKE = [[/\bgrwm\b|get ready with me/, 'GRWM'], [/\breels?\b/, 'reel'], [/\bvlogs?\b/, 'vlog'], [/\bhauls?\b/, 'haul'], [/\bunbox(ing)?\b/, 'unboxing'],
+  [/\bcarousels?\b/, 'carousel'], [/\bcaptions?\b/, 'caption'], [/\bhooks?\b/, 'hook'], [/\bcontent\b/, 'content'], [/day in (my|the) life/, 'day in my life'],
+  [/\b(\d+|x|three|five|ten) ways to\b/, 'a “ways to” format'], [/\bfilm(ing|ed)?\b|\bshoot\b|\bphoto ?shoot\b/, 'filming'], [/outfit ideas? (for|in) an? (video|reel|post)/, 'outfit video'],
+  [/review video|video review/, 'review video'], [/(make|film|record) a tutorial|tutorial (video )?for my/, 'tutorial to make'], [/\b(my|for) (feed|followers|channel)\b/, 'her feed']];
+const IDEA_SOFT = [[/\btik ?toks?\b/, 'TikTok'], [/\byoutube\b/, 'YouTube'], [/\bvideos?\b/, 'video'], [/\bposts?\b/, 'post'], [/\b(story|stories)\b/, 'story'], [/\btutorial\b/, 'tutorial']];
+const IDEA_SELF = /\b(hair|hairstyles?|bun|braids?|curls?|wig|skin|skincare|serum|spf|moisturi[sz]er|face mask|nails?|nail art|manicure|pedicure|lashes|brows?)\b/;
+const IDEA_SOCIAL_URL = /(tiktok|instagram|youtube|youtu)\.(com|be)/i;
+function contentWhy(r) {
+  if (!r || r.kind !== 'ideas') return '';
+  const t = [r.name, r.summary, r.notes].filter(Boolean).join(' ').toLowerCase(), url = String(r.url || '');
+  const hit = l => l.find(([re]) => re.test(t))?.[1];
+  const make = hit(IDEA_MAKE); if (make) return 'mentions ' + make;
+  if (IDEA_SELF.test(t) || ['Hair', 'Nails', 'Skin'].includes(r.area)) return '';
+  const soft = hit(IDEA_SOFT); if (soft) return 'mentions ' + soft;
+  const m = url.match(IDEA_SOCIAL_URL);
+  if (m && ['Look', 'Tutorial'].includes(r.what)) return `a ${r.what.toLowerCase()} from ${({ tiktok: 'TikTok', instagram: 'Instagram' })[m[1].toLowerCase()] || 'YouTube'}`;
+  return '';
+}
+const isContentIdea = r => !!contentWhy(r);
+const ideaMoveList = () => { const keep = new Set([].concat(C.prefs().ideaKeep || [])); return recs('ideas').filter(r => !keep.has(r.id) && isContentIdea(r)); };
+function ideaAsContent(r) {
+  const d = dataOf(r), was = [d.area && d.area !== 'Other' && d.area, d.what].filter(Boolean).join(' · ');
+  const out = { name: d.name || titleOf(r), status: 'Idea', type: 'Post idea', source: 'Admin ideas', desc: d.summary, url: d.url, photo: d.photo,
+    notes: [d.notes, was && `Was in Admin ideas as ${was}.`].filter(Boolean).join('\n'), created: d.created || Date.now() };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v != null && v !== ''));
+}
+// same id, new kind (like Make it a post): links from other records keep working; putMany adds the Undo that brings the old rows back
+async function ideasToSocial(list) {
+  if (!list.length) return;
+  // the toast with Undo comes from putMany, with this label
+  await putMany(list.map(r => ({ id: r.id, kind: 'cideas', data: ideaAsContent(r) })), null, `💡 Moved ${plural(list.length, 'idea')} to Social`);
+}
+function ideaMoveBar() {
+  const n = ideaMoveList().length;
+  return n ? `<div class="sugbar"><span>💡 <b>${plural(n, 'idea')}</b> ${n === 1 ? 'looks' : 'look'} like content. ${n === 1 ? 'It fits' : 'They fit'} in Social › Ideas.</span><button type="button" class="btn small primary" data-ideamove>Check and move</button></div>` : '';
+}
+function ideaMoveSheet() {
+  const list = ideaMoveList(); if (!list.length) { C.toast('No content ideas here'); return; }
+  const sh = C.sheet({ title: 'Move to Social › Ideas', body: `<p class="lnone">These look like content you want to make. Untick what is for yourself: it stays here.</p>
+    <div class="lrows" data-iml>${list.map(r => `<label class="lrow lbatch"><input type="checkbox" value="${r.id}" checked><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc(contentWhy(r))}</span></span></label>`).join('')}</div>`,
+    foot: `<span class="busy" data-imm></span><div class="spacer"></div><button class="btn" data-close>Close</button><button class="btn primary" data-imok>Move ${list.length} to Social</button>` });
+  const ok = sh.querySelector('[data-imok]'), ticked = () => [...sh.querySelectorAll('[data-iml] input:checked')].map(i => i.value);
+  sh.querySelector('[data-iml]').addEventListener('change', () => { const n = ticked().length; ok.textContent = n ? `Move ${n} to Social` : 'Keep them here'; });
+  ok.onclick = async () => {
+    const on = new Set(ticked()), go = list.filter(r => on.has(r.id)), stay = list.filter(r => !on.has(r.id)).map(r => r.id);
+    ok.disabled = true;
+    try {
+      if (stay.length) await C.savePrefs({ ideaKeep: [...new Set([...[].concat(C.prefs().ideaKeep || []), ...stay])].slice(-500) });
+      C.closeSheet();
+      if (go.length) await ideasToSocial(go); else { C.toast('They stay in Admin'); C.render(); }
+    } catch (e) { ok.disabled = false; failed(e); }
+  };
+}
+document.addEventListener('click', e => {
+  if (!C) return; if (e.target.closest?.('[data-ideamove]')) return ideaMoveSheet();
+  const one = e.target.closest?.('[data-idea2soc]'), r = one && L.byId[one.dataset.idea2soc];
+  if (r?.kind === 'ideas') { C.closeSheet(); ideasToSocial([r]).catch(failed); }
+});
 function postPanel(r) {
   if (!r.video && !r.photo) return '';
   const ig = !r.igId, tt = r.video;
@@ -7583,7 +7646,7 @@ function openEditor(kind, id, preset = {}) {
     return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
   });
@@ -7930,7 +7993,7 @@ function viewRecord(r) {
     ${r.notes ? `<p class="rvnotes">${esc(r.notes)}</p>` : ''}
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
-    foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
+    foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${r.kind === 'ideas' ? `<button class="btn" data-idea2soc="${r.id}">💡 To Social</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
   // swipe the card stack sideways for the next account
   if (r.kind === 'ftx') { let x0 = null; sh.addEventListener('pointerdown', e => { if (e.target.closest('[data-pcstack]')) x0 = e.clientX; }); sh.addEventListener('pointerup', async e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 40) return; sh._sw = Date.now(); const accs = fAccs().filter(a => !a.archived); if (accs.length < 2) return; const cur = L.byId[r.id], k = accs.findIndex(a => a.id === cur.account), nx = accs[(k + (dx < 0 ? 1 : accs.length - 1)) % accs.length]; try { await save(cur, { account: nx.id }); const box = sh.querySelector('.paycard'); if (box) box.outerHTML = payCard(L.byId[r.id]); } catch (err) { failed(err); } }); }
   sh.addEventListener('click', async e => {
