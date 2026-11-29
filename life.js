@@ -504,6 +504,7 @@ const KINDS = {
       F('nkcal', 'Own calories per serving', 'num', { half: 1 }), F('nprot', 'Own protein per serving', 'num', { unit: 'g', half: 1 }),
       F('ncarb', 'Own carbs per serving', 'num', { unit: 'g', half: 1 }), F('nfat', 'Own fat per serving', 'num', { unit: 'g', half: 1 }),
       F('steps', 'Steps', 'steplist'),
+      F('book', 'Book', 'text', { half: 1 }), F('page', 'Page', 'text', { half: 1 }),
       F('ingredients', 'Linked to your pantry', 'rel', { to: 'ingredients', multi: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }), F('feel', 'Feels like', 'multi', { options: FEELS }),
       F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
@@ -1705,13 +1706,32 @@ const inSeason = (m = monthNow()) => SEASONAL.filter(x => x[3].includes(m));
 // the words of a recipe that say what is in it: its name, ingredient lines and linked pantry items
 const recipeWords = r => [r.name, ...[].concat(r.ilines || []).map(x => typeof x === 'string' ? x : x?.n || ''), ...[].concat(r.ingredients || []).map(id => L.byId[id]?.name || ''), String(r.instructions || '').split(/bereiding|method|steps/i)[0]].join(' \n ');
 const seasonHits = (r, m = monthNow()) => { const t = recipeWords(r); return inSeason(m).filter(x => x[2].test(t)); };
-// a recipe from a photo of a cookbook page: the photo goes up now, tonight's run reads it and fills in the recipe
-async function recipeFromPage(file) {
-  try { C.toast('📷 Uploading the page…'); const path = await C.uploadPhoto(file); await create('recipes', { name: 'Recipe from a photo', pagePhoto: path, photo: path, needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'],
-    fillHow: 'This recipe is a photo of a cookbook page (field pagePhoto, a path in her photo storage; get a link with the photourl action). Read the page and fill name, ilines, steps, servings, prep, cook and category from it. Keep the language of the page.' });
-    C.toast('📖 Saved. The recipe is typed out tonight.'); C.render(); } catch (err) { failed(err); }
+// a recipe from photos or screenshots of cookbook pages: the photos go up now, the next run (every hour until 6 December, then at night) reads them and fills in the recipe
+const RECPAGE_HOW = n => `This recipe comes from ${n === 1 ? 'a photo of a cookbook page' : `${n} photos of cookbook pages, in reading order`} (field pagePhotos, paths in her photo storage; get a link with the photourl action). Read ${n === 1 ? 'the page' : 'all pages together as ONE recipe'} and fill name, ilines, steps, servings, prep, cook, category, summary, notes (tips from the page, in the page's language) and page (the page numbers shown, like "134-135"); also book when the page shows the book title and book is empty. Keep the language of the page. Leave photo empty unless the page shows a photo of the dish.`;
+async function recipeFromPages(files, one, book) {
+  try {
+    C.toast(`📷 Uploading ${plural(files.length, 'page')}…`);
+    const paths = []; for (const f of files) paths.push(await C.uploadPhoto(f));
+    const groups = one ? [paths] : paths.map(x => [x]);
+    for (const g of groups) await create('recipes', { name: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g.length) });
+    C.toast(`📖 Saved. ${groups.length > 1 ? `${groups.length} recipes are` : 'The recipe is'} typed out within the hour.`); C.render();
+  } catch (err) { failed(err); }
 }
-document.addEventListener('change', e => { const t = e.target; if (t.matches?.('[data-recpage]') && t.files?.[0]) { recipeFromPage(t.files[0]); t.value = ''; } });
+function recipePagesSheet(files) {
+  const urls = files.map(f => URL.createObjectURL(f)), books = [...new Set(recs('recipes').map(r => String(r.book || '').trim()).filter(Boolean))].sort();
+  let one = true;
+  const sh = C.sheet({ title: `${plural(files.length, 'photo')} picked`,
+    body: `<div class="recpgs">${urls.map(u => `<img src="${u}" alt="">`).join('')}</div>
+      ${files.length > 1 ? `<div class="seg" role="group" aria-label="How many recipes"><button type="button" data-rpone="1" aria-pressed="true">1 recipe, ${files.length} pages</button><button type="button" data-rpone="0" aria-pressed="false">Each photo its own recipe</button></div>` : ''}
+      <label class="field"><span>Book (optional)</span><input name="book" list="recbooks" autocomplete="off" placeholder="For example The Pasta Queen"></label><datalist id="recbooks">${books.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+      <p class="lnone">The app reads the pages and fills in the name, ingredients, steps, servings and time. Your photos stay with the recipe.</p>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rpgo>Save</button>` });
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-rpone]'); if (b) { one = b.dataset.rpone === '1'; sh.querySelectorAll('[data-rpone]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (e.target.closest('[data-rpgo]')) { const book = String(sh.querySelector('[name=book]')?.value || '').trim(); C.closeSheet(); urls.forEach(u => URL.revokeObjectURL(u)); recipeFromPages(files, one, book); }
+  });
+}
+document.addEventListener('change', e => { const t = e.target; if (t.matches?.('[data-recpage]') && t.files?.length) { const fs = [...t.files].slice(0, 12); t.value = ''; recipePagesSheet(fs); } });
 function seasonTop() {
   const m = monthNow(), now = inSeason(m), month = new Date(today() + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
   const picks = recs('recipes').map(r => ({ r, h: seasonHits(r, m) })).filter(x => x.h.length).sort((a, b) => b.h.length - a.h.length || (b.r.fav ? 1 : 0) - (a.r.fav ? 1 : 0) || (num(b.r.rating) || 0) - (num(a.r.rating) || 0) || Math.random() - .5);
@@ -1966,7 +1986,7 @@ const PAGES = {
   'kitchen/today': { render: kitchenToday, adds: ['meals', 'recipes', 'ingredients', 'mealprep'] },
   'kitchen/deals': { render: dealsPage, adds: ['recipes'] },
   'kitchen/quit': { render: quitPage, adds: ['recipes', 'ingredients'] },
-  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd"><label class="btn small">📷 Photo of a cookbook page<input type="file" accept="image/*" capture="environment" class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span></div>` + seasonTop() }] },
+  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd"><label class="btn small primary">📷 Add from photos or screenshots<input type="file" accept="image/*" multiple class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span></div>` + seasonTop() }] },
   'kitchen/foodlog': { render: foodLog, adds: ['meals', 'nlog', 'rreviews'] },
   'kitchen/drinks': { render: drinksPage, adds: ['drinklog'] },
   'kitchen/cooked': { title: 'Cooking log', segs: [{ kind: 'rreviews' }] },
@@ -6806,9 +6826,12 @@ function openRecipe(r) {
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
+        ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
+        ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">🌙 The app is reading your pages. The recipe fills in within the hour.</p>` : ''}
         ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+        ${[].concat(r.pagePhotos || r.pagePhoto || []).length ? `<p class="dsub">📷 Original pages</p><div class="recpgs">${[].concat(r.pagePhotos || r.pagePhoto).map(x => `<a href="${esc(C.photoURL(x))}" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(x))}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
         ${nutriPanel(r)}
         ${r.notes ? `<h3>Notes</h3><p class="lpre">${esc(r.notes)}</p>` : ''}
       </div></div>`,
@@ -9485,7 +9508,7 @@ function openEditor(kind, id, preset = {}) {
 }
 /* opening an item: a full page first (photo or colour field, three tiles with the key facts, tags, the details),
    then one big action. Editing is one tap away. Kinds with a page of their own (recipes) keep it. */
-const VIEW_SKIP = new Set(['photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow']);
+const VIEW_SKIP = new Set(['photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow', 'fillAsked', 'pagePhoto', 'pagePhotos']);
 function factOf(f, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (f.type === 'money') return eur(num(v)); if (f.type === 'date') return niceDate(v); if (f.type === 'rating') return scFmt(sc10(v)) + '/10';
