@@ -77,7 +77,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 :root[data-font="hand"] { --display: "Caveat", "Bradley Hand", cursive; }
 :root[data-font="hand"] h1 { font-size: 1.25em; letter-spacing: 0; }
 :root[data-size="s"] { zoom: .93; } :root[data-size="l"] { zoom: 1.08; } :root[data-size="xl"] { zoom: 1.16; }
-:root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+:root[data-compact] .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 8px; }
 @media (max-width: 520px) { :root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } :root[data-compact] .card .meta, :root[data-compact] .lcard .meta { padding: 6px 7px; } :root[data-compact] .card .meta b, :root[data-compact] .lcard .meta b { font-size: 12.5px; } :root[data-compact] .card .meta span, :root[data-compact] .lcard .meta span { font-size: 11px; } }
 .lookopts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lookopts button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; display: grid; gap: 2px; text-align: left; min-width: 0; }
