@@ -2271,8 +2271,8 @@ function groupedHTML(list, K, inner) {
   const fo = L.gfocus;
   if (fo && fo.kind === K.kind && fo.g === g && m.has(fo.key)) { const l = m.get(fo.key); return `<div class="lgfocus"><button class="btn small" data-gback>${svg(P.left)} All groups</button><h2>${esc(name(fo.key))} <span class="muted">${l.length}</span></h2></div>${inner(l)}`; }
   L.gfocus = null;
-  return [...m.entries()].sort((a, b) => a[0] === '—' ? 1 : b[0] === '—' ? -1 : azCmp(a[0], b[0]))
-    .map(([k, l]) => `<section class="lgrp" data-gn="${l.length}"><div class="tdgh"><h3>${esc(name(k))} <span class="muted">${l.length}</span></h3></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_SHOW ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length} in ${esc(name(k))} ${svg(P.right)}</button>` : ''}</section>`).join('');
+  return '<div class="lgrps">' + [...m.entries()].sort((a, b) => a[0] === '—' ? 1 : b[0] === '—' ? -1 : azCmp(a[0], b[0]))
+    .map(([k, l]) => `<section class="lgrp" data-gn="${l.length}"><div class="tdgh"><h3>${esc(name(k))} <span class="muted">${l.length}</span></h3></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_SHOW ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length} in ${esc(name(k))} ${svg(P.right)}</button>` : ''}</section>`).join('') + '</div>';
 }
 const TABLE_TYPES = ['text', 'num', 'money', 'date', 'select', 'multi', 'check'];
 const tableCols = (K, keys) => keys ? keys.map(k => K.fields.find(f => f.k === k)).filter(f => f && TABLE_TYPES.includes(f.type) && !['name', 'title'].includes(f.k)) : K.fields.filter(f => TABLE_TYPES.includes(f.type) && !['name', 'title'].includes(f.k) && !isDays(f)).slice(0, 9);
