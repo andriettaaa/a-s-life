@@ -6509,7 +6509,7 @@ function sugs(fill, text) {
   const m = recs('ingredients').filter(i => !i.list && norm(i.name).includes(q)).slice(0, 8);
   h.innerHTML = m.map(i => `<button class="chip" data-act="tolist" data-id="${i.id}">+ ${esc(i.name)}</button>`).join('');
 }
-async function quickAdd(form) {
+async function groceryQuickAdd(form) {
   const inp = form.querySelector('input'), name = inp.value.trim();
   if (!name) return;
   const hit = recs('ingredients').find(i => norm(i.name) === norm(name));
@@ -11518,7 +11518,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!C || !t.matches('[data-lsort]')) return;
   const page = C.view(); uiOf(page).sort[curSeg(page).key] = t.value; C.render();
 });
-document.addEventListener('submit', e => { if (e.target.matches('[data-qadd]')) { e.preventDefault(); quickAdd(e.target); } });
+document.addEventListener('submit', e => { if (e.target.matches('[data-qadd]')) { e.preventDefault(); groceryQuickAdd(e.target); } });
 document.addEventListener('submit', e => {
   if (!e.target.matches('[data-winbox]')) return; e.preventDefault();
   const inp = e.target.querySelector('input'), v = inp.value.trim(); if (!v) return;
@@ -12531,6 +12531,7 @@ function search(q) {
 const QDAYS = { maandag: 1, ma: 1, dinsdag: 2, di: 2, woensdag: 3, wo: 3, donderdag: 4, do: 4, vrijdag: 5, vr: 5, zaterdag: 6, za: 6, zondag: 0, zo: 0 };
 function quickAdd(q) {
   const t = String(q || '').trim(); if (t.length < 3) return null;
+  { const tq = tpQuick(t); if (tq) return tq; }
   let m = t.match(/^(.+?)\s+op\s+(?:de\s+|mijn\s+)?(?:boodschappen)?lijst(?:je)?$/i);
   if (m) { const name = m[1].trim().replace(/^./, c => c.toUpperCase()), hit = recs('ingredients').find(i => norm(i.name) === norm(name));
     return { label: `🛒 ${name} on your grocery list`, run: async () => { if (hit) await save(hit, { list: true }); else await create('ingredients', { name, list: true }); C.toast(`🛒 ${name} is on your list`); } }; }
@@ -18179,6 +18180,313 @@ document.addEventListener('click', async e => {
   } catch (err) { console.error(err); C.toast('Could not save. Please try again.'); }
 });
 
+/* ---------- Today as planner (tp): tomorrow ready, leave on time, day load, quick add by typing, done list, focus block ----------
+   Rules and her own data only, no AI. Cards are suggestions: nothing moves or gets planned until she taps.
+   Ticks, bags, focus minutes and the leave times for the push live in prefs (tpReady, tpBags, tpFocus, tpLeave). */
+const TP_MODES = { Bike: ['🚲', 15, 0, 'by bike'], 'Public transport': ['🚆', 20, 10, 'by public transport'], Car: ['🚗', 35, 5, 'by car'], Walk: ['🚶🏾‍♀️', 5, 0, 'on foot'] };
+const TP_BAGS = { work: ['Laptop and charger', 'Badge', 'Water bottle', 'Lunch box'], gym: ['Gym clothes', 'Trainers', 'Towel', 'Water bottle'] };
+const tpP = () => C?.prefs?.() || {};
+const tpPrune = (o, keep) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= addDays(today(), -keep)));
+const tpHour = () => new Date().getHours();
+const tpMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+// appointments: how you go (a slide toggle, bike when empty) right under Where
+try { const f = KINDS.appts.fields, i = f.findIndex(x => x.k === 'place'); if (i >= 0 && !f.some(x => x.k === 'travelBy')) f.splice(i + 1, 0, F('travelBy', 'How you go', 'select', { options: Object.keys(TP_MODES), keep: 1, seg: 1, main: 1 }));
+  const tv = f.find(x => x.k === 'travel'); if (tv) tv.label = 'Own travel time (min, optional)';
+  const b0 = KINDS.appts.beforeSave; KINDS.appts.beforeSave = D => { b0?.(D); if (D.place && !D.travelBy) D.travelBy = 'Bike'; }; } catch (e) { console.error(e); }
+const tpPlace = a => String(a.place || a.where || a.location || '').trim();
+const tpTitle = a => a.what || a.type || a.name || 'Appointment';
+
+/* ---- 2. leave on time ---- */
+const tpHome = () => { const p = tpP().place; return p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon) ? { lat: +p.lat, lon: +p.lon } : null; };
+const tpKm = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); };
+// rain per hour at home: one small Open-Meteo call, kept 3 hours on this device; without it the day's rain chance
+function tpRain(d, h) {
+  const home = tpHome(); if (!home) return false;
+  let c = null; try { c = JSON.parse(localStorage.getItem('tp:rain') || 'null'); } catch {}
+  const sig = `${home.lat.toFixed(2)},${home.lon.toFixed(2)}`;
+  if (!c || c.sig !== sig || Date.now() - c.at > 3 * 36e5) { if (!L.tpRainAsk || Date.now() - L.tpRainAsk > 6e5) { L.tpRainAsk = Date.now();
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${home.lat.toFixed(3)}&longitude=${home.lon.toFixed(3)}&hourly=precipitation&forecast_days=2&timezone=auto`).then(r => r.ok ? r.json() : null).then(j => { const hr = j?.hourly; if (!hr?.time) return; const box = {}; hr.time.forEach((t, i) => { box[String(t).slice(0, 13)] = hr.precipitation?.[i]; }); try { localStorage.setItem('tp:rain', JSON.stringify({ sig, at: Date.now(), h: box })); } catch {} C.render(); }).catch(() => {}); } }
+  const v = c?.sig === sig ? c.h?.[`${d}T${String(h).padStart(2, '0')}`] : undefined;
+  if (v != null) return v >= 0.3;
+  const w = (() => { try { return C.wxDay?.(d); } catch { return null; } })(); return !!(w && w.p != null && w.p >= 60);
+}
+// where an appointment is: from OpenStreetMap once per new place, kept on the record (lat, lon, geoQ); a miss is not asked again
+let tpGeoBusy = false;
+async function tpGeocode() {
+  const home = tpHome(); if (tpGeoBusy || !home) return; const t = today(), tried = L.tpGeoTried ||= new Set();
+  const todo = recs('appts').filter(a => !a.done && a.date >= t && a.date <= addDays(t, 7) && tpPlace(a) && norm(a.geoQ) !== norm(tpPlace(a)) && !tried.has(a.id)); if (!todo.length) return;
+  tpGeoBusy = true;
+  try { for (const a of todo.slice(0, 3)) { tried.add(a.id); const q = tpPlace(a), same = recs('appts').find(x => x.id !== a.id && norm(x.geoQ) === norm(q) && Number.isFinite(+x.lat));
+      if (same) { await save(a, { lat: +same.lat, lon: +same.lon, geoQ: q }); continue; }
+      try { const box = [home.lon - .6, home.lat + .4, home.lon + .6, home.lat - .4].map(n => n.toFixed(3)).join(',');
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}&viewbox=${box}`, { headers: { 'User-Agent': 'AsLife-planner/1.0 (personal app)', 'Accept-Language': 'nl,en' } });
+        if (!r.ok) continue; const j = await r.json(), hit = Array.isArray(j) ? j[0] : null;
+        await save(a, hit && Number.isFinite(+hit.lat) ? { lat: +(+hit.lat).toFixed(5), lon: +(+hit.lon).toFixed(5), geoQ: q } : { geoQ: q, lat: null, lon: null });
+      } catch {} await new Promise(res => setTimeout(res, 1100)); } } finally { tpGeoBusy = false; }
+}
+// travel time: straight distance × 1.3 at an easy speed, plus parking or waiting; rain adds 10 min by bike or on foot
+function tpTrip(a) {
+  const by = TP_MODES[a.travelBy] ? a.travelBy : 'Bike', [emo, kmh, extra, word] = TP_MODES[by], at = hmToMin(a.time); if (at == null) return null;
+  const own = num(a.travel), home = tpHome(), dest = Number.isFinite(+a.lat) && a.lat != null && Number.isFinite(+a.lon) && a.lon != null ? { lat: +a.lat, lon: +a.lon } : null;
+  if (!own && !(home && dest)) return null;
+  const km = home && dest ? tpKm(home, dest) * 1.3 : null; let mins = own || Math.max(5, Math.ceil(km / kmh * 60) + extra);
+  const wet = (by === 'Bike' || by === 'Walk') && tpRain(a.date, Math.floor(Math.max(0, at - mins) / 60)); if (wet && !own) mins += 10;
+  const leave = Math.floor((at - mins) / 5) * 5;
+  return { by, emo, word, km, mins, wet, leave: Math.max(0, leave), at };
+}
+function tpLeaveCards() {
+  const t = today(), now = tpMin(), out = [];
+  for (const a of recs('appts').filter(a => a.date === t && !a.done && a.time && tpPlace(a))) { const tr = tpTrip(a); if (!tr || now < tr.at - 120 || now >= tr.at) continue;
+    const late = now >= tr.leave, sub = [tr.km != null ? `${tr.km < 10 ? tr.km.toFixed(1) : Math.round(tr.km)} km ${tr.word}` : tr.word, `${tr.mins} min`, tr.wet ? 'rain adds 10 min' : '', tpPlace(a)].filter(Boolean).join(' · ');
+    out.push(`<div class="tp-leave${late ? ' late' : ''}"><span class="tp-leaveemo" aria-hidden="true">${tr.emo}</span><div><b>${late ? 'Leave now' : `Leave at ${hmOf(tr.leave)}`} for ${esc(tpTitle(a))} (${esc(a.time)})</b><small>${esc(sub)}</small></div><button class="chip link" data-act="open" data-id="${a.id}">Open</button></div>`); }
+  return out.length ? `<section class="panel tblk tp-card" data-tblk="tpleave">${out.join('')}</section>` : '';
+}
+// the leave times of today and tomorrow, for the push 10 minutes before (the notify function reads prefs.tpLeave)
+function tpLeaveSync() {
+  const t = today(), l = recs('appts').filter(a => !a.done && a.time && tpPlace(a) && (a.date === t || a.date === addDays(t, 1))).map(a => { const tr = tpTrip(a); return tr ? { id: a.id, day: a.date, at: hmOf(tr.leave), time: a.time, title: String(tpTitle(a)).slice(0, 60), by: tr.word, mins: tr.mins } : null; }).filter(Boolean);
+  const cur = JSON.stringify(tpP().tpLeave || []), nx = JSON.stringify(l); if (cur === nx || L.tpLeaveSent === nx) return; L.tpLeaveSent = nx;
+  setTimeout(() => C.savePrefs({ tpLeave: l }).catch(() => { L.tpLeaveSent = ''; }), 1200);
+}
+
+/* ---- 3. day load ---- */
+const TP_MEAL_MIN = 40;
+function tpLoad(d) {
+  const key = d + ':' + (L.ver || 0) + ':' + JSON.stringify(tpP().wplan?.weeks?.[weekMon(d)]?.days?.[d] || ''); const cache = L.tpLoadC ||= {}; if (cache[d]?.k === key) return cache[d].v;
+  const things = [], busy = [], from = 8 * 60, to = 22 * 60; let loose = 0;
+  for (const a of recs('appts').filter(a => a.date === d && !a.done)) { things.push({ t: 'appt', label: tpTitle(a) }); const s = hmToMin(a.time); if (s != null) busy.push([s - (tpTrip(a)?.mins || num(a.travel) || 0), s + (num(a.dur) || 60)]); else loose += 60; }
+  for (const n of recs('calnote').filter(n => n.date === d)) { things.push({ t: 'appt', label: n.name || 'Agenda' }); if (n.allday) busy.push([from, to]); else { const s = hmToMin(n.time); if (s != null) busy.push([s, hmToMin(n.end) ?? s + 60]); } }
+  const dt = dayType(d), c = DAYCFG(); if (dt === 'office' || dt === 'home') busy.push([toMin(c.workStart), toMin(c.workEnd)]);
+  for (const w of recs('workouts').filter(w => w.date === d && !w.skipped && w.type !== 'Rest')) { things.push({ t: 'workout', label: w.name || w.type || 'Workout' }); const s = hmToMin(w.time), m = num(w.minutes) || 45; if (s != null) busy.push([s, s + m]); else loose += m; }
+  const flex = [];
+  for (const ch of recs('chores').filter(ch => choreDue(ch) <= d && ch.last !== d)) { things.push({ t: 'chore', label: ch.name || 'Chore' }); loose += num(ch.mins) || 15; flex.push({ id: ch.id, kind: 'chores', label: ch.name || 'Chore', sub: `chore · ${num(ch.mins) || 15} min` }); }
+  for (const k of recs('tasks').filter(k => k.date && (k.date === d || (d === today() && k.date < d)) && !['Completed', 'Done', 'Dropped'].includes(k.status))) { things.push({ t: 'task', label: k.name || 'Task' }); loose += 30;
+    if (k.status !== 'In progress' && !/urgent|asap|spoed|vandaag|today|deadline/i.test([k.name, k.notes].join(' '))) flex.push({ id: k.id, kind: 'tasks', label: k.name || 'Task', sub: `${k.category ? k.category.toLowerCase() + ' ' : ''}task` }); }
+  try { for (const o of rtnOn(d)) { things.push({ t: 'routine', label: titleOf(o.r) }); const s = hmToMin(o.time), m = rtnMins(o.r) || 15; if (s != null) busy.push([s, s + m]); else loose += m; } } catch {}
+  for (const m of recs('meals').filter(m => m.date === d && !m.away && m.recipe && ['Lunch', 'Dinner'].includes(m.slot))) { things.push({ t: 'meal', label: relName(m.recipe) || 'Cook' }); loose += TP_MEAL_MIN; }
+  // free minutes between 8 and 22: the timed things merged, minus the loose ones
+  const iv = busy.map(([s, e]) => [Math.max(from, s), Math.min(to, e)]).filter(([s, e]) => e > s).sort((a, b) => a[0] - b[0]); let used = 0, cs = -1, ce = -1;
+  for (const [s, e] of iv) { if (s > ce) { if (ce > cs) used += ce - cs; cs = s; ce = e; } else ce = Math.max(ce, e); } if (ce > cs) used += ce - cs;
+  const free = Math.max(0, to - from - used - loose), v = { things, free, flex, busy: Math.min(1, (to - from - free) / (to - from)) };
+  cache[d] = { k: key, v }; return v;
+}
+const tpHrs = m => { const h = Math.round(m / 30) / 2; return h === 1 ? '1 h' : `${String(h).replace('.5', '½')} h`; };
+const tpFull = v => v.things.length >= 6 || v.free < 180;
+function tpQuiet(t = today()) { return Array.from({ length: 6 }, (_, i) => addDays(t, i + 1)).map(d => ({ d, v: tpLoad(d) })).sort((a, b) => (a.v.things.length - a.v.free / 120) - (b.v.things.length - b.v.free / 120)); }
+function tpLoadCard() {
+  if (tpHour() >= 12) return ''; const t = today(), v = tpLoad(t); if (!v.things.length) return '';
+  if ((tpP().tpLoadSeen || {})[t] === 'skip') return '';
+  const full = tpFull(v), word = full ? 'Full day' : v.things.length <= 2 ? 'Calm day' : 'Good day', pct = Math.round(v.busy * 100);
+  const kinds = {}; for (const x of v.things) kinds[x.t] = (kinds[x.t] || 0) + 1;
+  const KN = { appt: ['📅', 'plan'], workout: ['🏋🏾‍♀️', 'workout'], chore: ['🧽', 'chore'], task: ['📝', 'task'], routine: ['🔁', 'routine'], meal: ['🍳', 'meal to cook', 'meals to cook'] };
+  const quiet = full && v.flex.length ? tpQuiet(t)[0] : null;
+  return `<section class="panel tblk tp-card tp-load${full ? ' full' : ''}" data-tblk="tpload"><div class="lph3"><h3 class="mh">🌡 ${word}: ${plural(v.things.length, 'thing')}, ${tpHrs(v.free)} free</h3></div>
+    <div class="tp-bar" role="img" aria-label="${pct}% of your day between 8 and 22 is planned"><i style="width:${pct}%"></i></div>
+    <div class="tp-kinds">${Object.entries(kinds).map(([k, n]) => `<span class="tp-kind">${KN[k][0]} ${n} ${n === 1 ? KN[k][1] : KN[k][2] || KN[k][1] + 's'}</span>`).join('')}</div>
+    ${quiet ? `<div class="tp-loadmove"><span>${plural(v.flex.length, 'thing')} can wait. ${esc(dayName(quiet.d))} ${esc(shortDate(quiet.d))} is your quietest day.</span><span class="tp-btns"><button class="btn small primary" data-tpmove>Move</button><button class="btn small" data-tploadskip>Keep it</button></span></div>` : ''}</section>`;
+}
+function tpMoveSheet() {
+  const t = today(), v = tpLoad(t), days = tpQuiet(t).slice(0, 3), pick = new Set(v.flex.map(x => x.id)); let to = days[0]?.d; if (!to || !v.flex.length) return;
+  const sh = C.sheet({ title: 'Move to a quieter day', body: '<div data-tpmb></div>', foot: '<button class="btn" data-close>Not now</button><div class="spacer"></div><button class="btn primary" data-tpmovego>Move</button>' });
+  const draw = () => { sh.querySelector('[data-tpmb]').innerHTML = `<p class="lnone">These can wait. Tick what you want to move; the rest stays today.</p>
+    <div class="seg tp-seg" role="group" aria-label="Move to">${days.map(x => `<button type="button" data-tpto="${x.d}" aria-pressed="${x.d === to}">${esc(dayName(x.d))} ${esc(shortDate(x.d))}<small>${plural(x.v.things.length, 'thing')}</small></button>`).join('')}</div>
+    <div class="lrows">${v.flex.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.label)}</b><span>${esc(x.sub)}</span></span>${tick(pick.has(x.id) ? 'Move' : 'Stay', pick.has(x.id), `data-tppick="${x.id}"`)}</div>`).join('')}</div>`;
+    sh.querySelector('[data-tpmovego]').textContent = pick.size ? `Move ${pick.size} to ${dayName(to)}` : 'Move'; };
+  draw();
+  sh.addEventListener('click', async e => {
+    const d = e.target.closest('[data-tpto]'); if (d) { to = d.dataset.tpto; return draw(); }
+    const p = e.target.closest('[data-tppick]'); if (p) { const id = p.dataset.tppick; pick.has(id) ? pick.delete(id) : pick.add(id); return draw(); }
+    if (e.target.closest('[data-tpmovego]')) { if (!pick.size) return C.closeSheet(); const n = pick.size;
+      for (const x of v.flex.filter(x => pick.has(x.id))) { const r = L.byId[x.id]; if (r) await save(r, x.kind === 'chores' ? { plan: to } : { date: to }); }
+      C.closeSheet(); C.toast(`📅 ${plural(n, 'thing')} moved to ${dayName(to)}`); C.render(); }
+  });
+}
+
+/* ---- 1. evening: tomorrow ready ---- */
+const tpBags = () => ({ ...TP_BAGS, ...(tpP().tpBags || {}) });
+function tpReadyRows() {
+  const d = addDays(today(), 1), rows = [], dt = dayType(d);
+  const oid = (() => { try { return C.closetDayOutfit?.(d) || ''; } catch { return ''; } })(), on = oid && (C.outfits?.() || []).find(o => o.id === oid);
+  rows.push({ k: 'outfit', emo: '👗', t: 'Outfit', sub: on ? on.name || 'Planned' : oid ? 'Planned' : 'Not planned yet', plan: !oid });
+  const bags = tpBags(), wo = recs('workouts').find(w => w.date === d && !w.skipped && w.type !== 'Rest');
+  if (dt === 'office') rows.push({ k: 'bag:work', emo: '💼', t: 'Work bag', sub: [].concat(bags.work || []).join(', ') || 'Add what goes in', bag: 'work' });
+  if (wo) rows.push({ k: 'bag:gym', emo: '🎒', t: 'Gym bag', sub: [].concat(bags.gym || []).join(', ') || 'Add what goes in', bag: 'gym' });
+  const lunch = recs('meals').find(m => m.date === d && m.slot === 'Lunch' && !m.away), lname = lunch && (relName(lunch.recipe) || lunch.what || relNames(lunch.ing).join(', '));
+  const left = !lname && recs('meals').filter(m => m.leftover === 'Fridge' && m.date && m.date <= today() && m.date >= addDays(today(), -3)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (lname) rows.push({ k: 'lunch', emo: '🥪', t: 'Lunch', sub: lname });
+  else if (left) rows.push({ k: 'lunch', emo: '🥡', t: 'Lunch', sub: `Leftover ${titleOf(left)} from the fridge` });
+  else if (dt === 'office') rows.push({ k: 'lunch', emo: '🥪', t: 'Lunch', sub: 'Nothing planned: pack something', go: 'kitchen/meals' });
+  const first = [...recs('appts').filter(a => a.date === d && !a.done && a.time).map(a => ({ a, time: a.time, name: tpTitle(a) })), ...recs('calnote').filter(n => n.date === d && n.time && !n.allday).map(n => ({ time: n.time, name: n.name || 'Agenda' }))].sort((x, y) => x.time.localeCompare(y.time))[0];
+  if (first) { const tr = first.a && tpTrip(first.a); rows.push({ k: 'first', emo: '⏰', t: `First: ${first.time} ${first.name}`, sub: tr ? `Leave at ${hmOf(tr.leave)} ${tr.word}` : first.a && tpPlace(first.a) ? tpPlace(first.a) : 'Set your alarm' }); }
+  return { d, rows };
+}
+function tpReadyCard() {
+  if (tpHour() < 20) return ''; const { d, rows } = tpReadyRows(), done = new Set((tpP().tpReady || {})[d] || []); if (!rows.length || rows.every(r => done.has(r.k))) return '';
+  const n = rows.filter(r => done.has(r.k)).length;
+  return `<section class="panel tblk tp-card tp-ready" data-tblk="tpready"><div class="lph3"><h3 class="mh">🌙 Tomorrow ready</h3><small class="muted">${n} of ${rows.length} · ${esc(dayName(d))}</small></div>
+    <div class="lrows">${rows.map(r => `<div class="lrow tp-rrow${done.has(r.k) ? ' on' : ''}"><span class="tp-remo" aria-hidden="true">${r.emo}</span><span class="lmain"><b>${esc(r.t)}</b><span>${esc(r.sub)}</span></span>${r.plan ? `<button class="chip link" data-overday="${d}">Plan one</button>` : ''}${r.bag ? `<button class="chip link" data-tpbags>Edit</button>` : ''}${r.go ? `<button class="chip link" data-act="go" data-v="${r.go}">Plan</button>` : ''}${tick(done.has(r.k) ? 'Ready' : 'Tick', done.has(r.k), `data-tpready="${r.k}" data-d="${d}"`)}</div>`).join('')}</div></section>`;
+}
+function tpBagsSheet() {
+  const b = tpBags(), sh = C.sheet({ title: 'Your bags', body: `<p class="lnone">What goes in each bag, one thing per line. The work bag shows on office days, the gym bag when a workout is planned.</p>
+    <div class="field"><label for="tpBagW">💼 Work bag</label><textarea id="tpBagW" class="finp" rows="4" data-tpbag="work">${esc([].concat(b.work || []).join('\n'))}</textarea></div>
+    <div class="field"><label for="tpBagG">🎒 Gym bag</label><textarea id="tpBagG" class="finp" rows="4" data-tpbag="gym">${esc([].concat(b.gym || []).join('\n'))}</textarea></div>`, foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-tpbagsave>Save</button>' });
+  sh.querySelector('[data-tpbagsave]').addEventListener('click', async () => { const v = {}; sh.querySelectorAll('[data-tpbag]').forEach(x => { v[x.dataset.tpbag] = x.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20); });
+    try { await C.savePrefs({ tpBags: v }); C.closeSheet(); C.toast('Bags saved'); C.render(); } catch { C.toast('Could not save. Try again.'); } });
+}
+
+/* ---- 10. done list ---- */
+function tpDoneList(t = today()) {
+  const out = [], seen = new Set(), add = (k, emo, label) => { if (seen.has(k)) return; seen.add(k); out.push({ emo, label }); };
+  const EMO = { meal: '🍽', sup: '💊', routine: '🔁', habit: '✨', bill: '🧾', shop: '🛒', skin: '🧴', mood: '💛', review: '📊', oil: '💧', nails: '💅', water: '💧' };
+  try { for (const x of dayPlan(t)) { if (!x.done || x.skipped) continue; const k = x.rec?.kind;
+    const emo = k === 'workouts' ? '🏋🏾‍♀️' : k === 'chores' ? '🧽' : k === 'tasks' ? '📝' : k === 'plants' ? '🪴' : k === 'appts' || k === 'calnote' ? '📅' : EMO[x.type] || '✓';
+    add(x.key, emo, x.type === 'meal' ? `${x.label}${x.sub ? ': ' + x.sub : ''}` : x.type === 'water' ? 'Water goal' : x.label); } } catch (e) { console.error(e); }
+  for (const w of recs('workouts').filter(w => w.date === t && w.done && w.type !== 'Rest')) add('rec:' + w.id, '🏋🏾‍♀️', w.name || w.type || 'Workout');
+  for (const c of recs('chores').filter(c => c.last === t)) add('rec:' + c.id, '🧽', c.name || 'Chore');
+  for (const h of recs('houselog').filter(h => h.date === t && !(h.chore && seen.has('rec:' + h.chore)))) add('hl:' + h.id, '🧽', titleOf(h));
+  for (const j of recs('journal').filter(j => j.date === t)) add('j:' + j.id, '📓', 'Journal');
+  for (const c of recs('checkin').filter(c => (c.date || (c.created ? iso(new Date(c.created)) : '')) === t)) add('ci:' + c.id, '💛', `${c.time || 'Check-in'} check-in`);
+  for (const p of recs('posts').filter(p => p.stage === 'Posted' && (p.posted || p.date) === t)) add('po:' + p.id, '📱', 'Posted: ' + (p.name || 'content'));
+  for (const m of recs('moments').filter(m => m.date === t)) add('mo:' + m.id, '✨', 'Saved a moment');
+  const f = (tpP().tpFocus || {})[t]; if (f?.m) add('focus', '🎯', `Focus: ${f.m} min${f.t?.length ? ' on ' + f.t.slice(0, 2).join(', ') : ''}`);
+  return out;
+}
+function tpDoneCard() {
+  if (tpHour() < 19) return ''; const l = tpDoneList(); if (!l.length) return '';
+  const n = l.length, kind = n >= 10 ? 'What a day. Rest well tonight.' : n >= 5 ? 'Lovely work. Be proud of today.' : n >= 2 ? 'Small steps count. Well done.' : 'One thing done is still a win.';
+  const show = l.slice(0, 12);
+  return `<section class="panel tblk tp-card tp-done" data-tblk="tpdone"><div class="lph3"><h3 class="mh">✅ Today you did ${plural(n, 'thing')}</h3></div><p class="tp-kind-line">${esc(kind)}</p>
+    <ul class="tp-donel">${show.map(x => `<li><span aria-hidden="true">${x.emo}</span>${esc(x.label)}</li>`).join('')}${l.length > show.length ? `<li class="more">+${l.length - show.length} more</li>` : ''}</ul></section>`;
+}
+
+/* ---- 11. focus block ---- */
+const tpFocusToday = () => (tpP().tpFocus || {})[today()]?.m || 0;
+function tpFocusBar() {
+  const m = tpFocusToday();
+  return `<div class="tp-focusbar" data-tblk="tpfocus"><span class="tp-fico" aria-hidden="true">🎯</span><div><b>Focus</b><small>${m ? `${m} min of focus today` : 'One task, 25 to 60 minutes, a short break after'}</small></div><button class="btn small primary" data-tpfocus>Focus</button></div>`;
+}
+const tpOpenTasks = () => recs('tasks').filter(k => !['Completed', 'Done', 'Dropped'].includes(k.status)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).slice(0, 12);
+function tpFocusSheet() {
+  const tasks = tpOpenTasks(), st = { id: tasks.find(k => k.date && k.date <= today())?.id || '', len: Number(pref0('tp:len')) || 25 };
+  const sh = C.sheet({ title: '🎯 Focus block', body: '<div data-tpfb></div>', foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-tpfgo>Start</button>' });
+  const draw = () => { sh.querySelector('[data-tpfb]').innerHTML = `${tasks.length ? `<p class="dsub">Pick a task</p><div class="lwrap tp-ftasks">${tasks.map(k => `<button type="button" class="chip" data-tpft="${k.id}" aria-pressed="${st.id === k.id}">${esc(k.name || 'Task')}</button>`).join('')}</div>` : ''}
+    <div class="field"><label for="tpFq">${tasks.length ? 'Or type one' : 'What will you work on?'}</label><input id="tpFq" class="finp" data-tpfq placeholder="Write the report intro" value="${esc(st.txt || '')}"></div>
+    <p class="dsub">How long</p><div class="seg tp-seg" role="group" aria-label="Length">${[25, 45, 60].map(n => `<button type="button" data-tpfl="${n}" aria-pressed="${st.len === n}">${n} min</button>`).join('')}</div>
+    <p class="lnone">Then a 5 minute break. Your screen stays on while the timer runs.</p>`; };
+  draw();
+  sh.addEventListener('input', e => { if (e.target.matches('[data-tpfq]')) { st.txt = e.target.value; if (st.txt.trim()) { st.id = ''; sh.querySelectorAll('[data-tpft]').forEach(b => b.setAttribute('aria-pressed', 'false')); } } });
+  sh.addEventListener('click', e => {
+    const tk = e.target.closest('[data-tpft]'); if (tk) { st.id = st.id === tk.dataset.tpft ? '' : tk.dataset.tpft; st.txt = ''; return draw(); }
+    const ln = e.target.closest('[data-tpfl]'); if (ln) { st.len = +ln.dataset.tpfl; try { localStorage.setItem('tp:len', st.len); } catch {} return draw(); }
+    if (e.target.closest('[data-tpfgo]')) { const name = (st.txt || '').trim() || (st.id && titleOf(L.byId[st.id])) || 'Focus'; C.closeSheet(); tpFocusRun({ id: st.txt?.trim() ? '' : st.id, name, len: st.len }); }
+  });
+}
+const pref0 = k => { try { return localStorage.getItem(k); } catch { return null; } };
+let TPF = null;
+async function tpWake(on) { try { if (on) { if (!TPF?.lock && 'wakeLock' in navigator && document.visibilityState === 'visible') TPF.lock = await navigator.wakeLock.request('screen'); } else { await TPF?.lock?.release?.(); if (TPF) TPF.lock = null; } } catch { } }
+document.addEventListener('visibilitychange', () => { if (TPF && !TPF.paused && document.visibilityState === 'visible') tpWake(true); });
+async function tpFocusLog(mins) {
+  if (!TPF || mins < 1) return; const t = today(), all = tpPrune(tpP().tpFocus, 60), cur = all[t] || { m: 0, n: 0, t: [] };
+  all[t] = { m: cur.m + mins, n: (cur.n || 0) + 1, t: [...new Set([...(cur.t || []), TPF.name].filter(x => x && x !== 'Focus'))].slice(-5) };
+  try { await C.savePrefs({ tpFocus: all }); } catch { }
+}
+function tpFocusRun({ id, name, len }) {
+  document.querySelector('.tp-focus')?.remove();
+  TPF = { id, name, len, phase: 'focus', end: Date.now() + len * 6e4, left: len * 6e4, paused: false, logged: false };
+  const el = document.createElement('div'); el.className = 'tp-focus'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Focus timer'); document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const total = () => (TPF.phase === 'focus' ? TPF.len : 5) * 6e4, leftMs = () => TPF.paused ? TPF.left : Math.max(0, TPF.end - Date.now());
+  const fmt = ms => { const s = Math.ceil(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const draw = () => { const l = leftMs(), p = Math.round(100 * (1 - l / total())), brk = TPF.phase === 'break', over = TPF.phase === 'done';
+    el.innerHTML = `<div class="tp-fbox${brk ? ' brk' : ''}"><small class="tp-fphase">${over ? 'Well done' : brk ? 'Break · 5 min' : `Focus · ${TPF.len} min`}</small><h2>${esc(TPF.name)}</h2>
+      ${over ? `<p class="tp-fdone">🎉 ${TPF.len} minutes of focus. ${tpFocusToday()} min today.</p>` : `<div class="tp-fring" style="--p:${p}%"><b data-tpfleft>${fmt(l)}</b></div>`}
+      ${brk ? '<p class="lnone">Stand up, drink some water, look outside.</p>' : ''}
+      <div class="tp-fbtns">${over ? `${TPF.id && L.byId[TPF.id] && !taskDone(L.byId[TPF.id]) ? '<button class="btn primary" data-tpfx="taskdone">Mark task done</button>' : ''}<button class="btn" data-tpfx="again">Another block</button><button class="btn" data-tpfx="close">Close</button>`
+        : `<button class="btn primary" data-tpfx="pause">${TPF.paused ? 'Resume' : 'Pause'}</button>${brk ? '<button class="btn" data-tpfx="skip">Skip break</button>' : '<button class="btn" data-tpfx="stop">End now</button>'}`}</div></div>`; };
+  const finish = async () => { tpWake(false); clearInterval(TPF.iv); TPF.phase = 'done'; draw(); };
+  const step = async () => { if (!TPF || TPF.paused || TPF.phase === 'done') return; const l = leftMs();
+    if (l <= 0) { if (TPF.phase === 'focus') { if (!TPF.logged) { TPF.logged = true; await tpFocusLog(TPF.len); } navigator.vibrate?.([80, 60, 80]); TPF.phase = 'break'; TPF.end = Date.now() + 5 * 6e4; draw(); } else { navigator.vibrate?.([60]); finish(); } return; }
+    const b = el.querySelector('[data-tpfleft]'); if (b) b.textContent = fmt(l); const r = el.querySelector('.tp-fring'); if (r) r.style.setProperty('--p', Math.round(100 * (1 - l / total())) + '%'); };
+  TPF.iv = setInterval(step, 1000); tpWake(true); draw();
+  el.addEventListener('click', async e => { const b = e.target.closest('[data-tpfx]'); if (!b || !TPF) return; const a = b.dataset.tpfx;
+    if (a === 'pause') { if (TPF.paused) { TPF.paused = false; TPF.end = Date.now() + TPF.left; tpWake(true); } else { TPF.left = leftMs(); TPF.paused = true; tpWake(false); } draw(); }
+    else if (a === 'stop') { if (TPF.phase !== 'focus') return finish(); const m = Math.floor((TPF.len * 6e4 - leftMs()) / 6e4); if (m < 1) return close(); TPF.logged = true; await tpFocusLog(m); TPF.len = m; finish(); }
+    else if (a === 'skip') finish();
+    else if (a === 'taskdone') { const r = L.byId[TPF.id]; if (r) await save(r, { status: 'Completed' }); C.toast('✓ Task done'); close(); }
+    else if (a === 'again') { const nx = { id: TPF.id, name: TPF.name, len: Number(pref0('tp:len')) || TPF.len }; close(); tpFocusRun(nx); }
+    else if (a === 'close') close(); });
+  const close = () => { clearInterval(TPF?.iv); tpWake(false); TPF = null; el.remove(); document.body.style.overflow = ''; C.render(); };
+}
+
+/* ---- 9. quick add by typing ---- */
+const TP_WD = { maandag: 1, ma: 1, monday: 1, mon: 1, dinsdag: 2, di: 2, tuesday: 2, tue: 2, tues: 2, woensdag: 3, wo: 3, wednesday: 3, wed: 3, donderdag: 4, do: 4, thursday: 4, thu: 4, thur: 4, thurs: 4, vrijdag: 5, vr: 5, friday: 5, fri: 5, zaterdag: 6, za: 6, saturday: 6, sat: 6, zondag: 0, zo: 0, sunday: 0, sun: 0 };
+const TP_REL = { vandaag: 0, today: 0, vanavond: 0, tonight: 0, morgen: 1, tomorrow: 1, tmrw: 1, overmorgen: 2 };
+const TP_MON = { jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mrt: 3, maart: 3, mar: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, june: 6, jul: 7, juli: 7, july: 7, aug: 8, augustus: 8, august: 8, sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
+const TP_TYPE = [[/tandarts|dentist|mondhyg/i, 'Dentist'], [/huisarts|dokter|doctor|\barts\b|\bgp\b|ziekenhuis|hospital/i, 'Doctor'], [/kapper|hairdresser|\bhair\b|kapsalon/i, 'Hair'], [/nagel|nails?\b|manicure|pedicure/i, 'Nails'], [/fysio|physio/i, 'Physio'], [/massage/i, 'Massage'], [/therap|psycholo/i, 'Therapy'], [/beauty|facial|wax|schoonheid|lashes|wimpers|brows/i, 'Beauty']];
+function tpTime(w, nx) {
+  let m = /^(\d{1,2})(?:[:.](\d{2}))?(am|pm)$/.exec(w) || (/^(am|pm)$/.test(nx || '') && /^(\d{1,2})(?:[:.](\d{2}))?$/.test(w) ? [...(/^(\d{1,2})(?:[:.](\d{2}))?$/.exec(w)), nx] : null);
+  if (m) { let h = +m[1] % 12; if (m[3] === 'pm') h += 12; return { v: `${String(h).padStart(2, '0')}:${m[2] || '00'}`, used: m.length > 3 && !/(am|pm)$/.test(w) ? 2 : 1 }; }
+  m = /^(\d{1,2})[:.](\d{2})$/.exec(w) || /^(\d{1,2})u(?:ur)?(\d{2})?$/.exec(w); if (m && +m[1] < 24 && +(m[2] || 0) < 60) return { v: `${String(+m[1]).padStart(2, '0')}:${m[2] || '00'}`, used: 1 };
+  if (/^\d{1,2}$/.test(w) && /^(u|uur|h)$/.test(nx || '') && +w < 24) return { v: `${String(+w).padStart(2, '0')}:00`, used: 2 };
+  return null;
+}
+function tpParse(q) {
+  const s = String(q || '').trim(); if (s.length < 3) return null;
+  const g = /^(.+?)\s+(?:op|on|to)\s+(?:de\s+|mijn\s+|my\s+|the\s+)?(?:boodschappen\s*|grocery\s+|shopping\s+)?(?:lijst(?:je)?|list)$/i.exec(s);
+  if (g) return { kind: 'grocery', name: g[1].trim().replace(/^./, c => c.toUpperCase()) };
+  const raw = s.split(/\s+/), lw = raw.map(w => w.toLowerCase().replace(/[,;!?]+$/, '').replace(/\.$/, '')), t = today(), y = +t.slice(0, 4), used = new Set();
+  let date = '', time = '', place = '';
+  const ymd = (yy, mm, dd) => `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`, fwd = (mm, dd) => { let d = ymd(y, mm, dd); if (d < t) d = ymd(y + 1, mm, dd); return d; };
+  for (let i = 0; i < lw.length; i++) { const w = lw[i], nx = lw[i + 1];
+    if (!date && w in TP_REL) { date = addDays(t, TP_REL[w]); used.add(i); continue; }
+    if (!date && (w === 'volgende' || w === 'next') && nx in TP_WD) { used.add(i); continue; }
+    if (!date && w in TP_WD && !(w === 'do' && i === 0) && !(w === 'sun' && /^(and|en)$/.test(lw[i - 1] || ''))) { const now = fromISO(t).getDay(); let n = (TP_WD[w] - now + 7) % 7; if (!n || lw[i - 1] === 'next' || lw[i - 1] === 'volgende') n = n || 7; date = addDays(t, n); used.add(i); continue; }
+    let m = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/.exec(w);
+    if (!date && m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) { date = m[3] ? ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]) : fwd(+m[2], +m[1]); used.add(i); continue; }
+    if (!date && /^\d{1,2}$/.test(w) && nx in TP_MON && +w >= 1 && +w <= 31) { date = fwd(TP_MON[nx], +w); used.add(i); used.add(i + 1); i++; continue; }
+    if (!date && w in TP_MON && /^\d{1,2}$/.test(nx || '') && +nx >= 1 && +nx <= 31 && !/^(u|uur|h|am|pm)$/.test(lw[i + 2] || '')) { date = fwd(TP_MON[w], +nx); used.add(i); used.add(i + 1); i++; continue; }
+    if (!time) { const tm = tpTime(w, nx); if (tm) { time = tm.v; used.add(i); if (tm.used === 2) { used.add(i + 1); i++; } if (/^(om|at|@)$/.test(lw[i - (tm.used === 2 ? 2 : 1)] || '')) used.add(i - (tm.used === 2 ? 2 : 1)); continue; }
+      if (/^(om|at)$/.test(w) && /^\d{1,2}$/.test(nx || '') && +nx >= 1 && +nx <= 23 && !(lw[i + 2] in TP_MON)) { const h = +nx < 8 ? +nx + 12 : +nx; time = `${String(h).padStart(2, '0')}:00`; used.add(i); used.add(i + 1); i++; continue; } }
+  }
+  // where: the words after bij, at or @ up to the next date or time word
+  for (let i = 0; i < lw.length; i++) { const w = lw[i]; if (used.has(i)) continue;
+    if (/^(bij|at|@)$/.test(w) || (w.startsWith('@') && w.length > 1)) { const pl = []; if (w.length > 1 && w.startsWith('@')) pl.push(raw[i].slice(1)); used.add(i);
+      for (let j = i + 1; j < lw.length && !used.has(j); j++) { pl.push(raw[j]); used.add(j); } place = pl.join(' ').replace(/[,.]$/, ''); break; } }
+  const title = raw.filter((_, i) => !used.has(i)).join(' ').replace(/\s+(om|op|at|on)$/i, '').replace(/^(om|op|at|on)\s+/i, '').trim();
+  if (!title || (!date && !time)) return null;
+  if (!date) date = time && hmToMin(time) <= tpMin() ? addDays(t, 1) : t;
+  const type = (TP_TYPE.find(([re]) => re.test(title)) || [null, 'Other'])[1];
+  return { kind: 'appt', title: title.replace(/^./, c => c.toUpperCase()), date, time, place, type };
+}
+const tpPreview = p => p.kind === 'grocery' ? `🛒 ${p.name} on your grocery list` : `${APPT_EMO[p.type] || '📅'} ${p.title} · ${fromISO(p.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${p.time ? ' ' + p.time : ''}${p.place ? ' · 📍 ' + p.place : ''}`;
+async function tpAdd(p) {
+  if (p.kind === 'grocery') { const hit = recs('ingredients').find(i => norm(i.name) === norm(p.name)); if (hit) await save(hit, { list: true }); else await create('ingredients', { name: p.name, list: true }); C.toast(`🛒 ${p.name} is on your list`); return; }
+  await create('appts', { type: p.type, what: p.title, date: p.date, ...(p.time ? { time: p.time } : {}), ...(p.place ? { place: p.place, travelBy: 'Bike' } : {}) });
+  C.toast(`📅 ${p.title} on ${dayName(p.date)} ${shortDate(p.date)}${p.time ? ' at ' + p.time : ''}`);
+}
+// the search bar: a typed plan shows on top as "add this"
+function tpQuick(q) { const p = tpParse(q); return p ? { label: tpPreview(p), run: () => tpAdd(p) } : null; }
+// the + Add sheet: type it in one line
+const tpTypeBox = () => `<form class="tp-type" data-tptype autocomplete="off"><label for="tpTypeQ">⌨️ Type it</label><div class="tp-typerow"><input id="tpTypeQ" class="finp" data-tpq placeholder="tandarts di 9:30 · dinner with Lisa fri 19:00" enterkeyhint="done"><button class="btn primary" type="submit" disabled>Add</button></div><p class="tp-prev" data-tpprev aria-live="polite">Dutch or English: a day, a time and bij or at a place. “melk op lijst” goes on your grocery list.</p></form>`;
+document.addEventListener('input', e => { const i = e.target.closest?.('[data-tpq]'); if (!i || !C) return; const f = i.closest('form'), p = tpParse(i.value), pv = f.querySelector('[data-tpprev]');
+  f.querySelector('button[type="submit"]').disabled = !p; pv.textContent = p ? tpPreview(p) : i.value.trim() ? 'Add a day or a time, like “di 9:30” or “fri 19:00”.' : 'Dutch or English: a day, a time and bij or at a place.'; pv.classList.toggle('ok', !!p); });
+document.addEventListener('submit', async e => { if (!e.target.matches?.('[data-tptype]') || !C) return; e.preventDefault(); const p = tpParse(e.target.querySelector('[data-tpq]').value); if (!p) return;
+  try { await tpAdd(p); C.closeSheet(); C.render(); } catch (err) { failed(err); } });
+
+/* ---- Today hooks and taps ---- */
+{ const o = todayExtras; todayExtras = () => { const out = o();
+  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + tpFocusBar(); } catch (e) { console.error(e); }
+  try { const r = tpReadyCard(), d = tpDoneCard(); if (r || d) out.mind = r + d + (out.mind || ''); } catch (e) { console.error(e); }
+  try { if (tpHome()) { setTimeout(() => tpGeocode().catch(() => {}), 800); tpLeaveSync(); } } catch (e) { console.error(e); }
+  return out; }; }
+document.addEventListener('click', async e => {
+  if (!C) return; const t = e.target;
+  if (t.closest?.('[data-tpfocus]')) return tpFocusSheet();
+  if (t.closest?.('[data-tpmove]')) return tpMoveSheet();
+  if (t.closest?.('[data-tpbags]')) return tpBagsSheet();
+  if (t.closest?.('[data-tploadskip]')) { try { await C.savePrefs({ tpLoadSeen: { ...tpPrune(tpP().tpLoadSeen, 7), [today()]: 'skip' } }); C.toast('Kept as it is'); } catch { C.toast('Could not save. Try again.'); } return; }
+  const r = t.closest?.('[data-tpready]'); if (r) { const d = r.dataset.d, all = tpPrune(tpP().tpReady, 7), s = new Set(all[d] || []); s.has(r.dataset.tpready) ? s.delete(r.dataset.tpready) : s.add(r.dataset.tpready); all[d] = [...s];
+    try { await C.savePrefs({ tpReady: all }); const left = tpReadyRows().rows.filter(x => !s.has(x.k)).length; if (!left) C.toast('🌙 All set for tomorrow. Sleep well.'); C.render(); } catch { C.toast('Could not save. Try again.'); } }
+});
+
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
@@ -18282,7 +18590,7 @@ return {
   add(view) {
     const cfg = PAGES[view]; if (!cfg || L.missing) return;
     if (cfg.render) {
-      C.sheet({ title: 'Add', body: `<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
+      C.sheet({ title: 'Add', body: `${tpTypeBox()}<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
       return;
     }
     const seg = curSeg(view);
