@@ -479,3 +479,16 @@ Rules and her own data, no AI; suggestions she taps or skips.
 10. **Who owes you:** paid for a friend in 2 taps; a gentle nudge after a week; mark paid (or match an incoming payment).
 11. **Month in money:** on the 1st three numbers and one win, no shame.
 12. **Spending calendar:** a month as a heat map; tap a day to see what.
+
+## Home as home organiser (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **I have 5, 15 or 30 minutes:** chores that fit the time, the most overdue first, with Start.
+2. **Laundry weather:** a dry, windy day to dry outside from the forecast; bedding every 2 weeks.
+3. **Home maintenance:** descale kettle, smoke alarm test, defrost freezer, hood filter and more, each with its interval and a nudge.
+4. **Plants by season:** water less in winter (longer intervals), light and heater tips per plant.
+5. **Declutter a little:** one thing a day to sell, give away or toss, with count and money from selling.
+6. **Household stock:** toilet paper, dish soap and more; low ones go on the list on tap.
+8. **Zone of the week:** one room a week gets 15 extra minutes, all rooms in a month.
+9. **Guests coming:** a guest event in the calendar gives a short list the day before (bathroom, towels, groceries for the number of people).
+10. **Season switch:** spring and autumn jobs at the right time (bleed radiators, swap wardrobe, windows, smoke alarm batteries).
+12. **Home inventory:** photos and value per room for the contents insurance, from purchases and the home list.
