@@ -41,18 +41,22 @@ Deno.serve(async (req) => {
   if (!uid) return say('SPEND_USER_ID is missing: add your user id under Edge Functions > Secrets in Supabase', 500);
   const { data, error } = await sb.from('records').select('data,updated_at').eq('user_id', uid).eq('kind', 'calfeed').order('updated_at', { ascending: false }).limit(1);
   if (error) return say('error reading your calendar: ' + error.message, 500);
-  const items: Item[] = (data?.[0]?.data?.items || []).filter((e: Item) => e && e.date && (cat === 'all' || e.cat === cat));
+  // only items with a real date (YYYY-MM-DD) are served; anything else in the snapshot is skipped instead of breaking the feed
+  const raw = data?.[0]?.data?.items;
+  const items: Item[] = (Array.isArray(raw) ? raw : []).filter((e: Item) => e && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(e.date) && (cat === 'all' || e.cat === cat));
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//A\'s Life//Calendar//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:A's Life · ${NAMES[cat]}`, 'X-WR-TIMEZONE:Europe/Amsterdam', `X-APPLE-CALENDAR-COLOR:${COLORS[cat]}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H', ...TZ];
   for (const e of items) {
-    const tm = /^(\d{1,2}):(\d{2})/.exec(e.time || '');
-    const summary = `${e.done ? '✓ ' : ''}${e.imp ? '★ ' : ''}${e.title}`;
-    lines.push('BEGIN:VEVENT', `UID:${uidOf(e.id + '|' + e.date)}`, `DTSTAMP:${stamp}`);
-    if (tm) {
-      const h = Number(tm[1]), m = tm[2], end = `${String(Math.min(23, h + 1)).padStart(2, '0')}${m}00`;
-      lines.push(`DTSTART;TZID=Europe/Amsterdam:${ymd(e.date)}T${String(h).padStart(2, '0')}${m}00`, `DTEND;TZID=Europe/Amsterdam:${ymd(e.date)}T${end}`);
-    } else lines.push(`DTSTART;VALUE=DATE:${ymd(e.date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(e.date))}`, 'TRANSP:TRANSPARENT');
+    const tm = /^(\d{1,2}):(\d{2})/.exec(String(e.time || ''));
+    const day = e.date.slice(0, 10);
+    const summary = `${e.done ? '✓ ' : ''}${e.imp ? '★ ' : ''}${e.title || ''}`;
+    lines.push('BEGIN:VEVENT', `UID:${uidOf(String(e.id ?? '') + '|' + e.date)}`, `DTSTAMP:${stamp}`);
+    if (tm && Number(tm[1]) < 24 && Number(tm[2]) < 60) {
+      // one hour long; an event at 23:xx ends at 00:xx on the next date
+      const h = Number(tm[1]), m = tm[2], endDate = h + 1 >= 24 ? nextDay(day) : day, end = `${String((h + 1) % 24).padStart(2, '0')}${m}00`;
+      lines.push(`DTSTART;TZID=Europe/Amsterdam:${ymd(day)}T${String(h).padStart(2, '0')}${m}00`, `DTEND;TZID=Europe/Amsterdam:${ymd(endDate)}T${end}`);
+    } else lines.push(`DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(nextDay(day))}`, 'TRANSP:TRANSPARENT');
     lines.push(`SUMMARY:${esc(summary)}`, `DESCRIPTION:${esc([e.sub, `Uit A's Life · ${NAMES[e.cat] || ''}`].filter(Boolean).join('\n'))}`, `CATEGORIES:${esc(NAMES[e.cat] || e.cat)}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
