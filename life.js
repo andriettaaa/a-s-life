@@ -1855,42 +1855,71 @@ function mergeChips(host, view) {
   host.querySelector(':scope > .mergechips')?.remove();
   const sec = sectionOf(view); if (!sec) return; const v = sec.views.find(x => vkey(sec, x) === view), m = v?.[5]; if (!m) return;
   try { localStorage.setItem('merge:' + m, view); } catch {}
-  const sibs = sec.views.filter(x => x[5] === m);
+  const sibs = sec.views.filter(x => x[5] === m && !x[6]); if (sibs.length < 2) return;
   host.insertAdjacentHTML('afterbegin', `<div class="mergechips" role="tablist">${sibs.map(x => `<button type="button" role="tab" data-mgo="${vkey(sec, x)}" aria-selected="${vkey(sec, x) === view}">${svg(x[2])}<span>${esc(x[1])}</span></button>`).join('')}</div>`);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b && C) C.go(b.dataset.mgo); });
 /* the tidy menu: fewer tabs, the rest one tap away. Per view: a new label, another group or sub-group, a "merge" (views that share
    one tab, with chips on top of the page to switch) or hidden from the menu (the page itself still works). */
-const MERGES = { kov: ['Today', P.grid], fnow: ['Plan', P.sun], fwo: ['Workouts', P.run], fprog: ['Progress', P.trend], huid: ['Skin', P.flask], kennis: ['Learn', P.book], klog: ['Food log', P.pen], kspul: ['Gear', P.spoon],
-  uit: ['Spending', P.coins], clean: ['Cleaning', P.broom], move: ['Moving', P.box], collab: ['Collabs', P.handshake] };
+const MERGES = { fnow: ['Now', P.sun], fwo: ['Workouts', P.run], fprog: ['Progress', P.trend], huid: ['Skin', P.flask], kennis: ['Learn', P.book],
+  kpan: ['Pantry', P.jar], kshop: ['Shop', P.cart], klog: ['Log', P.pen], uit: ['Spending', P.coins], fgoal: ['Goals', P.target], wallet: ['Wallet', P.card],
+  clean: ['Cleaning', P.broom], move: ['Moving', P.box], screate: ['Create', P.phone], swork: ['Work', P.check], searn: ['Earn', P.coins], slib: ['Library', P.book] };
+// the menu as one tree (DESIGN.md › Menu as one tree): Today alone in every part, stats out of the tabs (a link under Today)
+const STATS_VIEWS = ['reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'];
 const NAV_FIX = {
-  plan: { groups: { wish: ['Wishlist', P.heart], stats: ['Stats', P.trend], plans: ['Life admin', P.star] }, subs: { mind: { dagboek: ['Journal', P.pen], groei: ['Growth', P.target], visie: ['Vision', P.sparkle] }, body: { health: ['Health', P.heart] } },
-    hide: ['week', 'weekplan', 'todo', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
-    set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Routines', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
+  plan: { groups: { wish: ['Wishlist', P.heart], stats: ['Stats', P.trend], plans: ['Admin', P.doc] }, subs: { mind: { dagboek: ['Journal', P.pen], groei: ['Growth', P.target], visie: ['Vision', P.sparkle] }, body: { health: ['Health', P.heart] } },
+    hide: ['week', 'weekplan', 'todo', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today', ...STATS_VIEWS],
+    order: ['overview', 'care/checkin', 'care/journal', 'care/habits', 'care/growth', 'care/discover', 'care/learn', 'today', 'care/vision', 'care/mindful', 'care/learned',
+      'care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/hair', 'care/nails', 'care/bodycare', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'care/perfume', 'care/beauty', 'body/clean', 'care/bdeals',
+      'care/routines', 'fit/routine', 'fit/log', 'fit/workouts', 'fit/library', 'fit/plans', 'fit/exercises', 'fit/fgoals', 'fit/body', 'fit/gear', 'fit/res', 'care/skinres',
+      'wish/inbox', 'wish/master', 'wish/orders', 'care/trips', 'care/docs', 'care/ideas', 'care/saved', 'care/gifts'],
+    set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Habits', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
       'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Health'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
       'fit/routine': ['Routine', 0, 0, 'fnow'], 'fit/log': ['Log', 0, 0, 'fnow'], 'fit/workouts': ['Workouts', 0, 0, 'fwo'], 'fit/library': ['Videos', 0, 0, 'fwo'], 'fit/plans': ['Plans', 0, 0, 'fwo'], 'fit/exercises': ['Exercises'], 'fit/fgoals': ['Goals', 0, 0, 'fprog'], 'fit/body': ['Body', 0, 0, 'fprog'],
       'care/skin': ['Routine', 0, 0, 'huid'], 'care/skinmonth': ['Month', 0, 0, 'huid'], 'care/diary': ['Journal', 0, 0, 'huid'], 'care/beauty': ['Products'], 'care/hair': ['Hair'], 'care/perfume': ['Perfume'],
       'fit/res': ['Training', 'body', '', 'kennis'], 'care/skinres': ['Skin', 'body', '', 'kennis'],
-      'reports': ['Overview', 'stats'], 'plan/mindstats': ['Mind', 'stats', ''], 'body/stats': ['Body', 'stats', ''], 'fit/stats': ['Train', 'stats', ''], 'care/skinstats': ['Skin', 'stats', ''], 'plan/planstats': ['Plans', 'stats', ''], 'wish/stats': ['Wishlist', 'stats', ''],
+      'reports': ['Reports', 'stats'], 'plan/mindstats': ['Mind', 'stats', ''], 'body/stats': ['Body', 'stats', ''], 'fit/stats': ['Train', 'stats', ''], 'care/skinstats': ['Skin', 'stats', ''], 'plan/planstats': ['Plans', 'stats', ''], 'wish/stats': ['Wishlist', 'stats', ''],
       'wish/master': ['All wishes'], overview: ['Today'] } },
-  kitchen: { flat: 1, hide: ['todo'], set: { today: ['Today', 0, 0, 'kov'], stats: ['Stats', 0, 0, 'kov'], recipes: ['Recipes'], meals: ['Meal plan'], foodlog: ['Food', 0, 0, 'klog'], drinks: ['Drinks', 0, 0, 'klog'], cooked: ['Cooked', 0, 0, 'klog'], pantry: ['Pantry'], groceries: ['Groceries'], gear: ['Kitchen gear', 0, 0, 'kspul'], shops: ['Shops', 0, 0, 'kspul'] } },
-  money: { groups: { plan: ['Goals and debt', P.target], look: ['Review', P.trend] }, hide: ['todo'], set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], repeats: ['Repeats', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], cards: ['Loyalty cards', 0, 0, 'uit'], reviews: ['Months'], plan: ['Goals'], debt: ['Debt'], forecast: ['Forecast'], year: ['Year'], networth: ['Net worth'] } },
+  kitchen: { flat: 1, hide: ['todo', 'stats'], order: ['today', 'recipes', 'meals', 'pantry', 'gear', 'groceries', 'deals', 'shops', 'foodlog', 'drinks', 'cooked'],
+    set: { today: ['Today'], stats: ['Stats'], recipes: ['Recipes'], meals: ['Meal plan'], pantry: ['Pantry', 0, 0, 'kpan'], gear: ['Kitchen gear', 0, 0, 'kpan'], groceries: ['Groceries', 0, 0, 'kshop'], deals: ['Deals', 0, 0, 'kshop'], shops: ['Shops', 0, 0, 'kshop'],
+      foodlog: ['Food', 0, 0, 'klog'], drinks: ['Drinks', 0, 0, 'klog'], cooked: ['Cooked', 0, 0, 'klog'] } },
+  money: { flat: 1, hide: ['todo', 'year', 'networth', 'reviews'], order: ['today', 'spending', 'repeats', 'insurance', 'impulse', 'plan', 'debt', 'forecast', 'cards'],
+    set: { today: ['Today'], spending: ['All', 0, 0, 'uit'], repeats: ['Repeats', 0, 0, 'uit'], insurance: ['Insurance', 0, 0, 'uit'], impulse: ['Impulses', 0, 0, 'uit'], plan: ['Goals', 0, 0, 'fgoal'], debt: ['Debt', 0, 0, 'fgoal'], forecast: ['Forecast', 0, 0, 'fgoal'],
+      cards: ['Loyalty cards', 0, 0, 'wallet'], reviews: ['Months'], year: ['Year'], networth: ['Net worth'] } },
   home: { hide: ['todo'], set: { today: ['Today'], chores: ['Schedule', 0, 0, 'clean'], houselog: ['Log', 0, 0, 'clean'], inventory: ['Moving list', 0, 0, 'move'], mood: ['Moodboard', 0, 0, 'move'], plants: ['Plants'], repairs: ['Repairs'] } },
-  social: { groups: { work: ['Tasks', P.check], create: ['Create', P.phone], grow: ['Results', P.trend], library: ['Library', P.book] }, hide: ['todo'], set: { today: ['Today'], ideas: ['Ideas'], plan: ['Planning'], collabs: ['Deals', 0, 0, 'collab'], income: ['Income', 0, 0, 'collab'] } }
+  social: { flat: 1, hide: ['todo', 'insights'], order: ['today', 'ideas', 'plan', 'posts', 'feed', 'tasks', 'projects', 'goals', 'collabs', 'income', 'shop', 'inspo', 'tips', 'kit', 'brand'],
+    set: { today: ['Today'], ideas: ['Ideas', 0, 0, 'screate'], plan: ['Planning', 0, 0, 'screate'], posts: ['Posts', 0, 0, 'screate'], feed: ['Feed', 0, 0, 'screate'], tasks: ['Tasks', 0, 0, 'swork'], projects: ['Projects', 0, 0, 'swork'], goals: ['Goals', 0, 0, 'swork'],
+      collabs: ['Deals', 0, 0, 'searn'], income: ['Income', 0, 0, 'searn'], shop: ['LTK shop', 0, 0, 'searn'], inspo: ['Inspiration', 0, 0, 'slib'], tips: ['Tips', 0, 0, 'slib'], kit: ['Toolkit', 0, 0, 'slib'], brand: ['Brand', 0, 0, 'slib'] } }
 };
 for (const sec of SECTIONS) { const f = NAV_FIX[sec.key]; if (!f) continue;
   Object.assign(sec.groups ||= {}, f.groups || {}); for (const [g, o] of Object.entries(f.subs || {})) Object.assign((sec.subs ||= {})[g] ||= {}, o);
   for (const v of sec.views) { const fx = f.set?.[v[0]]; if (fx) { if (fx[0]) v[1] = fx[0]; if (fx[1]) v[3] = fx[1]; if (fx[2] != null && fx[2] !== 0) v[4] = fx[2]; if (fx[3]) v[5] = fx[3]; } if ((f.hide || []).includes(v[0])) v[6] = 1; }
   if (f.flat) for (const v of sec.views) v[3] = '';
   // your own order inside a group (Mind: Dagboek first), and the analyses as their own group at the end of the row
-  if (f.order) { const pos = v => { const i = f.order.indexOf(v[0]); return i < 0 ? -1 : i; }, idx = new Map(sec.views.map((v, i) => [v, i])); sec.views.sort((a, b) => (a[3] === 'stats') - (b[3] === 'stats') || (pos(a) >= 0 && pos(b) >= 0 ? pos(a) - pos(b) : idx.get(a) - idx.get(b))); } }
+  if (f.order) { const pos = v => { const i = f.order.indexOf(v[0]); return i < 0 ? 1e4 : i; }, idx = new Map(sec.views.map((v, i) => [v, i])); sec.views.sort((a, b) => pos(a) - pos(b) || idx.get(a) - idx.get(b)); }
+  // Today: a sun, alone, no tabs under it
+  for (const v of sec.views) if (['today', 'overview'].includes(v[0]) && sec.views[0] === v) { v[2] = P.sun; v[3] = ''; v[4] = ''; v[5] = ''; } }
+// Stats and reports: one page, reached from the bottom of every Today (DESIGN.md › Menu as one tree)
+SECTIONS.find(s => s.key === 'plan').views.push(['stats', 'Stats and reports', P.trend, '', '', '', 1]);
 // Health and Beauty are one tab, Care: an overview first, then the parts in the order of the body
 { const sec = SECTIONS.find(x => x.key === 'plan'), RANK = ['care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/hair', 'care/nails', 'care/bodycare', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'care/perfume', 'care/beauty', 'body/clean'];
   for (const v of sec.views) if (v[3] === 'body' && ['health', 'beauty'].includes(v[4])) v[4] = 'care';
   sec.subs.body = { care: ['Care', P.heart], train: sec.subs.body.train };
   const slots = sec.views.map((v, i) => v[4] === 'care' ? i : -1).filter(i => i >= 0), rank = v => RANK.indexOf(v[0]) + 1 || 50;
   const sorted = slots.map(i => sec.views[i]).sort((a, b) => rank(a) - rank(b)); slots.forEach((i, k) => { sec.views[i] = sorted[k]; }); }
+// one page for all stats and reports, a slide toggle per part; every Today links here (opens on its own part)
+const STATS_HUB = [['plan', 'Life', [['plan/reports', 'Reports', 'Your week and month in words'], ['plan/mindstats', 'Mind', 'Mood, journal and habits'], ['body/stats', 'Body', 'Sleep, cycle and care'], ['fit/stats', 'Train', 'Workouts and progress'], ['care/skinstats', 'Skin', 'Products and skin days'], ['plan/planstats', 'Admin', 'Trips, gifts and documents'], ['wish/stats', 'Wishlist', 'Wishes and orders']]],
+  ['kitchen', 'Kitchen', [['kitchen/stats', 'Kitchen', 'Cooking, eating and groceries']]], ['money', 'Finance', [['money/year', 'Year', 'Your year in money'], ['money/networth', 'Net worth', 'What you own and owe'], ['money/reviews', 'Months', 'Month by month']]],
+  ['social', 'Social', [['social/insights', 'Insights', 'Numbers per post and platform']]]];
+function statsHub(host) {
+  const cur = STATS_HUB.some(x => x[0] === L.statsSec) ? L.statsSec : 'all', list = STATS_HUB.filter(x => cur === 'all' || x[0] === cur);
+  host.innerHTML = `<div class="viewhead"><h1>Stats and reports</h1><span class="sub">How it went, per part of your life</span></div>
+    <div class="seg" role="group" aria-label="Part"><button type="button" data-statsec="all" aria-pressed="${cur === 'all'}">All</button>${STATS_HUB.map(([k, l]) => `<button type="button" data-statsec="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>
+    ${list.map(([k, l, pages]) => `${cur === 'all' ? `<h2 class="rh2">${esc(l)}</h2>` : ''}<div class="statgrid">${pages.map(([v, t, d]) => `<button type="button" class="statcard" data-mgo="${v}"><b>📊 ${esc(t)}</b><span>${esc(d)}</span></button>`).join('')}</div>`).join('')}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-statsec]'); if (b && C) { L.statsSec = b.dataset.statsec; C.render(); } const g = e.target.closest('[data-statsgo]'); if (g && C) { L.statsSec = g.dataset.statsgo; C.go('plan/stats'); } });
+const statsLink = sec => `<button type="button" class="statslink" data-statsgo="${STATS_HUB.some(x => x[0] === sec) ? sec : 'all'}"><span>📊</span><b>Stats and reports</b><span class="spacer"></span><span aria-hidden="true">›</span></button>`;
 // a view is "page" for this section, or a full key when it borrows a page from another area
 const vkey = (s, v) => v[0].includes('/') ? v[0] : s.key + '/' + v[0];
 const TODO_ADDS = { plan: ['ideas', 'gifts', 'documents', 'wishes', 'orders', 'vision', 'discover', 'beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], body: ['beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], kitchen: ['recipes', 'ingredients', 'gear'], care: ['beauty', 'supplements', 'ideas', 'gifts', 'courses', 'documents'], social: ['posts', 'cideas', 'stips', 'inspo', 'deals'], wish: ['wishes'], money: ['fbills', 'fdebts', 'fgoals', 'insurance'], home: ['plants', 'inventory', 'chores', 'moodboard'], fit: ['exercises', 'vworkouts', 'fitgear', 'plans'] };
@@ -1922,6 +1951,7 @@ const PAGES = {
   'plan/plans': { render: plansOverview, adds: ['gifts', 'ideas', 'documents'] },
   'plan/planstats': { render: plansAnalysis, adds: ['gifts'] },
   'wish/stats': { render: wishAnalysis, adds: ['wishes', 'orders'] },
+  'plan/stats': { render: statsHub },
   'plan/overview': { render: lifeOverview, adds: ['journal', 'sleep', 'workouts', 'wishes', 'gifts'] },
   'plan/today': { render: planToday, adds: ['habits', 'routines', 'journal', 'lgoals', 'fgoals'] },
   'plan/week': { render: calPage, adds: ['calnote', 'appts', 'workouts', 'meals', 'posts', 'tasks', 'gifts', 'journal'] },
@@ -1944,7 +1974,7 @@ const PAGES = {
   'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
-  'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
+  'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
   'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: habitWeek }] },
   'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftsTop() }] },
   'care/mindful': { title: 'Mindfulness', segs: [{ kind: 'mindful', top: mindTop }, { kind: 'meditation', label: 'Sessions' }] },
@@ -2253,7 +2283,7 @@ async function del(id) {
 }
 async function putMany(rows, progress, label) {
   const now = new Date().toISOString();
-  const befores = rows.map(r => [r.id, r.kind, L.byId[r.id] ? dataOf(L.byId[r.id]) : null]);
+  const befores = rows.map(r => [r.id, L.byId[r.id]?.kind || r.kind, L.byId[r.id] ? dataOf(L.byId[r.id]) : null]); // the kind it had, so Undo also undoes a move (idea to post, Admin idea to Social)
   C.undoPush?.(label || `Imported ${plural(rows.length, 'record')}`, async () => {
     const back = befores.filter(b => b[2]), gone = befores.filter(b => !b[2]).map(b => b[0]);
     if (back.length) await putMany(back.map(([id, kind, data]) => ({ id, kind, data })), null, 'restore');
@@ -6424,6 +6454,69 @@ async function movePostIdeas() {
     await putMany(list.map(r => { const { stage, ...d } = dataOf(r); return { id: r.id, kind: 'cideas', data: { ...d, status: 'Idea', type: d.type || 'Post idea' } }; }), null, `Moved ${plural(list.length, 'post idea')} to Content ideas`);
   } catch (e) { try { localStorage.removeItem(key); } catch {} failed(e); }
 }
+/* ---------- Admin ideas that are really content ideas: they belong in Social › Ideas ----------
+   Rules only, no AI. A word that says she wants to MAKE something (a reel, a GRWM, a vlog, a caption) counts right away.
+   A softer word (video, post, story, tutorial) or a TikTok, Instagram or YouTube link counts only when nothing says it is
+   self-care (hair, skin, nails). She ticks what moves; what she unticks stays in Admin and is not asked about again.
+   The record keeps its id, so everything that points at it still finds it, and Undo puts it back. */
+const IDEA_MAKE = [[/\bgrwm\b|get ready with me/, 'GRWM'], [/\breels?\b/, 'reel'], [/\bvlogs?\b/, 'vlog'], [/\bhauls?\b/, 'haul'], [/\bunbox(ing)?\b/, 'unboxing'],
+  [/\bcarousels?\b/, 'carousel'], [/\bcaptions?\b/, 'caption'], [/\bhooks?\b/, 'hook'], [/\bcontent\b/, 'content'], [/day in (my|the) life/, 'day in my life'],
+  [/\b(\d+|x|three|five|ten) ways to\b/, 'a “ways to” format'], [/\bfilm(ing|ed)?\b|\bshoot\b|\bphoto ?shoot\b/, 'filming'], [/outfit ideas? (for|in) an? (video|reel|post)/, 'outfit video'],
+  [/review video|video review/, 'review video'], [/(make|film|record) a tutorial|tutorial (video )?for my/, 'tutorial to make'], [/\b(my|for) (feed|followers|channel)\b/, 'her feed']];
+const IDEA_SOFT = [[/\btik ?toks?\b/, 'TikTok'], [/\byoutube\b/, 'YouTube'], [/\bvideos?\b/, 'video'], [/\bposts?\b/, 'post'], [/\b(story|stories)\b/, 'story'], [/\btutorial\b/, 'tutorial']];
+const IDEA_SELF = /\b(hair|hairstyles?|bun|braids?|curls?|wig|skin|skincare|serum|spf|moisturi[sz]er|face mask|nails?|nail art|manicure|pedicure|lashes|brows?)\b/;
+const IDEA_SOCIAL_URL = /(tiktok|instagram|youtube|youtu)\.(com|be)/i;
+function contentWhy(r) {
+  if (!r || r.kind !== 'ideas') return '';
+  const t = [r.name, r.summary, r.notes].filter(Boolean).join(' ').toLowerCase(), url = String(r.url || '');
+  const hit = l => l.find(([re]) => re.test(t))?.[1];
+  const make = hit(IDEA_MAKE); if (make) return 'mentions ' + make;
+  if (IDEA_SELF.test(t) || ['Hair', 'Nails', 'Skin'].includes(r.area)) return '';
+  const soft = hit(IDEA_SOFT); if (soft) return 'mentions ' + soft;
+  const m = url.match(IDEA_SOCIAL_URL);
+  if (m && ['Look', 'Tutorial'].includes(r.what)) return `a ${r.what.toLowerCase()} from ${({ tiktok: 'TikTok', instagram: 'Instagram' })[m[1].toLowerCase()] || 'YouTube'}`;
+  return '';
+}
+const isContentIdea = r => !!contentWhy(r);
+const ideaMoveList = () => { const keep = new Set([].concat(C.prefs().ideaKeep || [])); return recs('ideas').filter(r => !keep.has(r.id) && isContentIdea(r)); };
+function ideaAsContent(r) {
+  const d = dataOf(r), was = [d.area && d.area !== 'Other' && d.area, d.what].filter(Boolean).join(' · ');
+  const out = { name: d.name || titleOf(r), status: 'Idea', type: 'Post idea', source: 'Admin ideas', desc: d.summary, url: d.url, photo: d.photo,
+    notes: [d.notes, was && `Was in Admin ideas as ${was}.`].filter(Boolean).join('\n'), created: d.created || Date.now() };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v != null && v !== ''));
+}
+// same id, new kind (like Make it a post): links from other records keep working; putMany adds the Undo that brings the old rows back
+async function ideasToSocial(list) {
+  if (!list.length) return;
+  // the toast with Undo comes from putMany, with this label
+  await putMany(list.map(r => ({ id: r.id, kind: 'cideas', data: ideaAsContent(r) })), null, `💡 Moved ${plural(list.length, 'idea')} to Social`);
+}
+function ideaMoveBar() {
+  const n = ideaMoveList().length;
+  return n ? `<div class="sugbar"><span>💡 <b>${plural(n, 'idea')}</b> ${n === 1 ? 'looks' : 'look'} like content. ${n === 1 ? 'It fits' : 'They fit'} in Social › Ideas.</span><button type="button" class="btn small primary" data-ideamove>Check and move</button></div>` : '';
+}
+function ideaMoveSheet() {
+  const list = ideaMoveList(); if (!list.length) { C.toast('No content ideas here'); return; }
+  const sh = C.sheet({ title: 'Move to Social › Ideas', body: `<p class="lnone">These look like content you want to make. Untick what is for yourself: it stays here.</p>
+    <div class="lrows" data-iml>${list.map(r => `<label class="lrow lbatch"><input type="checkbox" value="${r.id}" checked><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc(contentWhy(r))}</span></span></label>`).join('')}</div>`,
+    foot: `<span class="busy" data-imm></span><div class="spacer"></div><button class="btn" data-close>Close</button><button class="btn primary" data-imok>Move ${list.length} to Social</button>` });
+  const ok = sh.querySelector('[data-imok]'), ticked = () => [...sh.querySelectorAll('[data-iml] input:checked')].map(i => i.value);
+  sh.querySelector('[data-iml]').addEventListener('change', () => { const n = ticked().length; ok.textContent = n ? `Move ${n} to Social` : 'Keep them here'; });
+  ok.onclick = async () => {
+    const on = new Set(ticked()), go = list.filter(r => on.has(r.id)), stay = list.filter(r => !on.has(r.id)).map(r => r.id);
+    ok.disabled = true;
+    try {
+      if (stay.length) await C.savePrefs({ ideaKeep: [...new Set([...[].concat(C.prefs().ideaKeep || []), ...stay])].slice(-500) });
+      C.closeSheet();
+      if (go.length) await ideasToSocial(go); else { C.toast('They stay in Admin'); C.render(); }
+    } catch (e) { ok.disabled = false; failed(e); }
+  };
+}
+document.addEventListener('click', e => {
+  if (!C) return; if (e.target.closest?.('[data-ideamove]')) return ideaMoveSheet();
+  const one = e.target.closest?.('[data-idea2soc]'), r = one && L.byId[one.dataset.idea2soc];
+  if (r?.kind === 'ideas') { C.closeSheet(); ideasToSocial([r]).catch(failed); }
+});
 function postPanel(r) {
   if (!r.video && !r.photo) return '';
   const ig = !r.igId, tt = r.video;
@@ -7583,7 +7676,7 @@ function openEditor(kind, id, preset = {}) {
     return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
   });
@@ -7930,7 +8023,7 @@ function viewRecord(r) {
     ${r.notes ? `<p class="rvnotes">${esc(r.notes)}</p>` : ''}
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
-    foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
+    foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${r.kind === 'ideas' ? `<button class="btn" data-idea2soc="${r.id}">💡 To Social</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
   // swipe the card stack sideways for the next account
   if (r.kind === 'ftx') { let x0 = null; sh.addEventListener('pointerdown', e => { if (e.target.closest('[data-pcstack]')) x0 = e.clientX; }); sh.addEventListener('pointerup', async e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 40) return; sh._sw = Date.now(); const accs = fAccs().filter(a => !a.archived); if (accs.length < 2) return; const cur = L.byId[r.id], k = accs.findIndex(a => a.id === cur.account), nx = accs[(k + (dx < 0 ? 1 : accs.length - 1)) % accs.length]; try { await save(cur, { account: nx.id }); const box = sh.querySelector('.paycard'); if (box) box.outerHTML = payCard(L.byId[r.id]); } catch (err) { failed(err); } }); }
   sh.addEventListener('click', async e => {
@@ -14267,6 +14360,7 @@ return {
     if (L.status === 'loading' && !L.all.length) { host.dataset.sig = ''; host.innerHTML = `<div class="viewhead"><h1>${esc(cfg.title || sectionOf(view)?.label || '')}</h1><span class="sub">Loading…</span></div>`; return; }
     L.panelN = 0;
     if (cfg.render) { host.dataset.sig = ''; cfg.render(host); if (view === overviewOf(sectionOf(view)?.key)) layoutOverview(host, view); } else listPage(host, view);
+    try { if (view === overviewOf(sectionOf(view)?.key) && !host.querySelector('.statslink')) host.insertAdjacentHTML('beforeend', statsLink(sectionOf(view).key)); } catch { }
     mergeChips(host, view);
     try { const st = SRC_VIEW[view]; if (st && !host.querySelector('.srclink')) host.insertAdjacentHTML('beforeend', srcLink(st)); } catch { }
     if (sectionOf(view)?.key === 'money') { const vh = host.querySelector('.viewhead'), old = vh?.querySelector('[data-moneyeye]'); if (old) old.outerHTML = eyeBtn(); else vh?.insertAdjacentHTML('beforeend', eyeBtn()); }
