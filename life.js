@@ -262,6 +262,11 @@ const MOVE_TYPES = ['Borg en huur', 'Verhuizen', 'Klussen', 'Aansluitingen', 'Ov
 const INV_OLD = { status: { Wishlist: 'Idee', Ordered: 'Besteld', Have: 'Gekocht', Returned: 'Teruggestuurd', Gone: 'Weg' }, priority: { 'Must-have': 'Eerste week', Handig: 'Later', 'Kan later': 'Later' }, category: { Furniture: 'Meubels', Kitchenware: 'Keukenspullen', Appliances: 'Apparaten', 'Home Decor': 'Decoratie', Linens: 'Textiel', Storage: 'Opbergen', Electronics: 'Elektronica', Tools: 'Gereedschap', 'Outdoor Equipment': 'Buiten', Miscellaneous: 'Overig' } };
 const invStatus = r => INV_OLD.status[r.status] || r.status || 'Gekocht';
 const FREQ = { 'Daily': 1, 'Every 2 days': 2, 'Twice a week': 3, 'Weekly': 7, 'Every 2 weeks': 14, 'Monthly': 30, 'Every 3 months': 91, 'Every 6 months': 182, 'Yearly': 365 };
+// hours as 7h05; rounds to whole minutes first so 7.999 reads 8h00, never 7h60
+const hoursHM = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+// the heading of an empty list, in plain words ("No body yet" reads odd)
+const EMPTY_TITLE = { body: 'No measurements yet' };
+const emptyTitle = K => EMPTY_TITLE[K.kind] || `No ${K.many.toLowerCase()} yet`;
 const mins = n => n ? (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ' ' + (n % 60) + ' min' : ''}` : `${n} min`) : '';
 const totalTime = r => (num(r.prep) || 0) + (num(r.cook) || 0);
 const RATE_KEY = k => { const f = KINDS[k]?.fields.find(f => f.type === 'rating' && ['rating', 'score'].includes(f.k)) || KINDS[k]?.fields.find(f => f.type === 'rating'); return f?.k; };
@@ -1744,7 +1749,7 @@ function careTile() {
     part('care', 'trip', (() => { const nt = nextTrip(); return nt ? `<p class="dline"><span>${esc(tripName(nt))}</span><b><button class="chip link" data-act="go" data-v="care/trips">${esc(tripWhen(nt))}</button></b></p>` : ''; })()),
     part('care', 'quit', (() => { const st = quitStats(); return st ? `<p class="dline"><span>Smoke-free</span><b><button class="chip link" data-act="go" data-v="kitchen/quit">${plural(st.days, 'day')} · ${fEur0(st.saved)} kept</button></b></p>` : ''; })()),
     part('care', 'sups', doses ? `<p class="dline"><span>Supplements</span><b>${Math.min(taken, doses)} of ${doses} taken</b></p>` : ''),
-    partsOff('care').includes('cycle') ? '' : cy.last ? `<p class="dline"><span>Cycle</span><b>${cy.open ? 'period, day ' + cy.day : 'day ' + cy.day + ', next ' + relDay(cy.next)}</b></p>` : '',
+    partsOff('care').includes('cycle') ? '' : cy.last ? `<p class="dline"><span>Cycle</span><b>${cy.open ? 'period, day ' + cy.day : cy.late ? 'period ' + plural(cy.late, 'day') + ' late' : 'day ' + cy.day + ', next ' + relDay(cy.next)}</b></p>` : '',
     partsOff('care').includes('appt') ? '' : appt ? `<p class="dline"><span>Next appointment</span><b>${esc(titleOf(appt))}, ${esc(relDay(appt.date))}${appt.time ? ' ' + esc(appt.time) : ''}</b></p>` : '',
     partsOff('care').includes('skin') ? '' : prods.length || rt.pick.length ? `<p class="dsub">${eve ? esc(rt.type || 'Evening') : 'Morning'} skincare</p><div class="lwrap">${prodChips(prods)}</div>${rt.pick.length ? `<p class="lnone">Choose one acid:</p><div class="lwrap">${prodChips(rt.pick)}</div>` : ''}` : '',
     part('care', 'routine', routineTile()),
@@ -1841,7 +1846,7 @@ const NAV_FIX = {
     hide: ['week', 'weekplan', 'todo', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
     set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Routines', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
-      'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Symptoms'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
+      'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Health'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
       'fit/routine': ['Routine', 0, 0, 'fnow'], 'fit/log': ['Log', 0, 0, 'fnow'], 'fit/workouts': ['Workouts', 0, 0, 'fwo'], 'fit/library': ['Videos', 0, 0, 'fwo'], 'fit/plans': ['Plans', 0, 0, 'fwo'], 'fit/exercises': ['Exercises'], 'fit/fgoals': ['Goals', 0, 0, 'fprog'], 'fit/body': ['Body', 0, 0, 'fprog'],
       'care/skin': ['Routine', 0, 0, 'huid'], 'care/skinmonth': ['Month', 0, 0, 'huid'], 'care/diary': ['Journal', 0, 0, 'huid'], 'care/beauty': ['Products'], 'care/hair': ['Hair'], 'care/perfume': ['Perfume'],
       'fit/res': ['Training', 'body', '', 'kennis'], 'care/skinres': ['Skin', 'body', '', 'kennis'],
@@ -1906,7 +1911,7 @@ const PAGES = {
   'care/bdeals': { title: 'Beauty deals', segs: [{ key: 'deals', label: 'This week', kind: 'bdeals', fill: bdealFill, tools: false }, { kind: 'bshops' }, { kind: 'bdeals', label: 'All deals' }] },
   'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] },
   'care/today': { render: careToday, adds: ['mindful', 'lgoals', 'courses', 'hobbies', 'habits', 'routines', 'journal', 'sleep', 'beauty', 'supplements', 'appts', 'symptoms', 'meditation', 'ideas', 'gifts', 'documents'] },
-  'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkBtn('beauty')}${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : ''}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
+  'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : checkBtn('beauty', 'Check stock')}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
   'care/skin': { render: skinWeek, adds: ['beauty'] },
   'care/skinmonth': { render: skinMonth, adds: ['skintech', 'beauty'] },
   'care/skintech': { title: 'Techniques', segs: [{ kind: 'skintech' }] },
@@ -2145,7 +2150,23 @@ function cycleStats() {
   const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : 28;
   const last = starts[starts.length - 1] || '';
   const open = recs('cycles').find(c => c.start === last && !c.end);
-  return { avg, last, open, guessed: !recent.length, day: last ? diffDays(last, today()) + 1 : 0, next: last ? addDays(last, avg) : '' };
+  const next = last ? addDays(last, avg) : '', late = last && !open && next < today() ? diffDays(next, today()) : 0;
+  return { avg, last, open, guessed: !recent.length, day: last ? diffDays(last, today()) + 1 : 0, next, late };
+}
+// one phase model for the whole app: ovulation is about 14 days before the next period (the logged one, or the expected one).
+// Period from day 1 until the logged end (or day 5), Ovulation from a day before to a day after, Follicular before it, Luteal after it
+function phaseOnDate(d) {
+  if (!d) return null;
+  const cs = recs('cycles').filter(c => c.start).sort((a, b) => a.start.localeCompare(b.start)), t = today();
+  let i = -1; for (let k = 0; k < cs.length; k++) if (cs[k].start <= d) i = k;
+  if (i < 0) return null;
+  const c = cs[i], st = cycleStats();
+  let start = c.start, end = c.end && c.end >= c.start ? c.end : (c.start <= t && diffDays(c.start, t) < 10 ? t : addDays(c.start, 4)), next = cs[i + 1]?.start || addDays(start, st.avg);
+  // a day in a cycle still to come: roll the expected cycle forward (not while the period is late, then the future is unknown)
+  if (!cs[i + 1] && d > t && d >= next) { if (st.late) return null; while (d >= next) { start = next; end = addDays(start, 4); next = addDays(start, st.avg); } }
+  if (diffDays(start, d) >= 45) return null;
+  const ov = addDays(next, -14);
+  return d <= end ? 'Period' : d < addDays(ov, -1) ? 'Follicular' : d <= addDays(ov, 1) ? 'Ovulation' : 'Luteal';
 }
 const waterToday = () => recs('water').find(w => w.date === today());
 
@@ -2247,6 +2268,7 @@ const groupFields = K => K.fields.filter(f => ['select', 'multi', 'rel'].include
 const GROUP_PREF = ['category', 'type', 'cuisine', 'room', 'area', 'store', 'shop', 'status', 'for', 'brand'];
 const defGroup = K => { const fs = groupFields(K).map(f => f.k); return K.group !== undefined ? K.group : fs.includes(K.facet) ? K.facet : GROUP_PREF.find(k => fs.includes(k)) || ''; };
 const groupOf = K => { let v = null; try { v = localStorage.getItem('lgroup:' + K.kind); } catch {} return v === 'none' ? '' : v || defGroup(K); };
+const groupChosen = K => { try { return !!localStorage.getItem('lgroup:' + K.kind); } catch { return false; } };
 const GROUP_SHOW = 9, GROUP_MAX = 60;
 // tiles fill whole rows: about nine per group, rounded up to the number of columns this screen fits
 function fitGroups(root = document) {
@@ -2266,7 +2288,9 @@ function groupedHTML(list, K, inner) {
   const g = groupOf(K), f = g && K.fields.find(x => x.k === g);
   if (!f || !list.length) { L.gfocus = null; return inner(list); }
   const m = new Map(); for (const r of list) { const k = String(groupVal(r, f) || '').trim() || '—'; (m.get(k) || m.set(k, []).get(k)).push(r); }
-  const name = k => k === '—' ? 'No ' + f.label.toLowerCase() : k;
+  // the default grouping only helps a longer list that really splits: one flat grid for a short list, a single group, or mostly empty values
+  if (!groupChosen(K) && (list.length < 8 || m.size < 2 || (m.get('—')?.length || 0) > list.length / 2)) { L.gfocus = null; return inner(list); }
+  const name = k => k === '—' ? (m.size > 1 ? 'Other' : 'No ' + f.label.toLowerCase()) : k;
   // "See all" opens one group on its own page, with a way back to all groups
   const fo = L.gfocus;
   if (fo && fo.kind === K.kind && fo.g === g && m.has(fo.key)) { const l = m.get(fo.key); return `<div class="lgfocus"><button class="btn small" data-gback>${svg(P.left)} All groups</button><h2>${esc(name(fo.key))} <span class="muted">${l.length}</span></h2></div>${inner(l)}`; }
@@ -2436,7 +2460,7 @@ function selSet(kind) {
 }
 function emptyList(K, any) {
   return any ? quiet('Nothing matches. Try another search or filter.')
-    : `<div class="empty lempty"><h2>No ${esc(K.many.toLowerCase())} yet</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
+    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
 }
 
 /* ---------- kitchen ---------- */
@@ -5051,8 +5075,8 @@ function careOverview(host) {
   const sl = sleepOn(t) ?? sleepOn(addDays(t, -1)), appt = recs('appts').filter(a => a.date >= t && !a.done && ['Dentist', 'Doctor', 'Physio', 'Therapy'].includes(a.type)).sort((a, b) => a.date.localeCompare(b.date))[0];
   const prods = recs('beauty').filter(b => !b.finished && !b.wish), lowN = prods.filter(b => b.low).length;
   const tiles = [['🧴', 'Skin', sk ? `${eve ? 'evening' : 'morning'} ${plural(sk, 'step')}` : 'no routine today', 'care/skin'], ['💇🏾‍♀️', 'Hair', hair, 'care/hair'], ['💅', 'Nails', nails, 'care/nails'],
-    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(cyclePhase(cy.day) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
-    ['😴', 'Sleep', sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
+    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(phaseOnDate(today()) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
+    ['😴', 'Sleep', sl != null ? `${hoursHM(sl)} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
     ['🌸', 'Perfume', plural(prods.filter(b => b.type === 'Fragrance').length, 'scent'), 'care/perfume'], ['🧺', 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
   const left = checkLeft();
   host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
@@ -5834,7 +5858,7 @@ function careToday(host) {
     ${panel('Habits today', habits.length ? `<div class="lwrap">${habits.map(h => tick(h.name, daysSet(h).has(t), `data-act="quick" data-id="${h.id}"`)).join('')}</div>` : `${quiet('Track a habit and build a streak.')}<button class="btn small" data-act="new" data-v="habits">Add a habit</button>`, ['care/habits', 'This week'])}
     ${panel('Water', `<div class="lwater"><button class="iconbtn" data-act="water" data-v="-1" aria-label="One glass less" ${glasses ? '' : 'disabled'}>${svg(P.minus)}</button><div class="lwv"><b>${glasses}</b><span>of ${goal} glasses</span></div><button class="iconbtn lplus" data-act="water" data-v="1" aria-label="One more glass">${svg(P.plus)}</button></div><div class="meter" aria-hidden="true"><div style="width:${Math.min(100, glasses / goal * 100)}%"></div></div><button class="chip link lgoal" data-act="watergoal">Daily goal: ${goal}</button>`)}
     ${panel('Supplements today', sups.length ? times.map(tm => `<div class="lslot"><span class="rowlbl">${tm}</span>${sups.filter(s => [].concat(s.times?.length ? s.times : ['AM']).includes(tm)).map(s => { const on = taken.some(l => l.supplement === s.id && (l.time || 'AM') === tm); return tick(s.name, on, `data-act="supp" data-id="${s.id}" data-t="${tm}"`); }).join('')}</div>`).join('') : quiet('Add your supplements and tick them off here each day.'), ['care/supplements', 'All supplements'])}
-    ${panel('Cycle', cy.last ? `<p class="lbig">${cy.open ? `Period, day ${cy.day}` : `Day ${cy.day} of about ${cy.avg}`}</p><p class="lnone">${cy.open ? 'Tap below when it’s over.' : `Next period expected ${relDay(cy.next)} (${shortDate(cy.next)})${cy.guessed ? ', based on a 28-day cycle until you log more' : ''}.`}</p>${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small" data-act="periodstart">Period started today</button>`}` : `${quiet('Log when your period starts and the app predicts the next one.')}<button class="btn small" data-act="periodstart">Period started today</button>`, ['care/cycle', 'History'])}
+    ${panel('Cycle', cy.last ? `<p class="lbig">${cy.open ? `Period, day ${cy.day}` : `Day ${cy.day} of about ${cy.avg}`}</p><p class="lnone">${cy.open ? 'Tap below when it’s over.' : cy.late ? `Your period is ${plural(cy.late, 'day')} late (expected ${shortDate(cy.next)}). Tap below when it starts.` : `Next period expected ${relDay(cy.next)} (${shortDate(cy.next)})${cy.guessed ? ', based on a 28-day cycle until you log more' : ''}.`}</p>${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small" data-act="periodstart">Period started today</button>`}` : `${quiet('Log when your period starts and the app predicts the next one.')}<button class="btn small" data-act="periodstart">Period started today</button>`, ['care/cycle', 'History'])}
     ${panel('Sleep', sl ? `<p class="lbig">${sl.hours ? sl.hours + ' hours' : 'Logged'}${sl.quality ? ', ' + sl.quality.toLowerCase() : ''}</p><p class="lnone">${esc(niceDate(sl.date))}${sl.wake ? ' · woke up ' + esc(sl.wake.toLowerCase()) : ''}</p>${sl.date === t ? '' : '<button class="btn small" data-act="new" data-v="sleep">Log last night</button>'}` : `${quiet('How did you sleep?')}<button class="btn small" data-act="new" data-v="sleep">Log last night</button>`, ['care/health', 'Sleep log'])}
     ${panel('Journal', j ? `<button class="lrow lmain" data-act="open" data-id="${j.id}"><b>${esc(titleOf(j))}</b><span>${esc((j.entry || '').slice(0, 140))}</span></button>` : `${quiet('Nothing written today yet.')}<button class="btn small" data-act="new" data-v="journal">Write today’s entry</button>`, ['care/journal', 'All entries'])}
     ${panel('Skincare routine', am.length || pm.length || tn.pick.length ? [['Morning', am], [tn.type ? 'Tonight: ' + tn.type.toLowerCase() : 'Evening', pm]].filter(x => x[1].length).map(([l, ps]) => `<div class="lslot"><span class="rowlbl">${esc(l)}</span>${prodChips(ps)}</div>`).join('') + (tn.pick.length ? `<div class="lslot"><span class="rowlbl">Choose one acid</span>${prodChips(tn.pick)}</div>` : '')
@@ -6014,8 +6038,8 @@ function cycleTop() {
   if (!cy.last) return `<div class="banner">${quiet('Log when your period starts. After two periods the app knows your own cycle length.')}<button class="btn small" data-act="periodstart">Period started today</button></div>`;
   return `<div class="tiles lt3"><div class="tile"><div class="k">Cycle day</div><div class="v">${cy.day}</div><div class="h">${cy.open ? 'on your period' : 'since ' + shortDate(cy.last)}</div></div>
     <div class="tile"><div class="k">Average cycle</div><div class="v">${cy.avg}</div><div class="h">${cy.guessed ? 'days, a guess for now' : 'days, from your last periods'}</div></div>
-    <div class="tile"><div class="k">Next period</div><div class="v">${shortDate(cy.next)}</div><div class="h">${relDay(cy.next)}</div></div></div>
-    <div class="cybar">${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : '<button class="btn small" data-act="periodstart">Period started today</button>'}</div>`;
+    ${cy.late ? `<div class="tile"><div class="k">Period</div><div class="v">${plural(cy.late, 'day')} late</div><div class="h">expected ${shortDate(cy.next)}</div></div>` : `<div class="tile"><div class="k">Next period</div><div class="v">${shortDate(cy.next)}</div><div class="h">${relDay(cy.next)}</div></div>`}</div>
+    <div class="cybar">${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small${cy.late ? ' primary' : ''}" data-act="periodstart">${cy.late ? '🩸 ' : ''}Period started today</button>`}</div>`;
 }
 
 /* ---------- home ---------- */
@@ -6701,11 +6725,13 @@ function homeNowHTML(q15, mm) {
   const steps = String(c.steps || '').split('\n').map(x => x.trim()).filter(Boolean);
   return `<section class="panel hnow"><small>Now · ${mm} minutes</small><b>${esc(itemEmo(c))} ${esc(titleOf(c))}</b>${steps.length ? `<span>${esc(steps.slice(0, 5).join(' · '))}</span>` : q15.length > 1 ? `<span>then ${esc(q15.slice(1).map(titleOf).join(', '))}</span>` : ''}<div class="dbtns"><button class="btn small" data-chrun="${c.id}">⏱ Start</button><button class="btn small" data-act="open" data-id="${c.id}">Open</button></div></section>`;
 }
+// how fresh one chore keeps a room: 100% right after you did it, falling day by day to 0 when it is due (never done counts as 0)
+const choreFresh = (c, t = today()) => c.last ? Math.max(0, Math.min(1, 1 - diffDays(c.last, t) / (FREQ[c.freq] || 7))) : 0;
 function homeRoomsHTML() {
   const t = today(), ch = recs('chores'), rooms = [...new Set(ch.flatMap(c => [].concat(c.space || [])).filter(Boolean))].slice(0, 8);
   if (!rooms.length) return '';
   const ROOM_EMO = [[/bath|badkamer|toilet|wc/i, '🛁'], [/kitchen|keuken/i, '🍳'], [/bed|slaap/i, '🛏'], [/living|woon|lounge/i, '🛋'], [/hall|gang|entree/i, '🚪'], [/laundry|was/i, '🧺'], [/office|werk|desk/i, '💻']];
-  return `<section class="panel hrooms"><h3 class="mh">Rooms</h3><div class="hrgrid">${rooms.map(rm => { const l = ch.filter(c => [].concat(c.space || []).includes(rm)), ok = l.filter(c => choreDue(c) > t).length, pct = l.length ? Math.round(100 * ok / l.length) : 100;
+  return `<section class="panel hrooms"><h3 class="mh">Rooms</h3><div class="hrgrid">${rooms.map(rm => { const l = ch.filter(c => [].concat(c.space || []).includes(rm)), pct = l.length ? Math.round(100 * l.reduce((n, c) => n + choreFresh(c, t), 0) / l.length) : 100;
     return `<button type="button" class="hroom" data-act="go" data-v="home/chores"><span class="ring" style="background:conic-gradient(#4e8a6a ${pct * 3.6}deg, var(--line) 0)"><i>${(ROOM_EMO.find(([re]) => re.test(rm)) || [0, '🏠'])[1]}</i></span><b>${esc(rm)}</b><small>${pct}% fresh</small></button>`; }).join('')}</div></section>`;
 }
 function homeToday(host) {
@@ -7513,7 +7539,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [[svg(P.moon), sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -7956,7 +7982,7 @@ const wpIn = (d, wk) => d && d >= wk && d <= addDays(wk, 6);
 const DAYTYPE_LABEL = { office: 'Office', home: 'Home', off: 'Free', weekend: 'Weekend' };
 const wxOn = d => { try { return C.wxDay?.(d) || null; } catch { return null; } };
 const wxText = w => w ? `${w.icon || ''} ${w.hi ?? ''}°${w.p >= 50 ? ' ☔' : ''}`.trim() : '';
-const phaseOn = d => { try { return cyclePhase(cycleDayOn(d)); } catch { return null; } };
+const phaseOn = d => { try { return phaseOnDate(d); } catch { return null; } };
 const PHASE_NL = { Period: 'period', Follicular: 'follicular', Ovulation: 'ovulation', Luteal: 'luteal' };
 // the steps in order; "What is running out" becomes one screen per list and category
 function wpStock() {
@@ -9392,7 +9418,7 @@ function fSettings() {
       ${wishBudgetField()}`)}
     ${MP('Your accounts', `${accs.length ? `<div class="lrows facclist">${accs.map(accRow).join('')}</div>` : quiet('Add your bank accounts to see balances and safe to spend.')}<p class="lnone">Counts: the account is part of safe to spend. Add the IBAN to an account so bank imports land on it by themselves.</p><div class="dbtns"><button class="btn small" data-act="fcheck">Update balances</button><button class="btn small" data-act="fmove">⇄ Move money</button><button class="btn small" data-act="faccorder">↕ Arrange</button></div>`, '<button class="chip link" data-act="new" data-v="faccounts">+ Add an account</button>')}
     ${(() => { const pd = recs('fpaid').sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))); return MP('Paid bills', pd.length ? `<p class="lnone">Your history of repeats you marked paid or skipped, newest first.</p><div class="lrows">${pd.slice(0, L.paidLim || 20).map(row).join('')}</div>${pd.length > (L.paidLim || 20) ? '<button class="btn small mmore" data-act="paidmore">Show more</button>' : ''}` : quiet('Nothing marked paid yet. Tap Mark paid under Repeats › Coming up.')); })()}
-    ${MP('Import and backup', `<p class="lnone">Bank statements from ING or Rabobank (CSV). Duplicates are skipped, own transfers are recognised and your sort rules pick the categories.</p><div class="dbtns"><button class="btn small primary" data-act="fcsv">Import bank CSV</button><button class="btn small" data-act="import">Import budget backup</button><button class="btn small" data-act="fdups">Find duplicates</button></div><p class="lnone">Imported something twice? Find duplicates keeps one copy of everything and removes the rest.</p><div class="dbtns"><button class="btn small danger" data-act="fclear">Clear all finance data</button></div><p class="lnone">Removes everything in Finance so you can import again from scratch.</p>`)}
+    ${MP('Bank import', `<p class="lnone">Bank statements from ING or Rabobank (CSV). Duplicates are skipped, own transfers are recognised and your sort rules pick the categories.</p><div class="dbtns"><button class="btn small primary" data-act="fcsv">Import bank CSV</button><button class="btn small" data-act="import">Import budget backup</button><button class="btn small" data-act="fdups">Find duplicates</button></div><p class="lnone">Imported something twice? Find duplicates keeps one copy of everything and removes the rest.</p><div class="dbtns"><button class="btn small danger" data-act="fclear">Clear all finance data</button></div><p class="lnone">Removes everything in Finance so you can import again from scratch.</p>`)}
     ${MP('Categories', list('fcats', 'No categories yet.', '+ Category') + '<p class="lnone">Open one to set its budget, let it roll over, or mark it as not spending.</p>')}
     ${MP('Sort rules', list('frules', 'No rules yet. A rule puts every purchase whose name contains a word in a category, or marks it as your own transfer or a debt payment.', '+ Sort rule') + '<p class="lnone">Rules work on new purchases. To use them on what is already here too, apply them.</p><button class="btn small" data-act="frulesapply">Apply rules to past purchases</button>')}
     ${MP('Quick adds', list('fchips', 'No quick adds yet.', '+ Quick add'))}
@@ -10257,7 +10283,7 @@ function dayItems(d = today()) {
 function timelineHTML() {
   const d = today(), now = new Date().getHours() * 60 + new Date().getMinutes(), ticks = tlDone(d), items = dayItems(d);
   const nextIdx = items.findIndex(x => x.min > now);
-  return `<details class="tline" ${L.tlOpen ? 'open' : ''} data-tlopen><summary><b>Your day</b><span class="lnone">${esc(items[Math.max(0, nextIdx)]?.label ? 'Next: ' + hm(items[Math.max(0, nextIdx)].min) + ' ' + items[Math.max(0, nextIdx)].label : 'Nearly bedtime')}</span></summary><ol>${items.map((x, i) => { const done = x.done ?? ticks.has(x.key); return `<li class="${done ? 'done' : ''} ${i === nextIdx ? 'next' : ''} ${x.min < now && !done ? 'past' : ''}"><time>${hm(x.min)}</time><button class="tlck" data-act="tl" data-v="${x.key}" ${x.nl ? `data-nl="${x.nl}"` : ''} ${x.nlk ? `data-nlk="${x.nlk}"` : ''} aria-pressed="${!!done}" aria-label="Done: ${esc(x.label)}">${done ? svg(P.check) : ''}</button><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.go ? `<button class="chip link" data-act="go" data-v="${x.go}">Open</button>` : ''}</li>`; }).join('')}</ol></details>`;
+  return `<details class="tline" ${L.tlOpen ? 'open' : ''} data-tlopen><summary><b>Your day</b><span class="lnone">${esc(nextIdx >= 0 && items[nextIdx]?.label ? 'Next: ' + hm(items[nextIdx].min) + ' ' + items[nextIdx].label : 'Nearly bedtime')}</span></summary><ol>${items.map((x, i) => { const done = x.done ?? ticks.has(x.key); return `<li class="${done ? 'done' : ''} ${i === nextIdx ? 'next' : ''} ${x.min < now && !done ? 'past' : ''}"><time>${hm(x.min)}</time><button class="tlck" data-act="tl" data-v="${x.key}" ${x.nl ? `data-nl="${x.nl}"` : ''} ${x.nlk ? `data-nlk="${x.nlk}"` : ''} aria-pressed="${!!done}" aria-label="Done: ${esc(x.label)}">${done ? svg(P.check) : ''}</button><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.go ? `<button class="chip link" data-act="go" data-v="${x.go}">Open</button>` : ''}</li>`; }).join('')}</ol></details>`;
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('[data-tlopen]')) L.tlOpen = e.target.open; }, true);
 /* ---------- Today: your day per part of the day, everything to tick in one place ----------
@@ -10986,7 +11012,8 @@ function cycleMarks(from, to) {
     if (out[l.date]) { out[l.date].log = l.id; if (l.flow && l.flow !== 'None') out[l.date].flow = l.flow; }
   }
   const cy = cycleStats();
-  if (cy.last) for (let k = 1; k <= 4; k++) {
+  // while the period is late the expected days have passed: no new predictions until it starts
+  if (cy.last && !cy.late) for (let k = 1; k <= 4; k++) {
     const s0 = addDays(cy.last, cy.avg * k); if (s0 > to) break;
     if (k === 1 && cy.open) continue;
     for (let i = 0; i < plen; i++) { const d = addDays(s0, i); if (d > t) set(d, { type: 'predict', n: i + 1, guessed: cy.guessed }); }
@@ -11001,7 +11028,7 @@ const cyMark = (d, m) => m ? `<button class="calcy cy-${m.type}" data-act="cycda
 function cycleDaySheet(d) {
   const m = cycleMarks(d, d)[d], t = today(), cd = cycleDayOn(d), log = recs('cyclelog').find(x => x.date === d);
   const info = m ? [CY_LABEL[m.type], m.type === 'period' && m.n ? 'day ' + m.n : '', m.flow ? ({ Spotting: 'spotting', Light: 'light', Medium: 'medium', Heavy: 'heavy' })[m.flow] || m.flow : '', m.type === 'predict' ? 'an estimate from your own cycle' : '', ['fertile', 'ovul'].includes(m.type) ? 'an estimate, not reliable as contraception' : ''].filter(Boolean).join(' · ') : 'No period';
-  const ph = cd && d <= t ? cyclePhase(cd) : null;
+  const ph = cd && d <= t ? phaseOnDate(d) : null;
   const sh = C.sheet({ title: calDayLabel(d), body: `<p class="lnone"><span class="calcy cy-${m?.type || 'none'}">${m ? cyIcon(m) : ''}</span> ${esc(info)}</p>
     ${cd && d <= t ? `<p class="lnone">Cycle day ${cd}${ph ? ' · ' + esc(({ Period: 'period', Follicular: 'follicular phase', Ovulation: 'around ovulation', Luteal: 'luteal phase' })[ph] || ph) : ''}</p>` : ''}
     ${log ? `<p class="lnone">Diary: ${esc([...[].concat(log.symptoms || []), ...[].concat(log.feel || [])].slice(0, 6).join(', ') || 'filled in')}</p>` : ''}
@@ -11319,7 +11346,7 @@ function bodyAnalysis(host) {
   const wtypes = new Map(); for (const w of recs('workouts').filter(w => w.done && w.date >= days[0])) wtypes.set(w.type || 'Overig', (wtypes.get(w.type || 'Overig') || 0) + 1);
   const bodyRows = recs('body').filter(b => b.date && num(b.weight) != null).sort((a, b) => a.date.localeCompare(b.date)), bw = days.map(d => num(bodyRows.find(b => b.date === d)?.weight));
   const prs = new Map(); for (const s of recs('sets')) { const k = s.exercise ? titleOf(L.byId[s.exercise] || {}) : ''; if (!k || num(s.weight) == null) continue; if (!prs.has(k) || num(s.weight) > prs.get(k).w) prs.set(k, { w: num(s.weight), d: s.date }); }
-  const cy = cycleStats(), phaseOf = d => { if (!cy.last) return null; const day = ((diffDays(cy.last, d) % cy.avg) + cy.avg) % cy.avg + 1; return day <= 5 ? 'Period' : day <= 13 ? 'Follicular' : day <= 16 ? 'Ovulation' : 'Luteal'; };
+  const cy = cycleStats(), phaseOf = phaseOnDate;
   const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const ds = days.filter(d => phaseOf(d) === p); return [p, avgOf(ds.map(moodOn)), avgOf(ds.map(energyOn)), avgOf(ds.map(skinOn))]; });
   const veg = avgOf(days.map(d => num(nlOn(d)?.veg))), soda = avgOf(days.map(d => num(nlOn(d)?.soda))), water = avgOf(days.map(d => num(waterOn(d)?.glasses)));
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, energyOn, 'Energy after 7+ hours of sleep', 'after less sleep'), link(days, workedOut, d => sleepOn(addDays(d, 1)), 'Sleep after a training day', 'after other days', v => r1(v) + ' h'), link(days, d => stepsOn(d) == null ? null : stepsOn(d) >= 8000, moodOn, 'Mood on days with 8,000+ steps', 'on other days')].join('');
@@ -11547,15 +11574,15 @@ document.addEventListener('change', e => { const c = e.target; if (C && c.matche
 document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-reset]')) return; const [, wk, k] = c.dataset.reset.split(':'), key = 'reset:' + wk; let s = new Set(); try { s = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {} c.checked ? s.add(k) : s.delete(k); try { localStorage.setItem(key, JSON.stringify([...s])); } catch {} c.closest('.lrow')?.classList.toggle('gone', c.checked); });
 
 /* Life › Body */
-const PHASES = d => d <= 5 ? ['Period', 'Take it easy: walking, stretching, yoga. Iron-rich food helps (red meat, spinach, egg).'] : d <= 13 ? ['Follicular phase', 'Usually more energy: a good moment for heavy strength training.'] : d <= 16 ? ['Ovulation', 'Often your strongest days. Mind your warm-up.'] : ['Luteal phase', 'Energy can dip. Moderate training, an extra snack, look after your skin.'];
+const PHASES = ph => ({ Period: ['Period', 'Take it easy: walking, stretching, yoga. Iron-rich food helps (red meat, spinach, egg).'], Follicular: ['Follicular phase', 'Usually more energy: a good moment for heavy strength training.'], Ovulation: ['Ovulation', 'Often your strongest days. Mind your warm-up.'], Luteal: ['Luteal phase', 'Energy can dip. Moderate training, an extra snack, look after your skin.'] })[ph] || null;
 function bodyToday(host) {
   const t = today(), cs = cleanStats(), cy = cycleStats(), nl = nlOn(t) || {};
   const sl = recs('sleep').filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date))[0], slept = sl?.date === t ? sl : null;
   const wk = weekMon(), wo = recs('workouts').filter(x => x.date >= wk && x.date <= addDays(wk, 6) && !x.skipped), done = wo.filter(x => x.done).length;
-  const ph = cy.last ? PHASES(((cy.day - 1) % cy.avg) + 1) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
+  const ph = cy.last ? PHASES(phaseOnDate(t)) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
   const moodChip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Body')}
-  <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet')}${fTile('Training', `${done} of 3`, 'this week')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date')}${fTile('Cycle', cy.last ? `day ${cy.day}` : '–', ph ? ph[0] : 'log your period')}</div>
+  <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet')}${fTile('Training', `${done} of 3`, 'this week')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date')}${fTile('Cycle', cy.last ? (cy.late ? `${cy.late} d late` : `day ${cy.day}`) : '–', cy.late ? 'period expected ' + shortDate(cy.next) : ph ? ph[0] : 'log your period')}</div>
   <div class="panels">
     ${stepsPanel()}
     ${panel('How do you feel?', `<p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => moodChip('energy', v)).join('')}</div><p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => moodChip('mood', v)).join('')}</div>`)}
@@ -11673,7 +11700,17 @@ function techDaysOn(t, d) {
 }
 const techOn = (d, eve) => recs('skintech').filter(t => (eve ? t.when !== 'Morning' : t.when === 'Morning') && techDaysOn(t, d));
 const prodStartsOk = (b, d) => !b.startOn || b.startOn <= d;
-const nightOn = d => recs('bsched')[0]?.[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][fromISO(d).getDay()]] || '';
+// the kind of evening: your own skin schedule when you made one, else your skin-cycling routine, else what the products planned that evening do
+const CYC_NIGHT_TYPE = { 1: 'Acid night', 2: 'Retinoid night', 3: 'Recovery night', 4: 'Recovery night' };
+const nightOn = d => {
+  const own = recs('bsched')[0]?.[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][fromISO(d).getDay()]]; if (own) return own;
+  const r = recs('rtn').find(x => x.cycle && x.area === 'Skin'), t = today();
+  // a night you picked yourself counts; other days follow the four-night cycle on from tonight
+  if (r && !(r.cycleFrom && d < r.cycleFrom)) { try { const set = L.all.find(p => p.kind === 'rplan' && p.routine === r.id && !p.sug && (p.night || {})[d]), n = set ? Number(set.night[d]) : ((cycNight(r, t) - 1 + diffDays(t, d)) % 4 + 4) % 4 + 1; if (CYC_NIGHT_TYPE[n]) return CYC_NIGHT_TYPE[n]; } catch {} }
+  const ps = slotOn(d, true); if (!ps.length) return '';
+  const ks = new Set(ps.flatMap(b => { try { return groupsOf(b).map(g => g.k); } catch { return []; } })), nm = norm(ps.map(b => `${titleOf(b)} ${b.inci || ''}`).join(' '));
+  return ks.has('retinoid') || /retin|tretin|adapal/.test(nm) ? 'Retinoid night' : ks.has('aha') || ks.has('bha') || /glycol|lactic|salicyl|mandelic|exfol|peel/.test(nm) ? 'Acid night' : 'Recovery night';
+};
 const slotOn = (d, eve) => skinSlot(wdOf(d), eve).filter(b => prodStartsOk(b, d));
 const NIGHT_COL = { 'Acid night': 'var(--c3)', 'Retinoid night': 'var(--c6)', 'Recovery night': 'var(--c5)' };
 const techSteps = t => String(t.steps || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
@@ -11734,7 +11771,8 @@ function techSheet(x) {
 }
 /* ---------- skin analysis: what works for you, ingredient groups, gaps, and what your diary says ---------- */
 const cycleDayOn = d => { const s = recs('cycles').map(c => c.start).filter(x => x && x <= d).sort().pop(); if (!s) return null; const n = diffDays(s, d) + 1; return n <= 45 ? n : null; };
-const cyclePhase = n => n == null ? null : n <= 5 ? 'Period' : n <= 13 ? 'Follicular' : n <= 16 ? 'Ovulation' : 'Luteal';
+// the phase on day n of your current cycle (the same model as phaseOnDate)
+const cyclePhase = n => { const l = cycleStats().last; return n == null || !l ? null : phaseOnDate(addDays(l, n - 1)); };
 function skinAnalysis(host) {
   const prods = recs('beauty').filter(b => skinUsable(b) && usesPerWeek(b) && !NOT_FACE.includes(b.type)), all = prods;
   const v = new Map(prods.map(b => [b.id, skinVerdict(b, all)])), w = skinWeights(), p = skinProfile();
@@ -11752,7 +11790,7 @@ function skinAnalysis(host) {
   const spotsOn = d => { const l = logs.filter(x => x.date === d && num(x.spots) != null); return l.length ? Math.max(...l.map(x => num(x.spots))) : null; };
   const used = d => { const l = logs.find(x => x.date === d && [].concat(x.used || []).length); return l ? [].concat(l.used) : [...slotOn(d, false), ...slotOn(d, true)].map(b => b.id); };
   const prodLink = prods.map(b => { const yes = [], no = []; for (const d of days) { const s = spotsOn(addDays(d, 2)); if (s == null) continue; (used(d).includes(b.id) ? yes : no).push(s); } return { b, yes, no }; }).filter(x => x.yes.length >= 3 && x.no.length >= 3).map(x => ({ ...x, d: avgOf(x.yes) - avgOf(x.no) })).sort((a, b) => a.d - b.d);
-  const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(ph => [ph, avgOf(days.filter(d => cyclePhase(cycleDayOn(d)) === ph).map(spotsOn))]);
+  const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(ph => [ph, avgOf(days.filter(d => phaseOnDate(d) === ph).map(spotsOn))]);
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, scoreOn, 'Skin score after 7+ hours of sleep', 'after less sleep'), link(days, d => { const l = logs.find(x => x.date === d && x.stress); return l ? l.stress === 'High' : null; }, spotsOn, 'New spots on high-stress days', 'on calmer days')].join('');
   const vrow = b => { const x = v.get(b.id); return `<div class="lrow skv"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(x.gs.map(g => g.label.replace(/ \(.*/, '')).join(', ') || (b.inci ? 'no active groups found' : 'no ingredient list yet'))}${x.hits[0] ? ` · best for ${esc(SKIN_CONCERNS.find(c => c[0] === x.hits[0].c)[1].toLowerCase())}` : ''}</span>${x.twin.length ? `<span class="skwarn">Same job as ${esc(x.twin[0].o.name)} (${esc(x.twin[0].g.label.replace(/ \(.*/, ''))})</span>` : ''}${x.watch.length ? `<span class="skwarn">Contains ${esc(x.watch.map(w => w.label.toLowerCase()).join(', '))}, which you avoid</span>` : ''}</button><span class="lside">${usesPerWeek(b)}×/wk</span></div>`; };
   const ev = e => ['', 'small studies', 'some trials', 'strong evidence'][e] || 'nothing yet';
@@ -11885,16 +11923,17 @@ const resKey = (area, g, t) => `${area}|${g}|${t}`;
 const resDefaults = (list, area) => list.flatMap(([g, l], gi) => l.map(([t, x, u], i) => ({ key: resKey(area, g, t), area, group: g, title: t, text: x || '', url: u || '', order: gi * 1000 + i })));
 const resMark = area => recs('resarea').find(r => r.area === area);
 const resOwn = area => recs('restips').filter(r => r.area === area).sort((a, b) => (num(a.order) ?? 0) - (num(b.order) ?? 0));
-function resTips(list, area, extra) {
-  const mark = area && resMark(area), edit = area && L.resEdit === area;
+// also: more tip sections on the same page that share this section's Edit button (their own bar then only shows while editing or with new tips)
+function resTips(list, area, extra, also, noEditBtn) {
+  const mark = area && resMark(area), edit = area && String(L.resEdit || '').split(',').includes(area);
   const tips = mark ? resOwn(area) : resDefaults(list, area || '');
   const groups = []; for (const t of tips) { let g = groups.find(x => x.g === (t.group || 'Tips')); if (!g) groups.push(g = { g: t.group || 'Tips', l: [] }); g.l.push(t); }
   const fresh = mark ? resDefaults(list, area).filter(d => !(mark.seen || []).includes(d.key)) : [];
   const tip = t => edit ? `<div class="lrow resedit"><span class="lmain"><b>${esc(t.title)}</b><span>${esc(String(t.text || t.url || '').slice(0, 90))}</span></span><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="-1" aria-label="Move up">↑</button><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="1" aria-label="Move down">↓</button><button class="btn small" data-act="open" data-id="${t.id}" aria-label="Edit">✏️</button><button class="btn small" data-act="resdel" data-id="${t.id}" aria-label="Delete">🗑</button></div>`
     : t.url ? `<div class="lrow"><a class="lmain" href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b>${t.text ? `<span>${esc(t.text)}</span>` : ''}</a></div>`
     : `<details class="fitres"><summary><b>${esc(t.title)}</b></summary><p class="lpre">${esc(t.text)}</p>${extra ? extra(t) : ''}</details>`;
-  const bar = area ? `<div class="resbar">${edit ? `<button class="btn small primary" data-act="resdone">Done</button><button class="btn small" data-act="resgroup" data-v="${esc(area)}">+ Block</button><button class="btn small" data-act="resreset" data-v="${esc(area)}">Back to the original</button>` : `<button class="btn small" data-act="resedit" data-v="${esc(area)}">✏️ Edit tips</button>`}${fresh.length ? `<button class="btn small primary" data-act="resnew" data-v="${esc(area)}">${plural(fresh.length, 'new tip')} from the app</button>` : ''}</div>` : '';
-  return bar + groups.map(({ g, l }) => panel(g, edit ? `<div class="lrows">${l.map(tip).join('')}</div><button class="btn small mmore" data-act="resadd" data-v="${esc(area)}" data-g="${esc(g)}">+ Tip</button>` : l.map(tip).join(''))).join('');
+  const bar = area ? `<div class="resbar">${edit ? `<button class="btn small primary" data-act="resdone">Done</button><button class="btn small" data-act="resgroup" data-v="${esc(area)}">+ Block</button><button class="btn small" data-act="resreset" data-v="${esc(area)}">Back to the original</button>` : noEditBtn ? '' : `<button class="btn small" data-act="resedit" data-v="${esc([area, ...(also || [])].join(','))}">✏️ Edit tips</button>`}${fresh.length ? `<button class="btn small primary" data-act="resnew" data-v="${esc(area)}">${plural(fresh.length, 'new tip')} from the app</button>` : ''}</div>` : '';
+  return (noEditBtn && !edit && !fresh.length ? '' : bar) + groups.map(({ g, l }) => panel(g, edit ? `<div class="lrows">${l.map(tip).join('')}</div><button class="btn small mmore" data-act="resadd" data-v="${esc(area)}" data-g="${esc(g)}">+ Tip</button>` : l.map(tip).join(''))).join('');
 }
 // the app's tips per tab, so a tab can be turned into your own and new tips can be offered later
 const RES_LISTS = () => ({ Hair: HAIR_RES, Nails: NAIL_RES, Sleep: SLEEP_RES, Training: FIT_TIPS, Muscles: MUSCLE_TIPS(), Skin: SKIN_TIPS() });
@@ -11905,7 +11944,7 @@ async function resMake(area) {
 }
 async function resAct(act, d) {
   const area = d.v, mark = area && resMark(area);
-  if (act === 'resedit') { try { await resMake(area); L.resEdit = area; C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
+  if (act === 'resedit') { try { for (const a of String(area).split(',')) await resMake(a); L.resEdit = area; C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
   if (act === 'resdone') { L.resEdit = ''; C.render(); return; }
   if (act === 'resdel') { const r = L.byId[d.id]; if (r && confirm(`Delete “${r.title}”? You can undo it right after.`)) del(r.id).catch(() => {}); return; }
   if (act === 'resmv') {
@@ -12387,7 +12426,7 @@ function sleepPage(host) {
   const wk = r => ['Sat', 'Sun'].includes(wdOf(r.date)), avgT = (list, k) => { const v = list.map(r => hhmm(r[k])).filter(x => x != null).map(x => x < 720 && k === 'bed' ? x + 1440 : x); return v.length ? hm(Math.round(avgOf(v)) % 1440) : '–'; };
   const recent = l.filter(r => r.date >= days[0]);
   const fx = ['Screen time', 'Phone in bed', 'Caffeine', 'Joint', 'Alcohol', 'Exercise', 'Evening routine done', 'Late meal', 'Stress'].map(f => { const y = recent.filter(r => [].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null), n = recent.filter(r => ![].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null); return y.length >= 2 && n.length >= 2 ? [f, avgOf(y), avgOf(n)] : null; }).filter(Boolean);
-  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => cyclePhase(cycleDayOn(r.date)) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
+  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => phaseOnDate(r.date) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
   const rt = k => { const rs = recs('routines').filter(r => r.routine === k); if (!rs.length) return null; const d14 = dayList(14); return Math.round(100 * avgOf(d14.map(d => rs.filter(r => onDay(r, d)).length ? rs.filter(r => onDay(r, d) && daysSet(r).has(d)).length / rs.filter(r => onDay(r, d)).length : null).filter(x => x != null)) || 0); };
   host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `Last night ${sleepHours(last) ?? '?'} h ${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
     <div class="lplanhead">${last?.date === t ? `<button class="btn small" data-act="open" data-id="${last.id}">Edit last night</button>` : newBtn('sleep', '🌙 Log last night')}</div>
@@ -12435,9 +12474,9 @@ function moneyTile() {
     <span class="sttip stmore"><b>Today:</b> ${spentToday ? `you spent ${E(spentToday)}` : 'nothing spent yet'}</span>${nextTxt ? `<span class="stlast stmore">Next: ${esc(nextTxt)}</span>` : ''}</button>`;
 }
 function cycleTile() {
-  const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = cyclePhase(cy.day), pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
+  const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = phaseOnDate(t) || 'Luteal', pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
   const ov = addDays(cy.next, -14), fs = addDays(ov, -5), fe = addDays(ov, 1), inP = (a, b) => t >= a && t <= b;
-  const when = [inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : cy.next === t ? 'period due today' : 'period any day now'].filter(Boolean).join(' · ');
+  const when = cy.late ? `Period ${plural(cy.late, 'day')} late` : [cy.open ? '' : inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.open ? `period, day ${cy.day}` : cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : 'period due today'].filter(Boolean).join(' · ');
   const tips = [pc.sport, pc.food, pc.skin, PHASE_CONTENT[ph], pc.energy].filter(Boolean), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
   const lg = recs('cyclelog').filter(l => l.date && l.date >= cy.last && l.date <= t && ([].concat(l.symptoms || []).length || l.notes)).sort((a, b) => b.date.localeCompare(a.date))[0];
   const last = lg ? `${[].concat(lg.symptoms || []).slice(0, 2).join(', ').toLowerCase() || String(lg.notes).slice(0, 40)} (day ${diffDays(cy.last, lg.date) + 1})` : '';
@@ -12450,16 +12489,16 @@ const PHASE_CONTENT = { Period: 'Edit and plan rather than film; batch captions.
 const cycleCoachHTML = ph => { const c = PHASE_COACH[ph]; if (!c) return ''; return `<div class="ccoach">${[['🍽', 'Food', c.food], ['🏃🏾‍♀️', 'Sport', c.sport], ['⚡', 'Energy', c.energy], ['✨', 'Skin', c.skin], ['📱', 'Content', PHASE_CONTENT[ph] || '']].filter(x => x[2]).map(([e, l, t]) => `<div><b>${e} ${l}</b><p>${esc(t)}</p></div>`).join('')}</div>`; };
 function cycleInsights() {
   const cy = cycleStats(); if (!cy.last) return '';
-  const t = today(), next = cy.next, ov = addDays(next, -14), fert = [addDays(ov, -5), addDays(ov, 1)], ph = cyclePhase(cy.day), tip = PHASE_TIPS[ph];
+  const t = today(), next = cy.next, ov = addDays(next, -14), sh = addDays(ov, 1) < t ? cy.avg : 0, fert = [addDays(ov, sh - 5), addDays(ov, sh + 1)], ph = phaseOnDate(t) || 'Luteal', tip = PHASE_TIPS[ph];
   const logs = recs('cyclelog').filter(r => r.date && cycleDayOn(r.date)), byPh = {};
-  for (const r of logs) { const p = cyclePhase(cycleDayOn(r.date)); for (const s of [].concat(r.symptoms || [], r.feel || [])) { byPh[p] ||= new Map(); byPh[p].set(s, (byPh[p].get(s) || 0) + 1); } }
+  for (const r of logs) { const p = phaseOnDate(r.date); for (const s of [].concat(r.symptoms || [], r.feel || [])) { byPh[p] ||= new Map(); byPh[p].set(s, (byPh[p].get(s) || 0) + 1); } }
   const starts = recs('cycles').map(c => c.start).filter(Boolean).sort(), lens = starts.slice(1).map((s, i) => diffDays(starts[i], s)).filter(g => g >= 15 && g <= 60);
   const plen = recs('cycles').filter(c => c.start && c.end).map(c => diffDays(c.start, c.end) + 1);
   const symAll = new Map(); for (const r of [...logs, ...recs('cycles')]) for (const s of [].concat(r.symptoms || [])) symAll.set(s, (symAll.get(s) || 0) + 1);
   const gp = [`Cycle overview made ${niceDate(t)}`, `Last period started: ${niceDate(cy.last)}`, `Cycle lengths: ${lens.length ? lens.join(', ') + ' days (average ' + cy.avg + ')' : 'not enough data yet'}`, `Period lengths: ${plen.length ? plen.join(', ') + ' days' : 'not logged'}`,
     `Most logged symptoms: ${[...symAll.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `${s} (${n}×)`).join(', ') || 'none logged'}`];
   return `<div class="panels">
-    ${panel('🔮 Coming up', `<div class="tiles lt3"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(next)}"><div class="k">🩸 Next period</div><div class="v">${esc(shortDate(next))}</div><div class="h">in ${Math.max(0, diffDays(t, next))} days</div></div><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
+    ${panel('🔮 Coming up', cy.late ? `<p class="lnone">Your period is ${plural(cy.late, 'day')} late, so there are no new predictions until it starts. Stress, travel, illness and changes in sleep or training can shift a cycle; if it stays away much longer or this happens often, check in with your GP.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>` : `<div class="tiles lt3"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(next)}"><div class="k">🩸 Next period</div><div class="v">${esc(shortDate(next))}</div><div class="h">${next === t ? 'today' : `in ${plural(diffDays(t, next), 'day')}`}</div></div><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
     ${tip ? panel(`${tip[0]} Coach: ${PHASE_COACH[ph]?.nl || ph}`, `<p>${esc(tip[1])}</p>${cycleCoachHTML(ph)}`) : ''}
     ${panel('🔁 Your patterns', Object.keys(byPh).length ? ['Period', 'Follicular', 'Ovulation', 'Luteal'].filter(p => byPh[p]).map(p => `<p class="dsub">${PHASE_TIPS[p][0]} ${esc(PHASE_NL?.[p] || p)}</p><div class="lwrap">${[...byPh[p].entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `<span class="chip">${esc(s)} <span class="n">${n}</span></span>`).join('')}</div>`).join('') : quiet('Log how you feel in your cycle diary: after a cycle or two your patterns show up here.'))}
     ${panel('🩺 For your GP', `<p class="lpre">${esc(gp.join('\n'))}</p><div class="dbtns"><button class="btn small" data-copy="${esc(gp.join('\n'))}">Copy</button></div>`)}
@@ -12896,7 +12935,7 @@ function fitStats(host) {
   const wk = weeks.map(w => calDayLabel(w).replace(/^\w+ /, ''));
   // cycle: energy, how hard and top weights per phase
   const done = recs('workouts').filter(w => w.done && w.date);
-  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const l = done.filter(w => cyclePhase(cycleDayOn(w.date)) === p); return [p, l.length, avgOf(l.map(w => num(w.energy)).filter(x => x != null)), avgOf(l.map(w => num(w.rpe)).filter(x => x != null))]; });
+  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const l = done.filter(w => phaseOnDate(w.date) === p); return [p, l.length, avgOf(l.map(w => num(w.energy)).filter(x => x != null)), avgOf(l.map(w => num(w.rpe)).filter(x => x != null))]; });
   const bodyL = recs('body').filter(b => b.date).sort((a, b) => a.date.localeCompare(b.date)), bd = bodyL.map(b => b.date);
   const M = [['weight', 'Weight', ' kg'], ['waist', 'Waist', ' cm'], ['hips', 'Hips', ' cm'], ['glutes', 'Glutes', ' cm'], ['thigh', 'Thigh', ' cm'], ['arm', 'Arm', ' cm'], ['chest', 'Chest', ' cm']];
   S.m = M.some(m => m[0] === S.m) ? S.m : 'glutes';
@@ -12948,10 +12987,10 @@ const FIT_TIPS = [
     ['Your desk', 'Screen at eye height, elbows at about 90 degrees, feet flat on the floor and your back against the chair. A laptop on a stand with a separate keyboard helps a lot.'],
     ['When to see someone', 'Pain that stays for weeks, gets worse, wakes you up, or comes with tingling or numbness: see your GP or a physiotherapist.']]],
   ['Training with your cycle', [
-    ['Period (day 1 to 5)', 'Energy is often lower. Lighter weights, more mobility, walks and stretching are fine; train if it feels good.'],
-    ['Follicular (day 6 to 13)', 'Energy and strength usually rise. A good time for your heaviest sets and trying a bit more weight.'],
-    ['Ovulation (around day 14 to 16)', 'Often your strongest days. Warm up well: some research suggests looser joints around this time.'],
-    ['Luteal (day 17 onwards)', 'You may tire sooner and feel warmer. Keep the weights, but allow a few more minutes of rest or one set less near your period.'],
+    ['Period (the first days)', 'Energy is often lower. Lighter weights, more mobility, walks and stretching are fine; train if it feels good.'],
+    ['Follicular (after your period)', 'Energy and strength usually rise. A good time for your heaviest sets and trying a bit more weight.'],
+    ['Ovulation (about 14 days before your next period)', 'Often your strongest days. Warm up well: some research suggests looser joints around this time.'],
+    ['Luteal (the last two weeks)', 'You may tire sooner and feel warmer. Keep the weights, but allow a few more minutes of rest or one set less near your period.'],
     ['Listen to your logbook', 'Everybody is different. Your analysis shows your own energy and effort per phase, so after a few months you know your own pattern.']]]
 ];
 function fitRes(host) {
@@ -12959,8 +12998,8 @@ function fitRes(host) {
   const own = re => pool.filter(x => re.test(x.n)).slice(0, 6);
   host.innerHTML = `<div class="viewhead"><h1>Training resources</h1><span class="sub">Muscle groups, technique, posture and your cycle</span></div>
     <div class="panels">
-      ${resTips(MUSCLE_TIPS(), 'Muscles', t => { const m = MUSCLES.find(x => norm(x[0]) === norm(t.title)), vids = m ? own(m[3]) : []; return vids.length ? `<p class="dsub">Your videos</p><div class="lrows">${vids.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.n)}</b></button>${vidBtn(v.u)}</div>`).join('')}</div>` : ''; })}
-      ${resTips(FIT_TIPS, 'Training')}
+      ${resTips(MUSCLE_TIPS(), 'Muscles', t => { const m = MUSCLES.find(x => norm(x[0]) === norm(t.title)), vids = m ? own(m[3]) : []; return vids.length ? `<p class="dsub">Your videos</p><div class="lrows">${vids.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.n)}</b></button>${vidBtn(v.u)}</div>`).join('')}</div>` : ''; }, ['Training'])}
+      ${resTips(FIT_TIPS, 'Training', null, null, true)}
       ${resLinks('Training')}
     </div>
     <p class="lnone">General information, not medical advice. With pain that does not go away, see your GP or a physiotherapist.</p>`;

@@ -3612,13 +3612,21 @@ const SET_SPOTS = [
   ['set-account', 'Account', 'Update, sign out'], ['set-backup', 'Backup', 'Download a backup, import from your old app'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
+// other words for a page, so "chores" finds Cleaning and "dentist" finds your appointments
+const PAGE_ALIASES = {
+  'home/chores': 'chores cleaning clean schedule housework tidy', 'home/houselog': 'cleaning log chores done', 'home/plants': 'plants watering', 'home/repairs': 'repairs fix broken',
+  'care/health': 'appointments appointment dentist doctor gp hospital symptoms meditation water', 'care/bodycare': 'teeth toothbrush dentist body care', 'care/cycle': 'period menstruation ovulation fertile',
+  'care/sleep': 'sleep bedtime bed', 'care/supplements': 'vitamins pills supplements', 'care/beauty': 'products skincare makeup beauty', 'care/skin': 'skincare skin routine',
+  'fit/workouts': 'workouts gym training sport exercise', 'fit/log': 'training log gym', 'kitchen/groceries': 'groceries shopping list', 'kitchen/meals': 'meal plan dinner lunch', 'kitchen/recipes': 'recipes cooking',
+  'money/today': 'finance money budget safe to spend', 'money/spending': 'spending transactions bank', 'plan/week': 'calendar agenda week appointments'
+};
 function findPages(words) {
   const has = t => words.every(w => t.toLowerCase().includes(w));
   const out = [];
   for (const s of navAll().concat(SECTIONS.find(x => x.key === 'settings'))) {
     const vs = ['overview', 'settings'].includes(s.key) ? [] : viewsAll(s.key);
     if (has(s.label)) out.push({ t: 'page', v: s.key, title: s.label, where: 'Section', icon: s.icon });
-    for (const [k, l, ic] of vs) if (has(l) || has(s.label + ' ' + l)) out.push({ t: 'page', v: k, title: l, where: s.label, icon: ic });
+    for (const [k, l, ic] of vs) if (has(l) || has(s.label + ' ' + l) || has(s.label + ' ' + l + ' ' + (PAGE_ALIASES[k.includes('/') ? k : s.key + '/' + k] || ''))) out.push({ t: 'page', v: k, title: l, where: s.label, icon: ic });
   }
   for (const [id, l, h] of SET_SPOTS) if (has(l + ' ' + h + ' settings')) out.push({ t: 'set', v: id, title: l, where: 'Settings · ' + h, icon: GEAR });
   for (const g of listCatalog()) for (const it of g.items) if (has(it.label) || has(g.group + ' ' + it.label)) out.push({ t: 'list', v: it.id, sec: g.key, title: it.label, where: g.group + ' · Settings · Choice list', icon: GEAR });
