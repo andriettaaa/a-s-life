@@ -883,9 +883,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const agoText = ms => { const m = Math.round((Date.now() - ms) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 function syncPanel() {
   const devs = Object.entries(S.prefs.devices || {}).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)), mine = S.prefs.devices?.[DEV_ID];
-  return `<section class="panel setpanel" id="set-sync"><h3>Sync between devices</h3><p class="muted">Your lists and settings are the same on every device where you are signed in. Display choices (tiles or list, hidden amounts, sorting) and today's ticks sync too. Tap Sync now when something looks different.</p>
+  return `<p class="dsub" id="set-sync">🔄 Sync between devices</p><p class="muted">Your lists and settings are the same on every device where you are signed in. Display choices (tiles or list, hidden amounts, sorting) and today's ticks sync too. Tap Sync now when something looks different.</p>
     <div class="setbtns"><button class="btn small primary" data-syncnow>Sync now</button></div><p class="busy" data-syncmsg>${mine?.last ? 'This device synced ' + agoText(mine.last) + '.' : 'This device has not synced yet.'}</p>
-    ${devs.length ? `<div class="setdevs">${devs.map(([id, d]) => `<div class="setrow">${id === DEV_ID ? `<input class="setname" data-devname value="${esc(d.name || devGuess())}" aria-label="Name of this device">` : `<b>${esc(d.name || 'Device')}</b>`}<div class="spacer"></div><span class="muted">${id === DEV_ID ? 'this device · ' : ''}${d.last ? agoText(d.last) : ''}</span>${id === DEV_ID ? '' : `<button class="iconbtn small" data-devdel="${esc(id)}" aria-label="Remove ${esc(d.name || 'device')}">×</button>`}</div>`).join('')}</div>` : ''}</section>`;
+    ${devs.length ? `<div class="setdevs">${devs.map(([id, d]) => `<div class="setrow">${id === DEV_ID ? `<input class="setname" data-devname value="${esc(d.name || devGuess())}" aria-label="Name of this device">` : `<b>${esc(d.name || 'Device')}</b>`}<div class="spacer"></div><span class="muted">${id === DEV_ID ? 'this device · ' : ''}${d.last ? agoText(d.last) : ''}</span>${id === DEV_ID ? '' : `<button class="iconbtn small" data-devdel="${esc(id)}" aria-label="Remove ${esc(d.name || 'device')}">×</button>`}</div>`).join('')}</div>` : ''}`;
 }
 async function syncNow() {
   const say = m => document.querySelectorAll('[data-syncmsg]').forEach(el => el.textContent = m);
@@ -2705,7 +2705,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v288';
+const APP_VERSION = 'hangtag-v289';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2924,7 +2924,7 @@ function foldSettings(host) {
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
-  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup & sources', ['set-backup', 'set-undo', 'set-sources']]];
+  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & sources', ['set-backup', 'set-undo', 'set-sources']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
@@ -2937,7 +2937,6 @@ function renderSettings(host) {
   if (master) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
-    ${syncPanel()}
     <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu, hide what you don't use and pick what sits in the bar at the bottom of your phone (tick <b>Bottom bar</b>, up to five reads best). Hidden sections stay in the ☰ menu.</p>
       ${all.map((s, i) => `<div class="setrow"><span class="seti">${icon(s.icon)}</span><b>${esc(s.label)}</b><div class="spacer"></div>
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
@@ -2956,8 +2955,9 @@ function renderSettings(host) {
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Version ${APP_VERSION}.</p>
       <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
-    <section class="panel setpanel" id="set-backup"><h3>Backup</h3><p class="muted">Your photos and data live in your own Supabase project. Keep a copy of everything, or bring things over from your old app.</p>
-      <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div></section>
+    <section class="panel setpanel" id="set-backup"><h3>Backup and sync</h3><p class="muted">Your photos and data live in your own Supabase project and are the same on every device where you are signed in. Keep a copy of everything, or bring things over from your old app.</p>
+      <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div>
+      ${syncPanel()}</section>
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
       <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}
