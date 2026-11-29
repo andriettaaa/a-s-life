@@ -2120,7 +2120,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .ffname b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .ffname small { color: var(--muted); font-size: 12px; }
 .ffrow.on .ffname b { color: var(--muted); }
 .ffamt { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ffnudge { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: #fdf1e7; border: 1px solid #f0d3b8; } .ffnudge span { font-size: 13px; color: var(--muted); } .ffnudge .chip { justify-self: start; }
+.ffnudge { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--ink); } .ffnudge b { color: var(--ink); } .ffnudge span { font-size: 13px; color: var(--muted); } .ffnudge .chip { justify-self: start; }
 .ffevery { margin: 14px 0 6px; }
 .fixedfirst .lph3 { align-items: baseline; } .fixedfirst .lph3 .lnone { white-space: nowrap; }
 /* online orders */
@@ -3930,3 +3930,23 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 /* recipe pages: thumbnails of the photos or screenshots of a cookbook page */
 .recpgs { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; }
 .recpgs img { width: 110px; height: 170px; object-fit: cover; object-position: top; border-radius: 12px; border: 1px solid var(--line); flex: none; display: block; }
+
+/* tiles and rows that lead to a page: a small arrow and a soft press, so you see you can tap them */
+.tile.tlink, .mpair p.tlink { cursor: pointer; position: relative; transition: transform .12s ease, border-color .12s ease; }
+.tile.tlink .k::after { content: ' ›'; opacity: .6; }
+.mpair p.tlink span::after { content: ' ›'; opacity: .6; }
+.tile.tlink:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.tile.tlink:active, .mpair p.tlink:active { transform: scale(.98); }
+.tile.tlink:focus-visible, .mpair p.tlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* budget coach: change the amount or put a suggestion away */
+.bcact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bcown { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 10px; }
+.bcown .field { flex: 1 1 140px; }
+.bcown input { width: 100%; }
+
+/* loyalty card: the original photo folds away under the code */
+.cbph { margin: 10px 4px 0; }
+.cbph summary { cursor: pointer; list-style: none; display: inline-flex; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; font-size: 13px; font-weight: 600; }
+.cbph summary::-webkit-details-marker { display: none; }
+.cbph[open] summary { margin-bottom: 8px; }
