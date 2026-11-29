@@ -1440,10 +1440,10 @@ const KINDS = {
     beforeSave: D => { if (D.often && !(D.onDays || []).length && !num(D.per)) { if (D.often === 'Weekdays') D.onDays = WEEKDAYS.slice(0, 5); else if (D.often === '3× a week') D.per = 3; } },
     fields: [F('name', 'Habit'), F('part', 'Part of', 'select', { options: ['Morning', 'Evening', 'Anytime'], keep: 1, seg: 1 }), F('often', 'How often', 'select', { options: ['Daily', 'Weekdays', '3× a week'], keep: 1, seg: 1 }),
       F('remindAt', 'Soft nudge at', 'time', { half: 1 }), F('onDays', 'Days', 'multi', { options: WEEKDAYS }), F('per', 'Or: times a week', 'num', { half: 1 }), F('area', 'Area', 'select', { options: TASK_CATS, half: 1 }), F('goal', 'Goal', 'rel', { to: 'lgoals', half: 1 }),
-      F('why', 'Why it matters', 'long'), F('paused', 'Paused', 'check')],
+      F('after', 'After (if-then)', 'text', { half: 1 }), F('why', 'Why it matters', 'long'), F('paused', 'Paused', 'check')],
     sorts: [['name', 'A to Z'], ['-created', 'Newest']],
     hide: r => !!r.paused, hideLabel: 'Show paused',
-    sub: r => [`${weekDone(r)} of ${perWeek(r)} this week`, daysLabel(r), streak(r)].filter(Boolean).join(' · '),
+    sub: r => [r.after ? `🔗 after ${r.after}` : '', `${weekDone(r)} of ${perWeek(r)} this week`, daysLabel(r), streak(r)].filter(Boolean).join(' · '),
     quick: r => ({ on: daysSet(r).has(today()), label: 'Today', act: () => toggleDay(r) })
   },
   routines: {
@@ -1569,6 +1569,13 @@ const KINDS = {
       F('why', 'Why it matters to me', 'long', { rows: 3 }), F('goal', 'Goal that brings me there', 'rel', { to: 'lgoals', half: 1 }), F('done', 'It came true', 'check', { half: 1 }), F('url', 'Link', 'url')],
     sorts: [['area', 'Life area'], ['-created', 'Newest']],
     sub: r => [r.area, r.by ? 'by ' + shortDate(r.by) : '', r.done ? 'came true' : ''].filter(Boolean).join(' · ')
+  },
+  // Mind › worry time: a worry parked until her worry time, then let go, acted on or kept for tomorrow
+  worries: {
+    one: 'worry', ones: 'worries', many: 'Worries', facet: 'status',
+    fields: [F('text', 'Worry', 'long', { rows: 2 }), F('date', 'Parked on', 'date', { half: 1 }), F('status', 'Status', 'select', { options: ['parked', 'letgo', 'act', 'keep'], show: o => WORRY_ST[o] || o, keep: 1, half: 1 })],
+    title: r => String(r.text || 'Worry').slice(0, 80), sorts: [['-date', 'Newest']],
+    sub: r => [niceDate(r.date), WORRY_ST[r.status || 'parked']].filter(Boolean).join(' · ')
   },
   discover: {
     one: 'exercise', many: 'Self discovery', facet: 'type',
@@ -1935,7 +1942,7 @@ const PAGES = {
   'care/hair': { render: hairPage, adds: ['hairlog', 'beauty', 'reslinks'] },
   'care/nails': { render: nailsPage, adds: ['naillog', 'nbits', 'ncolors', 'nsets', 'nprods', 'nroutines', 'nsteps', 'ntuts', 'ideas', 'reslinks'] },
   'care/sleep': { render: sleepPage, adds: ['sleep', 'reslinks'] },
-  'care/checkin': { render: checkinPage, adds: ['checkin', 'journal', 'reslinks'] },
+  'care/checkin': { render: checkinPage, adds: ['checkin', 'journal', 'worries', 'reslinks'] },
   'care/learn': { title: 'Learning', segs: [{ kind: 'books', top: learnTop }, { kind: 'learnlog' }, { kind: 'courses' }] },
   'money/impulse': { title: 'Impulses', segs: [{ kind: 'impulse', top: impulseTop }] },
   'home/houselog': { title: 'Cleaning log', segs: [{ kind: 'houselog', top: houseTop }] },
@@ -1975,12 +1982,12 @@ const PAGES = {
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + bodCycleCard() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
-  'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: habitWeek }] },
+  'care/habits': { title: 'Routines', segs: [{ kind: 'routines' }, { kind: 'habits', top: () => habitWeek() + ifThenHTML() }] },
   'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftsTop() }] },
   'care/mindful': { title: 'Mindfulness', segs: [{ kind: 'mindful', top: mindTop }, { kind: 'meditation', label: 'Sessions' }] },
   'care/growth': { title: 'Goals', segs: [{ kind: 'lgoals', top: growthTop }, { kind: 'courses' }, { kind: 'hobbies' }] },
   'care/docs': { title: 'Documents', segs: [{ kind: 'documents' }] },
-  'care/vision': { title: 'Vision board', segs: [{ kind: 'vision', top: visionTop }] },
+  'care/vision': { title: 'Vision board', segs: [{ kind: 'vision', top: () => valuesHTML() + visionTop() }] },
   'care/discover': { title: 'Self discovery', segs: [{ kind: 'discover', top: discoverTop }] },
   'wish/orders': { title: 'Online orders', segs: [{ kind: 'orders', top: ordersTop }] },
   'money/insurance': { title: 'Insurance', segs: [{ kind: 'insurance', top: insuranceTop }] },
@@ -2108,7 +2115,7 @@ const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: 
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' || kind === 'tasks' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -4183,7 +4190,7 @@ function weekReview() {
   const spent = (() => { try { return fSum(recs('ftx').filter(x => days.includes(x.date))); } catch { return null; } })(), dp = days.map(d => dayPlan(d).filter(x => x.type !== 'water')), done = dp.flat().filter(x => x.done).length, tot = dp.flat().length;
   const tile = (e, l, v) => `<div class="tile"><div class="k">${e} ${l}</div><div class="v">${v ?? '–'}</div></div>`;
   const sh = C.sheet({ title: '📊 Your week', body: `<div class="tiles lt3">${tile('😴', 'Sleep', sl != null ? sl.toFixed(1) + ' h' : null)}${tile('🏃🏾‍♀️', 'Trained', wo + '×')}${tile('🥦', 'Veg', veg != null ? Math.round(veg) + ' g' : null)}${tile('🙂', 'Mood', topMood || null)}${tile('✅', 'Ticked off', tot ? Math.round(done / tot * 100) + '%' : null)}${tile('💶', 'Spent', spent != null ? eur(spent) : null)}</div>
-    <p class="dsub">One focus for next week</p><input class="finp" data-wrfocus placeholder="For example: breakfast every day" value="${esc(intentNow()?.text || '')}">`, foot: '<div class="spacer"></div><button class="btn primary" data-wrsave>Save</button>' });
+    ${valuesWeekHTML(days)}<p class="dsub">One focus for next week</p><input class="finp" data-wrfocus placeholder="For example: breakfast every day" value="${esc(intentNow()?.text || '')}">`, foot: '<div class="spacer"></div><button class="btn primary" data-wrsave>Save</button>' });
   sh.querySelector('[data-wrsave]').onclick = () => { const v = sh.querySelector('[data-wrfocus]').value.trim(); C.savePrefs({ intent: { week: weekMon(addDays(today(), new Date().getDay() === 0 ? 1 : 0)), text: v } }).then(() => { C.closeSheet(); C.toast('🎯 Your focus is on Today'); C.render(); }); };
 }
 const withHero = (key, html) => html.replace(/(<div class="viewhead">[\s\S]*?<\/div>)/, `$1${mixHero(key)}`);
@@ -7371,7 +7378,7 @@ function growthTop() {
 function habitWeek() {
   const hs = recs('habits').filter(h => !h.paused); if (!hs.length) return '';
   const days = weekDays(), t = today();
-  return `<section class="panel lpanel hweek"><div class="lph3"><h3>This week</h3></div><div class="hgrid"><span></span>${days.map(d => `<span class="hd ${d === t ? 'now' : ''}">${dayName(d).slice(0, 2)}</span>`).join('')}${hs.map(h => { const s = daysSet(h); return `<button class="hname" data-act="open" data-id="${h.id}">${esc(h.name)}</button>` + days.map(d => `<button class="hcell ${s.has(d) ? 'on' : ''} ${onDay(h, d) ? '' : 'rest'}" data-act="hday" data-id="${h.id}" data-d="${d}" aria-pressed="${s.has(d)}" aria-label="${esc(h.name)}, ${dayName(d)}" ${d > t ? 'disabled' : ''}>${s.has(d) ? svg(P.check) : ''}</button>`).join(''); }).join('')}</div></section>`;
+  return `<section class="panel lpanel hweek"><div class="lph3"><h3>This week</h3></div><div class="hgrid"><span></span>${days.map(d => `<span class="hd ${d === t ? 'now' : ''}">${dayName(d).slice(0, 2)}</span>`).join('')}${hs.map(h => { const s = daysSet(h); return `<button class="hname" data-act="open" data-id="${h.id}">${esc(h.name)}${h.after ? `<small class="muted">after ${esc(h.after)}</small>` : ''}</button>` + days.map(d => `<button class="hcell ${s.has(d) ? 'on' : ''} ${onDay(h, d) ? '' : 'rest'}" data-act="hday" data-id="${h.id}" data-d="${d}" aria-pressed="${s.has(d)}" aria-label="${esc(h.name)}, ${dayName(d)}" ${d > t ? 'disabled' : ''}>${s.has(d) ? svg(P.check) : ''}</button>`).join(''); }).join('')}</div></section>`;
 }
 
 // the cleaning schedule: what is due today in three lists, what comes next, and whether today is a free day
@@ -8584,6 +8591,7 @@ function todayExtras() {
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
   try { const b = bodyToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
+  try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -11285,7 +11293,7 @@ function secOwn(sec) {
     return wrap(`<section class="panel setpanel"><h3>Your day</h3><p class="muted">The timeline on Today and your bedtime reminder follow this. Office days come from Kitchen › Settings.</p>
       ${tm('wakeOffice', 'Up on office days', 'Office days')}${tm('wakeHome', 'Up on home days', 'Home working days')}${tm('wakeWeekend', 'Up at the weekend', 'Lie-in allowed')}${tm('workStart', 'Work starts', '')}${tm('workEnd', 'Work ends', '')}
       <div class="fset"><div><b>Hours of sleep</b><span>Bedtime is this many hours before the next alarm.</span></div><input class="finp" type="text" inputmode="decimal" min="6" max="10" data-dayset="sleep" value="${esc(c.sleep)}"></div>
-      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
+      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings() + worrySetPanel()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
   }
   if (sec === 'body') return secOwn('care') + secOwn('health') + secOwn('fit');
   if (sec === 'care') {
@@ -11518,7 +11526,7 @@ function dayPlan(d = today()) {
   for (const k of recs('tasks').filter(k => k.date && (k.date < d ? !['Done', 'Completed', 'Dropped'].includes(k.status) : k.date === d) && k.status !== 'Dropped')) add({ key: 'rec:' + k.id, min: hmToMin(k.time), label: k.name || 'Task', sub: k.date < d ? 'overdue' : 'task', late: k.date < d, done: ['Done', 'Completed'].includes(k.status), type: 'rec', rec: k, move: nd => save(k, { date: nd }) });
   for (const c of recs('chores').filter(c => c.last === d || choreDue(c) <= d)) add({ key: 'rec:' + c.id, min: null, label: c.name || 'Chore', sub: choreLate(c) && c.last !== d ? 'been waiting a while' : 'chore', late: choreLate(c) && c.last !== d, done: c.last === d, type: 'rec', rec: c, move: nd => save(c, { last: addDays(nd, -(FREQ[c.freq] || 7)) }) });
   for (const pl of recs('plants').filter(p => p.last === d || (plantDue(p) && plantDue(p) <= d))) add({ key: 'rec:' + pl.id, min: null, label: 'Water: ' + (pl.name || 'plant'), sub: 'plant', done: pl.last === d, type: 'rec', rec: pl });
-  for (const h of recs('habits').filter(h => !h.paused && onDay(h, d))) add({ key: 'rec:' + h.id, min: null, label: h.name || 'Habit', sub: 'habit', done: daysSet(h).has(d), type: 'habit', rec: h, act: () => toggleDay(h, d) });
+  for (const h of recs('habits').filter(h => !h.paused && onDay(h, d))) add({ key: 'rec:' + h.id, min: null, label: h.name || 'Habit', sub: h.after ? `after ${h.after}` : 'habit', done: daysSet(h).has(d), type: 'habit', rec: h, act: () => toggleDay(h, d) });
   for (const p of recs('posts').filter(p => p.date === d && p.stage !== 'Posted')) add({ key: 'rec:' + p.id, min: hmToMin(p.time), label: 'Post: ' + (p.name || p.brand || 'content'), sub: [].concat(p.platforms || []).join(' + ') || 'content', done: false, type: 'rec', rec: p, move: nd => save(p, { date: nd }) });
   try { for (const o of fOccs(d, d)) add({ key: 'bill:' + o.key, min: null, label: 'Pay: ' + (o.bill.name || 'bill'), sub: eur(o.amount), done: !!o.paid, type: 'bill', go: 'money/repeats', act: () => o.paid ? null : fPayOcc(o) }); } catch {}
   // your shopping day: one tick with the list (and your shop's card in the sheet); skincare morning and evening from your skin plan
@@ -12746,6 +12754,7 @@ function planWeek(host, current = false) {
     ${panel('Look back', `<div class="ylines"><p class="dline"><span>Spent</span><b>${eur(spent)}</b></p><p class="dline"><span>Posts published</span><b>${posted} of 3</b></p><p class="dline"><span>Bought for the move</span><b>${bought}</b></p>${cs.start && !cs.before ? `<p class="dline"><span>Smoking money this week</span><b>${eur(cs.weekSaved)}</b></p>` : ''}</div>
       ${cs.start && !cs.before && cs.weekSaved ? `<button class="btn small primary" data-act="cleanmove">${eur(cs.weekSaved)} to Verhuizen</button>` : ''}`)}
     ${panel('Groceries', shopPickAll(), ['kitchen/groceries', 'Groceries'])}
+    ${panel('🧭 Values compass', valuesWeekHTML(last, false))}
     ${panel('Focus for next week', `<input class="finp" data-intent value="${esc(it.text || '')}" placeholder="E.g. breakfast every day" aria-label="Focus for the week"><p class="lnone">Your focus stays at the top of Today all week.</p>`)}
     ${panel('Sunday reset', `<div class="lrows">${RESET.map(([k, l, go]) => `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-reset="${key}:${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(l)}</b></span>${go ? `<button class="chip link" data-act="go" data-v="${go}">Open</button>` : ''}</label>`).join('')}</div>`)}
   </div>`;
@@ -12793,6 +12802,225 @@ async function incomeToFinance(mo) {
 }
 function planTile() { const it = intentNow(), l = top3(); return `${it?.text ? `<p class="dline"><span>Focus</span><b>${esc(it.text)}</b></p>` : ''}${l.length ? `<ol class="t3 small">${l.map(x => `<li><span><b>${esc(x.label)}</b></span></li>`).join('')}</ol>` : '<p class="lnone">Nothing urgent today.</p>'}`; }
 function bodyTile() { const cs = cleanStats(); return (cs.start ? `<p class="dline"><span>Clean</span><b>${cs.before ? 'in ' + plural(cs.toGo, 'day', 'days') : plural(cs.streak, 'day', 'days') + ' · ' + eur(cs.saved)}</b></p>` : '') + careTile() + fitTile(); }
+
+/* ---------- Mind as coach (DESIGN.md › Mind as coach): what lifts your mood (1), worry time (2), if-then habits (3),
+   reading goal (4) and the values compass (6). Rules on her own data, no AI; what the app proposes stays a suggestion. ---------- */
+
+/* 1. What lifts your mood: after 21 days with a check-in, her mood on days with and without a walk, 7 h sleep, ... */
+const MC_SOCIAL = /\b(friends?|vriend(in|innen|en)?|girls|drinks|borrel|party|feest|brunch|birthday|bday|verjaardag|date|dinner with|lunch with|coffee with|koffie met|visit|bezoek|bff|family|familie|mom|mama|mum|sister|zus|brother|broer)\b/i;
+const mcCal = d => [...recs('calnote').filter(n => n.date === d).map(n => [n.name, n.where, n.notes].join(' ')), ...recs('appts').filter(a => a.date === d).map(a => [a.what, a.provider, a.notes].join(' '))];
+const mcScreenMin = s => { const m = /(?:(\d+(?:[.,]\d+)?)\s*h)?\s*(?:(\d+)\s*m)?/i.exec(String(s || '').trim()); if (!m || (!m[1] && !m[2])) return null; return Math.round((num(m[1]) || 0) * 60 + (num(m[2]) || 0)); };
+// a late screen evening before day d: a phone in bed or screen time on the night's sleep log, or 3 h+ on the evening check-in
+function mcLateScreen(d) {
+  const sl = recs('sleep').find(x => x.date === d), ev = recs('checkin').find(c => c.date === addDays(d, -1) && c.time === 'Evening' && c.screen);
+  const fx = sl ? [].concat(sl.factors || []) : [], sm = ev ? mcScreenMin(ev.screen) : null;
+  if (fx.includes('Phone in bed') || fx.includes('Screen time') || (sm != null && sm >= 180)) return true;
+  return sl || sm != null ? false : null;
+}
+const MC_PHASE = { Period: '🩸 Period', Follicular: '🌱 Follicular phase', Ovulation: '🌼 Ovulation', Luteal: '🍂 Luteal phase' };
+function moodLifts() {
+  const t = today(), from = addDays(t, -120), mood = new Map();
+  for (const c of recs('checkin')) if (c.date >= from && c.date <= t && num(c.mood) != null && !mood.has(c.date)) mood.set(c.date, ciAvg(c.date, 'mood'));
+  const days = [...mood.keys()].sort(); if (days.length < 21) return { n: days.length, fx: [] };
+  const hasSteps = days.some(d => stepsOn(d) != null), hasWo = recs('workouts').some(w => w.done), hasCy = recs('cycles').some(c => c.start);
+  const tests = [
+    ['🚶🏾‍♀️', 'A walk or workout', 'with a walk or workout', d => hasWo ? recs('workouts').some(w => w.date === d && w.done && w.type !== 'Rest') : null],
+    ['😴', '7 h+ sleep', 'after 7 h or more of sleep', d => { const r = recs('sleep').find(x => x.date === d), h = r ? sleepHours(r) : null; return h == null ? null : h >= 7; }],
+    ['👣', 'Step goal', 'when you reached your step goal', d => hasSteps ? (stepsOn(d) ?? 0) >= stepGoal(d) : null],
+    ['👯', 'Friends in your calendar', 'with friends or family in your calendar', d => mcCal(d).some(s => MC_SOCIAL.test(s))],
+    ['📱', 'Late screen', 'after a late screen evening', mcLateScreen]];
+  if (hasCy) for (const ph of Object.keys(MC_PHASE)) tests.push([MC_PHASE[ph].split(' ')[0], MC_PHASE[ph].slice(MC_PHASE[ph].indexOf(' ') + 1), `in your ${PHASE_NL[ph] || ph.toLowerCase()}${ph === 'Period' || ph === 'Ovulation' ? '' : ' phase'}`, d => { const p = phaseOnDate(d); return p ? p === ph : null; }, 'cycle']);
+  let fx = tests.map(([e, label, when, f, grp]) => { const y = [], n = []; for (const d of days) { const v = f(d); if (v === true) y.push(mood.get(d)); else if (v === false) n.push(mood.get(d)); }
+    if (y.length < 4 || n.length < 4) return null; const a = avgOf(y), b = avgOf(n); return { e, label, when, grp, a, b, ny: y.length, nn: n.length, diff: a - b }; }).filter(x => x && Math.abs(x.diff) >= 0.3);
+  // one cycle phase at most: the strongest
+  const cy = fx.filter(x => x.grp === 'cycle').sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+  fx = fx.filter(x => x.grp !== 'cycle' || x === cy).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 5);
+  return { n: days.length, fx };
+}
+function moodLiftsHTML() {
+  const { n, fx } = moodLifts(), sgn = v => (v > 0 ? '+' : '−') + Math.abs(r1(v)).toFixed(1);
+  if (n < 21) return `<section class="panel mclift"><div class="lph3"><h3>📈 What lifts your mood</h3></div><p class="lnone">Patterns show after 3 weeks of check-ins (${n} so far).</p><span class="mcbar"><i style="width:${Math.round(100 * n / 21)}%"></i></span></section>`;
+  return `<section class="panel mclift"><div class="lph3"><h3>📈 What lifts your mood</h3><small class="muted">from ${plural(n, 'day')} of check-ins</small></div>
+    ${fx.length ? `<div class="mcfx">${fx.map(x => `<div class="mcfxrow ${x.diff > 0 ? 'up' : 'down'}"><span class="mcchip">${sgn(x.diff)} ${x.e} ${esc(x.label)}</span><small class="muted">Mood ${r1(x.a).toFixed(1)} on ${plural(x.ny, 'day')} ${esc(x.when)}, ${r1(x.b).toFixed(1)} on ${plural(x.nn, 'day')} without.</small></div>`).join('')}</div>
+      <p class="lnone">Your own days compared, not a rule. A difference shows from 0.3 on a 5-point scale and at least 4 days on each side.</p>` : '<p class="lnone">No clear patterns yet: your mood is about the same on all kinds of days. Keep checking in.</p>'}</section>`;
+}
+
+/* 2. Worry time: park a worry in 2 taps, it comes back at her own worry time for 10 minutes: let go, act or keep */
+const WORRY_ST = { parked: '🗂 Parked', letgo: '🍃 Let go', act: '✅ Acted on', keep: '⏭ Kept for tomorrow' };
+const worriesDue = (d = today()) => recs('worries').filter(w => (w.status || 'parked') === 'parked' || (w.status === 'keep' && (w.date || '') <= d));
+const worryAt = () => /^\d{1,2}:\d{2}$/.test(C?.prefs?.().worryAt || '') ? C.prefs().worryAt : '';
+const worryTasks = () => L.all.filter(r => r.kind === 'tasks' && r.sug === true && r.worry);
+const worrySugHTML = () => { const l = worryTasks(); return l.length ? `<p class="dsub">✨ Task suggestions from worry time</p>${l.map(r => `<div class="trrow sug"><span>✅ <b>${esc(r.name || 'Task')}</b><small>suggestion · accept to put it in your tasks</small></span><span class="sugbtns"><button type="button" data-sug="ok" data-id="${r.id}" aria-label="Accept">✓</button><button type="button" data-sug="skip" data-id="${r.id}" aria-label="Skip">✕</button></span></div>`).join('')}` : ''; };
+function worryParkHTML() {
+  const n = worriesDue().length, at = worryAt();
+  return `<section class="panel mcpark"><div class="lph3"><h3>🗂 Park a worry</h3>${n ? `<small class="muted">${plural(n, 'worry', 'worries')} parked</small>` : ''}</div>
+    <p class="lnone">${at ? `Write it down and let it rest. It comes back at your worry time, ${esc(at)}.` : 'Write it down and let it rest. Pick your worry time in Settings and it comes back then.'}</p>
+    <div class="mcparkrow"><input class="finp" data-mcworry maxlength="240" placeholder="What is on your mind?" aria-label="A worry to park"><button type="button" class="btn primary" data-mcpark>Park it</button></div>
+    <div class="dbtns">${n && at ? '<button type="button" class="btn small" data-mcworrytime>Go through them now</button>' : ''}${at ? '' : '<button type="button" class="chip link" data-act="go" data-v="plan/settings">Pick a time</button>'}</div>${worrySugHTML()}</section>`;
+}
+// the Today card: at or after her worry time, while worries are parked
+function worryCard() {
+  const due = worriesDue(); if (!due.length && !worryTasks().length) return '';
+  const at = worryAt(), now = new Date(), cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  if (!due.length) return `<section class="panel tblk mcwcard" data-tblk="worry">${worrySugHTML()}</section>`;
+  if (!at) return `<section class="panel tblk mcwcard" data-tblk="worry"><div class="mcwrow"><span class="mcwico">🗂</span><div><b>${plural(due.length, 'parked worry', 'parked worries')}</b><small class="muted">Pick a worry time and they come back then, 10 minutes a day.</small></div><button type="button" class="btn small" data-act="go" data-v="plan/settings">Pick a time</button></div>${worrySugHTML()}</section>`;
+  if (cur < at.padStart(5, '0')) return worryTasks().length ? `<section class="panel tblk mcwcard" data-tblk="worry">${worrySugHTML()}</section>` : '';
+  return `<section class="panel tblk mcwcard" data-tblk="worry"><div class="mcwrow"><span class="mcwico">🗂</span><div><b>Worry time: ${plural(due.length, 'parked worry', 'parked worries')}. 10 minutes.</b><small class="muted">Look at each one once: let it go, do something or keep it for tomorrow.</small></div><button type="button" class="btn small primary" data-mcworrytime>Start</button></div>${worrySugHTML()}</section>`;
+}
+function worrySheet() {
+  const list = worriesDue().map(w => w.id); let i = 0, step = false; const t0 = Date.now();
+  if (!list.length) return C.toast('No parked worries 🍃');
+  const body = () => { const w = L.byId[list[i]]; if (!w) return '';
+    const left = Math.max(0, 10 - Math.floor((Date.now() - t0) / 60000));
+    return `<div class="mcwsheet"><small class="muted">${i + 1} of ${list.length} · ${left ? `${left} min left` : 'your 10 minutes are up, finish this one'}</small><p class="lbig">“${esc(w.text || '')}”</p><small class="muted">Parked ${esc(w.date ? shortDate(w.date) : '')}</small>
+      ${step ? `<p class="dsub">One small step you can take</p><input class="finp" data-mcstep maxlength="140" value="${esc(String(w.text || '').slice(0, 100))}"><div class="dbtns"><button type="button" class="btn primary" data-mcw="act">Suggest it as a task</button><button type="button" class="btn" data-mcw="back">Back</button></div><p class="lnone">It waits as a suggestion; only when you accept it does it go in your tasks.</p>`
+      : `<div class="mcwbtns"><button type="button" class="btn" data-mcw="letgo"><span>🍃</span>Let it go</button><button type="button" class="btn" data-mcw="do"><span>✅</span>Do something</button><button type="button" class="btn" data-mcw="keep"><span>⏭</span>Keep for tomorrow</button></div>`}</div>`; };
+  const sh = C.sheet({ title: '🗂 Worry time', body: `<div data-mcwbody>${body()}</div>` });
+  const next = () => { step = false; i++; if (i >= list.length) { C.closeSheet(); C.toast('🍃 Done for today. 10 minutes is enough.'); C.render(); return; } sh.querySelector('[data-mcwbody]').innerHTML = body(); };
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-mcw]'); if (!b) return; const w = L.byId[list[i]], a = b.dataset.mcw; if (!w) return next();
+    if (a === 'do') { step = true; sh.querySelector('[data-mcwbody]').innerHTML = body(); sh.querySelector('[data-mcstep]')?.focus(); return; }
+    if (a === 'back') { step = false; sh.querySelector('[data-mcwbody]').innerHTML = body(); return; }
+    try {
+      if (a === 'act') { const name = (sh.querySelector('[data-mcstep]')?.value || '').trim() || String(w.text || '').slice(0, 100); await create('tasks', { name, status: 'Not started', category: 'Self-Care', sug: true, worry: w.id }); await save(w, { status: 'act', done: today() }); C.toast('✨ Suggested as a task'); }
+      else if (a === 'letgo') { await save(w, { status: 'letgo', done: today() }); }
+      else if (a === 'keep') { await save(w, { status: 'keep', date: addDays(today(), 1) }); }
+    } catch (err) { failed(err); }
+    next(); });
+}
+document.addEventListener('click', async e => {
+  if (!C) return; const t = e.target;
+  if (t.closest?.('[data-mcworrytime]')) return worrySheet();
+  const pk = t.closest?.('[data-mcpark]'); if (pk) { const box = pk.closest('.mcpark'), inp = box?.querySelector('[data-mcworry]'), v = (inp?.value || '').trim(); if (!v) { C.toast('Write the worry down first'); inp?.focus(); return; }
+    try { await create('worries', { text: v, date: today(), status: 'parked' }); C.toast(worryAt() ? `🗂 Parked until ${worryAt()}` : '🗂 Parked'); if (inp) inp.value = ''; C.render(); } catch {} }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-mcworry]')) { e.preventDefault(); e.target.closest('.mcpark')?.querySelector('[data-mcpark]')?.click(); } });
+const worrySetPanel = () => `<section class="panel setpanel"><h3>🧠 Mind</h3><div class="fset"><div><b>Worry time</b><span>Worries you park come back at this time, for 10 minutes a day. Pick a time well before bed.</span></div><input class="finp" type="time" data-mcworryat value="${esc(worryAt())}" aria-label="Worry time"></div></section>`;
+document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-mcworryat]')) return; C.savePrefs({ worryAt: c.value || '' }).then(() => C.toast(c.value ? `🗂 Worry time at ${c.value}` : 'Worry time off')).catch(() => {}); });
+
+/* 3. If-then habits: "After <something I already do>, I <new habit>", the hook from her routines and her day */
+const IT_ANCHORS = ['wake up', 'my morning coffee', 'breakfast', 'brushing my teeth', 'lunch', 'getting home', 'dinner', 'getting into bed'];
+const itHooks = () => { const seen = new Set(), out = []; for (const h of [...IT_ANCHORS, ...recs('routines').filter(r => ['Morning', 'Evening'].includes(r.routine)).map(r => String(r.name || '').trim().toLowerCase())]) if (h && !seen.has(h)) { seen.add(h); out.push(h); } return out.slice(0, 18); };
+const itLine = h => h?.after ? `After ${h.after}, I ${String(h.name || '').replace(/^./, c => c.toLowerCase())}` : '';
+function ifThenHTML() {
+  const S = (L.itB ||= { hook: '', habit: '', text: '' }), hs = recs('habits').filter(h => !h.paused), linked = hs.filter(h => h.after), free = hs.filter(h => !h.after);
+  const ok = S.hook && (S.habit || S.text.trim());
+  return `<section class="panel lpanel ithen"><div class="lph3"><h3>🔗 If-then</h3><small class="muted">a new habit sticks better after something you already do</small></div>
+    ${linked.length ? `<div class="itlist">${linked.map(h => `<div class="itrow"><span>🔗 <b>${esc(itLine(h))}</b></span><button type="button" class="iconbtn small" data-itdel="${h.id}" aria-label="Remove the if-then">✕</button></div>`).join('')}</div>` : ''}
+    <div class="itbuild"><p class="dsub">After</p><div class="lwrap">${itHooks().map(k => `<button type="button" class="chip small ${S.hook === k ? 'on' : ''}" data-ithook="${esc(k)}" aria-pressed="${S.hook === k}">${esc(k)}</button>`).join('')}</div>
+      <p class="dsub">I</p>${free.length ? `<div class="lwrap">${free.map(h => `<button type="button" class="chip small ${S.habit === h.id ? 'on' : ''}" data-ithab="${h.id}" aria-pressed="${S.habit === h.id}">${esc(h.name || 'Habit')}</button>`).join('')}</div>` : ''}
+      <input class="finp" data-ittext maxlength="80" placeholder="${free.length ? 'or a new habit, like take my vitamin D' : 'a new habit, like take my vitamin D'}" value="${esc(S.text)}" aria-label="New habit">
+      <p class="itpreview">${ok ? `“After ${esc(S.hook)}, I ${esc(S.habit ? String(L.byId[S.habit]?.name || '').toLowerCase() : S.text.trim())}.”` : '<span class="muted">Pick what comes first, then the habit.</span>'}</p>
+      <div class="dbtns"><button type="button" class="btn primary small" data-itsave ${ok ? '' : 'disabled'}>Save if-then</button></div></div></section>`;
+}
+const itRedraw = () => { const el = document.querySelector('.ithen'); if (el) el.outerHTML = ifThenHTML(); };
+document.addEventListener('click', async e => {
+  if (!C) return; const S = (L.itB ||= { hook: '', habit: '', text: '' }), t = e.target, b = t.closest?.('[data-ithook],[data-ithab],[data-itsave],[data-itdel]'); if (!b || !b.closest('.ithen')) return;
+  S.text = b.closest('.ithen').querySelector('[data-ittext]')?.value || S.text;
+  if (b.dataset.ithook != null) { S.hook = S.hook === b.dataset.ithook ? '' : b.dataset.ithook; return itRedraw(); }
+  if (b.dataset.ithab != null) { S.habit = S.habit === b.dataset.ithab ? '' : b.dataset.ithab; if (S.habit) S.text = ''; return itRedraw(); }
+  if (b.dataset.itdel) { const h = L.byId[b.dataset.itdel]; if (h) await save(h, { after: '' }); return C.render(); }
+  if (b.hasAttribute('data-itsave') && S.hook) { const h = S.habit && L.byId[S.habit];
+    try { if (h) await save(h, { after: S.hook }); else if (S.text.trim()) await create('habits', { name: S.text.trim().replace(/^./, c => c.toUpperCase()), after: S.hook, often: 'Daily', part: /bed|dinner|home|evening|night/.test(S.hook) ? 'Evening' : 'Morning' }); else return;
+      C.toast('🔗 If-then saved'); L.itB = { hook: '', habit: '', text: '' }; C.render(); } catch {} }
+});
+document.addEventListener('input', e => { if (e.target.matches?.('[data-ittext]')) { const S = (L.itB ||= { hook: '', habit: '', text: '' }); S.text = e.target.value; if (S.text) S.habit = ''; const el = e.target.closest('.ithen'), ok = S.hook && S.text.trim(); el?.querySelector('[data-itsave]')?.toggleAttribute('disabled', !(S.hook && (S.habit || S.text.trim())));
+  const p = el?.querySelector('.itpreview'); if (p && S.hook) p.innerHTML = ok ? `“After ${esc(S.hook)}, I ${esc(S.text.trim())}.”` : '<span class="muted">Now the habit.</span>'; el?.querySelectorAll('[data-ithab]').forEach(x => { x.classList.toggle('on', false); x.setAttribute('aria-pressed', 'false'); }); } });
+
+/* 4. Reading goal: books this year against her goal, now reading with the page, and when 10 pages a day finishes it */
+const readGoal = () => Math.max(1, Math.round(num(C?.prefs?.().readGoal) || 12));
+function readingHTML() {
+  const t = today(), y = t.slice(0, 4), goal = readGoal(), read = recs('books').filter(b => String(b.end || '').startsWith(y) && (b.status === 'Read' || !b.status || b.end <= t)), n = read.length;
+  const doy = diffDays(`${y}-01-01`, t) + 1, len = diffDays(`${y}-01-01`, `${+y + 1}-01-01`), due = goal * doy / len, ahead = Math.round((n - due) * 10) / 10;
+  const pace = n >= goal ? '🎉 Goal reached' : ahead >= 0.5 ? `${Math.round(ahead)} ahead of schedule` : ahead <= -1 ? `${Math.round(-ahead)} behind schedule, one short book catches up` : 'right on schedule';
+  const now = recs('books').filter(b => b.status === 'Reading');
+  const card = b => { const p = num(b.page) || 0, tot = num(b.pages), left = tot ? Math.max(0, tot - p) : null, fin = left ? addDays(t, Math.ceil(left / 10)) : null, ph = b.photo ? C.photoURL(b.photo) : '';
+    return `<div class="mcbook">${ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : '<span class="mcbookph">📖</span>'}<div class="mcbookb"><button type="button" class="mcbookt" data-act="open" data-id="${b.id}"><b>${esc(titleOf(b))}</b>${b.author ? `<small class="muted">${esc(b.author)}</small>` : ''}</button>
+      ${tot ? `<span class="mcbar"><i style="width:${Math.min(100, Math.round(100 * p / tot))}%"></i></span><small>Page ${p} of ${tot} · ${Math.min(100, Math.round(100 * p / tot))}%</small><small class="muted">${left ? `10 pages a day finishes it on ${esc(fromISO(fin).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}` : 'You are on the last page'}</small>` : `<small class="muted">${p ? `Page ${p}. ` : ''}Add the number of pages to see when you finish.</small>`}
+      <div class="dbtns">${left === 0 ? `<button type="button" class="btn small primary" data-mcfinish="${b.id}">✓ Finished</button>` : `<button type="button" class="btn small primary" data-mcpages="${b.id}">+10 pages</button>`}<button type="button" class="btn small" data-act="open" data-id="${b.id}">${tot ? 'Set page' : 'Add pages'}</button></div></div></div>`; };
+  return `<section class="panel mcread"><div class="lph3"><h3>📚 ${n} of ${goal} books this year</h3><label class="mcgoal"><span>Goal</span><input class="finp" type="number" inputmode="numeric" min="1" max="365" data-mcreadgoal value="${goal}" aria-label="Books a year"></label></div>
+    <span class="mcbar big"><i style="width:${Math.min(100, Math.round(100 * n / goal))}%"></i><em style="left:${Math.min(100, Math.round(100 * due / goal))}%" title="Where you would be on schedule"></em></span><small class="muted">${esc(pace)}${read.length ? ` · last: ${esc(titleOf(read.sort((a, b) => b.end.localeCompare(a.end))[0]))}` : ''}</small>
+    <p class="dsub">Now reading</p>${now.length ? `<div class="mcbooks">${now.map(card).join('')}</div>` : `<p class="lnone">No book on the go. Set a book to Reading and it shows here with your page.</p>`}</section>`;
+}
+document.addEventListener('click', async e => {
+  if (!C) return; const p = e.target.closest?.('[data-mcpages]'), f = e.target.closest?.('[data-mcfinish]');
+  if (p) { const b = L.byId[p.dataset.mcpages]; if (!b) return; const tot = num(b.pages), v = Math.min(tot || 1e5, (num(b.page) || 0) + 10); await save(b, { page: v, ...(b.start ? {} : { start: today() }) }); C.toast(tot && v >= tot ? '📖 Last page. Finished?' : `📖 Page ${v}`); C.render(); }
+  if (f) { const b = L.byId[f.dataset.mcfinish]; if (!b) return; await save(b, { status: 'Read', end: today() }); C.toast('🎉 Another book read'); C.render(); }
+});
+document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-mcreadgoal]')) return; const v = Math.round(num(c.value) || 0); if (v < 1 || v > 365) return C.toast('Pick 1 to 365 books'); C.savePrefs({ readGoal: v }).then(() => { C.toast(`📚 Goal: ${v} books`); C.render(); }).catch(() => {}); });
+
+/* 6. Values compass: she picks 5 values; each has signals in her own data, and the Sunday review shows how the week lined up */
+const VALUES = [
+  ['Family', '👨‍👩‍👧', /\b(family|familie|mom|mama|mum|dad|papa|sister|zus|brother|broer|grandma|oma|opa|aunt|tante|cousin|nephew|niece)\b/i, 'Who in your family would you love to hear from this week? One call or message is enough.'],
+  ['Health', '💚', /\b(doctor|huisarts|dentist|tandarts|physio|fysio|check-?up|health|gezond|salad|veg)\b/i, 'What is one small thing for your body you can plan this week, like a walk after lunch?'],
+  ['Creating', '🎨', /\b(create|creat\w*|paint\w*|draw\w*|write|writing|schrijv\w*|craft|diy|sew\w*|naai\w*|bake|baking|bak\w*|music|photo\w*|film\w*|content|design\w*)\b/i, 'When could you make something just for fun this week, even for 20 minutes?'],
+  ['Growth', '🌱', /\b(learn\w*|course|cursus|coach\w*|therap\w*|growth|groei|workshop|mentor)\b/i, 'What is one thing you want to get a little better at this week?'],
+  ['Calm', '🕊️', /\b(meditat\w*|yoga|bath|bad|spa|rest|calm|rust|breath\w*|adem\w*|nap)\b/i, 'Where in your week can you plan 15 quiet minutes that are only yours?'],
+  ['Freedom', '🪽', /\b(trip|travel\w*|reis|day off|vrije dag|free day|solo|weekend away|holiday|vakantie)\b/i, 'What could you say no to this week, to make room for what you choose?'],
+  ['Love', '❤️', /\b(date|partner|love|liefde|boyfriend|girlfriend|husband|wife|lief)\b/i, 'How could you show someone you love that you are thinking of them this week?'],
+  ['Adventure', '🧭', /\b(trip|travel\w*|hike|explore|festival|concert|museum|adventure|avontuur|new place|first time)\b/i, 'What is one new thing you could try this week, small is fine?'],
+  ['Faith', '🙏🏾', /\b(church|kerk|pray\w*|bid\w*|mosque|moskee|faith|geloof|bible|bijbel|quran|koran|worship|service)\b/i, 'When can you make a quiet moment for your faith this week?'],
+  ['Friendship', '👯', /\b(friends?|vriend\w*|girls|drinks|borrel|party|feest|brunch|coffee with|koffie met|bff)\b/i, 'Which friend have you not seen in a while? A message today keeps it warm.'],
+  ['Learning', '📚', /\b(learn\w*|course|cursus|class|les|lesson|workshop|podcast|lecture|study|studie|read\w*)\b/i, 'What would you love to read, watch or listen to this week to learn something?'],
+  ['Money security', '🪙', /\b(budget|sav(e|ing)|spaar\w*|bank|invest\w*|pension|pensioen|buffer)\b/i, 'Which one money step this week would make you feel safer, like a transfer to your buffer?'],
+  ['Beauty', '🌸', /\b(nails?|nagels?|hair|haar|beauty|make-?up|facial|skin|huid|lashes|brows)\b/i, 'What could make your space or yourself feel a little more beautiful this week?'],
+  ['Kindness', '🤲🏾', /\b(help\w*|gift|cadeau|volunteer\w*|vrijwillig\w*|donat\w*|card for|kaartje|surprise)\b/i, 'Who could use a small kind gesture from you this week?'],
+  ['Fun', '🎉', /\b(fun|party|feest|game|spel|movie|film|cinema|bios|concert|festival|danc\w*|dans\w*|karaoke|bowling)\b/i, 'What is something fun you can put in your calendar this week?'],
+  ['Career', '💼', /\b(work|werk|meeting|career|carri[eè]re|job|interview|deadline|client|klant|pitch|project|promotion)\b/i, 'What one step this week would move your work forward in a way you are proud of?'],
+  ['Home', '🏡', /\b(home|huis|thuis|clean\w*|schoonma\w*|decor\w*|plants?|planten|tidy|opruim\w*)\b/i, 'What one small thing would make your home feel nicer this week?'],
+  ['Nature', '🌳', /\b(walk\w*|wandel\w*|park|forest|bos|beach|strand|hike|garden|tuin|nature|natuur|outside|buiten)\b/i, 'When can you get outside for a walk in green this week?'],
+  ['Honesty', '🪞', /\b(honest\w*|eerlijk\w*|talk|gesprek|truth|boundar\w*|grens|grenzen)\b/i, 'Is there something you would like to say honestly this week, kindly?'],
+  ['Independence', '🦋', /\b(solo|alone|alleen|myself|me time|me-time|own|zelf|independ\w*)\b/i, 'What could you do on your own this week that makes you feel strong?']];
+const VALUE = Object.fromEntries(VALUES.map(v => [v[0], v]));
+const myValues = () => [].concat(C?.prefs?.().values || []).filter(v => VALUE[v]).slice(0, 5);
+// the moments of a week that match a value: words in the calendar, journal and check-ins, plus her own logs per value
+function valueMoments(v, days) {
+  const [, , rx] = VALUE[v], inW = d => d && days.includes(String(d).slice(0, 10)), out = [];
+  const txt = (d, s) => { if (inW(d) && rx.test(String(s || ''))) out.push(d); };
+  for (const n of recs('calnote')) txt(n.date, [n.name, n.where, n.notes].join(' '));
+  for (const a of recs('appts')) txt(a.date, [a.what, a.type, a.provider, a.notes].join(' '));
+  for (const j of recs('journal')) txt(j.date, [j.title, j.entry, j.good, j.grateful, j.answer].join(' '));
+  for (const c of recs('checkin')) txt(c.date, [c.win, [].concat(c.grateful || []).join(' '), c.notes, c.answer].join(' '));
+  for (const k of recs('tasks')) if (taskDone(k)) txt(k.doneOn || k.date, k.name);
+  for (const h of recs('habits')) for (const d of daysSet(h)) txt(d, [h.name, h.why, h.area].join(' '));
+  const add = (l, d) => { for (const x of l) if (inW(d(x))) out.push(d(x)); };
+  const wo = recs('workouts').filter(w => w.done && w.type !== 'Rest');
+  if (v === 'Health') { add(wo, w => w.date); for (const d of days) if ((stepsOn(d) ?? 0) >= stepGoal(d)) out.push(d); }
+  if (v === 'Nature') add(wo.filter(w => ['Walk', 'Run', 'Cycling'].includes(w.type)), w => w.date);
+  if (v === 'Adventure' || v === 'Freedom') for (const tr of tripList()) for (const d of days) if (d >= tr.start && d <= tripEnd(tr)) { out.push(d); break; }
+  if (v === 'Creating') add(recs('posts').filter(p => p.stage === 'Posted'), p => p.date);
+  if (v === 'Growth' || v === 'Learning') add(recs('learnlog'), x => x.date);
+  if (v === 'Learning') add(recs('books').filter(b => b.end), b => b.end);
+  if (v === 'Calm' || v === 'Faith') add(recs('meditation').filter(m => v === 'Calm' || m.type === 'Prayer'), m => m.date);
+  if (v === 'Calm') add(recs('checkin').filter(c => num(c.stress) != null && num(c.stress) <= 2), c => c.date);
+  if (v === 'Friendship' || v === 'Family') add(recs('checkin').filter(c => [].concat(c.factors || []).includes('People') && num(c.mood) >= 4), c => c.date);
+  if (v === 'Beauty') { add(recs('naillog'), x => x.date); add(recs('hairlog'), x => x.date); add(recs('appts').filter(a => ['Hair', 'Nails', 'Beauty', 'Massage'].includes(a.type)), a => a.date); }
+  if (v === 'Home') { add(recs('houselog'), x => x.date); add(recs('chores').filter(c => c.last), c => c.last); }
+  if (v === 'Kindness') add(recs('gifts').filter(g => g.status === 'Given'), g => g.date);
+  if (v === 'Money security' && recs('ftx').length) for (const d of days) if (d <= today() && !spentOn(d)) out.push(d);
+  if (v === 'Career') add(recs('tasks').filter(k => taskDone(k) && ['Productivity', 'Planning'].includes(k.category)), k => k.doneOn || k.date);
+  return out.length;
+}
+const valTicks = n => n ? '✓'.repeat(Math.min(3, n)) + (n > 3 ? '+' : '') : '–';
+// the Values compass row of the Sunday review, for the days of that week
+function valuesWeekHTML(days, head = true) {
+  const vs = myValues(); if (!vs.length) return `<div class="vcomp">${head ? '<p class="dsub">🧭 Values compass</p>' : ''}<p class="lnone">Pick your 5 values under Mind › Vision and your week shows how it lined up.</p><button type="button" class="chip link" data-act="go" data-v="care/vision">Pick values</button></div>`;
+  const l = vs.map(v => [v, valueMoments(v, days)]), weak = [...l].sort((a, b) => a[1] - b[1])[0];
+  return `<div class="vcomp">${head ? '<p class="dsub">🧭 Values compass</p>' : ''}<div class="vcrows">${l.map(([v, n]) => `<div class="vcrow ${n ? '' : 'none'}"><span>${VALUE[v][1]} ${esc(v)}</span><b aria-label="${plural(n, 'moment')}">${valTicks(n)}</b></div>`).join('')}</div>
+    <p class="vcq">💭 <b>${esc(weak[0])}</b>: ${esc(VALUE[weak[0]][3])}</p></div>`;
+}
+function valuesHTML() {
+  const vs = myValues(), edit = L.valEdit || vs.length < 5, wk = weekMon(), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)).filter(d => d <= today());
+  if (!edit) return `<section class="panel vpick"><div class="lph3"><h3>🧭 Your values</h3><button type="button" class="chip link" data-valedit>Change</button></div><div class="vmine">${vs.map(v => { const n = valueMoments(v, days); return `<div class="vmv"><span>${VALUE[v][1]}</span><b>${esc(v)}</b><small class="muted">${n ? `${valTicks(n)} this week` : 'nothing yet this week'}</small></div>`; }).join('')}</div><p class="lnone">Each Sunday your week review shows how your days lined up with these five.</p></section>`;
+  return `<section class="panel vpick"><div class="lph3"><h3>🧭 Your values</h3><small class="muted">${vs.length} of 5 picked</small></div><p class="lnone">Pick the 5 that matter most to you. Your Sunday review then shows how your week lined up, from your calendar, journal, habits and logs.</p>
+    <div class="vgrid">${VALUES.map(([v, e]) => { const on = vs.includes(v); return `<button type="button" class="vchip ${on ? 'on' : ''}" data-valpick="${esc(v)}" aria-pressed="${on}"><span>${e}</span>${esc(v)}</button>`; }).join('')}</div>
+    ${vs.length === 5 ? '<div class="dbtns"><button type="button" class="btn small primary" data-valdone>Done</button></div>' : ''}</section>`;
+}
+document.addEventListener('click', e => {
+  if (!C) return; const p = e.target.closest?.('[data-valpick]');
+  if (p) { const v = p.dataset.valpick, s = myValues(); if (!s.includes(v) && s.length >= 5) return C.toast('You have 5. Tap one to take it off first.'); L.valEdit = true; C.savePrefs({ values: s.includes(v) ? s.filter(x => x !== v) : [...s, v] }).then(() => C.render()).catch(() => {}); return; }
+  if (e.target.closest?.('[data-valedit]')) { L.valEdit = true; return C.render(); }
+  if (e.target.closest?.('[data-valdone]')) { L.valEdit = false; C.toast('🧭 Your values are set'); return C.render(); }
+});
 
 /* ---------- what index.html calls ---------- */
 const sectionOf = view => SECTIONS.find(s => s.views.some(v => vkey(s, v) === view)) || SECTIONS.find(s => view.startsWith(s.key + '/')) || ({ care: SECTIONS.find(s => s.key === 'plan'), fit: SECTIONS.find(s => s.key === 'plan'), body: SECTIONS.find(s => s.key === 'plan'), wish: SECTIONS.find(s => s.key === 'plan') })[view.split('/')[0]];
@@ -14359,7 +14587,7 @@ const JOURNAL_PROMPTS = ['What gave you energy today, and what took it?', 'When 
 const promptOf = (d = today()) => JOURNAL_PROMPTS[Math.floor(fromISO(d).getTime() / 864e5) % JOURNAL_PROMPTS.length];
 function journalTop() {
   const t = today(), j = recs('journal').find(r => r.date === t);
-  return `<div class="panel jtop"><p class="dsub">✍️ Today’s question</p><p class="lbig">${esc(promptOf())}</p><div class="dbtns">${j ? `<button class="btn small" data-act="open" data-id="${j.id}">Open tonight’s entry</button>` : newBtn('journal', 'Write tonight', { prompt: promptOf() })}${newBtn('journal', 'Free writing')}</div></div>`;
+  return `<div class="panel jtop"><p class="dsub">✍️ Today’s question</p><p class="lbig">${esc(promptOf())}</p><div class="dbtns">${j ? `<button class="btn small" data-act="open" data-id="${j.id}">Open tonight’s entry</button>` : newBtn('journal', 'Write tonight', { prompt: promptOf() })}${newBtn('journal', 'Free writing')}</div></div>` + worryParkHTML();
 }
 function checkinPage(host) {
   const t = today(), time = new Date().getHours() < 14 ? 'Morning' : 'Evening', cur = recs('checkin').find(r => r.date === t && r.time === time);
@@ -14368,7 +14596,7 @@ function checkinPage(host) {
   const chips = (k, list) => `<div class="lwrap">${list.map(v => `<button type="button" class="chip small ${[].concat(D[k] || []).includes(v) ? 'on' : ''}" data-cim="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
   const week = dayList(7).map(d => { const c = recs('checkin').filter(r => r.date === d); return `<div class="ciday"><b>${esc(wdShort(d))}</b><span>${c.map(r => emoOf('mood', r.mood)).join(' ') || '·'}</span></div>`; }).join('');
   host.innerHTML = `<div class="viewhead"><h1>Check-in</h1><span class="sub">${time === 'Morning' ? '🌅 Morning' : '🌙 Evening'}${cur ? ' · saved, you can change it' : ''}</span></div>
-    <div class="panels">${panel(`How are you, ${time.toLowerCase()}?`, `${emo('mood', 'mood')}${emo('energy', 'energy')}${emo('stress', 'stress')}
+    ${moodLiftsHTML()}<div class="panels">${panel(`How are you, ${time.toLowerCase()}?`, `${emo('mood', 'mood')}${emo('energy', 'energy')}${emo('stress', 'stress')}
       <p class="dsub">I feel</p>${chips('feelings', FEELINGS)}<p class="dsub">What played a part</p>${chips('factors', MOOD_FACTORS)}
       <div class="fset fsetcol"><div><b>Urge for a joint</b><span>0 = none, 10 = strong</span></div><div class="painrow">${[...Array(11).keys()].map(n => `<button type="button" class="chip small ${D.craving === n ? 'on' : ''}" data-ci="craving" data-v="${n}">${n}</button>`).join('')}</div></div>
       <textarea class="finp" rows="2" data-cinote placeholder="Anything else?">${esc(D.notes || '')}</textarea><div class="dbtns"><button class="btn primary" data-cisave>Save check-in</button></div>`)}
@@ -14384,9 +14612,8 @@ function checkinPage(host) {
       try { cur2 ? await put('checkin', cur2.id, { ...dataOf(cur2), ...data }) : await create('checkin', data); C.toast('Check-in saved ' + emoOf('mood', data.mood)); } catch { C.toast('Could not save. Try again.'); } checkinPage(host); } });
 }
 function learnTop() {
-  const y = today().slice(0, 4), read = recs('books').filter(b => b.status === 'Read' && String(b.end || '').startsWith(y)), now = recs('books').filter(b => b.status === 'Reading');
-  const goal = recs('lgoals').find(g => /book|boek/i.test(g.name || '') && !taskDone(g)), mins = recs('learnlog').filter(r => String(r.date || '').startsWith(today().slice(0, 7))).reduce((n, r) => n + (num(r.minutes) || 0), 0);
-  return `<div class="tiles lt3"><div class="tile"><div class="k">📚 Read this year</div><div class="v">${read.length}${goal ? ` / ${esc((goal.name.match(/\d+/) || [''])[0])}` : ''}</div><div class="h">${goal ? esc(goal.name) : 'add a goal in Growth, like 12 books'}</div></div><div class="tile"><div class="k">📖 Reading now</div><div class="v">${now.length}</div><div class="h">${esc(now.map(b => `${titleOf(b)}${num(b.pages) && num(b.page) ? ' ' + Math.round(100 * b.page / b.pages) + '%' : ''}`).join(', ') || '–')}</div></div><div class="tile"><div class="k">🎧 Learned this month</div><div class="v">${mins}</div><div class="h">minutes</div></div></div>
+  const mins = recs('learnlog').filter(r => String(r.date || '').startsWith(today().slice(0, 7))).reduce((n, r) => n + (num(r.minutes) || 0), 0);
+  return `${readingHTML()}${mins ? `<p class="lnone">🎧 ${mins} minutes learned this month.</p>` : ''}
     <div class="lplanhead">${newBtn('learnlog', '+ What I learned')}${newBtn('books', '+ Book')}</div>`;
 }
 
