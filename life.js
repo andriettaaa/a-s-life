@@ -10165,24 +10165,38 @@ async function allDups() {
   let money = 0; try { money = fDupCount(); } catch { }
   const broken = new Set(brokenImports().map(r => r.id)), grp = r => broken.has(r.id) ? 'broken' : r.kind;
   const per = [...new Set(res.gone.map(grp))].map(k => [k, res.gone.filter(r => grp(r) === k)]);
-  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here, or imports that came in broken. The first copy stays, with everything that points to it. You can undo it right after.</p>
-    <div class="lrows">${per.map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'broken' ? 'Broken Apple Health workouts' : esc(KINDS[k]?.many || k)}</b><span>${k === 'broken' ? 'Only a number as name, sent wrongly by the Shortcut' : esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></span><span class="lside">${l.length}</span></div>`).join('')}
-    ${money ? `<div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div>` : ''}</div>` : '<p class="lnone">No duplicates. Everything is here once. ✨</p>',
+  // everything is ticked; untick what should stay. Open a group to see each one (broken imports are open at once)
+  const pick = new Set(res.gone.map(r => r.id)), open = new Set(per.some(([k]) => k === 'broken') ? ['broken'] : []);
+  const what = r => r.kind === 'workouts' ? [r.name ? `“${r.name}”` : '', r.date ? niceDate(r.date) : '', r.minutes != null && r.minutes !== '' ? `${r.minutes} min` : '', r.type, r.source].filter(Boolean).join(' · ')
+    : [titleOf(r), (() => { try { return KINDS[r.kind]?.sub?.(r) || ''; } catch { return ''; } })()].filter(Boolean).join(' · ');
+  const groupHTML = ([k, l]) => { const on = l.filter(r => pick.has(r.id)).length;
+    return `<div class="lrow dupg"><button type="button" class="lmain dupgo" data-dupopen="${k}" aria-expanded="${open.has(k)}"><b>${k === 'broken' ? 'Broken Apple Health workouts' : esc(KINDS[k]?.many || k)}</b><span>${k === 'broken' ? 'Only a number as name, sent wrongly by the Shortcut. Tap one to keep it.' : esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></button><span class="lside">${on === l.length ? l.length : `${on} of ${l.length}`} ${open.has(k) ? '▴' : '▾'}</span></div>
+      ${open.has(k) ? `<div class="duplist">${l.map(r => `<label class="dupone"><input type="checkbox" data-duppick="${r.id}" ${pick.has(r.id) ? 'checked' : ''}><span>${esc(what(r))}</span></label>`).join('')}</div>` : ''}`; };
+  const bodyHTML = () => res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here, or imports that came in broken. Ticked ones go; the first copy stays, with everything that points to it. You can undo it right after.</p>
+    <div class="lrows">${per.map(groupHTML).join('')}
+    ${money ? `<div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div>` : ''}</div>` : '<p class="lnone">No duplicates. Everything is here once. ✨</p>';
+  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: `<div data-dupbody>${bodyHTML()}</div>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Close</button>${res.gone.length ? `<button class="btn primary" data-go>Remove ${res.gone.length}</button>` : ''}` });
-  sh.querySelector('[data-dupmoney]')?.addEventListener('click', () => { C.closeSheet(); fDups(); });
-  const go = sh.querySelector('[data-go]'); if (!go) return;
+  const go = sh.querySelector('[data-go]'), redraw = () => { sh.querySelector('[data-dupbody]').innerHTML = bodyHTML(); if (go) { go.textContent = `Remove ${pick.size}`; go.disabled = !pick.size; } };
+  sh.addEventListener('click', e => {
+    if (e.target.closest('[data-dupmoney]')) { C.closeSheet(); fDups(); return; }
+    const o = e.target.closest('[data-dupopen]'); if (o) { const k = o.dataset.dupopen; open.has(k) ? open.delete(k) : open.add(k); redraw(); }
+  });
+  sh.addEventListener('change', e => { const c = e.target.closest('[data-duppick]'); if (!c) return; c.checked ? pick.add(c.dataset.duppick) : pick.delete(c.dataset.duppick); redraw(); });
+  if (!go) return;
   go.onclick = async () => {
+    const goneL = res.gone.filter(r => pick.has(r.id)); if (!goneL.length) return;
     go.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Removing…';
-    const old = [...res.gone, ...res.changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
-    const ids = res.gone.map(r => r.id), now = new Date().toISOString();
+    const old = [...goneL, ...res.changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
+    const ids = goneL.map(r => r.id), now = new Date().toISOString();
     try {
       for (let i = 0; i < res.changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(res.changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
       for (let i = 0; i < ids.length; i += 200) { const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
     } catch (e) { console.error(e); msg.textContent = ''; C.toast('Could not remove them all. Reload and try again.'); go.disabled = false; return; }
     const gone = new Set(ids), ch = new Map(res.changes.map(c => [c.id, c]));
     L.all = L.all.filter(r => !gone.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
-    index(); cacheSave(); DUPC = { n: -1, at: -1 }; C.closeSheet(); C.render(); C.toast(`🧹 Removed ${plural(ids.length, 'duplicate')}`);
-    C.undoPush?.(`Removed ${plural(ids.length, 'duplicate')}`, () => putMany(old, null, 'restore'), true);
+    index(); cacheSave(); DUPC = { n: -1, at: -1 }; C.closeSheet(); C.render(); C.toast(`🧹 Removed ${plural(ids.length, 'item')}`);
+    C.undoPush?.(`Removed ${plural(ids.length, 'item')}`, () => putMany(old, null, 'restore'), true);
   };
 }
 // start over: removes every money record (accounts, plan, purchases, money in, repeats, settings), in one step you can undo
