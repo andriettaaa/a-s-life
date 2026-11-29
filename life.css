@@ -2957,3 +2957,9 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 /* the small round clean-up button next to search: only there when something is in twice */
 .dupbtn { position: relative; font-size: 17px; }
 .dupbtn b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 10.5px; line-height: 18px; text-align: center; }
+
+/* clean-up sheet: open a group, untick what stays */
+.dupgo { all: unset; display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; cursor: pointer; }
+.duplist { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 8px; padding: 4px 6px; border-radius: 12px; background: var(--surface-2); }
+.dupone { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.dupone input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }

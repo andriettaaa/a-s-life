@@ -626,11 +626,14 @@ async function healthIn(uid: string, body: any) {
   for (const x of sd) { const [v, src] = String(x.value).split(';'), n = healthNum(v); if (n == null || n < 0) continue; const m = per.get(x.date) || new Map(); const k = (src || 'all').trim().toLowerCase(); m.set(k, (m.get(k) || 0) + n); per.set(x.date, m); }
   let sn = 0; for (const [d, m] of per) if (stepIn(d, Math.max(...m.values()))) sn++; if (sd.length) out.stepDays = sn;
   const TYPES: Record<string, string> = { walking: 'Walk', running: 'Run', cycling: 'Cycling', yoga: 'Yoga', pilates: 'Pilates', hiit: 'HIIT', strength: 'Strength', 'traditional strength training': 'Strength', 'functional strength training': 'Strength', 'high intensity interval training': 'HIIT', dance: 'Cardio', elliptical: 'Cardio', rowing: 'Cardio', flexibility: 'Stretching', 'core training': 'Strength' };
-  const wos = (Array.isArray(body.workouts) ? body.workouts : String(body.workouts || '').split('\n').filter(Boolean).map((l: string) => { const [t, m, d] = l.split(/[;,]/).map(x => x.trim()); return { type: t, minutes: m, date: d }; })).slice(0, 10);
+  // each line holds a type, a duration and maybe a date, in any order: the word is the type, the date is the date, the number the minutes
+  const wline = (l: string) => { const f = l.split(';').map(x => x.trim()).filter(Boolean); const d = f.find(x => day(x) || anyDay(x)), t = f.find(x => x !== d && /[a-z]/i.test(x)), m = f.find(x => x !== d && x !== t && healthNum(x) != null); return { type: t || '', minutes: m, date: d }; };
+  const wos = (Array.isArray(body.workouts) ? body.workouts : String(body.workouts || '').split('\n').filter(Boolean).map(wline)).slice(0, 10);
   let wn = 0;
   for (const w of (wos as any[]).filter(w => w && typeof w === 'object')) {
-    const wd = day(w.date) || anyDay(w.date) || date, raw = str(w.type, 60), type = TYPES[raw.toLowerCase()] || 'Other', min = healthNum(w.minutes) == null ? null : Math.round(healthNum(w.minutes)! * 10) / 10, hk = `${wd}|${raw}|${min}`;
-    if (!raw || S.find('workouts', r => r.hk === hk)) continue;
+    const wd = day(w.date) || anyDay(w.date) || date, raw = str(w.type, 60), type = TYPES[raw.toLowerCase()] || 'Other', mr = healthNum(w.minutes), min = mr == null ? null : Math.round((mr > 600 ? mr / 60 : mr) * 10) / 10, hk = `${wd}|${raw}|${min}`;
+    // a type that is only a number is a Shortcut that sent the fields wrongly: skip it instead of making a workout called "0"
+    if (!raw || !/[a-z]/i.test(raw) || S.find('workouts', r => r.hk === hk)) continue;
     const plan = S.find('workouts', r => r.date === wd && !r.done && !r.skipped);
     if (plan) S.set('workouts', plan, { done: true, minutes: min ?? plan.data.minutes, hk, source: 'Apple Health' });
     else S.set('workouts', null, { name: raw, date: wd, minutes: min, type, done: true, hk, source: 'Apple Health' });
