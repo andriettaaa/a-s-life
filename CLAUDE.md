@@ -12,6 +12,9 @@ This repo is public. Never commit personal data, tokens or secrets, and never as
 - When she has to import, copy or paste something, give the file or the full text again in that step, with direct links.
 - Her iPhone is set to English. Write steps on the iPhone (Shortcuts, Settings, Health) in English with the English button names (Shortcuts, Automation, Get Contents of URL, Show More, Done).
 
+## Sources for advice
+- **Only use sources from 2016 or newer (standing rule, everywhere).** Every recommendation, piece of advice and resource (in chat, in the app, in the nightly round and in scheduled tasks) rests on studies, tests and articles published in 2016 or later. Check the date before you use a source, leave older ones out, and name the year next to each source you give her.
+
 ## Photos of products
 - **Everywhere in the app** (Pantry, Closet, Beauty, Nails, Supplements, Wishes, Gifts, Kitchen gear, Home, Train gear, orders and every other list): **always use the official packshot** (the clean product photo from the brand's own site or a shop's public product page) when adding products, from her photos, screenshots, links or anywhere else. Never use user photos from the internet (Open Food Facts uploads and similar look like her own snapshots). Use her own photo only when no official packshot exists, for example for home-portioned food in freezer bags. The app's own logic follows the same order.
 - When one shop's site cannot be read, look for the same product on the brand's site or another shop's public page (its og:image is the packshot). Do not impersonate apps or use private APIs.
