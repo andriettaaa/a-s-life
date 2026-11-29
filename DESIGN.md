@@ -98,7 +98,7 @@ Design every part as an expert in that field would.
 - **Calendar**: everything in one place with a colour per kind (appointments, cycle, bills, chores, posts, outfits); filter chips per kind; plan the week ahead (meals, sport, chores, free time); appointments in the iPhone calendar too; and plain calendar items of her own that are not an appointment, goal or task.
 - **Lists everywhere**: cards with photo, rows with swipe, a table, and per list and per device her own choice.
 - **Notifications**: a morning briefing at 8:00 (appointments, weather, outfit, what she can spend); in-the-moment ones (supplements, drinks, cuticle oil, evening routine); an evening check at 21:00 (what is open, outfit for tomorrow); Sunday week start (review and planner).
-- **Deals**: she plans the week ahead from Friday to Sunday, so next week's offers must be visible by Friday; the deal runs move from Wednesday to Friday, with a Sunday refresh.
+- **Deals**: she plans the week ahead from Friday to Sunday, so next week's offers must be visible by Friday; the deal runs move from Wednesday to Friday, only on Friday (no Sunday refresh, her choice 29 Nov).
 - **Search**: everywhere (clothes, recipes, cards, colours, notes, settings); quick add by typing ("melk op lijst", "tandarts vrijdag 10:00"); recent and often opened on top.
 - **Preview**: a live test version that works like the app, before anything goes live.
 
@@ -272,7 +272,7 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Savings goal (19):** name, amount and date, kind as tiles, what she needs per month, plus the pot she saves in.
 - **Income (20):** big amount, account, kind and repeats as slide toggles, plus splitting it over her pots right away.
 - **Moving list (A + B + C):** one tap on a wish ("For the new home", with the kind of product like TV or Sofa); the moving list shows a board per kind with all options (per room as a slide toggle); compare options side by side and pick one. Options do not count in the moving budget; the picked one does.
-- **Repeats cleaned up (Nov 2026):** categories follow her pots (choice 1). Living (Rent, KPN), Getting around (NS), Health and insurance (FBTO, Yarden, Lenzen), Debt (DUO), and inside the Subscriptions pot: Streaming, Apps, Work and content (Claude, Lightroom, Canva, Goodnotes), Sport (Basic Fit every 4 weeks), Shopping (Amazon). Pot names stay as in her bank. No tags. In Repeats › per account, a pot folds open per category with its monthly total.
+- **Repeats cleaned up (Nov 2026):** categories follow her pots (choice 1). Living (Rent, KPN), Getting around (NS), Health and insurance (FBTO, Yarden, Lenzen), Debt (DUO), and inside the Subscriptions pot: Streaming, Apps, Work and content (Claude, Lightroom, Canva, Goodnotes), Sport (Basic Fit every 4 weeks), Shopping (Amazon). Pot names stay as in her bank. Tags on repeats too (her choice 29 Nov), like on expenses. In Repeats › per account, a pot folds open per category with its monthly total.
 
 ## Shop my stuff (LTK) and calm learning (Nov 2026, for later)
 - **LTK:** no open creator API, so no direct sync. Shop my stuff collects everything she has (closet, beauty and nails, tech, home) with a filter, plus wishes with one tap "For LTK". A slide toggle To add / On LTK / All. Per item: 3 taps to LTK (copy the shop link, open LTK, paste the LTK link back), then it shows "On LTK". Lives under Social › Create and as a card on Today when there are new items.
@@ -381,3 +381,6 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Training: progressive overload is the focus. Next time first more reps within the range; more weight only when all sets hit the top of the range two sessions in a row with good form. The app suggests the next plan after 6 to 8 weeks of progress or when she stalls 3 sessions; she decides. Also a cool-down video and a protein recipe as suggestions.
 - Home: after a chore the next date, and what ran out goes to the list; a purchase for home asks the room, links the expense and keeps the receipt or warranty.
 - Other moments: supplement finished (buy again, stop, try another), wish bought (into closet or home with the expense), nails done (photo, products used, redo in 3 weeks), appointment done (cost to Money, next appointment as a suggestion).
+
+## Later
+- Make her Claude scheduled tasks lighter (smaller model, stop early when nothing is new, Albo less often, current tab names): only when the app is finished; she comes back to it.
