@@ -90,10 +90,13 @@ function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
   if (todo.length) out.push('To do: ' + listOf(todo, 3));
   return out.filter(Boolean);
 }
-// today's weather in Almere (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched
-async function weatherLine(today: string) {
+// today's weather (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched.
+// Your city from Settings (prefs.place {name, lat, lon}); without one, Almere as before.
+async function weatherLine(today: string, place?: any) {
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=52.37&longitude=5.22&timezone=Europe%2FAmsterdam&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&start_date=${today}&end_date=${today}`);
+    const own = place && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon));
+    const loc = own ? `latitude=${Number(place.lat).toFixed(4)}&longitude=${Number(place.lon).toFixed(4)}&timezone=auto` : 'latitude=52.37&longitude=5.22&timezone=Europe%2FAmsterdam';
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${loc}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&start_date=${today}&end_date=${today}`);
     if (!r.ok) return ''; const d = (await r.json())?.daily; if (!d) return '';
     const hi = Math.round(d.temperature_2m_max[0]), lo = Math.round(d.temperature_2m_min[0]), p = d.precipitation_probability_max?.[0];
     return `Weather: ${lo}° to ${hi}°${p != null && p >= 30 ? `, ${p}% rain${p >= 60 ? ', take a coat' : ''}` : ''}`;
@@ -553,7 +556,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     }
   }
   if (!full) return 0;
-  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
+  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
     : k === 'routines' ? routinesMsg(recs, now.day) : k === 'bodycare' ? bodycare(recs, now.day)
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
     : k === 'reminders' ? reminders(recs, prefs, now.day) : k === 'content' ? content(recs, now.day) : k === 'socialweek' ? socialweek(recs, now.day) : k === 'skindiary' ? skindiary(recs, now.day) : k === 'progress' ? progress(recs, prefs, now.day) : k === 'period' ? period(recs, now.day) : k === 'sleepask' ? sleepask(recs, now.day) : k === 'freezer' ? freezer(recs, now.day)
