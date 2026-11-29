@@ -3543,6 +3543,7 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
   html.sxprinting body { overflow: visible !important; background: #fff !important; }
   html.sxprinting #sxprint { display: block; }
   html.sxprinting #sxprint .sxinv { border: 0; padding: 0; max-width: none; border-radius: 0; font-size: 11pt; }
+}
 /* Social as content strategist (1 to 6): filming day, hook bank, media kit, rate check, trend timer, reply time */
 .scs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
 @media (min-width: 700px) { .scs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scs-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -3610,3 +3611,58 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 .altsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
 span.utag.altfound, .lmain span.utag.altfound, .lcard .meta span.utag.altfound { --uc: var(--accent); }
 .lmain small.altfor { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
+
+/* Nails as nail tech (nt): health check, set timeline, season picks, cost per set, practice, shape and length */
+.ntgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 14px; }
+.ntgrid > .panel { margin: 0; min-width: 0; }
+@media (min-width: 700px) and (max-width: 1179px) { .ntgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ntgrid.ntg-o > :last-child { grid-column: 1 / -1; } }
+@media (min-width: 1180px) { .ntgrid { grid-template-columns: repeat(var(--ntn, 3), minmax(0, 1fr)); } .ntgrid.ntg-m1 > :last-child { grid-column: 1 / -1; } .ntgrid.ntg-m2 > :last-child { grid-column: span 2; } }
+.ntcard .lph3 { margin-bottom: 8px; }
+.ntbar { position: relative; height: 12px; border-radius: 99px; background: var(--surface-2); margin: 6px 0 4px; }
+.ntbar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.ntbar b { position: absolute; top: -4px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
+.ntbarl { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.ntfacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.ntfacts > span { flex: 1 1 110px; display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.ntfacts b { font-size: 15px; } .ntfacts small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.ntplan { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); margin: 0 0 8px; }
+.ntplan > span:nth-child(2) { flex: 1 1 180px; min-width: 0; } .ntplan b { display: block; font-size: 14px; } .ntplan small { color: var(--muted); font-size: 12.5px; }
+.ntplan.ok { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.ntbig { font-size: 26px; font-weight: 800; margin: 2px 0 4px; line-height: 1.15; } .ntbig small { font-size: 13px; font-weight: 500; color: var(--muted); } .ntbig.sm { font-size: 18px; }
+.nttip { display: flex; gap: 10px; padding: 10px 12px; margin: 8px 0 0; border-radius: 14px; background: color-mix(in srgb, #f0c040 12%, var(--surface)); border: 1px solid color-mix(in srgb, #f0c040 40%, transparent); }
+.nttip .ntemo { font-size: 22px; } .nttip b { display: block; font-size: 14px; } .nttip small { color: var(--muted); font-size: 12px; } .nttip p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.4; }
+.nttypes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; } .nttypes > .nttype { flex: 1 1 28%; }
+[data-ntbody] > .finp { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.nttype { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); text-align: center; font-size: 13px; font-weight: 600; }
+.nttype span { font-size: 24px; } .nttype.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.nthands { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 4px 0 12px; } .nthands > div { flex: 1 1 140px; } .nthands > div > small { color: var(--muted); font-size: 12px; }
+.nthand { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px; margin-top: 4px; }
+.ntnail { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 3px; flex: 1; }
+.ntnail i { display: block; width: 24px; height: var(--h, 34px); border-radius: 12px 12px 6px 6px; border: 2px solid var(--line); background: var(--surface-2); }
+.ntnail.on i { border-color: var(--accent); background: var(--accent); } .ntnail small { font-size: 11px; color: var(--muted); }
+.ntrow2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; } .ntrow2 label:first-child { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.ntlist { display: grid; gap: 6px; } .ntli { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.ntli > span:nth-child(2) { flex: 1; min-width: 0; } .ntli b { display: block; font-size: 13.5px; } .ntli small { color: var(--muted); font-size: 12px; } .ntli img { width: 38px; height: 38px; object-fit: cover; border-radius: 8px; }
+.ntseason { margin: 0 0 14px; } .ntseg { display: flex; width: 100%; margin: 0 0 6px; } .ntseg button { flex: 1 1 0; padding: 8px 6px; }
+.ntpicks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ntpick { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 150px; display: flex; gap: 8px; align-items: center; padding: 6px 10px 6px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.ntpick i { width: 30px; height: 30px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.ntpick span { min-width: 0; } .ntpick b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ntpick small { display: block; color: var(--muted); font-size: 11.5px; }
+.ntsrow { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr) auto auto; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+.ntsrow > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ntsrow small { color: var(--muted); font-size: 11.5px; }
+.ntsbar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; } .ntsbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.ntcost .nrow em, .sb .nrow em { font-style: normal; font-weight: 700; }
+.ntvs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ntside { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.ntside img, .ntnoph { width: 100%; aspect-ratio: 4 / 3; max-height: 240px; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
+.ntnoph { display: flex; align-items: baseline; justify-content: center; padding-top: 22%; box-sizing: border-box; font-size: 30px; font-weight: 800; color: var(--muted); } .ntnoph small { font-size: 13px; }
+.ntside > small { font-size: 12px; color: var(--muted); } .ntside > small b { color: var(--ink); }
+.ntdots { display: inline-flex; gap: 3px; } .ntdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); } .ntdots i.on { background: var(--accent); border-color: var(--accent); }
+.nttrail { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+.nttrail .ntdot { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--accent) calc(var(--s) * 18%), var(--surface-2)); }
+.ntprac .lbar2 { margin-top: 10px; }
+.ntcard { display: flex; flex-direction: column; } .ntcard > .lbar2:last-child { margin-top: auto; padding-top: 6px; }
+.nttips { display: flex; flex-wrap: wrap; gap: 8px; } .nttips > .nttip { flex: 1 1 280px; margin-top: 8px; }
+/* the overview with the timeline: it runs down the left, cost and shape beside it, health under both */
+@media (min-width: 700px) { .ntgrid.ntg-4l { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ntgrid.ntg-4l > .ntline { grid-row: span 2; } .ntgrid.ntg-4l > :last-child { grid-column: 1 / -1; } }
+@media (min-width: 1180px) { .ntgrid.ntg-4l { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ntgrid.ntg-4l > :last-child { grid-column: 2 / -1; } }
