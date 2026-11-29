@@ -511,3 +511,10 @@ Rules and her own data, no AI; suggestions she taps or skips.
 
 ## Product photos everywhere (29 Nov)
 - In every list, a product gets its official packshot first (brand or shop product page). Her own photo or screenshot only when no packshot exists (home-portioned food, second-hand or handmade things). The app's imports, link reading, screenshot reading and nightly round follow this order.
+
+## Recipes: alternatives and search (29 Nov)
+- **Alternatives per ingredient:** the app knows common swaps (guanciale ↔ pancetta ↔ spekblokjes ↔ bacon; pecorino ↔ parmezaan ↔ geraspte kaas ↔ poederkaas; spaghetti ↔ any pasta; and more) and she adds her own per ingredient line. The original recipe always stays as it is; alternatives are added next to it ("or: spekblokjes").
+- **After cooking:** the app may ask which alternative she used, and adds it to that line's alternatives (never replaces the original).
+- **At home:** an ingredient counts as at home when the original or any alternative is in the pantry.
+- **Groceries:** 1) at home (original or alternative) ⇒ nothing on the list; 2) the original is on offer this week ⇒ the original; 3) otherwise her usual alternative (the one she used most, else the first); the list line shows the other options and a price hint when known.
+- **Search:** one search bar on Recipes for names and ingredients, Dutch and English (kip finds chicken, kipfilet, kippendij, drumsticks); best matches on top with the matching ingredient shown, recipes without it lower instead of hidden.
