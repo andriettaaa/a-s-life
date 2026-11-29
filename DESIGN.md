@@ -407,3 +407,16 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Social:** Today · Create (Ideas, Planning, Posts, Feed) · Work (Tasks, Projects, Goals) · Earn (Deals, Income, LTK shop, was Shop my stuff) · Library (Inspiration, Tips, Toolkit, Brand). Insights go to Stats.
 - **Ideas:** Admin › Ideas are mostly content ideas. The app sorts them: content ideas to Social › Ideas, the rest stays. She sees the list first, unticks what stays, and taps Move.
 - **Closet (29 Nov):** three tabs: Closet (alone, with 📊 Closet stats as a link at the bottom) · Outfits (Looks, Diary, Travel) · Wishes. Clothing wishes stay in both Closet › Wishes and Life › Wishlist.
+
+## Kitchen as chef and dietitian (29 Nov, with pictures)
+All of these are suggestions she accepts, swaps or skips; rules and her own data, no AI.
+1. **Prep for tomorrow:** in the evening a card on Today and a push at her own time (Settings) when tomorrow's planned meal needs a step ahead: defrost, soak, marinate, dough to rise. Done / Remind me later.
+2. **Cook from what you have:** Recipes can sort by how many ingredients she has at home ("6 of 7 at home"), things to use first on top.
+3. **Leftovers:** after cooking more servings than eaten, the app asks every time: lunch tomorrow, freezer, or both.
+4. **Use first:** Pantry shows what goes off first (use-by in the next days) with recipes that use it and Plan one.
+5. **Cheapest shop:** the grocery list priced per shop, from prices the app learns from her receipts and purchases plus this week's deals; also a split (e.g. Lidl + AH deals).
+7. **Batch cooking:** the app looks in her calendar for a free afternoon each week and proposes a session: 2 to 3 meals in a smart order (oven first, chop once), with time.
+8. **Freezer meals:** portions in the freezer are counted (soup 2, curry 1) and suggested on busy days.
+9. **Busy days:** on days with a full calendar or late home, the meal plan suggests a freezer portion or a recipe of 20 minutes or less.
+10. **Plate check:** each logged or planned meal shows veg, protein and fibre as ✓ or ✗ with one tip. Never calories.
+11. **Your taste:** the app learns what she likes from her recipe reviews (tags and scores) and marks fitting recipes "✨ your taste".
