@@ -420,3 +420,19 @@ All of these are suggestions she accepts, swaps or skips; rules and her own data
 9. **Busy days:** on days with a full calendar or late home, the meal plan suggests a freezer portion or a recipe of 20 minutes or less.
 10. **Plate check:** each logged or planned meal shows veg, protein and fibre as ✓ or ✗ with one tip. Never calories.
 11. **Your taste:** the app learns what she likes from her recipe reviews (tags and scores) and marks fitting recipes "✨ your taste".
+
+## Body as dermatologist, trainer and sleep coach (29 Nov, with pictures)
+All suggestions she accepts or skips; rules and her own data, no AI.
+1. **SPF by the UV index:** the UV forecast (weather she already has) says when to reapply SPF; card on Today and Care › Skin, and a push.
+2. **Clash check:** a warning when products that irritate together sit in the same routine or night (retinoid with acids, benzoyl peroxide with retinoid or vitamin C...), with a fix to move one.
+3. **One new product at a time:** a new skin product gets a 2-day patch test and 2 weeks before the next new one; she logs redness.
+4. **Ready to train?** one tap before Start for soreness and energy; sleep and cycle phase fill in by themselves; the app suggests Lighter, Full or Rest.
+5. **Sleep rhythm:** how steady her bedtime is this week, and a wind-down push at her time.
+6. **Steps:** steps from Apple Health against a goal of **10,000**, and a walk suggestion when she is behind in the afternoon.
+7. **Supplement timing:** when to take what (with food, iron with vitamin C, apart from coffee, tea and calcium, magnesium in the evening).
+8. **Cycle week ahead:** a push 3 days before her period: period products on the list, lighter workouts, a comfort meal suggested.
+9. **Before and after:** two photos side by side with a slider for skin, hair and nails, and a monthly photo nudge.
+10. **Check-ups:** dentist, hygienist, mole check, smear test and more in one place, with a reminder a month ahead.
+11. **Desk breaks:** a 3-minute mobility break every 2 hours on days with work in her calendar (card only, no push).
+12. **Heat and hair:** heat styling counted per month, with a heat protectant check and a heat-free week nudge.
+- Pushes: SPF, wind-down and cycle week. No push for desk breaks.
