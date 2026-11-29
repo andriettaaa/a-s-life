@@ -2280,8 +2280,9 @@ function followCheck(kind, id, before, data) {
       !r.room ? { t: '🛋️ Which room?', chips: ROOMS.slice(0, 8).map(x => [roomName ? roomName(x) : x, () => save(L.byId[id] || r, { room: x })]) } : null,
       { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'inventory', r)) },
       { t: '🧾 Receipt and warranty', chips: [['Add receipt or warranty', () => { C.closeSheet(); openEditor('inventory', id); }], ['Not needed', () => { }]] }]);
+    if (kind === 'naillog' && isNew && r.what === 'Removed' && ntAfterRemoved(r)) return;
     if (kind === 'naillog' && isNew && r.what !== 'Removed' && r.what !== 'Care') return fuSheet('Nails done 💅', [
-      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null,
+      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null, ntEndCard(r, id),
       { t: '🗓️ Redo', chips: [['In 3 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 21) })], ['In 4 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 28) })], ['Not now', () => { }]] }]);
   };
   // after the editor closed: the questions come next
@@ -17898,6 +17899,284 @@ document.addEventListener('click', async e => {
     else if (a === 'won' && r) { await save(r, { status: 'Won', statusAt: t }); C.toast(`🏆 ${titleOf(r)} won. Make it a deal when you are ready.`); C.render(); }
     else if (a === 'todeal' && r) { const id = await create('deals', { name: titleOf(r), status: 'Confirmed', type: num(r.fee) ? 'Paid' : 'Other', ...(r.contact ? { contact: r.contact } : {}), ...(num(r.fee) ? { fee: num(r.fee) } : {}), ...(r.what ? { agreement: r.what } : {}), pitch: r.id }); await save(L.byId[r.id] || r, { status: 'Won', statusAt: t, deal: id }); C.toast(`🤝 ${titleOf(r)} is a deal now`); openEditor('deals', id); }
   } catch (err) { failed(err); }
+});
+
+
+/* ---------- Nails as nail tech (29 Nov): health check, set timeline, season colours, cost per set, practice and shape ----------
+   Rules on her own data, no AI. The fill plan is a suggestion until she accepts it. Everything here is prefixed nt. */
+const NT_ISSUES = [['lifting', '🫧', 'Lifting'], ['chip', '🔨', 'Chip'], ['break', '💔', 'Break'], ['thin', '🩹', 'Thin after removal'], ['cuticles', '🌵', 'Dry cuticles'], ['other', '✏️', 'Other']];
+const NT_SPOTS = ['Free edge', 'Sidewall', 'Near the cuticle'];
+const NT_FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+const NT_SHAPES = ['Almond', 'Oval', 'Round', 'Square', 'Squoval', 'Coffin', 'Stiletto'];
+const NT_LENGTH = { Short: '▁', Medium: '▃', Long: '▅', 'Extra long': '▇' };
+const NT_TIPS = {
+  lifting: ['Lifting keeps coming back', 'Push back and remove the cuticle film fully, buff the shine off lightly, clean with cleaner and use a dehydrator (and primer) right before the base. Keep the product a hair away from the skin, apply thin layers and cure every layer the full time in your lamp.'],
+  chip: ['Chips keep coming back', 'Cap the free edge: run base, builder and top coat over the tip of the nail. File the edge smooth before you cap, and do not use your nails as tools.'],
+  chipEdge: ['Chips at the free edge', 'Cap the edge with every layer (base, builder, colour and top), and keep the free edge a little shorter for a while.'],
+  break: ['Breaks keep coming back', 'Build a stronger apex over the stress point, keep the length a bit shorter for a few sets and check the sidewalls are not filed too thin.'],
+  thin: ['Thin nails after removal', 'Remove more gently: a lower e-file speed, a finer bit, light pressure, or soak off. Never file down to the natural nail, leave a thin layer of base, and give your nails oil every day.'],
+  cuticles: ['Dry cuticles', 'Cuticle oil twice a day, morning and evening (you get the tick on Today), hand cream after washing, and gloves for cleaning.']
+};
+const ntIssue = t => NT_ISSUES.find(x => x[0] === t) || NT_ISSUES[5];
+const ntNail = k => /^[LR][1-5]$/.test(k || '') ? `${k[0] === 'L' ? 'left' : 'right'} ${NT_FINGERS[+k[1] - 1].toLowerCase()}` : '';
+const ntSets = () => byDate('naillog').filter(r => ['Full set', 'Fill'].includes(r.what));
+const ntIssues = r => [].concat(r?.issues || []).filter(x => x && x.type);
+const ntTech = r => r?.technique === 'Biab' ? 'BIAB' : r?.technique || '';
+const ntLabel = r => { const t = ntTech(r), w = r?.what || 'Set'; return t ? `${t} ${w.toLowerCase()}` : w; };
+const ntCur = () => { const s = ntSets()[0]; if (!s || s.off) return null; return byDate('naillog').some(x => x.what === 'Removed' && x.id !== s.id && x.date >= s.date) ? null : s; };
+const ntAvgOf = l => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null;
+const ntLasted = () => ntSets().map(nailDays).filter(x => x != null);
+const ntSalon = () => num(nailPrefs().salon) ?? 45;
+const ntSeasonNow = () => ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][new Date().getMonth()];
+
+// the length tiles in the set form, and shape in the usual order
+{ const fs = KINDS.naillog.fields, i = fs.findIndex(f => f.k === 'shape');
+  if (i >= 0) { fs[i].options = NT_SHAPES; if (!fs.some(f => f.k === 'length')) fs.splice(i + 1, 0, F('length', 'Length', 'select', { options: Object.keys(NT_LENGTH), keep: 1, tiles: o => NT_LENGTH[o], main: 1 })); }
+  const s0 = KINDS.naillog.sub; KINDS.naillog.sub = r => [s0(r), [r.shape, r.length ? String(r.length).toLowerCase() : ''].filter(Boolean).join(' '), ntIssues(r).length ? `⚠️ ${plural(ntIssues(r).length, 'issue')}` : ''].filter(Boolean).join(' · ');
+  const p = KINDS.nprods.fields, j = p.findIndex(f => f.k === 'ml');
+  if (!p.some(f => f.k === 'sets')) p.splice(j < 0 ? p.length : j + 1, 0, F('sets', 'Lasts ± sets (your own number)', 'num', { half: 1 }), F('pack', 'Pieces in the pack', 'num', { half: 1 })); }
+
+/* 1 · nail health check: issues on a set, tips when one comes back in 2 of the last 4 sets */
+function ntRepeats() {
+  const last = ntSets().slice(0, 4), out = [];
+  for (const [t] of NT_ISSUES.filter(x => NT_TIPS[x[0]])) { const hit = last.filter(s => ntIssues(s).some(x => x.type === t)); if (hit.length >= 2) out.push([t, hit.length]); }
+  // chips mostly at the free edge get the capping tip
+  return out.map(([t, n]) => { const edge = t === 'chip' && last.flatMap(ntIssues).filter(x => x.type === 'chip' && x.spot === 'Free edge').length >= 2; return [edge ? 'chipEdge' : t, n, t]; });
+}
+const ntTipHTML = () => { const l = ntRepeats(); return l.length ? `<div class="nttips">${l.map(([k, n, t]) => `<div class="nttip"><span class="ntemo">${ntIssue(t)[1]}</span><span><b>${esc(NT_TIPS[k][0])}</b><small>${n} of your last 4 sets</small><p>${esc(NT_TIPS[k][1])}</p></span></div>`).join('')}</div>` : ''; };
+async function ntAddIssues(setId, list, ended = false) {
+  const r = L.byId[setId]; if (!r || !list.length) return; await save(r, { issues: [...ntIssues(r), ...list], ...(ended ? { checked: true } : {}) });
+}
+function ntCheckSheet(setId, o = {}) {
+  const set = L.byId[setId]; if (!set) return C.toast('Log a set first.');
+  const st = { type: o.type || '', spot: '', nails: new Set(), date: o.date || today(), note: '', file: null };
+  const nailBtn = k => `<button type="button" class="ntnail ${st.nails.has(k) ? 'on' : ''}" data-ntn="${k}" style="--h:${[30, 38, 42, 38, 28][+k[1] - 1]}px" aria-pressed="${st.nails.has(k)}"><i></i><small>${NT_FINGERS[+k[1] - 1].slice(0, 1)}</small></button>`;
+  const draw = () => { const cur = ntIssues(L.byId[setId] || set);
+    return `<p class="lnone">${esc(ntLabel(set))} from ${esc(niceDate(set.date))}${o.ended ? ', which just ended' : ''}. One tap per issue; which nail is optional.</p>
+      <div class="nttypes">${NT_ISSUES.filter(([t]) => t !== 'thin' || o.ended || set.off || !ntCur() || ntCur().id !== setId).map(([t, e, l]) => `<button type="button" class="nttype ${st.type === t ? 'on' : ''}" data-ntt="${t}" aria-pressed="${st.type === t}"><span>${e}</span>${esc(l)}</button>`).join('')}</div>
+      ${['lifting', 'chip', 'break'].includes(st.type) ? `<p class="dsub">Where on the nail (optional)</p><div class="seg" role="group">${NT_SPOTS.map(s => `<button type="button" data-nts2="${s}" aria-pressed="${st.spot === s}">${s}</button>`).join('')}</div>` : ''}
+      ${st.type && st.type !== 'cuticles' ? `<p class="dsub">Which nail (optional)</p><div class="nthands"><div><small>Left hand</small><div class="nthand">${['L5', 'L4', 'L3', 'L2', 'L1'].map(nailBtn).join('')}</div></div><div><small>Right hand</small><div class="nthand">${['R1', 'R2', 'R3', 'R4', 'R5'].map(nailBtn).join('')}</div></div></div>` : ''}
+      ${st.type ? `<div class="ntrow2"><label>Date <input class="finp" type="date" data-ntdate value="${esc(st.date)}" max="${today()}"></label><label class="btn small">📷 ${st.file ? 'Photo added' : 'Photo'}<input type="file" accept="image/*" class="vh" data-ntphoto></label></div><input class="finp" data-ntnote placeholder="Note (optional)" value="${esc(st.note)}">` : ''}
+      ${cur.length ? `<p class="dsub">On this set</p><div class="ntlist">${cur.map((x, i) => `<div class="ntli"><span>${ntIssue(x.type)[1]}</span><span><b>${esc(x.type === 'other' && x.note ? x.note : ntIssue(x.type)[2])}</b><small>${esc([ntNail(x.nail), x.spot, x.date ? shortDate(x.date) : '', x.type !== 'other' ? x.note : ''].filter(Boolean).join(' · '))}</small></span>${x.photo ? `<img src="${esc(C.photoURL(x.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button type="button" class="chip small" data-ntdel="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
+      ${ntTipHTML()}`; };
+  const sh = C.sheet({ title: '🩺 Nail check', body: `<div data-ntbody>${draw()}</div>`, foot: `${o.ended ? '<button class="btn" data-ntok>✓ All good</button>' : ''}<div class="spacer"></div><button class="btn primary" data-ntsave>Save</button>` });
+  const body = sh.querySelector('[data-ntbody]'), redraw = () => { body.innerHTML = draw(); };
+  sh.addEventListener('input', e => { if (e.target.matches('[data-ntnote]')) st.note = e.target.value; if (e.target.matches('[data-ntdate]')) st.date = e.target.value || today(); });
+  sh.addEventListener('change', e => { if (e.target.matches('[data-ntphoto]')) { st.file = e.target.files?.[0] || null; redraw(); } });
+  sh.addEventListener('click', async e => { const q = s => e.target.closest(s); let b;
+    if ((b = q('[data-ntt]'))) { st.type = st.type === b.dataset.ntt ? '' : b.dataset.ntt; return redraw(); }
+    if ((b = q('[data-nts2]'))) { st.spot = st.spot === b.dataset.nts2 ? '' : b.dataset.nts2; return redraw(); }
+    if ((b = q('[data-ntn]'))) { const k = b.dataset.ntn; st.nails.has(k) ? st.nails.delete(k) : st.nails.add(k); return redraw(); }
+    if ((b = q('[data-ntdel]'))) { const r = L.byId[setId], l = ntIssues(r); l.splice(Number(b.dataset.ntdel), 1); await save(r, { issues: l }); return redraw(); }
+    if (q('[data-ntok]')) { await save(L.byId[setId], { checked: true }); C.closeSheet(); C.toast('💅 Noted: all good'); return C.render(); }
+    if (q('[data-ntsave]')) { if (!st.type) return C.toast('Tap what happened first.');
+      let photo = ''; if (st.file) { try { photo = await C.uploadPhoto(await C.photoToJpeg(st.file)); } catch (err) { console.error(err); C.toast('The photo did not upload, the rest is saved.'); } }
+      const base = { type: st.type, date: st.date, ...(st.spot ? { spot: st.spot } : {}), ...(st.note.trim() ? { note: st.note.trim() } : {}), ...(photo ? { photo } : {}) };
+      await ntAddIssues(setId, st.nails.size ? [...st.nails].map(nail => ({ ...base, nail })) : [{ ...base, nail: '' }], !!o.ended);
+      C.closeSheet(); const rep = ntRepeats().find(x => x[2] === st.type); C.toast(rep ? `${ntIssue(st.type)[1]} Saved. This one keeps coming back: see the tip on Nails.` : `${ntIssue(st.type)[1]} Saved on your set`); C.render(); }
+  });
+}
+// the follow-up after a new set: one tap for how the set before it ended
+function ntEndCard(r, id) {
+  const prev = ntSets().find(s => s.id !== id && s.date <= (r.date || today())); if (!prev || prev.checked) return null;
+  const add = t => ntAddIssues(prev.id, [{ type: t, date: r.date || today(), nail: '' }], true);
+  return { t: '🩺 How did your last set end?', sub: `${ntLabel(prev)} from ${shortDate(prev.date)}`, chips: [['✓ All good', () => save(prev, { checked: true })], ...NT_ISSUES.slice(0, 5).map(([t, e, l]) => [`${e} ${l}`, () => add(t)]), ['Per nail…', () => { C.closeSheet(); ntCheckSheet(prev.id, { ended: true, date: r.date }); }]] };
+}
+// a removal: the check for the set that just came off
+function ntAfterRemoved(r) {
+  const prev = ntSets().find(s => s.date <= (r.date || today())); if (!prev || prev.checked) return false;
+  setTimeout(() => ntCheckSheet(prev.id, { ended: true, date: r.date || today() }), 450); return true;
+}
+
+/* 2 · set timeline: day x of the goal, grow-out, how long sets really last, and a fill plan as a suggestion */
+function ntFillDays(s) {
+  const goal = nailFillDays(), end = addDays(s.date, goal), t = today(), busy = d => recs('appts').some(a => a.date === d) || recs('calnote').some(c => c.date === d);
+  const days = []; for (let d = addDays(t, 1), i = 0; i < 10; i++, d = addDays(d, 1)) days.push(d);
+  const inWin = days.filter(d => d <= addDays(end, 1)), free = d => !busy(d), wk = d => [0, 6].includes(fromISO(d).getDay());
+  return [...inWin.filter(d => free(d) && wk(d)), ...inWin.filter(d => free(d) && !wk(d)), ...days.filter(d => !inWin.includes(d) && free(d)), ...days].filter((d, i, a) => a.indexOf(d) === i);
+}
+async function ntPlan(s, act) {
+  const fs = nailPrefs().fillSug || {}, cur = fs.set === s.id ? fs : { set: s.id, tried: [] }, opts = ntFillDays(s);
+  if (act === 'skip') return nailSave({ fillSug: { ...cur, st: 'skip' } });
+  if (act === 'ok' && cur.date) { const rt = recs('nroutines').find(r => /fill/i.test(r.name || '')) || recs('nroutines')[0];
+    const id = await create('calnote', { name: `💅 ${ntLabel(s).replace(/full set|fill/i, 'fill')}`, date: cur.date, time: '19:00', emoji: '💅', notes: rt ? `Routine: ${titleOf(rt)}` : '' });
+    C.toast(`📅 Planned for ${longDay(cur.date)} ${shortDate(cur.date)}`); return nailSave({ fillSug: { ...cur, st: 'ok', cal: id } }); }
+  const tried = [...new Set([...(cur.tried || []), ...(cur.date ? [cur.date] : [])])], next = opts.find(d => !tried.includes(d)) || opts[0];
+  return nailSave({ fillSug: { set: s.id, date: next, st: 'open', tried: act === 'other' ? tried : [] } });
+}
+function ntTimelineCard() {
+  const s = ntCur(); if (!s) return '';
+  const goal = nailFillDays(), age = Math.max(0, diffDays(s.date, today())), day = Math.max(1, age), avg = ntAvgOf(ntLasted()), n = ntLasted().length;
+  const pct = Math.min(100, Math.round(day / goal * 100)), mk = avg ? Math.min(100, Math.round(avg / goal * 100)) : null, grow = Math.round(age * .1 * 10) / 10;
+  const iss = ntIssues(s), fs = nailPrefs().fillSug || {}, sug = fs.set === s.id ? fs : null, late = day >= goal - 3;
+  const cal = sug?.st === 'ok' && sug.cal && L.byId[sug.cal];
+  const plan = !late ? '' : cal ? `<div class="ntplan ok">📅 <span><b>Fill planned</b><small>${esc(longDay(cal.date))} ${esc(shortDate(cal.date))}${cal.time ? ' · ' + esc(cal.time) : ''}</small></span></div>`
+    : sug?.st === 'skip' ? '' : sug?.st === 'open' && sug.date ? `<div class="ntplan sugcard"><span>✨</span><span><b>Suggestion: fill on ${esc(longDay(sug.date))} ${esc(shortDate(sug.date))}</b><small>Day ${diffDays(s.date, sug.date)} of your set. Nothing is planned until you accept it.</small></span><span class="lwrap"><button class="btn small primary" data-nt="planok" data-id="${s.id}">✓ Accept</button><button class="btn small" data-nt="planother" data-id="${s.id}">Another day</button><button class="btn small" data-nt="planskip" data-id="${s.id}">Skip</button></span></div>`
+    : `<div class="ntplan"><span>🗓️</span><span><b>Day ${day}: time to plan your fill</b><small>The app picks a free evening, you decide.</small></span><button class="btn small" data-nt="plan" data-id="${s.id}">Suggest a day</button></div>`;
+  return `<section class="panel ntcard ntline"><div class="lph3"><h3 class="mh">💅 ${esc(ntLabel(s))} · day ${day} of ${goal}</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div>
+    <div class="ntbar"><i style="width:${pct}%"></i>${mk != null ? `<b style="left:${mk}%" title="Your average"></b>` : ''}</div>
+    <div class="ntbarl"><span>${esc(shortDate(s.date))}</span>${mk != null ? `<span>avg. ${avg} days</span>` : ''}<span>goal ${esc(shortDate(addDays(s.date, goal)))}</span></div>
+    <div class="ntfacts"><span><b>±${grow} mm</b><small>grow-out (0.1 mm a day)</small></span><span><b>${avg != null ? avg + ' days' : '–'}</b><small>${n ? `your sets really last (${plural(n, 'set')})` : 'average once a set ends'}</small></span><span><b>${iss.length || '✓'}</b><small>${iss.length ? esc(iss.map(x => ntIssue(x.type)[2].toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).join(', ')) : 'no issues yet'}</small></span></div>
+    ${plan}<div class="lbar2"><button class="btn small" data-nt="check" data-id="${s.id}">🔨 Log a chip or break</button></div></section>`;
+}
+function ntSettings() {
+  const P2 = nailPrefs(), goal = nailFillDays();
+  const sh = C.sheet({ title: '⚙️ Nails settings', body: `<p class="dsub">Goal: how long a set should last</p><div class="seg" role="group">${[14, 18, 21, 24, 28, 35].map(n => `<button type="button" data-ntgoal="${n}" aria-pressed="${n === goal}">${n} days</button>`).join('')}</div>
+    <p class="lnone">The fill reminder and the set timeline use this goal.</p><p class="dsub">Salon price for a set</p><input class="finp" type="number" min="0" step="1" inputmode="decimal" data-ntsalon value="${esc(String(num(P2.salon) ?? 45))}"><p class="lnone">Used to show what you save by doing your nails yourself.</p>`,
+    foot: '<div class="spacer"></div><button class="btn primary" data-ntsetsave>Save</button>' });
+  let g = goal; sh.addEventListener('click', async e => { const b = e.target.closest('[data-ntgoal]'); if (b) { g = Number(b.dataset.ntgoal); sh.querySelectorAll('[data-ntgoal]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    if (e.target.closest('[data-ntsetsave]')) { const s = num(sh.querySelector('[data-ntsalon]').value); C.closeSheet(); await nailSave({ fillDays: g, salon: s ?? 45 }); C.toast('⚙️ Saved'); } });
+}
+
+/* 3 · season colours from her own colour wall: rules on hue, lightness, saturation and finish */
+const NT_SEASONS = [['winter', '❄️', 'Winter', 'deep reds, burgundy, chocolate, plum, chrome and glitter'], ['spring', '🌸', 'Spring', 'pastels, soft pinks, lilac and mint'], ['summer', '☀️', 'Summer', 'brights, neon, coral and white'], ['autumn', '🍂', 'Autumn', 'terracotta, olive, mustard, caramel and nude browns']];
+function ntSeasonFit(c, season) {
+  const x = hexHsl(c.hex); if (!x) return null; const { h, s, l } = x, f = c.finish || '', red = h >= 340 || h < 15, inH = (a, b) => h >= a && h < b;
+  const R = {
+    winter: [[red && l < .42 && s > .35 && l >= .18, 'deep red', 3], [(h >= 320 || h < 10) && l < .3 && s > .25, 'burgundy', 3], [inH(10, 40) && l < .32 && s > .15, 'chocolate', 3], [inH(270, 330) && l < .38 && s > .2, 'plum', 3], [l < .12, 'midnight', 1.5], [f === 'Chrome', 'chrome', 2.5], [f === 'Glitter', 'glitter', 2]],
+    spring: [[l > .75 && s > .25 && !(inH(320, 360) || h < 15) && !inH(250, 300) && !inH(130, 175), 'pastel', 2.5], [(inH(320, 360) || h < 15) && l >= .7 && l <= .92 && s > .2, 'soft pink', 3], [inH(250, 300) && l > .62 && s > .15, 'lilac', 3], [inH(130, 175) && l > .62 && s > .15, 'mint', 3]],
+    summer: [[f === 'Neon', 'neon', 3.5], [inH(0, 22) && l >= .52 && l <= .72 && s > .55, 'coral', 3], [s > .65 && l >= .4 && l <= .65, 'bright', 2.5], [l > .92 && s < .3, 'white', 2.5], [f === 'Glow', 'glow', 1.5]],
+    autumn: [[inH(8, 26) && l >= .32 && l <= .55 && s >= .3 && s <= .75, 'terracotta', 3], [inH(50, 95) && l >= .2 && l <= .45 && s >= .15 && s <= .65, 'olive', 3], [inH(38, 55) && l >= .38 && l <= .62 && s > .45, 'mustard', 3], [inH(24, 40) && l >= .42 && l <= .62 && s >= .35 && s <= .75, 'caramel', 3], [inH(12, 42) && s < .48 && l >= .4 && l <= .78, 'nude brown', 2.5]]
+  }[season] || [];
+  const hit = R.filter(r => r[0]); if (!hit.length) return null; return [hit.reduce((a, r) => a + r[2], 0), hit[0][1]];
+}
+function ntSeasonHTML() {
+  const own = recs('ncolors').filter(c => !c.wanted && hexOk(c.hex)); if (!own.length) return '';
+  const se = L.ntSeason ||= ntSeasonNow(), meta = NT_SEASONS.find(x => x[0] === se);
+  const picks = own.map(c => [c, ntSeasonFit(c, se)]).filter(x => x[1]).sort((a, b) => b[1][0] - a[1][0] || colorSort(a[0], b[0])).slice(0, 12);
+  return `<section class="panel ntseason"><div class="lph3"><h3 class="mh">${meta[1]} Season picks</h3><small class="muted">${picks.length ? plural(picks.length, 'colour', 'colours') + ' from your wall' : ''}</small></div>
+    <div class="seg ntseg" role="group" aria-label="Season">${NT_SEASONS.map(([k, e, l]) => `<button type="button" data-nt="season" data-v="${k}" aria-pressed="${k === se}">${e} ${l}</button>`).join('')}</div>
+    <p class="lnone">${esc(meta[2])}: ${esc(meta[3])}.</p>
+    ${picks.length ? `<div class="ntpicks">${picks.map(([c, [, why]]) => `<button class="ntpick" data-act="open" data-id="${c.id}"><i style="background:${hexOk(c.hex)}"></i><span><b>${esc(nCode(c) || titleOf(c))}</b><small>${esc(why)}${c.finish ? ' · ' + esc(c.finish.toLowerCase()) : ''}</small></span></button>`).join('')}</div>`
+      : `<p class="lnone">None of your colours fit ${esc(meta[2].toLowerCase())} yet. Add one you want and tick “Still want it”.</p>`}</section>`;
+}
+
+/* 5 · cost per set: price over the sets a product lasts (your own number, a finished bottle's real count, or an estimate per type) */
+const NT_DEVICES = new Set(['Drill', 'Lamp', 'Penseel', 'Dotting tool', 'Stofzuiger', 'Ander apparaat', 'Cuticle oil']);
+const NT_DECOR = new Set(['Stickers', 'Foils', 'Chrome-poeder', 'Glitter', 'Charms']);
+const ntFile = r => !/e-?file|drill/.test(norm(r.name)) && /\b(nail ?)?(files?|vijl\w*|buffers?|bufferblok)\b/.test(norm(r.name));
+function ntUse(r) {
+  if (num(r.sets) > 0) return [num(r.sets), 'your number'];
+  if (r.finished && r.opened && r.finishedOn) { const n = ntSets().filter(s => s.date >= r.opened && s.date <= r.finishedOn).length; if (n) return [n, 'counted from your log']; }
+  const ml = num(r.ml), c = r.cat || '';
+  if (NT_DEVICES.has(c) && !ntFile(r)) return null;
+  if (ntFile(r)) return [num(r.pack) || 1, 'one per set'];
+  if (['Base', 'Top', 'Rubber base', 'BIAB', 'Builder gel'].includes(c)) return [Math.max(1, Math.round(35 * (ml || 15) / 15)), 'estimate: ± 35 sets per 15 ml'];
+  if (['Polygel', 'Acryl'].includes(c)) return [Math.max(1, Math.round(30 * (ml || 30) / 30)), 'estimate: ± 30 sets per 30 ml'];
+  if (c === 'Cleaner') return [Math.max(1, Math.round((ml || 100) / 3)), 'estimate: ± 3 ml a set'];
+  if (c === 'Remover') return [Math.max(1, Math.round((ml || 100) / 15)), 'estimate: ± 15 ml a set'];
+  if (['Dehydrator', 'Primer'].includes(c)) return [Math.max(1, Math.round((ml || 15) / .5)), 'estimate: ± 0.5 ml a set'];
+  if (['Tips', 'Forms'].includes(c)) return [Math.max(1, Math.round((num(r.pack) || 100) / 10)), 'estimate: 10 a set'];
+  if (NT_DECOR.has(c)) return [20, 'estimate: ± 20 sets'];
+  return null;
+}
+function ntCost() {
+  const rows = [], groups = {};
+  for (const r of recs('nprods').filter(r => !r.wish && num(r.price) > 0)) { const u = ntUse(r); if (!u) continue; const g = NT_DECOR.has(r.cat) ? 'Nail art' : ntFile(r) ? 'Files' : r.cat || 'Other', per = num(r.price) / u[0]; rows.push({ r, g, per, how: u[1], sets: u[0] }); (groups[g] ||= []).push(per); }
+  const cols = recs('ncolors').filter(c => !c.wanted && num(c.price) > 0), used = ntSets().map(s => [].concat(s.colors || []).length).filter(Boolean), perSet = used.length ? used.reduce((a, b) => a + b, 0) / used.length : 1;
+  for (const c of cols) { const per = num(c.price) / (num(c.sets) || 25); rows.push({ r: c, g: 'Colour', per: per * perSet, how: `± 25 sets a bottle${perSet !== 1 ? ` · ${Math.round(perSet * 10) / 10} colours a set` : ''}`, sets: 25 }); (groups.Colour ||= []).push(per * perSet); }
+  const total = Object.values(groups).reduce((a, l) => a + l.reduce((x, y) => x + y, 0) / l.length, 0);
+  const yr = String(new Date().getFullYear()), done = ntSets().filter(s => s.date.startsWith(yr) && !s.salon).length, salon = ntSalon();
+  return { rows, groups, total, done, salon, saved: Math.max(0, Math.round((salon - total) * done)) };
+}
+function ntCostCard() {
+  const prods = recs('nprods').filter(r => !r.wish); if (!prods.length && !recs('ncolors').some(c => num(c.price) > 0)) return '';
+  const k = ntCost();
+  if (!k.total) return `<section class="panel ntcard"><div class="lph3"><h3 class="mh">💶 Cost per set</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div><p class="lnone">Add the price and size to your base, top, builder and prep liquids, and you see what a set costs you at home against the salon (${eur(k.salon)}).</p><div class="lbar2"><button class="btn small" data-nailtab="things">Add prices</button></div></section>`;
+  return `<section class="panel ntcard ntcost"><div class="lph3"><h3 class="mh">💶 Cost per set</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div>
+    <p class="ntbig">${eur(Math.round(k.total * 100) / 100)} <small>per set at home</small></p>
+    <div class="ntfacts"><span><b>${eur(k.salon)}</b><small>salon price</small></span><span><b>${eur(k.saved)}</b><small>saved this year (${plural(k.done, 'set')})</small></span></div>
+    <div class="lbar2"><button class="btn small" data-nt="cost">How it adds up</button></div></section>`;
+}
+function ntCostSheet() {
+  const k = ntCost(), g = Object.keys(k.groups);
+  C.sheet({ title: '💶 Cost per set', body: `<p class="lnone">Per kind of product the average cost per set, added up. Change “Lasts ± sets” on a product to use your own number.</p>
+    ${g.map(n => `<p class="dsub">${esc(n)} · ${eur(Math.round(k.groups[n].reduce((a, b) => a + b, 0) / k.groups[n].length * 100) / 100)} a set</p>${k.rows.filter(x => x.g === n).map(x => `<button class="nrow" data-act="open" data-id="${x.r.id}"><span class="nic">${x.r.kind === 'ncolors' ? `<i class="ndot" style="background:${hexOk(x.r.hex) || '#ccc'}"></i>` : '🧴'}</span><span><b>${esc(titleOf(x.r))}</b><small>${esc(eur(num(x.r.price)))} · ${esc(x.how)}</small></span><em>${esc(eur(Math.round(x.per * 100) / 100))}</em></button>`).join('')}`).join('')}
+    <p class="ntbig">${eur(Math.round(k.total * 100) / 100)} <small>per set · salon ${eur(k.salon)}</small></p>` });
+}
+
+/* 7 · shape and length: which one lasts longest */
+function ntShapeCard() {
+  const by = {}; for (const s of ntSets()) { const d = nailDays(s); if (d == null || !s.shape) continue; const k = [s.shape, s.length ? String(s.length).toLowerCase() : ''].filter(Boolean).join(' '); (by[k] ||= []).push(d); }
+  const l = Object.entries(by).map(([k, v]) => [k, ntAvgOf(v), v.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]); if (!l.length) return '';
+  const max = Math.max(...l.map(x => x[1]), 1);
+  return `<section class="panel ntcard ntshape"><div class="lph3"><h3 class="mh">📐 Shape and length</h3></div><p class="ntbig sm">${NAIL_SHAPE[l[0][0].split(' ')[0]] || '💅'} ${esc(l[0][0])} <small>lasts longest · ${l[0][1]} days</small></p>
+    ${l.slice(0, 4).map(([k, d, n]) => `<div class="ntsrow"><span>${esc(k)}</span><span class="ntsbar"><i style="width:${Math.round(d / max * 100)}%"></i></span><b>${d} d</b><small>${plural(n, 'set')}</small></div>`).join('')}</section>`;
+}
+function ntHealthCard() {
+  const last = ntSets().slice(0, 4), all = last.flatMap(ntIssues), tips = ntTipHTML(); if (!all.length) return '';
+  const cnt = {}; for (const x of all) cnt[x.type] = (cnt[x.type] || 0) + 1;
+  return `<section class="panel ntcard nthealth"><div class="lph3"><h3 class="mh">🩺 Nail health</h3><small class="muted">last ${plural(last.length, 'set')}</small></div>
+    <div class="lwrap">${Object.entries(cnt).map(([t, n]) => `<span class="chip">${ntIssue(t)[1]} ${esc(ntIssue(t)[2])} ×${n}</span>`).join('')}</div>${tips || '<p class="lnone">Nothing comes back yet. A tip shows when an issue repeats in 2 of 4 sets.</p>'}</section>`;
+}
+// cards fill their rows on every width: an odd last card spans the row (2 columns), or fills what is left of it (3 columns)
+const ntGrid = cards => { const l = cards.filter(Boolean), n = l.length; return n ? `<div class="ntgrid${n % 2 ? ' ntg-o' : ''}${n > 3 && n % 3 ? ' ntg-m' + (n % 3) : ''}${n === 4 && /ntline/.test(l[0].slice(0, 60)) ? ' ntg-4l' : ''}" style="--ntn:${Math.min(n, 3)}">${l.join('')}</div>` : ''; };
+
+/* 6 · practice tracker: tries per technique with a score and a photo, first against latest */
+KINDS.ntries = {
+  kind: 'ntries', one: 'practice try', many: 'Practice tries', facet: 'tech', photo: 'photo',
+  fields: [F('tech', 'Technique'), F('date', 'Date', 'date', { half: 1 }), F('score', 'Score (1 to 5)', 'select', { options: ['1', '2', '3', '4', '5'], seg: 1, half: 1 }), F('photo', 'Photo', 'photo'), F('tut', 'Tutorial', 'rel', { to: 'ntuts' }), F('notes', 'Notes', 'long')],
+  title: r => r.tech || 'Try', sorts: [['-date', 'Newest']], sub: r => [niceDate(r.date), num(r.score) ? r.score + '/5' : ''].filter(Boolean).join(' · ')
+};
+KIND_EMO.ntries = '🎯';
+const NT_TECHS = ['French tips', 'Chrome', 'Cat eye', 'Line art', 'Aura', 'Ombré', 'Stamping', '3D', 'Apex', 'Capping', 'Shaping'];
+const ntDots = s => { const n = num(s) || 0; return `<span class="ntdots" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`; };
+const ntTechs = () => { const by = {}; for (const r of byDate('ntries')) { const k = norm(r.tech); if (!k) continue; (by[k] ||= []).push(r); } return Object.values(by).sort((a, b) => b[0].date.localeCompare(a[0].date)); };
+function ntPracticeHTML() {
+  const tl = ntTechs(), tuts = recs('ntuts');
+  const side = (r, l) => `<div class="ntside">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=&quot;ntnoph&quot;>📷</span>'">` : `<span class="ntnoph">${num(r.score) || '–'}<small>/5</small></span>`}<small><b>${l}</b> ${esc(shortDate(r.date))}</small>${ntDots(r.score)}</div>`;
+  const card = l => { const first = l[l.length - 1], last = l[0], tech = last.tech, d = (num(last.score) || 0) - (num(first.score) || 0), tut = tuts.find(t => [].concat(t.subs || []).concat(t.name || '').some(x => norm(x).includes(norm(tech).split(' ')[0])));
+    return `<section class="panel ntcard ntprac"><div class="lph3"><h3 class="mh">🎯 ${esc(tech)}</h3><small class="muted">${plural(l.length, 'try', 'tries')}${l.length > 1 && d ? ` · ${d > 0 ? '↑ +' : '↓ '}${d}` : ''}</small></div>
+      <div class="ntvs">${l.length > 1 ? side(first, 'First') + side(last, 'Latest') : side(last, 'First try')}</div>
+      ${l.length > 2 ? `<div class="nttrail">${l.slice().reverse().map(r => `<button class="ntdot" data-act="open" data-id="${r.id}" style="--s:${num(r.score) || 0}" title="${esc(shortDate(r.date))}">${num(r.score) || '·'}</button>`).join('')}</div>` : ''}
+      <div class="lbar2"><button class="btn small primary" data-nt="try" data-v="${esc(tech)}">Practise again</button>${tut ? `<button class="btn small" data-act="open" data-id="${tut.id}">🎬 ${esc(titleOf(tut)).slice(0, 28)}</button>` : ''}</div></section>`; };
+  const sugg = NT_TECHS.filter(t => !tl.some(l => norm(l[0].tech) === norm(t))).slice(0, 6);
+  return `<div class="ntools"><span class="lnone">Track your tries per technique and see how far you came.</span><span class="spacer"></span><button class="btn small primary" data-nt="try">+ A try</button></div>
+    ${tl.length ? ntGrid(tl.map(card)) : `<div class="emptyx"><p class="ebig">🎯</p><p><b>No tries yet.</b> Log a try with a score and a photo; next time you see your first try next to your latest.</p></div>`}
+    ${sugg.length ? `<p class="dsub">Start practising</p><div class="lwrap">${sugg.map(t => `<button class="chip" data-nt="try" data-v="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>` : ''}`;
+}
+function ntTrySheet(tech = '') {
+  const st = { tech, score: 0, file: null, note: '' }, known = [...new Set([...ntTechs().map(l => l[0].tech), ...NT_TECHS])].slice(0, 12);
+  const draw = () => `<input class="finp" data-nttech placeholder="Technique, e.g. French tips" value="${esc(st.tech)}"><div class="lwrap">${known.map(t => `<button type="button" class="chip ${norm(t) === norm(st.tech) ? 'on' : ''}" data-nttk="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <p class="dsub">How did it go?</p><div class="seg ntseg" role="group">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-ntsc="${n}" aria-pressed="${st.score === n}">${['😖', '😕', '🙂', '😊', '🤩'][n - 1]} ${n}</button>`).join('')}</div>
+    <div class="ntrow2"><label class="btn small">📷 ${st.file ? 'Photo added' : 'Photo'}<input type="file" accept="image/*" class="vh" data-ntphoto></label></div><input class="finp" data-ntnote placeholder="Note (optional)" value="${esc(st.note)}">`;
+  const sh = C.sheet({ title: '🎯 A practice try', body: `<div data-ntbody>${draw()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-nttrysave>Save</button>' });
+  const body = sh.querySelector('[data-ntbody]'), redraw = () => { body.innerHTML = draw(); };
+  sh.addEventListener('input', e => { if (e.target.matches('[data-nttech]')) st.tech = e.target.value; if (e.target.matches('[data-ntnote]')) st.note = e.target.value; });
+  sh.addEventListener('change', e => { if (e.target.matches('[data-ntphoto]')) { st.file = e.target.files?.[0] || null; redraw(); } });
+  sh.addEventListener('click', async e => { let b;
+    if ((b = e.target.closest('[data-nttk]'))) { st.tech = b.dataset.nttk; return redraw(); }
+    if ((b = e.target.closest('[data-ntsc]'))) { st.score = Number(b.dataset.ntsc); return redraw(); }
+    if (!e.target.closest('[data-nttrysave]')) return; if (!st.tech.trim()) return C.toast('Type or tap the technique first.');
+    let photo = ''; if (st.file) { try { photo = await C.uploadPhoto(await C.photoToJpeg(st.file)); } catch (err) { console.error(err); C.toast('The photo did not upload, the rest is saved.'); } }
+    const prev = ntTechs().find(l => norm(l[0].tech) === norm(st.tech)), tech = prev ? prev[0].tech : st.tech.trim();
+    await create('ntries', { tech, date: today(), ...(st.score ? { score: String(st.score) } : {}), ...(photo ? { photo } : {}), ...(st.note.trim() ? { notes: st.note.trim() } : {}) });
+    C.closeSheet(); const best = prev && st.score > Math.max(...prev.map(r => num(r.score) || 0)); C.toast(best ? `🎉 Your best ${tech} yet` : `🎯 ${tech}: try saved`); C.render(); });
+}
+
+/* hooks: small wrappers around the Nails bodies, and one click listener for everything nt */
+{ const o = nailsOverview; nailsOverview = () => { const h = o(), add = ntGrid([ntTimelineCard(), ntCostCard(), ntShapeCard(), ntHealthCard()]); if (!add) return h; const i = h.indexOf('</section>'); return i < 0 ? add + h : h.slice(0, i + 10) + add + h.slice(i + 10); }; }
+{ const o = colorsBody; colorsBody = () => { const h = o(); if (nView('colors', 'wall') === 'sets') return h; const se = ntSeasonHTML(); if (!se) return h;
+  const a = h.indexOf('<div class="ntools">'), b = a < 0 ? -1 : h.indexOf('</div>', h.indexOf('</div>', a) + 6); return b < 0 ? se + h : h.slice(0, b + 6) + se + h.slice(b + 6); }; }
+{ const o = tutsBody; tutsBody = () => { const v = nView('tuts', 'rows'), tabs = tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid'], ['practice', 'Practice']]);
+  if (v === 'practice') return `<div class="ntools">${tabs}</div>` + ntPracticeHTML();
+  const h = o(); return h.replace(/<div class="seg lseg" role="group">(?:(?!<\/div>).)*data-ntv(?:(?!<\/div>).)*<\/div>/s, tabs); }; }
+{ const ntLog = h => { if (L.nailT !== 'log' || h.querySelector('.ntgrid')) return; const t = h.querySelector('.tiles.lt3'); const add = ntGrid([ntHealthCard(), ntShapeCard()]); if (t && add) t.insertAdjacentHTML('afterend', add); };
+  const o = nailsPage; nailsPage = h => { o(h); try { ntLog(h); } catch (e) { console.error(e); } };
+  const r = PAGES['care/nails']?.render; if (r) PAGES['care/nails'].render = h => { r(h); try { ntLog(h); } catch (e) { console.error(e); } }; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-nt]'); if (!b || !C) return; const a = b.dataset.nt, r = b.dataset.id && L.byId[b.dataset.id];
+  try {
+    if (a === 'check' && r) ntCheckSheet(r.id);
+    else if (a === 'settings') ntSettings();
+    else if (a === 'cost') ntCostSheet();
+    else if (a === 'season') { L.ntSeason = b.dataset.v; C.render(); }
+    else if (a === 'try') ntTrySheet(b.dataset.v || '');
+    else if (a === 'plan' && r) await ntPlan(r, 'new');
+    else if (a === 'planother' && r) await ntPlan(r, 'other');
+    else if (a === 'planok' && r) await ntPlan(r, 'ok');
+    else if (a === 'planskip' && r) { await ntPlan(r, 'skip'); C.toast('Skipped. The fill reminder still comes.'); }
+  } catch (err) { console.error(err); C.toast('Could not save. Please try again.'); }
 });
 
 return {
