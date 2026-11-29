@@ -400,9 +400,9 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Settings › Tabs is a tree** with exactly the names and order of the app: top tabs, the row under them, the pages under that. Drag the ⋮⋮ of a row; a group takes everything under it along. Tick several rows and drag them together. Hidden old pages are not in the list. Names in Settings always match the app (one source).
 - **The iPhone uses the same tree** as iPad and laptop (no separate fixed four tabs any more): top row = top items, second row = what is under the open one. Up to six top tabs fit on a phone.
 - **Today has no tabs under it, in every part** (not the home page of the app). Stats and reports leave the tabs: at the bottom of every Today page sits one link **📊 Stats and reports ›** to one Stats page (slide toggle per part).
-- **Life:** Today · Mind · Body · Admin · Wishlist. Body: **Care, Routines, Train, Learn**.
-- **Kitchen:** Today · Recipes · Meal plan · Shop (Groceries, Deals, Shops) · Pantry (Pantry, Kitchen gear) · Log (Food, Drinks, Cooked).
-- **Finance:** Today · Spending (All, Repeats, Impulses) · Goals (Goals, Debt, Forecast) · Wallet (Loyalty cards, Insurance). Year, Net worth and Months go to Stats.
+- **Life:** Today · Mind · Body · Wishlist · Admin. Mind: Journal (Check-in, Writing) · Habits (was Routines) · Growth (Goals, Self discovery, Learning) · Vision (My year, Vision board) · Mindfulness · What I learned. Body: **Care, Routines, Train, Learn**.
+- **Kitchen:** Today · Recipes · Meal plan · Pantry (Pantry, Kitchen gear) · Shop (Groceries, Deals, Shops) · Log (Food, Drinks, Cooked).
+- **Finance:** Today · Spending (All, Repeats, Insurance, Impulses: insurance belongs with the repeats) · Goals (Goals, Debt, Forecast) · Wallet (Loyalty cards). Year, Net worth and Months go to Stats.
 - **Home:** as it was: Today · Cleaning · Plants · Moving · Repairs.
 - **Social:** Today · Create (Ideas, Planning, Posts, Feed) · Work (Tasks, Projects, Goals) · Earn (Deals, Income, LTK shop, was Shop my stuff) · Library (Inspiration, Tips, Toolkit, Brand). Insights go to Stats.
 - **Ideas:** Admin › Ideas are mostly content ideas. The app sorts them: content ideas to Social › Ideas, the rest stays. She sees the list first, unticks what stays, and taps Move.
