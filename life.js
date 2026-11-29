@@ -1097,10 +1097,10 @@ const KINDS = {
       F('from', 'Money comes from', 'acctiles', { pots: 1, main: 1 }),
       F('emoji', 'Emoji', 'text', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
       F('auto', 'Paid automatically (direct debit)', 'check', { half: 1 }), F('varies', 'Amount changes each time', 'check', { half: 1 }),
-      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }),
+      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('tags', 'Tags', 'multi', { options: ['work', 'shared', 'cancel soon', 'yearly check'], when: D => [].concat(D.tags || []).length > 0 || !!(window.HANGTAG_CONFIG?.own || window.ASLIFE_DEMO) }),
       F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-amount', 'Biggest']], hide: r => r.active === false, hideLabel: 'Show stopped',
-    sub: r => { const n = fNext(r); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', n ? 'next ' + niceDate(n) : 'no next date'].filter(Boolean).join(' · '); },
+    sub: r => { const n = fNext(r); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', n ? 'next ' + niceDate(n) : 'no next date', ...[].concat(r.tags || []).map(t => '#' + t)].filter(Boolean).join(' · '); },
     side: r => eur(num(r.amount)),
     quick: r => { const o = fOpenOcc(r); return o ? { on: false, label: 'Mark as paid', act: () => fPayOcc(o) } : null; },
     // what the repeats you see cost together; stopped ones don't count
