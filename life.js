@@ -4905,8 +4905,8 @@ const rtnSecs = a => [...rtnArea(a)[3], RTN_OTHER];
 const stepName = s => (s.ref && L.byId[s.ref] ? titleOf(L.byId[s.ref]) : s.name) || 'Step';
 const stepRef = s => s.ref ? L.byId[s.ref] : null;
 const stepSub = s => [s.sets ? `${s.sets} × ${s.reps || s.secs ? (s.reps ? s.reps : s.secs + ' sec') : ''}`.trim() : s.secs ? `${s.secs} sec` : '', s.mins ? `${s.mins} min` : '', s.t === 'video' ? '▶ video' : s.t === 'item' && stepRef(s) ? KINDS[stepRef(s).kind]?.one : s.t === 'text' ? 'typed' : ''].filter(Boolean).join(' · ');
-const stepMins = s => num(s.mins) || (num(s.sets) ? Math.round(num(s.sets) * ((num(s.secs) || (num(s.reps) || 10) * 3) + (num(s.rest) || 45)) / 60) : 0) || num(stepRef(s)?.minutes) || 2;
-const rtnMins = r => Math.round([].concat(r.steps || []).reduce((n, s) => n + stepMins(s), 0));
+const stepMins = s => stepRef(s)?.kind === 'rtn' ? rtnMins(stepRef(s), 1) : num(s.mins) || (num(s.sets) ? Math.round(num(s.sets) * ((num(s.secs) || (num(s.reps) || 10) * 3) + (num(s.rest) || 45)) / 60) : 0) || num(stepRef(s)?.minutes) || 2;
+const rtnMins = (r, depth = 0) => Math.round([].concat(r.steps || []).reduce((n, s) => n + (depth > 1 && stepRef(s)?.kind === 'rtn' ? 0 : stepRef(s)?.kind === 'rtn' ? rtnMins(stepRef(s), depth + 1) : stepMins(s)), 0));
 const stepUrl = s => s.url || stepRef(s)?.url || stepRef(s)?.link || '';
 const stepPhoto = s => { const x = stepRef(s); return x ? (photoOf(x) || x.photo || '') : ''; };
 // what can go into a routine of each kind
@@ -4916,7 +4916,7 @@ function rtnSources(area) {
   if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !NOT_FACE.includes(b.type)), itemLabel: 'Product' };
   if (area === 'Hair') return { video: recs('ideas').filter(r => r.area === 'Hair' && (r.url || r.link)), item: live(recs('beauty')).filter(b => b.type === 'Hair'), itemLabel: 'Product' };
   if (area === 'Nails') return { video: recs('ntuts'), item: [...recs('nsteps'), ...live(recs('nprods')), ...recs('nbits')], itemLabel: 'Step or product' };
-  if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines'), ...live(recs('beauty')).filter(b => ['Teeth', 'Body'].includes(b.type)), ...recs('devices')], itemLabel: 'Habit, product or device' };
+  if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines'), ...live(recs('beauty')).filter(b => ['Teeth', 'Body'].includes(b.type)), ...recs('devices'), ...recs('rtn').filter(r => r.area !== 'Day')], itemLabel: 'Habit, product, device or routine' };
   return { video: recs('reslinks').filter(r => r.area === 'Home' && r.url), item: recs('chores'), itemLabel: 'Chore' };
 }
 // the way out of a part's own products: every product you have (beauty, nail supplies, supplements)
@@ -4931,7 +4931,7 @@ function secGuess(area, x) {
   if (area === 'Skin') return SKIN_SEC[x.step] || 'Treat';
   if (area === 'Hair') { const n = norm(titleOf(x)); return /shampoo|wash|clarif/.test(n) ? 'Wash' : /condition|mask|masker|deep/.test(n) ? 'Condition' : /oil|olie|serum|scalp|treat/.test(n) ? 'Treat' : 'Style'; }
   if (area === 'Nails') return x.kind === 'nsteps' && x.part ? x.part : x.kind === 'nbits' ? 'Prep' : 'Application';
-  if (area === 'Day') { if (x.kind === 'devices' || (x.kind === 'beauty' && x.type === 'Teeth')) return 'Wake'; if (x.kind === 'supplements' || x.kind === 'vworkouts') return 'Body'; if (x.kind === 'meditation') return 'Mind';
+  if (area === 'Day') { if (x.kind === 'rtn') return 'Body'; if (x.kind === 'devices' || (x.kind === 'beauty' && x.type === 'Teeth')) return 'Wake'; if (x.kind === 'supplements' || x.kind === 'vworkouts') return 'Body'; if (x.kind === 'meditation') return 'Mind';
     const n = norm(titleOf(x));
     if (/to-?do|top 3|plan|outfit|lunch|tas |klaarzet|klaarleg|content|keuken|badkamer|slaapkamer|opruim|vaat/.test(n)) return 'Plan';
     if (/check-?in|intentie|dankbaar|journal|lezen|thee|telefoon|meditat|adem/.test(n)) return 'Mind';
@@ -4956,7 +4956,8 @@ function rtnOn(d, withSug) {
   return L.all.filter(p => p.kind === 'rplan' && (withSug ? p.sug !== 'skip' : !p.sug) && L.byId[p.routine] && ![].concat(p.skip || []).includes(d)
     && ([].concat(p.dates || []).includes(d) || ([].concat(p.days || []).includes(wdOf(d)) && d >= (p.from || '') && (!p.until || d <= p.until))))
     .map(p => ({ p, r: L.byId[p.routine], d, time: (p.times || {})[d] || p.time || '', done: [].concat(p.done || []).includes(d), sug: p.sug === true }))
-    .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+    .filter((o, _, l) => !l.some(x => x !== o && !x.sug && rtnInner(x.r).some(y => y.id === o.r.id)));
 }
 const occChip = o => `<span class="rchip ${o.sug ? 'sug' : ''} ${o.done ? 'done' : ''} rc-${rtnArea(o.r.area)[2]}"><button type="button" data-rocc="${o.p.id}|${o.d}">${o.sug ? '✨ ' : ''}${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b>${o.time ? `<small>${esc(o.time)}</small>` : ''}</button>${o.sug ? sugBtns(o.p.id) : ''}</span>`;
 
@@ -5162,8 +5163,33 @@ function rtnIdeas() {
   const skinAM = rs.filter(r => r.area === 'Skin' && /morning|am\b|ochtend/i.test(titleOf(r))), retPM = rs.some(r => r.area === 'Skin' && [].concat(r.steps || []).some(s => /retin|tretin|adapal/i.test(stepName(s))));
   if (retPM && skinAM.length && !skinAM.some(r => [].concat(r.steps || []).some(s => s.s === 'Protect')) && !(C.prefs().rtnSugSpf)) out.push({ k: 'spf', title: `Add SPF to ${titleOf(skinAM[0])}`, why: 'You use a retinoid at night', act: 'rtnsugspf', id: skinAM[0].id });
   const used = new Set(rs.flatMap(r => [].concat(r.steps || []).map(s => s.ref))), saved = recs('vworkouts').filter(v => !used.has(v.id) && !v.archived && !recs('workouts').some(w => w.vw === v.id)).slice(0, 1);
+  for (const m of rtnMerges()) if (!(C.prefs().rtnSugSkip || []).includes(m.inner.id + '|' + m.outer.id)) out.push({ k: 'merge', title: `Put ${titleOf(m.inner)} in ${titleOf(m.outer)}`, why: `Both are planned in the ${m.part}. Then it is one routine on Today, with the steps of ${titleOf(m.inner)} as a block.`, act: 'rtnsugmerge', id: m.inner.id + '|' + m.outer.id });
   for (const v of saved) if (!(C.prefs().rtnSugSkip || []).includes(v.id)) out.push({ k: 'saved', title: `Make a routine of “${titleOf(v)}”`, why: 'A video you saved and have not done yet', act: 'rtnsugvid', id: v.id });
   return out;
+}
+// a care routine (skin, hair) planned in the same part of the day as a day routine belongs inside it
+const rtnPart = tm => (tm || '12:00') < '14:00' ? 'morning' : 'evening';
+const rtnLive = (rid, t = today()) => recs('rplan').filter(p => p.routine === rid && !p.sug && (!p.until || p.until >= t));
+function rtnMerges() {
+  const day = recs('rtn').filter(r => r.area === 'Day'), out = [];
+  const word = r => /morning|ochtend|\bam\b|☀/i.test(titleOf(r) + (r.emoji || '')) ? 'morning' : /evening|night|avond|\bpm\b|🌙/i.test(titleOf(r) + (r.emoji || '')) ? 'evening' : '';
+  for (const inner of recs('rtn').filter(r => ['Skin', 'Hair'].includes(r.area))) {
+    const ip = rtnLive(inner.id); if (!ip.length || day.some(d => rtnInner(d).some(x => x.id === inner.id))) continue;
+    const part = rtnPart(ip[0].time), wd = new Set(ip.flatMap(p => [].concat(p.days || [])));
+    const outer = day.find(d => rtnLive(d.id).some(p => rtnPart(p.time) === part && (!wd.size || [].concat(p.days || []).some(x => wd.has(x)))) && (!word(d) || !word(inner) || word(d) === word(inner)));
+    if (outer) out.push({ inner, outer, part });
+  }
+  return out;
+}
+async function rtnMerge(innerId, outerId) {
+  const inner = L.byId[innerId], outer = L.byId[outerId]; if (!inner || !outer) return;
+  const secs = rtnSecs('Day'), steps = [].concat(outer.steps || []), at = steps.reduce((n, s, i) => secs.indexOf(s.s || RTN_OTHER) <= secs.indexOf('Body') ? i + 1 : n, 0);
+  steps.splice(at, 0, newStep({ s: 'Body', t: 'item', ref: inner.id }));
+  const part = rtnPart(rtnLive(inner.id)[0]?.time), y = addDays(today(), -1), ends = rtnLive(inner.id).filter(p => rtnPart(p.time) === part);
+  const old = [outer, ...ends].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
+  await putMany([{ id: outer.id, kind: 'rtn', data: { ...dataOf(outer), steps } }, ...ends.map(p => ({ id: p.id, kind: 'rplan', data: { ...dataOf(p), until: y } }))], null, 'Routines combined');
+  C.toast(`🔗 ${titleOf(inner)} is now part of ${titleOf(outer)}`);
+  C.undoPush?.(`Combined ${titleOf(inner)}`, () => putMany(old, null, 'restore'), true);
 }
 async function rtnIdeaAct(act, id) {
   const t = today(), ws = weekMon(t);
@@ -5176,6 +5202,7 @@ async function rtnIdeaAct(act, id) {
     await C.savePrefs({ rtnSugWk: ws }); C.toast(`✨ ${plural(use.length, 'suggestion')} in your week: accept the ones you want`);
   } else if (act === 'rtnsugspf') { const r = L.byId[id]; if (r) await save(r, { steps: [...[].concat(r.steps || []), newStep({ s: 'Protect', t: 'text', name: 'Sunscreen SPF 50' })] }); await C.savePrefs({ rtnSugSpf: true }); C.toast('SPF added'); }
   else if (act === 'rtnsugvid') { const v = L.byId[id]; if (v) { const nid = await create('rtn', { name: titleOf(v), area: 'Workout', steps: [newStep({ s: secGuess('Workout', v), t: 'video', ref: v.id, mins: num(v.minutes) || '' })], remind: 'bundle' }); C.toast('Routine made'); setTimeout(() => rtnPlan(nid), 250); } }
+  else if (act === 'rtnsugmerge') { const [a, b] = String(id).split('|'); await rtnMerge(a, b); }
   else if (act === 'skip') { await C.savePrefs(id === 'week' ? { rtnSugWk: ws } : id === 'spf' ? { rtnSugSpf: true } : { rtnSugSkip: [...(C.prefs().rtnSugSkip || []), id] }); }
   C.render();
 }
@@ -5222,16 +5249,19 @@ document.addEventListener('click', e => {
   if (!C) return; const s = e.target.closest?.('[data-rstripgo]'), n = e.target.closest?.('[data-rstripnew]'), o = !e.target.closest?.('[data-sug]') && e.target.closest?.('.rstrip [data-rocc], .trtn [data-rocc]');
   if (s) { L.rtnArea = s.dataset.rstripgo; C.go('care/routines'); } else if (n) rtnBuilder(null, n.dataset.rstripnew); else if (o) { const [pid, d] = o.dataset.rocc.split('|'); rtnOccSheet(pid, d); }
   const st = e.target.closest?.('[data-trstart]'); if (st) { const [pid, d] = st.dataset.trstart.split('|'), p = L.byId[pid]; if (p) rtnRun(p.routine, d, 'steps', pid); }
+  const mg = e.target.closest?.('.trtn [data-trmerge]'); if (mg) { const [a, b] = mg.dataset.trmerge.split('|'); mg.dataset.no ? rtnIdeaAct('skip', a + '|' + b) : rtnMerge(a, b).then(() => C.render()); return; }
   const mv = e.target.closest?.('[data-trmove]'); if (mv) { const [pid, d] = mv.dataset.trmove.split('|'), p = L.byId[pid]; if (p) { const nx = addDays(d, 1); save(p, { skip: [...new Set([...[].concat(p.skip || []), d])], dates: [...new Set([...[].concat(p.dates || []), nx])], times: { ...(p.times || {}), [nx]: (p.times || {})[d] || p.time || '' } }).then(() => { C.toast('Moved to tomorrow'); C.render(); }); } }
 });
 // Today: what is planned today, at its time, with Start and Move to tomorrow; today's suggestions with Accept, Other, Skip
 function rtnToday() {
   setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
-  const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t);
+  const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t), skipM = C.prefs().rtnSugSkip || [];
+  const mg = rtnMerges().filter(m => !skipM.includes(m.inner.id + '|' + m.outer.id) && l.some(o => o.r.id === m.inner.id) && l.some(o => o.r.id === m.outer.id));
   if (!l.length && !sm.length) return '';
   return `<section class="panel tblk trtn" data-tblk="routines"><div class="lph3"><h3 class="mh">Routines today</h3><button class="chip link" data-act="go" data-v="care/routines">All ›</button></div>
     ${l.map(o => o.sug ? `<div class="trrow sug"><span>✨ ${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>suggestion${o.time ? ' · ' + esc(o.time) : ''}</small></span>${sugBtns(o.p.id)}</div>`
       : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, o.r.cycle ? nightLabel(cycNight(o.r, t)) : '', `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb"><button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button><button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
+    ${mg.map(m => `<div class="trrow sug"><span>🔗 <b>Put ${esc(titleOf(m.inner))} in ${esc(titleOf(m.outer))}?</b><small>Both are in your ${m.part}: then it is one routine</small></span><span class="sugbtns"><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" aria-label="Combine">✓</button><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" data-no="1" aria-label="Keep apart">✕</button></span></div>`).join('')}
     ${sm.map(m => `<div class="trrow sug"><span>✨ 🍽 <b>${esc(titleOf(m))}</b><small>${esc(m.slot || 'Meal')} suggestion</small></span>${sugBtns(m.id)}</div>`).join('')}</section>`;
 }
 /* converting what you already had, once: nail routines, skincare per day, workout plans and the video week, day routines.
@@ -5240,8 +5270,10 @@ let rtnMigDone = false;
 async function rtnMigrate() {
   if (rtnMigDone || !C || !L.all.length) return; rtnMigDone = true;
   if (C.prefs().rtnMig) return;
-  const rows = [], plan = (routine, extra) => rows.push({ id: C.uuid(), kind: 'rplan', data: { routine, from: today(), until: '', created: Date.now(), ...extra } }), now = Date.now();
-  const mk = data => { const id = C.uuid(); rows.push({ id, kind: 'rtn', data: { check: true, from: 'converted', remind: 'bundle', created: now, ...data } }); return id; };
+  // never twice: a routine that is already there (also from another device that converted first) is reused, and gets no second plan
+  const have = new Map(recs('rtn').map(r => [norm(r.name) + '|' + (r.area || ''), r.id])), planned = new Set(recs('rplan').map(p => p.routine));
+  const rows = [], plan = (routine, extra) => { if (planned.has(routine)) return; planned.add(routine); rows.push({ id: C.uuid(), kind: 'rplan', data: { routine, from: today(), until: '', created: Date.now(), ...extra } }); }, now = Date.now();
+  const mk = data => { const key = norm(data.name) + '|' + (data.area || ''); if (have.has(key)) return have.get(key); const id = C.uuid(); have.set(key, id); rows.push({ id, kind: 'rtn', data: { check: true, from: 'converted', remind: 'bundle', created: now, ...data } }); return id; };
   try {
     // nails: each routine with its steps in part order
     const ord = p => NPARTS.findIndex(x => x[0] === p);
@@ -5381,10 +5413,14 @@ function cycNight(r, d) {
   return done % 4 + 1;
 }
 // the steps of a routine on one day: staples, steps for that weekday, and tonight's cycling steps
-function rtnStepsFor(r, d) {
+function rtnStepsFor(r, d, depth = 0) {
   const n = r.cycle ? cycNight(r, d) : 0, wd = wdOf(d);
-  return [].concat(r.steps || []).filter(s => (!s.days?.length || s.pin || s.days.includes(wd)) && (s.pin || !n || !s.nights?.length || s.nights.includes(n)));
+  return [].concat(r.steps || []).filter(s => (!s.days?.length || s.pin || s.days.includes(wd)) && (s.pin || !n || !s.nights?.length || s.nights.includes(n)))
+    // a routine inside a routine (skincare in the morning routine): its own steps, under its name
+    .flatMap(s => { const x = stepRef(s); return x?.kind === 'rtn' ? (depth < 2 && x.id !== r.id ? rtnStepsFor(x, d, depth + 1).map(y => ({ ...y, id: s.id + ':' + y.id, s: titleOf(x) })) : []) : [s]; });
 }
+// routines that live inside another routine
+const rtnInner = r => [].concat(r?.steps || []).map(stepRef).filter(x => x?.kind === 'rtn');
 const nightLabel = n => { const x = CYC_NIGHTS.find(y => y[0] === n); return x ? `${x[2]} ${x[1]} night` : ''; };
 // staples in routines become holy grails; one that is no longer pinned anywhere loses it
 async function syncStaples(r, steps) {
@@ -10085,6 +10121,65 @@ async function fDups() {
     C.undoPush?.(`Removed ${plural(ids.length, 'duplicate')}`, () => putMany(old, null, 'restore'), true);
   };
 }
+
+/* ---------- duplicates everywhere: the same thing twice (from two devices, a double tap or an import) ----------
+   Two records of the same kind count as the same when everything she filled in is equal, after links to copies
+   that go are pointed at the copy that stays. Money has its own, smarter check (fDups) and is counted next to it.
+   Logs that can truly happen twice (a glass of water, a pill) are left alone. */
+const ALLDUP_SKIP = new Set([...FIN_KINDS, 'drinklog', 'suplog', 'water', 'brushlog', 'cleanlog', 'restips', 'resarea']);
+const ALLDUP_IGN = new Set(['created', 'updated', 'used', 'lastUsed', 'checked', 'seen', 'order', 'needsFill', 'fillAsked', 'fillMiss', 'fillHow']);
+function findAllDups() {
+  const map = new Map();
+  // nested parts (like the steps of a routine) get their own ids each time: those do not make a copy different
+  const strip = v => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => k !== 'id' && k !== 'uid').map(k => [k, strip(v[k])])) : v;
+  const sig = r => { const d = relink(dataOf(r), map), o = {}; for (const k of Object.keys(d).sort()) if (!ALLDUP_IGN.has(k) && d[k] !== '' && d[k] != null && !(Array.isArray(d[k]) && !d[k].length)) o[k] = strip(d[k]); return r.kind + '|' + JSON.stringify(o); };
+  // routines the app converted more than once (on two devices at the same time): same name and kind of routine, keep the most complete one
+  const conv = new Map(); for (const r of recs('rtn')) if (r.from === 'converted') { const k = norm(r.name) + '|' + (r.area || ''); conv.has(k) ? conv.get(k).push(r) : conv.set(k, [r]); }
+  for (const l of conv.values()) if (l.length > 1) { const keep = [...l].sort((a, b) => [].concat(b.steps || []).length - [].concat(a.steps || []).length || (num(b.updated) || 0) - (num(a.updated) || 0) || (num(a.created) || 0) - (num(b.created) || 0))[0]; for (const r of l) if (r.id !== keep.id) map.set(r.id, keep.id); }
+  // their plans: one plan per routine, the one that belonged to the copy that stays (else the one with the most days)
+  const pl = new Map(); for (const p of recs('rplan')) { const rid = map.get(p.routine) || p.routine; if (!conv.has(norm(L.byId[rid]?.name) + '|' + (L.byId[rid]?.area || ''))) continue; const k = rid + '|' + (p.time || '') + '|' + (p.from || ''); pl.has(k) ? pl.get(k).push(p) : pl.set(k, [p]); }
+  for (const [k, l] of pl) if (l.length > 1) { const rid = k.split('|')[0], keep = l.find(p => p.routine === rid) || [...l].sort((a, b) => [].concat(b.days || []).length - [].concat(a.days || []).length)[0]; for (const p of l) if (p.id !== keep.id) map.set(p.id, keep.id); }
+  for (let pass = 0; pass < 4; pass++) {
+    let found = 0; const groups = new Map();
+    for (const r of L.all) { if (ALLDUP_SKIP.has(r.kind) || map.has(r.id)) continue; const s = sig(r); if (s.endsWith('|{}')) continue; groups.has(s) ? groups.get(s).push(r) : groups.set(s, [r]); }
+    for (const list of groups.values()) { if (list.length < 2) continue;
+      const keep = [...list].sort((a, b) => (num(a.created) || 0) - (num(b.created) || 0) || String(a.id).localeCompare(String(b.id)))[0];
+      for (const r of list) if (r.id !== keep.id) { map.set(r.id, keep.id); found++; } }
+    if (!found) break;
+  }
+  const changes = [];
+  for (const r of L.all) { if (map.has(r.id)) continue; const d = relink(dataOf(r), map); if (JSON.stringify(d) !== JSON.stringify(dataOf(r))) changes.push({ id: r.id, kind: r.kind, data: d }); }
+  const gone = [...map.keys()].map(id => L.byId[id]).filter(Boolean), goneIds = new Set(gone.map(r => r.id)), ch = new Map(changes.map(c => [c.id, c.data]));
+  for (const r of L.all) if (!goneIds.has(r.id) && refsAny(ch.get(r.id) || dataOf(r), goneIds)) throw new Error('duplicates: ' + r.kind + ' ' + r.id + ' still points at a copy');
+  return { gone, changes };
+}
+let DUPC = { n: -1, at: -1 };
+function dupCount() { if (!C || !L.fresh) return 0; if (DUPC.at === L.all.length) return DUPC.n; let n = 0; try { n = findAllDups().gone.length; } catch { n = 0; } try { n += fDupCount(); } catch { } DUPC = { n, at: L.all.length }; return n; }
+async function allDups() {
+  if (notFresh()) return;
+  let res; try { res = findAllDups(); } catch (e) { console.error(e); C.toast('Could not look for duplicates. Try again.'); return; }
+  let money = 0; try { money = fDupCount(); } catch { }
+  const per = [...new Set(res.gone.map(r => r.kind))].map(k => [k, res.gone.filter(r => r.kind === k)]);
+  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here. The first copy stays, with everything that points to it. You can undo it right after.</p>
+    <div class="lrows">${per.map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${esc(KINDS[k]?.many || k)}</b><span>${esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></span><span class="lside">${l.length}</span></div>`).join('')}
+    ${money ? `<div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div>` : ''}</div>` : '<p class="lnone">No duplicates. Everything is here once. ✨</p>',
+    foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Close</button>${res.gone.length ? `<button class="btn primary" data-go>Remove ${res.gone.length}</button>` : ''}` });
+  sh.querySelector('[data-dupmoney]')?.addEventListener('click', () => { C.closeSheet(); fDups(); });
+  const go = sh.querySelector('[data-go]'); if (!go) return;
+  go.onclick = async () => {
+    go.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Removing…';
+    const old = [...res.gone, ...res.changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
+    const ids = res.gone.map(r => r.id), now = new Date().toISOString();
+    try {
+      for (let i = 0; i < res.changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(res.changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
+      for (let i = 0; i < ids.length; i += 200) { const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
+    } catch (e) { console.error(e); msg.textContent = ''; C.toast('Could not remove them all. Reload and try again.'); go.disabled = false; return; }
+    const gone = new Set(ids), ch = new Map(res.changes.map(c => [c.id, c]));
+    L.all = L.all.filter(r => !gone.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
+    index(); cacheSave(); DUPC = { n: -1, at: -1 }; C.closeSheet(); C.render(); C.toast(`🧹 Removed ${plural(ids.length, 'duplicate')}`);
+    C.undoPush?.(`Removed ${plural(ids.length, 'duplicate')}`, () => putMany(old, null, 'restore'), true);
+  };
+}
 // start over: removes every money record (accounts, plan, purchases, money in, repeats, settings), in one step you can undo
 function fClear() {
   const all = L.all.filter(r => FIN_KINDS.includes(r.kind));
@@ -14078,6 +14173,8 @@ return {
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
   count: () => L.all.length,
+  dupCount: () => { try { return dupCount(); } catch { return 0; } },
+  allDups: () => { try { allDups(); } catch (e) { console.error(e); } },
   put: (kind, id, data) => put(kind, id, data),
   // the first run: create the spending categories someone picked ([{ name, emoji }]); a name that already exists is left alone
   async addCats(list) { if (!C) return 0; const have = new Set(recs('fcats').map(c => norm(c.name || ''))), now = Date.now();
