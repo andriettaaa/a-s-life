@@ -123,6 +123,14 @@ nav.tabs::-webkit-scrollbar { display: none; }
 nav.tabs button { border: 0; background: none; padding: 8px 14px; border-radius: 999px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 nav.tabs button svg { width: 18px; height: 18px; }
 nav.tabs button[aria-current="page"] { background: var(--ink); color: var(--bg); }
+/* iPad portrait and small laptops: every section fits in the top bar without scrolling (Settings as a gear, Add as a round +) */
+@media (max-width: 1200px) { body:not(.side) nav.tabs button[data-sec="settings"] svg { display: block; } body:not(.side) nav.tabs button[data-sec="settings"] span:not(.badge) { display: none; } }
+@media (min-width: 721px) and (max-width: 1000px) {
+  body:not(.side) header.top .wrap { gap: 10px; }
+  body:not(.side) .addlabel { display: none; }
+  body:not(.side) #addBtn { padding: 9px 12px; }
+}
+@media (min-width: 721px) and (max-width: 767px) { body:not(.side) .brandname { display: none; } }
 .badge { background: var(--tag); color: var(--tag-ink); font-family: var(--mono); font-size: 10.5px; border-radius: 999px; padding: 0 6px; line-height: 17px; min-width: 17px; text-align: center; }
 .spacer { flex: 1; }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; color: var(--ink); }
@@ -1194,7 +1202,7 @@ function renderTabs() {
   const n = inboxItems().length;
   const views = tabsFor(S.view), sec = secOf(S.view);
   const jumpOn = SECTIONS.find(s => s.to === S.view && navSections().includes(s))?.key;
-  const btn = s => `<button data-sec="${s.key}" ${(jumpOn ? s.key === jumpOn : s.key === sec) ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.label}</span>${s.key === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
+  const btn = s => `<button data-sec="${s.key}" ${s.key === 'settings' ? 'aria-label="Settings" title="Settings" ' : ''}${(jumpOn ? s.key === jumpOn : s.key === sec) ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.label}</span>${s.key === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
   // the ☰ button sits where Settings used to: it holds the sections that aren't in the bar, and Settings
   const top = navSections().filter(s => s.key !== 'settings'), bottom = NAV().bottom?.length ? top.filter(s => NAV().bottom.includes(s.key)) : top.slice(0, BOTTOM_DEFAULT);
   const menuBtn = list => `<button data-menu aria-label="More" ${sec === 'settings' || !list.some(s => s.key === sec) ? 'aria-current="page"' : ''}>${icon(BURGER)}<span>More</span></button>`;
@@ -2756,7 +2764,7 @@ function foldSettings(host) {
   const box = host.querySelector('.setpanels'); if (!box || host.querySelector('.setfind') || host.querySelectorAll('details.setfold').length < 4) return;
   const f = document.createElement('label'); f.className = 'setfind'; f.innerHTML = `${I.search}<input type="search" placeholder="Search settings" aria-label="Search settings">`;
   box.before(f);
-  // the main Settings page: six groups as a slide toggle, the search looks through all of them
+  // the main Settings page: six groups as a slide toggle (3 + 3 on a phone, one row from 600 px), the search looks through all of them
   const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
   const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
     for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); }
@@ -2770,7 +2778,7 @@ function foldSettings(host) {
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti']],
-  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup', ['set-backup', 'set-undo']], ['about', '📚', 'Sources', ['set-sources']]];
+  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup & sources', ['set-backup', 'set-undo', 'set-sources']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
