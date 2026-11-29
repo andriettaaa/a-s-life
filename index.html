@@ -78,7 +78,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 :root[data-font="hand"] { --display: "Caveat", "Bradley Hand", cursive; }
 :root[data-font="hand"] h1 { font-size: 1.25em; letter-spacing: 0; }
 :root[data-size="s"] { zoom: .93; } :root[data-size="l"] { zoom: 1.08; } :root[data-size="xl"] { zoom: 1.16; }
-:root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+:root[data-compact] .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 8px; }
 @media (max-width: 520px) { :root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } :root[data-compact] .card .meta, :root[data-compact] .lcard .meta { padding: 6px 7px; } :root[data-compact] .card .meta b, :root[data-compact] .lcard .meta b { font-size: 12.5px; } :root[data-compact] .card .meta span, :root[data-compact] .lcard .meta span { font-size: 11px; } }
 .lookopts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lookopts button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; display: grid; gap: 2px; text-align: left; min-width: 0; }
@@ -168,7 +168,7 @@ select.pill { border: 1px solid var(--line); background: var(--surface); border-
 .chip.tab { border-radius: 8px; }
 .chip.tab .badge { margin-left: 2px; }
 .chip.on { background: var(--tag); color: var(--tag-ink); border-color: transparent; }
-.chips.facets { margin-bottom: 6px; }
+.chips.facets { margin-bottom: 6px; } .chips.facets:empty { display: none; }
 .carelist { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .caregroups { display: grid; gap: 12px; }
 .caregroups .togglegroup .chip { font-size: 13px; padding: 5px 11px; }
@@ -524,7 +524,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl tfoot td { border-bottom: 0; font-weight: 600; color: var(--ink); }
 /* trips */
 .day .tripmark { position: absolute; bottom: 4px; left: 4px; z-index: 3; font-size: 10px; line-height: 15px; background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 0 4px; }
-.tripgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tripgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .tripcard .meta { padding: 14px 16px; gap: 4px; }
 .tripcard .meta b { font-family: var(--display); font-size: 18px; }
 .tripcard .meta .twxrow { font-size: 15px; letter-spacing: 2px; min-height: 4px; }
@@ -1721,7 +1721,7 @@ function fillRail(host) {
     return { fc, vals };
   }).filter(a => a.vals.size);
   if (!avail.some(a => a.fc.k === f.facet)) f.facet = avail[0]?.fc.k || 'colors';
-  $('#facetTabs', host).innerHTML = `<span class="rowlbl">Filter by</span>` + avail.map(({ fc }) => { const n = (f.sel[fc.k] || []).length; return `<button class="chip tab" data-facet="${fc.k}" aria-pressed="${f.facet === fc.k}">${fc.label}${n ? ` <span class="badge">${n}</span>` : ''}</button>`; }).join('')
+  $('#facetTabs', host).innerHTML = (avail.length ? `<span class="rowlbl">Filter by</span>` : '') + avail.map(({ fc }) => { const n = (f.sel[fc.k] || []).length; return `<button class="chip tab" data-facet="${fc.k}" aria-pressed="${f.facet === fc.k}">${fc.label}${n ? ` <span class="badge">${n}</span>` : ''}</button>`; }).join('')
     + (view === 'closet' && S.items.some(i => i.status === 'sold' || i.status === 'donated') ? `<button class="chip" data-gone aria-pressed="${f.showGone}">Sold &amp; donated</button>` : '')
     + (view === 'wishlist' && S.items.some(isPassed) ? `<button class="chip" data-gone aria-pressed="${f.showGone}">Archive · ${S.items.filter(isPassed).length}</button>` : '');
   const cur = avail.find(a => a.fc.k === f.facet);
@@ -3183,7 +3183,13 @@ function renderOverview(host) {
     <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
   // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
   const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
-    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = main.offsetHeight - side.offsetHeight; if (d < 160) break; if (el.offsetHeight > d) continue; side.insertBefore(el, at); at = el; } };
+    const gap = () => main.offsetHeight - side.offsetHeight;
+    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = gap(); if (d < 160) break; const nx = el.nextSibling; side.insertBefore(el, at); if (-gap() > d) { main.insertBefore(el, nx); continue; } at = el; }
+    // the side column is narrower, so the top picks grow there: when it now runs long, hand cards back to the main column one by one
+    const tt = side.querySelector(':scope > .sblk[data-blk="top"] .ttop'); if (!tt || -gap() < 120) return;
+    const w = document.createElement('div'); w.className = 'tsplit ttop'; main.append(w); const nm = () => { tt.className = `ttop n${tt.children.length}`; w.className = `tsplit ttop n${w.children.length}`; };
+    for (const c of [...tt.children]) { if (tt.children.length < 2) break; const before = Math.abs(gap()); w.append(c); nm(); if (Math.abs(gap()) >= before) { tt.prepend(c); nm(); break; } }
+    if (!w.children.length) w.remove(); };
   requestAnimationFrame(balance);
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
