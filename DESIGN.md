@@ -507,3 +507,7 @@ Rules and her own data, no AI; suggestions she taps or skips.
 10. **Story ideas for today:** three story moments from her day (routine, outfit, meal, workout) to tick off.
 11. **Gifted products:** PR packages with what she promised, the due date and a thank-you tick.
 12. **Brand inbox:** every pitch and request in one list with status and follow-up nudges.
+
+
+## Product photos everywhere (29 Nov)
+- In every list, a product gets its official packshot first (brand or shop product page). Her own photo or screenshot only when no packshot exists (home-portioned food, second-hand or handmade things). The app's imports, link reading, screenshot reading and nightly round follow this order.

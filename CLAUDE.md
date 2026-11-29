@@ -13,7 +13,7 @@ This repo is public. Never commit personal data, tokens or secrets, and never as
 - Her iPhone is set to English. Write steps on the iPhone (Shortcuts, Settings, Health) in English with the English button names (Shortcuts, Automation, Get Contents of URL, Show More, Done).
 
 ## Photos of products
-- **Always use the official packshot** (the clean product photo from the brand's own site or a supermarket's public product page) when adding products to her lists, from her photos or anywhere else. Never use user photos from the internet (Open Food Facts uploads and similar look like her own snapshots). Use her own photo only when no official packshot exists, for example for home-portioned food in freezer bags. The app's own logic follows the same order.
+- **Everywhere in the app** (Pantry, Closet, Beauty, Nails, Supplements, Wishes, Gifts, Kitchen gear, Home, Train gear, orders and every other list): **always use the official packshot** (the clean product photo from the brand's own site or a shop's public product page) when adding products, from her photos, screenshots, links or anywhere else. Never use user photos from the internet (Open Food Facts uploads and similar look like her own snapshots). Use her own photo only when no official packshot exists, for example for home-portioned food in freezer bags. The app's own logic follows the same order.
 - When one shop's site cannot be read, look for the same product on the brand's site or another shop's public page (its og:image is the packshot). Do not impersonate apps or use private APIs.
 
 ## Design
