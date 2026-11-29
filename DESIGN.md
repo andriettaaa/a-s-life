@@ -406,3 +406,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **Home:** as it was: Today · Cleaning · Plants · Moving · Repairs.
 - **Social:** Today · Create (Ideas, Planning, Posts, Feed) · Work (Tasks, Projects, Goals) · Earn (Deals, Income, LTK shop, was Shop my stuff) · Library (Inspiration, Tips, Toolkit, Brand). Insights go to Stats.
 - **Ideas:** Admin › Ideas are mostly content ideas. The app sorts them: content ideas to Social › Ideas, the rest stays. She sees the list first, unticks what stays, and taps Move.
+- **Closet (29 Nov):** three tabs: Closet (alone, with 📊 Closet stats as a link at the bottom) · Outfits (Looks, Diary, Travel) · Wishes. Clothing wishes stay in both Closet › Wishes and Life › Wishlist.
