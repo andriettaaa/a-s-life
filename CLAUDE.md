@@ -12,6 +12,9 @@ This repo is public. Never commit personal data, tokens or secrets, and never as
 - When she has to import, copy or paste something, give the file or the full text again in that step, with direct links.
 - Her iPhone is set to English. Write steps on the iPhone (Shortcuts, Settings, Health) in English with the English button names (Shortcuts, Automation, Get Contents of URL, Show More, Done).
 
+## Photos of products
+- **Always use a stock or product photo first** (the shop or brand photo, Open Food Facts, the maker's site) when adding products to her lists, from her photos or anywhere else. Use her own photo only when no product photo can be found. This holds for the app's own logic too: suggest the product photo first.
+
 ## Design
 Read `DESIGN.md` before changing how the app looks or works: it holds the owner's choices per page and per device.
 - **No empty space, ever, on every device (standing rule, unless she says otherwise for a page).** Every page fills the screen on iPhone, iPad portrait and landscape, and laptop: content uses the full width, cards in a row stretch, a lone card spans its row, columns balance (move blocks so no column ends far above the other), grids have no half-empty last row. Check every changed page at 390, 820, 1024, 1180, 1440 and 1728 px with screenshots before showing her, and fix gaps without being asked.
