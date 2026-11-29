@@ -3316,7 +3316,7 @@ const TODO_CHECKS = [
   ['brand', 'Brand', it => !String(it.brand || '').trim()],
   ['size', 'Size', it => !String(it.size || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['colors', 'Colour', it => !(it.colors || []).length],
-  ['material', 'Material', it => !String(it.material || '').trim() && !(it.materials || []).length],
+  ['material', 'Material', it => !(it.materials || []).length],
   ['price', 'Price paid', it => it.price == null || it.price === ''],
   ['bought', 'Bought on', it => !it.bought && !it.boughtUnknown],
   ['seasons', 'Season', it => !(it.seasons || []).length],
@@ -4201,7 +4201,7 @@ function openEditor(id, opts = {}) {
         ${wishMode ? `<div class="field"><label for="f-since">On wishlist since</label><input id="f-since" type="date" value="${esc(it.wishSince)}"></div>`
           : `<div class="field"><label for="f-bought">Bought on</label><input id="f-bought" type="date" value="${esc(it.bought)}"></div>
              <div class="field"><label for="f-past">Worn before adding</label><input id="f-past" type="number" min="0" inputmode="numeric" value="${esc(it.pastWears || '')}" placeholder="0"></div>`}
-        <div class="field"><label for="f-material">Material details</label><input id="f-material" value="${esc(it.material)}" placeholder="e.g. 80% wool, 20% nylon" autocomplete="off">${sugRow('material', [])}</div>
+        
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
         <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
         <div class="field full"><span class="lbl">Fit · tap all that apply</span><div class="togglegroup">${optList('fits', FITS, it.fits).map(s => `<button type="button" class="chip" data-multi="fits" data-v="${esc(s)}" aria-pressed="${it.fits.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('fits', 'multi:fits')}</div></div>
@@ -4378,7 +4378,7 @@ function openEditor(id, opts = {}) {
         ...(() => { const w = ($('#f-where', sh)?.value || '').trim(), was = it.where || ''; const where = w === 'In de kast' ? '' : w; return { where, whereSince: where ? (where === 'Uitgeleend' ? ($('#f-loanon', sh)?.value || today()) : where !== was ? today() : (it.whereSince || today())) : '', loanTo: where === 'Uitgeleend' ? ($('#f-loanto', sh)?.value || '').trim() : '' }; })(),
         size: $('#f-size', sh).value.trim(), articleNo: $('#f-art', sh).value.trim(), price: num('#f-price'), origPrice: num('#f-orig'),
         ...(() => { const b = $('#f-bought', sh)?.value ?? it.bought ?? ''; return b === (it.bought || '') ? {} : { boughtApprox: '', boughtUnknown: false }; })(), bought: $('#f-bought', sh)?.value ?? it.bought ?? '', pastWears: Math.max(0, parseInt($('#f-past', sh)?.value, 10) || 0),
-        material: $('#f-material', sh).value.trim(), colors: it.colors, seasons: it.seasons, occasions: it.occasions,
+        material: $('#f-material', sh)?.value.trim() ?? (it.material || ''), colors: it.colors, seasons: it.seasons, occasions: it.occasions,
         fits: it.fits, materials: it.materials, matPct: Object.fromEntries(matPctOf(it)), textures: it.textures, prints: it.prints, condition: it.condition || '', acquired: it.acquired || '', giftFrom: it.acquired === 'Gift' ? ($('#f-giftfrom', sh)?.value || '').trim() : '', purchasePlace: it.purchasePlace || '',
         tags: it.tags,
         care: it.care, careNotes: $('#f-carenotes', sh).value.trim(),

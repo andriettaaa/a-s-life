@@ -391,3 +391,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Product pickers only show products of that part (hair routine shows hair products, skin shows skin, nails shows nails, kitchen shows pantry), with "Show all products" as a way out. Everywhere in the app.
 - Predictive text while typing: her own earlier entries in that field (most used first) plus common words per field (brands, shops, dishes). The app also suggests the right category and other fields from what she types (a suggestion she taps).
 - Her own "More": per kind of card she chooses per field Show, More or Hide and the order; both from an "Edit this form" button in the form and in each section's Settings. Back to standard any time.
+- Closet form: no "Material details" text field any more; the materials with their percentages say it all (29 Nov).
