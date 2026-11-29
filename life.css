@@ -3473,3 +3473,12 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 .hmthumb img { width: 100%; height: 100%; object-fit: cover; }
 .hmroom > summary { cursor: pointer; list-style: none; } .hmroom > summary::-webkit-details-marker { display: none; }
 .hmroom[open] > summary { margin-bottom: 6px; }
+
+/* pantry, beauty and pills as cards: how many you have, right under the card; tap the number to type it */
+.lcardw { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lcardw > .lcard { flex: 1; }
+.lcardw > .stepper { align-self: center; }
+.stepper .stepn { border: 0; background: none; min-width: 38px; padding: 0 4px; text-align: center; font-family: var(--mono); font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--ink); cursor: pointer; }
+.stepper .stepn.unk { color: var(--muted); }
+.cntset { display: flex; flex-direction: column; gap: 12px; }
+.cntset .finp { font-size: 22px; text-align: center; }

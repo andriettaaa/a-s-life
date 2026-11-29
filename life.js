@@ -2433,7 +2433,7 @@ const CK = r => r.kind === 'supplements' ? 'left' : r.kind === 'beauty' ? 'qty' 
 const cntOf = r => num(r[CK(r)]) ?? (r.kind === 'ingredients' && r.location === 'Vriezer' ? num(r.portions) : null);
 const stepOf = r => ({ gram: 100, ml: 50 })[unitOf(r)] || 1;
 const unitShort = (n, u) => u === 'gram' ? `${n} g` : u === 'ml' ? `${n} ml` : u === 'portie' ? plural(n, 'portion', 'portions') : `${n}×`;
-const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><b class="${n == null ? 'unk' : ''}">${n == null ? '?' : esc(unitShort(n, unitOf(r)))}</b><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
+const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><button type="button" class="stepn ${n == null ? 'unk' : ''}" data-act="cntset" data-id="${r.id}" aria-label="Type how many">${n == null ? '?' : esc(unitShort(n, unitOf(r)))}</button><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
 function countPatch(r, dir) {
   const step = stepOf(r), now = cntOf(r) ?? (dir > 0 ? 0 : step), n = Math.max(0, Math.round((now + dir * step) * 100) / 100), min = num(r.min), p = { [CK(r)]: n };
   if (r.kind === 'ingredients' && r.location === 'Vriezer' && r.portions != null) p.portions = n;
@@ -2520,10 +2520,27 @@ function leftSheet(id) {
   });
 }
 // a product tile looks like a closet piece: the whole photo on a soft stage, name and price under it
+// how many you have, exactly: type the number and pick what you count in (pieces, grams, ml, portions)
+function cntSheet(id) {
+  const r = L.byId[id]; if (!r) return; let u = unitOf(r);
+  const sh = C.sheet({ title: `How many ${titleOf(r)}?`, body: `<div class="cntset"><input class="finp" type="number" inputmode="decimal" min="0" step="any" data-cntn value="${esc(cntOf(r) ?? '')}" aria-label="How many">
+    <div class="seg" role="group" aria-label="Counted in">${UNITS.map(x => `<button type="button" data-cntu="${x}" aria-pressed="${u === x}">${x === 'stuks' ? 'pieces' : x === 'gram' ? 'grams' : x === 'portie' ? 'portions' : 'ml'}</button>`).join('')}</div></div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-cntok>Save</button>` });
+  const inp = sh.querySelector('[data-cntn]'); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-cntu]'); if (b) { u = b.dataset.cntu; sh.querySelectorAll('[data-cntu]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (!e.target.closest('[data-cntok]')) return;
+    const n = Math.max(0, num(inp.value) ?? 0), cur = L.byId[id]; if (!cur) return;
+    const p = { [CK(cur)]: n, ...(cur.kind === 'ingredients' ? { unit: u, stock: n > 0 } : {}) };
+    if (cur.kind === 'ingredients' && cur.location === 'Vriezer' && u === 'portie') p.portions = n;
+    await save(cur, p).catch(() => C.toast('Could not save. Try again.')); C.closeSheet(); C.render();
+  });
+}
 function prodCard(r, act = 'open') {
   const K = KINDS[r.kind] || {}, ph = r.closet ? r.photo : photoOf(r), price = num(r.price);
   const sub = [...(r.closet ? [r.brand, price ? eur(price) : ''] : [K.sub?.(r), price && !String(K.sub?.(r) || '').includes(eur(price)) ? eur(price) : '']), WISHY[r.kind] || r.closet ? wishLine(r.closet ? 'closet' : r.kind, r.id, price, r.closet ? r.plan : undefined) : ''].filter(Boolean).join(' · ');
-  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}${asstTag(r)}<span>${esc(sub)}</span></div></button>`;
+  const card = `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}${asstTag(r)}<span>${esc(sub)}</span></div></button>`;
+  return COUNTED.has(r.kind) && !r.closet && act === 'open' ? `<div class="lcardw">${card}${stepper(r)}</div>` : card;
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', moments: '✨', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
@@ -10858,6 +10875,7 @@ document.addEventListener('click', async e => {
     case 'wmovewait': moveWaitList(); break;
     case 'dkeep': case 'dplan': case 'dgroc': dealsAct(d.act, d.k, Number(d.i)); break;
     case 'cnt': countStep(d.id, Number(d.v)); break;
+    case 'cntset': cntSheet(d.id); break;
     case 'crave': cravingSheet(); break;
     case 'lifeidea': create('cideas', { name: d.v, type: 'Post idea', status: 'Idea', source: 'From your life' }).then(() => C.toast('Saved under Content ideas')).catch(() => C.toast('Could not save.')); break;
     case 'cleanlog': openEditor('cleanlog', null, { date: today(), time: new Date().toTimeString().slice(0, 5), type: d.v, ...(d.v === 'Gekocht' ? { amount: CLEAN().price } : { count: 1 }) }); break;
