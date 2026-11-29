@@ -2736,3 +2736,6 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .suppmain span { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .supprow.warn b { color: color-mix(in srgb, #b5524a 75%, var(--ink)); }
 .suppclash { font-style: normal; font-size: 12.5px; color: #b5524a; font-weight: 600; } .suppok { font-style: normal; font-size: 12.5px; color: #3f8a52; }
+/* the empty version for a new user: a calm band on top with the way back */
+.demoband { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); background: var(--accent); color: var(--accent-ink, #fff); font-size: 13px; text-align: center; }
+.demoband button { font: inherit; font-weight: 600; border: 0; border-radius: 99px; padding: 5px 12px; background: rgba(255,255,255,.22); color: inherit; cursor: pointer; }

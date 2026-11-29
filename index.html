@@ -21,6 +21,7 @@
 <script src="known.js"></script>
 <script src="life.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script>if (window.ASLIFE_DEMO) document.write('<script src="demo.js"><\/script>');</script>
 <style>
 /* no zoom in the app: a double tap is just a tap, and fields do not zoom in when you type */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -4723,7 +4724,7 @@ if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key))
   sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'hangtag-auth' } });
   sb.auth.onAuthStateChange((event, session) => {
     // run outside the auth callback: Supabase calls awaited inside it can deadlock
-    if (session) { pref.set('lastUid', session.user.id); setTimeout(() => start(session), 0); }
+    if (session) { if (!window.ASLIFE_DEMO) pref.set('lastUid', session.user.id); setTimeout(() => start(session), 0); }
     else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') { channel?.unsubscribe(); window.LIFE?.stop(); renderLogin(); }
   });
 }
