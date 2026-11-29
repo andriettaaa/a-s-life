@@ -10149,19 +10149,24 @@ function findAllDups() {
   }
   const changes = [];
   for (const r of L.all) { if (map.has(r.id)) continue; const d = relink(dataOf(r), map); if (JSON.stringify(d) !== JSON.stringify(dataOf(r))) changes.push({ id: r.id, kind: r.kind, data: d }); }
-  const gone = [...map.keys()].map(id => L.byId[id]).filter(Boolean), goneIds = new Set(gone.map(r => r.id)), ch = new Map(changes.map(c => [c.id, c.data]));
+  const gone = [...map.keys()].map(id => L.byId[id]).filter(Boolean);
+  // broken imports: an Apple Health workout whose name is only a number (the Shortcut sent the fields in the wrong order)
+  for (const r of brokenImports()) if (!gone.includes(r)) gone.push(r);
+  const goneIds = new Set(gone.map(r => r.id)), ch = new Map(changes.map(c => [c.id, c.data]));
   for (const r of L.all) if (!goneIds.has(r.id) && refsAny(ch.get(r.id) || dataOf(r), goneIds)) throw new Error('duplicates: ' + r.kind + ' ' + r.id + ' still points at a copy');
   return { gone, changes };
 }
+const brokenImports = () => recs('workouts').filter(r => /health|iphone/i.test(r.source || '') && /^\s*[\d.,]*\s*$/.test(String(r.name ?? '')) && !r.plan && !r.video);
 let DUPC = { n: -1, at: -1 };
 function dupCount() { if (!C || !L.fresh) return 0; if (DUPC.at === L.all.length) return DUPC.n; let n = 0; try { n = findAllDups().gone.length; } catch { n = 0; } try { n += fDupCount(); } catch { } DUPC = { n, at: L.all.length }; return n; }
 async function allDups() {
   if (notFresh()) return;
   let res; try { res = findAllDups(); } catch (e) { console.error(e); C.toast('Could not look for duplicates. Try again.'); return; }
   let money = 0; try { money = fDupCount(); } catch { }
-  const per = [...new Set(res.gone.map(r => r.kind))].map(k => [k, res.gone.filter(r => r.kind === k)]);
-  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here. The first copy stays, with everything that points to it. You can undo it right after.</p>
-    <div class="lrows">${per.map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${esc(KINDS[k]?.many || k)}</b><span>${esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></span><span class="lside">${l.length}</span></div>`).join('')}
+  const broken = new Set(brokenImports().map(r => r.id)), grp = r => broken.has(r.id) ? 'broken' : r.kind;
+  const per = [...new Set(res.gone.map(grp))].map(k => [k, res.gone.filter(r => grp(r) === k)]);
+  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here, or imports that came in broken. The first copy stays, with everything that points to it. You can undo it right after.</p>
+    <div class="lrows">${per.map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'broken' ? 'Broken Apple Health workouts' : esc(KINDS[k]?.many || k)}</b><span>${k === 'broken' ? 'Only a number as name, sent wrongly by the Shortcut' : esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></span><span class="lside">${l.length}</span></div>`).join('')}
     ${money ? `<div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div>` : ''}</div>` : '<p class="lnone">No duplicates. Everything is here once. ✨</p>',
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Close</button>${res.gone.length ? `<button class="btn primary" data-go>Remove ${res.gone.length}</button>` : ''}` });
   sh.querySelector('[data-dupmoney]')?.addEventListener('click', () => { C.closeSheet(); fDups(); });
