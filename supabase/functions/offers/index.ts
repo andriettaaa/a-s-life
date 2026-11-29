@@ -601,7 +601,7 @@ async function healthStore(uid: string, kinds: string[]) {
 // the daily run at 21:30, and the one-time history import: sleep, steps, workouts and period days
 async function healthIn(uid: string, body: any) {
   const date = day(body.date) || nlToday(), out: Record<string, unknown> = {};
-  const S = await healthStore(uid, ['sleep', 'nlog', 'workouts', 'cycles', 'cyclelog']);
+  const S = await healthStore(uid, ['sleep', 'nlog', 'workouts', 'cycles', 'cyclelog', 'brushlog']);
   // sleep may come in hours, minutes or seconds, depending on how the Shortcut adds it up; a night the phone
   // measured from the charger (bed and up) keeps those times, Health only fills what is missing
   const rawSleep = healthNum(body.sleepHours ?? body.sleep), hrs = rawSleep == null ? null : rawSleep > 1440 ? rawSleep / 3600 : rawSleep > 24 ? rawSleep / 60 : rawSleep;
@@ -612,6 +612,12 @@ async function healthIn(uid: string, body: any) {
   // the evening run sends the whole day: the newest number for a day replaces the one before; nonsense is left out
   const stepIn = (d: string, v: unknown) => { const n = healthNum(v); if (n == null || n < 0 || n >= 150000) return false; S.set('nlog', S.find('nlog', r => r.date === d), { date: d, steps: Math.round(n) }); return true; };
   if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
+  // toothbrushing from Apple Health (the Oral-B app shares it): one "start;seconds" line per session, start like 2026-11-29 07:31
+  // a session already in the app (same day and minute) is left alone, so the evening run can send the whole day again
+  { let bn = 0; for (const l of String(body.brushing || '').split(/\n|\r/).map(x => x.trim()).filter(Boolean)) { const [st, sec] = l.split(/[;,]/).map(x => x.trim()), m = st.match(/(\d{4}-\d{2}-\d{2})[ T]?(\d{1,2}[:.]\d{2})?/); if (!m) continue;
+      const d = m[1], tm = (m[2] || '').replace('.', ':').padStart(5, '0'), secs = healthNum(sec); if (S.find('brushlog', r => r.date === d && r.time === tm)) continue;
+      S.set('brushlog', null, { date: d, time: tm, secs: secs != null && secs > 0 && secs < 1800 ? Math.round(secs) : null, source: 'Apple Health' }); bn++; }
+    if (bn) out.brushing = bn; }
   // steps per day, one "date;steps" line each (the history import, or the last week)
   // steps per sample, one "date;steps;source" line each: Health counts a step once even when iPhone and Watch both saw it,
   // so add the samples up per source and keep the source with the most steps that day (that is what Health shows)

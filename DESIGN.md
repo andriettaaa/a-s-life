@@ -334,3 +334,26 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **A suggestion left alone** moves on to the next free day until she accepts or skips it.
 - **Existing routines are converted** into the new builder (nail routines, skincare products per day, workout plans); she checks each converted routine once.
 - **Reminders per routine:** in a bundle, at its own time, or none.
+
+## Care: Health and Beauty together (Nov 2026)
+- **One tab Care** in Body (Routines, Care, Train, Learn) replaces Health and Beauty. It opens on an overview: today on top (routines done, brushing, cycle day, what runs low), then a tile per part with what matters now: Skin, Hair, Nails, Teeth, Body, Cycle, Sleep, Health, Perfume, Products. Tap a tile to open that part.
+- **One product list** for everything she owns; each product belongs to a part (Skin, Hair, Nails, Teeth, Body, Perfume, Makeup) and also shows on that part. Existing body products show up under Body by themselves.
+- **Teeth and Body (body care and hygiene):** toothpaste, toothbrush and brush heads, floss, mouthwash, tongue scraper; shower gel, deodorant, body lotion, razor, foot care. Devices (electric toothbrush) with the brush head age, how many heads are left and when to replace.
+- **Brushing from Apple Health** (the Oral-B app shares it): the app reads her brushing sessions through a Shortcuts automation, ticks off Brush teeth in her routine and shows her brushing week. She can add a session herself when she brushed without the app.
+- **Reminders:** new brush head every 3 months, dentist or hygienist every 6 months, running low (a suggestion for the shopping list), and a review of a new product after 2 weeks.
+- **Routine steps link to products**, like skincare: Brush teeth with her toothbrush and toothpaste.
+
+## Staples, skin cycling and what she uses (Nov 2026)
+- **Staples (📌)** can be marked in routines: skin, hair and nails, teeth and body, morning and evening, workouts, and the closet capsule. A staple is always in the routine, gets a "buy again" suggestion when it runs low, a holy grail badge in Products, and counts in "your basis costs per month".
+- **Something new for a staple** is only suggested after 6 and 12 months, when it is almost empty, or at once when she rates it 3 or lower; she answers Show, Not now or Keep it forever.
+- **Routine view:** a slide toggle Order (in the sections, the default) and Basis (staples on top, what changes below).
+- **Skin cycling** for the changing skin products: 4 nights (exfoliate, retinoid, recover, recover). The app says each evening which night it is; a skipped night picks up where she left off; she can change one night by hand.
+- **What she uses:** a one-time check card by card (Using, Not using, Toss), then after 6 months open the app asks "Still using?". Period after opening per kind of product, filled in by the app and changeable per product. What she no longer uses: toss, give away, keep for later, or use it up first.
+- **Waste per year:** products tossed and food thrown away, in money and count.
+
+## Tiles on Today, categories and sources
+- Cycle and Safe to spend tiles share one build: label, big value, bar, one line. On small tiles (two side by side on iPhone) only that basis shows; on wide tiles (iPad, laptop) the extra lines show: Cycle gets tip labels, a tip for today and the last log; Safe to spend gets bills before payday, buffer, spent this pay, spent today and the next bill. Not too busy.
+- Spending categories sort by use (most used in the last 180 days first). No duplicate emoji: Lunch 🥪, Bank transfer 🏦, Misc 📦, Saving 🐷. Habits stays as is.
+- Every advice tile is tappable: a sheet with the explanation, an evidence label (🟢 Strong, 🟡 Some), the sources with links, 3 suggestions from her own app (recipes, videos, workouts) with Plan and Skip and a refresh button, and a button to the page.
+- Sources: studies, official bodies and known experts. One central page (Settings › Sources, per topic, filter on evidence) plus a link from every section. All advice in the app gets sources.
+- No evidence, no tip: a tip without evidence is removed; in its place the app suggests something concrete from her app (a workout, a stretch).

@@ -1681,19 +1681,21 @@ function capsPropose() {
 const capThumbs = ids => `<div class="capstrip">${ids.filter(id => S.byId[id]).map(id => `<span class="capth">${S.byId[id].photo ? pimg(S.byId[id].photo, '', 'loading="lazy"') : PH}</span>`).join('')}</div>`;
 function capsHTML() {
   const list = capsAll(), prop = S.capProp ||= capsPropose();
-  const card = c => `<div class="capcard"><div class="caph"><b>${esc(c.name || 'Capsule')}</b><span>${c.ids.length} pieces · ${capsOutfits(c.ids)} outfits</span></div>${capThumbs(c.ids)}
+  const card = c => `<div class="capcard"><div class="caph"><b>${esc(c.name || 'Capsule')}</b><span>${c.ids.length} pieces · ${capsOutfits(c.ids)} outfits${(c.pins || []).length ? ` · 📌 ${(c.pins || []).length} basics` : ''}</span></div>${capThumbs(c.ids)}
     <div class="capb">${c.proposed ? `<button class="btn small primary" data-capkeep>Keep</button><button class="btn small" data-capnew>Another suggestion</button>` : `<button class="btn small" data-capedit="${c.id}">Edit</button><button class="btn small" data-capshuffle="${c.id}">Outfit from this capsule</button><button class="btn small" data-capdel="${c.id}">Delete</button>`}</div></div>`;
   return `<p class="muted">A capsule is a small set of clothes that all go together. The more combinations, the more outfits from few pieces.</p>
     ${prop.ids.length ? `<p class="dsub">✨ Suggestion for now</p>${card(prop)}` : ''}
     ${list.length ? `<p class="dsub">Your capsules</p>${list.map(card).join('')}` : ''}<button class="btn" data-capblank>+ Own capsule</button>`;
 }
 function capEdit(id) {
-  const c = capsAll().find(x => x.id === id); if (!c) return; const sel = new Set(c.ids);
+  const c = capsAll().find(x => x.id === id); if (!c) return; const sel = new Set(c.ids), pins = new Set(c.pins || []); let pinMode = false;
   const pool = S.items.filter(inCloset).sort((a, b) => azSort(a.cat || '', b.cat || '') || azSort(a.name, b.name));
-  const sh = sheet({ title: c.name || 'Capsule', body: `<input class="finp" data-capname value="${esc(c.name || '')}" placeholder="Name"><p class="muted" data-capcount>${sel.size} pieces · ${capsOutfits([...sel])} outfits</p><div class="grid">${pool.map(it => `<button class="card ${sel.has(it.id) ? 'picked' : ''}" data-cappick="${it.id}"><div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div><div class="meta"><b>${esc(it.name || '')}</b></div></button>`).join('')}</div>`,
+  const sh = sheet({ title: c.name || 'Capsule', body: `<input class="finp" data-capname value="${esc(c.name || '')}" placeholder="Name"><p class="muted" data-capcount>${sel.size} pieces · ${capsOutfits([...sel])} outfits</p><div class="seg" role="group" aria-label="Mode"><button type="button" data-capmode="pick" aria-pressed="true">Pick pieces</button><button type="button" data-capmode="pin" aria-pressed="false">📌 Basics</button></div><p class="muted" data-caphint hidden>Tap a piece to make it a basic: it always stays in this capsule.</p><div class="grid">${pool.map(it => `<button class="card ${sel.has(it.id) ? 'picked' : ''} ${pins.has(it.id) ? 'pinned' : ''}" data-cappick="${it.id}"><div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div><div class="meta"><b>${esc(it.name || '')}</b></div></button>`).join('')}</div>`,
     foot: '<div class="spacer"></div><button class="btn primary" data-capsave>Save</button>' });
-  sh.addEventListener('click', e => { const b = e.target.closest('[data-cappick]'); if (b) { const k = b.dataset.cappick; sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('picked'); sh.querySelector('[data-capcount]').textContent = `${sel.size} pieces · ${capsOutfits([...sel])} outfits`; }
-    if (e.target.closest('[data-capsave]')) { closeSheet(); capsSave(capsAll().map(x => x.id === id ? { ...x, name: sh.querySelector('[data-capname]').value.trim() || x.name, ids: [...sel] } : x)); } });
+  sh.addEventListener('click', e => { const m = e.target.closest('[data-capmode]'); if (m) { pinMode = m.dataset.capmode === 'pin'; sh.querySelectorAll('[data-capmode]').forEach(x => x.setAttribute('aria-pressed', x === m)); sh.querySelector('[data-caphint]').hidden = !pinMode; return; }
+    const b = e.target.closest('[data-cappick]'); if (b && pinMode) { const k = b.dataset.cappick; pins.has(k) ? pins.delete(k) : (pins.add(k), sel.add(k), b.classList.add('picked')); b.classList.toggle('pinned', pins.has(k)); return; }
+    if (b) { const k = b.dataset.cappick; sel.has(k) ? (sel.delete(k), pins.delete(k), b.classList.remove('pinned')) : sel.add(k); b.classList.toggle('picked'); sh.querySelector('[data-capcount]').textContent = `${sel.size} pieces · ${capsOutfits([...sel])} outfits`; }
+    if (e.target.closest('[data-capsave]')) { closeSheet(); capsSave(capsAll().map(x => x.id === id ? { ...x, name: sh.querySelector('[data-capname]').value.trim() || x.name, ids: [...sel], pins: [...pins].filter(k => sel.has(k)) } : x)); } });
 }
 function capsClick(e) {
   const q = s => e.target.closest(s); let b;
@@ -2513,7 +2515,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v263';
+const APP_VERSION = 'hangtag-v268';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2649,7 +2651,7 @@ function foldSettings(host) {
   // the main Settings page: six groups as a slide toggle, the search looks through all of them
   const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
   const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
-    for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; if (inG && g[3].length <= 2) d.open = true; }
+    for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); }
     host.querySelectorAll('[data-setgrp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setgrp === g[0])); };
   if (groups.length) { const bar = document.createElement('div'); bar.className = 'setgroups'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Settings groups');
     bar.innerHTML = groups.map(([k, e, l]) => `<button data-setgrp="${k}" aria-pressed="false"><span>${e}</span>${esc(l)}</button>`).join(''); box.before(bar);
@@ -2803,6 +2805,7 @@ const NOTI = [
   ['progress', 'Progress photos', 'Your first training day of the week: photos and measurements', '08:00'],
   ['period', 'Period coming', 'Two days before your period is due', '08:00'],
   ['keepup', 'Keep up training and home', 'A soft nudge when you have not trained or cleaned for 3 days', '12:45'],
+  ['bodycare', 'Body care', 'A new brush head, the dentist every 6 months, and a new product to rate after 2 weeks', '08:00'],
   ['routines', 'Routines today', 'Your planned routines with their time (per routine: in a bundle, at its time or none)', '07:15'],
   ['sleepask', 'Rate your night', 'When last night has no rating yet: tap and rate it in one tap', '10:00'],
   ['freezer', 'Freezer', 'Sundays: what has been in the freezer for 3 months or more', '17:00'],
@@ -2819,7 +2822,7 @@ const NOTI = [
 ];
 const notiCfg = () => S.prefs.notify || {};
 // the same split as the notify function: with bundling on, each one rides along in one of four messages a day
-const NOTI_BUNDLE = { routines: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
+const NOTI_BUNDLE = { routines: 'morning', bodycare: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
   eatlunch: 'midday', eatsnack: 'midday', bills: 'midday', keepup: 'midday', shopask: 'evening', weekly: 'evening', weekahead: 'evening', socialweek: 'evening', foodweek: 'evening', movelist: 'evening', fillstep: 'evening', bedtime: 'bedtime', evening: 'bedtime' };
 const BUNDLE_LABEL = { morning: '🌅 Morning', midday: '☀️ Midday', evening: '🌆 Evening', bedtime: '🌙 Bedtime' };
 const NOTI_SUNDAY = new Set(['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask']);
@@ -2827,7 +2830,7 @@ const NOTI_GROUPS = [
   ['day', '🌅 Your day', ['morning', 'evening', 'bedtime']],
   ['food', '🍳 Food and groceries', ['eatbf', 'eatlunch', 'eatsnack', 'shopday', 'shopask', 'freezer', 'foodweek']],
   ['money', '💶 Money', ['payday', 'bills', 'budget', 'applepay', 'weekly', 'movelist']],
-  ['care', '💆🏾‍♀️ Body and care', ['routines', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
+  ['care', '💆🏾‍♀️ Body and care', ['routines', 'bodycare', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
   ['social', '📱 Content', ['content', 'socialweek']],
   ['plan', '🗓 Planning and reminders', ['fillstep', 'reminders', 'weekahead']]
 ];
