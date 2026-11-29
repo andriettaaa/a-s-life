@@ -3072,3 +3072,49 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+
+/* money coach: money date, year pots, payday plan, emergency fund, month in money */
+.fcrow { display: grid; gap: 16px; margin-bottom: 16px; }
+.fcrow > .panel { margin: 0; min-width: 0; }
+@media (min-width: 900px) { .fcrow.n2 { grid-template-columns: 1fr 1fr; } }
+.fctoday { margin: 0 0 10px; gap: 10px; }
+.fccard { display: grid; gap: 12px; align-content: start; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.fchead { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fchead > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.fchead b { font-size: 17px; line-height: 1.25; } .fchead small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.fcemo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); font-size: 21px; }
+.fcchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fcchip { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; line-height: 1.3; max-width: 100%; }
+.fcbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fcsteps { display: flex; gap: 6px; margin-bottom: 12px; }
+.fcsteps span { flex: 1; text-align: center; padding: 7px 4px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcsteps span.on { background: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; } .fcsteps span.done { color: var(--ink); }
+.fcfoot { display: flex; gap: 8px; width: 100%; align-items: center; }
+.fcok { margin: 4px 0; font-size: 15px; }
+.fcsum, .fcplanrows p { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: 14px; }
+.fcsum { margin: 10px 0 4px; font-weight: 600; }
+.fcfun { display: grid; gap: 6px; justify-items: center; padding: 14px; border-radius: 16px; background: var(--surface-2); margin: 8px 0 12px; }
+.fcfun b { font-size: 30px; } .fcfun input[type=range], .fcslide input[type=range] { width: 100%; accent-color: var(--accent); }
+.fcpots, .fcsugs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 6px; }
+.fcpots > * { flex: 1 1 240px; } .fcsugs > * { flex: 1 1 320px; }
+.fcpot { display: grid; gap: 8px; align-content: start; padding: 14px; border-radius: 16px; background: var(--surface-2); min-width: 0; }
+.fcpot .btn { justify-self: start; }
+.fcpoth { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.fcpoth > span:last-child { display: grid; gap: 2px; min-width: 0; } .fcpoth small { color: var(--muted); font-size: 12.5px; }
+.fcsug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); min-width: 0; }
+.fcsug .lmain { flex: 1 1 160px; display: grid; gap: 2px; min-width: 0; } .fcsug .lmain b { white-space: normal; overflow: visible; } .fcsug .lmain span { color: var(--muted); font-size: 12.5px; }
+.fcsug .fcbtns { flex-wrap: nowrap; }
+.fcplanrows { display: grid; gap: 6px; } .fcplanrows .fctot { padding-top: 6px; border-top: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+.fcslide { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; } .fcslide span { white-space: nowrap; }
+.fcsplit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fcsplit p { display: grid; gap: 2px; margin: 0; padding: 12px; border-radius: 14px; background: var(--surface); text-align: center; }
+.fcsplit b { font-size: 22px; } .fcsplit small { color: var(--muted); font-size: 12px; }
+.fcef { display: grid; gap: 12px; align-items: center; }
+@media (min-width: 700px) { .fcef { grid-template-columns: auto 1fr; gap: 20px; } }
+.fcefbig { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .fcefbig b { font-size: 40px; line-height: 1; } .fcefbig span { color: var(--muted); font-size: 14px; }
+.fcefbar { display: grid; gap: 6px; } .fcefbar .tbar { height: 12px; }
+.fcefway { margin: 10px 0 4px; font-size: 14.5px; line-height: 1.45; }
+.fcnums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fcnum { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 12px 6px; border-radius: 14px; background: var(--surface); min-width: 0; }
+.fcnum span { font-size: 18px; } .fcnum b { font-size: 19px; overflow-wrap: anywhere; } .fcnum small { color: var(--muted); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.fcwin { margin: 0; font-size: 14px; line-height: 1.45; }
