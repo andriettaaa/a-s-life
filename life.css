@@ -2954,3 +2954,6 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .lguess:empty { display: none; }
 .lguess .chip, .lguess .iconbtn { margin: 0; }
 [data-formbody] { display: contents; } .fedwrap, .fedopen { min-width: 0; }
+/* the small round clean-up button next to search: only there when something is in twice */
+.dupbtn { position: relative; font-size: 17px; }
+.dupbtn b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 10.5px; line-height: 18px; text-align: center; }
