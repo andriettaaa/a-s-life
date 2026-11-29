@@ -3072,3 +3072,36 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+
+/* Body: sleep rhythm, supplement timing, cycle week ahead, check-ups, heat and hair */
+.bodsteady { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.bodsteady .tbar { flex: 1; min-width: 0; }
+.bodsteady small { flex: none; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.tbar.bod-ok i { background: #4e8a6a; } .tbar.bod-mid i { background: #d1a23a; } .tbar.bod-low i { background: #c8664f; }
+.bodnights { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.bodnights span { display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.bodnights small { font-size: 11px; color: var(--muted); } .bodnights b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bodslot { margin: 0 0 8px; } .bodslot .dsub { margin: 8px 0 4px; }
+.bodsupp { display: grid; gap: 2px; padding: 7px 0; border-top: 1px solid var(--line); }
+.bodsupp:first-of-type { border-top: 0; } .bodsupp span { font-size: 13px; color: var(--muted); }
+.chip.bodwarn { display: inline-flex; border-radius: 14px; white-space: normal; text-align: left; margin: 0 6px 6px 0; border-color: #e0a14b; background: color-mix(in srgb, #e0a14b 14%, var(--surface)); color: var(--ink); }
+.bodcard .lbig { margin: 0 0 2px; }
+.bodrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.bodrow > span:first-child { min-width: 0; flex: 1 1 180px; font-weight: 600; }
+.bodrow .muted { font-size: 12.5px; }
+.bodcus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 18px; }
+.bodcu { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.bodcu .bodem { font-size: 20px; flex: none; } .bodcu .lmain { display: grid; min-width: 0; flex: 1; } .bodcu small { font-size: 12px; color: var(--muted); }
+.bodcu .bodst { flex: none; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--surface-2); color: var(--muted); max-width: 46%; text-align: right; }
+.bodcu.due .bodst { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--ink); }
+.bodcu.off { opacity: .55; }
+.boddue { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.boddue:first-of-type { border-top: 0; }
+.bodnudge { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 4px; justify-items: start; }
+.bodnudge .lnone { margin: 0; }
+.bodstreak { margin: 10px 0; display: grid; gap: 6px; justify-items: start; }
+.bodstreak .dsub { margin: 0; }
+.boddots { display: flex; gap: 6px; }
+.boddots i { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); }
+.boddots i.on { background: #4e8a6a; border-color: #4e8a6a; } .boddots i.miss { background: #c8664f; border-color: #c8664f; }
+.bodbig { font-size: 19px; }
