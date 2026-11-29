@@ -57,6 +57,24 @@ Tip: **Send now** next to a notification sends it straight away, so you can chec
 
 ---
 
+## B2) Extra helpers (optional)
+
+A second small function, `offers`, does the things a browser cannot do by itself. Everything else in the app works without it.
+
+What it adds:
+- **Your own calendars in the app** (Calendar › 🔁 Rhythm and calendars): paste an iCloud public calendar link or a work calendar link (ICS). The app shows those appointments read-only next to its own plans.
+- **Price checks on wishes** with a target price, once a week.
+- **Reading a shop link** (name, photo and price fill in) and **Apple Health** from an iPhone Shortcut.
+
+How to add it:
+1. Open [`supabase/functions/offers/index.ts`](supabase/functions/offers/index.ts) on GitHub and click **Copy raw file**.
+2. In Supabase open **Edge Functions**, tap **Deploy a new function**, pick **Via Editor**, name it exactly `offers`, select all, paste and tap **Deploy function**.
+3. Open the function's **Details** and turn **Verify JWT** off (it checks your sign-in itself). Save.
+
+With notifications from part B set up, the app also sends: leave-on-time for appointments with a place, SPF by the UV index, wind-down, your cycle week ahead and prep for tomorrow's meals. You switch each one on or off in **Settings › Notifications**.
+
+Your own details stay in your app only: invoice details (Social › Settings), calendar links and your home place are saved in your own Supabase project, never in the code.
+
 ## C) Your own copy of the code (optional)
 
 Only needed when you want to change how the app works. Your data stays in your Supabase project either way.
