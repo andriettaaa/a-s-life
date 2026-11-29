@@ -30,6 +30,9 @@ For every part of the app, think and design as an expert in that field (a stylis
 - **Always: first all questions, then build.** When she goes through several parts (forms, pages, features), ask every question for all of them first (rounds of pictures with clickable answers), write the answers in `DESIGN.md`, and only then build everything in one go. Never build a part while questions about other parts are still open.
 For a redesign of several pages, first ask every question about the whole app (rounds of visual examples with clickable answers), write the answers in `DESIGN.md`, and only then build everything in one go. Do not ask her to approve parts in between.
 
+## Using Claude
+- Until 7 December 2026 she has a Max account: use it to the full. Split big work over helpers that run at the same time, merge and test their work, and give her the faster planning.
+
 ## Making a change
 0. **Always say how long the build will take** before you start (a rough estimate in hours or minutes), so she can choose.
 1. Work on a new branch and open a draft PR.
