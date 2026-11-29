@@ -12602,7 +12602,7 @@ function advPlan(id) {
   sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#ap-d').value || today(); create('workouts', { name: titleOf(r), date: d, video: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
 }
 document.addEventListener('click', e => {
-  if (!C) return; const t = e.target.closest?.('[data-adv],[data-advmore],[data-advskip],[data-advplan],[data-advall],[data-advgo],[data-srcf],[data-srct]'); if (!t) return;
+  if (!C) return; const t = e.target.closest?.('[data-adv],[data-advmore],[data-advskip],[data-advplan],[data-advall],[data-advgo],[data-srcf],[data-srct],[data-srcall]'); if (!t) return;
   e.stopPropagation(); e.preventDefault(); const d = t.dataset;
   if (d.adv) return adviceSheet(d.adv);
   if (d.advmore) { L.advOff[d.advmore] = (L.advOff[d.advmore] || 0) + 3; return L.advSheet?.redraw(); }
@@ -12611,12 +12611,15 @@ document.addEventListener('click', e => {
   if (d.advall) { C.closeSheet(); L.srcTopic = d.advall; return C.go('plan/sources'); }
   if (d.advgo) { C.closeSheet(); return C.go(d.advgo); }
   if (d.srcf) { L.srcType = d.srcf; return C.render(); }
+  if (d.srcall) { (L.srcAll ||= new Set()).add(d.srcall); return C.render(); }
   if (d.srct) { L.srcTopic = d.srct === L.srcTopic ? '' : d.srct; return C.render(); }
 }, true);
 // a small row that leads from a page to its sources
 const SRC_VIEW = { 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'care/supplements': 'supps', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
 const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); return t ? `<button type="button" class="srclink" data-advall="${topic}">📚 Where this advice comes from: ${t[2]} sources ›</button>` : ''; };
 // Life › Sources: every source per topic, filtered by kind, with the tips that lean on it
+// at most six per topic at first, so the two columns end close together; "Show all" (or a topic chip) opens the rest
+const SRC_CAP = 6;
 function sourcesPage(host) {
   const all = allSources(), ty = L.srcType || 'all', tp = L.srcTopic || '';
   const shown = all.filter(s => (ty === 'all' || s.type === ty) && (!tp || s.topic === tp));
@@ -12626,9 +12629,22 @@ function sourcesPage(host) {
   const groups = SRC_TOPICS.map(([k, e, l]) => [k, e, l, shown.filter(s => s.topic === k)]).filter(g => g[3].length);
   host.innerHTML = `<div class="viewhead"><h1>📚 Sources</h1><span class="sub">Where the app's advice comes from. A tip only shows when research or official guidance backs it.</span></div>
     <div class="srcbar">${seg}${chips}</div>
-    <div class="srcgrid">${groups.map(([k, e, l, list]) => panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}"><i class="evdot ev-${a.ev}"></i> ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>`)).join('') || quiet('No sources for this filter.')}</div>
+    <div class="srcgrid">${groups.map(([k, e, l, all]) => { const list = tp || L.srcAll?.has(k) ? all : all.slice(0, SRC_CAP); return panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}"><i class="evdot ev-${a.ev}"></i> ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>${all.length > list.length ? `<button type="button" class="linkbtn srcmore" data-srcall="${k}">Show all ${all.length} ${esc(l.toLowerCase())} sources ›</button>` : ''}`); }).join('') || quiet('No sources for this filter.')}</div>
     <p class="lnone srcnote">Sources are general information, not medical advice. For anything that worries you, ask your GP.</p>`;
+  srcBalance(host.querySelector('.srcgrid'));
 }
+// two columns that end close together: each topic goes to the shorter column (CSS columns left Cycle alone in one), again whenever a topic folds open or shut.
+// On a phone the columns melt away and `order` keeps the topics in their usual order.
+function srcBalance(g) {
+  const ps = g ? [...g.querySelectorAll('.fpanel')] : []; if (ps.length < 2) return;
+  let cols = [...g.querySelectorAll(':scope > .srccol')];
+  if (!cols.length) { cols = [0, 1].map(() => Object.assign(document.createElement('div'), { className: 'srccol' })); g.append(...cols); ps.forEach((p, i) => { p.style.order = i; }); }
+  // the split where both columns end closest (a few topics, so every split is tried; the first topic always starts the left column)
+  const hs = ps.map(p => p.offsetHeight + 12), tot = hs.reduce((a, b) => a + b, 0); let best = 0, gap = Infinity;
+  if (ps.length <= 14) for (let m = 0; m < 1 << ps.length; m += 2) { let r = 0; hs.forEach((x, i) => { if (m >> i & 1) r += x; }); const d = Math.abs(tot - 2 * r); if (d < gap) { gap = d; best = m; } }
+  ps.forEach((p, i) => cols[best >> i & 1].append(p));
+}
+document.addEventListener('toggle', e => { const g = e.target.closest?.('.srcgrid'); if (g && e.target.matches?.('.fpanel')) srcBalance(g); }, true);
 
 // the researched sources: every link was opened and checked (Nov 2026)
 const S = (id, topic, type, title, by, url) => ({ id, topic, type, title, by, url });
