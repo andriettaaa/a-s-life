@@ -2846,3 +2846,10 @@ b.wonext { display: inline; }
 .trnext { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
 .trnext > span { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; }
 .trnext small { color: var(--muted); font-size: 12px; }
+/* your own city (Settings › You, first run) and the welcome's link to copy */
+.plres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .plres:empty { display: none; } .plres .chip { white-space: normal; text-align: left; max-width: 100%; }
+.frplace { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.frpart .fremo { font-size: 20px; line-height: 22px; text-align: center; }
+.wlink { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin: 6px 0 4px; } .wlink .mono { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.plform input { min-width: 0; }
+.frcats { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 640px) { .frcats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

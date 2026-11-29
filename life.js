@@ -13686,6 +13686,10 @@ return {
   has: view => !!PAGES[view],
   count: () => L.all.length,
   put: (kind, id, data) => put(kind, id, data),
+  // the first run: create the spending categories someone picked ([{ name, emoji }]); a name that already exists is left alone
+  async addCats(list) { if (!C) return 0; const have = new Set(recs('fcats').map(c => norm(c.name || ''))), now = Date.now();
+    const rows = [].concat(list || []).filter(c => c?.name && !have.has(norm(c.name))).map(c => ({ id: C.uuid(), kind: 'fcats', data: { name: String(c.name), emoji: String(c.emoji || ''), created: now, ...(c.nospend ? { nospend: true } : {}) } }));
+    if (rows.length) await putMany(rows, null, `Added ${plural(rows.length, 'category', 'categories')}`); return rows.length; },
   rec: id => L.byId[id] ? { ...L.byId[id] } : null,
   fuSheet: (title, cards) => { try { fuSheet(title, cards); } catch (e) { console.error(e); } },
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,

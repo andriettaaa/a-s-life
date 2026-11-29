@@ -6,6 +6,9 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 - A personal life planner as a Progressive Web App: closet, kitchen, money, body and care, home, social, plans. Plain HTML, CSS and JavaScript, no build step, no framework.
 - Hosted for free on GitHub Pages. Data lives in the user's own free Supabase project (Postgres with row level security, storage for photos, optional edge functions).
 
+## Setting it up
+- [`SETUP.md`](SETUP.md) is the plain step-by-step guide: using the app with your own free Supabase project, optional notifications, your own copy of the code (a fork) and what stays private. Point the person you help there first.
+
 ## Files
 - `index.html`: the app shell (navigation, Today, settings, login, the welcome wizard) and the closet.
 - `life.js`: everything else. `KINDS` holds every list (fields, labels, how a row looks), `PAGES` maps a route like `kitchen/today` to a render function or a list, `SECTIONS` builds the menu.
