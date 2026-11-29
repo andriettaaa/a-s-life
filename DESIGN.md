@@ -465,3 +465,17 @@ Rules and her own data, no AI; suggestions she taps or skips.
 10. **Dutch admin year:** tax return before 1 May, health insurance switch before 1 January, allowances check, and more, a nudge a month ahead.
 11. **Admin quarter hour:** on Sunday 3 small admin jobs on Today.
 12. **Trial and contract alarm:** free trials and contracts that turn paid or renew, a nudge 3 days before with keep or cancel.
+
+## Finance as money coach (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Money date:** every **Sunday** 10 minutes: purchases to sort, bills next week, what is left for fun; a Start sheet walks through it.
+2. **Year costs in pots:** big yearly costs (holiday, birthdays, yearly insurance, subscriptions paid per year) split per month as pots.
+3. **Payday plan:** when salary comes in: fixed costs, pots, then **what is left** split into save and free (no fixed percentage); Use this plan only on tap.
+5. **Subscription check:** cost per use from her own logs; every 3 months keep, pause or cancel.
+6. **Emergency fund:** months of fixed costs covered, goal 3 months, a weekly amount and date to get there.
+7. **How it felt:** a week after a bigger purchase: love it, fine or regret; over time where regret buys happen (time, payday, sales, shop).
+8. **Switch check:** once a year per fixed cost (energy, phone, internet, insurance): above a usual price ⇒ a nudge at the moment the contract can be ended.
+9. **Business costs:** tag costs for her content work; a total per year for the tax return, next to Social income.
+10. **Who owes you:** paid for a friend in 2 taps; a gentle nudge after a week; mark paid (or match an incoming payment).
+11. **Month in money:** on the 1st three numbers and one win, no shame.
+12. **Spending calendar:** a month as a heat map; tap a day to see what.
