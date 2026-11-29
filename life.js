@@ -4229,7 +4229,7 @@ function kitchenToday(host) {
   const pick = shuffle(ready.length >= 3 ? ready : rs).slice(0, 4);
   const dp = curPlan(), dn = liveOffers().length;
   const toReview = recs('meals').filter(m => m.recipe && L.byId[m.recipe] && m.date < t && m.date >= addDays(t, -7) && !recs('rreviews').some(v => v.recipe === m.recipe && v.date >= m.date)).sort((a, b) => b.date.localeCompare(a.date)).filter((m, i, a) => a.findIndex(x => x.recipe === m.recipe) === i).slice(0, 4);
-  host.innerHTML = `${head('Today')}${kitWeekHTML()}${kitFillHTML()}<div class="ktop">${kitTonightHTML()}<div class="kbal">${mixHero('kitchen')}<p class="dsub">Balance today</p>${balanceHTML()}</div></div>
+  host.innerHTML = `${head('Today')}${prepCard()}${kitWeekHTML()}${kitFillHTML()}<div class="ktop">${kitTonightHTML()}<div class="kbal">${mixHero('kitchen')}<p class="dsub">Balance today</p>${balanceHTML()}</div></div>
   <div class="panels kpanels">
     ${(() => { const soon = recs('ingredients').filter(useSoon).sort((a, b) => a.expires.localeCompare(b.expires)); if (!soon.length) return ''; const ids = new Set(soon.map(x => x.id)), use = rs.filter(r => (r.ingredients || []).some(id => ids.has(id))).sort((a, b) => (b.ingredients || []).filter(id => ids.has(id)).length - (a.ingredients || []).filter(id => ids.has(id)).length).slice(0, 4);
       return panel('Use soon', `<div class="lrows">${soon.slice(0, 6).map(x => `<div class="lrow"><button class="lmain" data-act="open" data-id="${x.id}"><b>${esc(x.name)}</b><span>${x.expires < t ? 'past its date' : x.expires === t ? 'best before today' : 'best before ' + esc(relDay(x.expires))}</span></button></div>`).join('')}</div>${use.length ? `<p class="dsub">Recipes that use them</p><div class="lwrap">${use.map(r => `<button class="chip" data-act="open" data-id="${r.id}">${esc(r.name)}</button>`).join('')}</div>` : ''}`, ['kitchen/pantry', 'Pantry']); })()}
@@ -5012,6 +5012,7 @@ async function sugAct(id, act) {
   try {
     if (act === 'ok') { await save(r, { sug: false }); C.toast('✓ Accepted'); }
     else if (act === 'skip') { await save(r, { sug: 'skip' }); C.toast('Skipped'); }
+    else if (r.kind === 'meals' && r.busy) await busyOther(r);
     else if (r.kind === 'meals') {
       const ws = weekMon(r.date), used = new Set(L.all.filter(x => x.kind === 'meals' && x.date >= ws && x.date <= addDays(ws, 6) && x.sug !== 'skip').map(x => x.recipe || x.what));
       const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name) && !noSugRec(m.recipe)), n = pool[0];
@@ -5033,10 +5034,187 @@ document.addEventListener('click', e => {
   const a = e.target.closest?.('[data-sugall]'); if (a) sugAll(a.dataset.sugall, a.dataset.from, a.dataset.to);
 }, true);
 // the suggested meals of a week as dashed chips per slot
-const sugMealChips = (d, s) => sugsOf('meals').filter(x => x.date === d && x.slot === s).map(x => `<span class="sugchip"><button type="button" class="sugname" data-act="open" data-id="${x.id}">✨ ${esc(titleOf(x))}</button>${sugBtns(x.id)}</span>`).join('');
+const sugMealChips = (d, s) => sugsOf('meals').filter(x => x.date === d && x.slot === s).map(x => `<span class="sugchip"><button type="button" class="sugname" data-act="open" data-id="${x.id}">✨ ${esc(titleOf(x))}</button>${sugBtns(x.id)}</span>${x.why ? `<small class="sugwhy">${x.busy ? '⏱' : '🍲'} ${esc(x.why)}</small>` : ''}`).join('');
 function sugMealBar(from, to) {
   const n = sugsOf('meals').filter(x => x.date >= from && x.date <= to).length; if (!n) return '';
   return `<div class="sugbar"><span>✨ <b>${plural(n, 'suggestion')}</b> this week. Only what you accept goes on your grocery list and calendar.</span><button type="button" class="btn small primary" data-sugall="meals" data-from="${from}" data-to="${to}">Accept all ${n}</button></div>`;
+}
+/* ---------- Kitchen as chef: prep for tomorrow, batch cooking, busy days ----------
+   Rules on her own lists, no AI. Prep reads tomorrow's accepted meals for a step ahead (defrost, soak, marinate, dough,
+   slow cooker). Batch cooking finds a free afternoon in her calendar and proposes 2 to 3 dishes that keep or freeze well.
+   Busy days get a freezer portion or a quick recipe. All of it is a suggestion she accepts, swaps or skips. */
+const KP_FROMFROZEN = /\b(peas|erwt|spinach|spinazie|berr|bessen|blueberr|frambo|aardbei|corn|mais|edamame|sperzie|green beans|broccoli|bloemkool|veg|groente|fruit|mango|ice|ijs|fries|friet|herbs|kruiden|ginger|gember)/i;
+const KP_DEFROST = /chicken|\bkip|beef|\brund|gehakt|mince|pork|varken|fish|\bvis\b|salmon|zalm|\bcod\b|kabeljauw|shrimp|prawn|garnal|lamb|\blam\b|turkey|kalkoen|sausage|worst|steak|biefstuk|bread|brood|dough|deeg|pastry|stock|bouillon|tofu|filet|thigh|dij|soup|soep|curry|stew|stoof|sauce|saus/i;
+const KP_RULES = [
+  ['oats', '🥣', t => /overnight oats|overnight-oats/.test(t) ? 'Make the overnight oats tonight.' : ''],
+  ['soak', '💧', t => { const m = /\b(?:dried|gedroogde?)\s+((?:black |kidney |white |pinto |butter )?(?:chickpeas|kikkererwten|beans|bonen|lentils|linzen|peas|erwten))/.exec(t); if (m) return `Soak the ${m[1]} tonight.`; if (/\bsoak|\bweken\b|overnight in water/.test(t) && !/overnight oats/.test(t)) { const p = /(chickpeas|kikkererwten|beans|bonen|lentils|linzen|cashews)/.exec(t); if (p) return `Soak the ${p[1]} tonight.`; } return ''; }],
+  ['marinate', '🫙', t => /marinat|marinade/.test(t) ? 'Put it in the marinade tonight.' : ''],
+  ['dough', '🍞', t => /\byeast\b|\bgist\b|dough (?:to )?rise|let (?:the )?dough|rise overnight|laten rijzen|\bproof|\bprove\b/.test(t) ? 'Make the dough tonight so it can rise.' : ''],
+  ['slow', '🍲', t => /slow ?cooker/.test(t) ? 'Chop and fill the slow cooker pot tonight, so tomorrow you only switch it on.' : '']
+];
+const hmOf = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// what tomorrow's planned (accepted) meals need tonight
+function prepTips(d) {
+  const out = [], frz = inFreezer();
+  for (const m of recs('meals').filter(m => m.date === d && !m.away)) {
+    const r = m.recipe ? L.byId[m.recipe] : null, name = titleOf(m), seen = new Set();
+    const add = (key, emo, text) => { if (seen.has(key)) return; seen.add(key); out.push({ meal: m, name, emo, text }); };
+    if (m.freezer) add('thaw', '🧊', 'Move it from the freezer to the fridge tonight.');
+    const pr = r ? parseRecipe(r) : { lines: [], steps: [] }, lines = pr.lines.map(norm), ids = new Set([...[].concat(r?.ingredients || []), ...[].concat(m.ing || [])]);
+    for (const i of frz) { const n = norm(i.name); if (n.length < 3 || KP_FROMFROZEN.test(n)) continue; if (ids.has(i.id) || lines.some(l => l.includes(n))) add('frz', '🧊', `Take the ${n} out of the freezer tonight.`); }
+    for (const l of lines) { const x = /(?:frozen|diepvries|bevroren)\s+([a-zà-ÿ][a-zà-ÿ -]{2,28})/.exec(l); if (x && KP_DEFROST.test(x[1])) add('frz', '🧊', `Take the ${x[1].trim()} out of the freezer tonight.`); }
+    const txt = norm([r?.name, r?.summary, r?.notes, ...lines, ...pr.steps, m.what, m.notes].filter(Boolean).join(' \n '));
+    for (const [k, emo, f] of KP_RULES) { const s = f(txt); if (s) add(k, emo, s); }
+  }
+  return out;
+}
+const prepCfg = () => { const p = C.prefs(); return { at: p.prepAt || '20:00', off: !!p.prepOff, done: p.prepDone || {}, later: p.prepLater || {} }; };
+// from 17:00 until she taps Done; "Remind me later" hides it for an hour and a half
+function prepNow() {
+  const n = new Date(), mins = n.getHours() * 60 + n.getMinutes(); if (mins < 17 * 60) return [];
+  const c = prepCfg(), d = addDays(today(), 1); if (c.done[d] || (c.later.d === d && mins < (hmToMin(c.later.at) ?? 0))) return [];
+  return prepTips(d);
+}
+function prepCard(compact) {
+  const l = prepNow(); if (!l.length) return '';
+  const by = new Map(); for (const x of l) { if (!by.has(x.meal.id)) by.set(x.meal.id, { name: x.name, emo: x.emo, t: [] }); by.get(x.meal.id).t.push(x.text); }
+  const d = addDays(today(), 1), lines = [...by.values()].map(g => `<p class="kpline"><span class="kpemo" aria-hidden="true">${g.emo}</span><span>Tomorrow: <b>${esc(g.name)}</b>. ${esc(g.t.join(' '))}</span></p>`).join('');
+  const btns = `<div class="kpbtns"><button type="button" class="btn small primary" data-kprep="done" data-v="${d}">Done</button><button type="button" class="btn small" data-kprep="later" data-v="${d}">Remind me later</button></div>`;
+  return compact ? `<section class="panel tblk kprep" data-tblk="prep"><div class="lph3"><h3 class="mh">Prep for tomorrow</h3><button class="chip link" data-act="go" data-v="kitchen/today">Kitchen</button></div>${lines}${btns}</section>`
+    : `<section class="kprep kprepcard"><div class="kph"><b>Prep for tomorrow</b><small class="muted">one step ahead tonight</small></div>${lines}${btns}</section>`;
+}
+function prepSetPanel() {
+  const c = prepCfg();
+  return `<section class="panel setpanel"><h3>Prep reminder</h3><p class="muted">From 17:00 Today shows what tomorrow’s meals need tonight: defrost, soak, marinate, dough to rise, the slow cooker.</p>
+    <div class="fset"><div><b>Prep reminder time</b><span>A notification at this time, only when there is something to prep.</span></div><input type="time" class="settime" data-prepat value="${esc(c.at)}" aria-label="Prep reminder time"></div>
+    <label class="settog setrow"><input type="checkbox" data-prepon ${c.off ? '' : 'checked'}> Send the prep notification</label></section>`;
+}
+document.addEventListener('click', async e => {
+  if (!C) return; const b = e.target.closest?.('[data-kprep]'); if (!b) return; e.stopPropagation();
+  const d = b.dataset.v, p = C.prefs();
+  try {
+    if (b.dataset.kprep === 'done') { const done = Object.fromEntries(Object.entries(p.prepDone || {}).filter(([k]) => k >= addDays(today(), -7))); done[d] = true; await C.savePrefs({ prepDone: done }); C.toast('✓ Prepped for tomorrow'); }
+    else { const n = new Date(), at = hmOf(Math.min(23 * 60 + 59, n.getHours() * 60 + n.getMinutes() + 90)); await C.savePrefs({ prepLater: { d, at } }); C.toast(`⏰ Back at ${at}`); }
+  } catch { C.toast('Could not save. Try again.'); }
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target; if (!C || !t.matches?.('[data-prepat], [data-prepon]')) return;
+  C.savePrefs(t.matches('[data-prepat]') ? { prepAt: t.value || '20:00' } : { prepOff: !t.checked }).then(() => C.toast('Saved')).catch(() => C.toast('Could not save. Try again.'));
+});
+
+// her calendar on a day: appointments and agenda items with a time; all-day items and trips block the whole day
+function calOn(d) {
+  const ev = [];
+  for (const a of recs('appts').filter(a => a.date === d && !a.done)) { const s = hmToMin(a.time); if (s != null) ev.push({ s, e: s + (num(a.dur) || 60) + (num(a.travel) || 0) }); }
+  for (const n of recs('calnote').filter(n => n.date === d)) { if (n.allday) { ev.push({ all: true }); continue; } const s = hmToMin(n.time); if (s != null) ev.push({ s, e: hmToMin(n.end) ?? s + 60 }); }
+  try { for (const tr of tripList()) if (d >= tr.start && d <= tripEnd(tr)) ev.push({ all: true, trip: true }); } catch {}
+  return ev;
+}
+const calFree = (d, from, to) => !calOn(d).some(e => e.all || (e.s < to && e.e > from));
+const NOT_DINNER = ['Breakfast', 'Dessert', 'Drink', 'Snack', 'Side Dish', 'Sauce & Condiment', 'Appetizer', 'Baking'];
+const KEEPS = /soup|soep|curry|stew|stoof|chili|sauce|saus|rag[uù]|bolognese|dahl|\bdal\b|lasagn|bake|ovenschotel|casserole|traybake|tagine|goulash|enchilada|\bpie\b|meatball|gehaktbal|broth|bouillon|stamppot/i;
+const keepsWell = r => [].concat(r.good || []).some(g => g === 'Freezes well' || g === 'Meal prep') || r.category === 'Soup' || KEEPS.test(`${r.name || ''} ${r.dish || ''}`);
+// recipes she rates high or cooks often that keep or freeze well, best first
+function batchPool() {
+  const t = today(), since = addDays(t, -120), cooked = {}, rv = {};
+  for (const m of recs('meals')) if (m.recipe && m.date >= since && m.date <= t) cooked[m.recipe] = (cooked[m.recipe] || 0) + 1;
+  for (const v of recs('rreviews')) if (v.recipe && num(v.score)) (rv[v.recipe] ||= []).push(num(v.score));
+  const avg = id => rv[id] ? rv[id].reduce((a, b) => a + b, 0) / rv[id].length : 0;
+  return recs('recipes').filter(r => keepsWell(r) && !noSugRec(r.id) && !NOT_DINNER.includes(r.category) && (num(r.rating) >= 4 || r.fav || (cooked[r.id] || 0) >= 2 || avg(r.id) >= 4))
+    .map(r => [r, (num(r.rating) || 0) * 2 + (r.fav ? 3 : 0) + Math.min(cooked[r.id] || 0, 6) + avg(r.id)]).sort((a, b) => b[1] - a[1] || azCmp(titleOf(a[0]), titleOf(b[0]))).map(x => x[0]);
+}
+// time for the session: all the hands-on time, plus the longest cooking that runs alongside
+const batchMins = rs => Math.round((rs.reduce((n, r) => n + (num(r.prep) || 20), 0) + Math.max(...rs.map(r => num(r.cook) || 30))) / 5) * 5;
+const longDay = d => fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+function batchPlan() {
+  const wk = weekMon(), st = (C.prefs().batch || {})[wk] || {};
+  if (st.state === 'skip') return null;
+  if (st.state === 'ok') { const rs = [].concat(st.ids || []).map(id => L.byId[id]).filter(Boolean); return rs.length ? { ...st, wk, rs, done: true } : null; }
+  let pool = batchPool(); if (pool.length < 2) return null;
+  const off = (num(st.off) || 0) % pool.length; pool = [...pool.slice(off), ...pool.slice(0, off)];
+  const rs = []; for (const r of pool) { if (rs.length >= 3) break; if (r.dish && rs.some(x => x.dish === r.dish)) continue; rs.push(r); }
+  if (rs.length < 2) return null;
+  const t = today(), early = new Date().getHours() < 12, days = Array.from({ length: 7 }, (_, i) => addDays(t, i)).filter(d => d > t || early).filter(d => calFree(d, 13 * 60, 18 * 60));
+  const day = days.find(d => [0, 6].includes(fromISO(d).getDay())) || days[0]; if (!day) return null;
+  return { wk, day, time: '14:00', ids: rs.map(r => r.id), rs, mins: batchMins(rs), off: num(st.off) || 0 };
+}
+function batchCard(from, to) {
+  const p = batchPlan(); if (!p || (L.week && !(p.day >= from && p.day <= to))) return '';
+  const chips = p.rs.map(r => `<button type="button" class="chip" data-act="open" data-id="${r.id}">${esc(titleOf(r))}${totalTime(r) ? ` <small class="muted">${esc(mins(totalTime(r)))}</small>` : ''}</button>`).join('');
+  const top = `<div class="kbh"><span class="kbemo" aria-hidden="true">🍲</span><div><b>${esc(longDay(p.day))} ${esc(p.time)} · ${esc(mins(p.mins))} · ${plural(p.rs.length, 'meal')}</b><small class="muted">${p.done ? 'Your cooking session. The meals wait on later days as suggestions.' : 'Your afternoon is free. Batch cooking: cook once, eat on later days.'}</small></div></div><div class="lwrap">${chips}</div>`;
+  if (p.done) return `<section class="kbatch on">${top}<div class="kpbtns"><button type="button" class="btn small primary" data-kbatch="open">Open the session</button></div></section>`;
+  return `<section class="kbatch">${top}<div class="kpbtns"><button type="button" class="btn small primary" data-kbatch="ok">Accept</button><button type="button" class="btn small" data-kbatch="swap">↻ Other recipes</button><button type="button" class="btn small" data-kbatch="skip">Skip this week</button></div></section>`;
+}
+const saveBatch = (wk, v) => { const b = Object.fromEntries(Object.entries(C.prefs().batch || {}).filter(([k]) => k >= addDays(weekMon(), -28))); b[wk] = v; return C.savePrefs({ batch: b }); };
+async function batchAct(act) {
+  const p = batchPlan(); if (!p) return;
+  try {
+    if (act === 'open') return batchSheet(p);
+    if (act === 'skip') { await saveBatch(p.wk, { state: 'skip' }); C.toast('Skipped for this week'); return; }
+    if (act === 'swap') { await saveBatch(p.wk, { off: p.off + p.rs.length }); C.toast('↻ Other recipes'); return; }
+    // accepted: the dishes go on the next free dinners after the session, still as suggestions
+    const taken = new Set(L.all.filter(x => x.kind === 'meals' && x.slot === 'Dinner' && x.sug !== 'skip').map(x => x.date)), rows = [];
+    let d = p.day;
+    for (const r of p.rs) { for (let i = 0; i < 10; i++) { d = addDays(d, 1); if (!taken.has(d)) break; } taken.add(d); rows.push({ id: C.uuid(), kind: 'meals', data: { date: d, slot: 'Dinner', recipe: r.id, sug: true, batch: p.day, why: `from your ${longDay(p.day)} cooking`, created: Date.now() } }); }
+    await putMany(rows, null, 'Batch cooking suggested');
+    await saveBatch(p.wk, { state: 'ok', day: p.day, time: p.time, ids: p.ids, mins: p.mins });
+    C.toast('🍲 Session planned'); batchSheet({ ...p, done: true });
+  } catch (e) { failed(e); }
+}
+document.addEventListener('click', e => { if (!C) return; const b = e.target.closest?.('[data-kbatch]'); if (b) { e.stopPropagation(); batchAct(b.dataset.kbatch); } }, true);
+// one merged order: oven on, chop everything once, oven dishes in, pots, pans, then cool and portion
+const BATCH_PH = [['end', '❄️ Cool, portion and freeze', /\b(cool|portion|divide|freez|serve|garnish|store|afkoel|verdeel|invries|serveer|bewaar)/],
+  ['oven', '🔥 Into the oven', /\b(oven|bake|roast|grill|ovenschotel|bak (?:in|af))/], ['pot', '🍲 Pots on the hob', /\b(simmer|stew|boil|braise|sudder|stoof|pruttel|bring to (?:the )?boil|broth|stock|kook)/],
+  ['pan', '🍳 Pans', /\b(fry|sauté|saute|sear|brown|stir|wok|pan|bak)/], ['chop', '🔪 Chop', /\b(chop|dice|slice|mince|peel|grate|cut|julienne|snijd|snipper|hak|schil|rasp)/]];
+const BATCH_ORDER = ['chop', 'oven', 'pot', 'pan', 'other', 'end'];
+const VEG_RE = /\b(onions?|uien|ui|shallots?|sjalotjes?|garlic|knoflook|carrots?|wortels?|peppers?|paprika|courgettes?|zucchini|tomato(?:es)?|tomaten?|celery|selderij|leeks?|prei|spinach|spinazie|mushrooms?|champignons?|aubergines?|eggplant|sweet potato(?:es)?|potato(?:es)?|aardappel(?:en|s)?|ginger|gember|chill?i|cabbage|kool|broccoli|cauliflower|bloemkool|squash|pompoen|coriander|koriander|parsley|peterselie)\b/;
+function batchSheet(p) {
+  const steps = { chop: [], oven: [], pot: [], pan: [], other: [], end: [] }, veg = new Map();
+  let ovenOn = false;
+  for (const r of p.rs) {
+    const pr = parseRecipe(r), nm = titleOf(r);
+    for (const l of pr.lines) { const m = VEG_RE.exec(norm(l)); if (m) { const k = m[1].replace(/(es|s|en)$/, ''); if (!veg.has(k)) veg.set(k, []); veg.get(k).push([l, nm]); } }
+    for (const s of pr.steps) { const t = norm(s); if (/preheat|voorverwarm/.test(t)) { ovenOn = true; if (t.split(/[,.;]| and | en /).filter(x => x.trim()).length < 2) continue; } const ph = BATCH_PH.find(x => x[2].test(t))?.[0] || 'other'; if (ph === 'oven') ovenOn = true; steps[ph].push([s, nm]); }
+  }
+  const lab = Object.fromEntries([...BATCH_PH.map(x => [x[0], x[1]]), ['other', '🥄 The rest, in order']]);
+  const li = ([s, nm]) => `<li><span>${esc(s)}</span> <small class="kbtag">${esc(nm)}</small></li>`;
+  const vegHTML = veg.size ? `<ul class="kbveg">${[...veg.values()].map(l => `<li>${l.map(([x, nm]) => `${esc(x)} <small class="kbtag">${esc(nm)}</small>`).join(' · ')}</li>`).join('')}</ul>` : '';
+  let n = 0; const blocks = [ovenOn ? `<div class="kbph"><b>${++n}. 🔥 Oven on first</b><p class="lnone">Preheat while you chop, so the oven dishes go in straight away.</p></div>` : '',
+    ...BATCH_ORDER.map(k => { if (k === 'chop') return vegHTML || steps.chop.length ? `<div class="kbph"><b>${++n}. 🔪 Chop all the veg at once</b>${vegHTML}${steps.chop.length ? `<ol class="kbsteps">${steps.chop.map(li).join('')}</ol>` : ''}</div>` : '';
+      return steps[k].length ? `<div class="kbph"><b>${++n}. ${lab[k]}</b><ol class="kbsteps">${steps[k].map(li).join('')}</ol></div>` : ''; })].join('');
+  const sh = C.sheet({ title: `🍲 ${longDay(p.day)} ${p.time}`, body: `<p class="lbig">${esc(mins(p.mins))} · ${plural(p.rs.length, 'meal')}</p><div class="lwrap">${p.rs.map(r => `<span class="chip">${esc(titleOf(r))}</span>`).join('')}</div>
+    <div class="kbsess">${blocks || quiet('Add steps to these recipes and the app puts them in one smart order here.')}</div><p class="lnone">The dishes wait in your meal plan on later days as suggestions. Accept them there.</p>`,
+    foot: `<button type="button" class="btn" data-kbcal>📅 Add to calendar</button><div class="spacer"></div><button type="button" class="btn primary" data-close>Done</button>` });
+  sh.querySelector('[data-kbcal]')?.addEventListener('click', async () => { try { const s = hmToMin(p.time) || 840; await create('calnote', { name: 'Batch cooking', emoji: '🍲', date: p.day, time: p.time, end: hmOf(s + p.mins) }); C.toast('📅 In your calendar'); C.closeSheet(); } catch (e) { failed(e); } });
+}
+
+// busy days: 3 or more appointments, or one that ends after 18:30, and dinner not planned yet
+function busyWhy(d) {
+  const ev = calOn(d).filter(e => !e.all), late = ev.filter(e => e.e > 18 * 60 + 30).sort((a, b) => b.e - a.e)[0];
+  return ev.length >= 3 ? `busy day: ${ev.length} appointments` : late ? `busy day: until ${hmOf(late.e)}` : '';
+}
+const busyQuick = () => recs('recipes').filter(r => totalTime(r) > 0 && totalTime(r) <= 20 && !noSugRec(r.id) && !NOT_DINNER.includes(r.category)).sort((a, b) => (num(b.rating) || 0) - (num(a.rating) || 0) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || totalTime(a) - totalTime(b));
+let busyRun = false;
+async function busyPlan(days) {
+  if (busyRun || !C || L.status !== 'ok') return; const t = today(), rows = [];
+  const used = new Set(L.all.filter(x => x.kind === 'meals' && days.includes(x.date) && x.sug !== 'skip').map(x => x.recipe).filter(Boolean)), quick = busyQuick();
+  const fm = (typeof freezerMeals === 'function' ? freezerMeals() : []).filter(f => num(f.portions) > 0).map(f => ({ ...f, left: num(f.portions) }));
+  for (const d of days.filter(d => d >= t)) {
+    if (L.all.some(x => x.kind === 'meals' && x.date === d && x.slot === 'Dinner')) continue; // planned, suggested or skipped before
+    const why = busyWhy(d); if (!why) continue;
+    const f = fm.find(x => x.left > 0);
+    if (f) { f.left--; rows.push({ date: d, slot: 'Dinner', sug: true, busy: true, why: `${why} · from the freezer`, freezer: f.id, ...(f.recipe && L.byId[f.recipe] ? { recipe: f.recipe } : { what: f.name || 'Freezer meal' }) }); continue; }
+    const r = quick.find(r => !used.has(r.id)) || quick[0]; if (!r) continue; used.add(r.id);
+    rows.push({ date: d, slot: 'Dinner', sug: true, busy: true, why: `${why} · ${totalTime(r)} min`, recipe: r.id });
+  }
+  if (!rows.length) return; busyRun = true;
+  try { await putMany(rows.map(data => ({ id: C.uuid(), kind: 'meals', data: { created: Date.now(), ...data } })), null, 'Busy days suggested'); } catch {} finally { busyRun = false; }
+}
+async function busyOther(r) {
+  const ws = weekMon(r.date), used = new Set(L.all.filter(x => x.kind === 'meals' && x.date >= ws && x.date <= addDays(ws, 6) && x.sug !== 'skip').map(x => x.recipe)), quick = busyQuick().filter(x => x.id !== r.recipe);
+  const n = quick.find(x => !used.has(x.id)) || quick[0], why = String(r.why || 'busy day').split(' · ')[0];
+  if (n) { await save(r, { recipe: n.id, what: '', freezer: '', why: `${why} · ${totalTime(n)} min` }); C.toast('↻ Another quick one'); }
+  else { await save(r, { sug: 'skip' }); C.toast('No other quick recipe yet'); }
 }
 
 /* ---------- routines: build like a meal, plan on many days, copy ----------
@@ -5674,7 +5852,7 @@ function weekFill(fill) {
   const meals = recs('meals');
   fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="week" data-v="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(days[0])} to ${shortDate(days[6])}</b><button class="iconbtn" data-act="week" data-v="1" aria-label="Next week">${svg(P.right)}</button>${L.week ? '<button class="chip" data-act="week" data-v="0">This week</button>' : ''}${mealCleanBtn()}</div>
   <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${slotsFor(meals.filter(x => x.date === d)).map(s => { const m = meals.filter(x => x.date === d && inSlot(x, s)); if (s === 'Other') return `<div class="lslot"><span class="rowlbl">Other</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}</div>`; return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
-  setTimeout(sugShift, 0); fill.insertAdjacentHTML('afterbegin', sugMealBar(days[0], days[6]));
+  setTimeout(sugShift, 0); setTimeout(() => busyPlan(days), 0); fill.insertAdjacentHTML('afterbegin', batchCard(days[0], days[6]) + sugMealBar(days[0], days[6]));
 }
 // a month at a glance: what is planned, and the days you don't eat at home (tap a day to mark it)
 function monthFill(fill) {
@@ -8246,6 +8424,7 @@ function todayExtras() {
     }
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
   try { const n = shopToAdd(); out.ltk = n ? `<section class="panel tblk" data-tblk="ltk"><div class="lph3"><h3 class="mh">Shop my stuff</h3><button class="chip link" data-act="go" data-v="social/shop">Open</button></div><p class="dline"><span>To add to LTK</span><b>${plural(n, 'item')}</b></p></section>` : ''; } catch { out.ltk = ''; }
+  try { const p = prepCard(true); if (p) out.meals = p + (out.meals || ''); } catch (e) { console.error(e); }
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
   return out;
@@ -10929,7 +11108,7 @@ function secOwn(sec) {
       <div class="fset"><div><b>I cook for</b><span>Recipes come in 2 portions per person: one to eat, one for the next day or the freezer.</span></div><select class="pill" data-food="people">${['1', '2', '3', '4'].map(n => `<option ${String(f.people || '1') === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="fset"><div><b>Office days</b><span>The plan makes one take-along lunch for each.</span></div><div class="lwrap">${WEEKDAYS.slice(0, 5).map(w => { const on = (f.office || ['Mon', 'Tue', 'Thu']).includes(w); return `<button class="chip ${on ? 'on' : ''}" data-act="office" data-v="${w}" aria-pressed="${on}">${w}</button>`; }).join('')}</div></div>
       <div class="fset"><div><b>Groceries budget</b><span>${cats.length ? 'The envelope in Finance that holds your groceries. Deals shows this week’s share.' : 'Set up envelopes in Finance first.'}</span></div>${cats.length ? `<select class="pill" data-food="groceryCat"><option value="">None</option>${cats.map(c => `<option value="${c.id}" ${gc?.id === c.id ? 'selected' : ''}>${esc([c.emoji, c.name].filter(Boolean).join(' '))}</option>`).join('')}</select>` : ''}</div></section>`;
-    return wrap(tidyPanel() + shopPanel + `<section class="panel setpanel"><h3>Taste</h3><p class="muted">The weekly deals plan follows this. Separate things with commas.</p>
+    return wrap(tidyPanel() + shopPanel + prepSetPanel() + `<section class="panel setpanel"><h3>Taste</h3><p class="muted">The weekly deals plan follows this. Separate things with commas.</p>
       ${ta('no', 'I don’t eat', 'Never in a suggestion.', 'e.g. nuts, avocado')}
       ${ta('hidden', 'Only if you can’t taste it', 'Fine when it is fully worked into the dish.', 'e.g. coconut milk in a curry')}
       ${ta('love', 'I love', 'Gets picked more often.', 'e.g. aged cheese, savoury snacks')}

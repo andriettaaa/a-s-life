@@ -3024,3 +3024,22 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .fzact .stepper { flex: 0 1 auto; min-width: 0; } .fzact .stepper button { width: 30px; }
 .fzact { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 520px) { .fzgrid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .ufrecs { grid-template-columns: minmax(0, 1fr); } }
+/* Kitchen as chef: prep for tomorrow, batch cooking, busy days */
+.kprepcard, .kbatch { display: grid; gap: 8px; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); background: var(--surface); min-width: 0; }
+.kprepcard { border-style: solid; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.kph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .kph b { font-size: 15.5px; }
+.kpline { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.kpemo { flex: none; font-size: 17px; line-height: 1.2; }
+.kpbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tblk.kprep .kpline { padding: 4px 0; } .tblk.kprep .kpbtns { margin-top: 6px; }
+.kbatch.on { border-style: solid; border-color: var(--line); }
+.kbh { display: flex; gap: 10px; align-items: flex-start; min-width: 0; } .kbh > div { display: grid; gap: 2px; min-width: 0; }
+.kbh b { font-size: 15px; overflow-wrap: anywhere; } .kbemo { flex: none; font-size: 24px; line-height: 1; }
+.kbatch .chip small { font-weight: 500; }
+.sugwhy { flex-basis: 100%; padding-left: 80px; margin-top: -2px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.lpanel .sugwhy { padding-left: 62px; }
+.kbsess { display: grid; gap: 12px; margin: 12px 0; }
+.kbph { display: grid; gap: 6px; } .kbph > b { font-size: 14.5px; }
+.kbsteps, .kbveg { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.kbtag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+@media (max-width: 480px) { .sugwhy { padding-left: 0; } }
