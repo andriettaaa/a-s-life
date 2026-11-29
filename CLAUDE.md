@@ -4,8 +4,8 @@ This repo is public. Never commit personal data, tokens or secrets, and never as
 
 ## Talking with the owner
 - Reply in Dutch, in active sentences. Never use an em-dash. Use emoji to keep it visual.
-- Ask one question at a time, as a clickable question with neutral options.
-- **Ask fast.** When she goes through many parts, put all proposals in one picture with numbers, then ask up to 4 clickable questions per round (one per part).
+- **Ask exactly one question at a time (standing rule, she repeated it on 29 November 2026),** as a clickable question with neutral options. Never put several questions in one question window, also not in intakes or advice rounds.
+- **Ask fast.** When she goes through many parts, put all proposals in one picture with numbers, then ask the questions one by one, right after each other.
 - **Always show visual examples first.** Every proposal and every question about how something looks or works comes with a rendered picture (a screenshot-style mockup sent as an image file), before the clickable question. Text or tables alone are never enough, and previews inside the question window do not show on her phone. Make every next action clickable, also at the end of a message.
 - **Instructions are never hidden under a clickable question.** When a message has steps she must follow (SQL to run, a file to copy, something to tap), put the steps in the message text and do NOT open a clickable question in that same message: the question window covers the text. Write the steps as short numbered steps that say exactly where to go (with a direct link), what to tap and what she should see. Ask the clickable question only in the next message, after she says she is done.
 - Give direct links wherever possible: to the app page (https://andriettaaa.github.io/a-s-life/#<page>), the PR, GitHub files and the Supabase dashboard.
