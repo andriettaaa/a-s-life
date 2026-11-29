@@ -97,6 +97,10 @@ const P = {
 /* ---------- what each list holds ---------- */
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
 const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+// a new meal lands in the slot that fits the time of day; a meal with no slot (older ones) shows under Other
+const slotNow = (h = new Date().getHours()) => h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack';
+const inSlot = (m, s) => s === 'Other' ? !MEALS.includes(m.slot) : m.slot === s;
+const slotsFor = (list, base = MEALS) => list.some(m => !MEALS.includes(m.slot)) ? [...base, 'Other'] : base;
 const STORES = ['Dirk', 'Aldi', 'Albert Heijn'];
 const UNITS = ['stuks', 'gram', 'ml', 'portie'];
 const CLEAN_TRIGGERS = ['Na het eten', 'Stress', 'Verveling', 'Sociaal', 'Ochtend', 'Anders'];
@@ -1705,7 +1709,7 @@ const tileList = (list, n = 3) => list.length ? `<div class="lrows">${list.slice
 function kitchenTile() {
   const t = today(), meals = recs('meals').filter(m => m.date === t), groc = recs('ingredients').filter(i => i.list).length;
   return tileBody([
-    part('kitchen', 'meals', `<div class="lslots">${MEALS.filter(s => s !== 'Snack' || meals.some(m => m.slot === s)).map(s => { const m = meals.filter(x => x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button></div>`; }).join('')}</div>`),
+    part('kitchen', 'meals', `<div class="lslots">${slotsFor(meals, MEALS.filter(s => s !== 'Snack' || meals.some(m => m.slot === s))).map(s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${s === 'Other' ? '' : `<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button>`}</div>`; }).join('')}</div>`),
     part('kitchen', 'groc', `<button class="chip link" data-act="go" data-v="kitchen/groceries">${groc ? plural(groc, 'thing') + ' on your grocery list' : 'Grocery list is empty'}</button>`)
   ]);
 }
@@ -3605,7 +3609,7 @@ function dealsPage(host) {
   const saved = fSum(offers.filter(o => num(o.was) > num(o.price)).map(o => ({ amount: num(o.was) - num(o.price) })));
   host.innerHTML = `${head('Deals')}<div class="ldeals">
   ${offers.length ? myDealsPanel(offers) + allDealsPanel(offers, saved) : ''}
-  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since Wednesday${cost ? ` · plan about ${eur(cost)}` : ''}`) : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list')}</div>
+  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`) : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list')}</div>
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
@@ -3837,7 +3841,7 @@ function kitWeekHTML() {
 // Kitchen fills its width with what she uses: drinks today, most cooked, a recipe to try and the shopping day
 function kitFillHTML() {
   const t = today(), out = [];
-  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/drinks"><span>💧</span><b>${(dt.all / 1000).toFixed(1).replace('.', ',')} of ${(goal / 1000).toFixed(1).replace('.', ',')} L</b><small>drunk today</small></button>`); } catch {}
+  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/drinks"><span>💧</span><b>${liters(dt.all)} of ${liters(goal)} L</b><small>drunk today</small></button>`); } catch {}
   const cnt = {}; for (const m of recs('meals')) if (m.recipe && m.date >= addDays(t, -90)) cnt[m.recipe] = (cnt[m.recipe] || 0) + 1;
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && L.byId[top[0]]) out.push(`<button type="button" class="kfill" data-act="open" data-id="${top[0]}"><span>🏆</span><b>${esc(relName(top[0]))}</b><small>most cooked · ${top[1]}× in 3 months</small></button>`);
   const tried = new Set(recs('meals').map(m => m.recipe).filter(Boolean)), fresh = recs('recipes').filter(r => !tried.has(r.id));
@@ -3879,7 +3883,7 @@ function kitchenToday(host) {
     ${(() => { const pl = curPlan(); return pl?.prepDay === today() ? prepPanel(pl, true) : ''; })()}
     ${toReview.length ? panel('How was it?', `<p class="lnone">A few taps after eating teach the app what you like.</p><div class="lrows">${toReview.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe))}</b><span>${esc(niceDate(m.date))}${m.slot ? ' · ' + esc(m.slot.toLowerCase()) : ''}</span></span><button class="btn small" data-rvw="${m.recipe}" data-date="${m.date}">Review</button></div>`).join('')}</div>`) : ''}
     ${dp || dn ? panel('Deals this week', `<p class="lbig">${plural(dn, 'deal')} at ${esc([...new Set(liveOffers().map(o => o.store).filter(Boolean))].slice(0, 4).join(', ') || 'your shops')}</p>${(dp?.dinners || []).length ? `<div class="lwrap">${dp.dinners.slice(0, 5).map(m => `<span class="chip">${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Recipe')}</span>`).join('')}</div>` : ''}`, ['kitchen/deals', 'See the plan']) : ''}
-    ${panel('Today’s meals', `<div class="lslots">${MEALS.map(s => { const m = meals.filter(x => x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button></div>`; }).join('')}</div>`, ['kitchen/meals', 'Meal plan'])}
+    ${panel('Today’s meals', `<div class="lslots">${slotsFor(meals).map(s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${s === 'Other' ? '' : `<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button>`}</div>`; }).join('')}</div>`, ['kitchen/meals', 'Meal plan'])}
     ${panel('Grocery list', groc.length ? `<p class="lbig">${plural(groc.length, 'thing')} to buy</p><div class="lwrap">${groc.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join('')}${groc.length > 14 ? `<span class="chip">+${groc.length - 14}</span>` : ''}</div>` : quiet('Nothing on your list. Tap “Add to list” on a recipe or in the pantry.'), ['kitchen/groceries', 'Go shopping'])}
     ${panel('Meal prep', prep.length ? `<div class="lrows">${prep.slice(0, 5).map(row).join('')}</div>` : quiet('No prepped meals waiting.'), ['kitchen/meals', 'All meal prep'])}
     ${(() => { const on = ingF().sel.length > 0, hit = on ? rs.filter(ingMatch).sort((a, b) => ingHits(b) - ingHits(a) || azCmp(titleOf(a), titleOf(b))) : [], show = on ? hit.slice(0, 6) : pick;
@@ -3997,7 +4001,9 @@ function fState() {
   const due = occs.filter(counts), overdue = due.filter(o => o.date < t);
   const billsBefore = fSum(due), until = inAcc - billsBefore - buf, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
   const checks = recs('fchecks'), lastCheck = checks.reduce((m, c) => (c.at || '') > m ? c.at : m, '');
-  return { t, pay, start, buf, accs, bal, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck };
+  // no balance checked on any account that counts: there is no real number yet, so ask for a check instead of showing one
+  const noBal = !safeAccs.some(a => bal.get(a.id) != null);
+  return { t, pay, start, buf, accs, bal, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck, noBal };
 }
 async function fPayOcc(o, auto = false, real = null) {
   const b = o.bill, on = auto ? o.date : today();
@@ -4107,16 +4113,22 @@ function fCheckSheet() {
     try { await Promise.all(jobs); C.closeSheet(); C.toast('Balances saved'); } catch { C.toast('Could not save. Try again.'); }
   });
 }
+function fAffordAnswer(st, v) {
+  const left = st.until - v, when = st.pay ? 'until payday' : 'for the next 30 days';
+  return left >= 0 ? `Yes. You'd still have ${eur(left)} ${when}, ${eur(left / st.days)} a day.` : `Not right now. It puts you ${eur(-left)} under your buffer ${st.pay ? 'before payday' : 'in the next 30 days'}.`;
+}
 function fAfford(st) {
-  const v = num(String(prompt('How much is it?', '') || '').replace(/[\s€]/g, '').replace(',', '.')); if (v == null) return;
-  const left = st.until - v;
-  C.toast(left >= 0 ? `Yes. You'd still have ${eur(left)} until payday, ${eur(left / st.days)} a day.` : `Not right now. It puts you ${eur(-left)} under your buffer before payday.`);
+  if (st.noBal) { C.toast('Check your balance first'); fCheckSheet(); return; }
+  const sh = C.sheet({ title: 'Can I afford it?', body: `<form class="affform"><label class="muted" for="affamt">How much is it?</label><input id="affamt" class="finp" type="text" inputmode="decimal" placeholder="€ 0.00" autocomplete="off"><p class="affout" data-affout aria-live="polite"></p><div class="dbtns"><button type="submit" class="btn primary">Check</button></div></form>` });
+  const f = sh.querySelector('form'), inp = f.querySelector('input'), out = f.querySelector('[data-affout]');
+  f.addEventListener('submit', e => { e.preventDefault(); const v = num(inp.value.replace(/[\s€]/g, '').replace(',', '.')); if (v == null || v <= 0) { out.textContent = 'Enter an amount.'; return; } out.textContent = fAffordAnswer(st, v); });
+  setTimeout(() => inp.focus(), 50);
 }
 function moneyTile() {
   const st = fState(); if (!recs('faccounts').length) return '<p class="lnone">No money set up yet.</p>';
   const next = st.due.find(o => o.date >= st.t);
   return tileBody([
-    part('money', 'safe', `<p class="dline"><span>Safe to spend today</span><b>${fSigned(st.perDay)}</b></p>`),
+    part('money', 'safe', `<p class="dline"><span>Safe to spend today</span><b>${st.noBal ? 'Check your balance' : fSigned(st.perDay)}</b></p>`),
     partsOff('money').includes('payday') ? '' : st.pay ? `<p class="dline"><span>Until payday</span><b>${fSigned(st.until)} · ${plural(st.days, 'day')}</b></p>` : '',
     partsOff('money').includes('bill') ? '' : st.overdue.length ? `<p class="dline"><span>Overdue</span><b>${esc(st.overdue[0].bill.name)} ${eur(st.overdue[0].amount)}</b></p>` : next ? `<p class="dline"><span>Next bill</span><b>${esc(next.bill.name)}, ${esc(relDay(next.date))}</b></p>` : ''
   ]);
@@ -4192,10 +4204,10 @@ function moneyForecast(host) {
   const extra = { amount: w.amount, date: addDays(st.t, w.off) }, { pts, pace, days } = fProject(st, n, extra);
   const low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]), last = pts[pts.length - 1];
   host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next ${n} days</p><h1>Forecast</h1></div><div class="spacer"></div>${[30, 60, 90].map(d => `<button class="btn small ${d === n ? 'primary' : ''}" data-fdays="${d}">${d} days</button>`).join('')}</div>
-  <div class="tiles lt3">${fTile('Now', fSigned(st.inAcc), 'in the accounts that count')}${fTile('Lowest point', 'about ' + fEur0(Math.round(low.v)), `on ${esc(shortDate(low.d))}${low.v < st.buf ? `, ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}`, low.v < st.buf ? 'mneg' : '')}${fTile(`In ${n} days`, 'about ' + fEur0(Math.round(last.v)), 'on ' + esc(shortDate(last.d)))}</div>
+  <div class="tiles lt3">${fTile('Now', fSigned(st.inAcc), 'in the accounts that count')}${fTile('Lowest point', '<small class="vpre">about</small> ' + fEur0(Math.round(low.v)), `on ${esc(shortDate(low.d))}${low.v < st.buf ? `, ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}`, low.v < st.buf ? 'mneg' : '')}${fTile(`In ${n} days`, '<small class="vpre">about</small> ' + fEur0(Math.round(last.v)), 'on ' + esc(shortDate(last.d)))}</div>
   ${MP('Your balance, day by day', `${fChart2(pts, st.buf, { dots: true, ticks: true, h: 260 })}
     <p class="mlegend"><span><i class="mdotk"></i>bill or subscription</span><span><i class="mdotk debt"></i>debt payment</span><span><i class="mdotk in"></i>money in</span><span><i class="mdotk buy"></i>planned wish or what-if</span><span>- - - protected ${fEur0(st.buf)} (your buffer)</span></p>
-    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day until payday${st.pay ? ' on ' + esc(shortDate(st.pay)) : ''} (today’s safe amount), then about ${eur(pace)} a day, your usual on the ${plural(days, 'day')} you tracked. Bills and pay land on their dates.</p>
+    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day ${st.pay ? 'until payday on ' + esc(shortDate(st.pay)) : 'for the next 30 days'} (today’s safe amount), then about ${eur(pace)} a day, your usual on the ${plural(days, 'day')} you tracked. Bills and pay land on their dates.</p>
     <div class="mwhatif"><p class="mwh"><b>What if I buy something?</b><span>Slide to try a purchase.</span></p>
       <label class="mslide"><span>How much</span><input type="range" min="0" max="2000" step="10" value="${w.amount}" data-fw="amount"><b data-fwv="amount">${fEur0(w.amount)}</b></label>
       <label class="mslide"><span>When</span><input type="range" min="0" max="${n}" step="1" value="${Math.min(w.off, n)}" data-fw="off"><b data-fwv="off">${esc(shortDate(extra.date))}</b></label></div>`)}
@@ -4497,10 +4509,10 @@ function moneyToday(host) {
   const chips = recs('fchips');
   /* safe to spend */
   const safe = `<section class="panel msafe" id="m-safe"><div class="msafe-l"><p class="mh">Safe to spend today</p>
-      ${masked() ? '<p class="mbig"><small>€</small>•••</p>' : `<p class="mbig ${st.perDay < 0 ? 'neg' : ''}"><small>${st.perDay < 0 ? '−' : ''}€</small>${Number(whole).toLocaleString('en-GB')}<sup>.${cents}</sup></p>`}
-      <p class="mmuted">${st.pay ? `${fSigned(st.until)} to last ${plural(st.days, 'day')}, until payday on ${esc(shortDate(st.pay))}` : 'Set your payday under Accounts to see this per day.'}</p>
+      ${st.noBal ? '<p class="mbig mbigtxt">Check your balance</p>' : masked() ? '<p class="mbig"><small>€</small>•••</p>' : `<p class="mbig ${st.perDay < 0 ? 'neg' : ''}"><small>${st.perDay < 0 ? '−' : ''}€</small>${Number(whole).toLocaleString('en-GB')}<sup>.${cents}</sup></p>`}
+      <p class="mmuted">${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? `${fSigned(st.until)} to last ${plural(st.days, 'day')}, until payday on ${esc(shortDate(st.pay))}` : `${fSigned(st.until)} for the next 30 days. Set your payday under Accounts to count until payday.`}</p>${st.noBal ? '<button class="btn small primary" data-act="fcheck">Check my balance</button>' : ''}
       <p class="mnote">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'}${st.overdue.length ? ' Something that was due still needs a tick.' : ''}</p></div>
-    <div class="mcalc"><p><span>Money in your accounts</span><b>${fSigned(st.inAcc)}</b></p><p><span>− Bills before payday</span><b>${eur(st.billsBefore)}</b></p><p><span>− Safety buffer</span><b>${eur(st.buf)}</b></p><p class="mtot"><span>= Safe until payday</span><b>${fSigned(st.until)}</b></p></div>
+    <div class="mcalc"><p><span>Money in your accounts</span><b>${fSigned(st.inAcc)}</b></p><p><span>− Bills ${st.pay ? 'before payday' : 'in the next 30 days'}</span><b>${eur(st.billsBefore)}</b></p><p><span>− Safety buffer</span><b>${eur(st.buf)}</b></p><p class="mtot"><span>= Safe ${st.pay ? 'until payday' : 'for 30 days'}</span><b>${st.noBal ? '–' : fSigned(st.until)}</b></p></div>
     <div class="mfoot">${nextBill ? `<span>Next bill: <b>${esc(nextBill.bill.name)} ${eur(nextBill.amount)}</b> ${esc(relDay(nextBill.date))}</span>` : '<span></span>'}
       <span class="mbtns"><button class="btn small" data-act="fafford">Can I afford…?</button>${chips.slice(0, 2).map(c => `<button class="btn small primary" data-act="fchip" data-id="${c.id}">+ ${esc(c.name)} ${eur(num(c.amount))}</button>`).join('')}</span></div></section>`;
   /* small wins: three a day from the pool, you tick them off or the app sees them done */
@@ -5254,7 +5266,7 @@ function weekFill(fill) {
   const start = weekStart(L.week), days = Array.from({ length: 7 }, (_, i) => addDays(start, i)), t = today();
   const meals = recs('meals');
   fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="week" data-v="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(days[0])} to ${shortDate(days[6])}</b><button class="iconbtn" data-act="week" data-v="1" aria-label="Next week">${svg(P.right)}</button>${L.week ? '<button class="chip" data-act="week" data-v="0">This week</button>' : ''}${mealCleanBtn()}</div>
-  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${MEALS.map(s => { const m = meals.filter(x => x.date === d && x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
+  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${slotsFor(meals.filter(x => x.date === d)).map(s => { const m = meals.filter(x => x.date === d && inSlot(x, s)); if (s === 'Other') return `<div class="lslot"><span class="rowlbl">Other</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}</div>`; return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
   setTimeout(sugShift, 0); fill.insertAdjacentHTML('afterbegin', sugMealBar(days[0], days[6]));
 }
 // a month at a glance: what is planned, and the days you don't eat at home (tap a day to mark it)
@@ -6525,8 +6537,8 @@ function wishToday(host) {
   /* priority and budget */
   const st = recs('faccounts').length ? fState() : null, goals = recs('fgoals').filter(g => !g.done), gSaved = fSum(goals, 'saved');
   const pr = [...WISH_PRIO, ''].map(p => { const l = all.filter(w => (w.prio || '') === p); return { label: p || 'No priority', v: l.reduce((n, w) => n + w.price, 0), sub: plural(l.length, 'wish', 'wishes'), n: l.length }; }).filter(r => r.n);
-  const must = pr.find(r => r.label === 'Must have')?.v || 0, safe = st ? Math.max(0, st.until) : 0;
-  const have = [...(st ? [{ label: 'Safe to spend now', v: safe, sub: st.pay ? 'until payday' : 'next 30 days', color: 'var(--c5)' }] : []), ...(goals.length ? [{ label: 'Saved in goals', v: gSaved, sub: plural(goals.length, 'goal'), color: 'var(--c5)' }] : [])];
+  const must = pr.find(r => r.label === 'Must have')?.v || 0, safe = st && !st.noBal ? Math.max(0, st.until) : 0;
+  const have = [...(st && !st.noBal ? [{ label: 'Safe to spend now', v: safe, sub: st.pay ? 'until payday' : 'next 30 days', color: 'var(--c5)' }] : []), ...(goals.length ? [{ label: 'Saved in goals', v: gSaved, sub: plural(goals.length, 'goal'), color: 'var(--c5)' }] : [])];
   const pmax = Math.max(1, ...pr.map(r => r.v), ...have.map(r => r.v));
   const prio = pr.length ? `<p class="mlegend"><span><i style="background:var(--c1)"></i>Wanted</span>${have.length ? '<span><i style="background:var(--c5)"></i>Money you have</span>' : ''}</p>${vHBars([...pr, ...have], { max: pmax })}
     <p class="mmuted">${!st ? 'Set up Finance to see this against what is safe to spend.' : must <= 0 ? 'No must-haves with a price yet.' : must <= safe ? `Your must-haves (${fEur0(must)}) fit in what is safe to spend now.` : `Your must-haves need ${fEur0(must - safe)} more than is safe to spend now${gSaved ? `, or ${fEur0(Math.max(0, must - gSaved))} past what your goals hold` : ''}.`}</p>` : quiet('Nothing on your wishlists yet.');
@@ -7173,6 +7185,7 @@ function openEditor(kind, id, preset = {}) {
   const K = KINDS[kind], r = id ? L.byId[id] : null;
   const D = r ? JSON.parse(JSON.stringify(dataOf(r))) : { created: Date.now(), ...preset };
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
+  if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
@@ -7757,10 +7770,19 @@ function plantsTop() {
   if (!due.length) return `<div class="ptop ok"><b>💧 All plants are fine today</b></div>`;
   return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b>${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
 }
+/* the next time a gift date comes round: a birthday is saved with the birth year, so it rolls to this or next year
+   (from `from` on); 29 February lands on the 28th in other years. Any other occasion keeps its own date. */
+function nextBday(g, from = today()) {
+  if (!g?.date) return '';
+  if (g.occasion !== 'Birthday') return g.date;
+  const md = g.date.slice(5), on = y => md === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? `${y}-02-28` : `${y}-${md}`;
+  const y = +from.slice(0, 4), d = on(y);
+  return d >= from ? d : on(y + 1);
+}
 // gifts: per person, with the next birthday and how many ideas
 function giftsTop() {
   const t = today(), people = new Map();
-  for (const g of recs('gifts')) { const p = String(g.for || '').trim(); if (!p) continue; const e = people.get(norm(p)) || { name: p, ideas: 0, bday: '' }; if (!['Given', 'Bought'].includes(g.status)) e.ideas++; if (g.occasion === 'Birthday' && g.date) { const m = g.date.slice(5); let d = t.slice(0, 4) + '-' + m; if (d < t) d = (+t.slice(0, 4) + 1) + '-' + m; if (!e.bday || d < e.bday) e.bday = d; } people.set(norm(p), e); }
+  for (const g of recs('gifts')) { const p = String(g.for || '').trim(); if (!p) continue; const e = people.get(norm(p)) || { name: p, ideas: 0, bday: '' }; if (!['Given', 'Bought'].includes(g.status)) e.ideas++; if (g.occasion === 'Birthday' && g.date) { const d = nextBday(g, t); if (!e.bday || d < e.bday) e.bday = d; } people.set(norm(p), e); }
   const l = [...people.values()].sort((a, b) => (a.bday || '9').localeCompare(b.bday || '9')); if (!l.length) return '';
   return `<section class="panel gtop"><div class="lph3"><h3 class="mh">People</h3><button class="btn small" data-act="new" data-v="gifts">+ Gift idea</button></div>${l.map(p => { const d = p.bday ? diffDays(t, p.bday) : null; return `<div class="gper"><span class="gav" style="background:linear-gradient(160deg,${toneOf({ id: p.name })})">${esc(p.name.slice(0, 1).toUpperCase())}</span><span class="lmain"><b>${esc(p.name)}</b><small>${d == null ? 'no birthday yet' : d === 0 ? 'birthday today 🎂' : d <= 14 ? `birthday in ${plural(d, 'day')} 🎂` : 'birthday ' + niceDate(p.bday)}</small></span><span class="muted">${p.ideas ? plural(p.ideas, 'idea') : '–'}</span></div>`; }).join('')}</section>`;
 }
@@ -7787,7 +7809,7 @@ function wishTopHTML() {
 // can I afford it? on a wish: yes, wait for payday, or save for it
 function affordCard(price) {
   if (!price || !recs('faccounts').length) return '';
-  try { const st = fState(), left = st.until - price, pay = st.pay;
+  try { const st = fState(), left = st.until - price, pay = st.pay; if (st.noBal) return '';
     const verdict = left >= 0 ? `Yes. You keep ${eur(left)} until payday.` : pay ? `Wait until payday (${dayName(pay)}): after the bills you have room again.` : 'Save for it first: it would take you under your buffer.';
     return `<div class="wscard ${left >= 0 ? '' : 'wsmain'}"><small>Can I afford it?</small><b>${esc(verdict)}</b></div>`; } catch { return ''; }
 }
@@ -8315,7 +8337,7 @@ function wpBody(step, wk) {
     let ev = []; try { ev = calEvents(wk, end).filter(agendaEv); } catch {}
     const todo = Object.entries(TODO.plan).flatMap(([kind, c]) => recs(kind).filter(r => (!c.when || c.when(r)) && c.checks.some(x => x[2](r))).map(r => ({ r, miss: c.checks.filter(x => x[2](r)).map(x => x[1]) })));
     const picked = todo.filter(x => W.todo[x.r.id]), others = todo.filter(x => !W.todo[x.r.id]).sort((a, b) => a.miss.length - b.miss.length).slice(0, 8);
-    const bdays = recs('gifts').filter(g => g.date && g.date >= today() && g.date <= addDays(today(), 14) && g.status !== 'Given').sort((a, b) => a.date.localeCompare(b.date));
+    const bdays = recs('gifts').map(g => ({ ...g, date: nextBday(g) })).filter(g => g.date && g.date >= today() && g.date <= addDays(today(), 14) && g.status !== 'Given').sort((a, b) => a.date.localeCompare(b.date));
     return `${panel('Your top 3 this week', `<p class="lnone">They show on Today every day of the week.</p>${[0, 1, 2].map(i => `<input class="finp wptop" data-wptop="${i}" placeholder="${i + 1}." value="${esc(W.top3[i] || '')}">`).join('')}`)}
       ${panel('In your calendar', ev.length ? `<div class="lrows">${ev.slice(0, 12).map(evRow).join('')}</div>` : quiet('Nothing planned yet.'))}
       ${panel('To-dos for this week', `<p class="lnone">Give a few to-dos a day. They come with your morning notification.</p><div class="lrows">${[...picked, ...others].map(x => `<div class="lrow wptodo"><span class="lmain"><b>${esc(titleOf(x.r))}</b><span>${esc(x.miss.join(', '))}</span></span>${dayChips('data-wptodo', x.r.id, W.todo[x.r.id], wk)}</div>`).join('')}</div>`)}
@@ -8330,7 +8352,7 @@ function wpBody(step, wk) {
     const wishReady = recs('wishes').filter(r => WISHY.wishes(r) && r.since && (num(r.waitFrom) || Date.parse(r.since)) + (num(r.wait) || 0) * 36e5 <= Date.now()).sort((a, b) => (a.planBuy ? 0 : 1) - (b.planBuy ? 0 : 1) || (a.since || '').localeCompare(b.since || ''));
     const open = recs('ftx').filter(t => t.date >= addDays(today(), -7) && !(t.items || []).length).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
     const bills = recs('fbills').filter(b => b.active !== false).map(b => ({ b, d: fNext(b) })).filter(x => wpIn(x.d, wk)).sort((a, b) => a.d.localeCompare(b.d) || String(a.b.name || "").localeCompare(String(b.b.name || "")));
-    return `${panel('Your budget this week', st ? `<p class="lbig">${eur(Math.max(0, st.perDay * 7))}</p><p class="lnone">Safe to spend until payday is ${eur(st.until)} over ${plural(st.days, 'day')}: about ${eur(st.perDay)} a day.</p>` : quiet('Set up your accounts in Finance to see this.'))}
+    return `${panel('Your budget this week', st?.noBal ? `${quiet('Check your balance to see what is safe to spend this week.')}<button class="btn small" data-act="fcheck">Check my balance</button>` : st ? `<p class="lbig">${eur(Math.max(0, st.perDay * 7))}</p><p class="lnone">Safe to spend ${st.pay ? 'until payday' : 'for the next 30 days'} is ${eur(st.until)} over ${plural(st.days, 'day')}: about ${eur(st.perDay)} a day.</p>` : quiet('Set up your accounts in Finance to see this.'))}
       ${bills.length ? panel('Bills this week', `<div class="lrows">${bills.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.b.name)}</b><span>${esc(niceDate(x.d))}</span></span><span class="lside">${eur(num(x.b.amount))}</span></div>`).join('')}</div>`) : ''}
       ${panel('Last week', cats.length ? `<p class="lnone">You spent ${eur(tot)}.</p><div class="lrows">${cats.map(([c, v]) => `<div class="lrow"><span class="lmain"><b>${esc(c)}</b></span><span class="lside">${eur(v)}</span></div>`).join('')}</div>` : quiet('No purchases last week.'))}
       ${panel('Pots and goals', goals.length || pots.length ? `<div class="lrows">${goals.map(g => { const t = num(g.target) || 0, s = num(g.saved) || 0; return `<div class="lrow wpgoal"><span class="lmain"><b>${esc(titleOf(g))}</b><span>${eur(s)}${t ? ` of ${eur(t)} (${Math.round(100 * s / t)}%)` : ''}</span></span><input class="finp" inputmode="decimal" data-wpsave="${g.id}" placeholder="€ put aside"><button class="btn small" data-wpsavego="${g.id}">Add</button></div>`; }).join('')}${pots.map(a => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(a))}</b><span>${eur(fBalance(a) || 0)} of ${eur(num(a.potGoal))}</span></span></div>`).join('')}</div>` : quiet('No savings goals yet.'))}
@@ -9266,7 +9288,8 @@ document.addEventListener('submit', e => {
 /* ---------- Finance: envelopes, every purchase, repeats, split my pay, goals, challenges, wait list, settings ---------- */
 const fMode = () => fset().envMode === 'month' ? 'month' : 'pay';
 function fWindow(mode = fMode(), back = 0) {
-  if (mode === 'month') { const m = addMonths(today().slice(0, 7) + '-01', -back); return { start: m, end: addDays(addMonths(m, 1), -1) }; }
+  // without a payday there is no pay period: the envelopes follow the calendar month
+  if (mode === 'month' || !fPayday()) { const m = addMonths(today().slice(0, 7) + '-01', -back); return { start: m, end: addDays(addMonths(m, 1), -1) }; }
   const t = today(), l = [...fPays(addDays(t, -40 * (back + 2)), t), ...(fPayday() ? [fPayday()] : [])], i = l.length - 2 - back;
   if (i >= 0) return { start: l[i], end: addDays(l[i + 1], -1) };
   const s = addMonths(fStart(), -back); return { start: s, end: addDays(addMonths(s, 1), -1) };
@@ -9331,11 +9354,12 @@ const MUSIC_RE = /spotify|apple music|youtube premium|youtube music|deezer|tidal
 // four numbers on top of Spending: safe today, left until payday, bills paid, saved this month
 function spendKpis() {
   const st = fState(), t = today(), hid = moneyHidden(), m = v => hid ? '€•••' : fEur0(Math.round(v));
-  const end = [st.pay ? addDays(st.pay, -1) : addDays(t, 30), addDays(st.start, 31)].sort()[0], occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill));
+  const end = st.pay ? [addDays(st.pay, -1), addDays(st.start, 31)].sort()[0] : addDays(t, 30), occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill));
   const paid = occ.filter(o => o.paid).reduce((n, o) => n + o.amount, 0), all = occ.reduce((n, o) => n + o.amount, 0);
   const saved = recs('ftx').filter(x => x.date >= t.slice(0, 8) + '01' && x.date <= t && fMoved(x)).reduce((n, x) => n + (num(x.amount) || 0), 0);
   const k = (cls, l, v, sub) => `<div class="fkpi ${cls}"><small>${l}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
-  return `<div class="fkpis">${k('mo', 'Safe today', hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), st.pay ? plural(st.days, 'day') + ' to payday' : '')}${k('', 'Left until payday', m(Math.max(0, st.until)), '')}${k('', 'Bills paid', `${m(paid)} / ${m(all)}`, all ? Math.round(100 * paid / all) + '%' : '')}${k('ph', 'Saved this month', m(saved), '')}</div>`;
+  const safeK = st.noBal ? `<div class="fkpi mo"><small>Safe today</small><b>Check your balance</b><button type="button" class="btn small" data-act="fcheck">Check now</button></div>` : k('mo', 'Safe today', hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), st.pay ? plural(st.days, 'day') + ' to payday' : 'next 30 days');
+  return `<div class="fkpis">${safeK}${k('', st.pay ? 'Left until payday' : 'Left, next 30 days', st.noBal ? '–' : m(Math.max(0, st.until)), '')}${k('', 'Bills paid', `${m(paid)} / ${m(all)}`, all ? Math.round(100 * paid / all) + '%' : '')}${k('ph', 'Saved this month', m(saved), '')}</div>`;
 }
 function recentBuysHTML() {
   const l = recs('ftx').filter(x => fEveryday(x) && (num(x.amount) || 0) > 0).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0)).slice(0, 6), hid = moneyHidden();
@@ -9354,7 +9378,7 @@ function payFlowHTML() {
     <div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}">${v / tot > .14 ? `${l} ${hid ? '' : fEur0(v)}` : v / tot > .07 ? l : ''}</i>`).join('')}</div></section>`;
 }
 function fixedFirstHTML() {
-  const st = fState(), t = today(), mode = L.fixMode || 'next', end = [st.pay ? addDays(st.pay, -1) : addDays(t, 30), addDays(st.start, 31)].sort()[0];
+  const st = fState(), t = today(), mode = L.fixMode || 'next', end = st.pay ? [addDays(st.pay, -1), addDays(st.start, 31)].sort()[0] : addDays(t, 30);
   const occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill)), paidSum = occ.filter(o => o.paid).reduce((n, o) => n + o.amount, 0), all = occ.reduce((n, o) => n + o.amount, 0);
   const hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), emo = b => b.emoji || itemEmo({ ...b, kind: 'fbills' });
   const row = o => `<div class="ffrow ${o.paid ? 'on' : ''}"><button type="button" class="ffck" data-act="occpay" data-v="${esc(o.key)}" aria-label="${o.paid ? 'Paid' : 'Mark as paid'}: ${esc(o.bill.name || 'bill')}" ${o.paid ? 'disabled' : ''}>${o.paid ? '✓' : ''}</button><button type="button" class="ffname" data-act="open" data-id="${o.bill.id}"><b>${esc(emo(o.bill))} ${esc(o.bill.name || 'Bill')}</b><small>${o.paid ? 'paid' : o.date < t ? 'late · ' + niceDate(o.date) : o.date === t ? 'today' : relDay(o.date) === 'tomorrow' ? 'tomorrow' : niceDate(o.date)}</small></button><span class="ffamt">${m(o.amount)}</span></div>`;
@@ -9362,7 +9386,7 @@ function fixedFirstHTML() {
   let body = '';
   if (mode === 'next') { const l = occ.filter(o => !o.paid && o.date <= addDays(t, 7)); body = l.length ? l.map(row).join('') : '<p class="lnone">✓ Nothing to pay in the next 7 days.</p>'; }
   else if (mode === 'date') {
-    const wkEnd = addDays(t, 7), groups = [['Late', o => !o.paid && o.date < t], ['This week', o => !o.paid && o.date >= t && o.date <= wkEnd], ['Later this pay', o => !o.paid && o.date > wkEnd], ['Paid ✓', o => o.paid]];
+    const wkEnd = addDays(t, 7), groups = [['Late', o => !o.paid && o.date < t], ['This week', o => !o.paid && o.date >= t && o.date <= wkEnd], [st.pay ? 'Later this pay' : 'Later', o => !o.paid && o.date > wkEnd], ['Paid ✓', o => o.paid]];
     body = groups.map(([l, f]) => { const g = occ.filter(f); return g.length ? head(l) + g.map(row).join('') : ''; }).join('');
     const yr = recs('fbills').filter(b => !fMonthly(b) && !b.paused); if (yr.length) body += head('Yearly and every few months') + yr.map(b => `<div class="ffrow"><span class="ffck ghost"></span><button type="button" class="ffname" data-act="open" data-id="${b.id}"><b>${esc(emo(b))} ${esc(b.name)}</b><small>${esc((b.cadence || '').toLowerCase())}</small></button><span class="ffamt">${m(billAmount(b))}</span></div>`).join('');
   } else {
@@ -9383,7 +9407,7 @@ function potsApartHTML() {
   return `<section class="panel"><div class="lph3"><h3 class="mh">2 · Pots to keep apart</h3><span class="lnone">per month</span></div>${bills.map(b => `<div class="ffrow"><span class="ffck ghost">${esc(b.emoji || '🫙')}</span><button type="button" class="ffname" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b><small>${esc(eur(billAmount(b)))} ${esc((b.cadence || '').toLowerCase())}</small></button><span class="ffamt">${hid ? '€•••' : eur(Math.round(fPerMonth(b) * 100) / 100)}</span></div>`).join('')}</section>`;
 }
 function fEnvFill(fill) {
-  const mode = fMode(), w = fWindow(mode), cats = recs('fcats').sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0) || (num(b.budget) || 0) - (num(a.budget) || 0) || norm(a.name).localeCompare(norm(b.name)));
+  const mode = fPayday() ? fMode() : 'month', w = fWindow(mode), cats = recs('fcats').sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0) || (num(b.budget) || 0) - (num(a.budget) || 0) || norm(a.name).localeCompare(norm(b.name)));
   const planned = fSum(cats.filter(c => !c.nospend), 'budget'), spent = fSum(recs('ftx').filter(x => fEveryday(x) && x.date >= w.start && x.date <= w.end && x.date <= today()));
   const tags = {}; for (const x of recs('ftx')) for (const t of fTags(x)) tags[t.toLowerCase()] = (tags[t.toLowerCase()] || 0) + 1;
   const days = Math.max(0, diffDays(today(), w.end) + 1);
@@ -10511,7 +10535,7 @@ function dayPlanHTML(head = true, mode = '') {
   const doneLabel = x => ({ meal: 'Eaten', sup: 'Taken', routine: 'All done', bill: 'Paid' })[x.type] || 'Done';
   const hero = x => `<div class="dphero" data-dpheroopen="${esc(x.key)}" role="button" tabindex="0" aria-label="Open ${esc(x.label)}"><div class="dphk">${x.min != null && x.min > now + 20 ? 'Next · ' + hm(x.min) : 'Now' + (x.min != null ? ' · ' + hm(x.min) : '')}</div><div class="dpht"><span>${dpIcon(x)}</span>${esc(x.label)}</div>${x.sub && x.sub !== hm(x.min) ? `<div class="dphs">${esc(x.sub)}</div>` : ''}
     <div class="dphb"><button type="button" class="p" data-dphero="done" data-v="${esc(x.key)}">✓ ${doneLabel(x)}</button><button type="button" data-dphero="other" data-v="${esc(x.key)}">Something else</button><button type="button" data-dphero="later" data-v="${esc(x.key)}">Later</button></div></div>`;
-  const bar = `<div class="dpbar2"><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} / ${liters(g)} L</b><small>💧 ${liters(tot.water)} L water</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
+  const bar = `<div class="dpbar2"><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} of ${liters(g)} L</b><small>💧 ${liters(tot.water)} L water</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
   const pane = ([k, ic, label]) => {
     const isNow = k === cur, inPart = x => x.min != null && dpPart(x.min) === k;
     const tiles = open.filter(x => inPart(x) && !(isNow && (x === nu || x === supNow)));
@@ -11156,7 +11180,7 @@ function calEvents(from, to, all) {
   for (const g of recs('lgoals')) if (inR(g.due, from, to) && g.status !== 'Completed') add({ id: 'goal:' + g.id, cat: 'life', date: g.due, title: 'Deadline: ' + (g.name || 'goal'), imp: true, open: g.id, move: d => sv(g, { due: d }) });
   });
   safe('Life', () => {
-  for (const g of recs('gifts')) if (inR(g.date, from, to)) add({ id: 'gift:' + g.id, cat: 'life', date: g.date, title: `${g.occasion || 'Gift'}${g.for ? ': ' + g.for : ''}`, sub: g.name, imp: true, done: g.status === 'Given', toggle: () => sv(g, g.status === 'Given' ? { status: 'Bought' } : { status: 'Given', given: g.date }), open: g.id, move: d => sv(g, { date: d }) });
+  for (const g of recs('gifts')) { const gd = g.date ? nextBday(g, from) : ''; if (inR(gd, from, to)) add({ id: 'gift:' + g.id, cat: 'life', date: gd, title: `${g.occasion || 'Gift'}${g.for ? ': ' + g.for : ''}`, sub: g.name, imp: true, done: g.status === 'Given', toggle: () => sv(g, g.status === 'Given' ? { status: 'Bought' } : { status: 'Given', given: gd }), open: g.id, move: d => sv(g, { date: g.occasion === 'Birthday' ? g.date.slice(0, 4) + d.slice(4) : d }) }); }
   });
   safe('Life', () => {
   for (const x of recs('documents')) if (inR(x.expires, from, to)) add({ id: 'doc:' + x.id, cat: 'life', date: x.expires, title: 'Expires: ' + (x.name || 'document'), imp: true, open: x.id });
@@ -11288,7 +11312,7 @@ function calPageInner(host) {
   <div data-calweek></div>`;
   // the week review (terugblik, focus, zondag reset) lives under the calendar
   const wk = host.querySelector('[data-calweek]');
-  if (wk) { try { planWeek(wk); wk.querySelector('.viewhead')?.remove(); const h = document.createElement('h2'); h.className = 'calwh'; h.textContent = 'This week'; wk.prepend(h); } catch {} }
+  if (wk) { try { planWeek(wk, true); wk.querySelector('.viewhead')?.remove(); const h = document.createElement('h2'); h.className = 'calwh'; h.textContent = 'This week'; wk.prepend(h); } catch {} }
 }
 // beside the month and the week (below them on a phone): the chosen day, what's coming up and the bills of the week
 function calSideHTML(c, byDay) {
@@ -11357,7 +11381,7 @@ document.addEventListener('drop', e => { const d = e.target.closest?.('[data-cal
    Analyses look back over a period (7 days, 30 days, 3 months or a year; 30 days to start) and compare it with the
    period before. Trends as small charts, streaks and rhythm per weekday, and plain-language links between things
    ("after 7+ hours of sleep your mood is ..."). Charts use one colour per series and always carry a label. */
-const ANA_P = [[7, 'Week'], [30, 'Month'], [365, 'Year']];
+const ANA_P = [[7, 'Week'], [30, '30 days'], [365, 'Year']];
 const anaDays = () => { let n = 30; try { n = +localStorage.getItem('anaPeriod') || 30; } catch {} return ANA_P.some(p => p[0] === n) ? n : 30; };
 const dayList = (n, end = today()) => Array.from({ length: n }, (_, i) => addDays(end, i - n + 1));
 const avgOf = l => { const v = l.filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -11462,7 +11486,7 @@ function bodyAnalysis(host) {
 /* Plans: overview and analysis */
 function plansOverview(host) {
   const t = today(), trips = tripList().filter(tr => tripEnd(tr) >= t).slice(0, 3);
-  const bdays = recs('gifts').filter(g => g.date && g.date >= t && g.date <= addDays(t, 60)).sort((a, b) => a.date.localeCompare(b.date));
+  const bdays = recs('gifts').map(g => ({ ...g, date: nextBday(g, t) })).filter(g => g.date && g.date >= t && g.date <= addDays(t, 60)).sort((a, b) => a.date.localeCompare(b.date));
   const docs = recs('documents').filter(d => d.expires && d.expires <= addDays(t, 90)).sort((a, b) => a.expires.localeCompare(b.expires));
   host.innerHTML = `${head('Plans')}
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="gifts">+ Gift or birthday</button><button class="chip" data-act="new" data-v="ideas">+ Idea</button><button class="chip" data-act="new" data-v="documents">+ Document</button><button class="chip" data-act="go" data-v="care/trips">+ Trip</button></div>
@@ -11546,10 +11570,10 @@ function mindOverview(host) {
   const chip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Mind')}
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="meditation">+ Meditation</button><button class="chip" data-act="new" data-v="lgoals">+ Goal</button><button class="chip" data-act="go" data-v="care/vision">Vision</button></div>
-  <div class="tiles">${aTile('Routines today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active')}</div>
+  <div class="tiles">${aTile('Habits today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active')}</div>
   <div class="panels">
     ${panel('How do you feel?', `<p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => chip('mood', v)).join('')}</div><p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => chip('energy', v)).join('')}</div>`)}
-    ${panel('Routines today', hs.length ? `<div class="lwrap">${hs.map(h => `<button class="chip ${daysSet(h).has(t) ? 'on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${daysSet(h).has(t)}">${esc(h.name)}</button>`).join('')}</div>` : quiet('No routines for today.'), ['care/habits', 'Routines'])}
+    ${panel('Habits today', hs.length ? `<div class="lwrap">${hs.map(h => `<button class="chip ${daysSet(h).has(t) ? 'on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${daysSet(h).has(t)}">${esc(h.name)}</button>`).join('')}</div>` : quiet('No habits for today.'), ['care/habits', 'Habits'])}
     ${panel('What needs attention', `${!jToday ? '<p class="dline"><span>Journal</span><b>Not written today yet</b></p>' : ''}${behind.map(g => `<p class="dline"><span>${esc(g.name)}</span><b>${goalPct(g)}% · deadline ${esc(shortDate(g.due))}</b></p>`).join('')}${jToday && !behind.length ? quiet('All caught up. Nice.') : ''}`)}
     ${panel('Affirmation', (() => { const p = pnAffirmToday(L.pnShift || 0); if (p) return pnAffirmHTML(); let a = ''; try { a = C.affirmToday?.() || ''; } catch {} return a ? `<p class="lbig">${esc(a)}</p>` : quiet('No affirmation.'); })(), ['care/vision', 'Vision'])}
   </div>`;
@@ -11625,7 +11649,7 @@ function planToday(host) {
   const open = invLive().filter(r => INV_WANT.includes(invStatus(r))), toGo = open.reduce((n, r) => n + (invBudget(r) || 0), 0) + invSum(recs('movecosts').filter(c => !c.paid), 'budget');
   const mg = moveGoal(), saved = num(mg?.saved) || 0, m = moveMonth(), months = Math.max(1, (Number(m.slice(0, 4)) - new Date().getFullYear()) * 12 + Number(m.slice(5, 7)) - (new Date().getMonth() + 1));
   const fixed = fixedMonthly(), buf = goalNamed(/buffer|nood/i), duo = recs('fdebts').find(x => /duo|studie/i.test(x.name || ''));
-  let safe = null; try { safe = recs('faccounts').length ? fState().perDay : null; } catch {}
+  let safe = null; try { if (recs('faccounts').length) { const fs = fState(); safe = fs.noBal ? 'check' : fs.perDay; } } catch {}
   const posts = recs('posts').filter(p => p.date >= wk && p.date <= addDays(wk, 6) && p.stage !== 'Idea').length, postedW = recs('posts').filter(p => p.date >= wk && p.date <= addDays(wk, 6) && p.stage === 'Posted').length;
   const mo = today().slice(0, 7), inc = recs('deals').filter(x => x.status === 'Paid' && String(x.payBy || x.postBy || '').startsWith(mo)).reduce((n, x) => n + (num(x.fee) || 0), 0) + recs('ltk').filter(x => x.month === mo).reduce((n, x) => n + (num(x.amount) || 0), 0);
   const fol = recs('accounts').filter(a => a.active !== false).reduce((n, a) => n + (num(a.followers) || 0), 0);
@@ -11634,7 +11658,7 @@ function planToday(host) {
   <div class="panels ygoals">
     ${card('Moving out, summer 2027', P.house, [['Still needed', fEur0(toGo)], ['Saved', fEur0(saved)], ['Save per month', fEur0(Math.max(0, toGo - saved) / months)], ['To go', plural(months, 'month', 'months')]], [['Moving list', 'home/inventory'], ['Analysis', 'home/inventory'], ['Savings goals', 'money/plan']], toGo + saved ? 100 * saved / (toGo + saved) : 0)}
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
-    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
+    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', safe === 'check' ? 'Check your balance' : fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(safe === 'check' ? [['Check your balance', 'act:fcheck']] : []), ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
     ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
   </div>`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
@@ -11645,10 +11669,11 @@ async function bufferGoal() {
 }
 /* Life › Week: the Sunday reset */
 const RESET = [['prep', 'Meal prep for the week', 'kitchen/deals'], ['laundry', 'Laundry (when the basket is full)', ''], ['tidy', 'Tidying and chores for the week', 'home/chores'], ['fridge', 'Check the fridge and freezer', 'kitchen/pantry'], ['outfits', 'Plan outfits for the week', 'calendar'], ['train', 'Plan workouts (3)', 'fit/library'], ['content', 'Plan content for the week', 'social/plan'], ['away', 'Evenings you don\'t cook', 'kitchen/deals'], ['money', 'Check money and transfer', 'money/today']];
-function planWeek(host) {
-  const wk = weekMon(), last = Array.from({ length: 7 }, (_, k) => addDays(wk, k - (new Date().getDay() === 0 ? 0 : 7)));
-  const [a, b] = [last[0], last[6]], inR = d => d >= a && d <= b;
-  const nls = last.map(d => nlOn(d)), score = Math.round(nls.reduce((n, r, k) => n + nlScore(r, last[k]), 0) / 7 * 10) / 10;
+// the week review; `current` (the Calendar's This week block) counts this week up to today instead of the week before
+function planWeek(host, current = false) {
+  const wk = weekMon(), last = Array.from({ length: 7 }, (_, k) => addDays(wk, k - (current || new Date().getDay() === 0 ? 0 : 7))).filter(d => !current || d <= today());
+  const [a, b] = [last[0], last[last.length - 1]], inR = d => d >= a && d <= b;
+  const nls = last.map(d => nlOn(d)), score = Math.round(nls.reduce((n, r, k) => n + nlScore(r, last[k]), 0) / last.length * 10) / 10;
   const sl = recs('sleep').filter(x => inR(x.date) && num(x.hours)), sleepAvg = sl.length ? Math.round(sl.reduce((s, x) => s + num(x.hours), 0) / sl.length * 10) / 10 : null;
   const wo = recs('workouts').filter(x => inR(x.date) && x.done).length, posted = recs('posts').filter(p => inR(p.date) && p.stage === 'Posted').length;
   const spent = fSum(recs('ftx').filter(x => inR(x.date) && !x.bill && !x.transfer && !x.debt)), bought = recs('inventory').filter(r => inR(r.bought) && invStatus(r) === 'Gekocht').length;
@@ -11656,7 +11681,7 @@ function planWeek(host) {
   const key = 'reset:' + weekMon(addDays(today(), new Date().getDay() === 0 ? 1 : 0)); let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
   const it = C.prefs().intent || {};
   host.innerHTML = `${head('Week')}
-  <div class="tiles">${fTile('Dagcheck', `${score}/${NL_MAX}`, 'average per day')}${fTile('Sleep', sleepAvg != null ? sleepAvg + ' h' : '–', 'average')}${fTile('Workouts', String(wo), 'done')}${cl != null ? fTile('Clean', `${cl}/7`, 'days') : fTile('Posts', String(posted), 'posted')}</div>
+  <div class="tiles">${fTile('Day check', `${score}/${NL_MAX}`, 'average per day')}${fTile('Sleep', sleepAvg != null ? sleepAvg + ' h' : '–', 'average')}${fTile('Workouts', String(wo), 'done')}${cl != null ? fTile('Clean', `${cl}/${last.length}`, 'days') : fTile('Posts', String(posted), 'posted')}</div>
   <div class="panels">
     ${panel('Look back', `<div class="ylines"><p class="dline"><span>Spent</span><b>${eur(spent)}</b></p><p class="dline"><span>Posts published</span><b>${posted} of 3</b></p><p class="dline"><span>Bought for the move</span><b>${bought}</b></p>${cs.start && !cs.before ? `<p class="dline"><span>Smoking money this week</span><b>${eur(cs.weekSaved)}</b></p>` : ''}</div>
       ${cs.start && !cs.before && cs.weekSaved ? `<button class="btn small primary" data-act="cleanmove">${eur(cs.weekSaved)} to Verhuizen</button>` : ''}`)}
@@ -12875,13 +12900,15 @@ const PHASE_COACH = { Period: { nl: 'Period' }, Follicular: { nl: 'Follicular' }
 const PHASE_SHORT = new Proxy({}, { get: (_, ph) => cycleAdv(ph).filter(a => a.ev && a.chip).map(a => a.chip) });
 // Safe to spend: the same build as the cycle tile; the extra lines only show when the tile is wide enough (see .stmore)
 function moneyTile() {
-  const st = fState(), hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
+  const st = fState();
+  if (st.noBal) return `<div class="stcard money"><small>💶 Safe to spend today</small><b class="stbig sttxt">Check your balance</b><span>Enter what is in your accounts once to see what is safe to spend.</span><button type="button" class="btn small primary stcheck" data-act="fcheck">Check my balance</button></div>`;
+  const hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
   const spentToday = fSum(recs('ftx').filter(x => x.date === t && !x.transfer && !fMoved(x) && !x.bill));
   const next = st.due.filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
   const nextTxt = next ? `${next.bill.name || 'Bill'} ${E(next.amount)} ${next.date === t ? 'today' : `in ${plural(diffDays(t, next.date), 'day')}`}` : '';
   const pills = [st.billsBefore ? ['🧾', `Bills ${E(st.billsBefore)}`] : null, st.buf ? ['🛟', `Buffer ${E(st.buf)}`] : null, st.overdue.length ? ['⚠️', `${plural(st.overdue.length, 'bill')} overdue`] : null, ['💳', `Spent this pay ${E(fSum(recs('ftx').filter(x => x.date >= st.start && x.date <= t && !x.transfer && !fMoved(x) && !x.bill)))}`]].filter(Boolean);
   return `<button type="button" class="stcard money" data-overgo="money/today"><small>💶 Safe to spend today</small><b class="stbig">${hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay))}</b>
-    <span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday · ${plural(st.days, 'day')}` : 'this month'}</span>
+    <span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday · ${plural(st.days, 'day')}` : 'for the next 30 days'}</span>
     ${pills.length ? `<span class="stpills stmore">${pills.map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>` : ''}
     <span class="sttip stmore"><b>Today:</b> ${spentToday ? `you spent ${E(spentToday)}` : 'nothing spent yet'}</span>${nextTxt ? `<span class="stlast stmore">Next: ${esc(nextTxt)}</span>` : ''}</button>`;
 }
@@ -12960,13 +12987,13 @@ const drinkOf = (d, k) => k === 'water' ? num(waterOn(d)?.glasses) || 0 : num(nl
 async function drinkSet(d, k, v) { if (k === 'water') { const w = waterOn(d); try { w ? await put('water', w.id, { ...dataOf(w), glasses: v }) : await create('water', { date: d, glasses: v }); } catch {} return; } await nlSet({ [k]: v, ...(k === 'soda' || k === 'juice' ? { nosoda: false } : {}) }, d); }
 function foodLog(host) {
   const t = L.flDay || today(), meals = recs('meals').filter(m => m.date === t), g = sodaGoal(), wg = Number(C.prefs().waterGoal) || 8;
-  const slot = s => { const m = meals.filter(x => x.slot === s); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(titleOf).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button><button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
+  const slot = s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(titleOf).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button><button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
   const cnt = ([k, l, e]) => { const v = drinkOf(t, k); return `<div class="drink"><span>${e}</span><b>${esc(l)}</b><span class="drinkn"><button class="iconbtn small" data-drink="${k}" data-v="-1" aria-label="Less">${svg(P.minus)}</button><b>${v}</b><button class="iconbtn small" data-drink="${k}" data-v="1" aria-label="More">${svg(P.plus)}</button></span></div>`; };
   const sweet = drinkOf(t, 'soda') + drinkOf(t, 'juice');
   const last7 = dayList(7).map(d => [wdShort(d), drinkOf(d, 'soda') + drinkOf(d, 'juice')]);
   host.innerHTML = `<div class="viewhead"><h1>Food log</h1><span class="sub">${esc(niceDate(t))}</span></div>
     <div class="lplanhead"><button class="btn small" data-flday="-1">← Day before</button>${t !== today() ? '<button class="btn small" data-flday="0">Today</button>' : ''}</div>
-    <div class="panels">${panel('🍽 What you ate', MEALS.map(slot).join('') + '<p class="lnone">Tap 📷 to add a photo of what you ate.</p>')}
+    <div class="panels">${panel('🍽 What you ate', slotsFor(meals).map(slot).join('') + '<p class="lnone">Tap 📷 to add a photo of what you ate.</p>')}
       ${panel('🥤 What you drank', `<div class="drinks">${DRINKS.map(cnt).join('')}</div><p class="lnone">💧 ${drinkOf(t, 'water')} of ${wg} glasses of water · 🥤 ${sweet} sweet ${sweet === 1 ? 'drink' : 'drinks'}${`, this week’s goal: at most ${g} a day ${sweet <= g ? '✅' : '⚠️'}`}</p><p class="dsub">Soda and juice, last 7 days</p>${aBars(last7, { unit: '' })}`)}
       ${panel('👩🏾‍🍳 Cooking log', `${logRows(byDate('rreviews').slice(0, 5)) || quiet('After cooking, open the recipe review to add a photo, the real time and what you would change.')}`, ['kitchen/cooked', 'All'])}</div>`;
   if (host.dataset.flw) return; host.dataset.flw = '1';
