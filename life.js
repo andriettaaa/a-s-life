@@ -97,9 +97,16 @@ const P = {
 /* ---------- what each list holds ---------- */
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
 const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+// a new meal lands in the slot that fits the time of day; a meal with no slot (older ones) shows under Other
+const slotNow = (h = new Date().getHours()) => h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack';
+const inSlot = (m, s) => s === 'Other' ? !MEALS.includes(m.slot) : m.slot === s;
+const slotsFor = (list, base = MEALS) => list.some(m => !MEALS.includes(m.slot)) ? [...base, 'Other'] : base;
 const STORES = ['Dirk', 'Aldi', 'Albert Heijn'];
 const UNITS = ['stuks', 'gram', 'ml', 'portie'];
 const CLEAN_TRIGGERS = ['Na het eten', 'Stress', 'Verveling', 'Sociaal', 'Ochtend', 'Anders'];
+// some stored values are Dutch from before the app went English: they stay as they are in your data and show in English
+const OPT_EN = { 'Na het eten': 'After eating', Verveling: 'Boredom', Sociaal: 'Social', Ochtend: 'Morning', Anders: 'Other', Trek: 'Craving', Gebruikt: 'Smoked', Gekocht: 'Bought', 'Nog proberen': 'To try', Gedaan: 'Done', Bewaard: 'Saved', Precies: 'Exact', Bijna: 'Close', Ja: 'Yes', Misschien: 'Maybe', Nee: 'No' };
+const optEn = o => OPT_EN[o] || o;
 const CLEAN_HELPS = ['Snack of kauwgom', 'Thee', 'Wandeling', 'Ademhaling', 'Iemand appen', 'Journalen', 'Content bedenken', 'Douchen', 'Iets anders'];
 // what kind of dish a recipe is, per category: the suggestions in the editor and the second filter row
 const DISH_TYPES = {
@@ -177,6 +184,8 @@ const inFreezer = () => recs('ingredients').filter(i => i.location === 'Vriezer'
 const freezerAge = i => i.frozen ? Math.round((fromISO(today()) - fromISO(i.frozen)) / 864e5) : null;
 const HELPS = ['Stop smoking'];
 const FEELS = ['Comfort', 'Light', 'Fresh', 'Hearty', 'Quick', 'Savoury', 'Sweet', 'Spicy'];
+// the review after cooking: how your body felt afterwards and what to change next time
+const REV_AFTER = ['Light', 'Full', 'Energised', 'Heavy'], REV_NEXT = ['More spice', 'Less salt', 'Double it'];
 const TEXTURES = ['Crispy', 'Creamy', 'Crunchy', 'Soft', 'Chewy', 'Saucy', 'Dry', 'Mushy'];
 const QUIT = 'Stop smoking', helpsQuit = r => [].concat(r.helps || []).includes(QUIT);
 // pantry and kitchen gear speak Dutch; older English categories are translated by Kitchen › Settings › Tidy up
@@ -260,8 +269,13 @@ const INV_PRIO = ['Eerste week', 'Binnen 3 maanden', 'Later'];
 const INV_CATS = ['Meubels', 'Keukenspullen', 'Apparaten', 'Decoratie', 'Textiel', 'Opbergen', 'Elektronica', 'Gereedschap', 'Buiten', 'Schoonmaak', 'Overig'];
 const MOVE_TYPES = ['Borg en huur', 'Verhuizen', 'Klussen', 'Aansluitingen', 'Overig'];
 const INV_OLD = { status: { Wishlist: 'Idee', Ordered: 'Besteld', Have: 'Gekocht', Returned: 'Teruggestuurd', Gone: 'Weg' }, priority: { 'Must-have': 'Eerste week', Handig: 'Later', 'Kan later': 'Later' }, category: { Furniture: 'Meubels', Kitchenware: 'Keukenspullen', Appliances: 'Apparaten', 'Home Decor': 'Decoratie', Linens: 'Textiel', Storage: 'Opbergen', Electronics: 'Elektronica', Tools: 'Gereedschap', 'Outdoor Equipment': 'Buiten', Miscellaneous: 'Overig' } };
-const invStatus = r => INV_OLD.status[r.status] || r.status || 'Gekocht';
+const invStatus = r => INV_OLD.status[r.status] || r.status || 'Idee';
 const FREQ = { 'Daily': 1, 'Every 2 days': 2, 'Twice a week': 3, 'Weekly': 7, 'Every 2 weeks': 14, 'Monthly': 30, 'Every 3 months': 91, 'Every 6 months': 182, 'Yearly': 365 };
+// hours as 7h05; rounds to whole minutes first so 7.999 reads 8h00, never 7h60
+const hoursHM = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+// the heading of an empty list, in plain words ("No body yet" reads odd)
+const EMPTY_TITLE = { body: 'No measurements yet' };
+const emptyTitle = K => EMPTY_TITLE[K.kind] || `No ${K.many.toLowerCase()} yet`;
 const mins = n => n ? (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ' ' + (n % 60) + ' min' : ''}` : `${n} min`) : '';
 const totalTime = r => (num(r.prep) || 0) + (num(r.cook) || 0);
 const RATE_KEY = k => { const f = KINDS[k]?.fields.find(f => f.type === 'rating' && ['rating', 'score'].includes(f.k)) || KINDS[k]?.fields.find(f => f.type === 'rating'); return f?.k; };
@@ -558,9 +572,11 @@ const KINDS = {
       F('liked', 'Ingredients I liked', 'multi', { options: [] }), F('disliked', 'Ingredients I didn’t like', 'multi', { options: [] }),
       F('effort', 'Effort', 'select', { options: ['Easy', 'OK', 'Too much work'], half: 1 }), F('portion', 'Portion', 'select', { options: ['Too little', 'Just right', 'Too much'], half: 1 }),
       F('reheat', 'Next day / reheated', 'select', { options: ['Great', 'OK', 'Not good', 'Didn’t try'], half: 1 }), F('mins', 'It really took', 'num', { unit: 'min', half: 1 }),
+      F('againIn', 'Make it again in', 'select', { options: ['2 weeks', 'Monthly'], half: 1 }), F('feltAfter', 'After eating I felt', 'select', { options: REV_AFTER, half: 1 }),
+      F('nextTime', 'Next time', 'multi', { options: REV_NEXT }),
       F('photo', 'Photo of your dish', 'photo'), F('notes', 'What I’d change', 'long')],
     title: r => relName(r.recipe) || 'Review', sorts: [['-date', 'Newest']],
-    sub: r => [r.date && niceDate(r.date), r.score ? stars(r.score) : '', r.again ? `again: ${r.again.toLowerCase()}` : ''].filter(Boolean).join(' · ')
+    sub: r => [r.date && niceDate(r.date), r.score ? stars(r.score) : '', r.again ? `again: ${(r.againIn || r.again).toLowerCase()}` : '', r.feltAfter ? 'felt ' + r.feltAfter.toLowerCase() : '', [].concat(r.nextTime || []).join(', ').toLowerCase()].filter(Boolean).join(' · ')
   },
   inbox: {
     one: 'link', many: 'Inbox', facet: 'status',
@@ -580,7 +596,7 @@ const KINDS = {
       F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], keep: 1, seg: 1, main: 1 }),
       F('ate', 'Eaten', 'check', { half: 1 }), F('photo', 'Photo of what you ate', 'photo'), F('notes', 'Notes', 'long')],
     title: r => ((r.parts || []).length > 1 ? partsTitle(r.parts) : '') || relName(r.recipe) || relNames(r.ing).join(', ') || r.what || (r.away ? 'Not at home' : '') || r.slot || 'Meal',
-    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot].filter(Boolean).join(' · ')
+    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot, r.fromLeft ? 'leftover' : ''].filter(Boolean).join(' · ')
   },
   mealprep: {
     one: 'meal prep', many: 'Meal prep', facet: 'status',
@@ -671,10 +687,10 @@ const KINDS = {
   },
   cleanlog: {
     one: 'moment', ones: 'moments', many: 'Clean log', facet: 'type',
-    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }), F('type', 'What', 'select', { options: ['Trek', 'Gebruikt', 'Gekocht'], half: 1 }), F('trigger', 'When', 'select', { options: CLEAN_TRIGGERS, half: 1 }),
+    fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }), F('type', 'What', 'select', { options: ['Trek', 'Gebruikt', 'Gekocht'], half: 1, show: optEn }), F('trigger', 'When', 'select', { options: CLEAN_TRIGGERS, half: 1, show: optEn }),
       F('amount', 'Amount', 'money', { half: 1 }), F('count', 'How many', 'num', { half: 1 }), F('helped', 'What helped', 'multi', { options: CLEAN_HELPS }), F('notes', 'Notes', 'long')],
     title: r => `${r.type || 'Moment'} · ${r.date ? shortDate(r.date) : ''}`, sorts: [['-date', 'Newest']],
-    sub: r => [r.time, r.trigger, [].concat(r.helped || []).join(', '), num(r.amount) ? eur(num(r.amount)) : ''].filter(Boolean).join(' · ')
+    sub: r => [r.time, optEn(r.trigger), [].concat(r.helped || []).join(', '), num(r.amount) ? eur(num(r.amount)) : ''].filter(Boolean).join(' · ')
   },
   ltk: {
     one: 'LTK month', many: 'LTK',
@@ -1033,6 +1049,7 @@ const KINDS = {
     one: 'exercise', many: 'Exercises', facet: 'muscles',
     fields: [F('name', 'Name'), F('muscles', 'Muscles', 'multi', { options: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves', 'Full body', 'Cardio'] }),
       F('equipment', 'Equipment', 'multi', { options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Kettlebell', 'Machine', 'Cable', 'Resistance band', 'Mat', 'Bench', 'Pull-up bar', 'Other'] }),
+      F('step', 'Smallest weight step', 'num', { unit: 'kg', half: 1 }),
       F('vw', 'Video from your library', 'rel', { to: 'vworkouts' }), F('link', 'Other video or how-to link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z']], sub: r => [[].concat(r.muscles || []).join(', '), [].concat(r.equipment || []).join(', '), r.vw && L.byId[r.vw] ? '▶ ' + relName(r.vw) : ''].filter(Boolean).join(' · '),
     side: r => { const p = prOf(r.id); return p ? `PR ${p.weight} kg × ${p.reps || 1}` : ''; }
@@ -1054,7 +1071,7 @@ const KINDS = {
   ftx: {
     one: 'purchase', many: 'Purchases',
     fields: [F('name', 'What'), F('amount', 'Amount', 'money', { half: 1 }), F('date', 'Date', 'date', { half: 1 }),
-      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('tags', 'Tags', 'multi', { options: ['wishlist', 'verhuizen'] }), F('items', 'What you bought', 'buys'), F('returnBy', 'Return by (if you might send it back)', 'date', { half: 1 }), F('receipt', 'Receipt photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('account', 'Paid from', 'rel', { to: 'faccounts', half: 1 }), F('tags', 'Tags', 'multi', { options: ['wishlist', 'verhuizen'] }), F('items', 'What you bought', 'buys'), F('returnBy', 'Return by (if you might send it back)', 'date', { half: 1, when: D => !['meal', 'drink', 'none', 'habit'].includes(catFollow(D)) }), F('receipt', 'Receipt photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['-date', 'Newest'], ['-amount', 'Biggest'], ['name', 'A to Z']],
     sub: r => [niceDate(r.date), relName(r.category), relName(r.account), r.bill ? 'bill' : r.debt ? 'debt payment' : '', isWishTx(r) ? 'wishlist' : ''].filter(Boolean).join(' · '),
     side: r => eur(num(r.amount)),
@@ -1215,7 +1232,7 @@ const KINDS = {
       F('brand', 'Brand', 'text', { half: 1 }), F('set', 'From set', 'rel', { to: 'nsets', half: 1 }), F('num', 'Number in the set', 'text', { half: 1 }), F('wanted', 'Still want it', 'check'),
       F('photo', 'Photo or swatch', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('ml', 'Volume (ml)', 'num', { half: 1 }),
       F('score', 'Score', 'rating'), F('coverage', 'Coverage', 'select', { options: ['1 laag', '2 lagen', '3 lagen'], half: 1 }), F('spread', 'How it spreads', 'multi', { options: ['Zelfnivellerend', 'Strepen', 'Te dun', 'Te dik', 'Krimpt'] }),
-      F('truecol', 'Colour vs the bottle', 'select', { options: ['Precies', 'Bijna', 'Anders'], half: 1 }), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
+      F('truecol', 'Colour vs the bottle', 'select', { options: ['Precies', 'Bijna', 'Anders'], half: 1, show: optEn }), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1, show: optEn }), F('notes', 'Notes', 'long')],
     title: r => r.name || (r.set && L.byId[r.set] ? nSetCode(L.byId[r.set]) + ' ' + (r.num || '') : 'Colour'),
     sub: r => [nCode(r), r.finish, r.brand, r.wanted ? '🛒 want' : ''].filter(Boolean).join(' · ')
   },
@@ -1257,7 +1274,7 @@ const KINDS = {
   ntuts: {
     one: 'tutorial', many: 'Nail tutorials', facet: 'cats', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('url', 'Link (TikTok, YouTube, Instagram)', 'url'), F('cats', 'Category', 'multi', { options: NTUT_CATS.map(c => c[0]) }), F('subs', 'Topic', 'multi', { options: NTUT_CATS.flatMap(c => c[1]) }),
-      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1 }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
+      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
     sub: r => [tutSource(r.url), [].concat(r.cats || []).join(', '), r.status].filter(Boolean).join(' · ')
   },
   cyclelog: {
@@ -1702,7 +1719,7 @@ const tileList = (list, n = 3) => list.length ? `<div class="lrows">${list.slice
 function kitchenTile() {
   const t = today(), meals = recs('meals').filter(m => m.date === t), groc = recs('ingredients').filter(i => i.list).length;
   return tileBody([
-    part('kitchen', 'meals', `<div class="lslots">${MEALS.filter(s => s !== 'Snack' || meals.some(m => m.slot === s)).map(s => { const m = meals.filter(x => x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button></div>`; }).join('')}</div>`),
+    part('kitchen', 'meals', `<div class="lslots">${slotsFor(meals, MEALS.filter(s => s !== 'Snack' || meals.some(m => m.slot === s))).map(s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${s === 'Other' ? '' : `<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button>`}</div>`; }).join('')}</div>`),
     part('kitchen', 'groc', `<button class="chip link" data-act="go" data-v="kitchen/groceries">${groc ? plural(groc, 'thing') + ' on your grocery list' : 'Grocery list is empty'}</button>`)
   ]);
 }
@@ -1744,7 +1761,7 @@ function careTile() {
     part('care', 'trip', (() => { const nt = nextTrip(); return nt ? `<p class="dline"><span>${esc(tripName(nt))}</span><b><button class="chip link" data-act="go" data-v="care/trips">${esc(tripWhen(nt))}</button></b></p>` : ''; })()),
     part('care', 'quit', (() => { const st = quitStats(); return st ? `<p class="dline"><span>Smoke-free</span><b><button class="chip link" data-act="go" data-v="kitchen/quit">${plural(st.days, 'day')} · ${fEur0(st.saved)} kept</button></b></p>` : ''; })()),
     part('care', 'sups', doses ? `<p class="dline"><span>Supplements</span><b>${Math.min(taken, doses)} of ${doses} taken</b></p>` : ''),
-    partsOff('care').includes('cycle') ? '' : cy.last ? `<p class="dline"><span>Cycle</span><b>${cy.open ? 'period, day ' + cy.day : 'day ' + cy.day + ', next ' + relDay(cy.next)}</b></p>` : '',
+    partsOff('care').includes('cycle') ? '' : cy.last ? `<p class="dline"><span>Cycle</span><b>${cy.open ? 'period, day ' + cy.day : cy.late ? 'period ' + plural(cy.late, 'day') + ' late' : 'day ' + cy.day + ', next ' + relDay(cy.next)}</b></p>` : '',
     partsOff('care').includes('appt') ? '' : appt ? `<p class="dline"><span>Next appointment</span><b>${esc(titleOf(appt))}, ${esc(relDay(appt.date))}${appt.time ? ' ' + esc(appt.time) : ''}</b></p>` : '',
     partsOff('care').includes('skin') ? '' : prods.length || rt.pick.length ? `<p class="dsub">${eve ? esc(rt.type || 'Evening') : 'Morning'} skincare</p><div class="lwrap">${prodChips(prods)}</div>${rt.pick.length ? `<p class="lnone">Choose one acid:</p><div class="lwrap">${prodChips(rt.pick)}</div>` : ''}` : '',
     part('care', 'routine', routineTile()),
@@ -1804,7 +1821,7 @@ const SECTIONS = [
     groups: { mind: ['Mind', P.pen], body: ['Body', P.pulse], plans: ['Plans', P.star], wish: ['Wishlists', P.heart] },
     // a third layer inside a group: Body › Health, Train, Beauty
     subs: { body: { health: ['Health', P.moon], train: ['Train', P.run], beauty: ['Beauty', P.drop] } },
-    views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar],
+    views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar], ['plan/sources', 'Sources', P.book],
       ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Habits', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
       ['body/today', 'Overview', P.grid, 'body'], ['care/routines', 'Routines', P.repeat, 'body'],
       ['care/overview', 'Overview', P.grid, 'body', 'health'], ['care/bodycare', 'Teeth & body', P.sparkle, 'body', 'beauty'], ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
@@ -1838,10 +1855,10 @@ const MERGES = { kov: ['Today', P.grid], fnow: ['Plan', P.sun], fwo: ['Workouts'
   uit: ['Spending', P.coins], clean: ['Cleaning', P.broom], move: ['Moving', P.box], collab: ['Collabs', P.handshake] };
 const NAV_FIX = {
   plan: { groups: { wish: ['Wishlist', P.heart], stats: ['Stats', P.trend], plans: ['Life admin', P.star] }, subs: { mind: { dagboek: ['Journal', P.pen], groei: ['Growth', P.target], visie: ['Vision', P.sparkle] }, body: { health: ['Health', P.heart] } },
-    hide: ['week', 'weekplan', 'todo', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
+    hide: ['week', 'weekplan', 'todo', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
     set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Routines', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
-      'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Symptoms'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
+      'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Health'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
       'fit/routine': ['Routine', 0, 0, 'fnow'], 'fit/log': ['Log', 0, 0, 'fnow'], 'fit/workouts': ['Workouts', 0, 0, 'fwo'], 'fit/library': ['Videos', 0, 0, 'fwo'], 'fit/plans': ['Plans', 0, 0, 'fwo'], 'fit/exercises': ['Exercises'], 'fit/fgoals': ['Goals', 0, 0, 'fprog'], 'fit/body': ['Body', 0, 0, 'fprog'],
       'care/skin': ['Routine', 0, 0, 'huid'], 'care/skinmonth': ['Month', 0, 0, 'huid'], 'care/diary': ['Journal', 0, 0, 'huid'], 'care/beauty': ['Products'], 'care/hair': ['Hair'], 'care/perfume': ['Perfume'],
       'fit/res': ['Training', 'body', '', 'kennis'], 'care/skinres': ['Skin', 'body', '', 'kennis'],
@@ -1906,7 +1923,7 @@ const PAGES = {
   'care/bdeals': { title: 'Beauty deals', segs: [{ key: 'deals', label: 'This week', kind: 'bdeals', fill: bdealFill, tools: false }, { kind: 'bshops' }, { kind: 'bdeals', label: 'All deals' }] },
   'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] },
   'care/today': { render: careToday, adds: ['mindful', 'lgoals', 'courses', 'hobbies', 'habits', 'routines', 'journal', 'sleep', 'beauty', 'supplements', 'appts', 'symptoms', 'meditation', 'ideas', 'gifts', 'documents'] },
-  'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkBtn('beauty')}${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : ''}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
+  'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : checkBtn('beauty', 'Check stock')}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
   'care/skin': { render: skinWeek, adds: ['beauty'] },
   'care/skinmonth': { render: skinMonth, adds: ['skintech', 'beauty'] },
   'care/skintech': { title: 'Techniques', segs: [{ kind: 'skintech' }] },
@@ -1914,7 +1931,7 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() }, { kind: 'suplog' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
@@ -1950,6 +1967,7 @@ const PAGES = {
   'social/shop': { render: shopPage, adds: ['beauty', 'nprods', 'inventory', 'wishes', 'posts'] },
   'care/learned': { render: learnedPage, adds: ['reslinks'] },
   'care/routines': { render: routinesPage, adds: ['rtn'] },
+  'plan/sources': { title: 'Sources', render: sourcesPage },
   'care/overview': { render: careOverview, adds: ['beauty', 'devices', 'brushlog', 'appts', 'supplements'] },
   'care/bodycare': { render: bodyCarePage, adds: ['beauty', 'devices', 'brushlog', 'appts'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
@@ -2057,6 +2075,96 @@ function stampWish(kind, id, data) {
   const dropped = kind === 'wishes' ? data.status === 'Dropped' || (data.archived && data.status !== 'Bought') : kind === 'inventory' ? ['Returned', 'Gone', 'Teruggestuurd', 'Weg'].includes(data.status) : kind === 'beauty' || kind === 'supplements' ? !!data.wish : kind === 'fwait' ? data.status === 'Let go' : !!data.dropped;
   return { ...data, wishOut: dropped ? 'dropped' : 'bought', wishOutOn: today() };
 }
+/* ---------- follow-up questions: right after you save something, the logical next steps as suggestions you tap or skip ----------
+   (DESIGN: Follow-up questions in the rest of the app). Nothing happens unless you tap it. */
+L.fuQueue = L.fuQueue || [];
+// clothing: a clothing category or a clothing shop (for a new closet piece)
+const FU_CLOTHES = /cloth|kleding|shoes|schoenen|fashion|zara|h ?& ?m|\bhm\b|arket|\bcos\b|mango|primark|uniqlo|zalando|about you|weekday|monki|other stories|massimo|bershka|pull ?& ?bear|stradivarius|na-kd|nakd|shein|vinted|asos|wehkamp|nike|adidas|only\b|vero moda|costes|we fashion|sissy.?boy|guess|levi|tommy|calvin|esprit|c ?& ?a\b/i;
+const FU_SHOPS = /kruidvat|etos|douglas|ici paris|sephora|rituals|lookfantastic|notino|di\b|holland|ah\b|albert heijn|jumbo|action|hema|ikea|zara|h&m|primark|bol\b|amazon|coolblue|mediamarkt|blokker|xenos|jysk|kwantum/i;
+// recent expenses that could be this purchase: last 3 weeks, everyday spends, not yet linked to it, the best match first
+function fuSpends(id, re, price) {
+  const t = today(), from = addDays(t, -21);
+  return recs('ftx').filter(x => x.date >= from && x.date <= t && fEveryday(x) && !(x.items || []).some(e => e.id === id) && (!re || re.test(`${x.name} ${titleOf(L.byId[x.category] || {})}`)))
+    .sort((a, b) => (price ? Math.abs((num(a.amount) || 0) - price) - Math.abs((num(b.amount) || 0) - price) : 0) || b.date.localeCompare(a.date)).slice(0, 3);
+}
+const fuSpendChip = (x, k, r) => [`💶 ${eur(num(x.amount) || 0)} at ${shopOfTx(x.name) || x.name} · ${shortDate(x.date)}`, () => save(x, { items: [...[].concat(x.items || []), { k, id: r.id, n: titleOf(r), q: 1 }] })];
+// one sheet with the questions as cards; a tapped chip runs once and is marked
+function fuSheet(title, cards) {
+  cards = cards.filter(c => c && c.chips?.length); if (!cards.length) return;
+  const run = new Map(); let n = 0;
+  const html = cards.map(c => `<div class="fucard"><b>${c.t}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}<div class="lwrap">${c.chips.map(([l, fn]) => { const k = 'f' + n++; run.set(k, fn); return `<button type="button" class="chip" data-fu="${k}">${esc(l)}</button>`; }).join('')}</div></div>`).join('');
+  const sh = C.sheet({ title, body: `<p class="lnone">Tap what fits, skip the rest.</p><div class="fucards">${html}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-fu]'); if (!b || b.disabled) return; const fn = run.get(b.dataset.fu); b.disabled = true;
+    b.closest('.lwrap').querySelectorAll('.chip').forEach(x => { x.disabled = true; }); b.setAttribute('aria-pressed', 'true');
+    L.noFollow = true; try { await fn?.(); } catch (err) { console.error(err); C.toast('Could not save. Try again.'); } finally { L.noFollow = false; } });
+}
+const toList = (name, category = 'Verzorging') => create('ingredients', { name, list: true, stock: false, category }).then(() => C.toast('On your shopping list'));
+const NEXT_APPT = { Dentist: [182, 'Dentist check-up'], Hair: [56, 'Hair'], Nails: [21, 'Nails'], Physio: [14, 'Physio'], Beauty: [42, 'Beauty'], Massage: [42, 'Massage'] };
+// what changed, and which questions follow from it
+function followCheck(kind, id, before, data) {
+  if (L.batch || L.noFollow || !C) return;
+  const r = { ...data, id, kind }, was = before || {}, isNew = !before;
+  const q = () => {
+    // Kitchen: "I made this" on a recipe, or a planned meal with a recipe ticked as eaten
+    if (kind === 'recipes' && (num(r.cooks) || 0) > (num(was.cooks) || 0)) return cookFollow(L.byId[id] || r, recs('meals').find(m => m.date === today() && m.recipe === id && !m.fromLeft));
+    if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
+    // Training: a workout with logged sets (the trainings sheet calls fitFollow itself)
+    if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
+    if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
+      const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
+      const isSkin = !['Fragrance', 'Makeup', 'Teeth'].includes(r.type);
+      const clashFor = when => { try { const l = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && (b.ampm === when || b.ampm === 'Both')); l.push(r); l.eve = when === 'PM'; return skinClashes(l); } catch { return []; } };
+      const setWhen = when => { const cur = L.byId[id] || r; return save(cur, { ampm: when, ...(when !== 'PM' ? { amDays: [...WEEKDAYS] } : {}), ...(when !== 'AM' ? { pmDays: [...WEEKDAYS] } : {}) }); };
+      const cAM = clashFor('AM'), cPM = clashFor('PM');
+      return fuSheet(`${titleOf(r)} added`, [
+        !r.opened && r.openQ !== 'Today' ? { t: '📅 Opened it today?', sub: num(r.pao) ? `Good for ${r.pao} months after opening` : 'Starts the time it keeps after opening', chips: [['Yes, today', () => save(L.byId[id] || r, { openQ: 'Today', opened: today() })], ['Not yet', () => save(L.byId[id] || r, { openQ: 'Sealed', opened: '' })]] } : null,
+        isSkin && !r.ampm ? { t: '🌗 In your routine', sub: [cAM.length ? `⚠️ Morning: ${cAM[0]}` : '', cPM.length ? `⚠️ Evening: ${cPM[0]}` : ''].filter(Boolean).join(' ') || 'Morning, evening or both', chips: [['☀️ Morning', () => setWhen('AM')], ['🌙 Evening', () => setWhen('PM')], ['Both', () => setWhen('Both')], ['Not yet', () => { }]] } : null,
+        { t: '🔁 Does it replace one?', sub: 'The old one moves to finished', chips: [...same.map(b => [titleOf(b), () => save(b, { finished: true, finishedOn: today() })]), ['No, it is extra', () => { }]] },
+        { t: '💶 Link the spend', chips: fuSpends(id, FU_SHOPS, num(r.price)).map(x => fuSpendChip(x, 'beauty', r)) }]);
+    }
+    if (kind === 'supplements' && !was.finished && r.finished) return fuSheet(`${titleOf(r)} is finished`, [
+      { t: '💊 What now?', chips: [['🛒 Buy again: on my list', () => toList(titleOf(r))], ['🔄 Try another', () => { C.closeSheet(); openEditor('supplements', null, { notes: `Instead of ${titleOf(r)}` }); }], ['✋ Stop', () => { }]] }]);
+    if (kind === 'wishes' && was.status !== 'Bought' && r.status === 'Bought') return fuSheet(`${titleOf(r)} bought 🎉`, [
+      { t: '🏠 Where does it go?', chips: [['👗 Into my closet', () => { const cid = C.uuid(); return C.closetAdd?.(cid, { name: titleOf(r), price: num(r.price), photo: r.photo || '', url: r.url || '' }).then(() => C.closetPatch?.(cid, { status: 'closet', bought: today() })); }], ['🛋️ Into my home', () => create('inventory', { name: titleOf(r), status: 'Gekocht', bought: today(), price: num(r.price), photo: r.photo || '' })], ['Neither', () => { }]] },
+      { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'wishes', r)) }]);
+    if (kind === 'appts' && !was.done && r.done) { const nx = NEXT_APPT[r.type], when = addDays(r.date || today(), nx?.[0] || 0);
+      return fuSheet(`${titleOf(r)} done`, [
+        num(r.price) ? { t: '💶 Cost to Money', chips: [[`Add ${eur(num(r.price))} as a spend`, () => create('ftx', { name: titleOf(r), amount: num(r.price), date: r.date || today(), appt: id })], ['Already in there', () => { }]] } : null,
+        nx ? { t: '📅 Next appointment', sub: `Usually after ${nx[0] >= 56 ? Math.round(nx[0] / 30) + ' months' : Math.round(nx[0] / 7) + ' weeks'}`, chips: [[`Plan around ${shortDate(when)}`, () => create('appts', { type: r.type, what: nx[1], date: when, provider: r.provider || '', place: r.place || '' })], ['Not now', () => { }]] } : null]); }
+    if (kind === 'chores' && r.last === today() && was.last !== today()) { const f = FREQ[r.freq]; let ran = '';
+      return fuSheet(`${titleOf(r)} done ✨`, [
+        { t: '🧴 Ran out of something?', sub: f ? `Next time: ${shortDate(addDays(today(), f))} (${r.freq.toLowerCase()})` : '', chips: [['Cleaner', () => toList('Cleaner', 'Huishouden')], ['Sponges', () => toList('Sponges', 'Huishouden')], ['Bin bags', () => toList('Bin bags', 'Huishouden')], ['Something else…', () => { ran = (prompt('What ran out?') || '').trim(); return ran ? toList(ran, 'Huishouden') : null; }]] }]); }
+    if (kind === 'inventory' && invStatus(r) === 'Gekocht' && (isNew || invStatus(was) !== 'Gekocht')) return fuSheet(`${titleOf(r)} bought`, [
+      !r.room ? { t: '🛋️ Which room?', chips: ROOMS.slice(0, 8).map(x => [roomName ? roomName(x) : x, () => save(L.byId[id] || r, { room: x })]) } : null,
+      { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'inventory', r)) },
+      { t: '🧾 Receipt and warranty', chips: [['Add receipt or warranty', () => { C.closeSheet(); openEditor('inventory', id); }], ['Not needed', () => { }]] }]);
+    if (kind === 'naillog' && isNew && r.what !== 'Removed' && r.what !== 'Care') return fuSheet('Nails done 💅', [
+      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null,
+      { t: '🗓️ Redo', chips: [['In 3 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 21) })], ['In 4 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 28) })], ['Not now', () => { }]] }]);
+  };
+  // after the editor closed: the questions come next
+  setTimeout(() => { try { q(); } catch (e) { console.error(e); } }, 450);
+}
+
+/* after cooking: what is used up in your pantry, what happens to the leftovers, then the review. Nothing changes unless you tap. */
+function cookFollow(rec, meal) {
+  if (!rec) return;
+  // once per dish and day: "I made this" and ticking the planned meal as eaten ask the same
+  const d = meal?.date || today(), key = rec.id + '|' + d; if ((L.fuCook ||= new Set()).has(key)) return; L.fuCook.add(key);
+  const ings = [].concat(rec.ingredients || []).map(i => L.byId[i]).filter(i => i && i.stock).slice(0, 6);
+  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => C.toast(`${i.name} is on your shopping list`));
+  const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
+  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
+  const tmr = addDays(d, 1), m = meal && L.byId[meal.id];
+  const fridge = where => create('ingredients', { name: 'Leftover: ' + titleOf(rec), category: 'Restjes', stock: true, portions: 1, ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) });
+  const left = (!m || (['Lunch', 'Dinner'].includes(m.slot) && !m.leftover)) ? { t: '🥡 Leftovers?', sub: 'So nothing goes to waste', chips: [
+    ['🥪 Lunch tomorrow', async () => { await create('meals', { date: tmr, slot: 'Lunch', recipe: rec.id, fromLeft: true }); if (m) await save(L.byId[m.id] || m, { leftover: 'Fridge' }); C.toast(`On your lunch plan for ${tmr === addDays(today(), 1) ? 'tomorrow' : shortDate(tmr)}`); }],
+    ['🧊 Freezer', () => m ? leftover(m.id, 'Freezer') : fridge('Freezer').then(() => C.toast('Leftover in the freezer'))],
+    ['None', () => m ? save(L.byId[m.id] || m, { leftover: 'None' }) : null]] } : null;
+  const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, left, review]);
+}
+
 async function put(kind, id, data) {
   data = stampWish(kind, id, applyRule(kind, id, data));
   const before = L.byId[id] ? { ...L.byId[id] } : null;
@@ -2064,6 +2172,7 @@ async function put(kind, id, data) {
   apply(id, kind, data);
   try { await C.sbWrite('records', 'up', { user_id: C.uid(), id, kind, data, updated_at: new Date().toISOString() }); }
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
+  try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -2145,7 +2254,23 @@ function cycleStats() {
   const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : 28;
   const last = starts[starts.length - 1] || '';
   const open = recs('cycles').find(c => c.start === last && !c.end);
-  return { avg, last, open, guessed: !recent.length, day: last ? diffDays(last, today()) + 1 : 0, next: last ? addDays(last, avg) : '' };
+  const next = last ? addDays(last, avg) : '', late = last && !open && next < today() ? diffDays(next, today()) : 0;
+  return { avg, last, open, guessed: !recent.length, day: last ? diffDays(last, today()) + 1 : 0, next, late };
+}
+// one phase model for the whole app: ovulation is about 14 days before the next period (the logged one, or the expected one).
+// Period from day 1 until the logged end (or day 5), Ovulation from a day before to a day after, Follicular before it, Luteal after it
+function phaseOnDate(d) {
+  if (!d) return null;
+  const cs = recs('cycles').filter(c => c.start).sort((a, b) => a.start.localeCompare(b.start)), t = today();
+  let i = -1; for (let k = 0; k < cs.length; k++) if (cs[k].start <= d) i = k;
+  if (i < 0) return null;
+  const c = cs[i], st = cycleStats();
+  let start = c.start, end = c.end && c.end >= c.start ? c.end : (c.start <= t && diffDays(c.start, t) < 10 ? t : addDays(c.start, 4)), next = cs[i + 1]?.start || addDays(start, st.avg);
+  // a day in a cycle still to come: roll the expected cycle forward (not while the period is late, then the future is unknown)
+  if (!cs[i + 1] && d > t && d >= next) { if (st.late) return null; while (d >= next) { start = next; end = addDays(start, 4); next = addDays(start, st.avg); } }
+  if (diffDays(start, d) >= 45) return null;
+  const ov = addDays(next, -14);
+  return d <= end ? 'Period' : d < addDays(ov, -1) ? 'Follicular' : d <= addDays(ov, 1) ? 'Ovulation' : 'Luteal';
 }
 const waterToday = () => recs('water').find(w => w.date === today());
 
@@ -2247,6 +2372,7 @@ const groupFields = K => K.fields.filter(f => ['select', 'multi', 'rel'].include
 const GROUP_PREF = ['category', 'type', 'cuisine', 'room', 'area', 'store', 'shop', 'status', 'for', 'brand'];
 const defGroup = K => { const fs = groupFields(K).map(f => f.k); return K.group !== undefined ? K.group : fs.includes(K.facet) ? K.facet : GROUP_PREF.find(k => fs.includes(k)) || ''; };
 const groupOf = K => { let v = null; try { v = localStorage.getItem('lgroup:' + K.kind); } catch {} return v === 'none' ? '' : v || defGroup(K); };
+const groupChosen = K => { try { return !!localStorage.getItem('lgroup:' + K.kind); } catch { return false; } };
 const GROUP_SHOW = 9, GROUP_MAX = 60;
 // tiles fill whole rows: about nine per group, rounded up to the number of columns this screen fits
 function fitGroups(root = document) {
@@ -2266,13 +2392,15 @@ function groupedHTML(list, K, inner) {
   const g = groupOf(K), f = g && K.fields.find(x => x.k === g);
   if (!f || !list.length) { L.gfocus = null; return inner(list); }
   const m = new Map(); for (const r of list) { const k = String(groupVal(r, f) || '').trim() || '—'; (m.get(k) || m.set(k, []).get(k)).push(r); }
-  const name = k => k === '—' ? 'No ' + f.label.toLowerCase() : k;
+  // the default grouping only helps a longer list that really splits: one flat grid for a short list, a single group, or mostly empty values
+  if (!groupChosen(K) && (list.length < 8 || m.size < 2 || (m.get('—')?.length || 0) > list.length / 2)) { L.gfocus = null; return inner(list); }
+  const name = k => k === '—' ? (m.size > 1 ? 'Other' : 'No ' + f.label.toLowerCase()) : k;
   // "See all" opens one group on its own page, with a way back to all groups
   const fo = L.gfocus;
   if (fo && fo.kind === K.kind && fo.g === g && m.has(fo.key)) { const l = m.get(fo.key); return `<div class="lgfocus"><button class="btn small" data-gback>${svg(P.left)} All groups</button><h2>${esc(name(fo.key))} <span class="muted">${l.length}</span></h2></div>${inner(l)}`; }
   L.gfocus = null;
-  return [...m.entries()].sort((a, b) => a[0] === '—' ? 1 : b[0] === '—' ? -1 : azCmp(a[0], b[0]))
-    .map(([k, l]) => `<section class="lgrp" data-gn="${l.length}"><div class="tdgh"><h3>${esc(name(k))} <span class="muted">${l.length}</span></h3></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_SHOW ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length} in ${esc(name(k))} ${svg(P.right)}</button>` : ''}</section>`).join('');
+  return '<div class="lgrps">' + [...m.entries()].sort((a, b) => a[0] === '—' ? 1 : b[0] === '—' ? -1 : azCmp(a[0], b[0]))
+    .map(([k, l]) => `<section class="lgrp" data-gn="${l.length}"><div class="tdgh"><h3>${esc(name(k))} <span class="muted">${l.length}</span></h3></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_SHOW ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length} in ${esc(name(k))} ${svg(P.right)}</button>` : ''}</section>`).join('') + '</div>';
 }
 const TABLE_TYPES = ['text', 'num', 'money', 'date', 'select', 'multi', 'check'];
 const tableCols = (K, keys) => keys ? keys.map(k => K.fields.find(f => f.k === k)).filter(f => f && TABLE_TYPES.includes(f.type) && !['name', 'title'].includes(f.k)) : K.fields.filter(f => TABLE_TYPES.includes(f.type) && !['name', 'title'].includes(f.k) && !isDays(f)).slice(0, 9);
@@ -2436,7 +2564,7 @@ function selSet(kind) {
 }
 function emptyList(K, any) {
   return any ? quiet('Nothing matches. Try another search or filter.')
-    : `<div class="empty lempty"><h2>No ${esc(K.many.toLowerCase())} yet</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
+    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
 }
 
 /* ---------- kitchen ---------- */
@@ -2656,27 +2784,50 @@ function reviewPanel(id) {
   return `<div class="wmoney"><p><b>${vs.length ? `${avg ? stars(avg) + ' · ' : ''}${plural(vs.length, 'review')}` : 'Not reviewed yet'}</b><span>${last ? esc([last.again ? `make again: ${last.again.toLowerCase()}` : '', last.notes || ''].filter(Boolean).join(' · ')) : 'Tap through a few questions after eating, and the app learns what you like.'}</span></p>
     <div class="dbtns"><button type="button" class="btn small primary" data-rvw="${id}">Review</button>${vs.length ? `<button type="button" class="btn small" data-rvwall="${id}">All reviews</button>` : ''}</div></div>`;
 }
+/* make it again: "in 2 weeks" or "monthly" puts the recipe back in your meal plan as a suggestion (sug: true) around
+   that date, so you accept, swap or skip it then; "not again" keeps it out of every suggestion (noSug on the recipe) */
+const REV_AGAIN = [['In 2 weeks', 'Yes', '2 weeks', 14], ['Monthly', 'Yes', 'Monthly', 30], ['Maybe', 'Maybe', '', 0], ['Not again', 'No', '', 0]];
+const noSugRec = id => !!L.byId[id]?.noSug;
+async function againPlan(recipeId, v) {
+  const r = L.byId[recipeId]; if (!r) return '';
+  if (v.again === 'No') {
+    const open = sugsOf('meals').filter(m => m.recipe === recipeId);
+    await save(r, { noSug: true });
+    for (const m of open) await save(m, { sug: 'skip' });
+    return `${titleOf(r)} stays out of your suggestions`;
+  }
+  const days = REV_AGAIN.find(x => x[2] && x[2] === v.againIn)?.[3]; if (r.noSug) await save(r, { noSug: false });
+  if (!days) return '';
+  const when = addDays(v.date || today(), days), ate = recs('meals').find(m => m.recipe === recipeId && m.date === v.date);
+  const slot = ate?.slot || (['Breakfast', 'Lunch', 'Dinner'].includes(r.category) ? r.category : 'Dinner');
+  // one suggestion per recipe: an open one moves to the new date
+  const open = sugsOf('meals').find(m => m.recipe === recipeId && m.again);
+  open ? await save(open, { date: when, slot }) : await create('meals', { date: when, slot, recipe: recipeId, sug: true, again: true });
+  return `${titleOf(r)} comes back as a suggestion around ${shortDate(when)}`;
+}
 // the review sheet: tappable blocks, ingredients cycle between neutral, liked and not liked
 function openReview(recipeId, date = today()) {
   const r = L.byId[recipeId]; if (!r) return;
   const ings = [].concat(r.ingredients || []).map(i => L.byId[i]?.name).filter(Boolean);
-  const D = { recipe: recipeId, date, score: 0, liked: [], disliked: [], texture: [], feel: [] };
+  const D = { recipe: recipeId, date, score: 0, liked: [], disliked: [], texture: [], feel: [], nextTime: [] };
   const one = (k, title, opts) => `<div class="rvb"><p class="dsub">${title}</p><div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-rk="${k}" data-v="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join('')}</div></div>`;
   const many = (k, title, opts) => `<div class="rvb"><p class="dsub">${title}</p><div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-rm="${k}" data-v="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join('')}</div></div>`;
   const sh = C.sheet({
     title: 'How was ' + titleOf(r) + '?',
     body: `<div class="rvw">
       <div class="rvb"><p class="dsub">Overall</p><div data-rvscore>${fieldInner('rreviews', { k: 'score', type: 'rating', label: '' }, {})}</div></div>
-      ${one('again', 'Make it again?', ['Yes', 'Maybe', 'No'])}
+      ${one('againPick', 'Make it again?', REV_AGAIN.map(x => x[0]))}
       ${one('taste', 'Flavour', ['Too bland', 'Just right', 'Too strong'])}
       ${one('salt', 'Salt', ['Too little', 'Just right', 'Too much'])}
       ${one('spice', 'Heat', ['Too mild', 'Just right', 'Too hot'])}
       ${many('texture', 'Texture I liked', TEXTURES)}
       ${many('feel', 'It felt', FEELS)}
+      ${one('feltAfter', 'After eating I felt', REV_AFTER)}
       ${ings.length ? `<div class="rvb"><p class="dsub">Ingredients · tap once if you liked it, twice if you didn't</p><div class="lwrap">${ings.map(n => `<button type="button" class="chip" data-ri="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}
       ${one('effort', 'Effort', ['Easy', 'OK', 'Too much work'])}
       ${one('portion', 'Portion', ['Too little', 'Just right', 'Too much'])}
       ${one('reheat', 'Next day / reheated', ['Great', 'OK', 'Not good', 'Didn’t try'])}
+      ${many('nextTime', 'Next time', REV_NEXT)}
       <div class="field full"><label for="rv-n">What I’d change</label><textarea id="rv-n" rows="3" placeholder="e.g. more garlic, less rice, use oat cream"></textarea></div>
       <div class="field"><label for="rv-d">Eaten on</label><input id="rv-d" type="date" value="${esc(date)}"></div></div>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rsave>Save review</button>`
@@ -2693,14 +2844,16 @@ function openReview(recipeId, date = today()) {
       b.classList.toggle('rvlike', !liked && !dis); b.classList.toggle('rvno', liked); b.textContent = (!liked && !dis ? '👍 ' : liked ? '👎 ' : '') + n;
     }
     if (b.hasAttribute('data-rsave')) {
-      const out = { ...D, notes: sh.querySelector('#rv-n').value.trim(), date: sh.querySelector('#rv-d').value || today(), created: Date.now() };
+      const pick = REV_AGAIN.find(x => x[0] === D.againPick), out = { ...D, notes: sh.querySelector('#rv-n').value.trim(), date: sh.querySelector('#rv-d').value || today(), created: Date.now(), again: pick?.[1] || '', againIn: pick?.[2] || '' };
+      delete out.againPick;
       for (const k of Object.keys(out)) if (out[k] === '' || out[k] === 0 || (Array.isArray(out[k]) && !out[k].length)) delete out[k];
       b.disabled = true;
       try {
         await put('rreviews', C.uuid(), out);
         // a good score also lands on the recipe itself, and the feel tags help "What shall I eat?"
         if (out.score || out.feel) { const cur = L.byId[recipeId]; await save(cur, { ...(out.score ? { rating: out.score } : {}), ...(out.feel ? { feel: [...new Set([...[].concat(cur.feel || []), ...out.feel])] } : {}) }); }
-        C.closeSheet(); C.toast('Thanks. The app now knows a bit more about what you like.');
+        const back = out.again ? await againPlan(recipeId, out) : '';
+        C.closeSheet(); C.toast(back || 'Thanks. The app now knows a bit more about what you like.');
       } catch { sh.querySelector('[data-msg]').textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
   });
@@ -2709,6 +2862,7 @@ function openReview(recipeId, date = today()) {
 const CHOOSE = { meal: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], time: [['15', '15 min'], ['30', '30 min'], ['60', 'An hour'], ['', 'Any time']], mood: FEELS };
 function chooseScore(r, q, ctx) {
   let s = 0; const why = [];
+  if (r.noSug) return { r, s: -99, why, off: true };
   const catOk = { Breakfast: ['Breakfast'], Lunch: ['Lunch', 'Soup', 'Side Dish'], Dinner: ['Dinner', 'Soup'], Snack: ['Snack', 'Appetizer', 'Baking', 'Dessert'] }[q.meal] || [];
   if (q.meal && r.category) { if (catOk.includes(r.category)) s += 3; else return { r, s: -99, why, off: true }; }
   const mins = (num(r.prep) || 0) + (num(r.cook) || 0);
@@ -2766,14 +2920,7 @@ document.addEventListener('click', e => {
    you quit, but it can make cravings easier: something crunchy for the hands and mouth, regular meals so hunger
    doesn't feel like a craving, and drinks that replace the moments you used to smoke. */
 const QUIT_FOODS = ['Wortel', 'Komkommer', 'Bleekselderij', 'Paprika', 'Radijs', 'Appel', 'Kiwi', 'Sinaasappel', 'Broccoli', 'Popcorn (no sugar)', 'Sugar-free gum', 'Kruidenthee', 'Bruisend water', 'Gember', 'Munt', 'Zoethout (thee)'];
-const QUIT_TIPS = [
-  ['Something crunchy at hand', 'Carrot, cucumber or celery sticks, an apple or unsweetened popcorn give your hands and mouth something to do.'],
-  ['Eat regularly', 'Hunger and a craving feel alike. Three meals and a snack in between keep your blood sugar steady.'],
-  ['Ride out the wave', 'A craving usually passes within a few minutes. Drink a glass of water or a cup of tea while you wait.'],
-  ['Swap the moment', 'Coffee and alcohol often bring the urge back. Try tea after dinner, or a walk instead of the smoke break.'],
-  ['Fruit and vegetables', 'Many people find a cigarette tastes worse after fruit or vegetables, and smoking uses up vitamin C: paprika, kiwi, citrus and broccoli have plenty.'],
-  ['Get help', 'Support makes quitting much more likely. The Stoplijn (0800 1995, free) and ikstopnu.nl help, and your GP can advise on nicotine replacement.']
-];
+const QUIT_TIPS = { map: f => ['quit:wave', 'quit:swap', 'quit:fruit', 'quit:help'].map(k => [ADVICE[k].title, ADVICE[k].t, k]).map(f) };
 // the smoke-free counter: from your quit date and what you used to smoke (prefs.quit)
 const QUIT_MS = [[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [60, '2 months'], [90, '3 months'], [182, '6 months'], [365, '1 year']];
 function quitStats() {
@@ -2804,7 +2951,7 @@ function quitPage(host) {
   const missing = QUIT_FOODS.filter(n => !recs('ingredients').some(i => deUml(i.name) === deUml(n) && helpsQuit(i)));
   host.innerHTML = `${head('Stop smoking')}<div class="panels" style="margin-bottom:16px">${quitCounter()}</div><div class="ldeals">
   <div class="tiles lt3">${fTile('Recipes', String(rs.length), 'tagged Stop smoking')}${fTile('In your pantry', String(ings.length), 'things that help')}${fTile('On offer', String(deals.length), 'this week, that fit')}</div>
-  <div class="panels">${panel('What helps', `<div class="lrows qtips">${QUIT_TIPS.map(([t, d]) => `<div class="lrow"><span class="lmain"><b>${esc(t)}</b><span>${esc(d)}</span></span></div>`).join('')}</div>`)}
+  <div class="panels">${panel('What helps', `<div class="lrows qtips">${QUIT_TIPS.map(([t, d, k]) => `<button type="button" class="lrow advrow" data-adv="${k}"><span class="lmain"><b>${esc(t)} ${evTag(ADVICE[k].ev)}</b><span>${esc(d)}</span></span></button>`).join('')}</div>`)}
     ${panel('Keep these at home', `${ings.length ? `<div class="lwrap">${ings.map(i => `<button class="chip ${i.stock ? 'on' : ''}" data-act="open" data-id="${i.id}">${esc(i.name)}${i.stock ? '' : ' · out'}</button>`).join('')}</div>` : quiet('Nothing tagged yet.')}
       ${missing.length ? `<p class="dsub">Ideas</p><div class="lwrap">${missing.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div><button class="btn small" data-act="quitadd">Add these to my pantry</button>` : ''}`)}</div>
   ${(plan?.quit || []).length || plan?.quitTips ? panel('This week', `${plan.quitTips ? `<p class="lnone">${esc(plan.quitTips)}</p>` : ''}${(plan.quit || []).length ? `<div class="dmeals">${plan.quit.map(m => `<div class="dmeal"><div class="dmb"><b>${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Idea')}</b>${m.why ? `<p>${esc(m.why)}</p>` : ''}</div></div>`).join('')}</div>` : ''}`, ['kitchen/deals', 'Deals of the week']) : ''}
@@ -3166,7 +3313,7 @@ function socialInsights(host) {
     ${panel('By format', byFormat.length ? avgTable(byFormat, 'Average views by format') : quiet('Give posts a format to compare them.'))}
     ${byPillar.length ? panel('By pillar', avgTable(byPillar, 'Average views by pillar')) : ''}
     ${panel('Top posts', top.length ? `<div class="lrows">${top.map(row).join('')}</div>` : quiet('Your best posts show up here.'), ['social/posts', 'All posts'])}
-    ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
+    ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more. Remake the idea in a new way: Instagram shows reposted reels less often.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
   </div>`;
 }
 /* Skincare week: seven days, a morning and an evening each, with the products in the order you use them.
@@ -3405,12 +3552,9 @@ function foodCheckPanel() {
     <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 1)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
     ${ideas.length ? `<p class="lnone">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}`);
 }
-// after cooking: tick the meal and the veg in the food check, then count off what is used up
+// after cooking: tick the meal and the veg in the food check; the follow-up questions then ask about the pantry, leftovers and the review
 function cookedPanel(r) {
-  const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
-  return `<section class="ltipsteps cooked"><div class="lph3"><h3>Made it?</h3><button type="button" class="btn small primary" data-act="cooked" data-id="${r.id}">I made this</button></div>
-    <div data-cookedbody hidden>${ings.length ? `<p class="lnone">What is used up or lower? Tap − on what you used.</p><div class="lrows">${ings.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b></span><span class="stepper" data-istep="${i.id}"><button type="button" data-act="icnt" data-id="${i.id}" data-v="-1">−</button><b>${cntOf(i) == null ? (i.stock ? 'in stock' : 'empty') : esc(unitShort(cntOf(i), unitOf(i)))}</b><button type="button" data-act="icnt" data-id="${i.id}" data-v="1">+</button></span><button type="button" class="chip" data-act="iout" data-id="${i.id}">Empty</button></div>`).join('')}</div>` : ''}
-    <div class="dbtns"><button type="button" class="btn small" data-act="cleft" data-v="Fridge" data-id="${r.id}">Leftover in fridge</button><button type="button" class="btn small" data-act="cleft" data-v="Freezer" data-id="${r.id}">Leftover in freezer</button><button type="button" class="btn small" data-act="creview" data-id="${r.id}">How did it taste?</button></div></div></section>`;
+  return `<section class="ltipsteps cooked"><div class="lph3"><h3>Made it?</h3><button type="button" class="btn small primary" data-act="cooked" data-id="${r.id}">I made this</button></div></section>`;
 }
 async function cooked(r) {
   const t = today(), h = new Date().getHours(), plan = recs('meals').find(m => m.date === t && m.recipe === r.id);
@@ -3547,7 +3691,7 @@ function dealsPage(host) {
   const saved = fSum(offers.filter(o => num(o.was) > num(o.price)).map(o => ({ amount: num(o.was) - num(o.price) })));
   host.innerHTML = `${head('Deals')}<div class="ldeals">
   ${offers.length ? myDealsPanel(offers) + allDealsPanel(offers, saved) : ''}
-  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since Wednesday${cost ? ` · plan about ${eur(cost)}` : ''}`) : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list')}</div>
+  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`) : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list')}</div>
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
@@ -3779,7 +3923,7 @@ function kitWeekHTML() {
 // Kitchen fills its width with what she uses: drinks today, most cooked, a recipe to try and the shopping day
 function kitFillHTML() {
   const t = today(), out = [];
-  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/drinks"><span>💧</span><b>${(dt.all / 1000).toFixed(1).replace('.', ',')} of ${(goal / 1000).toFixed(1).replace('.', ',')} L</b><small>drunk today</small></button>`); } catch {}
+  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(`<button type="button" class="kfill" data-act="go" data-v="kitchen/drinks"><span>💧</span><b>${liters(dt.all)} of ${liters(goal)} L</b><small>drunk today</small></button>`); } catch {}
   const cnt = {}; for (const m of recs('meals')) if (m.recipe && m.date >= addDays(t, -90)) cnt[m.recipe] = (cnt[m.recipe] || 0) + 1;
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && L.byId[top[0]]) out.push(`<button type="button" class="kfill" data-act="open" data-id="${top[0]}"><span>🏆</span><b>${esc(relName(top[0]))}</b><small>most cooked · ${top[1]}× in 3 months</small></button>`);
   const tried = new Set(recs('meals').map(m => m.recipe).filter(Boolean)), fresh = recs('recipes').filter(r => !tried.has(r.id));
@@ -3821,7 +3965,7 @@ function kitchenToday(host) {
     ${(() => { const pl = curPlan(); return pl?.prepDay === today() ? prepPanel(pl, true) : ''; })()}
     ${toReview.length ? panel('How was it?', `<p class="lnone">A few taps after eating teach the app what you like.</p><div class="lrows">${toReview.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe))}</b><span>${esc(niceDate(m.date))}${m.slot ? ' · ' + esc(m.slot.toLowerCase()) : ''}</span></span><button class="btn small" data-rvw="${m.recipe}" data-date="${m.date}">Review</button></div>`).join('')}</div>`) : ''}
     ${dp || dn ? panel('Deals this week', `<p class="lbig">${plural(dn, 'deal')} at ${esc([...new Set(liveOffers().map(o => o.store).filter(Boolean))].slice(0, 4).join(', ') || 'your shops')}</p>${(dp?.dinners || []).length ? `<div class="lwrap">${dp.dinners.slice(0, 5).map(m => `<span class="chip">${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Recipe')}</span>`).join('')}</div>` : ''}`, ['kitchen/deals', 'See the plan']) : ''}
-    ${panel('Today’s meals', `<div class="lslots">${MEALS.map(s => { const m = meals.filter(x => x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button></div>`; }).join('')}</div>`, ['kitchen/meals', 'Meal plan'])}
+    ${panel('Today’s meals', `<div class="lslots">${slotsFor(meals).map(s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${s === 'Other' ? '' : `<button class="chip ghost" data-act="slot" data-date="${t}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()}">+</button>`}</div>`; }).join('')}</div>`, ['kitchen/meals', 'Meal plan'])}
     ${panel('Grocery list', groc.length ? `<p class="lbig">${plural(groc.length, 'thing')} to buy</p><div class="lwrap">${groc.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join('')}${groc.length > 14 ? `<span class="chip">+${groc.length - 14}</span>` : ''}</div>` : quiet('Nothing on your list. Tap “Add to list” on a recipe or in the pantry.'), ['kitchen/groceries', 'Go shopping'])}
     ${panel('Meal prep', prep.length ? `<div class="lrows">${prep.slice(0, 5).map(row).join('')}</div>` : quiet('No prepped meals waiting.'), ['kitchen/meals', 'All meal prep'])}
     ${(() => { const on = ingF().sel.length > 0, hit = on ? rs.filter(ingMatch).sort((a, b) => ingHits(b) - ingHits(a) || azCmp(titleOf(a), titleOf(b))) : [], show = on ? hit.slice(0, 6) : pick;
@@ -3939,7 +4083,9 @@ function fState() {
   const due = occs.filter(counts), overdue = due.filter(o => o.date < t);
   const billsBefore = fSum(due), until = inAcc - billsBefore - buf, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
   const checks = recs('fchecks'), lastCheck = checks.reduce((m, c) => (c.at || '') > m ? c.at : m, '');
-  return { t, pay, start, buf, accs, bal, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck };
+  // no balance checked on any account that counts: there is no real number yet, so ask for a check instead of showing one
+  const noBal = !safeAccs.some(a => bal.get(a.id) != null);
+  return { t, pay, start, buf, accs, bal, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck, noBal };
 }
 async function fPayOcc(o, auto = false, real = null) {
   const b = o.bill, on = auto ? o.date : today();
@@ -4049,16 +4195,22 @@ function fCheckSheet() {
     try { await Promise.all(jobs); C.closeSheet(); C.toast('Balances saved'); } catch { C.toast('Could not save. Try again.'); }
   });
 }
+function fAffordAnswer(st, v) {
+  const left = st.until - v, when = st.pay ? 'until payday' : 'for the next 30 days';
+  return left >= 0 ? `Yes. You'd still have ${eur(left)} ${when}, ${eur(left / st.days)} a day.` : `Not right now. It puts you ${eur(-left)} under your buffer ${st.pay ? 'before payday' : 'in the next 30 days'}.`;
+}
 function fAfford(st) {
-  const v = num(String(prompt('How much is it?', '') || '').replace(/[\s€]/g, '').replace(',', '.')); if (v == null) return;
-  const left = st.until - v;
-  C.toast(left >= 0 ? `Yes. You'd still have ${eur(left)} until payday, ${eur(left / st.days)} a day.` : `Not right now. It puts you ${eur(-left)} under your buffer before payday.`);
+  if (st.noBal) { C.toast('Check your balance first'); fCheckSheet(); return; }
+  const sh = C.sheet({ title: 'Can I afford it?', body: `<form class="affform"><label class="muted" for="affamt">How much is it?</label><input id="affamt" class="finp" type="text" inputmode="decimal" placeholder="€ 0.00" autocomplete="off"><p class="affout" data-affout aria-live="polite"></p><div class="dbtns"><button type="submit" class="btn primary">Check</button></div></form>` });
+  const f = sh.querySelector('form'), inp = f.querySelector('input'), out = f.querySelector('[data-affout]');
+  f.addEventListener('submit', e => { e.preventDefault(); const v = num(inp.value.replace(/[\s€]/g, '').replace(',', '.')); if (v == null || v <= 0) { out.textContent = 'Enter an amount.'; return; } out.textContent = fAffordAnswer(st, v); });
+  setTimeout(() => inp.focus(), 50);
 }
 function moneyTile() {
   const st = fState(); if (!recs('faccounts').length) return '<p class="lnone">No money set up yet.</p>';
   const next = st.due.find(o => o.date >= st.t);
   return tileBody([
-    part('money', 'safe', `<p class="dline"><span>Safe to spend today</span><b>${fSigned(st.perDay)}</b></p>`),
+    part('money', 'safe', `<p class="dline"><span>Safe to spend today</span><b>${st.noBal ? 'Check your balance' : fSigned(st.perDay)}</b></p>`),
     partsOff('money').includes('payday') ? '' : st.pay ? `<p class="dline"><span>Until payday</span><b>${fSigned(st.until)} · ${plural(st.days, 'day')}</b></p>` : '',
     partsOff('money').includes('bill') ? '' : st.overdue.length ? `<p class="dline"><span>Overdue</span><b>${esc(st.overdue[0].bill.name)} ${eur(st.overdue[0].amount)}</b></p>` : next ? `<p class="dline"><span>Next bill</span><b>${esc(next.bill.name)}, ${esc(relDay(next.date))}</b></p>` : ''
   ]);
@@ -4134,10 +4286,10 @@ function moneyForecast(host) {
   const extra = { amount: w.amount, date: addDays(st.t, w.off) }, { pts, pace, days } = fProject(st, n, extra);
   const low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]), last = pts[pts.length - 1];
   host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next ${n} days</p><h1>Forecast</h1></div><div class="spacer"></div>${[30, 60, 90].map(d => `<button class="btn small ${d === n ? 'primary' : ''}" data-fdays="${d}">${d} days</button>`).join('')}</div>
-  <div class="tiles lt3">${fTile('Now', fSigned(st.inAcc), 'in the accounts that count')}${fTile('Lowest point', 'about ' + fEur0(Math.round(low.v)), `on ${esc(shortDate(low.d))}${low.v < st.buf ? `, ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}`, low.v < st.buf ? 'mneg' : '')}${fTile(`In ${n} days`, 'about ' + fEur0(Math.round(last.v)), 'on ' + esc(shortDate(last.d)))}</div>
+  <div class="tiles lt3">${fTile('Now', fSigned(st.inAcc), 'in the accounts that count')}${fTile('Lowest point', '<small class="vpre">about</small> ' + fEur0(Math.round(low.v)), `on ${esc(shortDate(low.d))}${low.v < st.buf ? `, ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}`, low.v < st.buf ? 'mneg' : '')}${fTile(`In ${n} days`, '<small class="vpre">about</small> ' + fEur0(Math.round(last.v)), 'on ' + esc(shortDate(last.d)))}</div>
   ${MP('Your balance, day by day', `${fChart2(pts, st.buf, { dots: true, ticks: true, h: 260 })}
     <p class="mlegend"><span><i class="mdotk"></i>bill or subscription</span><span><i class="mdotk debt"></i>debt payment</span><span><i class="mdotk in"></i>money in</span><span><i class="mdotk buy"></i>planned wish or what-if</span><span>- - - protected ${fEur0(st.buf)} (your buffer)</span></p>
-    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day until payday${st.pay ? ' on ' + esc(shortDate(st.pay)) : ''} (today’s safe amount), then about ${eur(pace)} a day, your usual on the ${plural(days, 'day')} you tracked. Bills and pay land on their dates.</p>
+    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day ${st.pay ? 'until payday on ' + esc(shortDate(st.pay)) : 'for the next 30 days'} (today’s safe amount), then about ${eur(pace)} a day, your usual on the ${plural(days, 'day')} you tracked. Bills and pay land on their dates.</p>
     <div class="mwhatif"><p class="mwh"><b>What if I buy something?</b><span>Slide to try a purchase.</span></p>
       <label class="mslide"><span>How much</span><input type="range" min="0" max="2000" step="10" value="${w.amount}" data-fw="amount"><b data-fwv="amount">${fEur0(w.amount)}</b></label>
       <label class="mslide"><span>When</span><input type="range" min="0" max="${n}" step="1" value="${Math.min(w.off, n)}" data-fw="off"><b data-fwv="off">${esc(shortDate(extra.date))}</b></label></div>`)}
@@ -4439,10 +4591,10 @@ function moneyToday(host) {
   const chips = recs('fchips');
   /* safe to spend */
   const safe = `<section class="panel msafe" id="m-safe"><div class="msafe-l"><p class="mh">Safe to spend today</p>
-      ${masked() ? '<p class="mbig"><small>€</small>•••</p>' : `<p class="mbig ${st.perDay < 0 ? 'neg' : ''}"><small>${st.perDay < 0 ? '−' : ''}€</small>${Number(whole).toLocaleString('en-GB')}<sup>.${cents}</sup></p>`}
-      <p class="mmuted">${st.pay ? `${fSigned(st.until)} to last ${plural(st.days, 'day')}, until payday on ${esc(shortDate(st.pay))}` : 'Set your payday under Accounts to see this per day.'}</p>
+      ${st.noBal ? '<p class="mbig mbigtxt">Check your balance</p>' : masked() ? '<p class="mbig"><small>€</small>•••</p>' : `<p class="mbig ${st.perDay < 0 ? 'neg' : ''}"><small>${st.perDay < 0 ? '−' : ''}€</small>${Number(whole).toLocaleString('en-GB')}<sup>.${cents}</sup></p>`}
+      <p class="mmuted">${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? `${fSigned(st.until)} to last ${plural(st.days, 'day')}, until payday on ${esc(shortDate(st.pay))}` : `${fSigned(st.until)} for the next 30 days. Set your payday under Accounts to count until payday.`}</p>${st.noBal ? '<button class="btn small primary" data-act="fcheck">Check my balance</button>' : ''}
       <p class="mnote">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'}${st.overdue.length ? ' Something that was due still needs a tick.' : ''}</p></div>
-    <div class="mcalc"><p><span>Money in your accounts</span><b>${fSigned(st.inAcc)}</b></p><p><span>− Bills before payday</span><b>${eur(st.billsBefore)}</b></p><p><span>− Safety buffer</span><b>${eur(st.buf)}</b></p><p class="mtot"><span>= Safe until payday</span><b>${fSigned(st.until)}</b></p></div>
+    <div class="mcalc"><p><span>Money in your accounts</span><b>${fSigned(st.inAcc)}</b></p><p><span>− Bills ${st.pay ? 'before payday' : 'in the next 30 days'}</span><b>${eur(st.billsBefore)}</b></p><p><span>− Safety buffer</span><b>${eur(st.buf)}</b></p><p class="mtot"><span>= Safe ${st.pay ? 'until payday' : 'for 30 days'}</span><b>${st.noBal ? '–' : fSigned(st.until)}</b></p></div>
     <div class="mfoot">${nextBill ? `<span>Next bill: <b>${esc(nextBill.bill.name)} ${eur(nextBill.amount)}</b> ${esc(relDay(nextBill.date))}</span>` : '<span></span>'}
       <span class="mbtns"><button class="btn small" data-act="fafford">Can I afford…?</button>${chips.slice(0, 2).map(c => `<button class="btn small primary" data-act="fchip" data-id="${c.id}">+ ${esc(c.name)} ${eur(num(c.amount))}</button>`).join('')}</span></div></section>`;
   /* small wins: three a day from the pool, you tick them off or the app sees them done */
@@ -4532,6 +4684,7 @@ function moneyToday(host) {
   ${potsPanel()}
   ${subsPanel()}
   ${wishMoneyPanel()}
+  ${foodGoPanel(MP)}
   ${MP('Biggest spending', biggest, `<span class="lnone">this pay · ${esc(shortDate(st.start))} – ${esc(shortDate(t))}</span>`, 'big')}
   `;
   if (!host.dataset.mwired) { host.dataset.mwired = '1'; host.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); e.stopPropagation(); document.getElementById(j.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, true); }
@@ -4586,7 +4739,7 @@ async function sugAct(id, act) {
     else if (act === 'skip') { await save(r, { sug: 'skip' }); C.toast('Skipped'); }
     else if (r.kind === 'meals') {
       const ws = weekMon(r.date), used = new Set(L.all.filter(x => x.kind === 'meals' && x.date >= ws && x.date <= addDays(ws, 6) && x.sug !== 'skip').map(x => x.recipe || x.what));
-      const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name)), n = pool[0];
+      const pool = [...(curPlan()?.dinners || []), ...(curPlan()?.lunches || [])].filter(m => !used.has(m.recipe || m.name) && !noSugRec(m.recipe)), n = pool[0];
       if (n) { await save(r, { recipe: n.recipe || '', what: n.recipe ? '' : (n.name || 'Meal') }); C.toast('↻ Another suggestion'); }
       else { await save(r, { sug: 'skip' }); openSlot(r.date, r.slot); }
     } else if (r.kind === 'rplan') {
@@ -5024,7 +5177,7 @@ function bodyCarePage(host) {
     <div class="panels bcgrid">${brush}${devs.map(devCard).join('')}
     <section class="panel"><div class="lph3"><h3 class="mh">In use</h3><button type="button" class="btn small" data-bcnew="${T === 'All' ? 'Teeth' : T}">+ Product</button></div>${prods.length ? `<div class="bcprods">${prods.map(prodRow).join('')}</div>` : quiet(`Add your ${T === 'Body' ? 'shower gel, deodorant and lotion' : 'toothpaste, floss and toothbrush'}. Scan the barcode and the rest fills in.`)}
       ${devs.length ? '' : `<button type="button" class="chip link" data-bcdev>+ Electric toothbrush or other device</button>`}</section>
-    ${next.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Next</h3></div>${next.join('')}</section>` : ''}${productIdeasHTML(types, 3)}</div>`;
+    ${next.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Next</h3></div>${next.join('')}</section>` : ''}${T !== 'Body' ? `<section class="panel"><div class="lph3"><h3 class="mh">🔬 What works</h3></div>${advTiles(['teeth:brush', 'teeth:between', 'teeth:electric', 'teeth:acid'])}</section>` : ''}${productIdeasHTML(types, 3)}</div>`;
   if (host.dataset.bcw) return; host.dataset.bcw = '1';
   host.addEventListener('click', async e => {
     const q1 = s => e.target.closest(s); let b;
@@ -5051,8 +5204,8 @@ function careOverview(host) {
   const sl = sleepOn(t) ?? sleepOn(addDays(t, -1)), appt = recs('appts').filter(a => a.date >= t && !a.done && ['Dentist', 'Doctor', 'Physio', 'Therapy'].includes(a.type)).sort((a, b) => a.date.localeCompare(b.date))[0];
   const prods = recs('beauty').filter(b => !b.finished && !b.wish), lowN = prods.filter(b => b.low).length;
   const tiles = [['🧴', 'Skin', sk ? `${eve ? 'evening' : 'morning'} ${plural(sk, 'step')}` : 'no routine today', 'care/skin'], ['💇🏾‍♀️', 'Hair', hair, 'care/hair'], ['💅', 'Nails', nails, 'care/nails'],
-    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(cyclePhase(cy.day) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
-    ['😴', 'Sleep', sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
+    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(phaseOnDate(today()) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
+    ['😴', 'Sleep', sl != null ? `${hoursHM(sl)} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
     ['🌸', 'Perfume', plural(prods.filter(b => b.type === 'Fragrance').length, 'scent'), 'care/perfume'], ['🧺', 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
   const left = checkLeft();
   host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
@@ -5195,7 +5348,7 @@ function weekFill(fill) {
   const start = weekStart(L.week), days = Array.from({ length: 7 }, (_, i) => addDays(start, i)), t = today();
   const meals = recs('meals');
   fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="week" data-v="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(days[0])} to ${shortDate(days[6])}</b><button class="iconbtn" data-act="week" data-v="1" aria-label="Next week">${svg(P.right)}</button>${L.week ? '<button class="chip" data-act="week" data-v="0">This week</button>' : ''}${mealCleanBtn()}</div>
-  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${MEALS.map(s => { const m = meals.filter(x => x.date === d && x.slot === s); return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
+  <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${slotsFor(meals.filter(x => x.date === d)).map(s => { const m = meals.filter(x => x.date === d && inSlot(x, s)); if (s === 'Other') return `<div class="lslot"><span class="rowlbl">Other</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}</div>`; return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
   setTimeout(sugShift, 0); fill.insertAdjacentHTML('afterbegin', sugMealBar(days[0], days[6]));
 }
 // a month at a glance: what is planned, and the days you don't eat at home (tap a day to mark it)
@@ -5756,7 +5909,6 @@ function stepTimers(step) {
 }
 function cookMode(r, f = 1) {
   const pr = parseRecipe(r), steps = pr.steps.length ? pr.steps : ['Cook it the way the recipe says.'];
-  const pantry = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
   const timers = [], got = new Set(); let i = 0, lock = null, tick = null;
   const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
   const el = document.createElement('div'); el.className = 'cook'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cook mode: ' + (r.name || 'recipe'));
@@ -5776,8 +5928,8 @@ function cookMode(r, f = 1) {
       body = `<p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
         ${need.length ? `<div class="ckneed"><p class="dsub">For this step</p><ul>${need.map(l => `<li>${esc(scaleLine(l, f))}</li>`).join('')}</ul></div>` : ''}
         ${tm.length ? `<div class="dbtns">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)}</button>`).join('')}</div>` : ''}`;
-    } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2>${pantry.filter(x => x.stock).length ? `<p class="muted">Did you use something up? Tick it and it comes off your pantry.</p><div class="ckchecks">${pantry.filter(x => x.stock).map(x => `<label class="ckcheck"><input type="checkbox" data-used="${x.id}"><span>${esc(x.name)}</span></label>`).join('')}</div>` : ''}
-      <div class="dbtns"><button class="btn primary" data-ckdone>Save and review it</button><button class="btn" data-ckclose>Just close</button></div>`;
+    } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2><p class="muted">Save it, then tap what is used up in your pantry, what happens to the leftovers and how it was.</p>
+      <div class="dbtns"><button class="btn primary" data-ckdone>Save: I made this</button><button class="btn" data-ckclose>Just close</button></div>`;
     el.innerHTML = `<div class="ckbar"><button class="iconbtn" data-ckclose aria-label="Close cook mode">${svg(P.x)}</button><div class="ckdots" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i class="${k === i ? 'on' : k < i ? 'past' : ''}"></i>`).join('')}</div></div>${bar}<div class="ckbody">${body}</div>
       <div class="cknav"><button class="btn" data-ckprev ${i ? '' : 'disabled'}>Back</button><div class="spacer"></div>${i < total - 1 ? `<button class="btn primary" data-cknext>${i === 0 ? 'Start' : i === steps.length ? 'Finish' : 'Next'}</button>` : ''}</div>`;
   };
@@ -5792,10 +5944,9 @@ function cookMode(r, f = 1) {
     const ts = t.closest('[data-tstart]'); if (ts) { timers.push({ end: Date.now() + Number(ts.dataset.tstart) * 1000, label: ts.dataset.tl, step: i }); draw(); return; }
     const tp = t.closest('[data-tstop]'); if (tp) { timers.splice(Number(tp.dataset.tstop), 1); draw(); return; }
     if (t.closest('[data-ckdone]')) {
-      const used = [...el.querySelectorAll('[data-used]:checked')].map(c => L.byId[c.dataset.used]).filter(Boolean);
+      // counts as cooked; the follow-up questions then ask about the pantry, the leftovers and the review
       close();
-      if (used.length) { try { await putMany(used.map(x => ({ id: x.id, kind: 'ingredients', data: { ...dataOf(x), stock: false } })), null, `Took ${plural(used.length, 'thing')} off your pantry`); } catch { C.toast('Could not update the pantry. Try again.'); } }
-      openReview(r.id, today());
+      try { await cooked(L.byId[r.id] || r); } catch (err) { failed(err); }
     }
   });
   el.addEventListener('change', e => { const g = e.target.closest('[data-got]'); if (g) g.checked ? got.add(+g.dataset.got) : got.delete(+g.dataset.got); });
@@ -5834,7 +5985,7 @@ function careToday(host) {
     ${panel('Habits today', habits.length ? `<div class="lwrap">${habits.map(h => tick(h.name, daysSet(h).has(t), `data-act="quick" data-id="${h.id}"`)).join('')}</div>` : `${quiet('Track a habit and build a streak.')}<button class="btn small" data-act="new" data-v="habits">Add a habit</button>`, ['care/habits', 'This week'])}
     ${panel('Water', `<div class="lwater"><button class="iconbtn" data-act="water" data-v="-1" aria-label="One glass less" ${glasses ? '' : 'disabled'}>${svg(P.minus)}</button><div class="lwv"><b>${glasses}</b><span>of ${goal} glasses</span></div><button class="iconbtn lplus" data-act="water" data-v="1" aria-label="One more glass">${svg(P.plus)}</button></div><div class="meter" aria-hidden="true"><div style="width:${Math.min(100, glasses / goal * 100)}%"></div></div><button class="chip link lgoal" data-act="watergoal">Daily goal: ${goal}</button>`)}
     ${panel('Supplements today', sups.length ? times.map(tm => `<div class="lslot"><span class="rowlbl">${tm}</span>${sups.filter(s => [].concat(s.times?.length ? s.times : ['AM']).includes(tm)).map(s => { const on = taken.some(l => l.supplement === s.id && (l.time || 'AM') === tm); return tick(s.name, on, `data-act="supp" data-id="${s.id}" data-t="${tm}"`); }).join('')}</div>`).join('') : quiet('Add your supplements and tick them off here each day.'), ['care/supplements', 'All supplements'])}
-    ${panel('Cycle', cy.last ? `<p class="lbig">${cy.open ? `Period, day ${cy.day}` : `Day ${cy.day} of about ${cy.avg}`}</p><p class="lnone">${cy.open ? 'Tap below when it’s over.' : `Next period expected ${relDay(cy.next)} (${shortDate(cy.next)})${cy.guessed ? ', based on a 28-day cycle until you log more' : ''}.`}</p>${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small" data-act="periodstart">Period started today</button>`}` : `${quiet('Log when your period starts and the app predicts the next one.')}<button class="btn small" data-act="periodstart">Period started today</button>`, ['care/cycle', 'History'])}
+    ${panel('Cycle', cy.last ? `<p class="lbig">${cy.open ? `Period, day ${cy.day}` : `Day ${cy.day} of about ${cy.avg}`}</p><p class="lnone">${cy.open ? 'Tap below when it’s over.' : cy.late ? `Your period is ${plural(cy.late, 'day')} late (expected ${shortDate(cy.next)}). Tap below when it starts.` : `Next period expected ${relDay(cy.next)} (${shortDate(cy.next)})${cy.guessed ? ', based on a 28-day cycle until you log more' : ''}.`}</p>${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small" data-act="periodstart">Period started today</button>`}` : `${quiet('Log when your period starts and the app predicts the next one.')}<button class="btn small" data-act="periodstart">Period started today</button>`, ['care/cycle', 'History'])}
     ${panel('Sleep', sl ? `<p class="lbig">${sl.hours ? sl.hours + ' hours' : 'Logged'}${sl.quality ? ', ' + sl.quality.toLowerCase() : ''}</p><p class="lnone">${esc(niceDate(sl.date))}${sl.wake ? ' · woke up ' + esc(sl.wake.toLowerCase()) : ''}</p>${sl.date === t ? '' : '<button class="btn small" data-act="new" data-v="sleep">Log last night</button>'}` : `${quiet('How did you sleep?')}<button class="btn small" data-act="new" data-v="sleep">Log last night</button>`, ['care/health', 'Sleep log'])}
     ${panel('Journal', j ? `<button class="lrow lmain" data-act="open" data-id="${j.id}"><b>${esc(titleOf(j))}</b><span>${esc((j.entry || '').slice(0, 140))}</span></button>` : `${quiet('Nothing written today yet.')}<button class="btn small" data-act="new" data-v="journal">Write today’s entry</button>`, ['care/journal', 'All entries'])}
     ${panel('Skincare routine', am.length || pm.length || tn.pick.length ? [['Morning', am], [tn.type ? 'Tonight: ' + tn.type.toLowerCase() : 'Evening', pm]].filter(x => x[1].length).map(([l, ps]) => `<div class="lslot"><span class="rowlbl">${esc(l)}</span>${prodChips(ps)}</div>`).join('') + (tn.pick.length ? `<div class="lslot"><span class="rowlbl">Choose one acid</span>${prodChips(tn.pick)}</div>` : '')
@@ -6014,8 +6165,8 @@ function cycleTop() {
   if (!cy.last) return `<div class="banner">${quiet('Log when your period starts. After two periods the app knows your own cycle length.')}<button class="btn small" data-act="periodstart">Period started today</button></div>`;
   return `<div class="tiles lt3"><div class="tile"><div class="k">Cycle day</div><div class="v">${cy.day}</div><div class="h">${cy.open ? 'on your period' : 'since ' + shortDate(cy.last)}</div></div>
     <div class="tile"><div class="k">Average cycle</div><div class="v">${cy.avg}</div><div class="h">${cy.guessed ? 'days, a guess for now' : 'days, from your last periods'}</div></div>
-    <div class="tile"><div class="k">Next period</div><div class="v">${shortDate(cy.next)}</div><div class="h">${relDay(cy.next)}</div></div></div>
-    <div class="cybar">${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : '<button class="btn small" data-act="periodstart">Period started today</button>'}</div>`;
+    ${cy.late ? `<div class="tile"><div class="k">Period</div><div class="v">${plural(cy.late, 'day')} late</div><div class="h">expected ${shortDate(cy.next)}</div></div>` : `<div class="tile"><div class="k">Next period</div><div class="v">${shortDate(cy.next)}</div><div class="h">${relDay(cy.next)}</div></div>`}</div>
+    <div class="cybar">${cy.open ? `<button class="btn small" data-act="periodend" data-id="${cy.open.id}">Period ended today</button>` : `<button class="btn small${cy.late ? ' primary' : ''}" data-act="periodstart">${cy.late ? '🩸 ' : ''}Period started today</button>`}</div>`;
 }
 
 /* ---------- home ---------- */
@@ -6466,8 +6617,8 @@ function wishToday(host) {
   /* priority and budget */
   const st = recs('faccounts').length ? fState() : null, goals = recs('fgoals').filter(g => !g.done), gSaved = fSum(goals, 'saved');
   const pr = [...WISH_PRIO, ''].map(p => { const l = all.filter(w => (w.prio || '') === p); return { label: p || 'No priority', v: l.reduce((n, w) => n + w.price, 0), sub: plural(l.length, 'wish', 'wishes'), n: l.length }; }).filter(r => r.n);
-  const must = pr.find(r => r.label === 'Must have')?.v || 0, safe = st ? Math.max(0, st.until) : 0;
-  const have = [...(st ? [{ label: 'Safe to spend now', v: safe, sub: st.pay ? 'until payday' : 'next 30 days', color: 'var(--c5)' }] : []), ...(goals.length ? [{ label: 'Saved in goals', v: gSaved, sub: plural(goals.length, 'goal'), color: 'var(--c5)' }] : [])];
+  const must = pr.find(r => r.label === 'Must have')?.v || 0, safe = st && !st.noBal ? Math.max(0, st.until) : 0;
+  const have = [...(st && !st.noBal ? [{ label: 'Safe to spend now', v: safe, sub: st.pay ? 'until payday' : 'next 30 days', color: 'var(--c5)' }] : []), ...(goals.length ? [{ label: 'Saved in goals', v: gSaved, sub: plural(goals.length, 'goal'), color: 'var(--c5)' }] : [])];
   const pmax = Math.max(1, ...pr.map(r => r.v), ...have.map(r => r.v));
   const prio = pr.length ? `<p class="mlegend"><span><i style="background:var(--c1)"></i>Wanted</span>${have.length ? '<span><i style="background:var(--c5)"></i>Money you have</span>' : ''}</p>${vHBars([...pr, ...have], { max: pmax })}
     <p class="mmuted">${!st ? 'Set up Finance to see this against what is safe to spend.' : must <= 0 ? 'No must-haves with a price yet.' : must <= safe ? `Your must-haves (${fEur0(must)}) fit in what is safe to spend now.` : `Your must-haves need ${fEur0(must - safe)} more than is safe to spend now${gSaved ? `, or ${fEur0(Math.max(0, must - gSaved))} past what your goals hold` : ''}.`}</p>` : quiet('Nothing on your wishlists yet.');
@@ -6701,11 +6852,13 @@ function homeNowHTML(q15, mm) {
   const steps = String(c.steps || '').split('\n').map(x => x.trim()).filter(Boolean);
   return `<section class="panel hnow"><small>Now · ${mm} minutes</small><b>${esc(itemEmo(c))} ${esc(titleOf(c))}</b>${steps.length ? `<span>${esc(steps.slice(0, 5).join(' · '))}</span>` : q15.length > 1 ? `<span>then ${esc(q15.slice(1).map(titleOf).join(', '))}</span>` : ''}<div class="dbtns"><button class="btn small" data-chrun="${c.id}">⏱ Start</button><button class="btn small" data-act="open" data-id="${c.id}">Open</button></div></section>`;
 }
+// how fresh one chore keeps a room: 100% right after you did it, falling day by day to 0 when it is due (never done counts as 0)
+const choreFresh = (c, t = today()) => c.last ? Math.max(0, Math.min(1, 1 - diffDays(c.last, t) / (FREQ[c.freq] || 7))) : 0;
 function homeRoomsHTML() {
   const t = today(), ch = recs('chores'), rooms = [...new Set(ch.flatMap(c => [].concat(c.space || [])).filter(Boolean))].slice(0, 8);
   if (!rooms.length) return '';
   const ROOM_EMO = [[/bath|badkamer|toilet|wc/i, '🛁'], [/kitchen|keuken/i, '🍳'], [/bed|slaap/i, '🛏'], [/living|woon|lounge/i, '🛋'], [/hall|gang|entree/i, '🚪'], [/laundry|was/i, '🧺'], [/office|werk|desk/i, '💻']];
-  return `<section class="panel hrooms"><h3 class="mh">Rooms</h3><div class="hrgrid">${rooms.map(rm => { const l = ch.filter(c => [].concat(c.space || []).includes(rm)), ok = l.filter(c => choreDue(c) > t).length, pct = l.length ? Math.round(100 * ok / l.length) : 100;
+  return `<section class="panel hrooms"><h3 class="mh">Rooms</h3><div class="hrgrid">${rooms.map(rm => { const l = ch.filter(c => [].concat(c.space || []).includes(rm)), pct = l.length ? Math.round(100 * l.reduce((n, c) => n + choreFresh(c, t), 0) / l.length) : 100;
     return `<button type="button" class="hroom" data-act="go" data-v="home/chores"><span class="ring" style="background:conic-gradient(#4e8a6a ${pct * 3.6}deg, var(--line) 0)"><i>${(ROOM_EMO.find(([re]) => re.test(rm)) || [0, '🏠'])[1]}</i></span><b>${esc(rm)}</b><small>${pct}% fresh</small></button>`; }).join('')}</div></section>`;
 }
 function homeToday(host) {
@@ -6726,7 +6879,7 @@ function homeToday(host) {
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
   host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>
   <div class="panels kpanels">
-    ${q15.length ? panel(`⏱ Today ± ${mm} minutes`, `<p class="lnone">A quarter of an hour a day keeps your home on track, with no big cleaning day.</p><div class="lrows">${q15.map(row).join('')}</div>`) : ''}
+    ${q15.length ? panel(`⏱ Today ± ${mm} minutes`, `<p class="lnone">A short daily round, if that rhythm suits you: pick the one you actually keep up.</p><div class="lrows">${q15.map(row).join('')}</div>`) : ''}
     ${panel('🧻 Household stock', `${house.length ? `<div class="lrows">${house.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b><span>${i.list ? '🛒 on your list' : i.low ? 'nearly empty' : i.stock ? 'enough' : 'empty'}</span></span><div class="lwrap"><button class="chip small" data-hstock="${i.id}" data-v="low">Nearly empty</button><button class="chip small" data-hstock="${i.id}" data-v="out">Empty</button><button class="chip small" data-hstock="${i.id}" data-v="got">Bought</button></div></div>`).join('')}</div>` : quiet('Add loo roll, washing powder and the like here. Nearly empty? Then it goes onto your grocery list by itself.')}${newBtn('ingredients', '+ Huishoudspul', { category: 'Household', stock: true })}`)}
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
       return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? inv.length + ' things' : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
@@ -6811,7 +6964,7 @@ function woTodayCard() {
   const t = today(), w = recs('workouts').find(x => x.date === t && !x.done && !x.skipped && (x.plan || (x.exercises || []).length)); if (!w) return '';
   const ex = [].concat(w.exercises?.length ? w.exercises : L.byId[w.plan]?.exercises || []).filter(id => L.byId[id]); if (!ex.length) return '';
   return `<section class="panel wotoday"><div class="wohead"><small>${esc(titleOf(w))} · ${plural(ex.length, 'exercise')}${w.minutes ? ` · ~${w.minutes} min` : ''}</small><b>Ready?</b><button class="btn small" data-act="worun" data-id="${w.id}">▶ Start</button></div>
-    ${ex.map(id => { const l = lastSet(id); return `<div class="worow"><span class="lmain"><b>${esc(relName(id))}</b><small>${l ? `${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` · last ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></span></div>`; }).join('')}</section>`;
+    ${ex.map(id => { const l = lastSet(id); return `<div class="worow"><span class="lmain"><b>${esc(relName(id))}</b><small>${l ? `${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` · last ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small>${(nx => nx ? `<small class="wonext">${esc(nx)}</small>` : '')(nextLine(id, w.plan))}</span></div>`; }).join('')}</section>`;
 }
 function woRun(id) {
   const w = L.byId[id]; if (!w) return;
@@ -6819,7 +6972,7 @@ function woRun(id) {
   const st = ex.map(e => { const l = lastSet(e), n = num(l?.sets) || 3; return { e, rows: Array.from({ length: n }, () => ({ w: num(l?.weight) ?? '', r: num(l?.reps) || 10, ok: false })) }; });
   let rest = 0, timer = null, msg = '';
   const body = () => `${msg ? `<p class="wobest">${esc(msg)}</p>` : ''}${rest > 0 ? `<div class="worest"><small>Rest</small><b>${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</b><button class="chip" data-wrskip>Skip</button></div>` : ''}
-    ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}</small></div>
+    ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}${(nx => nx ? ` · <b class="wonext">${esc(nx)}</b>` : '')(nextLine(x.e, w.plan))}</small></div>
       ${x.rows.map((r, j) => `<div class="woset ${r.ok ? 'ok' : ''}"><span>Set ${j + 1}</span><label><input class="finp" inputmode="decimal" data-ww="${i}:${j}" value="${r.w === '' ? '' : String(r.w).replace('.', ',')}" aria-label="Weight set ${j + 1}"> kg</label><label>× <input class="finp" inputmode="numeric" data-wr="${i}:${j}" value="${r.r}" aria-label="Reps set ${j + 1}"></label><button type="button" class="ffck ${r.ok ? 'on' : ''}" data-wok="${i}:${j}" aria-label="Set ${j + 1} done">${r.ok ? '✓' : ''}</button></div>`).join('')}
       <button class="chip link" data-wadd="${i}">+ Set</button></section>`; }).join('')}`;
   const sh = C.sheet({ title: titleOf(w), body: `<div data-wobody>${body()}</div>`, foot: '<button class="btn" data-close>Stop</button><div class="spacer"></div><button class="btn primary" data-wofin>Finish</button>', onClose: () => clearInterval(timer) });
@@ -7114,6 +7267,7 @@ function openEditor(kind, id, preset = {}) {
   const K = KINDS[kind], r = id ? L.byId[id] : null;
   const D = r ? JSON.parse(JSON.stringify(dataOf(r))) : { created: Date.now(), ...preset };
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
+  if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
@@ -7131,7 +7285,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -7190,6 +7344,7 @@ function openEditor(kind, id, preset = {}) {
     if (kind === 'sleep' && ['bed', 'up'].includes(t.dataset.k) && D.bed && D.up) { const h = sleepHours({ bed: D.bed, up: D.up }); if (h != null) { D.hours = h; const hi = sh.querySelector('[data-k="hours"]'); if (hi) hi.value = String(h).replace('.', ','); } }
     if (t.dataset.relq) relOpts(t.dataset.relq, t.value);
     if (t.dataset.buyurl !== undefined) { const e3 = D.items?.[+t.dataset.buyurl]; if (e3) e3.url = t.value.trim(); }
+    if (t.dataset.mealin !== undefined) { D.meal = { ...(D.meal || {}), what: t.value }; return; }
     if (t.dataset.buyq !== undefined) { D._buyq = t.value; const box = sh.querySelector('[data-buyres]'); if (box) box.innerHTML = buysResults(D); }
     if (t.dataset.buyp !== undefined) { const e2 = D.items?.[+t.dataset.buyp]; if (e2) { const n = num(String(t.value).replace(/\s|€/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); n == null ? delete e2.p : (e2.p = n); } }
     if (t.dataset.pctr) { D[t.dataset.pctr] = Number(t.value); D.fill = ''; const o = sh.querySelector(`[data-pctv="${t.dataset.pctr}"]`); if (o) o.textContent = t.value + '%'; sh.querySelectorAll(`[data-pct="${t.dataset.pctr}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === t.value)); }
@@ -7317,7 +7472,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'mkpost') return ideaToPost(d.id);
     if (d.act === 'newreview') { C.closeSheet(); return openEditor('breviews', null, { product: d.id, date: today(), after: d.v }); }
     if (d.act === 'bfill') { const r0 = L.byId[d.id]; if (!r0) return; const p = { fill: d.v, ...(d.v === 'Almost empty' && (num(r0.qty) ?? 1) <= 1 ? { low: true } : {}) }; Object.assign(D, p); sh.querySelectorAll('[data-act="bfill"]').forEach(x => { const on = x.dataset.v === d.v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const sel = sh.querySelector('select[data-k="fill"]'); if (sel) sel.value = d.v; if (p.low) { const lb = sh.querySelector('[data-act="blowsheet"]'); if (lb) { lb.classList.add('on'); lb.setAttribute('aria-pressed', 'true'); lb.innerHTML = svg(P.check) + ' Running low'; } const ck = sh.querySelector('[data-chk="low"]'); if (ck) { ck.setAttribute('aria-pressed', 'true'); ck.innerHTML = svg(P.check) + 'Running low'; } } return save(r0, p).then(() => p.low && !r0.low && C.toast(`${r0.name} is running low`)); }
-    if (d.act === 'cooked') { const r0 = L.byId[d.id]; if (!r0) return; await cooked(r0); const bd = sh.querySelector('[data-cookedbody]'); if (bd) bd.hidden = false; b.disabled = true; b.textContent = 'In your day check'; return; }
+    if (d.act === 'cooked') { const r0 = L.byId[d.id]; if (!r0) return; b.disabled = true; await cooked(r0); C.closeSheet(); return; }
     if (d.act === 'icnt' || d.act === 'iout') { const i = L.byId[d.id]; if (!i) return; if (d.act === 'iout') await save(i, { stock: false, [CK(i)]: cntOf(i) != null ? 0 : undefined, ...(i.staple ? { list: true } : {}) }); else await countStep(d.id, Number(d.v)); const i2 = L.byId[d.id], lab = sh.querySelector(`[data-istep="${d.id}"] b`); if (lab && i2) lab.textContent = cntOf(i2) == null ? (i2.stock ? 'in stock' : 'empty') : unitShort(cntOf(i2), unitOf(i2)); return; }
     if (d.act === 'cleft') { const r0 = L.byId[d.id]; if (!r0) return; const where = d.v; try { await create('ingredients', { name: 'Leftover: ' + titleOf(r0), category: 'Restjes', stock: true, portions: 1, ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) }); C.toast(where === 'Freezer' ? 'Leftover in the freezer' : 'Leftover in the fridge: eat it within 3 days'); b.disabled = true; } catch { C.toast('Could not save.'); } return; }
     if (d.act === 'creview') { C.closeSheet(); return openEditor('rreviews', null, { recipe: d.id, date: today() }); }
@@ -7341,6 +7496,11 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
     if (d.buyk) { D._buyk = d.buyk; redraw('items'); return; }
+    if (d.followall !== undefined) { D._buyall = true; redraw('items'); return; }
+    if (d.mealk) { if (d.mealk === 'ingredients') D._buyk = 'ingredients'; else if (d.mealk === 'other') D._buyall = true; else { D.meal = { ...(D.meal || {}), k: d.mealk, what: '', do: [] }; } redraw('items'); return; }
+    if (d.mealusual || d.mealwhat) { D.meal = { ...(D.meal || {}), what: d.mealusual || d.mealwhat }; redraw('items'); return; }
+    if (d.mealslot) { D.meal = { ...(D.meal || {}), slot: d.mealslot }; redraw('items'); return; }
+    if (d.mealdo) { const m = D.meal = { ...(D.meal || {}), do: [].concat(D.meal?.do || []) }; const i = m.do.indexOf(d.mealdo); if (i >= 0) m.do.splice(i, 1); else m.do = d.mealdo === 'spend' ? ['spend'] : [...m.do.filter(x => x !== 'spend'), d.mealdo]; redraw('items'); return; }
     if (d.buyline !== undefined) { buysLine(D); redraw('items'); return; }
     if (d.buysplit !== undefined) { const it = D.items || [], tot = num(D.amount) || 0, per = Math.floor(tot / it.length * 100) / 100; it.forEach((e, i) => { e.p = i === it.length - 1 ? Math.round((tot - per * (it.length - 1)) * 100) / 100 : per; }); redraw('items'); return; }
     if (d.buyt) { const e = (D.items || [])[+d.buyt]; if (e) { e.t = e.t === d.v ? '' : d.v; redraw('items'); } return; }
@@ -7389,6 +7549,7 @@ function openEditor(kind, id, preset = {}) {
         const sid = r ? r.id : C.uuid();
         await put(kind, sid, out);
         if (kind === 'ftx') await buysApply(r ? [].concat(r.items || []) : [], out);
+        if (kind === 'ftx') await followApply(sid, out);
         C.closeSheet(); C.toast('Saved');
       } catch (err) { console.error(err); msg.textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
@@ -7513,7 +7674,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [[svg(P.moon), sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -7691,10 +7852,19 @@ function plantsTop() {
   if (!due.length) return `<div class="ptop ok"><b>💧 All plants are fine today</b></div>`;
   return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b>${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
 }
+/* the next time a gift date comes round: a birthday is saved with the birth year, so it rolls to this or next year
+   (from `from` on); 29 February lands on the 28th in other years. Any other occasion keeps its own date. */
+function nextBday(g, from = today()) {
+  if (!g?.date) return '';
+  if (g.occasion !== 'Birthday') return g.date;
+  const md = g.date.slice(5), on = y => md === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? `${y}-02-28` : `${y}-${md}`;
+  const y = +from.slice(0, 4), d = on(y);
+  return d >= from ? d : on(y + 1);
+}
 // gifts: per person, with the next birthday and how many ideas
 function giftsTop() {
   const t = today(), people = new Map();
-  for (const g of recs('gifts')) { const p = String(g.for || '').trim(); if (!p) continue; const e = people.get(norm(p)) || { name: p, ideas: 0, bday: '' }; if (!['Given', 'Bought'].includes(g.status)) e.ideas++; if (g.occasion === 'Birthday' && g.date) { const m = g.date.slice(5); let d = t.slice(0, 4) + '-' + m; if (d < t) d = (+t.slice(0, 4) + 1) + '-' + m; if (!e.bday || d < e.bday) e.bday = d; } people.set(norm(p), e); }
+  for (const g of recs('gifts')) { const p = String(g.for || '').trim(); if (!p) continue; const e = people.get(norm(p)) || { name: p, ideas: 0, bday: '' }; if (!['Given', 'Bought'].includes(g.status)) e.ideas++; if (g.occasion === 'Birthday' && g.date) { const d = nextBday(g, t); if (!e.bday || d < e.bday) e.bday = d; } people.set(norm(p), e); }
   const l = [...people.values()].sort((a, b) => (a.bday || '9').localeCompare(b.bday || '9')); if (!l.length) return '';
   return `<section class="panel gtop"><div class="lph3"><h3 class="mh">People</h3><button class="btn small" data-act="new" data-v="gifts">+ Gift idea</button></div>${l.map(p => { const d = p.bday ? diffDays(t, p.bday) : null; return `<div class="gper"><span class="gav" style="background:linear-gradient(160deg,${toneOf({ id: p.name })})">${esc(p.name.slice(0, 1).toUpperCase())}</span><span class="lmain"><b>${esc(p.name)}</b><small>${d == null ? 'no birthday yet' : d === 0 ? 'birthday today 🎂' : d <= 14 ? `birthday in ${plural(d, 'day')} 🎂` : 'birthday ' + niceDate(p.bday)}</small></span><span class="muted">${p.ideas ? plural(p.ideas, 'idea') : '–'}</span></div>`; }).join('')}</section>`;
 }
@@ -7721,7 +7891,7 @@ function wishTopHTML() {
 // can I afford it? on a wish: yes, wait for payday, or save for it
 function affordCard(price) {
   if (!price || !recs('faccounts').length) return '';
-  try { const st = fState(), left = st.until - price, pay = st.pay;
+  try { const st = fState(), left = st.until - price, pay = st.pay; if (st.noBal) return '';
     const verdict = left >= 0 ? `Yes. You keep ${eur(left)} until payday.` : pay ? `Wait until payday (${dayName(pay)}): after the bills you have room again.` : 'Save for it first: it would take you under your buffer.';
     return `<div class="wscard ${left >= 0 ? '' : 'wsmain'}"><small>Can I afford it?</small><b>${esc(verdict)}</b></div>`; } catch { return ''; }
 }
@@ -7854,14 +8024,14 @@ function repInsights(secs, prev) {
   if ((get('move', 'Workouts done') ?? 0) < (WPCFG().moveGoal || 3)) tips.push(`Put your ${WPCFG().moveGoal || 3} workouts on fixed days in Plan my week, short ones on office days.`);
   if ((get('move', 'Sleep a night') ?? 8) < 7) tips.push('Go to bed 30 minutes earlier on two weeknights.');
   if ((get('sleep', '🌙 Evening routine') ?? 100) < 50) tips.push('Start your evening routine with one step only, like phone away at 22:30, and tick it off for a week.');
-  if ((get('mind', '😣 Stress') ?? 0) >= 3.5) tips.push('Your stress was high: plan two short breathwork sessions and one evening with nothing planned.');
+  if ((get('mind', '😣 Stress') ?? 0) >= 3.5) tips.push('Stress was high: a few short breathwork sessions can lower stress a little, and a quiet evening may help too.');
   if ((get('food', '💧 Water a day') ?? 8) < 6) tips.push('Put a full bottle of water on your desk in the morning and one in the afternoon.');
   if ((get('move', 'Days stretched') ?? 7) < 5) tips.push('Do your 5-minute morning stretch right after you brush your teeth: it helps your back, neck and shoulders most when you do it every day.');
   if (Math.max(...PAIN_AREAS.map(([, l]) => get('move', `${l} pain`) ?? 0)) >= 6) tips.push('Your pain scores are high. Keep stretching, go lighter in the gym, and see your GP or a physiotherapist if it stays like this.');
   if ((get('skin', 'Diary entries') ?? 0) < 1) tips.push('Add one skin diary entry with a photo, so you can see what your routine does.');
   if ((get('money', 'Groceries') ?? 0) > 0 && (get('food', 'Meals planned') ?? 0) < 5) tips.push('Plan at least 5 meals before you shop: it keeps your groceries cheaper.');
   if ((get('food', 'Soda and juice') ?? 0) > 5) tips.push('Swap a few glasses of soda or juice for sparkling water.');
-  if ((get('home', 'Habits kept') ?? 100) < 60) tips.push('Pick the one habit that matters most and do only that one every day.');
+  if ((get('home', 'Habits kept') ?? 100) < 60) tips.push('Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo your progress.');
   if ((get('skin', 'Products running low') ?? 0) > 0) tips.push('Put the beauty products that run low on your shopping list.');
   return { good: good.sort((a, b) => b.w - a.w).slice(0, 3).map(x => x.t), watch: watch.sort((a, b) => b.w - a.w).slice(0, 3).map(x => x.t), tips: tips.slice(0, 4) };
 }
@@ -7956,7 +8126,7 @@ const wpIn = (d, wk) => d && d >= wk && d <= addDays(wk, 6);
 const DAYTYPE_LABEL = { office: 'Office', home: 'Home', off: 'Free', weekend: 'Weekend' };
 const wxOn = d => { try { return C.wxDay?.(d) || null; } catch { return null; } };
 const wxText = w => w ? `${w.icon || ''} ${w.hi ?? ''}°${w.p >= 50 ? ' ☔' : ''}`.trim() : '';
-const phaseOn = d => { try { return cyclePhase(cycleDayOn(d)); } catch { return null; } };
+const phaseOn = d => { try { return phaseOnDate(d); } catch { return null; } };
 const PHASE_NL = { Period: 'period', Follicular: 'follicular', Ovulation: 'ovulation', Luteal: 'luteal' };
 // the steps in order; "What is running out" becomes one screen per list and category
 function wpStock() {
@@ -8249,7 +8419,7 @@ function wpBody(step, wk) {
     let ev = []; try { ev = calEvents(wk, end).filter(agendaEv); } catch {}
     const todo = Object.entries(TODO.plan).flatMap(([kind, c]) => recs(kind).filter(r => (!c.when || c.when(r)) && c.checks.some(x => x[2](r))).map(r => ({ r, miss: c.checks.filter(x => x[2](r)).map(x => x[1]) })));
     const picked = todo.filter(x => W.todo[x.r.id]), others = todo.filter(x => !W.todo[x.r.id]).sort((a, b) => a.miss.length - b.miss.length).slice(0, 8);
-    const bdays = recs('gifts').filter(g => g.date && g.date >= today() && g.date <= addDays(today(), 14) && g.status !== 'Given').sort((a, b) => a.date.localeCompare(b.date));
+    const bdays = recs('gifts').map(g => ({ ...g, date: nextBday(g) })).filter(g => g.date && g.date >= today() && g.date <= addDays(today(), 14) && g.status !== 'Given').sort((a, b) => a.date.localeCompare(b.date));
     return `${panel('Your top 3 this week', `<p class="lnone">They show on Today every day of the week.</p>${[0, 1, 2].map(i => `<input class="finp wptop" data-wptop="${i}" placeholder="${i + 1}." value="${esc(W.top3[i] || '')}">`).join('')}`)}
       ${panel('In your calendar', ev.length ? `<div class="lrows">${ev.slice(0, 12).map(evRow).join('')}</div>` : quiet('Nothing planned yet.'))}
       ${panel('To-dos for this week', `<p class="lnone">Give a few to-dos a day. They come with your morning notification.</p><div class="lrows">${[...picked, ...others].map(x => `<div class="lrow wptodo"><span class="lmain"><b>${esc(titleOf(x.r))}</b><span>${esc(x.miss.join(', '))}</span></span>${dayChips('data-wptodo', x.r.id, W.todo[x.r.id], wk)}</div>`).join('')}</div>`)}
@@ -8264,7 +8434,7 @@ function wpBody(step, wk) {
     const wishReady = recs('wishes').filter(r => WISHY.wishes(r) && r.since && (num(r.waitFrom) || Date.parse(r.since)) + (num(r.wait) || 0) * 36e5 <= Date.now()).sort((a, b) => (a.planBuy ? 0 : 1) - (b.planBuy ? 0 : 1) || (a.since || '').localeCompare(b.since || ''));
     const open = recs('ftx').filter(t => t.date >= addDays(today(), -7) && !(t.items || []).length).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
     const bills = recs('fbills').filter(b => b.active !== false).map(b => ({ b, d: fNext(b) })).filter(x => wpIn(x.d, wk)).sort((a, b) => a.d.localeCompare(b.d) || String(a.b.name || "").localeCompare(String(b.b.name || "")));
-    return `${panel('Your budget this week', st ? `<p class="lbig">${eur(Math.max(0, st.perDay * 7))}</p><p class="lnone">Safe to spend until payday is ${eur(st.until)} over ${plural(st.days, 'day')}: about ${eur(st.perDay)} a day.</p>` : quiet('Set up your accounts in Finance to see this.'))}
+    return `${panel('Your budget this week', st?.noBal ? `${quiet('Check your balance to see what is safe to spend this week.')}<button class="btn small" data-act="fcheck">Check my balance</button>` : st ? `<p class="lbig">${eur(Math.max(0, st.perDay * 7))}</p><p class="lnone">Safe to spend ${st.pay ? 'until payday' : 'for the next 30 days'} is ${eur(st.until)} over ${plural(st.days, 'day')}: about ${eur(st.perDay)} a day.</p>` : quiet('Set up your accounts in Finance to see this.'))}
       ${bills.length ? panel('Bills this week', `<div class="lrows">${bills.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.b.name)}</b><span>${esc(niceDate(x.d))}</span></span><span class="lside">${eur(num(x.b.amount))}</span></div>`).join('')}</div>`) : ''}
       ${panel('Last week', cats.length ? `<p class="lnone">You spent ${eur(tot)}.</p><div class="lrows">${cats.map(([c, v]) => `<div class="lrow"><span class="lmain"><b>${esc(c)}</b></span><span class="lside">${eur(v)}</span></div>`).join('')}</div>` : quiet('No purchases last week.'))}
       ${panel('Pots and goals', goals.length || pots.length ? `<div class="lrows">${goals.map(g => { const t = num(g.target) || 0, s = num(g.saved) || 0; return `<div class="lrow wpgoal"><span class="lmain"><b>${esc(titleOf(g))}</b><span>${eur(s)}${t ? ` of ${eur(t)} (${Math.round(100 * s / t)}%)` : ''}</span></span><input class="finp" inputmode="decimal" data-wpsave="${g.id}" placeholder="€ put aside"><button class="btn small" data-wpsavego="${g.id}">Add</button></div>`; }).join('')}${pots.map(a => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(a))}</b><span>${eur(fBalance(a) || 0)} of ${eur(num(a.potGoal))}</span></span></div>`).join('')}</div>` : quiet('No savings goals yet.'))}
@@ -8543,8 +8713,62 @@ function shopOfTx(name) {
   const mine = [...recs('shops'), ...recs('bshops')].map(r => r.name).filter(Boolean), all = [...mine, ...(window.KNOWN?.shops || [])];
   return all.find(sn => { const w = norm(sn).split(/\s+/)[0]; return w.length > 2 && t.includes(' ' + w + ' '); }) || '';
 }
+// the follow-up question of a purchase follows its category: a meal asks what you ate and what to do with it,
+// groceries go to the pantry, clothes to the closet, a subscription asks nothing (DESIGN: Follow-up questions on a purchase)
+const CAT_FOLLOW = [[/lunch|eating out|uit eten|restaurant|take.?away|food on the go|ontbijt|breakfast|dinner|diner/i, 'meal'], [/coffee|koffie|drinks?\b/i, 'drink'],
+  [/grocer|boodschap|supermarkt/i, 'ingredients'], [/cloth|kleding|shoes|schoenen|fashion/i, 'closet'], [/beauty|make.?up|skin|hair|nail/i, 'beauty'], [/sport|gym|fitness/i, 'fitgear'],
+  [/habit/i, 'habit'], [/stream|^apps?$|subscr|abonnement|travel|reizen|getting around|transport|bank|saving|sparen|debt|schuld|insurance|verzeker|health|work|rent|huur|bills?/i, 'none']];
+const catFollow = D => { const c = D?.category && L.byId[D.category]; if (!c) return ''; const n = titleOf(c); return (CAT_FOLLOW.find(([re]) => re.test(n)) || [])[1] || ''; };
+const mealSlotNow = (D) => { const n = titleOf(L.byId[D.category] || {}); if (/breakfast|ontbijt/i.test(n)) return 'Breakfast'; if (/lunch/i.test(n)) return 'Lunch'; const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack'; };
+const MEAL_DO = [['meals', '🍽 Today’s meals'], ['home', '🏠 Make it at home'], ['spend', '💶 Only the spend']];
+const DRINKS_GO = ['Coffee', 'Tea', 'Matcha', 'Smoothie', 'Juice', 'Soda'];
+function followHTML(D, fk) {
+  const cat = titleOf(L.byId[D.category] || {}), more = `<button type="button" class="chip link" data-followall>Add products instead</button>`;
+  if (fk === 'none') return `<p class="lnone">No follow-up needed for ${esc(cat)}.</p>${more}`;
+  if (fk === 'habit') return `<p class="lnone">🐾 This counts on your Smoke-free page as “Bought after all”.</p>${more}`;
+  const m = D.meal ||= { k: fk === 'drink' ? 'drink' : 'meal', slot: mealSlotNow(D), do: [] }, shop = norm(shopOfTx(D.name) || D.name || '');
+  // what you bought here before, so a usual buy is one tap
+  const usual = {}; for (const x of recs('ftx')) if (x.id !== D.id && x.meal?.what && x.meal.k === m.k && norm(shopOfTx(x.name) || x.name || '') === shop) usual[x.meal.what] = (usual[x.meal.what] || 0) + 1;
+  const us = Object.entries(usual).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, n]) => `<button type="button" class="chip" data-mealusual="${esc(w)}">⭐ ${esc(w)}${n > 1 ? ` <small>${n}×</small>` : ''}</button>`).join('');
+  const seg = `<div class="seg" role="group" aria-label="What was it">${[['meal', '🍽 A meal'], ['drink', '☕ A drink'], ['ingredients', '🛒 Groceries'], ['other', 'Other']].map(([k, l]) => `<button type="button" data-mealk="${k}" aria-pressed="${m.k === k}">${l}</button>`).join('')}</div>`;
+  if (m.k === 'drink') return `${seg}<p class="dsub">What did you drink?</p><div class="lwrap">${DRINKS_GO.map(x => `<button type="button" class="chip" data-mealwhat="${x}" aria-pressed="${m.what === x}">${esc(x)}</button>`).join('')}${us}</div>
+    <button type="button" class="chip lcheck" data-mealdo="drinks" aria-pressed="${m.do.includes('drinks')}">${m.do.includes('drinks') ? svg(P.check) : ''}💧 Count it in today’s drinks</button>`;
+  return `${seg}<p class="dsub">What did you eat?</p><input class="finp" data-mealin value="${esc(m.what || '')}" placeholder="A wrap and a smoothie" aria-label="What did you eat">${us ? `<div class="lwrap">${us}</div>` : ''}
+    <div class="seg fseg2" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-mealslot="${s}" aria-pressed="${m.slot === s}">${s}</button>`).join('')}</div>
+    <p class="dsub">What do you want to do with it?</p><div class="lwrap">${MEAL_DO.map(([k, l]) => `<button type="button" class="chip" data-mealdo="${k}" aria-pressed="${m.do.includes(k)}">${l}</button>`).join('')}</div>
+    <p class="lnone">Nothing goes to your pantry. “Make it at home” adds it to your recipes to try.</p>`;
+}
+// after saving: what you picked happens once (a second save does not double it)
+async function followApply(id, out) {
+  const t = out.date || today(), shop = shopOfTx(out.name) || out.name || '', m = out.meal, fk = catFollow(out);
+  try {
+    if (fk === 'habit' && !recs('cleanlog').some(l => l.tx === id)) await create('cleanlog', { date: t, time: new Date().toTimeString().slice(0, 5), type: 'Gekocht', amount: num(out.amount) || 0, tx: id });
+    if (!m?.what || m.k === 'other' || m.k === 'ingredients') return;
+    const d = [].concat(m.do || []);
+    if (m.k === 'drink' && d.includes('drinks') && !recs('drinklog').some(l => l.tx === id)) await create('drinklog', { date: t, time: new Date().toTimeString().slice(0, 5), drink: m.what, ml: 250, tx: id });
+    if (m.k !== 'meal') return;
+    if (d.includes('meals') && !recs('meals').some(x => x.tx === id)) await create('meals', { date: t, slot: m.slot || 'Lunch', what: m.what, away: true, tx: id });
+    if (d.includes('home') && !recs('recipes').some(x => x.fromTx === id)) await create('recipes', { name: m.what, totry: true, category: m.slot === 'Breakfast' ? 'Breakfast' : m.slot === 'Lunch' ? 'Lunch' : m.slot === 'Snack' ? 'Snack' : 'Dinner', notes: `Bought at ${shop} for ${eur(num(out.amount) || 0)}. Try making it at home.`, fromTx: id });
+  } catch (e) { console.error(e); }
+}
+// food on the go: what lunch and eating out cost this month, and what you buy most, with a way to make it at home
+function foodGoStats() {
+  const m0 = today().slice(0, 7), tx = recs('ftx').filter(x => (x.date || '').startsWith(m0) && (x.meal?.k === 'meal' || catFollow(x) === 'meal'));
+  const sum = fSum(tx), n = tx.length, top = {}; for (const x of recs('ftx').filter(x => x.meal?.k === 'meal' && x.meal.what && x.date >= addDays(today(), -60))) top[norm(x.meal.what)] = { w: x.meal.what, n: (top[norm(x.meal.what)]?.n || 0) + 1 };
+  return { sum, n, per: n ? sum / n : 0, often: Object.values(top).filter(x => x.n >= 3).sort((a, b) => b.n - a.n) };
+}
+function foodGoPanel(wrap = panel) {
+  const s = foodGoStats(); if (!s.n && !s.often.length) return '';
+  const rec = w => recs('recipes').find(r => !r.archived && norm(titleOf(r)).includes(norm(w).split(' ')[0]));
+  return wrap('🥪 Food on the go', `<p class="lnone"><b>${eur(s.sum)}</b> this month for ${plural(s.n, 'meal')}${s.n ? ` · ${eur(s.per)} per meal` : ''}.${s.n >= 6 ? ` Bringing lunch twice a week saves about ${eur(s.per * 8 * 0.6)} a month.` : ''}</p>
+    ${s.often.slice(0, 3).map(o => { const r = rec(o.w); return `<div class="supprow"><span class="suppmain"><b>${esc(o.w)} · bought ${o.n}× in 2 months</b><span>${r ? `You have “${esc(titleOf(r))}”: make it in a batch on Sunday for 3 lunches.` : 'Make it at home: it goes to your recipes to try, with a meal prep tip.'}</span></span>
+      <span class="advbtns">${r ? `<button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Open</button>` : `<button type="button" class="btn small primary" data-gohome="${esc(o.w)}">Try at home</button>`}</span></div>`; }).join('')}`);
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-gohome]'); if (!b || !C) return; const w = b.dataset.gohome; create('recipes', { name: w, totry: true, notes: 'You often buy this. Make a batch on Sunday for 3 lunches: it keeps 3 days in the fridge.' }).then(() => C.toast('Added to recipes to try')).catch(() => C.toast('Could not save. Try again.')); });
 function buysEditor(D) {
-  const items = [].concat(D.items || []), k = D._buyk || (D._buyk = guessKind(D) || 'ingredients'), have = new Set(items.map(buyKey));
+  const LISTS = ['ingredients', 'closet', 'beauty', 'fitgear'], fk = D._buyall || D._buyk ? '' : catFollow(D);
+  if (fk && !LISTS.includes(fk) && !(D.items || []).length) return `<div class="buys">${followHTML(D, fk)}</div>`;
+  const items = [].concat(D.items || []), k = D._buyk || (D._buyk = (LISTS.includes(fk) ? fk : '') || guessKind(D) || 'ingredients'), have = new Set(items.map(buyKey));
   const ccats = C.closetCats?.() || [];
   const rows = items.map((e, i) => `<div class="lrow buyrow"><span class="lmain"><b>${BUY_EMO[e.k] || ''} ${esc(e.n)}</b><span>${esc(buyLabel(e.k))}${e.id ? '' : ' · new'}${e.pre ? ' · from your shopping list' : ''}</span></span>
     <span class="lcount"><button type="button" class="iconbtn small" data-buystep="-1" data-i="${i}" aria-label="One less">${svg(P.minus)}</button><b>${num(e.q) || 1}×</b><button type="button" class="iconbtn small" data-buystep="1" data-i="${i}" aria-label="One more">${svg(P.plus)}</button></span>
@@ -9146,7 +9370,8 @@ document.addEventListener('submit', e => {
 /* ---------- Finance: envelopes, every purchase, repeats, split my pay, goals, challenges, wait list, settings ---------- */
 const fMode = () => fset().envMode === 'month' ? 'month' : 'pay';
 function fWindow(mode = fMode(), back = 0) {
-  if (mode === 'month') { const m = addMonths(today().slice(0, 7) + '-01', -back); return { start: m, end: addDays(addMonths(m, 1), -1) }; }
+  // without a payday there is no pay period: the envelopes follow the calendar month
+  if (mode === 'month' || !fPayday()) { const m = addMonths(today().slice(0, 7) + '-01', -back); return { start: m, end: addDays(addMonths(m, 1), -1) }; }
   const t = today(), l = [...fPays(addDays(t, -40 * (back + 2)), t), ...(fPayday() ? [fPayday()] : [])], i = l.length - 2 - back;
   if (i >= 0) return { start: l[i], end: addDays(l[i + 1], -1) };
   const s = addMonths(fStart(), -back); return { start: s, end: addDays(addMonths(s, 1), -1) };
@@ -9211,11 +9436,12 @@ const MUSIC_RE = /spotify|apple music|youtube premium|youtube music|deezer|tidal
 // four numbers on top of Spending: safe today, left until payday, bills paid, saved this month
 function spendKpis() {
   const st = fState(), t = today(), hid = moneyHidden(), m = v => hid ? '€•••' : fEur0(Math.round(v));
-  const end = [st.pay ? addDays(st.pay, -1) : addDays(t, 30), addDays(st.start, 31)].sort()[0], occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill));
+  const end = st.pay ? [addDays(st.pay, -1), addDays(st.start, 31)].sort()[0] : addDays(t, 30), occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill));
   const paid = occ.filter(o => o.paid).reduce((n, o) => n + o.amount, 0), all = occ.reduce((n, o) => n + o.amount, 0);
   const saved = recs('ftx').filter(x => x.date >= t.slice(0, 8) + '01' && x.date <= t && fMoved(x)).reduce((n, x) => n + (num(x.amount) || 0), 0);
   const k = (cls, l, v, sub) => `<div class="fkpi ${cls}"><small>${l}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
-  return `<div class="fkpis">${k('mo', 'Safe today', hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), st.pay ? plural(st.days, 'day') + ' to payday' : '')}${k('', 'Left until payday', m(Math.max(0, st.until)), '')}${k('', 'Bills paid', `${m(paid)} / ${m(all)}`, all ? Math.round(100 * paid / all) + '%' : '')}${k('ph', 'Saved this month', m(saved), '')}</div>`;
+  const safeK = st.noBal ? `<div class="fkpi mo"><small>Safe today</small><b>Check your balance</b><button type="button" class="btn small" data-act="fcheck">Check now</button></div>` : k('mo', 'Safe today', hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), st.pay ? plural(st.days, 'day') + ' to payday' : 'next 30 days');
+  return `<div class="fkpis">${safeK}${k('', st.pay ? 'Left until payday' : 'Left, next 30 days', st.noBal ? '–' : m(Math.max(0, st.until)), '')}${k('', 'Bills paid', `${m(paid)} / ${m(all)}`, all ? Math.round(100 * paid / all) + '%' : '')}${k('ph', 'Saved this month', m(saved), '')}</div>`;
 }
 function recentBuysHTML() {
   const l = recs('ftx').filter(x => fEveryday(x) && (num(x.amount) || 0) > 0).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0)).slice(0, 6), hid = moneyHidden();
@@ -9234,7 +9460,7 @@ function payFlowHTML() {
     <div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}">${v / tot > .14 ? `${l} ${hid ? '' : fEur0(v)}` : v / tot > .07 ? l : ''}</i>`).join('')}</div></section>`;
 }
 function fixedFirstHTML() {
-  const st = fState(), t = today(), mode = L.fixMode || 'next', end = [st.pay ? addDays(st.pay, -1) : addDays(t, 30), addDays(st.start, 31)].sort()[0];
+  const st = fState(), t = today(), mode = L.fixMode || 'next', end = st.pay ? [addDays(st.pay, -1), addDays(st.start, 31)].sort()[0] : addDays(t, 30);
   const occ = fOccs(st.start, end).filter(o => !o.skipped && fMonthly(o.bill)), paidSum = occ.filter(o => o.paid).reduce((n, o) => n + o.amount, 0), all = occ.reduce((n, o) => n + o.amount, 0);
   const hid = moneyHidden(), m = v => hid ? '€•••' : eur(v), emo = b => b.emoji || itemEmo({ ...b, kind: 'fbills' });
   const row = o => `<div class="ffrow ${o.paid ? 'on' : ''}"><button type="button" class="ffck" data-act="occpay" data-v="${esc(o.key)}" aria-label="${o.paid ? 'Paid' : 'Mark as paid'}: ${esc(o.bill.name || 'bill')}" ${o.paid ? 'disabled' : ''}>${o.paid ? '✓' : ''}</button><button type="button" class="ffname" data-act="open" data-id="${o.bill.id}"><b>${esc(emo(o.bill))} ${esc(o.bill.name || 'Bill')}</b><small>${o.paid ? 'paid' : o.date < t ? 'late · ' + niceDate(o.date) : o.date === t ? 'today' : relDay(o.date) === 'tomorrow' ? 'tomorrow' : niceDate(o.date)}</small></button><span class="ffamt">${m(o.amount)}</span></div>`;
@@ -9242,7 +9468,7 @@ function fixedFirstHTML() {
   let body = '';
   if (mode === 'next') { const l = occ.filter(o => !o.paid && o.date <= addDays(t, 7)); body = l.length ? l.map(row).join('') : '<p class="lnone">✓ Nothing to pay in the next 7 days.</p>'; }
   else if (mode === 'date') {
-    const wkEnd = addDays(t, 7), groups = [['Late', o => !o.paid && o.date < t], ['This week', o => !o.paid && o.date >= t && o.date <= wkEnd], ['Later this pay', o => !o.paid && o.date > wkEnd], ['Paid ✓', o => o.paid]];
+    const wkEnd = addDays(t, 7), groups = [['Late', o => !o.paid && o.date < t], ['This week', o => !o.paid && o.date >= t && o.date <= wkEnd], [st.pay ? 'Later this pay' : 'Later', o => !o.paid && o.date > wkEnd], ['Paid ✓', o => o.paid]];
     body = groups.map(([l, f]) => { const g = occ.filter(f); return g.length ? head(l) + g.map(row).join('') : ''; }).join('');
     const yr = recs('fbills').filter(b => !fMonthly(b) && !b.paused); if (yr.length) body += head('Yearly and every few months') + yr.map(b => `<div class="ffrow"><span class="ffck ghost"></span><button type="button" class="ffname" data-act="open" data-id="${b.id}"><b>${esc(emo(b))} ${esc(b.name)}</b><small>${esc((b.cadence || '').toLowerCase())}</small></button><span class="ffamt">${m(billAmount(b))}</span></div>`).join('');
   } else {
@@ -9263,7 +9489,7 @@ function potsApartHTML() {
   return `<section class="panel"><div class="lph3"><h3 class="mh">2 · Pots to keep apart</h3><span class="lnone">per month</span></div>${bills.map(b => `<div class="ffrow"><span class="ffck ghost">${esc(b.emoji || '🫙')}</span><button type="button" class="ffname" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b><small>${esc(eur(billAmount(b)))} ${esc((b.cadence || '').toLowerCase())}</small></button><span class="ffamt">${hid ? '€•••' : eur(Math.round(fPerMonth(b) * 100) / 100)}</span></div>`).join('')}</section>`;
 }
 function fEnvFill(fill) {
-  const mode = fMode(), w = fWindow(mode), cats = recs('fcats').sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0) || (num(b.budget) || 0) - (num(a.budget) || 0) || norm(a.name).localeCompare(norm(b.name)));
+  const mode = fPayday() ? fMode() : 'month', w = fWindow(mode), cats = recs('fcats').sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0) || (num(b.budget) || 0) - (num(a.budget) || 0) || norm(a.name).localeCompare(norm(b.name)));
   const planned = fSum(cats.filter(c => !c.nospend), 'budget'), spent = fSum(recs('ftx').filter(x => fEveryday(x) && x.date >= w.start && x.date <= w.end && x.date <= today()));
   const tags = {}; for (const x of recs('ftx')) for (const t of fTags(x)) tags[t.toLowerCase()] = (tags[t.toLowerCase()] || 0) + 1;
   const days = Math.max(0, diffDays(today(), w.end) + 1);
@@ -9392,7 +9618,7 @@ function fSettings() {
       ${wishBudgetField()}`)}
     ${MP('Your accounts', `${accs.length ? `<div class="lrows facclist">${accs.map(accRow).join('')}</div>` : quiet('Add your bank accounts to see balances and safe to spend.')}<p class="lnone">Counts: the account is part of safe to spend. Add the IBAN to an account so bank imports land on it by themselves.</p><div class="dbtns"><button class="btn small" data-act="fcheck">Update balances</button><button class="btn small" data-act="fmove">⇄ Move money</button><button class="btn small" data-act="faccorder">↕ Arrange</button></div>`, '<button class="chip link" data-act="new" data-v="faccounts">+ Add an account</button>')}
     ${(() => { const pd = recs('fpaid').sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))); return MP('Paid bills', pd.length ? `<p class="lnone">Your history of repeats you marked paid or skipped, newest first.</p><div class="lrows">${pd.slice(0, L.paidLim || 20).map(row).join('')}</div>${pd.length > (L.paidLim || 20) ? '<button class="btn small mmore" data-act="paidmore">Show more</button>' : ''}` : quiet('Nothing marked paid yet. Tap Mark paid under Repeats › Coming up.')); })()}
-    ${MP('Import and backup', `<p class="lnone">Bank statements from ING or Rabobank (CSV). Duplicates are skipped, own transfers are recognised and your sort rules pick the categories.</p><div class="dbtns"><button class="btn small primary" data-act="fcsv">Import bank CSV</button><button class="btn small" data-act="import">Import budget backup</button><button class="btn small" data-act="fdups">Find duplicates</button></div><p class="lnone">Imported something twice? Find duplicates keeps one copy of everything and removes the rest.</p><div class="dbtns"><button class="btn small danger" data-act="fclear">Clear all finance data</button></div><p class="lnone">Removes everything in Finance so you can import again from scratch.</p>`)}
+    ${MP('Bank import', `<p class="lnone">Bank statements from ING or Rabobank (CSV). Duplicates are skipped, own transfers are recognised and your sort rules pick the categories.</p><div class="dbtns"><button class="btn small primary" data-act="fcsv">Import bank CSV</button><button class="btn small" data-act="import">Import budget backup</button><button class="btn small" data-act="fdups">Find duplicates</button></div><p class="lnone">Imported something twice? Find duplicates keeps one copy of everything and removes the rest.</p><div class="dbtns"><button class="btn small danger" data-act="fclear">Clear all finance data</button></div><p class="lnone">Removes everything in Finance so you can import again from scratch.</p>`)}
     ${MP('Categories', list('fcats', 'No categories yet.', '+ Category') + '<p class="lnone">Open one to set its budget, let it roll over, or mark it as not spending.</p>')}
     ${MP('Sort rules', list('frules', 'No rules yet. A rule puts every purchase whose name contains a word in a category, or marks it as your own transfer or a debt payment.', '+ Sort rule') + '<p class="lnone">Rules work on new purchases. To use them on what is already here too, apply them.</p><button class="btn small" data-act="frulesapply">Apply rules to past purchases</button>')}
     ${MP('Quick adds', list('fchips', 'No quick adds yet.', '+ Quick add'))}
@@ -10165,7 +10391,7 @@ async function cleanSet(patch) { try { await C.savePrefs({ clean: { ...(C.prefs(
 // "Ik heb trek": ten minutes with something to do, then a note of what it was and what helped
 function cravingSheet() {
   let left = 600, timer = null, helped = new Set(), trig = '';
-  const chips = (list, sel, attr) => list.map(x => `<button type="button" class="chip ${sel(x) ? 'on' : ''}" ${attr}="${esc(x)}">${esc(x)}</button>`).join('');
+  const chips = (list, sel, attr) => list.map(x => `<button type="button" class="chip ${sel(x) ? 'on' : ''}" ${attr}="${esc(x)}">${esc(optEn(x))}</button>`).join('');
   const body = () => `<div class="crave"><p class="lbig" data-ctime>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</p><p class="lnone">A craving usually fades within 10 minutes. Pick something to do.</p>
     <div class="lwrap">${chips(CLEAN_HELPS.slice(0, 8), x => helped.has(x), 'data-chelp')}</div>
     <div class="breath" data-breath hidden><i></i><span>Breathe in…</span></div>
@@ -10192,7 +10418,7 @@ function cleanPage(host) {
   const c = CLEAN(), st = cleanStats(), t = today(), done = new Set(c.prep || []);
   const wishes = typeof allWishes === 'function' ? allWishes() : [];
   const rewardSel = days => `<select class="pill" data-creward="${days}" aria-label="Reward"><option value="">Pick a reward</option>${wishes.slice(0, 60).map(w => `<option value="${esc(w.name)}" ${c.rewards?.[days] === w.name ? 'selected' : ''}>${esc(w.name)}${num(w.price) ? ' · ' + eur(num(w.price)) : ''}</option>`).join('')}</select>`;
-  const trig = {}; for (const l of st.logs.filter(l => l.trigger)) trig[l.trigger] = (trig[l.trigger] || 0) + 1;
+  const trig = {}; for (const l of st.logs.filter(l => l.trigger)) trig[optEn(l.trigger)] = (trig[optEn(l.trigger)] || 0) + 1;
   const helps = {}; for (const l of st.logs.filter(l => l.type === 'Trek')) for (const h of [].concat(l.helped || [])) helps[h] = (helps[h] || 0) + 1;
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n}×)`).join(', ');
   host.innerHTML = `${head('Smoke-free')}
@@ -10202,6 +10428,7 @@ function cleanPage(host) {
   <div class="panels">
     ${st.start && st.before ? panel('Prepare', `<div class="lrows">${PREP_STEPS.map(([k, l]) => `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-cprep="${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(l)}</b></span>${k === 'swaps' ? '<button class="btn small" data-act="cleanswaps">On the list</button>' : k === 'help' ? '<a class="btn small" href="https://www.jellinek.nl/" target="_blank" rel="noopener">Jellinek</a>' : ''}</label>`).join('')}</div>`) : ''}
     ${st.start ? panel('Milestones', `<div class="lrows mfrows cmiles">${CLEAN_STEPS.map(([n, l, txt]) => { const hit = !st.before && st.streak >= n; return `<div class="lrow ${hit ? '' : 'later'}"><span class="lmain"><b>${hit ? '✓ ' : ''}${esc(l)}</b><span>${esc(txt)}</span></span>${[7, 30, 90].includes(n) ? rewardSel(n) : ''}</div>`; }).join('')}</div>`) : ''}
+    ${suppAdvHTML()}
     ${panel('What you see', st.logs.length ? `<p class="lnone">${top(trig) ? 'Cravings came mostly: ' + esc(top(trig)) + '.' : ''} ${top(helps) ? 'What helped: ' + esc(top(helps)) + '.' : ''}</p><div class="lrows">${st.logs.slice().sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))).slice(0, 8).map(row).join('')}</div>` : quiet('Every time you tap I have a craving, you see here when it comes up and what helps.'))}
     ${panel('Settings', `<div class="fset"><div><b>Price per piece</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="price" value="${esc(c.price)}"></div><div class="fset"><div><b>Per work day</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="work" value="${esc(c.work)}"></div><div class="fset"><div><b>Per day off</b></div><input class="finp" type="text" inputmode="decimal" data-cleanset="free" value="${esc(c.free)}"></div>${st.start ? `<div class="fset"><div><b>Stopdatum</b></div><input class="finp" type="date" data-cleanset="date" value="${esc(st.start)}"></div>` : ''}<p class="lnone">Recipes and snacks that help are under <button class="chip link" data-act="go" data-v="kitchen/recipes">Recipes</button>.</p>`)}
   </div>`;
@@ -10257,7 +10484,7 @@ function dayItems(d = today()) {
 function timelineHTML() {
   const d = today(), now = new Date().getHours() * 60 + new Date().getMinutes(), ticks = tlDone(d), items = dayItems(d);
   const nextIdx = items.findIndex(x => x.min > now);
-  return `<details class="tline" ${L.tlOpen ? 'open' : ''} data-tlopen><summary><b>Your day</b><span class="lnone">${esc(items[Math.max(0, nextIdx)]?.label ? 'Next: ' + hm(items[Math.max(0, nextIdx)].min) + ' ' + items[Math.max(0, nextIdx)].label : 'Nearly bedtime')}</span></summary><ol>${items.map((x, i) => { const done = x.done ?? ticks.has(x.key); return `<li class="${done ? 'done' : ''} ${i === nextIdx ? 'next' : ''} ${x.min < now && !done ? 'past' : ''}"><time>${hm(x.min)}</time><button class="tlck" data-act="tl" data-v="${x.key}" ${x.nl ? `data-nl="${x.nl}"` : ''} ${x.nlk ? `data-nlk="${x.nlk}"` : ''} aria-pressed="${!!done}" aria-label="Done: ${esc(x.label)}">${done ? svg(P.check) : ''}</button><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.go ? `<button class="chip link" data-act="go" data-v="${x.go}">Open</button>` : ''}</li>`; }).join('')}</ol></details>`;
+  return `<details class="tline" ${L.tlOpen ? 'open' : ''} data-tlopen><summary><b>Your day</b><span class="lnone">${esc(nextIdx >= 0 && items[nextIdx]?.label ? 'Next: ' + hm(items[nextIdx].min) + ' ' + items[nextIdx].label : 'Nearly bedtime')}</span></summary><ol>${items.map((x, i) => { const done = x.done ?? ticks.has(x.key); return `<li class="${done ? 'done' : ''} ${i === nextIdx ? 'next' : ''} ${x.min < now && !done ? 'past' : ''}"><time>${hm(x.min)}</time><button class="tlck" data-act="tl" data-v="${x.key}" ${x.nl ? `data-nl="${x.nl}"` : ''} ${x.nlk ? `data-nlk="${x.nlk}"` : ''} aria-pressed="${!!done}" aria-label="Done: ${esc(x.label)}">${done ? svg(P.check) : ''}</button><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.go ? `<button class="chip link" data-act="go" data-v="${x.go}">Open</button>` : ''}</li>`; }).join('')}</ol></details>`;
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('[data-tlopen]')) L.tlOpen = e.target.open; }, true);
 /* ---------- Today: your day per part of the day, everything to tick in one place ----------
@@ -10390,7 +10617,7 @@ function dayPlanHTML(head = true, mode = '') {
   const doneLabel = x => ({ meal: 'Eaten', sup: 'Taken', routine: 'All done', bill: 'Paid' })[x.type] || 'Done';
   const hero = x => `<div class="dphero" data-dpheroopen="${esc(x.key)}" role="button" tabindex="0" aria-label="Open ${esc(x.label)}"><div class="dphk">${x.min != null && x.min > now + 20 ? 'Next · ' + hm(x.min) : 'Now' + (x.min != null ? ' · ' + hm(x.min) : '')}</div><div class="dpht"><span>${dpIcon(x)}</span>${esc(x.label)}</div>${x.sub && x.sub !== hm(x.min) ? `<div class="dphs">${esc(x.sub)}</div>` : ''}
     <div class="dphb"><button type="button" class="p" data-dphero="done" data-v="${esc(x.key)}">✓ ${doneLabel(x)}</button><button type="button" data-dphero="other" data-v="${esc(x.key)}">Something else</button><button type="button" data-dphero="later" data-v="${esc(x.key)}">Later</button></div></div>`;
-  const bar = `<div class="dpbar2"><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} / ${liters(g)} L</b><small>💧 ${liters(tot.water)} L water</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
+  const bar = `<div class="dpbar2"><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} of ${liters(g)} L</b><small>💧 ${liters(tot.water)} L water</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
   const pane = ([k, ic, label]) => {
     const isNow = k === cur, inPart = x => x.min != null && dpPart(x.min) === k;
     const tiles = open.filter(x => inPart(x) && !(isNow && (x === nu || x === supNow)));
@@ -10883,8 +11110,10 @@ function visionStrip() {
   // the whole picture, never cropped (text on a pin stays readable): portrait and landscape pins sit on a soft blur of themselves
   return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsbg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" aria-hidden="true"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; C?.render(); } });
-setInterval(() => { if (C && String(C.view?.()) === 'overview' && document.querySelector('.vstrip') && !document.querySelector('.scrim')) C.render(); }, 6e4);
+// only the strip itself is swapped, so Today never jumps or loses what you are typing
+const vsSwap = () => { const el = document.querySelector('.vstrip'); if (!el) return; const t = document.createElement('div'); t.innerHTML = visionStrip(); const n = t.firstElementChild; if (n && n.outerHTML !== el.outerHTML) el.replaceWith(n); };
+document.addEventListener('click', e => { if (e.target.closest('[data-vsnext]')) { L.vsShift = (L.vsShift || 0) + 1; vsSwap(); } });
+setInterval(() => { if (C && String(C.view?.()) === 'overview') vsSwap(); }, 6e4);
 // three looks for the pin of the day, switched on the card itself: big with a blurred fill, a cropped strip, or a row of pins
 const AFF_LOOKS = [['big', 'Big'], ['strip', 'Strip'], ['row', 'Row']];
 const affLook = () => { const v = C.prefs?.().affLook; return AFF_LOOKS.some(x => x[0] === v) ? v : 'big'; };
@@ -10986,7 +11215,8 @@ function cycleMarks(from, to) {
     if (out[l.date]) { out[l.date].log = l.id; if (l.flow && l.flow !== 'None') out[l.date].flow = l.flow; }
   }
   const cy = cycleStats();
-  if (cy.last) for (let k = 1; k <= 4; k++) {
+  // while the period is late the expected days have passed: no new predictions until it starts
+  if (cy.last && !cy.late) for (let k = 1; k <= 4; k++) {
     const s0 = addDays(cy.last, cy.avg * k); if (s0 > to) break;
     if (k === 1 && cy.open) continue;
     for (let i = 0; i < plen; i++) { const d = addDays(s0, i); if (d > t) set(d, { type: 'predict', n: i + 1, guessed: cy.guessed }); }
@@ -11001,7 +11231,7 @@ const cyMark = (d, m) => m ? `<button class="calcy cy-${m.type}" data-act="cycda
 function cycleDaySheet(d) {
   const m = cycleMarks(d, d)[d], t = today(), cd = cycleDayOn(d), log = recs('cyclelog').find(x => x.date === d);
   const info = m ? [CY_LABEL[m.type], m.type === 'period' && m.n ? 'day ' + m.n : '', m.flow ? ({ Spotting: 'spotting', Light: 'light', Medium: 'medium', Heavy: 'heavy' })[m.flow] || m.flow : '', m.type === 'predict' ? 'an estimate from your own cycle' : '', ['fertile', 'ovul'].includes(m.type) ? 'an estimate, not reliable as contraception' : ''].filter(Boolean).join(' · ') : 'No period';
-  const ph = cd && d <= t ? cyclePhase(cd) : null;
+  const ph = cd && d <= t ? phaseOnDate(d) : null;
   const sh = C.sheet({ title: calDayLabel(d), body: `<p class="lnone"><span class="calcy cy-${m?.type || 'none'}">${m ? cyIcon(m) : ''}</span> ${esc(info)}</p>
     ${cd && d <= t ? `<p class="lnone">Cycle day ${cd}${ph ? ' · ' + esc(({ Period: 'period', Follicular: 'follicular phase', Ovulation: 'around ovulation', Luteal: 'luteal phase' })[ph] || ph) : ''}</p>` : ''}
     ${log ? `<p class="lnone">Diary: ${esc([...[].concat(log.symptoms || []), ...[].concat(log.feel || [])].slice(0, 6).join(', ') || 'filled in')}</p>` : ''}
@@ -11033,7 +11263,7 @@ function calEvents(from, to, all) {
   for (const g of recs('lgoals')) if (inR(g.due, from, to) && g.status !== 'Completed') add({ id: 'goal:' + g.id, cat: 'life', date: g.due, title: 'Deadline: ' + (g.name || 'goal'), imp: true, open: g.id, move: d => sv(g, { due: d }) });
   });
   safe('Life', () => {
-  for (const g of recs('gifts')) if (inR(g.date, from, to)) add({ id: 'gift:' + g.id, cat: 'life', date: g.date, title: `${g.occasion || 'Gift'}${g.for ? ': ' + g.for : ''}`, sub: g.name, imp: true, done: g.status === 'Given', toggle: () => sv(g, g.status === 'Given' ? { status: 'Bought' } : { status: 'Given', given: g.date }), open: g.id, move: d => sv(g, { date: d }) });
+  for (const g of recs('gifts')) { const gd = g.date ? nextBday(g, from) : ''; if (inR(gd, from, to)) add({ id: 'gift:' + g.id, cat: 'life', date: gd, title: `${g.occasion || 'Gift'}${g.for ? ': ' + g.for : ''}`, sub: g.name, imp: true, done: g.status === 'Given', toggle: () => sv(g, g.status === 'Given' ? { status: 'Bought' } : { status: 'Given', given: gd }), open: g.id, move: d => sv(g, { date: g.occasion === 'Birthday' ? g.date.slice(0, 4) + d.slice(4) : d }) }); }
   });
   safe('Life', () => {
   for (const x of recs('documents')) if (inR(x.expires, from, to)) add({ id: 'doc:' + x.id, cat: 'life', date: x.expires, title: 'Expires: ' + (x.name || 'document'), imp: true, open: x.id });
@@ -11165,7 +11395,7 @@ function calPageInner(host) {
   <div data-calweek></div>`;
   // the week review (terugblik, focus, zondag reset) lives under the calendar
   const wk = host.querySelector('[data-calweek]');
-  if (wk) { try { planWeek(wk); wk.querySelector('.viewhead')?.remove(); const h = document.createElement('h2'); h.className = 'calwh'; h.textContent = 'This week'; wk.prepend(h); } catch {} }
+  if (wk) { try { planWeek(wk, true); wk.querySelector('.viewhead')?.remove(); const h = document.createElement('h2'); h.className = 'calwh'; h.textContent = 'This week'; wk.prepend(h); } catch {} }
 }
 // beside the month and the week (below them on a phone): the chosen day, what's coming up and the bills of the week
 function calSideHTML(c, byDay) {
@@ -11234,7 +11464,7 @@ document.addEventListener('drop', e => { const d = e.target.closest?.('[data-cal
    Analyses look back over a period (7 days, 30 days, 3 months or a year; 30 days to start) and compare it with the
    period before. Trends as small charts, streaks and rhythm per weekday, and plain-language links between things
    ("after 7+ hours of sleep your mood is ..."). Charts use one colour per series and always carry a label. */
-const ANA_P = [[7, 'Week'], [30, 'Month'], [365, 'Year']];
+const ANA_P = [[7, 'Week'], [30, '30 days'], [365, 'Year']];
 const anaDays = () => { let n = 30; try { n = +localStorage.getItem('anaPeriod') || 30; } catch {} return ANA_P.some(p => p[0] === n) ? n : 30; };
 const dayList = (n, end = today()) => Array.from({ length: n }, (_, i) => addDays(end, i - n + 1));
 const avgOf = l => { const v = l.filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -11319,7 +11549,7 @@ function bodyAnalysis(host) {
   const wtypes = new Map(); for (const w of recs('workouts').filter(w => w.done && w.date >= days[0])) wtypes.set(w.type || 'Overig', (wtypes.get(w.type || 'Overig') || 0) + 1);
   const bodyRows = recs('body').filter(b => b.date && num(b.weight) != null).sort((a, b) => a.date.localeCompare(b.date)), bw = days.map(d => num(bodyRows.find(b => b.date === d)?.weight));
   const prs = new Map(); for (const s of recs('sets')) { const k = s.exercise ? titleOf(L.byId[s.exercise] || {}) : ''; if (!k || num(s.weight) == null) continue; if (!prs.has(k) || num(s.weight) > prs.get(k).w) prs.set(k, { w: num(s.weight), d: s.date }); }
-  const cy = cycleStats(), phaseOf = d => { if (!cy.last) return null; const day = ((diffDays(cy.last, d) % cy.avg) + cy.avg) % cy.avg + 1; return day <= 5 ? 'Period' : day <= 13 ? 'Follicular' : day <= 16 ? 'Ovulation' : 'Luteal'; };
+  const cy = cycleStats(), phaseOf = phaseOnDate;
   const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const ds = days.filter(d => phaseOf(d) === p); return [p, avgOf(ds.map(moodOn)), avgOf(ds.map(energyOn)), avgOf(ds.map(skinOn))]; });
   const veg = avgOf(days.map(d => num(nlOn(d)?.veg))), soda = avgOf(days.map(d => num(nlOn(d)?.soda))), water = avgOf(days.map(d => num(waterOn(d)?.glasses)));
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, energyOn, 'Energy after 7+ hours of sleep', 'after less sleep'), link(days, workedOut, d => sleepOn(addDays(d, 1)), 'Sleep after a training day', 'after other days', v => r1(v) + ' h'), link(days, d => stepsOn(d) == null ? null : stepsOn(d) >= 8000, moodOn, 'Mood on days with 8,000+ steps', 'on other days')].join('');
@@ -11339,7 +11569,7 @@ function bodyAnalysis(host) {
 /* Plans: overview and analysis */
 function plansOverview(host) {
   const t = today(), trips = tripList().filter(tr => tripEnd(tr) >= t).slice(0, 3);
-  const bdays = recs('gifts').filter(g => g.date && g.date >= t && g.date <= addDays(t, 60)).sort((a, b) => a.date.localeCompare(b.date));
+  const bdays = recs('gifts').map(g => ({ ...g, date: nextBday(g, t) })).filter(g => g.date && g.date >= t && g.date <= addDays(t, 60)).sort((a, b) => a.date.localeCompare(b.date));
   const docs = recs('documents').filter(d => d.expires && d.expires <= addDays(t, 90)).sort((a, b) => a.expires.localeCompare(b.expires));
   host.innerHTML = `${head('Plans')}
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="gifts">+ Gift or birthday</button><button class="chip" data-act="new" data-v="ideas">+ Idea</button><button class="chip" data-act="new" data-v="documents">+ Document</button><button class="chip" data-act="go" data-v="care/trips">+ Trip</button></div>
@@ -11423,10 +11653,10 @@ function mindOverview(host) {
   const chip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Mind')}
   <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="meditation">+ Meditation</button><button class="chip" data-act="new" data-v="lgoals">+ Goal</button><button class="chip" data-act="go" data-v="care/vision">Vision</button></div>
-  <div class="tiles">${aTile('Routines today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active')}</div>
+  <div class="tiles">${aTile('Habits today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active')}</div>
   <div class="panels">
     ${panel('How do you feel?', `<p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => chip('mood', v)).join('')}</div><p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => chip('energy', v)).join('')}</div>`)}
-    ${panel('Routines today', hs.length ? `<div class="lwrap">${hs.map(h => `<button class="chip ${daysSet(h).has(t) ? 'on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${daysSet(h).has(t)}">${esc(h.name)}</button>`).join('')}</div>` : quiet('No routines for today.'), ['care/habits', 'Routines'])}
+    ${panel('Habits today', hs.length ? `<div class="lwrap">${hs.map(h => `<button class="chip ${daysSet(h).has(t) ? 'on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${daysSet(h).has(t)}">${esc(h.name)}</button>`).join('')}</div>` : quiet('No habits for today.'), ['care/habits', 'Habits'])}
     ${panel('What needs attention', `${!jToday ? '<p class="dline"><span>Journal</span><b>Not written today yet</b></p>' : ''}${behind.map(g => `<p class="dline"><span>${esc(g.name)}</span><b>${goalPct(g)}% · deadline ${esc(shortDate(g.due))}</b></p>`).join('')}${jToday && !behind.length ? quiet('All caught up. Nice.') : ''}`)}
     ${panel('Affirmation', (() => { const p = pnAffirmToday(L.pnShift || 0); if (p) return pnAffirmHTML(); let a = ''; try { a = C.affirmToday?.() || ''; } catch {} return a ? `<p class="lbig">${esc(a)}</p>` : quiet('No affirmation.'); })(), ['care/vision', 'Vision'])}
   </div>`;
@@ -11502,7 +11732,7 @@ function planToday(host) {
   const open = invLive().filter(r => INV_WANT.includes(invStatus(r))), toGo = open.reduce((n, r) => n + (invBudget(r) || 0), 0) + invSum(recs('movecosts').filter(c => !c.paid), 'budget');
   const mg = moveGoal(), saved = num(mg?.saved) || 0, m = moveMonth(), months = Math.max(1, (Number(m.slice(0, 4)) - new Date().getFullYear()) * 12 + Number(m.slice(5, 7)) - (new Date().getMonth() + 1));
   const fixed = fixedMonthly(), buf = goalNamed(/buffer|nood/i), duo = recs('fdebts').find(x => /duo|studie/i.test(x.name || ''));
-  let safe = null; try { safe = recs('faccounts').length ? fState().perDay : null; } catch {}
+  let safe = null; try { if (recs('faccounts').length) { const fs = fState(); safe = fs.noBal ? 'check' : fs.perDay; } } catch {}
   const posts = recs('posts').filter(p => p.date >= wk && p.date <= addDays(wk, 6) && p.stage !== 'Idea').length, postedW = recs('posts').filter(p => p.date >= wk && p.date <= addDays(wk, 6) && p.stage === 'Posted').length;
   const mo = today().slice(0, 7), inc = recs('deals').filter(x => x.status === 'Paid' && String(x.payBy || x.postBy || '').startsWith(mo)).reduce((n, x) => n + (num(x.fee) || 0), 0) + recs('ltk').filter(x => x.month === mo).reduce((n, x) => n + (num(x.amount) || 0), 0);
   const fol = recs('accounts').filter(a => a.active !== false).reduce((n, a) => n + (num(a.followers) || 0), 0);
@@ -11511,7 +11741,7 @@ function planToday(host) {
   <div class="panels ygoals">
     ${card('Moving out, summer 2027', P.house, [['Still needed', fEur0(toGo)], ['Saved', fEur0(saved)], ['Save per month', fEur0(Math.max(0, toGo - saved) / months)], ['To go', plural(months, 'month', 'months')]], [['Moving list', 'home/inventory'], ['Analysis', 'home/inventory'], ['Savings goals', 'money/plan']], toGo + saved ? 100 * saved / (toGo + saved) : 0)}
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
-    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
+    ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', safe === 'check' ? 'Check your balance' : fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(safe === 'check' ? [['Check your balance', 'act:fcheck']] : []), ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
     ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
   </div>`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
@@ -11522,10 +11752,11 @@ async function bufferGoal() {
 }
 /* Life › Week: the Sunday reset */
 const RESET = [['prep', 'Meal prep for the week', 'kitchen/deals'], ['laundry', 'Laundry (when the basket is full)', ''], ['tidy', 'Tidying and chores for the week', 'home/chores'], ['fridge', 'Check the fridge and freezer', 'kitchen/pantry'], ['outfits', 'Plan outfits for the week', 'calendar'], ['train', 'Plan workouts (3)', 'fit/library'], ['content', 'Plan content for the week', 'social/plan'], ['away', 'Evenings you don\'t cook', 'kitchen/deals'], ['money', 'Check money and transfer', 'money/today']];
-function planWeek(host) {
-  const wk = weekMon(), last = Array.from({ length: 7 }, (_, k) => addDays(wk, k - (new Date().getDay() === 0 ? 0 : 7)));
-  const [a, b] = [last[0], last[6]], inR = d => d >= a && d <= b;
-  const nls = last.map(d => nlOn(d)), score = Math.round(nls.reduce((n, r, k) => n + nlScore(r, last[k]), 0) / 7 * 10) / 10;
+// the week review; `current` (the Calendar's This week block) counts this week up to today instead of the week before
+function planWeek(host, current = false) {
+  const wk = weekMon(), last = Array.from({ length: 7 }, (_, k) => addDays(wk, k - (current || new Date().getDay() === 0 ? 0 : 7))).filter(d => !current || d <= today());
+  const [a, b] = [last[0], last[last.length - 1]], inR = d => d >= a && d <= b;
+  const nls = last.map(d => nlOn(d)), score = Math.round(nls.reduce((n, r, k) => n + nlScore(r, last[k]), 0) / last.length * 10) / 10;
   const sl = recs('sleep').filter(x => inR(x.date) && num(x.hours)), sleepAvg = sl.length ? Math.round(sl.reduce((s, x) => s + num(x.hours), 0) / sl.length * 10) / 10 : null;
   const wo = recs('workouts').filter(x => inR(x.date) && x.done).length, posted = recs('posts').filter(p => inR(p.date) && p.stage === 'Posted').length;
   const spent = fSum(recs('ftx').filter(x => inR(x.date) && !x.bill && !x.transfer && !x.debt)), bought = recs('inventory').filter(r => inR(r.bought) && invStatus(r) === 'Gekocht').length;
@@ -11533,7 +11764,7 @@ function planWeek(host) {
   const key = 'reset:' + weekMon(addDays(today(), new Date().getDay() === 0 ? 1 : 0)); let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
   const it = C.prefs().intent || {};
   host.innerHTML = `${head('Week')}
-  <div class="tiles">${fTile('Dagcheck', `${score}/${NL_MAX}`, 'average per day')}${fTile('Sleep', sleepAvg != null ? sleepAvg + ' h' : '–', 'average')}${fTile('Workouts', String(wo), 'done')}${cl != null ? fTile('Clean', `${cl}/7`, 'days') : fTile('Posts', String(posted), 'posted')}</div>
+  <div class="tiles">${fTile('Day check', `${score}/${NL_MAX}`, 'average per day')}${fTile('Sleep', sleepAvg != null ? sleepAvg + ' h' : '–', 'average')}${fTile('Workouts', String(wo), 'done')}${cl != null ? fTile('Clean', `${cl}/${last.length}`, 'days') : fTile('Posts', String(posted), 'posted')}</div>
   <div class="panels">
     ${panel('Look back', `<div class="ylines"><p class="dline"><span>Spent</span><b>${eur(spent)}</b></p><p class="dline"><span>Posts published</span><b>${posted} of 3</b></p><p class="dline"><span>Bought for the move</span><b>${bought}</b></p>${cs.start && !cs.before ? `<p class="dline"><span>Smoking money this week</span><b>${eur(cs.weekSaved)}</b></p>` : ''}</div>
       ${cs.start && !cs.before && cs.weekSaved ? `<button class="btn small primary" data-act="cleanmove">${eur(cs.weekSaved)} to Verhuizen</button>` : ''}`)}
@@ -11547,15 +11778,15 @@ document.addEventListener('change', e => { const c = e.target; if (C && c.matche
 document.addEventListener('change', e => { const c = e.target; if (!C || !c.matches?.('[data-reset]')) return; const [, wk, k] = c.dataset.reset.split(':'), key = 'reset:' + wk; let s = new Set(); try { s = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {} c.checked ? s.add(k) : s.delete(k); try { localStorage.setItem(key, JSON.stringify([...s])); } catch {} c.closest('.lrow')?.classList.toggle('gone', c.checked); });
 
 /* Life › Body */
-const PHASES = d => d <= 5 ? ['Period', 'Take it easy: walking, stretching, yoga. Iron-rich food helps (red meat, spinach, egg).'] : d <= 13 ? ['Follicular phase', 'Usually more energy: a good moment for heavy strength training.'] : d <= 16 ? ['Ovulation', 'Often your strongest days. Mind your warm-up.'] : ['Luteal phase', 'Energy can dip. Moderate training, an extra snack, look after your skin.'];
+const PHASES = ph => { const a = cycleAdv(ph).find(x => x.ev && x.topic === 'cycle' && !/fertile/.test(x.key)); return [{ Period: 'Period', Follicular: 'Follicular phase', Ovulation: 'Ovulation', Luteal: 'Luteal phase' }[ph] || ph, a ? a.t : '']; };
 function bodyToday(host) {
   const t = today(), cs = cleanStats(), cy = cycleStats(), nl = nlOn(t) || {};
   const sl = recs('sleep').filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date))[0], slept = sl?.date === t ? sl : null;
   const wk = weekMon(), wo = recs('workouts').filter(x => x.date >= wk && x.date <= addDays(wk, 6) && !x.skipped), done = wo.filter(x => x.done).length;
-  const ph = cy.last ? PHASES(((cy.day - 1) % cy.avg) + 1) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
+  const ph = cy.last ? PHASES(phaseOnDate(t)) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
   const moodChip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
   host.innerHTML = `${head('Body')}
-  <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet')}${fTile('Training', `${done} of 3`, 'this week')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date')}${fTile('Cycle', cy.last ? `day ${cy.day}` : '–', ph ? ph[0] : 'log your period')}</div>
+  <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet')}${fTile('Training', `${done} of 3`, 'this week')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date')}${fTile('Cycle', cy.last ? (cy.late ? `${cy.late} d late` : `day ${cy.day}`) : '–', cy.late ? 'period expected ' + shortDate(cy.next) : ph ? ph[0] : 'log your period')}</div>
   <div class="panels">
     ${stepsPanel()}
     ${panel('How do you feel?', `<p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => moodChip('energy', v)).join('')}</div><p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => moodChip('mood', v)).join('')}</div>`)}
@@ -11673,7 +11904,17 @@ function techDaysOn(t, d) {
 }
 const techOn = (d, eve) => recs('skintech').filter(t => (eve ? t.when !== 'Morning' : t.when === 'Morning') && techDaysOn(t, d));
 const prodStartsOk = (b, d) => !b.startOn || b.startOn <= d;
-const nightOn = d => recs('bsched')[0]?.[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][fromISO(d).getDay()]] || '';
+// the kind of evening: your own skin schedule when you made one, else your skin-cycling routine, else what the products planned that evening do
+const CYC_NIGHT_TYPE = { 1: 'Acid night', 2: 'Retinoid night', 3: 'Recovery night', 4: 'Recovery night' };
+const nightOn = d => {
+  const own = recs('bsched')[0]?.[['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][fromISO(d).getDay()]]; if (own) return own;
+  const r = recs('rtn').find(x => x.cycle && x.area === 'Skin'), t = today();
+  // a night you picked yourself counts; other days follow the four-night cycle on from tonight
+  if (r && !(r.cycleFrom && d < r.cycleFrom)) { try { const set = L.all.find(p => p.kind === 'rplan' && p.routine === r.id && !p.sug && (p.night || {})[d]), n = set ? Number(set.night[d]) : ((cycNight(r, t) - 1 + diffDays(t, d)) % 4 + 4) % 4 + 1; if (CYC_NIGHT_TYPE[n]) return CYC_NIGHT_TYPE[n]; } catch {} }
+  const ps = slotOn(d, true); if (!ps.length) return '';
+  const ks = new Set(ps.flatMap(b => { try { return groupsOf(b).map(g => g.k); } catch { return []; } })), nm = norm(ps.map(b => `${titleOf(b)} ${b.inci || ''}`).join(' '));
+  return ks.has('retinoid') || /retin|tretin|adapal/.test(nm) ? 'Retinoid night' : ks.has('aha') || ks.has('bha') || /glycol|lactic|salicyl|mandelic|exfol|peel/.test(nm) ? 'Acid night' : 'Recovery night';
+};
 const slotOn = (d, eve) => skinSlot(wdOf(d), eve).filter(b => prodStartsOk(b, d));
 const NIGHT_COL = { 'Acid night': 'var(--c3)', 'Retinoid night': 'var(--c6)', 'Recovery night': 'var(--c5)' };
 const techSteps = t => String(t.steps || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
@@ -11734,7 +11975,8 @@ function techSheet(x) {
 }
 /* ---------- skin analysis: what works for you, ingredient groups, gaps, and what your diary says ---------- */
 const cycleDayOn = d => { const s = recs('cycles').map(c => c.start).filter(x => x && x <= d).sort().pop(); if (!s) return null; const n = diffDays(s, d) + 1; return n <= 45 ? n : null; };
-const cyclePhase = n => n == null ? null : n <= 5 ? 'Period' : n <= 13 ? 'Follicular' : n <= 16 ? 'Ovulation' : 'Luteal';
+// the phase on day n of your current cycle (the same model as phaseOnDate)
+const cyclePhase = n => { const l = cycleStats().last; return n == null || !l ? null : phaseOnDate(addDays(l, n - 1)); };
 function skinAnalysis(host) {
   const prods = recs('beauty').filter(b => skinUsable(b) && usesPerWeek(b) && !NOT_FACE.includes(b.type)), all = prods;
   const v = new Map(prods.map(b => [b.id, skinVerdict(b, all)])), w = skinWeights(), p = skinProfile();
@@ -11752,7 +11994,7 @@ function skinAnalysis(host) {
   const spotsOn = d => { const l = logs.filter(x => x.date === d && num(x.spots) != null); return l.length ? Math.max(...l.map(x => num(x.spots))) : null; };
   const used = d => { const l = logs.find(x => x.date === d && [].concat(x.used || []).length); return l ? [].concat(l.used) : [...slotOn(d, false), ...slotOn(d, true)].map(b => b.id); };
   const prodLink = prods.map(b => { const yes = [], no = []; for (const d of days) { const s = spotsOn(addDays(d, 2)); if (s == null) continue; (used(d).includes(b.id) ? yes : no).push(s); } return { b, yes, no }; }).filter(x => x.yes.length >= 3 && x.no.length >= 3).map(x => ({ ...x, d: avgOf(x.yes) - avgOf(x.no) })).sort((a, b) => a.d - b.d);
-  const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(ph => [ph, avgOf(days.filter(d => cyclePhase(cycleDayOn(d)) === ph).map(spotsOn))]);
+  const phases = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(ph => [ph, avgOf(days.filter(d => phaseOnDate(d) === ph).map(spotsOn))]);
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, scoreOn, 'Skin score after 7+ hours of sleep', 'after less sleep'), link(days, d => { const l = logs.find(x => x.date === d && x.stress); return l ? l.stress === 'High' : null; }, spotsOn, 'New spots on high-stress days', 'on calmer days')].join('');
   const vrow = b => { const x = v.get(b.id); return `<div class="lrow skv"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(x.gs.map(g => g.label.replace(/ \(.*/, '')).join(', ') || (b.inci ? 'no active groups found' : 'no ingredient list yet'))}${x.hits[0] ? ` · best for ${esc(SKIN_CONCERNS.find(c => c[0] === x.hits[0].c)[1].toLowerCase())}` : ''}</span>${x.twin.length ? `<span class="skwarn">Same job as ${esc(x.twin[0].o.name)} (${esc(x.twin[0].g.label.replace(/ \(.*/, ''))})</span>` : ''}${x.watch.length ? `<span class="skwarn">Contains ${esc(x.watch.map(w => w.label.toLowerCase()).join(', '))}, which you avoid</span>` : ''}</button><span class="lside">${usesPerWeek(b)}×/wk</span></div>`; };
   const ev = e => ['', 'small studies', 'some trials', 'strong evidence'][e] || 'nothing yet';
@@ -11885,16 +12127,17 @@ const resKey = (area, g, t) => `${area}|${g}|${t}`;
 const resDefaults = (list, area) => list.flatMap(([g, l], gi) => l.map(([t, x, u], i) => ({ key: resKey(area, g, t), area, group: g, title: t, text: x || '', url: u || '', order: gi * 1000 + i })));
 const resMark = area => recs('resarea').find(r => r.area === area);
 const resOwn = area => recs('restips').filter(r => r.area === area).sort((a, b) => (num(a.order) ?? 0) - (num(b.order) ?? 0));
-function resTips(list, area, extra) {
-  const mark = area && resMark(area), edit = area && L.resEdit === area;
+// also: more tip sections on the same page that share this section's Edit button (their own bar then only shows while editing or with new tips)
+function resTips(list, area, extra, also, noEditBtn) {
+  const mark = area && resMark(area), edit = area && String(L.resEdit || '').split(',').includes(area);
   const tips = mark ? resOwn(area) : resDefaults(list, area || '');
   const groups = []; for (const t of tips) { let g = groups.find(x => x.g === (t.group || 'Tips')); if (!g) groups.push(g = { g: t.group || 'Tips', l: [] }); g.l.push(t); }
   const fresh = mark ? resDefaults(list, area).filter(d => !(mark.seen || []).includes(d.key)) : [];
   const tip = t => edit ? `<div class="lrow resedit"><span class="lmain"><b>${esc(t.title)}</b><span>${esc(String(t.text || t.url || '').slice(0, 90))}</span></span><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="-1" aria-label="Move up">↑</button><button class="btn small" data-act="resmv" data-id="${t.id}" data-v="1" aria-label="Move down">↓</button><button class="btn small" data-act="open" data-id="${t.id}" aria-label="Edit">✏️</button><button class="btn small" data-act="resdel" data-id="${t.id}" aria-label="Delete">🗑</button></div>`
     : t.url ? `<div class="lrow"><a class="lmain" href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b>${t.text ? `<span>${esc(t.text)}</span>` : ''}</a></div>`
-    : `<details class="fitres"><summary><b>${esc(t.title)}</b></summary><p class="lpre">${esc(t.text)}</p>${extra ? extra(t) : ''}</details>`;
+    : (a => `<details class="fitres"><summary><b>${esc(t.title)}</b>${a ? ' ' + evTag(a.ev) : ''}</summary><p class="lpre">${esc(t.text)}</p>${a ? `<button type="button" class="linkbtn" data-adv="${esc(a.key)}">📚 Sources and things to try ›</button>` : ''}${extra ? extra(t) : ''}</details>`)(area && advByTitle(area, t.title));
   const bar = area ? `<div class="resbar">${edit ? `<button class="btn small primary" data-act="resdone">Done</button><button class="btn small" data-act="resgroup" data-v="${esc(area)}">+ Block</button><button class="btn small" data-act="resreset" data-v="${esc(area)}">Back to the original</button>` : `<button class="btn small" data-act="resedit" data-v="${esc(area)}">✏️ Edit tips</button>`}${fresh.length ? `<button class="btn small primary" data-act="resnew" data-v="${esc(area)}">${plural(fresh.length, 'new tip')} from the app</button>` : ''}</div>` : '';
-  return bar + groups.map(({ g, l }) => panel(g, edit ? `<div class="lrows">${l.map(tip).join('')}</div><button class="btn small mmore" data-act="resadd" data-v="${esc(area)}" data-g="${esc(g)}">+ Tip</button>` : l.map(tip).join(''))).join('');
+  return (noEditBtn && !edit && !fresh.length ? '' : bar) + groups.map(({ g, l }) => panel(g, edit ? `<div class="lrows">${l.map(tip).join('')}</div><button class="btn small mmore" data-act="resadd" data-v="${esc(area)}" data-g="${esc(g)}">+ Tip</button>` : l.map(tip).join(''))).join('');
 }
 // the app's tips per tab, so a tab can be turned into your own and new tips can be offered later
 const RES_LISTS = () => ({ Hair: HAIR_RES, Nails: NAIL_RES, Sleep: SLEEP_RES, Training: FIT_TIPS, Muscles: MUSCLE_TIPS(), Skin: SKIN_TIPS() });
@@ -11905,7 +12148,7 @@ async function resMake(area) {
 }
 async function resAct(act, d) {
   const area = d.v, mark = area && resMark(area);
-  if (act === 'resedit') { try { await resMake(area); L.resEdit = area; C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
+  if (act === 'resedit') { try { for (const a of String(area).split(',')) await resMake(a); L.resEdit = area; C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
   if (act === 'resdone') { L.resEdit = ''; C.render(); return; }
   if (act === 'resdel') { const r = L.byId[d.id]; if (r && confirm(`Delete “${r.title}”? You can undo it right after.`)) del(r.id).catch(() => {}); return; }
   if (act === 'resmv') {
@@ -12222,7 +12465,7 @@ function tutsBody() {
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
     + (() => { const l = all.filter(r => ![].concat(r.cats || []).length); return l.length ? `<div class="nrowt"><b>No category yet</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; })();
   const l = all.filter(r => (!F2.cat || [].concat(r.cats || []).includes(F2.cat)) && (!F2.st || r.status === F2.st));
-  return tools + `<div class="nchips"><button class="chip ${!F2.cat && !F2.st ? 'on' : ''}" data-ntc="">All</button>${cats.filter(c => all.some(r => [].concat(r.cats || []).includes(c))).map(c => `<button class="chip ${F2.cat === c ? 'on' : ''}" data-ntc="${esc(c)}">${esc(c)}</button>`).join('')}${['Bewaard', 'Nog proberen', 'Gedaan'].map(s => `<button class="chip ${F2.st === s ? 'on' : ''}" data-nts="${s}">${s === 'Bewaard' ? '⭐ ' : ''}${s}</button>`).join('')}</div><div class="ngrid">${l.map(card).join('')}</div>`;
+  return tools + `<div class="nchips"><button class="chip ${!F2.cat && !F2.st ? 'on' : ''}" data-ntc="">All</button>${cats.filter(c => all.some(r => [].concat(r.cats || []).includes(c))).map(c => `<button class="chip ${F2.cat === c ? 'on' : ''}" data-ntc="${esc(c)}">${esc(c)}</button>`).join('')}${['Bewaard', 'Nog proberen', 'Gedaan'].map(s => `<button class="chip ${F2.st === s ? 'on' : ''}" data-nts="${s}">${s === 'Bewaard' ? '⭐ ' : ''}${optEn(s)}</button>`).join('')}</div><div class="ngrid">${l.map(card).join('')}</div>`;
 }
 function tutLinkSheet(makeRoutine = false) {
   const sh = C.sheet({ title: makeRoutine ? 'Routine from a video' : 'Add a tutorial', body: `<form data-ntlform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the link here" required autofocus><select class="pill" name="cat"><option value="">Category (otherwise the night run picks one)</option>${NTUT_CATS.map(c => `<option>${esc(c[0])}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">The video is added straight away. Overnight the night run reads the description and adds the steps${makeRoutine ? ', and tomorrow you turn it into a routine with one tap' : ''}.</p>` });
@@ -12374,11 +12617,9 @@ function sleepRate(id, q) {
   (r ? save(r, { quality: x[0], rested: x[1] }) : create('sleep', { date: today(), quality: x[0], rested: x[1] })).then(() => C.toast(`${x[2]} Saved`)).catch(() => {});
 }
 const sleepHours = r => { if (num(r.hours) != null) return num(r.hours); const b = hhmm(r.bed), u = hhmm(r.up); if (b == null || u == null) return null; let d = u - b; if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
-const SLEEP_RES = [['Sleeping better', [
-  ['A steady rhythm', 'The same bedtime and wake time, also at the weekend (within an hour), is the strongest thing you can do for your sleep.'],
-  ['Caffeine and screens', 'No coffee or matcha after 14:00. Put your phone away 30 minutes before bed; reading or stretching helps you wind down.'],
-  ['Joints and alcohol', 'Both help you fall asleep, but give lighter, more broken sleep. Your log shows how you feel the morning after.'],
-  ['Your cycle', 'Many people sleep worse in the days before their period. A cooler room and a fixed evening routine help.'],
+const SLEEP_RES = [['Sleeping better', [['A steady rhythm', 'Get up at about the same time every day, also at weekends.'], ['Daylight and dim evenings', 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.'],
+  ['Caffeine', 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.'], ['A cool, dark room', 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.'],
+  ['How much sleep', 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.'], ['Sleep and your cycle', 'Lighter, more broken sleep is common in the days before your period.'],
   ['When to see someone', 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.']]]];
 function sleepPage(host) {
   const l = byDate('sleep'), t = today(), last = l[0];
@@ -12387,7 +12628,7 @@ function sleepPage(host) {
   const wk = r => ['Sat', 'Sun'].includes(wdOf(r.date)), avgT = (list, k) => { const v = list.map(r => hhmm(r[k])).filter(x => x != null).map(x => x < 720 && k === 'bed' ? x + 1440 : x); return v.length ? hm(Math.round(avgOf(v)) % 1440) : '–'; };
   const recent = l.filter(r => r.date >= days[0]);
   const fx = ['Screen time', 'Phone in bed', 'Caffeine', 'Joint', 'Alcohol', 'Exercise', 'Evening routine done', 'Late meal', 'Stress'].map(f => { const y = recent.filter(r => [].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null), n = recent.filter(r => ![].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null); return y.length >= 2 && n.length >= 2 ? [f, avgOf(y), avgOf(n)] : null; }).filter(Boolean);
-  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => cyclePhase(cycleDayOn(r.date)) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
+  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => phaseOnDate(r.date) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
   const rt = k => { const rs = recs('routines').filter(r => r.routine === k); if (!rs.length) return null; const d14 = dayList(14); return Math.round(100 * avgOf(d14.map(d => rs.filter(r => onDay(r, d)).length ? rs.filter(r => onDay(r, d) && daysSet(r).has(d)).length / rs.filter(r => onDay(r, d)).length : null).filter(x => x != null)) || 0); };
   host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `Last night ${sleepHours(last) ?? '?'} h ${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
     <div class="lplanhead">${last?.date === t ? `<button class="btn small" data-act="open" data-id="${last.id}">Edit last night</button>` : newBtn('sleep', '🌙 Log last night')}</div>
@@ -12404,41 +12645,396 @@ function sleepPage(host) {
 }
 
 /* cycle: predictions, tips per phase, patterns and a summary for your GP */
+/* SOURCES and ADVICE: filled from research */
+const SOURCES = [];
+const ADVICE = {};
+/* ---------- sources: where the app's advice comes from ----------
+   Every tip the app gives has an evidence label and its sources. No evidence, no tip: where research does not back a tip,
+   the app only suggests something concrete from your own app (a recipe, a workout, a routine). */
+const EV = { strong: ['🟢', 'Strong evidence', 'Backed by guidelines, large reviews or many studies.'], some: ['🟡', 'Some evidence', 'Backed by a few studies or expert guidance; not settled yet.'] };
+const SRC_TYPES = { study: ['🔬', 'Studies', 'Study'], official: ['🏛️', 'Official', 'Official guidance'], expert: ['🩺', 'Experts', 'Expert'] };
+const SRC_TOPICS = [['cycle', '🌱', 'Cycle', 'care/cycle'], ['food', '🍽', 'Food', 'kitchen/today'], ['training', '💪', 'Training', 'fit/routine'], ['sleep', '😴', 'Sleep', 'care/sleep'],
+  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['supps', '💊', 'Supplements', 'care/supplements'], ['mind', '🧠', 'Mind', 'plan/mind'], ['home', '🏠', 'Home', 'home/today'], ['closet', '👗', 'Closet', 'closet'], ['social', '📱', 'Social', 'social/today'], ['money', '💶', 'Money', 'money/today']];
+const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}"><i class="evdot"></i>${EV[ev][1].split(' ')[0]}</span>` : '';
+const srcType = u => /pubmed|ncbi|doi\.org|cochrane|jamanetwork|nejm|bmj|thelancet|springer|wiley|sciencedirect|frontiersin|mdpi|nature\.com|academic\.oup|journals\./i.test(u) ? 'study' : /youtube|youtu\.be|instagram|tiktok|substack|blog/i.test(u) ? 'expert' : 'official';
+// every source in the app: the researched list plus the reading lists that already lived on the Skin, Hair, Nails and Sleep tabs
+function allSources() {
+  const out = SOURCES.map(s => ({ ...s })), seen = new Set(out.map(s => s.url));
+  const add = (topic, list) => { for (const [, l] of list || []) for (const it of l) { const [title, a, b, c] = it, url = [a, b, c].find(x => /^https?:/.test(x || '')); if (!url || seen.has(url)) continue; seen.add(url);
+    out.push({ id: 'r' + out.length, topic, title, by: /^https?:/.test(a || '') ? '' : String(a || '').split('\n')[0].slice(0, 80), url, type: srcType(url) }); } };
+  try { add('skin', SKIN_RES); add('hair', HAIR_RES); add('nails', NAIL_RES); add('sleep', SLEEP_RES); } catch { }
+  return out;
+}
+const RES_TOPIC = { Training: 'training', Sleep: 'sleep', Skin: 'skin', Hair: 'hair', Nails: 'nails' };
+const advByTitle = (area, title) => Object.values(ADVICE).find(a => a.topic === RES_TOPIC[area] && a.title === title && a.ev);
+const advTiles = keys => `<div class="ccoach">${keys.map(k => ADVICE[k]).filter(Boolean).map(a => `<button type="button" class="${a.ev ? '' : 'cc-try'}" data-adv="${esc(a.key)}"><b>${esc(a.title)}</b><p>${esc(a.t)}</p>${a.ev ? evTag(a.ev) : ''}</button>`).join('')}</div>`;
+const srcById = id => SOURCES.find(s => s.id === id);
+const srcRow = s => `<a class="srcrow" href="${esc(s.url)}" target="_blank" rel="noopener"><span>${SRC_TYPES[s.type]?.[0] || '🔗'}</span><span><b>${esc(s.title)}</b><small>${esc([s.by, SRC_TYPES[s.type]?.[2]].filter(Boolean).join(' · '))} ↗</small></span></a>`;
+
+// suggestions from your own app per kind of tip: recipes, video workouts and routines, refreshed with ↻
+const SUG_RE = {
+  iron: [/beef|steak|gehakt|mince|spinach|spinazie|lentil|linz|bean|bon|chickpea|kikker|egg|ei\b|eieren|liver|tofu|quinoa|kale|boerenkool/i, 'recipes'],
+  protein: [/chicken|kip|egg|ei\b|eieren|yogh?urt|kwark|quark|skyr|tofu|tempeh|salmon|zalm|tuna|tonijn|beef|turkey|kalkoen|bean|lentil|cottage|hüttenkäse|protein|eiwit/i, 'recipes'],
+  veg: [/salad|salade|veg|groente|bowl|stir.?fry|wok|soup|soep|broccoli|spinach|courgette|paprika|curry|traybake/i, 'recipes'],
+  fish: [/salmon|zalm|tuna|tonijn|cod|kabeljauw|fish|vis|shrimp|garnal|mackerel|makreel|sardine/i, 'recipes'],
+  snack: [/snack|nuts|noten|yogh?urt|kwark|hummus|egg|ei\b|cheese|kaas|peanut|pindakaas|energy ball|bar\b/i, 'recipes'],
+  gentle: [/walk|wandel|stretch|yoga|pilates|mobility|barre|gentle|recovery/i, 'vworkouts'],
+  strength: [/strength|kracht|glute|leg|full.?body|upper|lower|dumbbell|hiit|booty|gym/i, 'vworkouts'],
+  stretch: [/stretch|mobility|yoga|neck|hip|back|posture|desk/i, 'vworkouts'],
+  wind: [/evening|night|avond|wind.?down|sleep|slaap|bed|relax|stretch/i, 'rtn'],
+  skin: [/skin|huid|evening|avond|morning|ochtend/i, 'rtn']
+};
+function sugPool(kind) {
+  const [re, from] = SUG_RE[kind] || []; if (!re) return [];
+  if (from === 'recipes') return recs('recipes').filter(r => !r.archived && !r.noSug && re.test([r.name, r.category, ...[].concat(r.tags || [])].join(' ') + ' ' + JSON.stringify(r.ingredients || r.ings || '').slice(0, 600)))
+    .map(r => ({ id: r.id, kind: 'recipes', name: titleOf(r), sub: ['Your recipe', totalTime(r) ? totalTime(r) + ' min' : ''].filter(Boolean).join(' · '), emo: REC_EMO?.[r.category] || '🍲' }));
+  if (from === 'vworkouts') return recs('vworkouts').filter(v => re.test([v.name, v.type, v.instructor].join(' ')))
+    .map(v => ({ id: v.id, kind: 'vworkouts', name: titleOf(v), sub: ['Video', v.type, v.minutes ? v.minutes + ' min' : ''].filter(Boolean).join(' · '), emo: '▶' }));
+  return recs('rtn').filter(r => re.test([r.name, r.area, r.when].join(' '))).map(r => ({ id: r.id, kind: 'rtn', name: titleOf(r), sub: ['Your routine', r.area].filter(Boolean).join(' · '), emo: '🔁' }));
+}
+// also your saved tutorials, ideas and reads for that kind of tip
+const SUG_MORE = { skin: [['ideas', r => /skin|beauty/i.test(r.area || '')], ['reslinks', r => r.area === 'Skin']], wind: [['reslinks', r => r.area === 'Sleep'], ['ideas', r => /body/i.test(r.area || '')]],
+  stretch: [['reslinks', r => r.area === 'Training']], gentle: [['reslinks', r => r.area === 'Training']], strength: [['reslinks', r => r.area === 'Training']],
+  veg: [['reslinks', r => r.area === 'Food']], protein: [['reslinks', r => r.area === 'Food']], iron: [['reslinks', r => r.area === 'Food' || r.area === 'Cycle']], snack: [['reslinks', r => r.area === 'Food']] };
+const SUG_MORE_LBL = { ideas: ['Your saved tip', '💡'], reslinks: ['Your saved read', '📖'], ntuts: ['Your tutorial', '🎬'] };
+const sugPoolAll = kind => [...sugPool(kind), ...(SUG_MORE[kind] || []).flatMap(([k, ok]) => recs(k).filter(r => !r.archived && ok(r)).map(r => ({ id: r.id, kind: k, name: titleOf(r), sub: [SUG_MORE_LBL[k][0], r.mins ? r.mins + ' min' : r.time || ''].filter(Boolean).join(' · '), emo: SUG_MORE_LBL[k][1], url: r.url || '' })))];
+L.advOff = L.advOff || {}; L.advSkip = L.advSkip || new Set();
+function advSugs(key, n = 3) {
+  const a = ADVICE[key]; if (!a?.sug) return { list: [], more: false };
+  const pool = sugPoolAll(a.sug).filter(x => !L.advSkip.has(x.id)); if (!pool.length) return { list: [], more: false };
+  const off = (L.advOff[key] || 0) % pool.length, list = [...pool.slice(off), ...pool.slice(0, off)].slice(0, n);
+  return { list, more: pool.length > n };
+}
+const advSugHTML = key => {
+  const { list, more } = advSugs(key); const a = ADVICE[key]; if (!a?.sug) return '';
+  const empty = { recipes: 'Save a few recipes and the app suggests matching ones here.', vworkouts: 'Add a few video workouts and the app suggests matching ones here.', rtn: 'Build a routine and the app suggests it here.' }[SUG_RE[a.sug]?.[1]];
+  return `<div class="advsugs"><div class="advh"><b>Try this</b>${more ? `<button type="button" class="iconbtn" data-advmore="${esc(key)}" aria-label="Other suggestions">↻</button>` : ''}</div>
+    ${list.length ? list.map(x => `<div class="advsug"><span class="advemo">${x.emo}</span><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span><span class="advbtns"><button type="button" class="btn small primary" data-advplan="${x.id}">${SUG_MORE_LBL[x.kind] ? 'Open' : 'Plan'}</button><button type="button" class="btn small ghost" data-advskip="${x.id}" data-k="${esc(key)}">Skip</button></span></div>`).join('') : `<p class="lnone">${empty || ''}</p>`}</div>`;
+};
+// tap a tip: what it means, how sure we are, things from your own app to try, the sources and a way to the page
+function adviceSheet(key) {
+  const a = ADVICE[key]; if (!a) return; const top = SRC_TOPICS.find(t => t[0] === a.topic) || [];
+  const body = () => `<p class="advtext">${esc(a.long || a.t)}</p>${evTag(a.ev)} <small class="muted">${esc(EV[a.ev]?.[2] || '')}</small>
+    ${advSugHTML(key)}
+    <div class="advh"><b>Sources</b></div><div class="srclist">${[].concat(a.src || []).map(srcById).filter(Boolean).map(srcRow).join('')}</div>
+    <button type="button" class="linkbtn" data-advall="${esc(a.topic)}">📚 All ${esc((top[2] || '').toLowerCase())} sources →</button>`;
+  const sh = C.sheet({ title: a.title || 'Tip', body: `<div class="advbody">${body()}</div>`, foot: `<div class="spacer"></div>${top[3] ? `<button class="btn" data-advgo="${top[3]}">Open ${esc(top[2])} ›</button>` : ''}<button class="btn primary" data-close>Done</button>` });
+  L.advSheet = { key, el: sh, redraw: () => { const b = sh.querySelector('.advbody'); if (b) b.innerHTML = body(); } };
+}
+function advPlan(id) {
+  const r = L.byId[id]; if (!r) return;
+  if (SUG_MORE_LBL[r.kind]) { if (/^https?:/.test(r.url || '')) { window.open(r.url, '_blank', 'noopener'); return; } C.closeSheet(); return openEditor(r.kind, id); }
+  if (r.kind === 'recipes') return planRecipe(r);
+  if (r.kind === 'rtn') return rtnPlan(id);
+  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label><input id="ap-d" type="date" value="${today()}"></div></div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to my workouts</button>` });
+  sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#ap-d').value || today(); create('workouts', { name: titleOf(r), date: d, video: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
+}
+document.addEventListener('click', e => {
+  if (!C) return; const t = e.target.closest?.('[data-adv],[data-advmore],[data-advskip],[data-advplan],[data-advall],[data-advgo],[data-srcf],[data-srct],[data-srcall]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault(); const d = t.dataset;
+  if (d.adv) return adviceSheet(d.adv);
+  if (d.advmore) { L.advOff[d.advmore] = (L.advOff[d.advmore] || 0) + 3; return L.advSheet?.redraw(); }
+  if (d.advskip) { L.advSkip.add(d.advskip); return L.advSheet?.redraw(); }
+  if (d.advplan) return advPlan(d.advplan);
+  if (d.advall) { C.closeSheet(); L.srcTopic = d.advall; return C.go('plan/sources'); }
+  if (d.advgo) { C.closeSheet(); return C.go(d.advgo); }
+  if (d.srcf) { L.srcType = d.srcf; return C.render(); }
+  if (d.srcall) { (L.srcAll ||= new Set()).add(d.srcall); return C.render(); }
+  if (d.srct) { L.srcTopic = d.srct === L.srcTopic ? '' : d.srct; return C.render(); }
+}, true);
+// a small row that leads from a page to its sources
+const SRC_VIEW = { 'plan/mind': 'mind', 'home/today': 'home', 'social/today': 'social', 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'care/supplements': 'supps', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
+const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); return t ? `<button type="button" class="srclink" data-advall="${topic}">📚 Where this advice comes from: ${t[2]} sources ›</button>` : ''; };
+// Life › Sources: every source per topic, filtered by kind, with the tips that lean on it
+// at most six per topic at first, so the two columns end close together; "Show all" (or a topic chip) opens the rest
+const SRC_CAP = 6;
+function sourcesPage(host) {
+  const all = allSources(), ty = L.srcType || 'all', tp = L.srcTopic || '';
+  const shown = all.filter(s => (ty === 'all' || s.type === ty) && (!tp || s.topic === tp));
+  const tipsFor = s => { const seen = new Set(); return Object.values(ADVICE).filter(a => a.ev && [].concat(a.src || []).includes(s.id) && !seen.has(a.title) && seen.add(a.title)); };
+  const seg = `<div class="seg" role="group" aria-label="Kind of source">${[['all', 'All'], ...Object.entries(SRC_TYPES).map(([k, v]) => [k, v[1]])].map(([k, l]) => `<button type="button" data-srcf="${k}" aria-pressed="${ty === k}">${l}</button>`).join('')}</div>`;
+  const chips = `<div class="lwrap srcchips">${SRC_TOPICS.filter(t => all.some(s => s.topic === t[0])).map(([k, e, l]) => `<button type="button" class="chip ${tp === k ? 'on' : ''}" data-srct="${k}" aria-pressed="${tp === k}">${e} ${l} <small>${all.filter(s => s.topic === k).length}</small></button>`).join('')}</div>`;
+  const groups = SRC_TOPICS.map(([k, e, l]) => [k, e, l, shown.filter(s => s.topic === k)]).filter(g => g[3].length);
+  host.innerHTML = `<div class="viewhead"><h1>📚 Sources</h1><span class="sub">Where the app's advice comes from. A tip only shows when research or official guidance backs it.</span></div>
+    <div class="srcbar">${seg}${chips}</div>
+    <div class="srcgrid">${groups.map(([k, e, l, all]) => { const list = tp || L.srcAll?.has(k) ? all : all.slice(0, SRC_CAP); return panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}"><i class="evdot ev-${a.ev}"></i> ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>${all.length > list.length ? `<button type="button" class="linkbtn srcmore" data-srcall="${k}">Show all ${all.length} ${esc(l.toLowerCase())} sources ›</button>` : ''}`); }).join('') || quiet('No sources for this filter.')}</div>
+    <p class="lnone srcnote">Sources are general information, not medical advice. For anything that worries you, ask your GP.</p>`;
+  srcBalance(host.querySelector('.srcgrid'));
+}
+// two columns that end close together: each topic goes to the shorter column (CSS columns left Cycle alone in one), again whenever a topic folds open or shut.
+// On a phone the columns melt away and `order` keeps the topics in their usual order.
+function srcBalance(g) {
+  const ps = g ? [...g.querySelectorAll('.fpanel')] : []; if (ps.length < 2) return;
+  let cols = [...g.querySelectorAll(':scope > .srccol')];
+  if (!cols.length) { cols = [0, 1].map(() => Object.assign(document.createElement('div'), { className: 'srccol' })); g.append(...cols); ps.forEach((p, i) => { p.style.order = i; }); }
+  // the split where both columns end closest (a few topics, so every split is tried; the first topic always starts the left column)
+  const hs = ps.map(p => p.offsetHeight + 12), tot = hs.reduce((a, b) => a + b, 0); let best = 0, gap = Infinity;
+  if (ps.length <= 14) for (let m = 0; m < 1 << ps.length; m += 2) { let r = 0; hs.forEach((x, i) => { if (m >> i & 1) r += x; }); const d = Math.abs(tot - 2 * r); if (d < gap) { gap = d; best = m; } }
+  ps.forEach((p, i) => cols[best >> i & 1].append(p));
+}
+document.addEventListener('toggle', e => { const g = e.target.closest?.('.srcgrid'); if (g && e.target.matches?.('.fpanel')) srcBalance(g); }, true);
+
+// the researched sources: every link was opened and checked (Nov 2026)
+const S = (id, topic, type, title, by, url) => ({ id, topic, type, title, by, url });
+SOURCES.push(
+  S('mcnulty-2020', 'cycle', 'study', 'The effects of menstrual cycle phase on exercise performance in eumenorrheic women: a systematic review and meta-analysis', 'Sports Medicine, 2020', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7497427/'),
+  S('colenso-semple-2023', 'cycle', 'study', 'Current evidence shows no influence of women\'s menstrual cycle phase on acute strength performance or adaptations to resistance exercise training', 'Frontiers in Sports and Active Living, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834/'),
+  S('kissow-2022', 'cycle', 'study', 'Effects of follicular and luteal phase-based menstrual cycle resistance training on muscle strength and mass', 'Sports Medicine, 2022', 'https://researchprofiles.ku.dk/en/publications/effects-of-follicular-and-luteal-phase-based-menstrual-cycle-resi/'),
+  S('acl-2023', 'cycle', 'study', 'Effects of the menstrual cycle phase on anterior cruciate ligament injury risk surrogates: a systematic review', 'PLoS One, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9879429/'),
+  S('wilcox-2000', 'cycle', 'study', 'The timing of the "fertile window" in the menstrual cycle: day specific estimates from a prospective study', 'BMJ, 2000', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC27529/'),
+  S('bull-2019', 'cycle', 'study', 'Real-world menstrual cycle characteristics of more than 600,000 menstrual cycles', 'npj Digital Medicine, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244/'),
+  S('nhs-nfp', 'cycle', 'official', 'Natural family planning', 'NHS', 'https://www.nhs.uk/contraception/methods-of-contraception/natural-family-planning/'),
+  S('hmb-iron-2021', 'cycle', 'study', 'A review of clinical guidelines on iron deficiency and anaemia in women with heavy menstrual bleeding', 'Advances in Therapy, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7695235/'),
+  S('nhs-heavy-periods', 'cycle', 'official', 'Heavy periods', 'NHS', 'https://www.nhs.uk/conditions/heavy-periods/'),
+  S('nhs-iron', 'food', 'official', 'Vitamins and minerals: iron', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/iron/'),
+  S('nhs-period-pain', 'cycle', 'official', 'Period pain', 'NHS', 'https://www.nhs.uk/conditions/period-pain/'),
+  S('heat-2026', 'cycle', 'study', 'Heat therapy for primary dysmenorrhea: a systematic review and meta-analysis', 'Frontiers in Medicine, 2026', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/'),
+  S('nhs-pms', 'cycle', 'official', 'PMS (premenstrual syndrome)', 'NHS', 'https://www.nhs.uk/conditions/pre-menstrual-syndrome/'),
+  S('tucker-2024', 'cycle', 'study', 'The effect of the menstrual cycle on energy intake: a systematic review and meta-analysis', 'Nutrition Reviews, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11819481/'),
+  S('shechter-2010', 'cycle', 'study', 'Sleep, hormones, and circadian rhythms throughout the menstrual cycle', 'International Journal of Endocrinology, 2010', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2817387/'),
+  S('sundstrom-2014', 'cycle', 'study', 'Menstrual cycle influence on cognitive function and emotion processing', 'Frontiers in Neuroscience, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4241821/'),
+  S('geller-2014', 'cycle', 'study', 'Perimenstrual flare of adult acne', 'Journal of Clinical and Aesthetic Dermatology, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4142818/'),
+  S('aad-adult-acne', 'skin', 'official', 'Adult acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/really-acne/adult-acne'),
+  S('aad-acne-tips', 'skin', 'official', 'Acne: tips for managing', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips'),
+  S('skin-barrier-2025', 'cycle', 'study', 'Menopause, menstrual cycle, and skin barrier function', 'Skin Research and Technology, 2025', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12206585/')
+);
+// one tip: key, where it belongs, title, short chip, the tip, evidence, sources, what to suggest from your app, longer text for the sheet
+const A = (key, topic, title, chip, t, ev, src, sug, long) => { ADVICE[key] = { key, topic, title, chip, t, ev, src, sug, long }; };
+const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['wilcox-2000', 'bull-2019', 'nhs-nfp'], '',
+  'You can get pregnant in the 5 days before ovulation and on ovulation day. The app guesses ovulation at 14 days before your next period, but in real cycles it often falls earlier or later, so the window is an estimate. Never use it as birth control.'];
+// Period
+A('cycle:Period:food', 'cycle', '🍲 Iron', ['🥩', 'Iron-rich food'], 'Heavy periods can lower your iron: include iron-rich food like red meat, beans, lentils or fortified cereal.', 'some', ['hmb-iron-2021', 'nhs-iron', 'nhs-heavy-periods'], 'iron',
+  'Heavy periods can lower your iron, which makes you tired. Include iron-rich food like red meat, beans, lentils or fortified cereal; vitamin C in the same meal helps you absorb it. Often tired, short of breath or bleeding through a pad or tampon every hour or two? See your GP.');
+A('cycle:Period:sport', 'cycle', '🚶🏾‍♀️ Movement', ['🚶🏾‍♀️', 'Gentle movement'], 'Gentle movement like walking, yoga or swimming can ease cramps; harder training is fine if you feel up to it.', 'some', ['nhs-period-pain', 'mcnulty-2020'], 'gentle');
+A('cycle:Period:energy', 'cycle', '🔥 Cramps', ['🔥', 'Heat for cramps'], 'A heat pad or a warm bath eases cramps, and rest when your body asks for it.', 'strong', ['heat-2026', 'nhs-period-pain'], 'wind',
+  'Heat on your belly (a heat pad, hot water bottle or warm bath) eases period pain; reviews of many trials back it. Painkillers like ibuprofen also help. Pain that stops you from doing normal things is worth a visit to your GP.');
+A('cycle:Period:fertile', ...FERTILE);
+// Follicular
+A('cycle:Follicular:sport', 'cycle', '🏋🏾‍♀️ Training', ['🏋🏾‍♀️', 'Train as usual'], 'Train hard whenever you feel good: research finds no clear gain from timing heavy training to this phase.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength',
+  'Many apps say to train heaviest now. Reviews of the research find no clear difference in strength or muscle growth between phases, so the best plan is a steady one: train hard when you feel good, lighter when you do not.');
+A('cycle:Follicular:skin', 'cycle', '✨ New products', ['🧴', 'One new product at a time'], 'Add one new product at a time and give it a few weeks: there is little evidence for a "best skin" week.', 'some', ['aad-acne-tips', 'skin-barrier-2025'], 'skin');
+A('cycle:Follicular:food', 'cycle', '🥗 Try this', null, 'No special diet for this phase: vegetables, fish and whole grains are good all month.', '', ['tucker-2024'], 'veg');
+A('cycle:Follicular:fertile', ...FERTILE);
+// Ovulation
+A('cycle:Ovulation:sport', 'cycle', '🔥 Warm-up', ['🔥', 'Warm up well'], 'Warm up well every session: there is no reliable strength peak now and the evidence on looser joints is mixed.', 'some', ['mcnulty-2020', 'colenso-semple-2023', 'acl-2023'], 'strength');
+A('cycle:Ovulation:fertile', ...FERTILE);
+A('cycle:Ovulation:food', 'cycle', '🍳 Try this', null, 'No special diet for ovulation: protein spread over the day helps your training all month.', '', ['tucker-2024'], 'protein');
+A('cycle:Ovulation:energy', 'cycle', '🧘🏾‍♀️ Try this', null, 'No proven tip for this phase. Something from your app to try today.', '', [], 'stretch');
+// Luteal
+A('cycle:Luteal:food', 'cycle', '🥜 Cravings', ['🥜', 'Protein snack'], 'Hungrier or craving sweets is common now: regular smaller meals with protein and fibre can help.', 'some', ['tucker-2024', 'nhs-pms'], 'snack');
+A('cycle:Luteal:sport', 'cycle', '🏃🏾‍♀️ Keep moving', ['🏃🏾‍♀️', 'Keep training'], 'Keep training as usual: regular exercise can ease PMS. Adjust rest or effort to how you feel.', 'some', ['nhs-pms', 'mcnulty-2020', 'colenso-semple-2023'], 'gentle');
+A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms', 'shechter-2010', 'sundstrom-2014'], 'wind');
+A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['geller-2014', 'aad-adult-acne', 'aad-acne-tips'], 'skin',
+  'A flare in the week before your period is common in adult acne (forehead, cheeks and around the mouth). Keep your usual routine instead of adding more products, do not pick, and see a dermatologist if it keeps coming back.');
+A('cycle:Luteal:fertile', ...FERTILE);
+const COACH_AREAS = [['food', 'Food'], ['sport', 'Sport'], ['energy', 'Energy'], ['skin', 'Skin'], ['fertile', 'Fertile']];
+const cycleAdv = ph => COACH_AREAS.map(([k]) => ADVICE[`cycle:${ph}:${k}`]).filter(Boolean).sort((a, b) => (b.ev ? 1 : 0) - (a.ev ? 1 : 0));
+SOURCES.push(
+  S('gr-rgv-2015', 'food', 'official', 'Richtlijnen goede voeding 2015', 'Gezondheidsraad, 2015', 'https://www.gezondheidsraad.nl/documenten/adviezen/2015/11/04/richtlijnen-goede-voeding-2015'),
+  S('kromhout-2016', 'food', 'study', 'The 2015 Dutch food-based dietary guidelines', 'European Journal of Clinical Nutrition, 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5399142/'),
+  S('vc-groente', 'food', 'official', 'Groente', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/groente.aspx'),
+  S('vc-eiwitten', 'food', 'official', 'Eiwitten', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/eiwitten.aspx'),
+  S('issn-protein-2017', 'food', 'study', 'International Society of Sports Nutrition position stand: protein and exercise', 'J Int Soc Sports Nutrition, 2017', 'https://pubmed.ncbi.nlm.nih.gov/28642676/'),
+  S('morton-2018', 'food', 'study', 'Protein supplementation and resistance training gains in muscle mass and strength: a meta-analysis', 'British Journal of Sports Medicine, 2018', 'https://pubmed.ncbi.nlm.nih.gov/28698222/'),
+  S('vc-vocht', 'food', 'official', 'Vochtbalans', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vocht.aspx'),
+  S('vc-ijzer', 'food', 'official', 'IJzer in voeding', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/ijzer.aspx'),
+  S('lpi-vitc', 'food', 'expert', 'Vitamin C', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-C'),
+  S('nhs-teeth', 'teeth', 'official', 'How to keep your teeth clean', 'NHS', 'https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/'),
+  S('cochrane-fluoride-2019', 'teeth', 'study', 'Fluoride toothpastes of different concentrations for preventing dental caries', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30829399/'),
+  S('cochrane-interdental-2019', 'teeth', 'study', 'Home use of interdental cleaning devices, in addition to toothbrushing', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30968949/'),
+  S('cochrane-powered-2014', 'teeth', 'study', 'Powered versus manual toothbrushing for oral health', 'Cochrane, 2014', 'https://pubmed.ncbi.nlm.nih.gov/24934383/'),
+  S('wait-scoping-2024', 'teeth', 'study', 'Should we wait to brush our teeth? A scoping review on caries and erosive tooth wear', 'Caries Research, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38621371/'),
+  S('delayed-brushing-2020', 'teeth', 'study', 'Does delayed toothbrushing after erosive foods or drinks decrease tooth wear? A meta-analysis', 'Clinical Oral Investigations, 2020', 'https://pubmed.ncbi.nlm.nih.gov/33052542/'),
+  S('thuisarts-stoppen', 'quit', 'official', 'Ik wil stoppen met roken', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/stoppen-met-roken/ik-wil-stoppen-met-roken'),
+  S('ikstopnu-volhouden', 'quit', 'official', 'Gestopt met roken: hoe hou ik vol?', 'Ikstopnu (Trimbos-instituut)', 'https://www.ikstopnu.nl/zo-blijf-je-gestopt-met-roken/'),
+  S('mcclernon-2007', 'quit', 'study', 'The effects of foods, beverages, and other factors on cigarette palatability', 'Nicotine & Tobacco Research, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17454706/'),
+  S('haibach-2013', 'quit', 'study', 'A longitudinal evaluation of fruit and vegetable consumption and cigarette smoking', 'Nicotine & Tobacco Research, 2013', 'https://pubmed.ncbi.nlm.nih.gov/22614546/'),
+  S('cochrane-nrt-2018', 'quit', 'study', 'Nicotine replacement therapy versus control for smoking cessation', 'Cochrane, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29852054/'),
+  S('cochrane-phone-2019', 'quit', 'study', 'Telephone counselling for smoking cessation', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/31045250/'),
+  S('cochrane-combined-2016', 'quit', 'study', 'Combined pharmacotherapy and behavioural interventions for smoking cessation', 'Cochrane, 2016', 'https://pubmed.ncbi.nlm.nih.gov/27009521/'),
+  S('rijksoverheid-hulp', 'quit', 'official', 'Kan ik hulp krijgen als ik wil stoppen met roken?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/roken/vraag-en-antwoord/hulp-bij-stoppen-met-roken'),
+  S('acsm-2009', 'training', 'official', 'ACSM position stand: progression models in resistance training for healthy adults', 'Medicine & Science in Sports & Exercise, 2009', 'https://europepmc.org/article/MED/19204579'),
+  S('schoenfeld-2017', 'training', 'study', 'Weekly resistance training volume and increases in muscle mass: a meta-analysis', 'Journal of Sports Sciences, 2017', 'https://europepmc.org/article/MED/27433992'),
+  S('rest-2024', 'training', 'study', 'Give it a rest: inter-set rest interval duration and muscle hypertrophy (meta-analysis)', 'Frontiers in Sports and Active Living, 2024', 'https://europepmc.org/article/MED/39205815'),
+  S('refalo-2023', 'training', 'study', 'Resistance training proximity-to-failure and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2023', 'https://europepmc.org/article/MED/36334240'),
+  S('schoenfeld-2015', 'training', 'study', 'Repetition duration during resistance training and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2015', 'https://europepmc.org/article/MED/25601394'),
+  S('swain-2020', 'training', 'study', 'No consensus on causality of spine postures or physical exposure and low back pain: a review of reviews', 'Journal of Biomechanics, 2020', 'https://europepmc.org/article/MED/31451200'),
+  S('neck-posture-2023', 'training', 'study', 'Is neck pain related to head and neck posture? A meta-analysis', 'Indian Journal of Orthopaedics, 2023', 'https://europepmc.org/article/MED/36825268'),
+  S('office-neck-2024', 'training', 'study', 'Exercise for office workers with chronic neck pain: a meta-analysis', 'Applied Ergonomics, 2024', 'https://europepmc.org/article/MED/38219373'),
+  S('who-2020', 'training', 'official', 'WHO 2020 guidelines on physical activity and sedentary behaviour', 'British Journal of Sports Medicine, 2020', 'https://europepmc.org/article/MED/33239350'),
+  S('cochrane-ergo-2018', 'training', 'study', 'Ergonomic interventions for preventing upper limb and neck disorders in office workers', 'Cochrane, 2018', 'https://europepmc.org/article/MED/30350850'),
+  S('nhs-neck-pain', 'training', 'official', 'Neck pain', 'NHS', 'https://www.nhs.uk/conditions/neck-pain/'),
+  S('nhs-back-pain', 'training', 'official', 'Back pain', 'NHS', 'https://www.nhs.uk/conditions/back-pain/'),
+  S('thuisarts-nek', 'training', 'official', 'Pijn in je nek, stijve nek', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/nekpijn'),
+  S('nibud-buffer-2026', 'money', 'official', 'Hoeveel geld heb je als financiële buffer nodig?', 'Kassa (BNNVARA) on Nibud advice, 2026', 'https://www.bnnvara.nl/kassa/artikelen/hoeveel-geld-heb-je-als-financiele-buffer-nodig-op-je-spaarrekening'),
+  S('wijzer-5-stappen', 'money', 'official', '5 stappen om je inkomsten en uitgaven op een rij te zetten', 'Wijzer in geldzaken', 'https://www.wijzeringeldzaken.nl/geldzaken-op-orde/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten.pdf'),
+  S('kellogg-debt', 'money', 'expert', 'To beat debt, consider starting small (Gal & McShane)', 'Kellogg Insight, 2014', 'https://insight.kellogg.northwestern.edu/article/to_beat_debt_consider_starting_small'),
+  S('thaler-2004', 'money', 'study', 'Save More Tomorrow: using behavioral economics to increase employee saving', 'Journal of Political Economy, 2004', 'https://ideas.repec.org/a/ucp/jpolec/v112y2004is1ps164-s187.html'),
+  S('thuisarts-slaap', 'sleep', 'official', 'Ik wil beter slapen: slaapadviezen', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/slecht-slapen/ik-wil-beter-slapen-slaapadviezen'),
+  S('nhs-sleep', 'sleep', 'official', 'How to fall asleep faster and sleep better', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/'),
+  S('sleep-regularity-2025', 'sleep', 'study', 'Sleep regularity as an important component of sleep hygiene: a systematic review', 'Sleep Medicine Reviews, 2025', 'https://europepmc.org/article/MED/41259946'),
+  S('brown-2022', 'sleep', 'study', 'Recommendations for daytime, evening and nighttime indoor light exposure', 'PLoS Biology, 2022', 'https://europepmc.org/article/MED/35298459'),
+  S('drake-2013', 'sleep', 'study', 'Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed', 'Journal of Clinical Sleep Medicine, 2013', 'https://europepmc.org/article/MED/24235903'),
+  S('okamoto-2012', 'sleep', 'study', 'Effects of thermal environment on sleep and circadian rhythm', 'Journal of Physiological Anthropology, 2012', 'https://europepmc.org/article/MED/22738673'),
+  S('nsf-2015', 'sleep', 'official', 'National Sleep Foundation\'s sleep duration recommendations', 'Sleep Health, 2015', 'https://europepmc.org/article/MED/29073412')
+);
+// food
+A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'gr-rgv-2015', 'vc-groente'], 'veg',
+  'Aim for at least 250 g of vegetables and 2 pieces of fruit a day, choose wholegrain bread and grains, and eat fish (preferably oily) once a week. The Dutch Health Council rates the evidence for a lower risk of heart disease and stroke as convincing.');
+A('food:protein', 'food', '🍳 Protein', ['🍳', 'Protein over the day'], 'About 0.8 g protein per kg a day; with strength training around 1.6 g per kg, spread over your meals.', 'some', ['vc-eiwitten', 'morton-2018', 'issn-protein-2017'], 'protein',
+  'Most adults need about 0.8 g of protein per kg body weight a day. If you strength train, around 1.6 g per kg spread over your meals helps muscle gains a bit; more than that adds little.');
+A('food:drink', 'food', '💧 Drinking', ['💧', '1.5 litres a day'], 'Drink at least about 1.5 litres a day: water, tea, coffee and milk all count. More when it is hot or you sweat.', 'some', ['vc-vocht'], '');
+A('food:iron', 'food', '🥩 Iron', ['🥩', 'Iron with vitamin C'], 'Iron from meat, fish, legumes, wholegrain, nuts and greens; fruit or vegetables in the same meal help you absorb it.', 'strong', ['vc-ijzer', 'lpi-vitc', 'nhs-iron'], 'iron');
+// teeth
+A('teeth:brush', 'teeth', '🪥 Brushing', ['🪥', '2 × 2 minutes'], 'Brush twice a day for two minutes with fluoride toothpaste (at least 1,350 ppm), once last thing at night.', 'strong', ['cochrane-fluoride-2019', 'nhs-teeth'], '');
+A('teeth:between', 'teeth', '🧵 Between your teeth', ['🧵', 'Interdental brushes'], 'Cleaning between your teeth on top of brushing may calm your gums a little; interdental brushes seem to work slightly better than floss.', 'some', ['cochrane-interdental-2019', 'nhs-teeth'], '');
+A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['cochrane-powered-2014', 'nhs-teeth'], '');
+A('teeth:acid', 'teeth', '🍋 After acidic food', ['🍋', 'No need to wait'], 'Newer reviews find waiting to brush after acidic food does not protect your enamel when you use fluoride toothpaste; sipping acidic drinks less often helps most.', 'some', ['wait-scoping-2024', 'delayed-brushing-2020'], '');
+// smoke-free
+A('quit:wave', 'quit', 'Ride out the wave', ['🌊', 'It passes'], 'A strong craving usually passes in 3 to 5 minutes: distract yourself until it fades, with water, tea or a short walk.', 'some', ['thuisarts-stoppen', 'ikstopnu-volhouden'], '');
+A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen', 'mcclernon-2007'], '');
+A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and people who eat more of them stay quit more often (a link, not proof).', 'some', ['mcclernon-2007', 'haibach-2013', 'lpi-vitc'], 'veg');
+A('quit:help', 'quit', 'Get help', ['🤝', 'Get help'], 'Nicotine replacement raises your chance of quitting by 50 to 60%; coaching by phone (Stoplijn 0800 1995) or your GP helps too, and both together work best.', 'strong', ['cochrane-nrt-2018', 'cochrane-phone-2019', 'cochrane-combined-2016', 'rijksoverheid-hulp'], '');
+// training
+A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['acsm-2009', 'schoenfeld-2017', 'rest-2024'], 'strength');
+A('training:rir', 'training', 'Reps in the tank', ['🛢️', '1–3 reps left'], 'Finish most sets with 1 to 3 reps left in the tank: going all the way to failure gives no clear extra muscle.', 'strong', ['refalo-2023'], 'strength');
+A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['acsm-2009'], 'strength');
+A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control: anything from 1 to 4 seconds works about equally well, so a special slow tempo is not needed.', 'some', ['schoenfeld-2015', 'acsm-2009'], '');
+A('training:posture', 'training', 'There is no perfect posture', ['🪑', 'Change position'], 'Sitting posture has only a loose link with neck and back pain: changing position often matters more than holding a "good" one.', 'some', ['swain-2020', 'neck-posture-2023'], 'stretch');
+A('training:officepain', 'training', 'What helps office pain', ['💪', 'Strength for your neck'], 'Strength exercises for your neck, shoulders and upper back can reduce neck pain in office workers; staying active beats resting.', 'some', ['office-neck-2024', 'nhs-back-pain', 'thuisarts-nek'], 'stretch');
+A('training:breaks', 'training', 'Move between sitting', ['🚶🏾‍♀️', 'Short breaks'], 'Swapping sitting for any movement, even light, is good for you; there is no proven ideal interval, so a reminder every 30 to 60 minutes is sensible.', 'some', ['who-2020', 'cochrane-ergo-2018', 'nhs-neck-pain'], 'stretch');
+A('training:gp', 'training', 'When to see someone', ['🩺', 'See your GP'], 'See your GP if neck or back pain is not better after a few weeks, stops daily things, is worse at night, or comes with pins and needles, numbness or weakness.', 'strong', ['nhs-neck-pain', 'nhs-back-pain', 'thuisarts-nek'], '');
+A('training:cycle', 'training', 'Training and your cycle', ['🌱', 'Train as usual'], 'Reviews find no clear difference in strength or muscle growth between cycle phases: train hard when you feel good, lighter when you do not.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength');
+// money
+A('money:buffer', 'money', 'A buffer', ['🛟', 'Keep a buffer'], 'Keep a buffer for surprise costs. How much depends on your situation: the Nibud BufferBerekenaar tells you; saving about 10% of your income gets you there.', 'some', ['nibud-buffer-2026', 'wijzer-5-stappen'], '');
+A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['kellogg-debt'], '');
+A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen', 'thaler-2004'], '');
+A('money:fixed', 'money', 'Know your fixed costs', ['🧾', 'Fixed costs first'], 'List your income and fixed costs per month, include yearly bills, and see what is left for daily spending and saving.', 'some', ['wijzer-5-stappen'], '');
+// sleep
+A('sleep:rhythm', 'sleep', 'A steady rhythm', ['⏰', 'Same wake time'], 'Get up at about the same time every day, also at weekends.', 'some', ['thuisarts-slaap', 'nhs-sleep', 'sleep-regularity-2025'], 'wind');
+A('sleep:light', 'sleep', 'Daylight and dim evenings', ['🌞', 'Daylight early'], 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.', 'some', ['thuisarts-slaap', 'brown-2022'], 'wind');
+A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['drake-2013', 'thuisarts-slaap'], '');
+A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep', 'okamoto-2012'], '');
+A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['nsf-2015'], '');
+A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['shechter-2010', 'nhs-pms'], 'wind');
+A('sleep:gp', 'sleep', 'When to see someone', ['🩺', 'See your GP'], 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.', 'some', ['thuisarts-slaap'], '');
+
+SOURCES.push(
+  S('vc-vitamine-c', 'supps', 'official', 'Vitamine C', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-c.aspx'),
+  S('suvimax-2005', 'supps', 'study', 'Serum beta-carotene, vitamins C and E, zinc and selenium by sex, age, diet, smoking and alcohol in French adults', 'European Journal of Clinical Nutrition, 2005', 'https://europepmc.org/article/MED/16034362'),
+  S('atbc-1994', 'supps', 'study', 'The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers (ATBC)', 'New England Journal of Medicine, 1994', 'https://europepmc.org/article/MED/8127329'),
+  S('caret-1996', 'supps', 'study', 'Effects of a combination of beta carotene and vitamin A on lung cancer and cardiovascular disease (CARET)', 'New England Journal of Medicine, 1996', 'https://europepmc.org/article/MED/8602180'),
+  S('lpi-carotenoids', 'supps', 'expert', 'Carotenoids', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/dietary-factors/phytochemicals/carotenoids'),
+  S('nhs-vitamin-a', 'supps', 'official', 'Vitamins and minerals: vitamin A', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/vitamin-a/'),
+  S('lpi-vitamin-e', 'supps', 'expert', 'Vitamin E', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-E'),
+  S('cochrane-antiox-2012', 'supps', 'study', 'Antioxidant supplements for prevention of mortality in healthy participants and patients with various diseases', 'Cochrane, 2012', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8407395/'),
+  S('folate-smokers-1994', 'supps', 'study', 'Local and systemic effects of cigarette smoking on folate and vitamin B-12', 'American Journal of Clinical Nutrition, 1994', 'https://europepmc.org/article/MED/8092091'),
+  S('lpi-folate', 'supps', 'expert', 'Folate', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/folate'),
+  S('vc-foliumzuur', 'supps', 'official', 'Foliumzuur (vitamine B11)', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/foliumzuur.aspx'),
+  S('vitd-smoking-2021', 'supps', 'study', 'Smoking behavior and circulating vitamin D levels in adults: a meta-analysis', 'Food Science & Nutrition, 2021', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8497833/'),
+  S('vc-vitamine-d', 'supps', 'official', 'Vitamine D', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-d.aspx'),
+  S('cochrane-cytisine-2023', 'quit', 'study', 'Nicotine receptor partial agonists for smoking cessation', 'Cochrane, 2023', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10169257/')
+);
+// vitamins and smoking: what to consider, what to get from food, and what to avoid (a warning the app must show)
+A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c', 'suvimax-2005'], 'veg');
+A('supp:vitd', 'supps', '☀️ Vitamin D', ['☀️', '10 µg vitamin D'], 'Smokers tend to have lower vitamin D. Dutch advice: 10 µg a day if you are not outside most days between 11 and 15h or have a darker skin; in winter the sun is too low.', 'some', ['vitd-smoking-2021', 'vc-vitamine-d']);
+A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['folate-smokers-1994', 'lpi-folate', 'vc-foliumzuur'], 'veg');
+A('supp:quit', 'supps', '🤝 What helps you quit', ['🤝', 'No pill helps you quit'], 'No vitamin or supplement is proven to help you quit. Nicotine replacement raises your chance by about half, and cytisine or varenicline from your GP work too.', 'strong', ['cochrane-nrt-2018', 'cochrane-cytisine-2023']);
+A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['atbc-1994', 'caret-1996', 'lpi-carotenoids']);
+A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['caret-1996', 'nhs-vitamin-a', 'cochrane-antiox-2012']);
+A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['atbc-1994', 'cochrane-antiox-2012', 'lpi-vitamin-e']);
+A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect smokers: a review of 78 trials found no benefit, and some raised mortality a little. Quitting is what protects you.', 'strong', ['cochrane-antiox-2012', 'atbc-1994']);
+const SUPP_GROUPS = [['Worth considering', ['supp:vitc', 'supp:vitd', 'supp:folate']], ['Avoid', ['supp:betacarotene', 'supp:vita', 'supp:vite', 'supp:antiox']], ['Good to know', ['supp:quit']]];
+// her own supplements that clash with a warning: check the label
+const SUPP_WARN_RE = { 'supp:betacarotene': /beta.?carot|bètacarot|betacaroteen/i, 'supp:vita': /vitamin[e]? ?a\b|retinol|levertraan|cod liver|fish liver/i, 'supp:vite': /vitamin[e]? ?e\b|tocopher/i, 'supp:antiox': /antiox|multi/i };
+const SUPP_ADD = { 'supp:vitc': ['Vitamin C', 'Low dose (e.g. 100 mg) when you eat little fruit. Smokers need about 35 mg a day extra.'], 'supp:vitd': ['Vitamin D', '10 µg a day (Voedingscentrum advice when you are inside a lot or in winter).'], 'supp:folate': ['Folic acid', '400 µg a day from when you want to get pregnant.'] };
+function suppAdvHTML() {
+  const mine = recs('supplements').filter(s => !s.finished), skip = new Set(C.prefs().suppSkip || []);
+  const HAS_RE = { 'supp:vitc': /vitamin[e]? ?c\b|ascorb/i, 'supp:vitd': /vitamin[e]? ?d\b|\bd3\b/i, 'supp:folate': /foli|folate|folaat/i }, has = k => HAS_RE[k] && mine.some(s => HAS_RE[k].test(titleOf(s)));
+  const clash = k => SUPP_WARN_RE[k] ? mine.filter(s => SUPP_WARN_RE[k].test(`${titleOf(s)} ${s.notes || ''}`)) : [];
+  const row = k => { const a = ADVICE[k]; if (!a) return ''; const cl = clash(k), add = SUPP_ADD[k] && !has(k) && !skip.has(k);
+    return `<div class="supprow ${/^⛔/.test(a.title) ? 'warn' : ''}"><button type="button" class="suppmain" data-adv="${k}"><b>${esc(a.title)} ${evTag(a.ev)}</b><span>${esc(a.t)}</span>${cl.length ? `<em class="suppclash">⚠️ Check the label of ${esc(cl.map(titleOf).join(', '))}</em>` : ''}${SUPP_ADD[k] && has(k) ? '<em class="suppok">✓ Already in your supplements</em>' : ''}</button>
+      ${add ? `<span class="advbtns"><button type="button" class="btn small primary" data-suppadd="${k}">Add</button><button type="button" class="btn small ghost" data-suppskip="${k}">Skip</button></span>` : ''}</div>`; };
+  return panel('💊 Vitamins and smoking', `<p class="lnone">What research says about vitamins when you smoke or just quit. Adding one puts it in your supplements; nothing is added unless you tap Add.</p>${SUPP_GROUPS.map(([g, ks]) => `<div class="advh"><b>${g}</b></div>${ks.map(row).join('')}`).join('')}`);
+}
+document.addEventListener('click', e => {
+  if (!C) return; const a = e.target.closest?.('[data-suppadd],[data-suppskip]'); if (!a) return; e.stopPropagation();
+  if (a.dataset.suppadd) { const [name, notes] = SUPP_ADD[a.dataset.suppadd] || []; if (name) create('supplements', { name, notes, times: ['AM'] }).then(() => C.toast(`${name} added to your supplements`)).catch(() => C.toast('Could not save. Try again.')); return; }
+  const k = a.dataset.suppskip; C.savePrefs({ suppSkip: [...new Set([...(C.prefs().suppSkip || []), k])] }).then(() => C.render()).catch(() => {});
+}, true);
+
+
+SOURCES.push(
+  S('fincham-2023', 'mind', 'study', 'Effect of breathwork on stress and mental health: a meta-analysis of randomised controlled trials', 'Scientific Reports, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/'),
+  S('gardner-2012', 'mind', 'study', 'Making health habitual: the psychology of habit-formation and general practice', 'British Journal of General Practice, 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/'),
+  S('smyth-2018', 'mind', 'study', 'Online positive affect journaling in the improvement of mental distress and well-being: a randomized controlled trial', 'JMIR Mental Health, 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6305886/'),
+  S('expressive-writing-2023', 'mind', 'study', 'The delayed, durable effect of expressive writing on depression, anxiety and stress: a meta-analytic review', 'British Journal of Clinical Psychology, 2023', 'https://ifp.nyu.edu/2023/meta-analyses-systematic-reviews/bjc-12408/'),
+  S('cregg-2021', 'mind', 'study', 'Gratitude interventions: effective self-help? A meta-analysis on symptoms of depression and anxiety', 'Journal of Happiness Studies, 2021', 'https://ideas.repec.org/a/spr/jhappi/v22y2021i1d10.1007_s10902-020-00236-6.html'),
+  S('gollwitzer-2006', 'mind', 'study', 'Implementation intentions and goal achievement: a meta-analysis of effects and processes', 'Advances in Experimental Social Psychology, 2006', 'https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes'),
+  S('nhs-reframing', 'mind', 'official', 'Reframing unhelpful thoughts', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/reframing-unhelpful-thoughts/'),
+  S('vc-keuken', 'home', 'official', 'Waar kan ik op letten bij de grote schoonmaak van mijn keuken?', 'Voedingscentrum', 'https://voedingscentrum.nl/nl/service/vraag-en-antwoord/veilig-eten-en-e-nummers/grote-schoonmaak-keuken-tips.aspx'),
+  S('rijk-rookmelders', 'home', 'official', 'Hoeveel rookmelders moet ik in mijn huis hebben?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/gezond-en-veilig-wonen/vraag-en-antwoord/gezonde-en-veilige-leefomgeving/hoeveel-rookmelders-moet-ik-in-mijn-huis-hebben'),
+  S('rijk-garantie', 'home', 'official', 'Welke garanties heb ik op een product?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/bescherming-van-consumenten/vraag-en-antwoord/welke-garanties-heb-ik-op-een-product'),
+  S('mc-kleding', 'closet', 'official', 'Factsheet milieu-impact kleding', 'Milieu Centraal, 2022', 'https://www.milieucentraal.nl/media/yuvg3d3p/factsheet-milieu-impact-kleding-milieu-centraal.pdf'),
+  S('mc-verzorgen', 'closet', 'official', 'Hoe zorg je goed voor je kleren?', 'Milieu Centraal', 'https://www.milieucentraal.nl/spullen-en-kleding/kleding/hoe-zorg-je-goed-voor-je-kleren/'),
+  S('mc-motten', 'closet', 'official', 'Motten in huis: dit kun je doen', 'Milieu Centraal', 'https://www.milieucentraal.nl/huis-en-tuin/ongediertebestrijding/motten/'),
+  S('wrap-clothes', 'closet', 'official', 'Valuing our clothes: the cost of UK fashion', 'WRAP, 2017', 'https://www.wrap.ngo/resources/report/valuing-our-clothes-cost-uk-fashion'),
+  S('ig-reach', 'social', 'official', 'Tips for improving your reach', 'Instagram for Creators, 2023', 'https://creators.instagram.com/blog/tips-for-improving-your-reach'),
+  S('ig-ranking', 'social', 'official', 'Instagram ranking explained', 'Instagram, 2023', 'https://about.instagram.com/blog/announcements/instagram-ranking-explained'),
+  S('smt-hashtags-2025', 'social', 'expert', 'Instagram implements new limits on hashtag use', 'Social Media Today, 2025', 'https://www.socialmediatoday.com/news/instagrams-implementing-new-limits-on-hashtag-use/808309/'),
+  S('tiktok-hooks', 'social', 'official', 'Scroll-stopping tips from top TikTok creators', 'TikTok Newsroom, 2025', 'https://newsroom.tiktok.com/scroll-stopping-tips-from-top-tiktok-creators?lang=en-GB'),
+  S('yt-key-moments', 'social', 'official', 'Measure key moments for audience retention', 'YouTube Help', 'https://support.google.com/youtube/answer/9314415?hl=en'),
+  S('yt-audience', 'social', 'official', 'Understand your YouTube audience', 'YouTube Help', 'https://support.google.com/youtube/answer/9314416?hl=en')
+);
+A('mind:breath', 'mind', '🌬️ Breathwork', ['🌬️', 'Breathe'], 'A few short breathwork sessions can lower stress a little: trials show a small to medium effect.', 'some', ['fincham-2023'], 'stretch');
+A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 10 weeks to feel automatic.', 'some', ['gardner-2012']);
+A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['gollwitzer-2006']);
+A('mind:journal', 'mind', '✍️ Journaling', ['✍️', 'Write it down'], 'Writing about your thoughts and feelings has a small effect on stress and low mood, often after a few weeks. Do it if you enjoy it.', 'some', ['expressive-writing-2023', 'smyth-2018']);
+A('mind:gratitude', 'mind', '🙏 Gratitude', ['🙏', 'Three good things'], 'Writing down what you are grateful for can lift your mood a little; keep it if it feels good, not as a fix for anxiety or low mood.', 'some', ['cregg-2021']);
+A('mind:reframe', 'mind', '🔄 Reframing a thought', ['🔄', 'Catch, check, change'], 'Catch it, check it, change it: questioning an unhelpful thought and finding a fairer one is a CBT self-help skill. If low mood or worry keeps going, talk to your GP.', 'some', ['nhs-reframing']);
+A('home:cloth', 'home', '🧽 Kitchen hygiene', ['🧽', 'Fresh cloth daily'], 'Use a fresh dishcloth every day (wash cloths at 60°C) and a brush instead of a sponge; hot water with cleaner is enough, no disinfectant needed.', 'some', ['vc-keuken']);
+A('home:fridge', 'home', '🧊 The fridge', ['🧊', 'Monthly clean'], 'Clean the fridge about once a month with soapy water or soda, and the pantry and freezer about every 3 months.', 'some', ['vc-keuken']);
+A('home:smoke', 'home', '🚨 Smoke alarms', ['🚨', 'One per floor'], 'By law every floor with a living room, bedroom or kitchen needs a smoke alarm; when you rent, the landlord fits them.', 'strong', ['rijk-rookmelders']);
+A('home:warranty', 'home', '🧾 Warranty', ['🧾', 'Legal rights'], 'After the warranty date you still have legal rights for as long as a product should normally last: ask the shop, not only the maker.', 'strong', ['rijk-garantie']);
+A('closet:wear', 'closet', '♻️ Wear it longer', ['♻️', 'Wear it longer'], 'Wearing what you own for longer is one of the biggest ways to cut the climate impact of clothes, more than which material you buy.', 'some', ['mc-kleding', 'wrap-clothes']);
+A('closet:first', 'closet', '👗 Style before you buy', ['👗', 'Style unworn first'], 'Style pieces you have never worn before you buy something new: not buying what you do not need helps most.', 'some', ['mc-kleding']);
+A('closet:care', 'closet', '🧺 Washing', ['🧺', 'Wash less, air more'], 'Wash clothes only when they need it and air them out in between: they wear out more slowly and colours stay bright. Check the care label first.', 'some', ['mc-verzorgen']);
+A('closet:store', 'closet', '🦋 Storing a season', ['🦋', 'Wash, then store'], 'Wash clothes before you store them and keep them in closed bags or boxes: this helps keep moths out.', 'some', ['mc-motten']);
+A('social:remake', 'social', '🔁 Remake, do not repost', ['🔁', 'Remake top ideas'], 'Remake a top idea in a new way rather than reposting the same video: Instagram recommends reposted reels and watermarked videos less often.', 'strong', ['ig-reach', 'ig-ranking']);
+A('social:hook', 'social', '🪝 The first seconds', ['🪝', 'Strong opening'], 'Make the first seconds match what the title and cover promise; YouTube shows how many viewers stay after 30 seconds, and TikTok creators advise a strong opening.', 'some', ['yt-key-moments', 'tiktok-hooks']);
+A('social:hashtags', 'social', '#️⃣ Hashtags', ['#️⃣', 'Up to 5'], 'Use up to 5 relevant hashtags: Instagram caps them at five and says they help people find a post, but do not boost reach.', 'some', ['smt-hashtags-2025', 'ig-reach']);
+A('social:formats', 'social', '📊 What reaches people', ['📊', 'Follow your Insights'], 'Look at which formats reach the most people and make more like them; posting when followers are online is a small extra, not a proven way to grow.', 'some', ['ig-reach', 'yt-audience']);
+
 const PHASE_TIPS = {
-  Period: ['🩸', 'Rest is fine: walks, stretching and light training. Iron-rich food (meat, spinach, lentils if you like them) and warm meals. Plan lighter work days if you can. Skin can be drier: extra moisture.'],
-  Follicular: ['🌱', 'Energy rises: a good time for your heaviest gym sessions and new things. Fresh food and lots of vegetables. Good days for planning and starting projects.'],
-  Ovulation: ['☀️', 'Often your strongest and most social days: good for filming content, meetings and hard workouts. Warm up well.'],
-  Luteal: ['🍂', 'You may tire sooner and crave sweets: plan protein and a hearty snack, and keep sugar steady. Keep the weights, rest a bit longer. Skin can break out: be gentle and consistent.']
+  Period: ['🩸', 'Day 1 until your period stops. Tap a tile for what research backs and things from your app to try.'],
+  Follicular: ['🌱', 'From the end of your period until ovulation. Tap a tile for what research backs and things from your app to try.'],
+  Ovulation: ['☀️', 'Around ovulation, an estimate. Tap a tile for what research backs and things from your app to try.'],
+  Luteal: ['🍂', 'From ovulation until your next period. Tap a tile for what research backs and things from your app to try.']
 };
 // the cycle coach: per phase what helps for food, sport, energy and skin (general guidance, not medical advice)
-const PHASE_COACH = {
-  Period: { nl: 'Period', food: 'Warm meals and iron: beef, spinach, an egg. Drink enough.', sport: 'Walks, stretching, gentle pilates. Heavier is fine if you feel good.', energy: 'Plan less and allow rest; an early night helps.', skin: 'Skin can be drier: extra hydration, no new actives.' },
-  Follicular: { nl: 'Follicular', food: 'Fresh and colourful: lots of vegetables, fish and whole grains.', sport: 'Your strongest weeks to build: train heavier and try new things.', energy: 'Energy rises: good for planning, learning and new projects.', skin: 'Skin is often at its best: a good moment for a new product or exfoliant.' },
-  Ovulation: { nl: 'Ovulation', food: 'Light and nourishing, with enough protein around training.', sport: 'Peak strength: intervals and heavy sets, warm up well.', energy: 'Social and visible: good for filming, meetings and presenting.', skin: 'More oil possible: light textures and a double cleanse.' },
-  Luteal: { nl: 'Luteal', food: 'Protein and a hearty snack; keep blood sugar steady. Craving sweets is normal.', sport: 'Keep training, rest longer between sets; more pilates and walks in the last days.', energy: 'You may tire sooner: plan buffer time and say no more often.', skin: 'Breakouts around the chin: BHA, hands off, enough sleep.' }
-};
+const PHASE_COACH = { Period: { nl: 'Period' }, Follicular: { nl: 'Follicular' }, Ovulation: { nl: 'Ovulation' }, Luteal: { nl: 'Luteal' } };
 // the cycle tile on Today: phase, where you are, when the fertile window and the period come, short tips and today's tip, and what you logged last
-const PHASE_SHORT = { Period: [['⚡', 'Allow rest'], ['🚶🏾‍♀️', 'Gentle movement'], ['🍲', 'Warm and iron'], ['💧', 'Extra hydration'], ['✂️', 'Edit, don’t film']],
-  Follicular: [['⚡', 'Energy rising'], ['🏋🏾‍♀️', 'Go heavy'], ['🥗', 'Fresh and colourful'], ['✨', 'Skin calm'], ['📝', 'Plan and script']],
-  Ovulation: [['⚡', 'Peak energy'], ['🔥', 'Intervals and heavy'], ['🥙', 'Light, enough protein'], ['🫧', 'More oil possible'], ['🎬', 'Film and go live']],
-  Luteal: [['🔋', 'Tire sooner'], ['🧘🏾‍♀️', 'Longer rests'], ['🥜', 'Protein snack'], ['🌿', 'Be gentle'], ['♻️', 'Reuse good posts']] };
+const PHASE_SHORT = new Proxy({}, { get: (_, ph) => cycleAdv(ph).filter(a => a.ev && a.chip).map(a => a.chip) });
 // Safe to spend: the same build as the cycle tile; the extra lines only show when the tile is wide enough (see .stmore)
 function moneyTile() {
-  const st = fState(), hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
+  const st = fState();
+  if (st.noBal) return `<div class="stcard money"><small>💶 Safe to spend today</small><b class="stbig sttxt">Check your balance</b><span>Enter what is in your accounts once to see what is safe to spend.</span><button type="button" class="btn small primary stcheck" data-act="fcheck">Check my balance</button></div>`;
+  const hid = moneyHidden(), t = st.t, span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = Math.min(100, Math.max(0, 100 * diffDays(st.start, t) / span)), E = v => hid ? '€•••' : eur(v);
   const spentToday = fSum(recs('ftx').filter(x => x.date === t && !x.transfer && !fMoved(x) && !x.bill));
   const next = st.due.filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
   const nextTxt = next ? `${next.bill.name || 'Bill'} ${E(next.amount)} ${next.date === t ? 'today' : `in ${plural(diffDays(t, next.date), 'day')}`}` : '';
   const pills = [st.billsBefore ? ['🧾', `Bills ${E(st.billsBefore)}`] : null, st.buf ? ['🛟', `Buffer ${E(st.buf)}`] : null, st.overdue.length ? ['⚠️', `${plural(st.overdue.length, 'bill')} overdue`] : null, ['💳', `Spent this pay ${E(fSum(recs('ftx').filter(x => x.date >= st.start && x.date <= t && !x.transfer && !fMoved(x) && !x.bill)))}`]].filter(Boolean);
   return `<button type="button" class="stcard money" data-overgo="money/today"><small>💶 Safe to spend today</small><b class="stbig">${hid ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay))}</b>
-    <span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday · ${plural(st.days, 'day')}` : 'this month'}</span>
+    <span class="stbar"><i style="width:${gone}%"></i></span><span>${hid ? '' : `${eur(Math.max(0, st.until))} left `}${st.pay ? `until payday · ${plural(st.days, 'day')}` : 'for the next 30 days'}</span>
     ${pills.length ? `<span class="stpills stmore">${pills.map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>` : ''}
     <span class="sttip stmore"><b>Today:</b> ${spentToday ? `you spent ${E(spentToday)}` : 'nothing spent yet'}</span>${nextTxt ? `<span class="stlast stmore">Next: ${esc(nextTxt)}</span>` : ''}</button>`;
 }
 function cycleTile() {
-  const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = cyclePhase(cy.day), pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
+  const cy = cycleStats(); if (!cy?.day) return ''; const t = today(), ph = phaseOnDate(t) || 'Luteal', pc = PHASE_COACH[ph] || {}, ic = (PHASE_TIPS[ph] || ['🌱'])[0];
   const ov = addDays(cy.next, -14), fs = addDays(ov, -5), fe = addDays(ov, 1), inP = (a, b) => t >= a && t <= b;
-  const when = [inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : cy.next === t ? 'period due today' : 'period any day now'].filter(Boolean).join(' · ');
-  const tips = [pc.sport, pc.food, pc.skin, PHASE_CONTENT[ph], pc.energy].filter(Boolean), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
+  const when = cy.late ? `Period ${plural(cy.late, 'day')} late` : [cy.open ? '' : inP(fs, fe) ? 'Fertile window now' : t < fs ? `Fertile window in ${plural(diffDays(t, fs), 'day')}` : '', cy.open ? `period, day ${cy.day}` : cy.next > t ? `period in ${plural(diffDays(t, cy.next), 'day')}` : 'period due today'].filter(Boolean).join(' · ');
+  const tips = cycleAdv(ph).filter(a => a.ev).map(a => a.t), tip = tips.length ? tips[Math.floor(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5) % tips.length] : '';
   const lg = recs('cyclelog').filter(l => l.date && l.date >= cy.last && l.date <= t && ([].concat(l.symptoms || []).length || l.notes)).sort((a, b) => b.date.localeCompare(a.date))[0];
   const last = lg ? `${[].concat(lg.symptoms || []).slice(0, 2).join(', ').toLowerCase() || String(lg.notes).slice(0, 40)} (day ${diffDays(cy.last, lg.date) + 1})` : '';
   return `<button type="button" class="stcard ph-${esc(ph.toLowerCase())}" data-overgo="care/cycle"><small>${ic} Cycle · day ${cy.day} of ${cy.avg}</small><b class="stbig">${esc(pc.nl || ph)}</b>
@@ -12446,20 +13042,19 @@ function cycleTile() {
     <span class="stpills stmore">${(PHASE_SHORT[ph] || []).map(([e, l]) => `<em>${e} ${esc(l)}</em>`).join('')}</span>
     ${tip ? `<span class="sttip stmore"><b>Today:</b> ${esc(tip)}</span>` : ''}${last ? `<span class="stlast stmore">Last logged: ${esc(last)}</span>` : ''}</button>`;
 }
-const PHASE_CONTENT = { Period: 'Edit and plan rather than film; batch captions.', Follicular: 'Plan and script a lot; try a new format.', Ovulation: 'Film and go live: you shine on camera now.', Luteal: 'Keep it simple: reuse good posts and film easy formats.' };
-const cycleCoachHTML = ph => { const c = PHASE_COACH[ph]; if (!c) return ''; return `<div class="ccoach">${[['🍽', 'Food', c.food], ['🏃🏾‍♀️', 'Sport', c.sport], ['⚡', 'Energy', c.energy], ['✨', 'Skin', c.skin], ['📱', 'Content', PHASE_CONTENT[ph] || '']].filter(x => x[2]).map(([e, l, t]) => `<div><b>${e} ${l}</b><p>${esc(t)}</p></div>`).join('')}</div>`; };
+const cycleCoachHTML = ph => { const l = cycleAdv(ph); if (!l.length) return ''; return `<div class="ccoach">${l.map(a => `<button type="button" class="${a.ev ? '' : 'cc-try'}" data-adv="${esc(a.key)}"><b>${esc(a.title)}</b><p>${esc(a.t)}</p>${a.ev ? evTag(a.ev) : '<span class="evtag ev-try">✨ From your app</span>'}</button>`).join('')}</div>`; };
 function cycleInsights() {
   const cy = cycleStats(); if (!cy.last) return '';
-  const t = today(), next = cy.next, ov = addDays(next, -14), fert = [addDays(ov, -5), addDays(ov, 1)], ph = cyclePhase(cy.day), tip = PHASE_TIPS[ph];
+  const t = today(), next = cy.next, ov = addDays(next, -14), sh = addDays(ov, 1) < t ? cy.avg : 0, fert = [addDays(ov, sh - 5), addDays(ov, sh + 1)], ph = phaseOnDate(t) || 'Luteal', tip = PHASE_TIPS[ph];
   const logs = recs('cyclelog').filter(r => r.date && cycleDayOn(r.date)), byPh = {};
-  for (const r of logs) { const p = cyclePhase(cycleDayOn(r.date)); for (const s of [].concat(r.symptoms || [], r.feel || [])) { byPh[p] ||= new Map(); byPh[p].set(s, (byPh[p].get(s) || 0) + 1); } }
+  for (const r of logs) { const p = phaseOnDate(r.date); for (const s of [].concat(r.symptoms || [], r.feel || [])) { byPh[p] ||= new Map(); byPh[p].set(s, (byPh[p].get(s) || 0) + 1); } }
   const starts = recs('cycles').map(c => c.start).filter(Boolean).sort(), lens = starts.slice(1).map((s, i) => diffDays(starts[i], s)).filter(g => g >= 15 && g <= 60);
   const plen = recs('cycles').filter(c => c.start && c.end).map(c => diffDays(c.start, c.end) + 1);
   const symAll = new Map(); for (const r of [...logs, ...recs('cycles')]) for (const s of [].concat(r.symptoms || [])) symAll.set(s, (symAll.get(s) || 0) + 1);
   const gp = [`Cycle overview made ${niceDate(t)}`, `Last period started: ${niceDate(cy.last)}`, `Cycle lengths: ${lens.length ? lens.join(', ') + ' days (average ' + cy.avg + ')' : 'not enough data yet'}`, `Period lengths: ${plen.length ? plen.join(', ') + ' days' : 'not logged'}`,
     `Most logged symptoms: ${[...symAll.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `${s} (${n}×)`).join(', ') || 'none logged'}`];
   return `<div class="panels">
-    ${panel('🔮 Coming up', `<div class="tiles lt3"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(next)}"><div class="k">🩸 Next period</div><div class="v">${esc(shortDate(next))}</div><div class="h">in ${Math.max(0, diffDays(t, next))} days</div></div><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
+    ${panel('🔮 Coming up', cy.late ? `<p class="lnone">Your period is ${plural(cy.late, 'day')} late, so there are no new predictions until it starts. Stress, travel, illness and changes in sleep or training can shift a cycle; if it stays away much longer or this happens often, check in with your GP.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>` : `<div class="tiles lt3"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(next)}"><div class="k">🩸 Next period</div><div class="v">${esc(shortDate(next))}</div><div class="h">${next === t ? 'today' : `in ${plural(diffDays(t, next), 'day')}`}</div></div><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
     ${tip ? panel(`${tip[0]} Coach: ${PHASE_COACH[ph]?.nl || ph}`, `<p>${esc(tip[1])}</p>${cycleCoachHTML(ph)}`) : ''}
     ${panel('🔁 Your patterns', Object.keys(byPh).length ? ['Period', 'Follicular', 'Ovulation', 'Luteal'].filter(p => byPh[p]).map(p => `<p class="dsub">${PHASE_TIPS[p][0]} ${esc(PHASE_NL?.[p] || p)}</p><div class="lwrap">${[...byPh[p].entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `<span class="chip">${esc(s)} <span class="n">${n}</span></span>`).join('')}</div>`).join('') : quiet('Log how you feel in your cycle diary: after a cycle or two your patterns show up here.'))}
     ${panel('🩺 For your GP', `<p class="lpre">${esc(gp.join('\n'))}</p><div class="dbtns"><button class="btn small" data-copy="${esc(gp.join('\n'))}">Copy</button></div>`)}
@@ -12510,13 +13105,13 @@ const drinkOf = (d, k) => k === 'water' ? num(waterOn(d)?.glasses) || 0 : num(nl
 async function drinkSet(d, k, v) { if (k === 'water') { const w = waterOn(d); try { w ? await put('water', w.id, { ...dataOf(w), glasses: v }) : await create('water', { date: d, glasses: v }); } catch {} return; } await nlSet({ [k]: v, ...(k === 'soda' || k === 'juice' ? { nosoda: false } : {}) }, d); }
 function foodLog(host) {
   const t = L.flDay || today(), meals = recs('meals').filter(m => m.date === t), g = sodaGoal(), wg = Number(C.prefs().waterGoal) || 8;
-  const slot = s => { const m = meals.filter(x => x.slot === s); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(titleOf).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button><button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
+  const slot = s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(titleOf).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button><button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
   const cnt = ([k, l, e]) => { const v = drinkOf(t, k); return `<div class="drink"><span>${e}</span><b>${esc(l)}</b><span class="drinkn"><button class="iconbtn small" data-drink="${k}" data-v="-1" aria-label="Less">${svg(P.minus)}</button><b>${v}</b><button class="iconbtn small" data-drink="${k}" data-v="1" aria-label="More">${svg(P.plus)}</button></span></div>`; };
   const sweet = drinkOf(t, 'soda') + drinkOf(t, 'juice');
   const last7 = dayList(7).map(d => [wdShort(d), drinkOf(d, 'soda') + drinkOf(d, 'juice')]);
   host.innerHTML = `<div class="viewhead"><h1>Food log</h1><span class="sub">${esc(niceDate(t))}</span></div>
     <div class="lplanhead"><button class="btn small" data-flday="-1">← Day before</button>${t !== today() ? '<button class="btn small" data-flday="0">Today</button>' : ''}</div>
-    <div class="panels">${panel('🍽 What you ate', MEALS.map(slot).join('') + '<p class="lnone">Tap 📷 to add a photo of what you ate.</p>')}
+    <div class="panels">${panel('🍽 What you ate', slotsFor(meals).map(slot).join('') + '<p class="lnone">Tap 📷 to add a photo of what you ate.</p>')}
       ${panel('🥤 What you drank', `<div class="drinks">${DRINKS.map(cnt).join('')}</div><p class="lnone">💧 ${drinkOf(t, 'water')} of ${wg} glasses of water · 🥤 ${sweet} sweet ${sweet === 1 ? 'drink' : 'drinks'}${`, this week’s goal: at most ${g} a day ${sweet <= g ? '✅' : '⚠️'}`}</p><p class="dsub">Soda and juice, last 7 days</p>${aBars(last7, { unit: '' })}`)}
       ${panel('👩🏾‍🍳 Cooking log', `${logRows(byDate('rreviews').slice(0, 5)) || quiet('After cooking, open the recipe review to add a photo, the real time and what you would change.')}`, ['kitchen/cooked', 'All'])}</div>`;
   if (host.dataset.flw) return; host.dataset.flw = '1';
@@ -12548,9 +13143,9 @@ document.addEventListener('click', e => { const cp = e.target.closest('[data-cop
 /* ---------- the Analyse tab of each section shows your new logbooks too ---------- */
 // every stats page the same: the period toggle, 4 numbers with an arrow, the rest under More numbers, and one tip
 const ANA_TIP = { 'plan/mindstats': 'A short check-in each evening makes these links between sleep, moves and mood much sharper.', 'body/stats': 'Sleep is the lever that moves the rest: aim for the same bedtime five nights a week.',
-  'plan/planstats': 'Pick one plan for this month and give it a date. Plans with a date get done far more often.', 'wish/stats': 'Waiting 30 days before you buy lets most impulses fade by themselves.',
+  'plan/planstats': 'Pick one plan for this month and decide exactly when and where you do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'wish/stats': 'Waiting before you buy is a habit to try: many wishes feel less urgent after a while.',
   'kitchen/stats': 'Cook double twice a week and you have lunch or a freezer portion without extra work.', 'care/skinstats': 'Change one product at a time and give it 4 to 6 weeks before you judge it.',
-  'fit/stats': 'Small and steady wins: three sessions a week you keep beats six you skip.', 'social/insights': 'Post at your best time and reuse a format that did well: it is the quickest way to grow.' };
+  'fit/stats': 'Small and steady wins: three sessions a week you keep beats six you skip.', 'social/insights': 'Look at which formats reach the most people and make more like them; posting when your followers are online is a small extra.' };
 function anaUnify(host, page) {
   const tiles = host.querySelector('.tiles'); if (!tiles || host.querySelector('.anatip')) return;
   const all = [...tiles.children].filter(x => x.classList.contains('tile'));
@@ -12712,6 +13307,89 @@ function lastOf(exId) {
   const s = recs('sets').filter(x => x.exercise === exId && x.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   return s ? { date: s.date, sets: [], top: { kg: s.weight, reps: s.reps } } : null;
 }
+/* ---------- progressive overload: double progression ----------
+   Per exercise, from your logbook: first more reps within the rep range of your plan; more weight (the smallest step,
+   2.5 kg unless the exercise says otherwise) only when every set reached the top of the range two sessions in a row.
+   Three sessions without progress is a stall: a lighter week or a new plan. All of it is a suggestion she takes or leaves. */
+function exSessions(exId) {
+  const out = new Map();
+  for (const w of recs('workouts')) {
+    if (!w.done || !w.date || !Array.isArray(w.log)) continue;
+    const done = (w.log.find(x => x.ex === exId)?.sets || []).filter(s => s.done && num(s.reps)); if (!done.length) continue;
+    const kg = Math.max(...done.map(s => num(s.kg) || 0));
+    out.set(w.date, { date: w.date, kg, reps: done.filter(s => (num(s.kg) || 0) === kg).map(s => num(s.reps)), n: done.length, plan: w.plan || '' });
+  }
+  // the set log keeps one line per exercise and day: the heaviest set, and how many sets
+  for (const s of recs('sets')) { if (s.exercise !== exId || !s.date || out.has(s.date) || !num(s.reps)) continue; const n = num(s.sets) || 1; out.set(s.date, { date: s.date, kg: num(s.weight) || 0, reps: Array(n).fill(num(s.reps)), n, plan: '' }); }
+  return [...out.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+// the rep range from your plan ("3 × 8–12"); one number (3 × 10) reads as 2 either side, nothing as 8 to 12
+function repRange(exId, pid) {
+  for (const p of [L.byId[pid], ...recs('plans')].filter(Boolean)) {
+    const it = Array.isArray(p.items) ? p.items.find(x => x && x.t === 'ex' && x.id === exId) : planRxOld(p).find(x => x.id === exId); if (!it) continue;
+    const txt = String(Array.isArray(p.items) ? it.reps ?? '' : String(it.rx || '').replace(/^\s*\d+\s*×\s*/, '')), sets = num(it.sets) || 3;
+    const m = txt.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/); if (m && +m[2] > +m[1]) return { lo: +m[1], hi: +m[2], sets };
+    const n = num(txt.match(/\d+/)?.[0]); return n ? { lo: Math.max(1, n - 2), hi: n + 2, sets } : { lo: 8, hi: 12, sets };
+  }
+  return { lo: 8, hi: 12, sets: 0 };
+}
+const weightStep = e => { const eq = [].concat(e?.equipment || []); return num(e?.step) || (eq.includes('Kettlebell') ? 4 : eq.includes('Dumbbells') ? 2 : 2.5); };
+const fmtKg = n => String(Math.round(n * 100) / 100);
+const nxTxt = x => `${x.sets} × ${x.reps}${x.kg ? ` at ${fmtKg(x.kg)} kg` : ''}`;
+const liftScore = s => s.kg * 100 + s.reps.reduce((a, b) => a + b, 0);
+function nextFor(exId, pid) {
+  const ss = exSessions(exId); if (!ss.length) return null;
+  const e = L.byId[exId], { lo, hi, sets } = repRange(exId, pid || ss[0].plan), s0 = ss[0], s1 = ss[1], n = sets || s0.n || 3, step = weightStep(e);
+  const atTop = s => s.reps.length >= n && s.reps.every(r => r >= hi);
+  const stall = ss.length >= 4 && Math.max(...ss.slice(0, 3).map(liftScore)) <= liftScore(ss[3]);
+  const out = (kg, reps, kind, why) => ({ sets: n, reps, kg, kind, why, stall, lo, hi, prev: s0.kg, step });
+  if (stall) return s0.kg > 0 ? out(Math.max(step, Math.round(s0.kg * .9 / step) * step), lo, 'deload', `No progress for 3 sessions. Take about 10% off and build back up from ${lo} reps, or swap it in your next plan.`)
+    : out(0, Math.min(...s0.reps), 'stall', 'No progress for 3 sessions. Try a harder variation, a slower tempo or a pause, or swap it in your next plan.');
+  if (atTop(s0) && s1 && s1.kg === s0.kg && atTop(s1)) return s0.kg > 0 ? out(s0.kg + step, lo, 'weight', `Every set hit ${hi} reps two sessions in a row. With good form, add ${fmtKg(step)} kg and build up from ${lo} reps again.`)
+    : out(0, hi, 'harder', `Every set hit ${hi} reps two sessions in a row. Make it harder: hold a weight, slow down or add a pause.`);
+  if (atTop(s0)) return out(s0.kg, hi, 'hold', `Every set hit ${hi} reps. Do it once more at this weight; then the weight can go up.`);
+  const low = Math.min(...s0.reps), want = Math.min(hi, Math.max(lo, low + 1));
+  return out(s0.kg, want, 'reps', low + 1 < lo ? `Build up to ${lo} reps on every set first.` : `One more rep on every set. The weight goes up once all sets hit ${hi}, two sessions in a row.`);
+}
+// a next time you accepted, until you train that exercise again
+const aimOf = exId => { const a = L.byId[exId]?.aim; return a && a.on >= (exSessions(exId)[0]?.date || '') ? a : null; };
+const nextLine = (exId, pid) => { const a = aimOf(exId); if (a) return `aim ${nxTxt(a)}`; const x = nextFor(exId, pid); return x ? `next ${nxTxt(x)}` : ''; };
+// how long you have trained a plan, and whether its exercises went up since the start
+function planWeeks(pid) {
+  const ws = recs('workouts').filter(w => w.done && w.plan === pid && w.date).sort((a, b) => a.date.localeCompare(b.date)); if (!ws.length) return { weeks: 0, progress: false };
+  const start = ws[0].date, ex = [...new Set(ws.flatMap(w => Array.isArray(w.log) ? w.log.map(x => x.ex) : [].concat(w.exercises || [])))];
+  const progress = ex.some(id => { const ss = exSessions(id).filter(s => s.date >= start); return ss.length >= 2 && liftScore(ss[0]) > liftScore(ss[ss.length - 1]); });
+  return { weeks: Math.floor(diffDays(start, today()) / 7), progress };
+}
+const woExIds = w => [...new Set([...(Array.isArray(w.log) ? w.log.filter(x => (x.sets || []).some(s => s.done)).map(x => x.ex) : []), ...recs('sets').filter(s => s.date === w.date && s.exercise).map(s => s.exercise)])].filter(id => L.byId[id]);
+// protein per serving: your own number, the protein field, else the estimate from the ingredients
+const protOf = r => num(r.nprot) ?? num(String(r.protein || '').match(/\d+/)?.[0]) ?? (() => { try { const n = nutriOf(r); return n.counted ? n.per.p : null; } catch { return null; } })();
+/* after a workout: next time per exercise, a new plan when it is time, a cool-down video and a protein meal. Only what you tap counts. */
+function fitFollow(w) {
+  if (!w) return; (L.fuWo ||= new Set()).add(w.id);
+  const ids = woExIds(w), cards = [];
+  for (const id of ids.slice(0, 8)) {
+    const x = nextFor(id, w.plan); if (!x) continue;
+    const aim = y => () => save(L.byId[id], { aim: { sets: y.sets, reps: y.reps, kg: y.kg, on: w.date } }).then(() => C.toast('Saved: you see it when you start next time'));
+    const chips = x.kind === 'weight' ? [[`👍 Up to ${fmtKg(x.kg)} kg`, aim(x)], ['Form not there yet: stay', aim({ ...x, kg: x.prev, reps: x.hi })]]
+      : x.kind === 'deload' ? [['👍 Lighter next time', aim(x)], ['Keep the weight', aim({ ...x, kg: x.prev, reps: x.hi })]]
+      : [['👍 Aim for this', aim(x)], ['Not this time', () => { }]];
+    cards.push({ t: `<span class="fuk">💪 ${esc(titleOf(L.byId[id]))}</span>Next time: ${esc(nxTxt(x))}`, sub: x.why, chips });
+  }
+  const p = L.byId[w.plan];
+  if (p && !(p.keepUntil && p.keepUntil > today())) {
+    const pw = planWeeks(p.id), stalled = ids.filter(id => nextFor(id, p.id)?.stall).map(id => titleOf(L.byId[id]));
+    if ((pw.weeks >= 6 && pw.progress) || stalled.length) cards.push({ t: '🔄 Ready for a new plan?', sub: stalled.length ? `${stalled.join(', ')} stalled for 3 sessions. A new plan with other exercises or rep ranges gets you moving again.` : `${pw.weeks} weeks on ${titleOf(p)}, with progress. After 6 to 8 weeks a new plan keeps your body adapting.`,
+      chips: [['Build a new plan', () => { C.closeSheet(); planBuilder(); }], ['Ask me in 2 weeks', () => save(p, { keepUntil: addDays(today(), 14) })], ['Keep this plan', () => save(p, { keepUntil: addDays(today(), 42) })]] });
+  }
+  const pm = L.byId[FITCFG().pmGym], cool = pm?.url ? pm : recs('vworkouts').filter(v => v.url && (['Stretching', 'Yoga'].includes(v.type) || /stretch|mobility|cool.?down/i.test(v.name || '')))
+    .sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (num(b.rating) || 0) - (num(a.rating) || 0) || (num(a.minutes) || 99) - (num(b.minutes) || 99))[0];
+  if (cool && !w.video) cards.push({ t: '🧘🏾‍♀️ Cool down', sub: 'A few calm minutes of stretching to wind down after training.', chips: [[`▶ ${titleOf(cool)}${num(cool.minutes) ? ` · ${num(cool.minutes)} min` : ''}`, () => { window.open(cool.url, '_blank', 'noopener'); }], ['Skip', () => { }]] });
+  const have = r => { const l = [].concat(r.ingredients || []); return l.length ? l.filter(i => L.byId[i]?.stock).length / l.length : 0; };
+  const pro = recs('recipes').filter(r => !r.archived && !r.noSug).map(r => ({ r, g: protOf(r) })).filter(x => x.g >= 20).sort((a, b) => (b.g / 10 + have(b.r) * 3) - (a.g / 10 + have(a.r) * 3)).slice(0, 2);
+  if (pro.length) cards.push({ t: '🍳 Protein to recover', sub: 'About 20 to 40 g of protein in your next meal helps your muscles grow.', chips: [...pro.map(({ r, g }) => [`${titleOf(r)} · ${Math.round(g)} g protein`, () => { C.closeSheet(); openEditor('recipes', r.id); }]), ['Not now', () => { }]] });
+  fuSheet(`${titleOf(w)} done 💪`, cards);
+}
 const vidBtn = (url, label = 'Video') => url ? `<a class="chip link" href="${esc(url)}" target="_blank" rel="noopener">▶ ${esc(label)}</a>` : '';
 /* example videos for your exercises: the old links go, a video from your Video library (with steps) takes their place.
    A video matches an exercise when one of its moves, or its name, is the exercise's name (or the other way round). */
@@ -12752,7 +13430,7 @@ function planCard(pid, d, title) {
   const rxs = planRx(p), vrow = x => { const v = L.byId[x.id]; return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>▶ ${esc(titleOf(v))}</b><span>${esc([x.min || v.minutes ? (x.min || v.minutes) + ' min' : '', v.type].filter(Boolean).join(' · '))}</span></button>${vidBtn(v.url)}</div></div>`; };
   const order = Array.isArray(p.items) ? planItems(p) : rxs.map(x => ({ t: 'ex', id: x.id }));
   const rows = order.map(x => x.t === 'vw' ? vrow(x) : rxs.find(r => r.id === x.id)).map(x => typeof x === 'string' ? x : x ? (({ id, rx }) => { const e = L.byId[id]; if (!e) return ''; const last = lastOf(id), pr = prOf(id);
-    return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${id}"><b>${esc(titleOf(e))}</b><span>${esc([rx, last?.top?.kg != null ? `last ${last.top.kg} kg × ${last.top.reps || '?'}` : '', pr ? `PR ${pr.weight} kg` : ''].filter(Boolean).join(' · '))}</span></button>${exVidBtn(e)}</div>${e.notes ? `<details class="fitform"><summary>How to do it</summary><p>${esc(e.notes)}</p></details>` : ''}</div>`; })(x) : '').join('');
+    return `<div class="fitex"><div class="lrow"><button class="lmain" data-act="open" data-id="${id}"><b>${esc(titleOf(e))}</b><span>${esc([rx, last?.top?.kg != null ? `last ${last.top.kg} kg × ${last.top.reps || '?'}` : '', pr ? `PR ${pr.weight} kg` : ''].filter(Boolean).join(' · '))}</span>${(nx => nx ? `<span class="wonext">${esc(nx)}</span>` : '')(nextLine(id, pid))}</button>${exVidBtn(e)}</div>${e.notes ? `<details class="fitform"><summary>How to do it</summary><p>${esc(e.notes)}</p></details>` : ''}</div>`; })(x) : '').join('');
   const done = recs('workouts').find(x => x.date === d && x.plan === pid && x.done);
   return panel(title, `<div class="lrow"><button class="lmain" data-act="open" data-id="${p.id}"><b>${esc(titleOf(p))}</b><span>${esc(p.type || '')}</span></button></div>${rows}
     ${p.notes ? `<details class="fitform"><summary>Warm-up, rest and tips</summary><p class="lpre">${esc(p.notes)}</p></details>` : ''}
@@ -12800,13 +13478,19 @@ const DRAFT_KEY = 'aslife-train';
 function trainSheet(pid, d, after) {
   const p = L.byId[pid]; if (!p) return;
   let D = null; try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (s && s.pid === pid && s.d === d) D = s; } catch {}
-  D ||= { pid, d, start: Date.now(), log: planRx(p).map(x => { const last = lastOf(x.id); return { ex: x.id, sets: [...Array(x.sets).keys()].map(i => ({ kg: last?.sets?.[i]?.kg ?? last?.top?.kg ?? '', reps: last?.sets?.[i]?.reps ?? x.reps ?? '', done: false })) }; }) };
+  D ||= { pid, d, start: Date.now(), log: planRx(p).map(x => { const last = lastOf(x.id), a = aimOf(x.id);
+    // a next time you accepted fills in the sets; otherwise last time's numbers
+    if (a) return { ex: x.id, sets: [...Array(num(a.sets) || x.sets).keys()].map(() => ({ kg: a.kg || '', reps: a.reps || '', done: false })) };
+    return { ex: x.id, sets: [...Array(x.sets).keys()].map(i => ({ kg: last?.sets?.[i]?.kg ?? last?.top?.kg ?? '', reps: last?.sets?.[i]?.reps ?? x.reps ?? '', done: false })) }; }) };
+  const NX = new Map(D.log.map(x => [x.ex, aimOf(x.ex) ? null : nextFor(x.ex, pid)]));
   const keep = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(D)); } catch {} };
   const body = () => `<p class="dsub">Before you start</p>${painPick('pb', D)}
     <div class="fset fsetcol"><div><b>Energy</b><span>1 = empty, 5 = full of energy</span></div><div class="painrow">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="chip small ${D.energy === n ? 'on' : ''}" data-tset="energy" data-v="${n}">${n}</button>`).join('')}</div></div>
     <p class="dsub">Your exercises</p>
     ${D.log.map((x, i) => { const e = L.byId[x.ex], rx = planRx(p).find(r => r.id === x.ex)?.rx || '';
+      const a = aimOf(x.ex), nx = NX.get(x.ex);
       return `<div class="trex"><div class="lrow"><span class="lmain"><b>${esc(e ? titleOf(e) : 'Exercise')}</b><span>${esc(rx)}</span></span>${exVidBtn(e)}</div>
+      ${a ? `<div class="trnext"><span><b>✓ Your aim: ${esc(nxTxt(a))}</b></span></div>` : nx ? `<div class="trnext"><span><b>✨ Suggested: ${esc(nxTxt(nx))}</b><small>${esc(nx.why)}</small></span><button type="button" class="chip small" data-tnext="${i}">Use</button></div>` : ''}
       ${x.sets.map((st, j) => `<div class="trset ${st.done ? 'done' : ''}"><span class="muted">Set ${j + 1}</span><input class="finp" inputmode="decimal" data-tkg="${i}|${j}" value="${esc(st.kg ?? '')}" placeholder="kg" aria-label="Kilo set ${j + 1}"><input class="finp" inputmode="numeric" data-treps="${i}|${j}" value="${esc(st.reps ?? '')}" placeholder="reps" aria-label="Reps set ${j + 1}"><button type="button" class="chip ${st.done ? 'on' : ''}" data-tdone="${i}|${j}" aria-pressed="${st.done}">${st.done ? '✓' : 'Done'}</button></div>`).join('')}
       <button type="button" class="chip small" data-tadd="${i}">+ Set</button></div>`; }).join('')}
     <p class="dsub">After</p>${painPick('pa', D)}
@@ -12823,6 +13507,7 @@ function trainSheet(pid, d, after) {
     if (ds.pain) { D[ds.pain] = D[ds.pain] === +ds.v ? undefined : +ds.v; keep(); return draw(); }
     if (ds.tset) { const v = ds.tset === 'mood' ? ds.v : +ds.v; D[ds.tset] = D[ds.tset] === v ? undefined : v; keep(); return draw(); }
     if (ds.tdone) { const [i, j] = ds.tdone.split('|').map(Number); const st = D.log[i].sets[j]; st.done = !st.done; keep(); return draw(); }
+    if (ds.tnext !== undefined) { const x = D.log[+ds.tnext], nx = NX.get(x.ex); if (!nx) return; while (x.sets.length < nx.sets) x.sets.push({ kg: '', reps: '', done: false }); x.sets.forEach(st => { if (!st.done) { st.kg = nx.kg || ''; st.reps = nx.reps; } }); keep(); return draw(); }
     if (ds.tadd !== undefined) { const x = D.log[+ds.tadd], l = x.sets[x.sets.length - 1] || {}; x.sets.push({ kg: l.kg ?? '', reps: l.reps ?? '', done: false }); keep(); return draw(); }
     if (b.hasAttribute('data-tlater')) { keep(); C.closeSheet(); C.toast('Kept: open Start training again to go on'); return; }
     if (b.hasAttribute('data-tsave')) {
@@ -12833,16 +13518,18 @@ function trainSheet(pid, d, after) {
         exercises: log.filter(x => x.sets.some(s => s.done)).map(x => x.ex) };
       for (const [k] of PAIN_AREAS) for (const pre of ['pb', 'pa']) if (D[pre + k] != null) data[pre + k] = D[pre + k];
       for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
-      L.batch = true;
+      L.batch = true; let wid = '';
       try {
         const cur = recs('workouts').find(x => x.date === d && x.plan === pid);
-        cur ? await put('workouts', cur.id, { ...dataOf(cur), ...data }) : await create('workouts', data);
+        if (cur) { await put('workouts', cur.id, { ...dataOf(cur), ...data }); wid = cur.id; } else wid = await create('workouts', data);
         // one line per exercise in your set log: the heaviest set you did, for your records and the strength chart
         for (const x of log) { const done = x.sets.filter(s => s.done && s.kg != null); if (!done.length) continue; const top = done.reduce((a, b2) => (b2.kg > a.kg || (b2.kg === a.kg && (b2.reps || 0) > (a.reps || 0)) ? b2 : a));
           await create('sets', { date: d, exercise: x.ex, weight: top.kg, reps: top.reps || undefined, sets: done.length }); }
       } catch { C.toast('Could not save. Try again.'); return; } finally { L.batch = false; }
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       C.closeSheet(); C.toast('Training saved'); after?.();
+      // then the follow-up: next time per exercise, a new plan when it is time, a cool-down and a protein meal
+      setTimeout(() => { try { fitFollow(L.byId[wid]); } catch (err) { console.error(err); } }, 450);
     }
   });
 }
@@ -12896,7 +13583,7 @@ function fitStats(host) {
   const wk = weeks.map(w => calDayLabel(w).replace(/^\w+ /, ''));
   // cycle: energy, how hard and top weights per phase
   const done = recs('workouts').filter(w => w.done && w.date);
-  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const l = done.filter(w => cyclePhase(cycleDayOn(w.date)) === p); return [p, l.length, avgOf(l.map(w => num(w.energy)).filter(x => x != null)), avgOf(l.map(w => num(w.rpe)).filter(x => x != null))]; });
+  const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const l = done.filter(w => phaseOnDate(w.date) === p); return [p, l.length, avgOf(l.map(w => num(w.energy)).filter(x => x != null)), avgOf(l.map(w => num(w.rpe)).filter(x => x != null))]; });
   const bodyL = recs('body').filter(b => b.date).sort((a, b) => a.date.localeCompare(b.date)), bd = bodyL.map(b => b.date);
   const M = [['weight', 'Weight', ' kg'], ['waist', 'Waist', ' cm'], ['hips', 'Hips', ' cm'], ['glutes', 'Glutes', ' cm'], ['thigh', 'Thigh', ' cm'], ['arm', 'Arm', ' cm'], ['chest', 'Chest', ' cm']];
   S.m = M.some(m => m[0] === S.m) ? S.m : 'glutes';
@@ -12933,34 +13620,15 @@ const MUSCLES = [
   ['Hips and hip flexors', 'They lift your knee and tighten from long sitting, which tilts your pelvis and loads your lower back.', ['Hip flexor stretch', 'Pigeon', '90/90', 'Hip mobility flow'], /hip|pigeon|90\/90|mobility/i],
   ['Neck and upper traps', 'They hold your head up; with your head forward at a screen they work overtime and get stiff and sore.', ['Neck release', 'Chin tucks', 'Upper trap stretch', 'Face pull'], /neck|trap|nek/i]
 ];
-const FIT_TIPS = [
-  ['Form and technique', [
-    ['Sets, reps and rest', 'For shape and strength: 3 to 4 sets of 8 to 12 reps for most exercises, 1.5 to 2 minutes rest for big lifts (hip thrust, RDL, split squat) and about 1 minute for small ones.'],
-    ['Two reps in the tank', 'Stop each set when you could still do about 2 more good reps. Close to failure builds muscle; real failure with bad form builds injuries.'],
-    ['Progressive overload', 'Your muscles grow when the work slowly gets harder. Hit the top of your rep range on all sets? Add 2.5 kg next time, or one rep per set. Your logbook shows last time\'s weights.'],
-    ['Tempo', 'Lower the weight slowly (2 to 3 seconds), pause briefly, then push up with control. You feel the muscle more and swing less.'],
-    ['Common mistakes', 'Hip thrust: chin down and ribs closed, do not arch your back at the top. RDL: hips back, not down, and the bar close to your legs. Split squat: front foot flat, knee in line with your toes. Rows: shoulders down, do not shrug.'],
-    ['Film yourself', 'Once every few weeks, film a set from the side and compare it with the video of the exercise. That is the quickest way to check your form.']]],
-  ['Posture and office pain', [
-    ['What sitting does', 'Long sitting shortens your hip flexors and chest, and weakens your glutes, upper back and deep neck muscles. Your head goes forward and your shoulders round: that is where neck, shoulder and back pain often come from.'],
-    ['What helps', 'Strengthen what got weak (glutes, upper back, face pulls, rows) and stretch what got tight (hip flexors, chest, neck). Your Gym C day and your evening stretches do exactly that.'],
-    ['Move every 30 to 45 minutes', 'Stand up, roll your shoulders back, do 5 chin tucks and a chest opener. Short and often works better than long and rarely.'],
-    ['Your desk', 'Screen at eye height, elbows at about 90 degrees, feet flat on the floor and your back against the chair. A laptop on a stand with a separate keyboard helps a lot.'],
-    ['When to see someone', 'Pain that stays for weeks, gets worse, wakes you up, or comes with tingling or numbness: see your GP or a physiotherapist.']]],
-  ['Training with your cycle', [
-    ['Period (day 1 to 5)', 'Energy is often lower. Lighter weights, more mobility, walks and stretching are fine; train if it feels good.'],
-    ['Follicular (day 6 to 13)', 'Energy and strength usually rise. A good time for your heaviest sets and trying a bit more weight.'],
-    ['Ovulation (around day 14 to 16)', 'Often your strongest days. Warm up well: some research suggests looser joints around this time.'],
-    ['Luteal (day 17 onwards)', 'You may tire sooner and feel warmer. Keep the weights, but allow a few more minutes of rest or one set less near your period.'],
-    ['Listen to your logbook', 'Everybody is different. Your analysis shows your own energy and effort per phase, so after a few months you know your own pattern.']]]
-];
+const FIT_TIPS = [['Form and technique', ['training:sets', 'training:rir', 'training:overload', 'training:tempo']], ['Posture and office pain', ['training:posture', 'training:officepain', 'training:breaks', 'training:gp']], ['Training with your cycle', ['training:cycle']]]
+  .map(([g, ks]) => [g, ks.map(k => [ADVICE[k].title, ADVICE[k].long || ADVICE[k].t])]);
 function fitRes(host) {
   const pool = [...recs('exercises').filter(e => e.link || (e.vw && L.byId[e.vw])).map(e => ({ n: titleOf(e), u: e.link || L.byId[e.vw].url, id: e.id })), ...recs('vworkouts').filter(v => v.url).map(v => ({ n: titleOf(v), u: v.url, id: v.id }))];
   const own = re => pool.filter(x => re.test(x.n)).slice(0, 6);
   host.innerHTML = `<div class="viewhead"><h1>Training resources</h1><span class="sub">Muscle groups, technique, posture and your cycle</span></div>
     <div class="panels">
-      ${resTips(MUSCLE_TIPS(), 'Muscles', t => { const m = MUSCLES.find(x => norm(x[0]) === norm(t.title)), vids = m ? own(m[3]) : []; return vids.length ? `<p class="dsub">Your videos</p><div class="lrows">${vids.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.n)}</b></button>${vidBtn(v.u)}</div>`).join('')}</div>` : ''; })}
-      ${resTips(FIT_TIPS, 'Training')}
+      ${resTips(MUSCLE_TIPS(), 'Muscles', t => { const m = MUSCLES.find(x => norm(x[0]) === norm(t.title)), vids = m ? own(m[3]) : []; return vids.length ? `<p class="dsub">Your videos</p><div class="lrows">${vids.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.n)}</b></button>${vidBtn(v.u)}</div>`).join('')}</div>` : ''; }, ['Training'])}
+      ${resTips(FIT_TIPS, 'Training', null, null, true)}
       ${resLinks('Training')}
     </div>
     <p class="lnone">General information, not medical advice. With pain that does not go away, see your GP or a physiotherapist.</p>`;
@@ -13016,12 +13684,25 @@ return {
   sortCard: where => { try { return C && L.status === 'ok' ? sortCardHTML(where) : ''; } catch (e) { console.error(e); return ''; } },
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
+  count: () => L.all.length,
+  put: (kind, id, data) => put(kind, id, data),
+  // the first run: create the spending categories someone picked ([{ name, emoji }]); a name that already exists is left alone
+  async addCats(list) { if (!C) return 0; const have = new Set(recs('fcats').map(c => norm(c.name || ''))), now = Date.now();
+    const rows = [].concat(list || []).filter(c => c?.name && !have.has(norm(c.name))).map(c => ({ id: C.uuid(), kind: 'fcats', data: { name: String(c.name), emoji: String(c.emoji || ''), created: now, ...(c.nospend ? { nospend: true } : {}) } }));
+    if (rows.length) await putMany(rows, null, `Added ${plural(rows.length, 'category', 'categories')}`); return rows.length; },
+  rec: id => L.byId[id] ? { ...L.byId[id] } : null,
+  fuSheet: (title, cards) => { try { fuSheet(title, cards); } catch (e) { console.error(e); } },
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
   search, openFound, settingsPanels, allShops,
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   canBuyWish: () => fAccs().length > 0,
+  // a new closet piece: recent spends that could be it (last 3 weeks, a clothing category or shop, or the shop or brand you typed; the closest amount first)
+  closetSpends: (id, price, words = []) => { try { if (!C || L.status !== 'ok') return [];
+    const extra = words.map(w => norm(w || '').replace(/[^a-z0-9& ]+/g, ' ').trim()).filter(w => w.length > 2);
+    const re = extra.length ? new RegExp(`${FU_CLOTHES.source}|${extra.join('|')}`, 'i') : FU_CLOTHES;
+    return fuSpends(id, re, num(price)).map(x => ({ id: x.id, name: x.name || '', shop: shopOfTx(x.name) || x.name || '', amount: num(x.amount) || 0, date: x.date, shared: [].concat(x.items || []).some(e => e.k === 'closet') })); } catch (e) { console.error(e); return []; } },
   // the closet links a piece to a bank purchase: it shows under "What you bought" on that purchase
   async linkBuy(txId, entry) { const tx = L.byId[txId]; if (!tx || !C) return; const items = [].concat(tx.items || []).filter(e => !(e.k === entry.k && e.id === entry.id)); await putMany([{ id: tx.id, kind: 'ftx', data: { ...dataOf(tx), items: [...items, entry] } }], null, `Linked ${entry.n || 'a piece'} to ${tx.name || 'a purchase'}`); },
   newRecord: kind => KINDS[kind] && openEditor(kind, null),
@@ -13078,6 +13759,7 @@ return {
     L.panelN = 0;
     if (cfg.render) { host.dataset.sig = ''; cfg.render(host); if (view === overviewOf(sectionOf(view)?.key)) layoutOverview(host, view); } else listPage(host, view);
     mergeChips(host, view);
+    try { const st = SRC_VIEW[view]; if (st && !host.querySelector('.srclink')) host.insertAdjacentHTML('beforeend', srcLink(st)); } catch { }
     if (sectionOf(view)?.key === 'money') { const vh = host.querySelector('.viewhead'), old = vh?.querySelector('[data-moneyeye]'); if (old) old.outerHTML = eyeBtn(); else vh?.insertAdjacentHTML('beforeend', eyeBtn()); }
   },
   addLabel(view) {

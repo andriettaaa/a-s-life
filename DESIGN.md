@@ -83,7 +83,7 @@ Answers from the Nails rounds (November 2026).
 - **Automatic**: a fill reminder after the number of days she picks (notification plus a card on Today with ▶ Start routine); bits count their uses and warn when almost worn, products that run low go on the shopping list; inspiration (a tutorial from Nog proberen at a new set, colours she has not worn for long); cuticle oil twice a day as a tick in the Ochtend and Avond tabs on Today, plus a notification at 11:00 or 22:00 when it is not ticked yet.
 
 ## Today, round 3 (November 2026)
-- The Nu card (with the drinks ring and the supplement of now) sits at the very top of Today, above the greeting. An item later than 20 minutes from now says "Straks" instead of "Nu".
+- The greeting with the weather sits at the very top of Today (her later wish), then the vision strip, then the Nu card (with the drinks ring and the supplement of now). An item later than 20 minutes from now says "Straks" instead of "Nu".
 - Outfits live in the day parts: today's pick in Ochtend, laying out tomorrow's in Avond. No separate outfit block any more.
 - The tiles per section are gone from Overzicht (too busy). What only lived there moved into the day: a money chip "€… vandaag" at the top, bills as ticks, a Boodschappen tick on shopping day, skincare as a tick in Ochtend and Avond.
 
@@ -357,3 +357,27 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Every advice tile is tappable: a sheet with the explanation, an evidence label (🟢 Strong, 🟡 Some), the sources with links, 3 suggestions from her own app (recipes, videos, workouts) with Plan and Skip and a refresh button, and a button to the page.
 - Sources: studies, official bodies and known experts. One central page (Settings › Sources, per topic, filter on evidence) plus a link from every section. All advice in the app gets sources.
 - No evidence, no tip: a tip without evidence is removed; in its place the app suggests something concrete from her app (a workout, a stretch).
+- Vitamins and smoking (Supplements and Smoke-free): worth considering (vitamin C, vitamin D, folate) with Add or Skip, what to avoid (beta-carotene, high-dose vitamin A, vitamin E pills, antioxidant multis) with a warning when one of her own supplements matches, and that no pill helps you quit. Nothing is added unless she taps Add.
+
+## Versions for others (friend, brother)
+- Setup 1 + 3: one app, each person their own free Supabase project (they create the account themselves with a step-by-step wizard in the app), so nobody can see another person's data. Who wants deep changes gets their own copy of the code (a fork) later.
+- The repo gets plain instructions for any AI helper (not only Claude), so her brother can use his own AI on his copy.
+- First run: a setup (name, which parts, colours, own categories), everything changeable later in Settings.
+- "View as new user": she sees exactly what they see, without touching her own data.
+- After 7 December she keeps a Claude plan with scheduled tasks, so the nightly round and the deal tasks keep running for her.
+
+## Follow-up questions on a purchase
+- The follow-up question follows the category (she can switch it): Groceries to the pantry, Clothing to the closet, Beauty to products, Sport to gear, a drink on the go to today's drinks, Streaming, Apps and Travel get no question.
+- A meal bought (Lunch, Eating out): the app asks every time what to do with it: put it in today's meals, only the spend, or "Make it at home" (to recipes to try). Never into the pantry by itself.
+- Habits: counts on the Smoke-free page as "Bought after all".
+- After saving: usual buys (log again with one tap), what food on the go costs per month with a saving tip, coffee or tea on the go counts in today's drinks.
+- When she often buys a meal outside: the app suggests a recipe to make it at home, or one she already has, with how to meal prep it (a suggestion she accepts or skips).
+
+## Follow-up questions in the rest of the app (all as suggestions she taps or skips)
+- Closet, after adding a piece: bought? (find and link the expense), goes well with (3 pieces, save as outfit), care label (pick or photo), one in, one out (let go of a similar old piece).
+- Kitchen, after cooking: update the pantry (used up or half, used up goes to the shopping list), leftovers (lunch tomorrow, freezer, none), then the review she already has (scores, never stars) plus "felt like", "next time" (more spice, less salt, double it, a note) and "make again" (in 2 weeks, monthly, not again: it comes back as a suggestion). Do not ask what the review sheet already asks.
+- Beauty, after a new product: opened today (starts the period after opening, only when the form did not say), does it replace one (the old one goes to finished), in your routine (morning or evening, with a clash warning, only when not set yet), link the expense.
+- Suggestions under a tip also come from her saved tips, tutorials and reads (ideas, resources), next to recipes, video workouts and routines.
+- Training: progressive overload is the focus. Next time first more reps within the range; more weight only when all sets hit the top of the range two sessions in a row with good form. The app suggests the next plan after 6 to 8 weeks of progress or when she stalls 3 sessions; she decides. Also a cool-down video and a protein recipe as suggestions.
+- Home: after a chore the next date, and what ran out goes to the list; a purchase for home asks the room, links the expense and keeps the receipt or warranty.
+- Other moments: supplement finished (buy again, stop, try another), wish bought (into closet or home with the expense), nails done (photo, products used, redo in 3 weeks), appointment done (cost to Money, next appointment as a suggestion).

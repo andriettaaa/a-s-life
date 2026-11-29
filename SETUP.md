@@ -1,0 +1,78 @@
+# Your own A's Life
+
+A's Life is a planner for your whole life: closet, kitchen, money, body, home and more. You can use it for free with your own data, in your own free Supabase project. This guide walks you through it.
+
+- **A** is all most people need: about 10 minutes, nothing to install.
+- **B** is optional: notifications on your phone.
+- **C** is optional: your own copy of the code, so you (or an AI helper) can change the app.
+- **D** explains what stays private.
+
+---
+
+## A) Use the app with your own free Supabase
+
+The app has a step-by-step welcome that does this with you. Open the app link you were given, tap **New here? Make your own A's Life** and follow the steps. In short:
+
+1. **Make a free Supabase account.** Open [supabase.com](https://supabase.com/dashboard/sign-up) and sign up (with GitHub or your email). No card needed.
+2. **Make a project.** Tap **New project**, name it `my-as-life`, tap **Generate a password** (keep it in your password app; the app itself never needs it), pick the region closest to you and tap **Create new project**. Wait about 2 minutes until it is ready.
+3. **Set up your space.** In the welcome, tap **Copy the setup**. In Supabase open **SQL Editor**, tap **New query**, paste and tap **Run**. You should see *Success. No rows returned*. (The same text is in [`supabase/setup.sql`](supabase/setup.sql).)
+4. **Bring the sign-up email back to the app.** In Supabase open **Authentication › URL Configuration**. Paste the app link (the welcome shows it with a copy button) in **Site URL** and tap **Save changes**. Without this, the link in the confirmation email opens a page that does not exist.
+5. **Connect the app.** In Supabase open **Project Settings › Data API** and copy the **Project URL**. Then open **API Keys** and copy the **publishable** key (or the *anon public* key). Paste both in the welcome and tap **Connect**. Both values are safe to share: your data only opens for you once you are signed in.
+6. **Make your account.** Pick an email and a password (at least 8 characters) and tap **Create my account**. Open the email from Supabase, tap the link, come back and sign in.
+7. **Make it yours.** The first time you sign in, the app asks your name, which parts you want, your city (for the weather), your spending categories and your colours. Everything stays changeable in **Settings**.
+
+On every other device: open the same link, tap **New here? Make your own A's Life**, skip to the last step and connect with the same Project URL and key, then sign in.
+
+---
+
+## B) Notifications (optional)
+
+Notifications are sent by a small function in your own Supabase project. You set it up once.
+
+1. **Make a key pair.** Notifications need a VAPID key pair: a public and a private key.
+   - With a free web tool: search for "VAPID key generator" (for example [vapidkeys.com](https://vapidkeys.com)) and tap generate, or
+   - On a computer with Node.js: run `npx web-push generate-vapid-keys`.
+
+   Keep the **private** key secret. The **public** key starts with `B` and is safe to share.
+2. **Pick a cron secret.** Make up a long random password (your password app can generate one). It protects the function, so only your own schedule can start it.
+3. **Add the secrets.** In Supabase open **Edge Functions › Secrets** (under *Manage*) and add these three, each with **Add new secret**:
+   - `VAPID_PUBLIC_KEY`: your public key
+   - `VAPID_PRIVATE_KEY`: your private key
+   - `CRON_SECRET`: your cron secret
+
+   Optional: `VAPID_SUBJECT` with `mailto:` and your email. Without it, your project address is used.
+4. **Deploy the notify function.**
+   1. Open [`supabase/functions/notify/index.ts`](supabase/functions/notify/index.ts) on GitHub and click **Copy raw file**.
+   2. In Supabase open **Edge Functions**, tap **Deploy a new function** and pick **Via Editor**.
+   3. Name it exactly `notify`, select all the example code, paste yours and tap **Deploy function**.
+   4. Open the function's **Details** and turn **Verify JWT** off (the function checks your sign-in or the cron secret itself). Save.
+5. **Start the schedule.** Open [`supabase/notifications.sql`](supabase/notifications.sql) and copy all of it. Before you run it, change two things in the text:
+   - the project address `https://lrmfsuqbewrelpeozneg.supabase.co` becomes **your own Project URL**,
+   - `CRON_SECRET_HERE` becomes **your own cron secret** from step 2.
+
+   Then open **SQL Editor › New query** in Supabase, paste and tap **Run**. From now on your project checks every 5 minutes whether a notification is due.
+6. **Turn it on in the app.** Open **Settings › Notifications**. Under **Notifications for your project**, paste your **public** key and tap **Save**. Then tap the button to turn notifications on for this device and allow them. On an iPhone, first add the app to your Home Screen (in Safari: Share, then **Add to Home Screen**) and open it from there.
+
+Tip: **Send now** next to a notification sends it straight away, so you can check that everything works.
+
+---
+
+## C) Your own copy of the code (optional)
+
+Only needed when you want to change how the app works. Your data stays in your Supabase project either way.
+
+1. **Fork the repository.** On GitHub, open this repository and tap **Fork**, then **Create fork**. You now have your own copy.
+2. **Publish it for free.** In your fork open **Settings › Pages**. Under *Build and deployment* pick **Deploy from a branch**, branch `main`, folder `/ (root)`, and tap **Save**. After a minute or two your app lives at `https://<your-github-name>.github.io/<repository-name>/`.
+3. **Point it at your project.** Open `config.js` in your fork, tap the pencil, and replace `url` and `key` with your own Project URL and publishable key. If you set up notifications, put your **public** key in `vapidKey` (never the private one). Tap **Commit changes**.
+4. **Use your new link.** In Supabase, set **Authentication › URL Configuration › Site URL** to your new link (see A, step 4).
+5. **Change it with an AI helper.** Any AI assistant (Claude, ChatGPT, Gemini, Copilot or another one) can change your copy. Ask it to read [`AGENTS.md`](AGENTS.md) first: it explains how the app is built and the rules for changes. `CLAUDE.md` and `DESIGN.md` describe the original owner's wishes; replace them with your own.
+
+---
+
+## D) What stays private
+
+- **Your data lives in your own Supabase project.** The app on your device talks straight to it. Nobody else has access, also not the person who shared the app with you, and you cannot see their data either.
+- **Every row is locked to your account.** The setup turns on row level security, so even with your Project URL and publishable key, nobody can read anything without signing in as you.
+- **What is safe to share:** the Project URL, the publishable or anon key and the public notification key. **Never share** your database password, the service role key, the private notification key or your cron secret.
+- **What stays on your device:** the link to your project and your public notification key are kept in this browser only. "Use a different project" on the sign-in screen forgets them; your data stays safe in Supabase.
+- **Outside services:** the weather comes from Open-Meteo (free, no account), which only receives your city's coordinates.

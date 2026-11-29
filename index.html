@@ -21,6 +21,7 @@
 <script src="known.js"></script>
 <script src="life.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script>if (window.ASLIFE_DEMO) document.write('<script src="demo.js"><\/script>');</script>
 <style>
 /* no zoom in the app: a double tap is just a tap, and fields do not zoom in when you type */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -77,7 +78,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 :root[data-font="hand"] { --display: "Caveat", "Bradley Hand", cursive; }
 :root[data-font="hand"] h1 { font-size: 1.25em; letter-spacing: 0; }
 :root[data-size="s"] { zoom: .93; } :root[data-size="l"] { zoom: 1.08; } :root[data-size="xl"] { zoom: 1.16; }
-:root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+:root[data-compact] .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 8px; }
 @media (max-width: 520px) { :root[data-compact] .grid, :root[data-compact] .lgrid:not(.small) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } :root[data-compact] .card .meta, :root[data-compact] .lcard .meta { padding: 6px 7px; } :root[data-compact] .card .meta b, :root[data-compact] .lcard .meta b { font-size: 12.5px; } :root[data-compact] .card .meta span, :root[data-compact] .lcard .meta span { font-size: 11px; } }
 .lookopts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lookopts button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; display: grid; gap: 2px; text-align: left; min-width: 0; }
@@ -122,6 +123,14 @@ nav.tabs::-webkit-scrollbar { display: none; }
 nav.tabs button { border: 0; background: none; padding: 8px 14px; border-radius: 999px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 nav.tabs button svg { width: 18px; height: 18px; }
 nav.tabs button[aria-current="page"] { background: var(--ink); color: var(--bg); }
+/* iPad portrait and small laptops: every section fits in the top bar without scrolling (Settings as a gear, Add as a round +) */
+@media (max-width: 1200px) { body:not(.side) nav.tabs button[data-sec="settings"] svg { display: block; } body:not(.side) nav.tabs button[data-sec="settings"] span:not(.badge) { display: none; } }
+@media (min-width: 721px) and (max-width: 1000px) {
+  body:not(.side) header.top .wrap { gap: 10px; }
+  body:not(.side) .addlabel { display: none; }
+  body:not(.side) #addBtn { padding: 9px 12px; }
+}
+@media (min-width: 721px) and (max-width: 767px) { body:not(.side) .brandname { display: none; } }
 .badge { background: var(--tag); color: var(--tag-ink); font-family: var(--mono); font-size: 10.5px; border-radius: 999px; padding: 0 6px; line-height: 17px; min-width: 17px; text-align: center; }
 .spacer { flex: 1; }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; color: var(--ink); }
@@ -159,7 +168,7 @@ select.pill { border: 1px solid var(--line); background: var(--surface); border-
 .chip.tab { border-radius: 8px; }
 .chip.tab .badge { margin-left: 2px; }
 .chip.on { background: var(--tag); color: var(--tag-ink); border-color: transparent; }
-.chips.facets { margin-bottom: 6px; }
+.chips.facets { margin-bottom: 6px; } .chips.facets:empty { display: none; }
 .carelist { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .caregroups { display: grid; gap: 12px; }
 .caregroups .togglegroup .chip { font-size: 13px; padding: 5px 11px; }
@@ -515,7 +524,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl tfoot td { border-bottom: 0; font-weight: 600; color: var(--ink); }
 /* trips */
 .day .tripmark { position: absolute; bottom: 4px; left: 4px; z-index: 3; font-size: 10px; line-height: 15px; background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 0 4px; }
-.tripgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tripgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .tripcard .meta { padding: 14px 16px; gap: 4px; }
 .tripcard .meta b { font-family: var(--display); font-size: 18px; }
 .tripcard .meta .twxrow { font-size: 15px; letter-spacing: 2px; min-height: 4px; }
@@ -693,6 +702,10 @@ SECTIONS.forEach(s => { s.base ||= s.label; s.baseIcon ||= s.icon; });
 // all icons you can pick from: the app's own set plus the closet and menu icons
 const ICONS = () => ({ hanger: VIEWS[0][2], ...(window.LIFE?.icons || {}) });
 function applyNames() { const n = S.prefs.names || {}, ic = S.prefs.icons || {}, all = ICONS(); for (const s of SECTIONS) { s.label = String(n[s.key] || '').trim() || s.base; s.icon = all[ic[s.key]] || s.baseIcon; } }
+// someone else's copy: their own app name, and a neutral round mark instead of the original owner's portrait
+function applyBrand() { const own = CFG.own || window.ASLIFE_DEMO, an = String(S.prefs.appName || '').trim(); if (!own && !an) return;
+  const name = an || 'My Life'; document.querySelectorAll('.brandname').forEach(x => { x.textContent = name; }); document.title = name;
+  if (own) document.querySelectorAll('.brand img').forEach(img => { const m = document.createElement('span'); m.className = 'brandinit'; m.textContent = name.trim()[0].toUpperCase(); img.replaceWith(m); }); }
 function pickIcon(key) {
   const s = SECTIONS.find(x => x.key === key); if (!s) return;
   const cur = (S.prefs.icons || {})[key], all = ICONS();
@@ -1189,7 +1202,7 @@ function renderTabs() {
   const n = inboxItems().length;
   const views = tabsFor(S.view), sec = secOf(S.view);
   const jumpOn = SECTIONS.find(s => s.to === S.view && navSections().includes(s))?.key;
-  const btn = s => `<button data-sec="${s.key}" ${(jumpOn ? s.key === jumpOn : s.key === sec) ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.label}</span>${s.key === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
+  const btn = s => `<button data-sec="${s.key}" ${s.key === 'settings' ? 'aria-label="Settings" title="Settings" ' : ''}${(jumpOn ? s.key === jumpOn : s.key === sec) ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.label}</span>${s.key === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`;
   // the ☰ button sits where Settings used to: it holds the sections that aren't in the bar, and Settings
   const top = navSections().filter(s => s.key !== 'settings'), bottom = NAV().bottom?.length ? top.filter(s => NAV().bottom.includes(s.key)) : top.slice(0, BOTTOM_DEFAULT);
   const menuBtn = list => `<button data-menu aria-label="More" ${sec === 'settings' || !list.some(s => s.key === sec) ? 'aria-current="page"' : ''}>${icon(BURGER)}<span>More</span></button>`;
@@ -1273,7 +1286,7 @@ document.addEventListener('click', e => { const b = e.target.closest('nav [data-
 
 /* ---------- main render ---------- */
 function render() {
-  applyNames();
+  applyNames(); applyBrand(); try { wxPlace(); } catch { }
   const signedIn = !!UID;
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
@@ -1296,7 +1309,7 @@ function render() {
   S.sheetRefresh?.();
 }
 // settings, visual: an icon in a soft colour before every block title, and switches instead of checkboxes (CSS)
-const SET_ICONS = [[/money|geld|budget|pay|salar/i, '💶', '#e1f3e5'], [/account|rekening|bank/i, '🏦', '#e2ecfa'], [/bill|vaste|repeat|subscri/i, '🧾', '#fbf3d6'], [/categor|pot|envelope/i, '🏷️', '#ece3f5'], [/import|backup|export|csv/i, '⬇️', '#efe7de'], [/rule|sort/i, '🪄', '#fbe3e3'], [/quick|chip/i, '⚡', '#fbf3d6'],
+const SET_ICONS = [[/your city|weather/i, '📍', '#e1f3e5'], [/money|geld|budget|pay|salar/i, '💶', '#e1f3e5'], [/account|rekening|bank/i, '🏦', '#e2ecfa'], [/bill|vaste|repeat|subscri/i, '🧾', '#fbf3d6'], [/categor|pot|envelope/i, '🏷️', '#ece3f5'], [/import|backup|export|csv/i, '⬇️', '#efe7de'], [/rule|sort/i, '🪄', '#fbe3e3'], [/quick|chip/i, '⚡', '#fbf3d6'],
   [/notif|melding|remind/i, '🔔', '#fbe3e3'], [/today|vandaag/i, '☀️', '#fbf3d6'], [/look|theme|colour|color|font|thema/i, '🎨', '#ece3f5'], [/device|apparaat/i, '📱', '#e2ecfa'], [/health|apple/i, '❤️', '#fbe3e3'], [/sleep|slaap|bed/i, '🌙', '#e2ecfa'], [/food|kitchen|shop|grocer|meal/i, '🛒', '#e1f3e5'],
   [/closet|wardrobe|categor/i, '👗', '#fbe3e3'], [/list|lijst|menu|tab/i, '📋', '#efe7de'], [/calendar|agenda/i, '📅', '#e2ecfa'], [/social|instagram|tiktok|pinterest/i, '📱', '#ece3f5'], [/goal|doel/i, '🎯', '#fbe3e3'], [/undo|history/i, '↩️', '#efe7de'], [/privacy|hide|account &|sign/i, '🔒', '#efe7de'], [/skin|beauty/i, '🧴', '#fbe3e3'], [/train|workout|fit/i, '🏋🏾‍♀️', '#ece3f5'], [/home|chore|clean/i, '🏠', '#e1f3e5'], [/cycle|period/i, '🩸', '#fbe3e3'], [/drink|water/i, '💧', '#e2ecfa'], [/nail/i, '💅', '#fbe3e3']];
 function decorateSettings(host) {
@@ -1317,21 +1330,173 @@ function renderSetupMissing() {
   $('#main').innerHTML = `<div class="login">${HANGER}<h1>Almost there</h1><p>This copy of A’s Life isn't connected to your Supabase project yet. Fill in your project address and publishable key in <span class="mono">config.js</span>, then upload it again.</p></div>`;
   render();
 }
-function renderLogin(msg = '') {
+function renderLogin(msg = '', mode = CFG.own ? 'new' : 'in') {
   UID = null; render();
-  $('#main').innerHTML = `<div class="login"><img class="logo" src="logo.png" alt="A’s Life"><h1>A’s Life</h1><p>Sign in once on this device. Everything syncs between your Mac, iPhone and iPad.</p>
+  const own = !!CFG.own, isNew = own && mode === 'new';
+  $('#main').innerHTML = `<div class="login"><img class="logo" src="logo.png" alt="A’s Life"><h1>A’s Life</h1><p>${isNew ? 'Your own space is ready. Make your account: this email and password only work in your own project.' : 'Sign in once on this device. Everything syncs between your phone, tablet and computer.'}</p>
+    ${own ? `<div class="seg logseg" role="group" aria-label="Sign in or create an account"><button type="button" data-logmode="new" aria-pressed="${isNew}">Create account</button><button type="button" data-logmode="in" aria-pressed="${!isNew}">Sign in</button></div>` : ''}
     <form id="loginForm" novalidate>
       <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
-      <button class="btn primary" type="submit" style="justify-content:center">Sign in</button>
+      <div class="field"><label for="l-pass">Password${isNew ? ' (at least 8 characters)' : ''}</label><input id="l-pass" type="password" autocomplete="${isNew ? 'new-password' : 'current-password'}" required></div>
+      <button class="btn primary" type="submit" style="justify-content:center">${isNew ? 'Create my account' : 'Sign in'}</button>
       <span class="busy" id="l-msg">${esc(msg)}</span>
-    </form></div>`;
+    </form>
+    <div class="loglinks">${own ? `<button type="button" class="linkbtn" data-ownoff>Use a different project</button>` : `<button type="button" class="linkbtn" data-welcome>New here? Make your own A’s Life</button>`}<a class="linkbtn" href="?demo#overview">Look around first</a></div></div>`;
+  $$('[data-logmode]').forEach(b => b.onclick = () => renderLogin('', b.dataset.logmode));
+  $('[data-welcome]')?.addEventListener('click', () => renderWelcome(0));
+  $('[data-ownoff]')?.addEventListener('click', () => { if (!confirm('Disconnect this device from your project? Your data stays safe in your own Supabase.')) return; ownForget(); location.reload(); });
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const btn = e.target.querySelector('button'); btn.disabled = true; $('#l-msg').textContent = 'Signing in…';
-    const { error } = await sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-pass').value });
-    if (error) { $('#l-msg').textContent = error.message === 'Invalid login credentials' ? 'That email and password don\'t match. Check them in Supabase → Authentication → Users.' : error.message; btn.disabled = false; }
+    const btn = e.target.querySelector('button'), email = $('#l-email').value.trim(), password = $('#l-pass').value; btn.disabled = true;
+    if (isNew) {
+      if (password.length < 8) { $('#l-msg').textContent = 'Pick a password of at least 8 characters.'; btn.disabled = false; return; }
+      $('#l-msg').textContent = 'Making your account…';
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) { $('#l-msg').textContent = error.message; btn.disabled = false; return; }
+      if (!data?.session) { $('#l-msg').textContent = 'Almost there: open the email from Supabase and tap the link, then come back and sign in.'; btn.disabled = false; }
+      return;
+    }
+    if (WELCOME_PREVIEW) { location.href = location.pathname + '?demo#overview'; return; }
+    $('#l-msg').textContent = 'Signing in…';
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { $('#l-msg').textContent = error.message === 'Invalid login credentials' ? 'That email and password don\'t match.' + (own ? '' : ' Check them in Supabase → Authentication → Users.') : error.message; btn.disabled = false; }
   });
+}
+const WELCOME_PREVIEW = !!window.ASLIFE_DEMO && /[?&]welcome\b/.test(location.search);
+const ownForget = () => { try { localStorage.setItem('aslife-own', 'null'); } catch { } };
+// your own project on this device (url, key and the optional public notification key)
+const ownGet = () => { try { return JSON.parse(localStorage.getItem('aslife-own') || 'null') || {}; } catch { return {}; } };
+const GUIDE_URL = 'https://github.com/andriettaaa/jettas-closet/blob/main/SETUP.md';
+
+/* ---------- your own A's Life: a step-by-step welcome for someone with their own free Supabase project ---------- */
+// nobody else can see your data: the app talks straight to your own project, set up once per device
+const WELCOME = [
+  ['👋', 'Your own A’s Life', `<p>A’s Life is a planner for your whole life: closet, kitchen, money, body, home and more. You pick which parts you use.</p>
+    <p>Your data lives in your <b>own free Supabase project</b>. Nobody else can see it, also not the person who shared this app with you.</p>
+    <ul class="wlist"><li>⏱️ About 10 minutes, once</li><li>💸 Free: no card needed</li><li>📱 Works on your phone, tablet and computer</li><li>🔔 Notifications are optional: you can add them later in Settings</li></ul>
+    <p><a href="${GUIDE_URL}" target="_blank" rel="noopener">📖 Full guide</a> with every step, notifications and your own copy of the code.</p>`],
+  ['🗝️', 'Make a free Supabase account', `<ol class="wsteps"><li>Open <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> and sign up (with GitHub or your email).</li>
+    <li>Tap <b>New project</b>. Name it <span class="mono">my-as-life</span>.</li>
+    <li>Tap <b>Generate a password</b> and keep it in your password app. You will not need it in A’s Life.</li>
+    <li>Pick the region closest to you (for the Netherlands: <b>Central EU (Frankfurt)</b>) and tap <b>Create new project</b>.</li>
+    <li>Wait until the project is ready (about 2 minutes).</li></ol>`],
+  ['🧱', 'Set up your space', `<ol class="wsteps"><li>Tap <b>Copy the setup</b> below.</li>
+    <li>In Supabase, open <b>SQL Editor</b> in the menu on the left (or <a href="https://supabase.com/dashboard/project/_/sql/new" target="_blank" rel="noopener">open it here</a>) and tap <b>New query</b>.</li>
+    <li>Paste, then tap <b>Run</b>. You should see <i>Success. No rows returned</i>.</li></ol>
+    <div class="wbtns"><button type="button" class="btn" data-wcopy>📋 Copy the setup</button></div>`],
+  ['📬', 'Your sign-up email', () => `<p>Supabase sends you an email to confirm your account. Tell it to bring you back to this app:</p>
+    <ol class="wsteps"><li>In Supabase, open <b>Authentication</b> and then <b>URL Configuration</b> (or <a href="https://supabase.com/dashboard/project/_/auth/url-configuration" target="_blank" rel="noopener">open it here</a>).</li>
+    <li>Paste this link in <b>Site URL</b> and tap <b>Save changes</b>.</li></ol>
+    <div class="wlink"><span class="mono" data-wsite>${esc(location.origin + location.pathname)}</span><button type="button" class="btn small" data-wcopysite>📋 Copy</button></div>`],
+  ['🔌', 'Connect this app', `<ol class="wsteps"><li>In Supabase, open <b>Project Settings</b> (the gear) and then <b>Data API</b>: copy the <b>Project URL</b>.</li>
+    <li>Then open <b>API Keys</b> and copy the <b>publishable</b> key (or the <i>anon public</i> key). Both are safe to give to the app.</li></ol>
+    <div class="field"><label for="w-url">Project URL</label><input id="w-url" type="url" inputmode="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off"></div>
+    <div class="field"><label for="w-key">Publishable or anon key</label><input id="w-key" type="text" placeholder="sb_publishable_… or eyJ…" autocomplete="off" spellcheck="false"></div>
+    <div class="wbtns"><button type="button" class="btn primary" data-wtest>Connect</button></div>`]
+];
+function renderWelcome(step = 0, msg = '') {
+  render();
+  const [ic, title, b0] = WELCOME[step], body = typeof b0 === 'function' ? b0() : b0, last = step === WELCOME.length - 1;
+  $('#main').innerHTML = `<div class="login welcome"><div class="wdots">${WELCOME.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>
+    <div class="wic">${ic}</div><h1>${title}</h1><div class="wbody">${body}</div><span class="busy" id="w-msg">${esc(msg)}</span>
+    <div class="wnav">${step ? `<button type="button" class="btn ghost" data-wstep="${step - 1}">Back</button>` : `<a class="btn ghost" href="?demo#overview">Look around first</a>`}<div class="spacer"></div>${last ? '' : `<button type="button" class="btn primary" data-wstep="${step + 1}">${step ? 'Done, next' : 'Start'}</button>`}</div>
+    ${step ? '' : `<button type="button" class="linkbtn" data-wback>I already have an account</button>`}</div>`;
+  $$('[data-wstep]').forEach(b => b.onclick = () => renderWelcome(+b.dataset.wstep));
+  $('[data-wback]')?.addEventListener('click', () => renderLogin());
+  $('[data-wcopy]')?.addEventListener('click', async () => {
+    try { const sql = await (await fetch('supabase/setup.sql', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(sql); $('#w-msg').textContent = '✓ Copied. Paste it in the SQL Editor and tap Run.'; }
+    catch { $('#w-msg').innerHTML = 'Copying did not work here. <a href="supabase/setup.sql" target="_blank" rel="noopener">Open the setup</a>, select all and copy it.'; }
+  });
+  $('[data-wcopysite]')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.origin + location.pathname); $('#w-msg').textContent = '✓ Copied. Paste it in Site URL and tap Save changes.'; }
+    catch { $('#w-msg').textContent = 'Copying did not work here. Select the link above and copy it.'; }
+  });
+  $('[data-wtest]')?.addEventListener('click', async () => {
+    const url = $('#w-url').value.trim().replace(/\/+$/, '').replace(/\/rest\/v1.*$/, ''), key = $('#w-key').value.trim(), m = $('#w-msg');
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) { m.textContent = 'The Project URL looks like https://abcdefgh.supabase.co'; return; }
+    if (key.length < 20) { m.textContent = 'Paste the whole key: it is a long line of letters and numbers.'; return; }
+    if (window.ASLIFE_DEMO) { m.textContent = '✓ This is the preview: here a new person would connect their own project. Nothing is saved.'; return; }
+    m.textContent = 'Checking your project…';
+    try {
+      const h = { apikey: key, ...(/^eyJ/.test(key) ? { Authorization: 'Bearer ' + key } : {}) };
+      const res = await fetch(`${url}/rest/v1/records?select=id&limit=1`, { headers: h });
+      if (res.status === 401 || res.status === 403) { m.textContent = 'Supabase does not accept this key. Copy the publishable or anon key again.'; return; }
+      if (!res.ok) { m.textContent = 'Your project is there, but the setup is missing. Go back one step and run it first.'; return; }
+      localStorage.setItem('aslife-own', JSON.stringify({ ...ownGet(), url, key }));
+      m.textContent = '✓ Connected. One moment…'; setTimeout(() => location.reload(), 600);
+    } catch { m.textContent = 'Could not reach that address. Check the Project URL and your internet.'; }
+  });
+}
+
+
+/* ---------- the first time someone opens their own (or the demo) app: name, which parts, look ---------- */
+// only for a fresh account: nothing saved yet. Everything stays changeable in Settings.
+const isFresh = () => !S.prefs.setupDone && !S.prefs.name && !S.prefs.nav && !S.items.length && !(window.LIFE?.count?.() > 0);
+// the spending categories a new person can start with: tap the ones you use (each its own emoji)
+const START_CATS = [['Groceries', '🛒'], ['Eating out', '🍽️'], ['Lunch', '🥪'], ['Living', '🏠'], ['Getting around', '🚲'], ['Clothing', '👗'], ['Beauty', '💄'], ['Fun', '🎉'],
+  ['Apps', '📱'], ['Streaming', '📺'], ['Health and insurance', '🩺'], ['Saving', '🐷'], ['Misc', '📦'], ['Travel', '✈️'], ['Sport', '🏋️'], ['Gifts', '🎁']];
+// your own city for the weather (Open-Meteo geocoding: free, no key). A form, results as chips; onPick gets { name, region, country, lat, lon }
+const placeLabel = p => [p.name, p.region ?? p.admin1, p.country].filter(Boolean).join(', ');
+const placeForm = () => `<form class="setadd plform" data-plform><input type="search" data-plq placeholder="Search for your city or town" aria-label="Your city" autocomplete="address-level2" enterkeyhint="search"><button class="btn small" type="submit">Search</button></form><div class="plres" data-plres aria-live="polite"></div>`;
+function wirePlace(root, onPick) {
+  let res = [];
+  root.addEventListener('submit', async e => {
+    const f = e.target.closest?.('[data-plform]'); if (!f) return; e.preventDefault();
+    const q = f.querySelector('[data-plq]').value.trim(), out = root.querySelector('[data-plres]'); if (!out) return;
+    if (q.length < 2) { out.textContent = 'Type at least two letters.'; return; }
+    out.textContent = 'Looking it up…';
+    try { const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`); res = r.ok ? (await r.json()).results || [] : []; } catch { res = []; }
+    out.innerHTML = res.length ? res.map((r, i) => `<button type="button" class="chip" data-plpick="${i}">📍 ${esc(placeLabel(r))}</button>`).join('') : '<span class="muted">No place found with that name. Check the spelling or try a bigger town nearby.</span>';
+  });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-plpick]'); if (!b) return; const r = res[+b.dataset.plpick]; if (!r) return;
+    onPick({ name: r.name, region: r.admin1 || '', country: r.country || '', lat: Math.round(r.latitude * 1e4) / 1e4, lon: Math.round(r.longitude * 1e4) / 1e4 });
+  });
+}
+function firstRun() {
+  const parts = SECTIONS.filter(s => !['overview', 'settings', 'agenda'].includes(s.key));
+  const st = { step: 0, name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [] };
+  const all = [
+    ['Make it yours', () => `<p class="lnone">Welcome! A few small questions and you are in. You can change everything later in Settings.</p>
+      <div class="field"><label for="fr-name">Your first name</label><input id="fr-name" type="text" autocomplete="given-name" value="${esc(st.name)}" placeholder="For the greeting on Today"></div>
+      <div class="field"><label for="fr-app">What do you call your app?</label><input id="fr-app" type="text" value="${esc(st.app)}" placeholder="${esc(st.name ? st.name + '’s Life' : 'My Life')}" maxlength="24"></div>`],
+    ['Your parts', () => `<p class="lnone">Which parts do you want? Tap to switch one off. Hidden parts stay in the menu under More, so nothing is lost.</p>
+      <div class="frparts">${parts.map(s => `<button type="button" class="frpart" data-frpart="${s.key}" aria-pressed="${!st.hidden.includes(s.key)}"><span>${icon(s.icon)}</span><b>${esc(s.base || s.label)}</b></button>`).join('')}</div>`],
+    ['Your city', () => `<p class="lnone">For the weather on Today, in your calendar and in your morning notification. You can skip this and pick it later in Settings › You.</p>
+      ${st.place ? `<p class="frplace">📍 <b>${esc(placeLabel(st.place))}</b> <button type="button" class="chip link" data-frplace0>Change</button></p>` : placeForm()}`],
+    ['Your spending categories', () => `<p class="lnone">Tap the categories you spend on. They become your envelopes in Finance; add, rename or remove them any time.</p>
+      <div class="frparts frcats">${START_CATS.map(([n, e]) => `<button type="button" class="frpart" data-frcat="${esc(n)}" aria-pressed="${st.cats.includes(n)}"><span class="fremo" aria-hidden="true">${e}</span><b>${esc(n)}</b></button>`).join('')}</div>
+      <div class="wbtns"><button type="button" class="chip link" data-frcatall>${st.cats.length === START_CATS.length ? 'None' : 'All of them'}</button></div>`, () => !st.hidden.includes('money')],
+    ['Your look', () => `<p class="lnone">How should it look?</p>
+      <div class="setgroup"><p class="dsub">Light or dark</p><div class="lookopts">${LOOK_OPTS.theme.map(o => `<button data-frlook="theme" data-v="${o[0]}" aria-pressed="${st.theme === o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
+      <div class="setgroup"><p class="dsub">Accent colour</p><div class="lookopts">${LOOK_OPTS.accent.map(o => `<button data-frlook="accent" data-v="${o[0]}" aria-pressed="${st.accent === o[0]}"><span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small></button>`).join('')}</div></div>`],
+    ['Ready', () => `<p class="lnone">All set${st.name ? ', ' + esc(st.name) : ''}! A few ways to start:</p>
+      <ul class="wlist"><li>☀️ <b>Today</b> shows your day: meals, drinks, routines and what is next.</li><li>➕ The <b>+</b> button adds anything: a recipe, an expense, a piece of clothing.</li><li>⚙️ <b>Settings</b> holds your menu, names, colours and notifications.</li><li>📚 Every tip in the app shows its sources.</li></ul>`]
+  ];
+  // the categories step only shows while Finance is switched on
+  const steps = () => all.filter(x => !x[2] || x[2]());
+  const sh = sheet({ title: all[0][0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true }).catch(() => { }); } });
+  const draw = () => { const L = steps(); st.step = Math.min(st.step, L.length - 1);
+    $('[data-frbody]', sh).innerHTML = `<div class="wdots">${L.map((_, i) => `<i class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"></i>`).join('')}</div>${L[st.step][1]()}`; const h = sh.querySelector('h2, .sheethead h2, header h2'); if (h) h.textContent = L[st.step][0];
+    $('[data-frback]', sh).hidden = !st.step; $('[data-frnext]', sh).textContent = st.step === L.length - 1 ? 'Start' : L[st.step][0] === 'Your city' && !st.place ? 'Skip' : 'Next'; };
+  const keep = () => { const n = $('#fr-name', sh), a = $('#fr-app', sh); if (n) st.name = n.value.trim().slice(0, 30); if (a) st.app = a.value.trim().slice(0, 24); };
+  wirePlace(sh, p => { st.place = p; draw(); });
+  sh.addEventListener('click', async e => {
+    const p = e.target.closest('[data-frpart]'); if (p) { const k = p.dataset.frpart, i = st.hidden.indexOf(k); i >= 0 ? st.hidden.splice(i, 1) : st.hidden.push(k); draw(); return; }
+    const c = e.target.closest('[data-frcat]'); if (c) { const k = c.dataset.frcat, i = st.cats.indexOf(k); i >= 0 ? st.cats.splice(i, 1) : st.cats.push(k); draw(); return; }
+    if (e.target.closest('[data-frcatall]')) { st.cats = st.cats.length === START_CATS.length ? [] : START_CATS.map(x => x[0]); draw(); return; }
+    if (e.target.closest('[data-frplace0]')) { st.place = null; draw(); $('[data-plq]', sh)?.focus(); return; }
+    const l = e.target.closest('[data-frlook]'); if (l) { st[l.dataset.frlook] = l.dataset.v; saveLook({ [l.dataset.frlook]: l.dataset.v }); draw(); return; }
+    if (e.target.closest('[data-frback]')) { keep(); st.step--; draw(); return; }
+    if (!e.target.closest('[data-frnext]')) return;
+    keep();
+    if (st.step < steps().length - 1) { st.step++; draw(); return; }
+    try { await DB.savePrefs({ setupDone: true, ...(st.name ? { name: st.name } : {}), ...(st.place ? { place: st.place } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
+    // only for a fresh account, and only what was tapped
+    if (st.cats.length && !st.hidden.includes('money')) try { await window.LIFE?.addCats?.(START_CATS.filter(x => st.cats.includes(x[0])).map(([name, emoji]) => ({ name, emoji, ...(name === 'Saving' ? { nospend: true } : {}) }))); } catch (err) { console.error(err); }
+    closeSheet(); applyNames(); render();
+  });
+  draw();
 }
 
 /* ---------- closet & wishlist ---------- */
@@ -1605,7 +1770,7 @@ function fillRail(host) {
     return { fc, vals };
   }).filter(a => a.vals.size);
   if (!avail.some(a => a.fc.k === f.facet)) f.facet = avail[0]?.fc.k || 'colors';
-  $('#facetTabs', host).innerHTML = `<span class="rowlbl">Filter by</span>` + avail.map(({ fc }) => { const n = (f.sel[fc.k] || []).length; return `<button class="chip tab" data-facet="${fc.k}" aria-pressed="${f.facet === fc.k}">${fc.label}${n ? ` <span class="badge">${n}</span>` : ''}</button>`; }).join('')
+  $('#facetTabs', host).innerHTML = (avail.length ? `<span class="rowlbl">Filter by</span>` : '') + avail.map(({ fc }) => { const n = (f.sel[fc.k] || []).length; return `<button class="chip tab" data-facet="${fc.k}" aria-pressed="${f.facet === fc.k}">${fc.label}${n ? ` <span class="badge">${n}</span>` : ''}</button>`; }).join('')
     + (view === 'closet' && S.items.some(i => i.status === 'sold' || i.status === 'donated') ? `<button class="chip" data-gone aria-pressed="${f.showGone}">Sold &amp; donated</button>` : '')
     + (view === 'wishlist' && S.items.some(isPassed) ? `<button class="chip" data-gone aria-pressed="${f.showGone}">Archive · ${S.items.filter(isPassed).length}</button>` : '');
   const cur = avail.find(a => a.fc.k === f.facet);
@@ -1777,14 +1942,26 @@ function renderOutfits(host) {
 }
 
 /* ---------- weather (Open-Meteo: free, no key) ---------- */
-const CITIES = [{ k: 'alm', name: 'Almere', lat: 52.37, lon: 5.22 }, { k: 'ams', name: 'Amsterdam', lat: 52.37, lon: 4.90 }];
+// the standard pair (Almere and Amsterdam), or the one city picked in Settings › You (prefs.place {name, lat, lon})
+const BASE_CITIES = [{ k: 'alm', name: 'Almere', lat: 52.37, lon: 5.22 }, { k: 'ams', name: 'Amsterdam', lat: 52.37, lon: 4.90 }];
+let CITIES = BASE_CITIES;
+const placeOk = p => p && p.name && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon));
+// the city the strip and calendar use when no city is named: the last one (Amsterdam, or your own city)
+const wxMain = () => CITIES[CITIES.length - 1].k;
+// called on every render: switches to your own city, and clears the kept weather when the city changed
+function wxPlace() {
+  const p = S.prefs?.place, sig = placeOk(p) ? `${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}` : '';
+  if (sig === (CITIES[0].sig || '')) return;
+  CITIES = sig ? [{ k: 'me', name: String(p.name), lat: +p.lat, lon: +p.lon, sig }] : BASE_CITIES;
+  if ((WX.sig || '') !== sig) { WX.days = {}; WX.months = []; WX.at = 0; WX.sig = sig; wxAsked.clear(); pref.set('wx', WX); if (UID) setTimeout(wxRefresh, 0); }
+}
 // WMO weather codes, matched on the first upper bound that fits
 const WMO = [[0, '☀️', 'Clear'], [1, '🌤️', 'Mostly clear'], [2, '⛅', 'Partly cloudy'], [3, '☁️', 'Cloudy'], [48, '🌫️', 'Fog'], [57, '🌦️', 'Drizzle'], [67, '🌧️', 'Rain'], [77, '🌨️', 'Snow'], [82, '🌧️', 'Showers'], [86, '🌨️', 'Snow showers'], [99, '⛈️', 'Thunderstorm']];
 const wmo = c => WMO.find(w => c <= w[0]) || WMO[WMO.length - 1];
 const WX_DAILY = 'daily=weather_code,temperature_2m_max,temperature_2m_min';
 // kept on this device per city and day, so the calendar and today's strip work offline too
 const WX = { days: {}, at: 0, months: [], ...pref.get('wx', {}) };
-const wxDay = (date, city = 'ams') => WX.days[city]?.[date];
+const wxDay = (date, city = wxMain()) => WX.days[city]?.[date];
 let wxBusy = false;
 const wxAsked = new Set();
 function wxStore(json) {
@@ -1798,7 +1975,7 @@ function wxStore(json) {
   pref.set('wx', WX);
 }
 async function wxFetch(base, extra) {
-  const r = await fetch(`${base}?latitude=${CITIES.map(c => c.lat).join(',')}&longitude=${CITIES.map(c => c.lon).join(',')}&timezone=Europe%2FAmsterdam&${extra}`);
+  const r = await fetch(`${base}?latitude=${CITIES.map(c => c.lat).join(',')}&longitude=${CITIES.map(c => c.lon).join(',')}&timezone=${CITIES[0].sig ? 'auto' : 'Europe%2FAmsterdam'}&${extra}`);
   if (!r.ok) throw new Error('weather ' + r.status);
   return r.json();
 }
@@ -2515,7 +2692,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v268';
+const APP_VERSION = 'hangtag-v272';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2648,7 +2825,7 @@ function foldSettings(host) {
   const box = host.querySelector('.setpanels'); if (!box || host.querySelector('.setfind') || host.querySelectorAll('details.setfold').length < 4) return;
   const f = document.createElement('label'); f.className = 'setfind'; f.innerHTML = `${I.search}<input type="search" placeholder="Search settings" aria-label="Search settings">`;
   box.before(f);
-  // the main Settings page: six groups as a slide toggle, the search looks through all of them
+  // the main Settings page: six groups as a slide toggle (3 + 3 on a phone, one row from 600 px), the search looks through all of them
   const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
   const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
     for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); }
@@ -2661,8 +2838,8 @@ function foldSettings(host) {
     for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (q) d.open = hit; else d.open = SET_OPEN.has(d.dataset.fold); } });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti']],
-  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup', ['set-backup', 'set-undo']]];
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
+  ['today', '☀️', 'Today', ['set-today']], ['conn', '🔗', 'Connections', ['set-sync']], ['backup', '💾', 'Backup & sources', ['set-backup', 'set-undo', 'set-sources']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
@@ -2689,10 +2866,15 @@ function renderSettings(host) {
     <section class="panel setpanel" id="set-today"><h3>Today</h3><p class="muted">Choose per device what Today shows and in which order. On this ${esc(deviceName())} now: ${esc(devOrder().filter(devVis).map(k => TODAY_BLOCKS.find(b => b[0] === k)[1].replace(/^\S+\s/, '')).join(', '))}.</p><div class="setbtns"><button class="btn small" data-devtoday2>Arrange Today on this ${esc(deviceName())}</button></div></section>
     ${lookPanel()}
     ${notiPanel()}
+    ${ownPushPanel()}
+    ${placePanel()}
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Version ${APP_VERSION}.</p>
-      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><button class="btn small ghost" data-signout>Sign out on this device</button></div></section>
+      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
+      <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
     <section class="panel setpanel" id="set-backup"><h3>Backup</h3><p class="muted">Your photos and data live in your own Supabase project. Keep a copy of everything, or bring things over from your old app.</p>
       <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div></section>
+    <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
+      <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}
   </div>`;
   } else {
@@ -2728,10 +2910,20 @@ function renderSettings(host) {
     const n = { ...(S.prefs.names || {}) }, v = ni.value.trim().slice(0, 30); if (v) n[ni.dataset.nname] = v; else delete n[ni.dataset.nname];
     DB.savePrefs({ names: n }).then(() => { render(); toast(v ? 'Name saved' : 'Default name back'); }).catch(err => saveErr(err, 'Could not save. Try again.'));
   });
+  wirePlace(host, p => DB.savePrefs({ place: p }).then(() => { toast('📍 Weather for ' + p.name); render(); }).catch(err => saveErr(err, 'Could not save. Try again.')));
+  host.addEventListener('submit', e => {
+    const f = e.target.closest?.('[data-vapidform]'); if (!f) return; e.preventDefault();
+    const v = f.querySelector('[data-vapid]').value.trim().replace(/\s+/g, '');
+    if (v && !/^B[A-Za-z0-9_-]{80,}={0,2}$/.test(v)) { toast('That does not look like a public key. It starts with B and is about 87 characters long.'); return; }
+    CFG.vapidKey = v;
+    if (!window.ASLIFE_DEMO) try { localStorage.setItem('aslife-own', JSON.stringify({ ...ownGet(), vapidKey: v })); } catch { }
+    toast(v ? (window.ASLIFE_DEMO ? 'Key kept for this preview only' : 'Key saved on this device') : 'Key removed'); renderSettings(host);
+  });
   host.addEventListener('input', e => { const f = e.target.closest?.('[data-nfind]'); if (!f) return; const q = norm(f.value); host.querySelectorAll('[data-nrow]').forEach(r => { r.hidden = !!q && !r.dataset.nrow.includes(q); }); });
   host.addEventListener('click', e => {
     const t = e.target;
     if (t.closest('[data-syncnow]')) return syncNow();
+    if (t.closest('[data-plclear]')) return DB.savePrefs({ place: null }).then(() => { toast('Weather for Almere and Amsterdam'); render(); }).catch(err => saveErr(err, 'Could not save. Try again.'));
     const dd = t.closest('[data-devdel]'); if (dd) { const devs = { ...(S.prefs.devices || {}) }; delete devs[dd.dataset.devdel]; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     const nm = t.closest('[data-nmove]'); if (nm) { const ks = navAll().map(s => s.key); return saveNav({ order: swap(ks, ks.indexOf(nm.dataset.nmove), +nm.dataset.d) }); }
     const vm = t.closest('[data-vmove]'); if (vm) { const ks = viewsAll(SET.tabs).map(v => v[0]), views = { ...(NAV().views || {}) }; views[SET.tabs] = { ...(views[SET.tabs] || {}), order: swap(ks, ks.indexOf(vm.dataset.vmove), +vm.dataset.d) }; return saveNav({ views }); }
@@ -2876,8 +3068,23 @@ async function pushAction(a, btn, host) {
     }
   } catch (err) {
     console.error(err);
+    if (String(err?.message) === 'nokey' && (CFG.own || window.ASLIFE_DEMO)) { toast('Add your public notification key first, below under Notifications for your project.'); return; }
     toast(/push_subs|PGRST205|42P01|nokey|Failed to fetch|404/.test(String(err?.message || err?.code || err)) ? 'Notifications need the one-time Supabase setup first.' : 'That didn’t work. Try again.');
   } finally { btn.disabled = false; if (host.isConnected) renderSettings(host); }
+}
+// your city for the weather: Today, the calendar and the morning notification. Without one: Almere and Amsterdam.
+function placePanel() {
+  const p = S.prefs.place;
+  return `<section class="panel setpanel" id="set-place"><h3>Your city</h3><p class="muted">For the weather on Today, in the calendar and in your morning notification.${placeOk(p) ? '' : ' Now: Almere and Amsterdam.'}</p>
+    ${placeOk(p) ? `<div class="setrow"><b>📍 ${esc(placeLabel(p))}</b><div class="spacer"></div><button class="chip link" data-plclear>Back to Almere and Amsterdam</button></div><p class="muted">Pick another city:</p>` : ''}${placeForm()}</section>`;
+}
+// someone else's project: their own public notification key, kept on this device next to their project address
+function ownPushPanel() {
+  if (!CFG.own && !window.ASLIFE_DEMO) return '';
+  return `<section class="panel setpanel" id="set-ownpush"><h3>Notifications for your project</h3><p class="muted">Optional. Notifications come from your own Supabase project, so they need a one-time setup there first: make a key pair, add the secrets and deploy the notify function. The <a href="${GUIDE_URL}#b-notifications-optional" target="_blank" rel="noopener">guide</a> walks you through it.</p>
+    <p class="muted">Then paste the <b>public</b> key here (it starts with B and is safe to share). Never paste the private key.</p>
+    <form class="setadd" data-vapidform><input data-vapid value="${esc(CFG.vapidKey || '')}" placeholder="Public key (VAPID_PUBLIC_KEY)" aria-label="Public notification key" autocomplete="off" spellcheck="false"><button class="btn small" type="submit">Save</button></form>
+    <p class="muted">${CFG.vapidKey ? '✓ Key saved on this device. Turn notifications on above.' : 'No key yet on this device.'}</p></section>`;
 }
 function notiPanel() {
   const c = notiCfg(), bundled = notiBundled(c), byK = Object.fromEntries(NOTI.map(n => [n[0], n]));
@@ -3064,7 +3271,13 @@ function renderOverview(host) {
     <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
   // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
   const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
-    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = main.offsetHeight - side.offsetHeight; if (d < 160) break; if (el.offsetHeight > d) continue; side.insertBefore(el, at); at = el; } };
+    const gap = () => main.offsetHeight - side.offsetHeight;
+    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = gap(); if (d < 160) break; const nx = el.nextSibling; side.insertBefore(el, at); if (-gap() > d) { main.insertBefore(el, nx); continue; } at = el; }
+    // the side column is narrower, so the top picks grow there: when it now runs long, hand cards back to the main column one by one
+    const tt = side.querySelector(':scope > .sblk[data-blk="top"] .ttop'); if (!tt || -gap() < 120) return;
+    const w = document.createElement('div'); w.className = 'tsplit ttop'; main.append(w); const nm = () => { tt.className = `ttop n${tt.children.length}`; w.className = `tsplit ttop n${w.children.length}`; };
+    for (const c of [...tt.children]) { if (tt.children.length < 2) break; const before = Math.abs(gap()); w.append(c); nm(); if (Math.abs(gap()) >= before) { tt.prepend(c); nm(); break; } }
+    if (!w.children.length) w.remove(); };
   requestAnimationFrame(balance);
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
@@ -3610,15 +3823,24 @@ const SET_SPOTS = [
   ['set-sections', 'Bottom tabs and menu', 'Sections, menu order, hide sections, bottom bar, tabs'],
   ['set-noti', 'Notifications', 'Morning, evening, bills, payday, budget, push'],
   ['set-account', 'Account', 'Update, sign out'], ['set-backup', 'Backup', 'Download a backup, import from your old app'],
+  ['set-place', 'Your city', 'City, town, weather, place'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
+// other words for a page, so "chores" finds Cleaning and "dentist" finds your appointments
+const PAGE_ALIASES = {
+  'home/chores': 'chores cleaning clean schedule housework tidy', 'home/houselog': 'cleaning log chores done', 'home/plants': 'plants watering', 'home/repairs': 'repairs fix broken',
+  'care/health': 'appointments appointment dentist doctor gp hospital symptoms meditation water', 'care/bodycare': 'teeth toothbrush dentist body care', 'care/cycle': 'period menstruation ovulation fertile',
+  'care/sleep': 'sleep bedtime bed', 'care/supplements': 'vitamins pills supplements', 'care/beauty': 'products skincare makeup beauty', 'care/skin': 'skincare skin routine',
+  'fit/workouts': 'workouts gym training sport exercise', 'fit/log': 'training log gym', 'kitchen/groceries': 'groceries shopping list', 'kitchen/meals': 'meal plan dinner lunch', 'kitchen/recipes': 'recipes cooking',
+  'money/today': 'finance money budget safe to spend', 'money/spending': 'spending transactions bank', 'plan/week': 'calendar agenda week appointments'
+};
 function findPages(words) {
   const has = t => words.every(w => t.toLowerCase().includes(w));
   const out = [];
   for (const s of navAll().concat(SECTIONS.find(x => x.key === 'settings'))) {
     const vs = ['overview', 'settings'].includes(s.key) ? [] : viewsAll(s.key);
     if (has(s.label)) out.push({ t: 'page', v: s.key, title: s.label, where: 'Section', icon: s.icon });
-    for (const [k, l, ic] of vs) if (has(l) || has(s.label + ' ' + l)) out.push({ t: 'page', v: k, title: l, where: s.label, icon: ic });
+    for (const [k, l, ic] of vs) if (has(l) || has(s.label + ' ' + l) || has(s.label + ' ' + l + ' ' + (PAGE_ALIASES[k.includes('/') ? k : s.key + '/' + k] || ''))) out.push({ t: 'page', v: k, title: l, where: s.label, icon: ic });
   }
   for (const [id, l, h] of SET_SPOTS) if (has(l + ' ' + h + ' settings')) out.push({ t: 'set', v: id, title: l, where: 'Settings · ' + h, icon: GEAR });
   for (const g of listCatalog()) for (const it of g.items) if (has(it.label) || has(g.group + ' ' + it.label)) out.push({ t: 'list', v: it.id, sec: g.key, title: it.label, where: g.group + ' · Settings · Choice list', icon: GEAR });
@@ -4183,6 +4405,8 @@ function openEditor(id, opts = {}) {
       closeSheet(); toast(status === 'wishlist' ? (id && !review ? 'Saved' : 'On your wishlist') : review || buying || !id ? 'Added to your closet' : 'Saved');
       const next = inboxItems()[0];
       if (review && next) setTimeout(() => openEditor(next.id), 80);
+      // a piece you just added (not a wish, not an edit): the logical next questions as suggestions; nothing happens unless you tap
+      else if (!id && !review && !buying && status === 'closet' && window.LIFE?.fuSheet) setTimeout(() => { try { closetFollow(newId); } catch (err) { console.error(err); openItem(newId); } }, 450);
       else if (!id || buying) setTimeout(() => openItem(newId), 80);
     } catch (e) {
       st.textContent = !navigator.onLine ? "You're offline. Try again when you're connected." : 'Could not save. Check your connection and try again.';
@@ -4191,6 +4415,96 @@ function openEditor(id, opts = {}) {
   };
   $('#saveItem', sh).addEventListener('click', () => save(false));
   $('#saveWish', sh)?.addEventListener('click', () => save(true));
+  // opened from a follow-up question: straight to the care part, folded open
+  if (opts.focus === 'care') { const more = $('.lmore', sh); if (more) more.open = true; setTimeout(() => $('.caregroups', sh)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
+}
+/* ---------- follow-up questions after adding a piece (DESIGN: Follow-up questions in the rest of the app) ----------
+   bought? (link the spend), goes well with (3 pieces, save as outfit), care label, one in one out. Only what she taps happens. */
+const NEUTRALS = new Set(['Black', 'White', 'Grey', 'Beige', 'Brown', 'Navy', 'Denim', 'Gold', 'Silver']);
+const PAIRS = { tops: ['bottoms', 'shoes', 'outerwear', 'bags', 'accessories'], knitwear: ['bottoms', 'shoes', 'outerwear', 'bags'], bottoms: ['tops', 'shoes', 'knitwear', 'outerwear', 'bags'],
+  dresses: ['shoes', 'outerwear', 'bags', 'accessories', 'knitwear'], outerwear: ['tops', 'bottoms', 'shoes', 'dresses', 'knitwear'], shoes: ['bottoms', 'tops', 'outerwear', 'dresses', 'bags'],
+  bags: ['tops', 'bottoms', 'shoes', 'dresses'], accessories: ['tops', 'dresses', 'bottoms', 'bags'], activewear: ['activewear', 'shoes', 'outerwear'], swim: ['swim', 'accessories', 'bags'] };
+// how well two pieces go together: colours (a shared colour, or neutrals), the same season and occasion; null when they never meet
+function pairScore(a, b) {
+  const sa = a.seasons || [], sb = b.seasons || [];
+  if (sa.length && sb.length && !sa.some(x => sb.includes(x))) return null;
+  const ca = a.colors || [], cb = b.colors || [], bold = l => l.filter(c => !NEUTRALS.has(c) && c !== 'Multi');
+  let n = 0;
+  if (ca.some(c => cb.includes(c))) n += 3;
+  if (cb.length && cb.every(c => NEUTRALS.has(c))) n += 2; else if (ca.length && ca.every(c => NEUTRALS.has(c))) n += 1;
+  if (bold(ca).length && bold(cb).length && !bold(ca).some(c => cb.includes(c))) n -= 3;
+  if (ca.includes('Multi') && bold(cb).length) n -= 1;
+  if (sa.length && sb.length) n += 1;
+  if ((a.occasions || []).some(o => (b.occasions || []).includes(o))) n += 2;
+  if (b.photo) n += 2;
+  return n + Math.min(wearCount(b), 20) / 20;
+}
+function goesWith(it) {
+  const key = catKey(it.cat), order = PAIRS[key] || ['tops', 'bottoms', 'shoes'], season = seasonNow();
+  const pool = S.items.filter(i => i.id !== it.id && inCloset(i) && !i.sell);
+  const out = [];
+  for (const k of order) {
+    if (out.length >= 3) break;
+    const best = pool.filter(i => catKey(i.cat) === k && !out.includes(i)).map(i => [i, pairScore(it, i)]).filter(([, n]) => n != null && n >= 0)
+      .sort((x, y) => y[1] - x[1] || ((y[0].seasons || []).includes(season) ? 1 : 0) - ((x[0].seasons || []).includes(season) ? 1 : 0))[0];
+    if (best) out.push(best[0]);
+  }
+  return out;
+}
+const CARE_QUICK = [
+  ['easy', '🧺 30° · line dry', { wash: 'Machine 30°', dry: 'Line dry' }],
+  ['cotton', '40° · tumble dry low · iron medium', { wash: 'Machine 40°', dry: 'Tumble dry low', iron: 'Iron medium' }],
+  ['delicate', '🧶 Delicate · dry flat · steam only', { wash: 'Delicate cycle', dry: 'Dry flat', iron: 'Steam only' }],
+  ['hand', '🤲 Hand wash · dry flat', { wash: 'Hand wash', dry: 'Dry flat', iron: 'Do not iron' }],
+  ['sport', '🏃🏾‍♀️ 30° · no tumble dry · do not iron', { wash: 'Machine 30°', dry: 'No tumble dry', iron: 'Do not iron' }],
+  ['clean', '✨ Dry clean only', { wash: 'Do not wash', clean: 'Dry clean only' }]
+];
+const CARE_FIRST = { knitwear: ['delicate', 'hand', 'easy', 'clean'], outerwear: ['clean', 'easy', 'delicate', 'cotton'], activewear: ['sport', 'easy', 'cotton'], swim: ['hand', 'sport', 'easy'], dresses: ['easy', 'delicate', 'hand', 'clean'] };
+function closetFollow(id) {
+  const it = S.byId[id]; if (!it || !window.LIFE?.fuSheet) return;
+  const key = catKey(it.cat), patch = p => DB.put('items', id, { ...noId(S.byId[id] || it), ...p, updated: Date.now() });
+  // 1. bought? recent spends that could be it, the closest amount first
+  const spends = it.acquired === 'Gift' ? null : window.LIFE.closetSpends?.(id, it.price, [it.shop, it.brand]) || [];
+  const bought = spends && {
+    t: '💶 Did you buy it?', sub: spends.length ? 'Links the piece to the spend in Money' : 'No clothing spend in the last 3 weeks',
+    chips: [...spends.map(x => [`✅ Yes: link ${eur(x.amount)} at ${x.shop} · ${shortDate(x.date)}`, async () => {
+      const cur = S.byId[id] || it, p = { tx: x.id };
+      if ((cur.price == null || cur.price === '') && !x.shared) p.price = x.amount;
+      if (!cur.bought) Object.assign(p, { bought: x.date, boughtApprox: '', boughtUnknown: false });
+      if (!cur.shop && x.shop) p.shop = x.shop;
+      await window.LIFE.linkBuy(x.id, { k: 'closet', id, n: cur.name || 'Piece', q: 1, ...(p.price != null ? { p: p.price } : {}) });
+      await patch(p); toast(`Linked to ${x.shop}`);
+    }]), ['🎁 Gift', () => patch({ acquired: 'Gift' }).then(() => toast('Marked as a gift'))],
+    ['📦 Had it already', () => (it.bought ? Promise.resolve() : patch({ boughtUnknown: true })).then(() => toast('Noted: you had it already'))]]
+  };
+  // 2. goes well with: 3 pieces from her closet, and the four as an outfit
+  const go = goesWith(it);
+  const goes = go.length && {
+    t: '🤝 Goes well with', sub: 'Tap a piece to open it, or keep the look',
+    chips: [['💾 Save as outfit', async () => {
+      const ids = [id, ...go.map(i => i.id)], pieces = autoLayout(ids), order = { outerwear: 1, dresses: 2, bottoms: 2, tops: 3, knitwear: 3, shoes: 5, bags: 6, accessories: 7 };
+      pieces.forEach(p => p.z = order[catKey(S.byId[p.id]?.cat)] || 4);
+      await DB.put('outfits', uuid(), { name: `${it.name || 'New piece'} look`, occasion: (it.occasions || [])[0] || '', pieces, created: Date.now(), updated: Date.now() }); toast('Outfit saved');
+    }], ...go.map(i => [`${i.name || 'Piece'}`, () => { closeSheet(); setTimeout(() => openItem(i.id), 60); }])]
+  };
+  // 3. care label: the most common labels for this kind of piece, or the care part of the editor
+  const firstC = CARE_FIRST[key] || ['easy', 'cotton', 'delicate', 'hand', 'clean'], quick = firstC.map(k => CARE_QUICK.find(c => c[0] === k)).filter(Boolean).slice(0, 4);
+  const care = !careTags(it).length && {
+    t: '🏷️ Care label', sub: 'What the label inside says',
+    chips: [...quick.map(([, l, c]) => [l, () => patch({ care: { ...(it.care || {}), ...c } }).then(() => toast('Care saved'))]),
+      ['✏️ Fill in from the label', () => { closeSheet(); setTimeout(() => openEditor(id, { focus: 'care' }), 60); }]]
+  };
+  // 4. one in, one out: older pieces of the same kind, the least worn first
+  const made = it.created || Date.now(), lw = i => S.lastWorn?.[i.id] || '';
+  const old = S.items.filter(i => i.id !== id && inCloset(i) && !i.sell && catKey(i.cat) === key && (i.created || 0) < made)
+    .sort((a, b) => ((b.sub && b.sub === it.sub) ? 1 : 0) - ((a.sub && a.sub === it.sub) ? 1 : 0) || wearCount(a) - wearCount(b) || lw(a).localeCompare(lw(b))).slice(0, 3);
+  const out = old.length && {
+    t: '🔄 One in, one out?', sub: 'Goes on your Vinted list; you decide later to sell or give it away',
+    chips: [...old.map(i => [`👋 ${i.name || 'Piece'}`, () => DB.put('items', i.id, { ...noId(S.byId[i.id] || i), sell: 'Vinted', updated: Date.now() }).then(() => toast(`${i.name || 'Piece'} is on your Vinted list`))]), ['No, keep all', () => { }]]
+  };
+  const cards = [bought, goes, care, out].filter(c => c && c.chips.length);
+  if (!cards.length) return openItem(id);
+  window.LIFE.fuSheet(`${it.name || 'Piece'} added 🎉`, cards);
 }
 // distinct values you've used for a property, most used first
 function valuesOf(k) {
@@ -4710,6 +5024,7 @@ async function start(session) {
   // a notification link: keep trying in the background until its record has loaded
   openPending();
   try { await loadAll(); await lifeLoad; purgePhotos(); } catch (e) { console.error(e); S.status = 'offline'; render(); }
+  try { if (isFresh() && (CFG.own || window.ASLIFE_DEMO)) setTimeout(firstRun, 400); } catch (e) { console.error(e); }
   const qd = /^#do=(\w+)/.exec(location.hash || ''); if (qd) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(qd[1]); }
 }
 if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key)) {
@@ -4720,8 +5035,10 @@ if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key))
 } else {
   sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'hangtag-auth' } });
   sb.auth.onAuthStateChange((event, session) => {
+    // "Preview the welcome" (?demo&welcome): the steps a new person sees, without signing out
+    if (WELCOME_PREVIEW) { if (event === 'INITIAL_SESSION') setTimeout(() => renderWelcome(0), 0); return; }
     // run outside the auth callback: Supabase calls awaited inside it can deadlock
-    if (session) { pref.set('lastUid', session.user.id); setTimeout(() => start(session), 0); }
+    if (session) { if (!window.ASLIFE_DEMO) pref.set('lastUid', session.user.id); setTimeout(() => start(session), 0); }
     else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') { channel?.unsubscribe(); window.LIFE?.stop(); renderLogin(); }
   });
 }
