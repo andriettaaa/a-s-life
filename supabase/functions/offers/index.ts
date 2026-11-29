@@ -19,6 +19,7 @@
 // for your own private use in your own app.
 // Closet pieces from a video: closetlist, closetadd and closetundo (see where they are handled below).
 // Nails for the nightly round: nailslist and nailssave (draft routines, bit shape guesses, colours from a collection).
+// Wishes with a price target: pricecheck (the app, signed in, sends up to 20 shop links; the price on each page comes back).
 // Secrets: OFFERS_TOKEN, SPEND_USER_ID (your user id), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and for Pinterest PINTEREST_APP_ID, PINTEREST_APP_SECRET. Turn off "Verify JWT" for this function.
 import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
 import webpush from 'npm:web-push@3.6.7';
@@ -82,6 +83,54 @@ async function keepPhoto(uid: string, url: string) {
     return error ? url : path;
   } catch { return url; }
 }
+
+// pricecheck:begin
+// Price target on a wish (the app asks at most once a week per wish, max 20 links): the price the shop page itself
+// states as structured data (JSON-LD offers.price, og:price:amount / product:price:amount, itemprop price). No AI.
+const priceNum = (v: unknown): number | undefined => {
+  if (typeof v === 'number') return isFinite(v) && v > 0 ? v : undefined;
+  let t = String(v ?? '').replace(/[^\d.,]/g, ''); if (!t) return undefined;
+  const c = t.lastIndexOf(','), d = t.lastIndexOf('.');
+  if (c > d) t = t.replace(/\./g, '').replace(',', '.'); else if (d > c && c >= 0) t = t.replace(/,/g, '');
+  else if (c < 0 && d >= 0 && /\.\d{3}$/.test(t) && t.split('.').length > 1 && !/\.\d{1,2}$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
+};
+function readPrice(html: string): { price?: number; currency?: string; from?: string } {
+  const nodes: any[] = [], walk = (n: any) => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === 'object') { nodes.push(n); for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v); } };
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { walk(JSON.parse(m[1].trim())); } catch { /* broken JSON-LD */ } }
+  const isT = (n: any, t: string) => [].concat(n?.['@type'] || []).some((x: string) => String(x).toLowerCase() === t);
+  for (const p of nodes.filter(n => isT(n, 'product') || isT(n, 'productgroup'))) {
+    for (const o of [].concat(p.offers || []) as any[]) {
+      const sp = [].concat(o?.priceSpecification || []) as any[], spec = sp.find(x => !/list|strikethrough|msrp|regular/i.test(String(x?.priceType || x?.name || ''))) || sp[0];
+      const v = priceNum(o?.price ?? o?.lowPrice ?? spec?.price); if (v) return { price: v, currency: String(o?.priceCurrency || spec?.priceCurrency || '').toUpperCase() || undefined, from: 'json-ld' };
+    }
+  }
+  const offer = nodes.find(n => isT(n, 'offer') || isT(n, 'aggregateoffer')), ov = priceNum(offer?.price ?? offer?.lowPrice);
+  if (ov) return { price: ov, currency: String(offer.priceCurrency || '').toUpperCase() || undefined, from: 'json-ld' };
+  const meta = (k: string) => (html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${k}["'][^>]*content=["']([^"']+)["']`, 'i')) || html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["']${k}["']`, 'i')))?.[1] || '';
+  for (const k of ['og:price:amount', 'product:price:amount']) { const v = priceNum(meta(k)); if (v) return { price: v, currency: (meta(k.replace('amount', 'currency')) || '').toUpperCase() || undefined, from: 'meta' }; }
+  const ip = html.match(/<[^>]+itemprop=["']price["'][^>]*>/i)?.[0];
+  if (ip) { const v = priceNum(ip.match(/content=["']([^"']+)["']/i)?.[1] ?? html.slice(html.indexOf(ip) + ip.length).match(/^\s*([^<]{1,30})</)?.[1]); if (v) return { price: v, currency: (meta('priceCurrency') || '').toUpperCase() || undefined, from: 'itemprop' }; }
+  return {};
+}
+// only public web shops: no local or private addresses
+const publicUrl = (u: string) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i.test(x.hostname) && x.hostname.includes('.'); } catch { return false; } };
+async function priceCheck(items: any[]) {
+  const list = (Array.isArray(items) ? items : []).slice(0, 20).map(it => ({ id: String(it?.id || '').slice(0, 60), url: String(it?.url || '').slice(0, 2000) })).filter(it => it.id && publicUrl(it.url));
+  const one = async (it: { id: string; url: string }) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+    try {
+      const r = await fetch(it.url, { signal: c.signal, redirect: 'follow', headers: { 'User-Agent': 'AsLife-prices/1.0 (personal app)', 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'nl-NL,nl;q=0.9,en;q=0.8' } });
+      if (!r.ok || !(r.headers.get('content-type') || '').includes('html')) return { id: it.id, error: 'page ' + r.status };
+      const p = readPrice((await r.text()).slice(0, 1500000));
+      return p.price && (!p.currency || p.currency === 'EUR') ? { id: it.id, price: p.price, from: p.from } : { id: it.id, error: p.price ? 'not in euro' : 'no price on the page' };
+    } catch { return { id: it.id, error: 'could not open' }; } finally { clearTimeout(t); }
+  };
+  const out: any[] = [];
+  for (let i = 0; i < list.length; i += 5) out.push(...await Promise.all(list.slice(i, i + 5).map(one)));
+  return { prices: out };
+}
+// pricecheck:end
 
 // a quick look at a shared page: picture, title, site, and what JSON-LD says it is (a recipe, a product)
 type Peek = { photo?: string; title?: string; desc?: string; site?: string; social?: boolean; recipe?: any; product?: any; lodging?: any; type?: string; crumbs?: string };
@@ -613,6 +662,15 @@ async function healthIn(uid: string, body: any) {
   // the evening run sends the whole day: the newest number for a day replaces the one before; nonsense is left out
   const stepIn = (d: string, v: unknown) => { const n = healthNum(v); if (n == null || n < 0 || n >= 150000) return false; S.set('nlog', S.find('nlog', r => r.date === d), { date: d, steps: Math.round(n) }); return true; };
   if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
+  // screen time for the day, stored in minutes next to the steps: minutes, "3:12", "3h 12m", or seconds when over 1440
+  const screenMin = (v: unknown): number | null => {
+    if (v == null || v === '') return null;
+    const s = String(v).toLowerCase(), c = s.match(/(\d{1,2})\s*:\s*(\d{2})/); if (c) return +c[1] * 60 + +c[2];
+    const h = s.match(/(\d+(?:[.,]\d+)?)\s*(h|u)/), m = s.match(/(\d+)\s*m/);
+    if (h || m) return Math.round((h ? parseFloat(h[1].replace(',', '.')) * 60 : 0) + (m ? +m[1] : 0));
+    const n = healthNum(v); return n == null || n < 0 ? null : Math.round(n > 1440 ? n / 60 : n);
+  };
+  { const sc = screenMin(body.screenTime); if (sc != null && sc <= 1440) { S.set('nlog', S.find('nlog', r => r.date === date), { date, screen: sc }); out.screen = sc; } }
   // toothbrushing from Apple Health (the Oral-B app shares it): one "start;seconds" line per session, start like 2026-11-29 07:31
   // a session already in the app (same day and minute) is left alone, so the evening run can send the whole day again
   { let bn = 0; for (const l of String(body.brushing || '').split(/\n|\r/).map(x => x.trim()).filter(Boolean)) { const [st, sec] = l.split(/[;,]/).map(x => x.trim()), m = st.match(/(\d{4}-\d{2}-\d{2})[ T]?(\d{1,2}[:.]\d{2})?/); if (!m) continue;
@@ -741,7 +799,7 @@ Deno.serve(async req => {
     const uid = Deno.env.get('SPEND_USER_ID')!;
     // the app itself may ask for an Instagram sync, signed in as you
     let viaApp = false;
-    if ((!token || token !== Deno.env.get('OFFERS_TOKEN')) && ['igsync', 'ttstart', 'ttconnect', 'ttsync', 'igpost', 'ttpost', 'photourl', 'linkinfo', 'pnstart', 'pnconnect', 'pnsync', 'pnpost'].includes(body.action)) {
+    if ((!token || token !== Deno.env.get('OFFERS_TOKEN')) && ['igsync', 'ttstart', 'ttconnect', 'ttsync', 'igpost', 'ttpost', 'photourl', 'linkinfo', 'pricecheck', 'pnstart', 'pnconnect', 'pnsync', 'pnpost'].includes(body.action)) {
       const jwt = req.headers.get('authorization')?.replace(/^Bearer /, '') || '';
       const { data: u } = await sb.auth.getUser(jwt); viaApp = !!u?.user && u.user.id === uid;
     }
@@ -804,6 +862,8 @@ Deno.serve(async req => {
       return json({ ok: true, drops: drops.length });
     }
     // a product link pasted in the move list: name, price, shop and photo, read from the page
+    // wishes with a price target: the price on each shop page, read once a week by the app (see priceCheck)
+    if (body.action === 'pricecheck') return json(await priceCheck(body.items));
     if (body.action === 'linkinfo') {
       const url = str(body.url, 2000);
       if (!/^https?:\/\//.test(url)) return json({ error: 'Plak een link die begint met https://' }, 400);

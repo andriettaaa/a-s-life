@@ -1978,8 +1978,12 @@ function wxStore(json) {
     const d = r.daily, box = WX.days[CITIES[i].k] = WX.days[CITIES[i].k] || {};
     (d?.time || []).forEach((t, j) => {
       if (d.temperature_2m_max[j] == null) return;
-      box[t] = { c: d.weather_code[j], hi: Math.round(d.temperature_2m_max[j]), lo: Math.round(d.temperature_2m_min[j]), p: d.precipitation_probability_max?.[j] ?? box[t]?.p ?? null };
+      box[t] = { c: d.weather_code[j], hi: Math.round(d.temperature_2m_max[j]), lo: Math.round(d.temperature_2m_min[j]), p: d.precipitation_probability_max?.[j] ?? box[t]?.p ?? null, w: d.wind_speed_10m_max?.[j] ?? box[t]?.w ?? null, r: d.precipitation_sum?.[j] ?? box[t]?.r ?? null };
     });
+    // the UV index per hour (for the SPF card), kept from yesterday on only
+    const hr = r.hourly; if (hr?.time && hr.uv_index) { const k = CITIES[i].k, from = iso(new Date(Date.now() - 864e5)), u = WX.uv = WX.uv || {}, box2 = {};
+      hr.time.forEach((t, j) => { const d0 = String(t).slice(0, 10); if (d0 < from) return; (box2[d0] ||= Array(24).fill(null))[Number(String(t).slice(11, 13))] = hr.uv_index[j]; });
+      u[k] = box2; }
   });
   pref.set('wx', WX);
 }
@@ -1992,7 +1996,7 @@ async function wxFetch(base, extra) {
 async function wxRefresh() {
   if (wxBusy || Date.now() - WX.at < 3 * 36e5) return;
   wxBusy = true;
-  try { wxStore(await wxFetch('https://api.open-meteo.com/v1/forecast', `${WX_DAILY},precipitation_probability_max&past_days=31&forecast_days=16`)); WX.at = Date.now(); pref.set('wx', WX); render(); }
+  try { wxStore(await wxFetch('https://api.open-meteo.com/v1/forecast', `${WX_DAILY},precipitation_probability_max,wind_speed_10m_max,precipitation_sum&hourly=uv_index&past_days=31&forecast_days=16`)); WX.at = Date.now(); pref.set('wx', WX); render(); }
   catch (e) { console.warn(e); } finally { wxBusy = false; }
 }
 // older months come from the archive, once, when you page back in the calendar
@@ -2701,7 +2705,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v281';
+const APP_VERSION = 'hangtag-v282';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3065,7 +3069,7 @@ function renderSettings(host) {
    sends one after each Apple Pay payment. Each device turns them on for itself. */
 const NOTI = [
   ['bundle', 'Bundle into 4 a day', 'Morning (after you wake), midday, evening and bedtime. The times below then only pick what goes in.', ''],
-  ['bedtime', 'Bedtime', '30 minutes before bed, from your day in Life › Settings: wind down and get ready for tomorrow', ''],
+  ['bedtime', 'Bedtime', 'At your wind-down time from Care › Sleep (30 minutes before your usual bedtime): wind down and get ready for tomorrow', ''],
   ['morning', 'Morning overview', 'Weather, safe to spend, outfit, supplements, morning routine, tasks and appointments', '07:30'],
   ['evening', 'Evening', 'What is still open, tomorrow’s outfit, your evening steps, skincare and supplements', '21:30'],
   ['bills', 'Bills tomorrow', 'Repeats that go out the next day', '18:00'],
@@ -3077,7 +3081,7 @@ const NOTI = [
   ['content', 'Content today', 'The posts you script, film, edit or post today, collab deadlines, and good posts to use again', '09:00'],
   ['skindiary', 'Skin diary', 'Sundays: a nudge to add photos when your last entry is a week old', '10:00'],
   ['progress', 'Progress photos', 'Your first training day of the week: photos and measurements', '08:00'],
-  ['period', 'Period coming', 'Two days before your period is due', '08:00'],
+  ['period', 'Period coming', 'Three days before your period is likely', '08:00'],
   ['keepup', 'Keep up training and home', 'A soft nudge when you have not trained or cleaned for 3 days', '12:45'],
   ['bodycare', 'Body care', 'A new brush head, the dentist every 6 months, and a new product to rate after 2 weeks', '08:00'],
   ['routines', 'Routines today', 'Your planned routines with their time (per routine: in a bundle, at its time or none)', '07:15'],
@@ -3207,9 +3211,10 @@ function spendPanel() {
 }
 
 // quick actions: a row on Today, and links like #do=spend that the app icon's shortcuts open
-const QUICK = [['spend', '+ Spending', () => !!window.LIFE?.newRecord], ['shots', '🖼️ From screenshots', () => !!window.LIFE?.bulkShots], ['outfit', 'What do I wear?', () => true], ['eat', 'What shall I eat?', () => !!window.LIFE?.chooser], ['inbox', 'Review inbox', () => (window.LIFE?.inboxCount?.() || 0) > 0], ['groceries', 'Grocery list', () => !!window.LIFE?.has('kitchen/groceries')], ['wish', '+ Wish', () => !!window.LIFE?.newRecord]];
+const QUICK = [['spend', '+ Spending', () => !!window.LIFE?.newRecord], ['shots', '🖼️ From screenshots', () => !!window.LIFE?.bulkShots], ['outfit', 'What do I wear?', () => true], ['eat', 'What shall I eat?', () => !!window.LIFE?.chooser], ['inbox', 'Review inbox', () => (window.LIFE?.inboxCount?.() || 0) > 0], ['groceries', 'Grocery list', () => !!window.LIFE?.has('kitchen/groceries')], ['wish', '+ Wish', () => !!window.LIFE?.newRecord], ['moment', '✨ Save a moment', () => !!window.LIFE?.saveMoment]];
 function quickAction(k) {
   if (k === 'shots') return window.LIFE?.bulkShots?.();
+  if (k === 'moment') return window.LIFE?.saveMoment?.();
   if (k === 'spend') { go('money/today'); window.LIFE?.newRecord?.('ftx'); }
   else if (k === 'wish') { go('wish/today'); window.LIFE?.newRecord?.('wishes'); }
   else if (k === 'groceries') go('kitchen/groceries');
@@ -3267,11 +3272,11 @@ function wiggleDone() {
 const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['more', '➕ More parts (folded)']];
-const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, more: true, learn: true, ltk: true };
+const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['more', '➕ More parts (folded)']];
+const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, hmday: true, more: true, learn: true, ltk: true };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'routines', 'top', 'keepup', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -3331,7 +3336,7 @@ function renderOverview(host) {
   let XC = null; const X = () => XC || (XC = window.LIFE?.todayExtras?.() || {});
   const BLK = {
     greet: () => `<div class="sthead ${G.part}"><div><h1>${esc(G.hello)}<span class="gicon" aria-hidden="true">${GREET_ICON[G.part] || GREET_ICON.morning}</span></h1><p class="greetline">${esc(G.line)}</p><span class="sub">${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${wx ? ` · <button type="button" class="gwx" data-overday="${today()}">${wmo(wx.c)[1]} ${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}</span>${st?.cheer ? `<p class="stcheer">✨ ${esc(st.cheer)}</p>` : ''}</div>${st ? `<span class="ring string ${st.cheer ? 'pop' : ''}" style="--p:${st.pct}%" title="${st.done} of ${st.total} done"><b>${st.pct}%</b></span>` : ''}</div>`,
-    chips: () => `${(() => { const c = (window.LIFE?.cycleChip?.() || '') + (window.LIFE?.moneyChip?.() || ''); return c ? `<div class="stcards">${c}</div>` : ''; })()}${window.LIFE?.sortCard?.('today') || ''}<div class="stchips">${false ? `<button type="button" class="stchip" data-overday="${today()}"><span>${wmo(wx.c)[1]}</span>${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}${aff && !(pin?.img && window.LIFE?.visionStrip?.()) ? `<button type="button" class="stchip aff" data-affsheet>${pin?.img ? `<img src="${esc(pin.img)}" referrerpolicy="no-referrer" alt="">` : '<span>✨</span>'}<em>${esc(aff)}</em></button>` : ''}${intent ? `<span class="stchip"><span>🎯</span><em>${esc(intent)}</em></span>` : ''}${window.LIFE?.cardChips?.() || ''}</div>`,
+    chips: () => `${(() => { const c = (window.LIFE?.cycleChip?.() || '') + (window.LIFE?.moneyChip?.() || ''); return c ? `<div class="stcards">${c}</div>` : ''; })()}${window.LIFE?.sortCard?.('today') || ''}${window.LIFE?.moneyCoach?.() || ''}<div class="stchips">${false ? `<button type="button" class="stchip" data-overday="${today()}"><span>${wmo(wx.c)[1]}</span>${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}${aff && !(pin?.img && window.LIFE?.visionStrip?.()) ? `<button type="button" class="stchip aff" data-affsheet>${pin?.img ? `<img src="${esc(pin.img)}" referrerpolicy="no-referrer" alt="">` : '<span>✨</span>'}<em>${esc(aff)}</em></button>` : ''}${intent ? `<span class="stchip"><span>🎯</span><em>${esc(intent)}</em></span>` : ''}${window.LIFE?.cardChips?.() || ''}</div>`,
     day: () => window.LIFE?.dayStory?.() || window.LIFE?.todayTop?.() || '',
     affbig: () => affirmBlock() + (window.LIFE?.pinAffirm?.() || ''),
     wx: () => wxStrip(),
@@ -3339,7 +3344,7 @@ function renderOverview(host) {
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
     pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
-    learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '',
+    admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
@@ -4149,6 +4154,7 @@ function openItem(id) {
         ${priceLine ? `<p class="priceline">${priceLine}</p>` : ''}
         ${!wish && cur.origPrice > 0 ? `<div class="note">Original price ${eur(cur.origPrice)}${sv ? ` · you saved <b>${eur(sv)}</b> (${Math.round(sv / cur.origPrice * 100)}%)` : ''}</div>` : ''}
         ${wish && !isPassed(cur) ? window.LIFE?.wishPanel?.('closet', id) || '' : ''}
+        ${wish && !isPassed(cur) ? window.LIFE?.closetMatch?.('closet', id) || '' : ''}
         ${wish && cur.why ? `<div class="note"><span class="lbl" style="display:block">Why I want it</span>${esc(cur.why)}</div>` : ''}
         <dl class="props">
           ${row('Category', cur.cat ? `<button class="chip link" data-go="cat" data-v="${esc(cur.cat)}">${esc(cur.cat)}</button>` : '—')}
@@ -4576,6 +4582,32 @@ function goesWith(it) {
   }
   return out;
 }
+/* ---------- Already in your closet (DESIGN: Admin and Wishlist 5) ----------
+   For a clothing wish: the pieces you own of that kind and colour, how often you wear them, and how many new outfits
+   it would make (the pieces of the matching kind it goes with, by season and colour). Read only, used by life.js. */
+const LIKE_WORDS = [['knitwear', /\b(knit|sweater|jumper|cardigan|trui|gebreid|pullover|turtleneck|coltrui)/], ['dresses', /\b(dress|jurk|jumpsuit|playsuit)/], ['outerwear', /\b(coat|jacket|blazer|trench|parka|puffer|jas|jack)\b/],
+  ['bottoms', /\b(jeans|trousers?|pants|skirt|shorts|broek|rok|legging|chino|culotte)/], ['shoes', /\b(shoes?|sneakers?|boots?|heels?|loafers?|sandals?|pumps?|mules?|flats|schoen|laars|laarzen|ballerina)/],
+  ['bags', /\b(bag|tas|tote|purse|clutch|backpack|rugzak)\b/], ['swim', /\b(bikini|swimsuit|swim|badpak)/], ['activewear', /\b(sports? bra|activewear|gym|running)/],
+  ['accessories', /\b(belt|scarf|hat|cap|beanie|necklace|earrings?|bracelet|ring|sunglasses|riem|sjaal|muts|ketting)\b/], ['tops', /\b(top|t-?shirt|tee|shirt|blouse|tank|bodysuit|polo|overhemd|hemd)\b/]];
+const LIKE_CORE = { tops: ['bottoms'], knitwear: ['bottoms', 'dresses'], bottoms: ['tops', 'knitwear'], dresses: ['shoes', 'outerwear'], outerwear: ['tops', 'knitwear', 'dresses'], shoes: ['bottoms', 'dresses'], bags: ['dresses', 'bottoms'], accessories: ['tops', 'dresses'], activewear: ['activewear'], swim: ['swim'] };
+window.closetLike = q => {
+  try {
+    const src = q?.id ? S.byId[q.id] : null;
+    let key = src ? catKey(src.cat) : (S.cats.find(c => c.key === q?.cat || norm(c.name) === norm(q?.cat))?.key || '');
+    if (!key && q?.words) { const w = String(q.words).toLowerCase(); key = LIKE_WORDS.find(([, re]) => re.test(w))?.[0] || ''; }
+    if (!key) return null;
+    const known = COLORS.map(c => c[0]), colors = src ? (src.colors || []) : [].concat(q?.colors || []).flatMap(c => String(c).split(/\s*[,/&+]\s*|\s+and\s+/i)).map(c => known.find(k => norm(k) === norm(c)) || '').filter(Boolean);
+    const seasons = src ? (src.seasons || []) : [].concat(q?.seasons || []), wish = { colors, seasons, occasions: src?.occasions || [] };
+    const live = S.items.filter(i => i.id !== src?.id && inCloset(i) && !isInbox(i) && !isWishAll(i));
+    const same = live.filter(i => catKey(i.cat) === key && (!colors.length || (i.colors || []).some(c => colors.includes(c))));
+    const fit = i => { const s = pairScore(wish, i); if (s == null) return false; return !colors.length || s - (i.photo ? 2 : 0) - Math.min(wearCount(i), 20) / 20 >= 1; };
+    const pairKeys = LIKE_CORE[key] || [], partners = live.filter(i => pairKeys.includes(catKey(i.cat)) && fit(i));
+    const total = same.reduce((n, i) => n + wearCount(i), 0);
+    return { key, catName: (S.cats.find(c => c.key === key)?.name || key).toLowerCase(), colors, n: same.length, avg: same.length ? Math.round(total / same.length * 10) / 10 : 0,
+      pieces: same.sort((a, b) => wearCount(b) - wearCount(a)).slice(0, 6).map(i => ({ id: i.id, name: i.name || '', photo: i.photo ? photoURL(i.photo) : '', wears: wearCount(i) })),
+      outfits: partners.length, pairWith: pairKeys.map(k => (S.cats.find(c => c.key === k)?.name || k).toLowerCase()) };
+  } catch (e) { console.error(e); return null; }
+};
 const CARE_QUICK = [
   ['easy', '🧺 30° · line dry', { wash: 'Machine 30°', dry: 'Line dry' }],
   ['cotton', '40° · tumble dry low · iron medium', { wash: 'Machine 40°', dry: 'Tumble dry low', iron: 'Iron medium' }],
@@ -5118,7 +5150,7 @@ async function start(session) {
     affirmToday: () => S.prefs.affirm?.off ? '' : affirmToday(0), affirmManage: () => affirmManage(),
     // trips are shared with Life › Trips: one trip, planned there and packed here
     trips: () => trips(), saveTrip: t => saveTrip(t), tripDates: t => tripDates(t), tripProgress: t => tripProgress(t),
-    tripEdit: id => openTripEditor(id || null, true), tripPack: id => { S.tripUI = { ...(S.tripUI || {}), id, tab: 'pack', home: false }; go('trips'); },
+    tripEdit: id => openTripEditor(id || null, true), tripPack: id => { S.tripUI = { ...(S.tripUI || {}), id, tab: 'pack', home: false }; go('trips'); }, tripOutfits: id => { S.tripUI = { ...(S.tripUI || {}), id, tab: 'outfits', home: false }; go('trips'); },
     // a closet wish bought through Finance: into the closet at the price paid; hands back what it was, for undo
     closetBuy: async (id, { price, bought, tx }) => { const before = noId(S.byId[id]), { planBuy, ...rest } = before; await DB.put('items', id, { ...rest, status: 'closet', price, bought, tx, updated: Date.now() }); return before; },
     closetRestore: (id, data) => data ? DB.put('items', id, data) : DB.del('items', id),
@@ -5128,6 +5160,8 @@ async function start(session) {
     closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
     // Plan my week: the weather of a day, and the outfit planned on a day
     wxDay: d => { const w = wxDay(d); return w ? { ...w, icon: wmo(w.c)[1], word: wmo(w.c)[2] } : null; },
+    // the UV index per hour of a day (24 values, local time), for the SPF card
+    wxUV: d => WX.uv?.[wxMain()]?.[d] || null,
     closetDayOutfit: d => S.days?.[d]?.outfit || '',
     // Check your closet (in Life): the pieces in your closet, and saving a change on one
     closetCheckList: () => S.items.filter(inCloset).map(it => ({ ...it, kind: 'items' })).sort((a, b) => String(a.cat || a.category || '').localeCompare(String(b.cat || b.category || '')) || String(a.name || '').localeCompare(String(b.name || ''))),

@@ -436,3 +436,59 @@ All suggestions she accepts or skips; rules and her own data, no AI.
 11. **Desk breaks:** a 3-minute mobility break every 2 hours on days with work in her calendar (card only, no push).
 12. **Heat and hair:** heat styling counted per month, with a heat protectant check and a heat-free week nudge.
 - Pushes: SPF, wind-down and cycle week. No push for desk breaks.
+
+## Mind as coach (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **What lifts your mood:** after 3 weeks of check-ins, her own patterns (walked, 7 h+ sleep, workouts, friends, cycle phase, late screen) as + / − chips.
+2. **Worry time:** park a worry in 2 taps; they come back at her own worry time (set in Settings) for 10 minutes; then let go, act or keep.
+3. **If-then habits:** "After <something I already do>, I <new habit>", the hook suggested from her day and routines.
+4. **Reading goal:** books this year, now reading with page, pages per day to finish by a date.
+5. **Breathe when it is a lot:** after a check-in with stress 4 or 5, 1 minute box breathing.
+6. **Values compass:** she picks 5 values; the Sunday review shows how the week lined up.
+7. **Three good things:** in the evening, three lines and a photo; on a low day one from last month comes back.
+8. **Reframe a thought:** catch, check, change in three steps (CBT).
+9. **Self-compassion break:** after a low check-in, three short steps in her own words.
+11. **Moments jar:** a happy moment with a photo in 2 taps; on 31 December the year as a story.
+12. **Phone-free evening:** screen time from an iPhone Shortcut; phone down at her wind-down time (from Body).
+
+## Admin and Wishlist as assistant and stylist (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Expiry radar:** ID, passport, licence, contracts and insurance with an end date; a nudge 3 months ahead and before a trip when it runs out during it.
+2. **Gift planner:** upcoming birthdays and moments with budget, saved ideas and an order-by date.
+3. **Trip timeline:** T−30 check passport, T−7 packing list, T−2 outfits, T−1 check in, each on Today on its day.
+4. **Warranty vault:** warranty end dates from purchases, a nudge a month before.
+5. **Already in your closet:** on a clothing wish, what she already has of that kind and colour (with how often worn) and how many new outfits it would make.
+6. **Read it or let it go:** on Sunday 3 saved links older than a month: read, keep or let go.
+7. **Price target:** a wish can have a target price; once a week the app checks the shop page (structured price data, no AI) and the deals, and nudges when it is at or under target.
+8. **Still want it?** once a month, wishes older than 30 days: still want, buy, let go.
+9. **People cards:** per person sizes, favourite colours, allergies, birthday, and "she said she wanted…" notes in 2 taps; gifts and dinners use them.
+10. **Dutch admin year:** tax return before 1 May, health insurance switch before 1 January, allowances check, and more, a nudge a month ahead.
+11. **Admin quarter hour:** on Sunday 3 small admin jobs on Today.
+12. **Trial and contract alarm:** free trials and contracts that turn paid or renew, a nudge 3 days before with keep or cancel.
+
+## Finance as money coach (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Money date:** every **Sunday** 10 minutes: purchases to sort, bills next week, what is left for fun; a Start sheet walks through it.
+2. **Year costs in pots:** big yearly costs (holiday, birthdays, yearly insurance, subscriptions paid per year) split per month as pots.
+3. **Payday plan:** when salary comes in: fixed costs, pots, then **what is left** split into save and free (no fixed percentage); Use this plan only on tap.
+5. **Subscription check:** cost per use from her own logs; every 3 months keep, pause or cancel.
+6. **Emergency fund:** months of fixed costs covered, goal 3 months, a weekly amount and date to get there.
+7. **How it felt:** a week after a bigger purchase: love it, fine or regret; over time where regret buys happen (time, payday, sales, shop).
+8. **Switch check:** once a year per fixed cost (energy, phone, internet, insurance): above a usual price ⇒ a nudge at the moment the contract can be ended.
+9. **Business costs:** tag costs for her content work; a total per year for the tax return, next to Social income.
+10. **Who owes you:** paid for a friend in 2 taps; a gentle nudge after a week; mark paid (or match an incoming payment).
+11. **Month in money:** on the 1st three numbers and one win, no shame.
+12. **Spending calendar:** a month as a heat map; tap a day to see what.
+
+## Home as home organiser (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **I have 5, 15 or 30 minutes:** chores that fit the time, the most overdue first, with Start.
+2. **Laundry weather:** a dry, windy day to dry outside from the forecast; bedding every 2 weeks.
+3. **Home maintenance:** descale kettle, smoke alarm test, defrost freezer, hood filter and more, each with its interval and a nudge.
+4. **Plants by season:** water less in winter (longer intervals), light and heater tips per plant.
+5. **Declutter a little:** one thing a day to sell, give away or toss, with count and money from selling.
+6. **Household stock:** toilet paper, dish soap and more; low ones go on the list on tap.
+8. **Zone of the week:** one room a week gets 15 extra minutes, all rooms in a month.
+9. **Guests coming:** a guest event in the calendar gives a short list the day before (bathroom, towels, groceries for the number of people).
+10. **Season switch:** spring and autumn jobs at the right time (bleed radiators, swap wardrobe, windows, smoke alarm batteries).
+12. **Home inventory:** photos and value per room for the contents insurance, from purchases and the home list.
