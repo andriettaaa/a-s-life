@@ -4622,7 +4622,12 @@ function secGuess(area, x) {
   if (area === 'Skin') return SKIN_SEC[x.step] || 'Treat';
   if (area === 'Hair') { const n = norm(titleOf(x)); return /shampoo|wash|clarif/.test(n) ? 'Wash' : /condition|mask|masker|deep/.test(n) ? 'Condition' : /oil|olie|serum|scalp|treat/.test(n) ? 'Treat' : 'Style'; }
   if (area === 'Nails') return x.kind === 'nsteps' && x.part ? x.part : x.kind === 'nbits' ? 'Prep' : 'Application';
-  if (area === 'Day') return x.kind === 'supplements' ? 'Body' : x.kind === 'vworkouts' ? 'Body' : x.kind === 'meditation' ? 'Mind' : 'Wake';
+  if (area === 'Day') { if (x.kind === 'supplements' || x.kind === 'vworkouts') return 'Body'; if (x.kind === 'meditation') return 'Mind';
+    const n = norm(titleOf(x));
+    if (/to-?do|top 3|plan|outfit|lunch|tas |klaarzet|klaarleg|content|keuken|badkamer|slaapkamer|opruim|vaat/.test(n)) return 'Plan';
+    if (/check-?in|intentie|dankbaar|journal|lezen|thee|telefoon|meditat|adem/.test(n)) return 'Mind';
+    if (/stretch|vitamin|ontbijt|breakfast|sport|walk|wandel|yoga/.test(n)) return 'Body';
+    return 'Wake'; }
   return ROOM_SEC[[].concat(x.space || [])[0]] || 'Everywhere';
 }
 const newStep = (o) => ({ id: C.uuid().slice(0, 8), ...o });
@@ -4930,7 +4935,8 @@ async function rtnMigrate() {
       for (const [v, days] of byV) { const x = L.byId[v], id = mk({ name: titleOf(x), area: 'Workout', steps: [newStep({ s: secGuess('Workout', x), t: 'video', ref: v, mins: num(x.minutes) || '' })] }); plan(id, { days, time: '' }); } }
     // morning and evening routines from Routines (habits)
     for (const rt of ['Morning', 'Evening']) { const st = recs('routines').filter(s => s.routine === rt); if (!st.length) continue; const days = [...new Set(st.flatMap(s => [].concat(s.onDays || [])))];
-      const id = mk({ name: `${rt} routine`, area: 'Day', emoji: rt === 'Morning' ? '☀️' : '🌙', steps: st.map(s => newStep({ s: rt === 'Morning' ? 'Wake' : 'Mind', t: 'item', ref: s.id })) }); plan(id, { days: days.length ? WEEKDAYS.filter(w => days.includes(w)) : [...WEEKDAYS], time: rt === 'Morning' ? '07:00' : '21:00' }); }
+      const id = mk({ name: `${rt} routine`, area: 'Day', emoji: rt === 'Morning' ? '☀️' : '🌙', steps: st.map(s => newStep({ s: secGuess('Day', s), t: 'item', ref: s.id })) }); plan(id, { days: days.length ? WEEKDAYS.filter(w => days.includes(w)) : [...WEEKDAYS], time: rt === 'Morning' ? '07:00' : '21:00' }); }
+    for (const rt of ['Weekly', 'Monthly']) { const st = recs('routines').filter(s => s.routine === rt); if (st.length) mk({ name: rt === 'Weekly' ? 'Weekly reset' : 'Monthly reset', area: 'Day', emoji: rt === 'Weekly' ? '🗓' : '📆', steps: st.map(s => newStep({ s: 'Plan', t: 'item', ref: s.id })) }); }
     if (rows.length) await putMany(rows, null, 'Routines converted');
     await C.savePrefs({ rtnMig: true });
     if (rows.length) { C.toast(`🔁 ${plural(rows.filter(r => r.kind === 'rtn').length, 'routine')} converted. Check them once under Routines.`); C.render(); }

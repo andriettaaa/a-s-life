@@ -2663,3 +2663,4 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .radd .seg { display: flex; flex-wrap: wrap; width: 100%; } .rtnsheet .sb > *, .radd > * { max-width: 100%; min-width: 0; }
 @media (max-width: 999px) { .rstrip .rweek { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; } .rstrip .rday { flex-direction: column; flex-flow: column; align-items: flex-start; min-height: 64px; } }
 .rday > .lnone { display: inline; width: auto; margin: 0; }
+@media (max-width: 999px) { .rday { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .rday .rdh { width: auto; min-width: 70px; } .rstrip .rday { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; } }
