@@ -19,6 +19,7 @@
 // for your own private use in your own app.
 // Closet pieces from a video: closetlist, closetadd and closetundo (see where they are handled below).
 // Nails for the nightly round: nailslist and nailssave (draft routines, bit shape guesses, colours from a collection).
+// Her own calendars: icsin (the app, signed in, sends up to 8 calendar links; the events of the next 60 days come back, nothing is stored).
 // Wishes with a price target: pricecheck (the app, signed in, sends up to 20 shop links; the price on each page comes back).
 // Secrets: OFFERS_TOKEN, SPEND_USER_ID (your user id), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and for Pinterest PINTEREST_APP_ID, PINTEREST_APP_SECRET. Turn off "Verify JWT" for this function.
 import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
@@ -782,6 +783,148 @@ async function sleepMark(uid: string, body: any) {
 }
 
 // a Shortcut may send JSON, a form or multipart; all three end up as one plain object
+// ICS-BEGIN
+/* Calendars in the app: her iPhone (iCloud) or work calendar as a calendar link (webcal:// or https .ics). The browser may
+   not read other sites, so this fetches the feed and hands back the events of the coming 60 days, read-only. No AI,
+   nothing is stored here, and the links are never logged. Times come back in Dutch time (Europe/Amsterdam). */
+type IcsEv = { t: string; d: string; ed?: string; s?: string; e?: string; all?: 1; loc?: string };
+const ICS_TZ = 'Europe/Amsterdam';
+// Outlook and Exchange feeds use Windows zone names
+const ICS_WIN: Record<string, string> = { 'W. Europe Standard Time': 'Europe/Amsterdam', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest', 'Central European Standard Time': 'Europe/Warsaw', 'GMT Standard Time': 'Europe/London', 'Greenwich Standard Time': 'Atlantic/Reykjavik', 'UTC': 'UTC', 'Coordinated Universal Time': 'UTC', 'E. Europe Standard Time': 'Europe/Chisinau', 'FLE Standard Time': 'Europe/Kiev', 'GTB Standard Time': 'Europe/Bucharest', 'Turkey Standard Time': 'Europe/Istanbul', 'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver', 'Pacific Standard Time': 'America/Los_Angeles', 'SE Asia Standard Time': 'Asia/Bangkok', 'Tokyo Standard Time': 'Asia/Tokyo', 'AUS Eastern Standard Time': 'Australia/Sydney', 'SA Western Standard Time': 'America/La_Paz' };
+const icsTzOk = (tz: string) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
+// minutes the zone is ahead of UTC at this moment
+function icsOff(tz: string, ms: number): number {
+  const p: Record<string, string> = {};
+  for (const x of new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms))) p[x.type] = x.value;
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 60000) * 60000) / 60000);
+}
+// a wall clock time in a zone to a moment, and back (times are kept as "wall" milliseconds on a UTC clock)
+const icsWallToMs = (w: number, tz: string) => { let ms = w - icsOff(tz, w) * 60000; ms = w - icsOff(tz, ms) * 60000; return ms; };
+const icsMsToWall = (ms: number, tz: string) => ms + icsOff(tz, ms) * 60000;
+const icsIso = (w: number) => new Date(w).toISOString().slice(0, 10);
+const icsHm = (w: number) => new Date(w).toISOString().slice(11, 16);
+const icsUnesc = (v: string) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').replace(/\s+/g, ' ').trim();
+type IcsDt = { all: boolean; w: number; tz: string };
+// DTSTART;TZID=Europe/Amsterdam:20261201T090000 · DTSTART;VALUE=DATE:20261201 · DTSTART:20261201T080000Z
+function icsDt(params: string, v: string): IcsDt | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/.exec(v.trim()); if (!m) return null;
+  const w = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  if (!m[4]) return { all: true, w, tz: 'floating' };
+  if (m[7]) return { all: false, w, tz: 'UTC' };
+  let tz = (/TZID=("?)([^;:"]+)\1/i.exec(params)?.[2] || '').trim();
+  tz = ICS_WIN[tz] || tz.replace(/^\/[^/]+\/[^/]+\//, '');
+  return { all: false, w, tz: tz && icsTzOk(tz) ? tz : ICS_TZ };
+}
+const icsAbs = (d: IcsDt) => d.tz === 'UTC' ? d.w : icsWallToMs(d.w, d.tz);
+const ICS_WD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+type IcsRaw = { uid: string; sum: string; loc: string; st: IcsDt | null; en: IcsDt | null; dur: number | null; rrule: string; ex: Set<string>; rid: string; cancel: boolean };
+// PT1H30M, P1D: the length when an event has DURATION instead of DTEND
+function icsDur(v: string): number | null { const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim()); if (!m) return null; return ((+(m[2] || 0) * 7 + +(m[3] || 0)) * 1440 + +(m[4] || 0) * 60 + +(m[5] || 0)) * 60000 + +(m[6] || 0) * 1000; }
+function icsEvents(txt: string, from: string, to: string, max = 1500): IcsEv[] {
+  const lines = String(txt || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const evs: IcsRaw[] = []; let cur: IcsRaw | null = null, depth = 0;
+  for (const ln of lines) {
+    if (/^BEGIN:VEVENT/i.test(ln)) { cur = { uid: '', sum: '', loc: '', st: null, en: null, dur: null, rrule: '', ex: new Set(), rid: '', cancel: false }; depth = 0; continue; }
+    if (!cur) continue;
+    if (/^BEGIN:/i.test(ln)) { depth++; continue; } // a VALARM inside the event
+    if (/^END:VEVENT/i.test(ln)) { evs.push(cur); cur = null; continue; }
+    if (/^END:/i.test(ln)) { depth--; continue; }
+    if (depth > 0) continue;
+    const i = ln.indexOf(':'); if (i < 0) continue;
+    const head = ln.slice(0, i), v = ln.slice(i + 1), name = head.split(';')[0].toUpperCase(), params = head.slice(name.length);
+    if (name === 'SUMMARY') cur.sum = icsUnesc(v);
+    else if (name === 'LOCATION') cur.loc = icsUnesc(v);
+    else if (name === 'UID') cur.uid = v.trim();
+    else if (name === 'DTSTART') cur.st = icsDt(params, v);
+    else if (name === 'DTEND') cur.en = icsDt(params, v);
+    else if (name === 'DURATION') cur.dur = icsDur(v);
+    else if (name === 'RRULE') cur.rrule = v.trim().toUpperCase();
+    else if (name === 'EXDATE') for (const x of v.split(',')) { const d = icsDt(params, x); if (d) cur.ex.add(icsIso(d.w)); }
+    else if (name === 'RECURRENCE-ID') { const d = icsDt(params, v); if (d) cur.rid = icsIso(d.w); }
+    else if (name === 'STATUS') cur.cancel = /CANCELLED/i.test(v);
+  }
+  const dayW = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const fromW = dayW(from), toW = dayW(to) + 86400000;
+  // single dates of a repeating event that were moved or cancelled on their own
+  const moved = new Map<string, Set<string>>();
+  for (const e of evs) if (e.rid && e.uid) { if (!moved.has(e.uid)) moved.set(e.uid, new Set()); moved.get(e.uid)!.add(e.rid); }
+  const out: IcsEv[] = [];
+  const emit = (e: IcsRaw, sw: number, len: number) => {
+    const st = e.st!, loc = e.loc ? { loc: e.loc.slice(0, 120) } : {}, t = (e.sum || 'Busy').slice(0, 200);
+    if (st.all) {
+      const endW = sw + Math.max(86400000, len); if (endW <= fromW || sw >= toW) return;
+      const last = endW - 86400000;
+      out.push({ t, d: icsIso(sw), ...(last > sw ? { ed: icsIso(last) } : {}), all: 1, ...loc });
+      return;
+    }
+    const ms = st.tz === 'UTC' ? sw : icsWallToMs(sw, st.tz), a = icsMsToWall(ms, ICS_TZ), b = icsMsToWall(ms + Math.max(0, len), ICS_TZ);
+    if ((len > 0 ? b <= fromW : a < fromW) || a >= toW) return;
+    const ed = icsIso(b - (b > a && icsHm(b) === '00:00' ? 1 : 0));
+    out.push({ t, d: icsIso(a), ...(ed > icsIso(a) ? { ed } : {}), s: icsHm(a), ...(len > 0 ? { e: icsHm(b) } : {}), ...loc });
+  };
+  for (const e of evs) {
+    if (!e.st || e.cancel) continue;
+    // the length: DTEND (in another zone than DTSTART: the real time between them), DURATION, or a day for an all-day event
+    const len = e.en ? (e.st.all || e.en.tz === e.st.tz ? e.en.w - e.st.w : icsAbs(e.en) - icsAbs(e.st)) : e.dur != null ? e.dur : e.st.all ? 86400000 : 0;
+    if (!e.rrule || e.rid) { emit(e, e.st.w, len); if (out.length >= max) break; continue; }
+    const R: Record<string, string> = {}; for (const p of e.rrule.split(';')) { const [k, v] = p.split('='); if (k) R[k] = v || ''; }
+    const freq = R.FREQ, iv = Math.max(1, +R.INTERVAL || 1), count = +R.COUNT || 0, skip = moved.get(e.uid) || new Set<string>();
+    let until = Infinity;
+    if (R.UNTIL) { const u = icsDt('', R.UNTIL); if (u) until = u.all ? u.w + 86399999 : u.tz === 'UTC' && !e.st.all && e.st.tz !== 'UTC' ? icsMsToWall(u.w, e.st.tz) : u.w; }
+    const byday = (R.BYDAY || '').split(',').filter(Boolean).map(x => { const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(x); return m ? { n: m[1] ? +m[1] : 0, wd: ICS_WD.indexOf(m[2]) } : null; }).filter(Boolean) as { n: number; wd: number }[];
+    const bymd = (R.BYMONTHDAY || '').split(',').filter(Boolean).map(Number), bymo = (R.BYMONTH || '').split(',').filter(Boolean).map(Number);
+    const s0 = new Date(e.st.w), tod = e.st.w % 86400000, d0 = e.st.w - tod, wkOf = (w: number) => Math.floor((w / 86400000 + 3) / 7), wk0 = wkOf(d0);
+    let n = 0;
+    // walk day by day from the first date (COUNT counts from there) up to the end of the window
+    for (let k = 0, dw = d0; k < 30000 && dw < toW; k++, dw += 86400000) {
+      const x = new Date(dw), y = x.getUTCFullYear(), mo = x.getUTCMonth(), dd = x.getUTCDate(), wd = x.getUTCDay();
+      const months = (y - s0.getUTCFullYear()) * 12 + mo - s0.getUTCMonth(), dim = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+      let hit = false;
+      if (freq === 'DAILY') hit = k % iv === 0 && (!byday.length || byday.some(b => b.wd === wd)) && (!bymo.length || bymo.includes(mo + 1));
+      else if (freq === 'WEEKLY') hit = (wkOf(dw) - wk0) % iv === 0 && (byday.length ? byday.some(b => b.wd === wd) : wd === s0.getUTCDay());
+      else if (freq === 'MONTHLY') hit = months % iv === 0 && (bymd.length ? bymd.some(m => m > 0 ? m === dd : dim + m + 1 === dd)
+        : byday.length ? byday.some(b => b.wd === wd && (!b.n || (b.n > 0 ? Math.ceil(dd / 7) === b.n : Math.ceil((dim - dd + 1) / 7) === -b.n))) : dd === s0.getUTCDate());
+      else if (freq === 'YEARLY') hit = (y - s0.getUTCFullYear()) % iv === 0 && (bymo.length ? bymo.includes(mo + 1) : mo === s0.getUTCMonth()) && (bymd.length ? bymd.includes(dd) : dd === s0.getUTCDate());
+      else if (k === 0) hit = true; else break;
+      if (!hit) continue;
+      const sw = dw + tod; if (sw > until) break;
+      n++; if (count && n > count) break;
+      const di = icsIso(sw); if (e.ex.has(di) || skip.has(di)) continue;
+      emit(e, sw, len); if (out.length >= max) break;
+    }
+    if (out.length >= max) break;
+  }
+  return out.sort((a, b) => (a.d + (a.s || '')).localeCompare(b.d + (b.s || '')));
+}
+// webcal:// is https; only public web addresses, never this server or a home network
+function icsUrl(v: unknown): string {
+  let u = String(v ?? '').trim(); if (!u || u.length > 2000) return '';
+  u = u.replace(/^webcals?:\/\//i, 'https://');
+  try {
+    const x = new URL(u); if (x.protocol !== 'https:' && x.protocol !== 'http:') return '';
+    const h = x.hostname.toLowerCase();
+    if (h === 'localhost' || /\.(local|internal|localhost|lan|home)$/.test(h) || /^[\d.]+$/.test(h) || h.includes(':') || h.startsWith('[') || !h.includes('.') || x.username || x.port) return '';
+    return x.toString();
+  } catch { return ''; }
+}
+async function icsIn(body: any) {
+  const shift = (n: number) => { const d = new Date(nlToday() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const from = shift(-1), to = shift(60);
+  const cals = (Array.isArray(body?.cals) ? body.cals : []).slice(0, 8), out: Record<string, unknown> = {};
+  await Promise.all(cals.map(async (c: any) => {
+    const id = str(c?.id, 40) || 'cal', url = icsUrl(c?.url);
+    if (!url) { out[id] = { error: 'This is not a calendar link. It starts with webcal:// or https://' }; return; }
+    try {
+      const r = await fetch(url, { headers: { accept: 'text/calendar, text/plain, */*', 'user-agent': 'Mozilla/5.0 (calendar reader)' }, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) { out[id] = { error: r.status === 404 || r.status === 410 ? 'The calendar link no longer works. Share the calendar again and paste the new link.' : r.status === 401 || r.status === 403 ? 'The calendar is not public. Turn on Public Calendar or share it with a link.' : `The calendar answered with an error (${r.status}).` }; return; }
+      const txt = (await r.text()).slice(0, 4_000_000);
+      if (!/BEGIN:VCALENDAR/i.test(txt)) { out[id] = { error: 'This link does not give a calendar. Copy the link that ends in .ics or starts with webcal://' }; return; }
+      out[id] = { ev: icsEvents(txt, from, to) };
+    } catch { out[id] = { error: 'Could not reach the calendar. Try again later.' }; }
+  }));
+  return { from, to, cals: out };
+}
+// ICS-END
 async function readBody(req: Request): Promise<any> {
   const type = req.headers.get('content-type') || '';
   try {
@@ -799,7 +942,7 @@ Deno.serve(async req => {
     const uid = Deno.env.get('SPEND_USER_ID')!;
     // the app itself may ask for an Instagram sync, signed in as you
     let viaApp = false;
-    if ((!token || token !== Deno.env.get('OFFERS_TOKEN')) && ['igsync', 'ttstart', 'ttconnect', 'ttsync', 'igpost', 'ttpost', 'photourl', 'linkinfo', 'pricecheck', 'pnstart', 'pnconnect', 'pnsync', 'pnpost'].includes(body.action)) {
+    if ((!token || token !== Deno.env.get('OFFERS_TOKEN')) && ['igsync', 'ttstart', 'ttconnect', 'ttsync', 'igpost', 'ttpost', 'photourl', 'linkinfo', 'pricecheck', 'pnstart', 'pnconnect', 'pnsync', 'pnpost', 'icsin'].includes(body.action)) {
       const jwt = req.headers.get('authorization')?.replace(/^Bearer /, '') || '';
       const { data: u } = await sb.auth.getUser(jwt); viaApp = !!u?.user && u.user.id === uid;
     }
@@ -811,6 +954,8 @@ Deno.serve(async req => {
     }
 
     if (body.action === 'igsync') return json(await igSync(uid));
+    // her own calendars (ICS links) for the Calendar, read-only: the app sends the links, the events of the next 60 days come back
+    if (body.action === 'icsin') return json(await icsIn(body));
     if (body.action === 'ttstart') { const k = Deno.env.get('TIKTOK_CLIENT_KEY'); return json(k ? { clientKey: k } : { error: 'TIKTOK_CLIENT_KEY is not set in Supabase yet' }); }
     if (body.action === 'ttconnect') return json(await ttConnect(uid, str(body.code, 2000), str(body.redirect, 500)));
     if (body.action === 'ttsync') return json(await ttSync(uid));

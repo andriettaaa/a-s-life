@@ -3543,6 +3543,7 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
   html.sxprinting body { overflow: visible !important; background: #fff !important; }
   html.sxprinting #sxprint { display: block; }
   html.sxprinting #sxprint .sxinv { border: 0; padding: 0; max-width: none; border-radius: 0; font-size: 11pt; }
+}
 /* Social as content strategist (1 to 6): filming day, hook bank, media kit, rate check, trend timer, reply time */
 .scs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
 @media (min-width: 700px) { .scs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scs-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -3610,3 +3611,79 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 .altsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
 span.utag.altfound, .lmain span.utag.altfound, .lcard .meta span.utag.altfound { --uc: var(--accent); }
 .lmain small.altfor { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
+
+/* ---------- cv: the Calendar as planner (free time, week rhythm, her own calendars, week ahead, month at a glance) ---------- */
+:root { --cal-ext: #7E6BB0; }
+.cal-ext { --c: var(--cal-ext); }
+.cvtop { display: grid; gap: 10px; margin: 0 0 12px; }
+.cvtop > * { margin: 0; }
+.cvsetbtn { white-space: nowrap; }
+/* 4 free this week */
+.cvfree { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; }
+.cvfh { display: grid; gap: 2px; margin-bottom: 8px; } .cvfh small { color: var(--muted); font-size: 12.5px; }
+.cvfl { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.cvfb { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); min-width: 0; }
+.cvfb b { font-size: 14px; font-variant-numeric: tabular-nums; } .cvfb small { color: var(--muted); font-size: 11.5px; }
+.cvfb:hover, .cvfb:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.cvpicks { margin: 8px 0; } .cvpane .finp { width: 100%; margin-top: 6px; box-sizing: border-box; }
+.cvseg { display: flex; margin: 8px 0; } .cvseg button { flex: 1 1 auto; }
+.cvwhen { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr); gap: 10px; align-items: end; }
+@media (max-width: 480px) { .cvwhen { grid-template-columns: minmax(0, 1fr); } }
+/* suggestions: dashed, with Accept and Skip */
+.cvsugs { display: grid; gap: 4px; margin: 4px 0; }
+.cvsug { display: flex; align-items: center; gap: 4px; border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 10px; padding: 3px 3px 3px 2px; min-width: 0; background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.cvsugn { all: unset; cursor: pointer; flex: 1; min-width: 0; display: grid; padding: 2px 6px; }
+.cvsugn span { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cvsugn small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugbtns button[data-cvsug="ok"] { background: var(--accent); color: var(--accent-ink); }
+.cvsugbar { margin: 0; }
+button.cvtsug { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 14px; margin: 0 0 10px; font-size: 13.5px; }
+.calweek:not(.three) .cvsugn span { white-space: normal; }
+/* 5 and 6 settings */
+.cvcals, .cvrhl { display: grid; gap: 0; margin: 8px 0; }
+.cvcal, .cvrh { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.cvcal:first-child, .cvrh:first-child { border-top: 0; }
+.cvcal .caldot { width: 12px; height: 12px; }
+.cvcalm { flex: 1; min-width: 0; display: grid; } .cvcalm small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.cvcal .settog { white-space: nowrap; margin: 0; }
+.cvrh > b { flex: 0 0 auto; min-width: 82px; font-variant-numeric: tabular-nums; } .cvrh > span { flex: 1; min-width: 0; }
+.cvcaladd, .cvrhadd { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: center; margin-top: 8px; }
+.cvcaladd .finp, .cvrhadd .finp, .cvrhadd .pill { width: 100%; box-sizing: border-box; min-width: 0; }
+.cvcaladd .cvcols, .cvcaladd button, .cvrhadd button { grid-column: 1 / -1; justify-self: start; }
+.cvcols { gap: 8px; } .cvcol { position: relative; cursor: pointer; }
+.cvcol input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.cvcol span { display: block; width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.cvcol input:checked + span { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.cvcol input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* 8 your week ahead */
+.cvahead { margin: 0; } .cvahb { display: inline-flex; gap: 6px; }
+.cvadays { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }
+.cvad { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 3px; align-content: start; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.cvad b { font-size: 13.5px; } .cvad span { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cvprep { display: grid; gap: 4px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); font-size: 13px; }
+.cvprep b { font-size: 13.5px; }
+[data-tblk="agenda"] .cvahead, .cvahead.today { margin-bottom: 10px; }
+/* 12 month at a glance */
+.cvdots { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 12px; padding: 2px 2px 3px; width: 100%; }
+.cvdots small { margin-left: auto; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cvd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--d); flex: 0 0 auto; }
+.cvd-appt { --d: var(--cal-life); } .cvd-wo { --d: var(--cal-body); } .cvd-period { --d: #C2364F; } .cvd-bill { --d: var(--cal-money); }
+.cvd-post { --d: var(--cal-social); } .cvd-bday { --d: #E0A030; } .cvd-ext { --d: var(--cal-ext); }
+.cvd-sug { --d: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cvlegend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); gap: 6px 14px; margin: 8px 0 0; font-size: 12.5px; color: var(--ink); min-width: 0; }
+.cvlegend span { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.cvdayl { display: grid; gap: 4px; margin-bottom: 10px; }
+@media (max-width: 760px) {
+  .calmonth .calday .calit, .calmonth .calday .calmore, .calmonth .calday .calcyl { display: none; }
+  .calmonth .calday { min-height: 58px; cursor: pointer; }
+  .cvdots { justify-content: center; gap: 2px; } .cvd { width: 7px; height: 7px; } .cvdots small { display: none; }
+  .cvadays { grid-template-columns: minmax(0, 1fr); }
+}
+.cvdaybtns { display: flex; flex-wrap: wrap; gap: 8px; } .cvdaybtns .btn { flex: 1 1 140px; }
+/* cv: the week ahead stays one block (no columns from the panel styles), and rows always fill their width */
+section.panel.cvahead { display: block; columns: auto; grid-template-columns: none; }
+.cvahead > .lph3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cvadays { display: flex; flex-wrap: wrap; } .cvad { flex: 1 1 170px; }
+.cvfl { display: flex; flex-wrap: wrap; } .cvfb { flex: 1 1 118px; }
+.cvlegend { display: flex; flex-wrap: wrap; } .cvlegend span { flex: 1 1 120px; }
+.calweek:not(.three) .cvsug { flex-wrap: wrap; } .calweek:not(.three) .cvsugn { flex: 1 1 100%; }
+@media (max-width: 760px) { .calweek:not(.three) .cvsug { flex-wrap: nowrap; } .calweek:not(.three) .cvsugn { flex: 1 1 auto; } }
