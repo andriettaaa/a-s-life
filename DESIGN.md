@@ -449,7 +449,7 @@ Rules and her own data, no AI; suggestions she taps or skips.
 8. **Reframe a thought:** catch, check, change in three steps (CBT).
 9. **Self-compassion break:** after a low check-in, three short steps in her own words.
 11. **Moments jar:** a happy moment with a photo in 2 taps; on 31 December the year as a story.
-12. **Phone-free evening:** screen time from an iPhone Shortcut; phone down at her wind-down time (from Body).
+12. **Phone-free evening:** only "Phone down at" her wind-down time (from Body). No screen time: iPhone Shortcuts cannot read Screen Time, and she does not want to enter it.
 
 ## Admin and Wishlist as assistant and stylist (29 Nov, with pictures)
 Rules and her own data, no AI; suggestions she taps or skips.
