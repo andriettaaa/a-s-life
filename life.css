@@ -3001,3 +3001,26 @@ button.tfold::before { content: '▸'; }
 .tghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; max-width: 70vw; padding: 7px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.tdragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 @media (max-width: 480px) { .trow { gap: 4px; padding-right: 6px; } .trow .settog { font-size: 12px; } }
+
+/* Kitchen: what I have, use first, ready meals in the freezer (29 Nov) */
+span.utag.u-have, .lmain span.utag.u-have, .lcard .meta span.utag.u-have { --uc: var(--c3); }
+span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have.all { --uc: var(--c5); }
+.usefirst, .fzmeals { margin-bottom: 14px; }
+.usefirst .lph3, .fzmeals .lph3 { align-items: center; }
+.usefirst > .lnone, .fzmeals > .lnone { margin: 4px 0 0; }
+.ufitems { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.ufitems .chip small { color: var(--muted); font-weight: 500; margin-left: 2px; }
+.ufitems .chip.hot { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.ufitems .chip.hot small { color: var(--danger); }
+.ufrecs, .fzgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.ufrec { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ufmain, .fzmain { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.ufmain b, .fzmain b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ufmain span, .fzmain span:not(.fzemo) { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ufdone { flex: none; font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.fzgrid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: 10px; }
+.fzm { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.fzemo { font-size: 24px; line-height: 1; }
+.fzact .stepper { flex: 0 1 auto; min-width: 0; } .fzact .stepper button { width: 30px; }
+.fzact { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 520px) { .fzgrid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .ufrecs { grid-template-columns: minmax(0, 1fr); } }

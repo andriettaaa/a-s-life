@@ -1943,7 +1943,7 @@ const PAGES = {
 
   'kitchen/meals': { title: 'Meal plan', segs: [{ key: 'week', label: 'Week', kind: 'meals', fill: weekFill, tools: false }, { key: 'month', label: 'Month', kind: 'meals', fill: monthFill, tools: false }, { kind: 'mealprep' }] },
   'kitchen/groceries': { title: 'Groceries', segs: [{ key: 'list', label: 'Shopping list', kind: 'ingredients', fill: groceryFill, tools: false }] },
-  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => foodTossTop() + checkBanner(['pantry', 'household', 'freezer'], 'pantry') }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
+  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => useFirstTop() + foodTossTop() + checkBanner(['pantry', 'household', 'freezer'], 'pantry') }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
   'kitchen/shops': { title: 'Shops', segs: [{ kind: 'shops', label: 'Your shops' }] },
   'plan/mind': { render: mindOverview, adds: ['journal', 'meditation', 'lgoals', 'habits'] },
   'plan/mindstats': { render: h => { mindAnalysis(h); anaAdd(h, mindExtra()); }, adds: ['journal', 'checkin'] },
@@ -2080,7 +2080,7 @@ function useOf(r) {
 }
 const inRoutineUse = r => useOf(r) === 'In my routine';
 const useKey = v => USE.find(u => u[0] === v)?.[3] || (v === 'Toss' ? 'toss' : '');
-function useTag(r) { const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
+function useTag(r) { if (r.kind === 'recipes') return haveTag(r); const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
 // the filter on a product list: All plus the four labels, each with how many
 function useFilterHTML(list, cur, attr) {
   const n = {}; for (const r of list) { const v = useOf(r); if (v) n[v] = (n[v] || 0) + 1; }
@@ -2255,14 +2255,9 @@ function cookFollow(rec, meal) {
   const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => C.toast(`${i.name} is on your shopping list`));
   const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
   const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
-  const tmr = addDays(d, 1), m = meal && L.byId[meal.id];
-  const fridge = where => create('ingredients', { name: 'Leftover: ' + titleOf(rec), category: 'Restjes', stock: true, portions: 1, ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) });
-  const left = (!m || (['Lunch', 'Dinner'].includes(m.slot) && !m.leftover)) ? { t: '🥡 Leftovers?', sub: 'So nothing goes to waste', chips: [
-    ['🥪 Lunch tomorrow', async () => { await create('meals', { date: tmr, slot: 'Lunch', recipe: rec.id, fromLeft: true }); if (m) await save(L.byId[m.id] || m, { leftover: 'Fridge' }); C.toast(`On your lunch plan for ${tmr === addDays(today(), 1) ? 'tomorrow' : shortDate(tmr)}`); }],
-    ['🧊 Freezer', () => m ? leftover(m.id, 'Freezer') : fridge('Freezer').then(() => C.toast('Leftover in the freezer'))],
-    ['None', () => m ? save(L.byId[m.id] || m, { leftover: 'None' }) : null]] } : null;
+  const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
-  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, left, review]);
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...leftoverCards(rec, m, d), review]);
 }
 
 async function put(kind, id, data) {
@@ -2273,6 +2268,7 @@ async function put(kind, id, data) {
   try { await C.sbWrite('records', 'up', { user_id: C.uid(), id, kind, data, updated_at: new Date().toISOString() }); }
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
   try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
+  try { fzAte(kind, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -2617,6 +2613,7 @@ function filtered(page, seg) {
   if (K.facet2 && fv && u.facet2) list = list.filter(r => [].concat(r[K.facet2] || []).includes(u.facet2));
   if (q) list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
   if (seg.kind === 'recipes') list = list.filter(ingMatch);
+  if (seg.kind === 'recipes' && (f === 'have' || u.sort[seg.key] === 'have')) return haveSort(list);
   return sortList(list, K, u.sort[seg.key] || defSort(K));
 }
 // the list tools (sort, group, view, select) open from one button next to the search
@@ -3804,15 +3801,137 @@ function ingTypesFill(fill) {
     <p class="lnone">The app guesses the type from the name. Open a product to change it.</p>`;
 }
 function freezerFill(fill) {
-  const t = today(), list = inFreezer().sort((a, b) => (a.frozen || '9').localeCompare(b.frozen || '9'));
+  const t = today(), list = inFreezer().filter(i => !isFzMeal(i) || !fzPortions(i)).sort((a, b) => (a.frozen || '9').localeCompare(b.frozen || '9')), fzm = fzMealsHTML();
   const row = i => { const age = freezerAge(i), old = age != null && age >= FREEZE_DAYS;
     return `<div class="lrow ${old ? 'fzold' : ''}"><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b><span>${esc([i.category, num(i.portions) ? plural(num(i.portions), 'portion') : i.qty, age != null ? (age < 7 ? `frozen ${age === 0 ? 'today' : plural(age, 'day') + ' ago'}` : `frozen ${plural(Math.round(age / 7), 'week')} ago`) : 'no freeze date', old ? 'use soon' : ''].filter(Boolean).join(' · '))}</span></button>${stepper(i)}</div>`; };
   const old = list.filter(i => (freezerAge(i) ?? 0) >= FREEZE_DAYS).length;
-  fill.innerHTML = `<div class="ltools"><button class="btn small primary" data-freezer>+ Put something in the freezer</button></div>
+  fill.innerHTML = `<div class="ltools"><button class="btn small primary" data-freezer>+ Put something in the freezer</button></div>${fzm}
     ${old ? `<div class="note">${plural(old, 'thing')} ${old === 1 ? 'has' : 'have'} been in the freezer for 3 months or more. Use ${old === 1 ? 'it' : 'them'} first.</div>` : ''}
-    ${list.length ? ingViewSeg('fzView', ingViewOf('fzView', 'date'), [['date', 'By date'], ['type', 'By type']]) + (ingViewOf('fzView', 'date') === 'type' ? ingTypeView(list, row, 'freezer') : `<div class="lrows">${list.map(row).join('')}</div>`) : quiet('Your freezer is empty. Meat or fish from a deal goes here with the date you froze it.')}`;
+    ${list.length ? ingViewSeg('fzView', ingViewOf('fzView', 'date'), [['date', 'By date'], ['type', 'By type']]) + (ingViewOf('fzView', 'date') === 'type' ? ingTypeView(list, row, 'freezer') : `<div class="lrows">${list.map(row).join('')}</div>`) : (freezerMeals().length ? '' : quiet('Your freezer is empty. Meat or fish from a deal goes here with the date you froze it.'))}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-freezer]'); if (!b || !C) return; e.stopImmediatePropagation(); openEditor('ingredients', null, { location: 'Vriezer', stock: true, frozen: today(), category: 'Vlees & vis' }); }, true);
+/* ---------- Kitchen: cook from what you have, use first, freezer meals and leftovers ----------
+   All rules on her own data, no AI. What the app plans is a suggestion (sug: true) she accepts, swaps or skips. */
+// salt, pepper and water are always there: they do not count as missing
+const HAVE_SKIP = /^(water|kraanwater|tap water|salt|zout|pepper|peper|zout en peper|salt and pepper|peper en zout|ijs|ice)$/;
+const atHome = i => !!i && (!!i.stock || (cntOf(i) || 0) > 0);
+let haveCache = { ver: -1, m: new Map() };
+// how many of a recipe's ingredients are at home, and which of them go off soon
+function recHave(r) {
+  if (haveCache.ver !== L.ver) haveCache = { ver: L.ver, m: new Map() };
+  const hit = haveCache.m.get(r.id); if (hit) return hit;
+  const lines = Array.isArray(r.ilines) && r.ilines.length ? r.ilines.filter(x => x && x.h == null && String(x.n || '').trim()) : (r.instructions ? parseText(r).lines.map(ilineParse).filter(x => x.n) : []);
+  const items = lines.length ? lines.filter(x => !HAVE_SKIP.test(deUml(x.n))).map(x => ilIng(x) || pantryHit(x.n)) : [].concat(r.ingredients || []).map(id => L.byId[id]);
+  const home = items.filter(atHome), soon = [...new Set(home.filter(useSoon).map(i => i.id))];
+  const out = { have: home.length, total: items.length, share: items.length ? home.length / items.length : 0, soon };
+  haveCache.m.set(r.id, out); return out;
+}
+// "6 of 7 at home" next to a recipe
+function haveTag(r) {
+  const h = recHave(r); if (h.total < 2 || !h.have) return '';
+  return `<span class="utag u-have ${h.have === h.total ? 'all' : ''}" ${h.soon.length ? 'title="Uses something to use first"' : ''}>${h.soon.length ? '⏳' : '🏠'} ${h.have === h.total ? `All ${h.total} at home` : `${h.have} of ${h.total} at home`}</span>`;
+}
+// What I have: recipes that use things that go off soon first, then the biggest share at home
+const haveSort = list => list.map(r => [r, recHave(r)]).filter(([, h]) => h.total).sort((a, b) => b[1].soon.length - a[1].soon.length || b[1].share - a[1].share || b[1].have - a[1].have || azCmp(titleOf(a[0]), titleOf(b[0]))).map(([r]) => r);
+KINDS.recipes.filters.splice(1, 0, ['have', 'What I have']);
+KINDS.recipes.sorts.push(['have', 'What I have']);
+{ const rf = KINDS.recipes.filter; KINDS.recipes.filter = (r, f) => f === 'have' ? recHave(r).have > 0 : rf(r, f); }
+
+// the next dinner (or lunch) nobody planned yet, from tonight on; a skipped suggestion leaves the slot free
+function freeSlot(slot = 'Dinner', from = today()) {
+  let d = from; if (d === today() && new Date().getHours() >= (slot === 'Lunch' ? 14 : 20)) d = addDays(d, 1);
+  for (let i = 0; i < 21; i++, d = addDays(d, 1)) if (!L.all.some(m => m.kind === 'meals' && m.date === d && m.slot === slot && m.sug !== 'skip')) return d;
+  return d;
+}
+const sugWhen = d => d === today() ? 'tonight' : d === addDays(today(), 1) ? 'tomorrow' : dayName(d);
+const sugMealFor = id => L.all.find(m => m.kind === 'meals' && m.sug === true && m.date >= today() && (m.recipe === id || m.fz === id));
+async function planSug(data, why) {
+  const d = freeSlot(data.slot || 'Dinner');
+  try { await create('meals', { slot: 'Dinner', ...data, date: d, sug: true, ...(why ? { why } : {}) }); C.toast(`✨ Suggested for ${d === today() ? 'tonight' : d === addDays(today(), 1) ? 'tomorrow' : dayName(d) + ' ' + shortDate(d)}. Accept it in your meal plan.`); }
+  catch { C.toast('Could not save. Try again.'); }
+}
+
+// Use first: what goes off in the next 3 days, with recipes that use it
+function useFirstTop() {
+  const t = today(), soon = recs('ingredients').filter(i => i.stock && i.expires && i.expires >= t && i.expires <= addDays(t, 3) && i.location !== 'Vriezer').sort((a, b) => a.expires.localeCompare(b.expires) || azCmp(titleOf(a), titleOf(b)));
+  if (!soon.length) return '';
+  const ids = new Set(soon.map(i => i.id));
+  const rs = recs('recipes').filter(r => !r.noSug).map(r => [r, recHave(r)]).map(([r, h]) => [r, h, h.soon.filter(id => ids.has(id))]).filter(([, , u]) => u.length)
+    .sort((a, b) => b[2].length - a[2].length || b[1].share - a[1].share || azCmp(titleOf(a[0]), titleOf(b[0]))).slice(0, 3);
+  const when = i => { const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
+  const rec = ([r, h, u]) => { const s = sugMealFor(r.id);
+    return `<div class="ufrec"><button class="ufmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc('Uses ' + u.map(id => titleOf(L.byId[id]).toLowerCase()).join(', '))}</span><span>${esc([h.total ? `${h.have} of ${h.total} at home` : '', mins(totalTime(r))].filter(Boolean).join(' · '))}</span></button>${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-ufplan="${r.id}">Plan one</button>`}</div>`; };
+  return `<section class="panel usefirst"><div class="lph3"><h3 class="mh">⏳ Use first</h3></div><p class="lnone">${plural(soon.length, 'thing')} to use in the next 3 days, and what you can make with ${soon.length === 1 ? 'it' : 'them'}.</p>
+    <div class="ufitems">${soon.slice(0, 10).map(i => `<button class="chip ${i.expires === t ? 'hot' : ''}" data-act="open" data-id="${i.id}">${esc(titleOf(i))} <small>${when(i)}</small></button>`).join('')}</div>
+    ${rs.length ? `<div class="ufrecs">${rs.map(rec).join('')}</div>` : '<p class="lnone">No recipe of yours uses these yet. Link them under Ingredients in a recipe.</p>'}</section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ufplan]'); if (!b || !C) return; const r = L.byId[b.dataset.ufplan]; if (!r) return; b.disabled = true;
+  const h = recHave(r); planSug({ recipe: r.id, slot: r.category === 'Lunch' ? 'Lunch' : 'Dinner' }, h.soon.length ? 'Uses ' + h.soon.map(id => titleOf(L.byId[id]).toLowerCase()).join(', ') + ' first' : ''); });
+
+// freezer meals: ready portions in the freezer (leftovers, a batch of soup), counted with − and +
+const isFzMeal = i => i.location === 'Vriezer' && (!!i.fmeal || !!i.recipe || i.category === 'Restjes' || /^leftover\b/i.test(i.name || ''));
+const fzName = i => String(i.name || '').replace(/^leftover:\s*/i, '') || 'Meal';
+const fzPortions = i => num(i.portions) ?? cntOf(i) ?? 1;
+// for the meal plan (busy days): every ready meal with portions left
+function freezerMeals() { return inFreezer().filter(isFzMeal).map(i => ({ id: i.id, name: fzName(i), portions: fzPortions(i), recipe: i.recipe || '' })).filter(x => x.portions > 0).sort((a, b) => b.portions - a.portions || azCmp(a.name, b.name)); }
+// leftovers into the freezer: on top of the same dish, or as a new one
+async function fzAdd(rec, n, quiet) {
+  n = Math.max(1, Math.round(n || 1));
+  const same = inFreezer().find(i => isFzMeal(i) && (i.recipe === rec.id || norm(fzName(i)) === norm(titleOf(rec))));
+  if (same) { const p = fzPortions(same) + n; await save(L.byId[same.id] || same, { portions: p, ...(num(same.amount) != null ? { amount: p } : {}), stock: true, frozen: same.frozen || today(), recipe: same.recipe || rec.id }); }
+  else await create('ingredients', { name: titleOf(rec), category: 'Restjes', location: 'Vriezer', stock: true, frozen: today(), portions: n, recipe: rec.id, fmeal: true });
+  if (!quiet) C.toast(`🧊 ${plural(n, 'portion')} of ${titleOf(rec)} in the freezer`);
+}
+// eating a planned freezer meal takes one portion out
+function fzAte(kind, before, data) {
+  if (kind !== 'meals' || !data.fz || !data.ate || before?.ate || data.sug === true) return;
+  const i = L.byId[data.fz]; if (!i || !fzPortions(i)) return;
+  const p = Math.max(0, fzPortions(i) - 1);
+  save(i, { portions: p, ...(num(i.amount) != null ? { amount: p } : {}), ...(p ? {} : { stock: false, frozen: null }) });
+}
+function fzMealsHTML() {
+  const l = inFreezer().filter(isFzMeal).filter(i => fzPortions(i) > 0).sort((a, b) => (a.frozen || '9').localeCompare(b.frozen || '9'));
+  const n = l.reduce((s, i) => s + fzPortions(i), 0);
+  const tile = i => { const age = freezerAge(i), s = sugMealFor(i.id);
+    return `<div class="fzm"><button class="fzmain" data-act="open" data-id="${i.id}"><span class="fzemo">${itemEmo({ ...i, kind: 'recipes', name: fzName(i) })}</span><b>${esc(fzName(i))}</b><span>${esc(age != null ? 'frozen ' + (age < 7 ? (age ? plural(age, 'day') + ' ago' : 'today') : plural(Math.round(age / 7), 'week') + ' ago') : 'ready to heat up')}</span></button>
+      <div class="fzact">${stepper(i)}${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-fzplan="${i.id}">Plan</button>`}</div></div>`; };
+  return `<section class="panel fzmeals"><div class="lph3"><h3 class="mh">🧊 Ready meals</h3><button class="btn small" data-fzmnew>+ Ready meal</button></div><p class="lnone">${l.length ? plural(n, 'portion') + ' ready for a busy day. Tap − when you eat one.' : 'Leftovers you freeze after cooking show up here, counted per portion.'}</p>
+    ${l.length ? `<div class="fzgrid">${l.map(tile).join('')}</div>` : ''}</section>`;
+}
+document.addEventListener('click', e => {
+  if (!C) return; const p = e.target.closest?.('[data-fzplan]'), nw = e.target.closest?.('[data-fzmnew]'); if (!p && !nw) return;
+  if (nw) return openEditor('ingredients', null, { location: 'Vriezer', stock: true, frozen: today(), category: 'Restjes', portions: 2, fmeal: true });
+  const i = L.byId[p.dataset.fzplan]; if (!i) return; p.disabled = true; planSug({ what: fzName(i) + ' from the freezer', fz: i.id }, 'A ready portion from your freezer');
+});
+// a leftover lunch reads "Leftover Soup"
+{ const mt = KINDS.meals.title; KINDS.meals.title = r => r.fromLeft && r.recipe && relName(r.recipe) ? 'Leftover ' + relName(r.recipe) : mt(r); }
+
+/* leftovers after cooking: how many she ate (when the recipe made more), then every time lunch tomorrow, freezer, both or none */
+function leftoverCards(rec, m, d) {
+  if (m?.leftover) return [];
+  const ck = L.cookServ?.id === rec.id ? L.cookServ.n : null; L.cookServ = null;
+  const made = Math.round(ck || num(rec.servings) || 0);
+  if (made === 1) return [];
+  let ate = 1, done = false;
+  const left = () => made ? Math.max(1, made - ate) : 1;
+  const card = () => document.querySelector('[data-lomark]')?.closest('.fucard');
+  const hint = () => { const s = card()?.querySelector('small'); if (s) s.textContent = `${plural(left(), 'portion')} left. So nothing goes to waste.`; };
+  const meal = patch => m ? save(L.byId[m.id] || m, patch) : null;
+  const tmr = addDays(d, 1);
+  const lunch = () => create('meals', { date: tmr, slot: 'Lunch', recipe: rec.id, fromLeft: true, sug: true, why: 'Leftover from ' + (d === today() ? 'tonight' : shortDate(d)) });
+  const eat = made > 1 ? { t: '🍽️ How many did you eat?', sub: `The recipe made ${plural(made, 'portion')}`, chips: Array.from({ length: Math.min(made, 6) }, (_, k) => k + 1).map(k => [k === made ? `All ${made}` : String(k), () => {
+    ate = k; if (k < made) return hint();
+    // all eaten: nothing left to ask
+    const c = card(); if (c && !done) { done = true; c.querySelectorAll('.chip').forEach(x => { x.disabled = true; x.setAttribute('aria-pressed', /^No leftovers$/.test(x.textContent) ? 'true' : 'false'); }); c.querySelector('small').textContent = 'All eaten'; }
+    return meal({ leftover: 'None' });
+  }]) } : null;
+  const lo = { t: '🥡 Leftovers?<i data-lomark hidden></i>', sub: made ? `${plural(left(), 'portion')} left. So nothing goes to waste.` : 'So nothing goes to waste', chips: [
+    ['🥪 Lunch tomorrow', async () => { done = true; await lunch(); await meal({ leftover: 'Fridge' }); C.toast(`✨ Suggested for lunch ${tmr === addDays(today(), 1) ? 'tomorrow' : shortDate(tmr)}`); }],
+    ['🧊 Freezer', async () => { done = true; await fzAdd(rec, left()); await meal({ leftover: 'Freezer' }); }],
+    ['Both', async () => { done = true; const n = Math.max(1, left() - 1); await lunch(); await fzAdd(rec, n, true); await meal({ leftover: 'Freezer' }); C.toast(`✨ Lunch tomorrow suggested, 🧊 ${plural(n, 'portion')} in the freezer`); }],
+    ['No leftovers', () => { done = true; return meal({ leftover: 'None' }); }]] };
+  return [eat, lo];
+}
 // beauty deals: what the weekly task found on your own products, things running low and your wishes
 function bdealFill(fill) {
   const live = recs('bdeals').filter(o => !o.until || o.until >= today());
@@ -6151,7 +6270,7 @@ function cookMode(r, f = 1) {
     const tp = t.closest('[data-tstop]'); if (tp) { timers.splice(Number(tp.dataset.tstop), 1); draw(); return; }
     if (t.closest('[data-ckdone]')) {
       // counts as cooked; the follow-up questions then ask about the pantry, the leftovers and the review
-      close();
+      close(); L.cookServ = { id: r.id, n: (num(r.servings) || 0) * f };
       try { await cooked(L.byId[r.id] || r); } catch (err) { failed(err); }
     }
   });
@@ -14276,6 +14395,7 @@ async function fragSugClick(e) {
 }
 
 return {
+  freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
   sections: SECTIONS.map(s => ({ key: s.key, label: s.label, icon: G(s.icon), groups: Object.fromEntries(Object.entries(s.groups || {}).map(([g, [l, ic]]) => [g, [l, G(ic)]])), subs: Object.fromEntries(Object.entries(s.subs || {}).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([k, [l, ic]]) => [k, [l, G(ic)]]))])), views: s.views.map(v => [vkey(s, v), v[1], G(v[2]), v[3] || '', v[4] || '', v[5] || '', v[6] || 0]) })),
   todoCount: sec => C ? todoCount(sec) : 0,
