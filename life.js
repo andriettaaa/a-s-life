@@ -2112,7 +2112,13 @@ function followCheck(kind, id, before, data) {
     if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
     if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
       const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
+      const isSkin = !['Fragrance', 'Makeup', 'Teeth'].includes(r.type);
+      const clashFor = when => { try { const l = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && (b.ampm === when || b.ampm === 'Both')); l.push(r); l.eve = when === 'PM'; return skinClashes(l); } catch { return []; } };
+      const setWhen = when => { const cur = L.byId[id] || r; return save(cur, { ampm: when, ...(when !== 'PM' ? { amDays: [...WEEKDAYS] } : {}), ...(when !== 'AM' ? { pmDays: [...WEEKDAYS] } : {}) }); };
+      const cAM = clashFor('AM'), cPM = clashFor('PM');
       return fuSheet(`${titleOf(r)} added`, [
+        !r.opened && r.openQ !== 'Today' ? { t: '📅 Opened it today?', sub: num(r.pao) ? `Good for ${r.pao} months after opening` : 'Starts the time it keeps after opening', chips: [['Yes, today', () => save(L.byId[id] || r, { openQ: 'Today', opened: today() })], ['Not yet', () => save(L.byId[id] || r, { openQ: 'Sealed', opened: '' })]] } : null,
+        isSkin && !r.ampm ? { t: '🌗 In your routine', sub: [cAM.length ? `⚠️ Morning: ${cAM[0]}` : '', cPM.length ? `⚠️ Evening: ${cPM[0]}` : ''].filter(Boolean).join(' ') || 'Morning, evening or both', chips: [['☀️ Morning', () => setWhen('AM')], ['🌙 Evening', () => setWhen('PM')], ['Both', () => setWhen('Both')], ['Not yet', () => { }]] } : null,
         { t: '🔁 Does it replace one?', sub: 'The old one moves to finished', chips: [...same.map(b => [titleOf(b), () => save(b, { finished: true, finishedOn: today() })]), ['No, it is extra', () => { }]] },
         { t: '💶 Link the spend', chips: fuSpends(id, FU_SHOPS, num(r.price)).map(x => fuSpendChip(x, 'beauty', r)) }]);
     }
@@ -12686,10 +12692,16 @@ function sugPool(kind) {
     .map(v => ({ id: v.id, kind: 'vworkouts', name: titleOf(v), sub: ['Video', v.type, v.minutes ? v.minutes + ' min' : ''].filter(Boolean).join(' · '), emo: '▶' }));
   return recs('rtn').filter(r => re.test([r.name, r.area, r.when].join(' '))).map(r => ({ id: r.id, kind: 'rtn', name: titleOf(r), sub: ['Your routine', r.area].filter(Boolean).join(' · '), emo: '🔁' }));
 }
+// also your saved tutorials, ideas and reads for that kind of tip
+const SUG_MORE = { skin: [['ideas', r => /skin|beauty/i.test(r.area || '')], ['reslinks', r => r.area === 'Skin']], wind: [['reslinks', r => r.area === 'Sleep'], ['ideas', r => /body/i.test(r.area || '')]],
+  stretch: [['reslinks', r => r.area === 'Training']], gentle: [['reslinks', r => r.area === 'Training']], strength: [['reslinks', r => r.area === 'Training']],
+  veg: [['reslinks', r => r.area === 'Food']], protein: [['reslinks', r => r.area === 'Food']], iron: [['reslinks', r => r.area === 'Food' || r.area === 'Cycle']], snack: [['reslinks', r => r.area === 'Food']] };
+const SUG_MORE_LBL = { ideas: ['Your saved tip', '💡'], reslinks: ['Your saved read', '📖'], ntuts: ['Your tutorial', '🎬'] };
+const sugPoolAll = kind => [...sugPool(kind), ...(SUG_MORE[kind] || []).flatMap(([k, ok]) => recs(k).filter(r => !r.archived && ok(r)).map(r => ({ id: r.id, kind: k, name: titleOf(r), sub: [SUG_MORE_LBL[k][0], r.mins ? r.mins + ' min' : r.time || ''].filter(Boolean).join(' · '), emo: SUG_MORE_LBL[k][1], url: r.url || '' })))];
 L.advOff = L.advOff || {}; L.advSkip = L.advSkip || new Set();
 function advSugs(key, n = 3) {
   const a = ADVICE[key]; if (!a?.sug) return { list: [], more: false };
-  const pool = sugPool(a.sug).filter(x => !L.advSkip.has(x.id)); if (!pool.length) return { list: [], more: false };
+  const pool = sugPoolAll(a.sug).filter(x => !L.advSkip.has(x.id)); if (!pool.length) return { list: [], more: false };
   const off = (L.advOff[key] || 0) % pool.length, list = [...pool.slice(off), ...pool.slice(0, off)].slice(0, n);
   return { list, more: pool.length > n };
 }
@@ -12697,7 +12709,7 @@ const advSugHTML = key => {
   const { list, more } = advSugs(key); const a = ADVICE[key]; if (!a?.sug) return '';
   const empty = { recipes: 'Save a few recipes and the app suggests matching ones here.', vworkouts: 'Add a few video workouts and the app suggests matching ones here.', rtn: 'Build a routine and the app suggests it here.' }[SUG_RE[a.sug]?.[1]];
   return `<div class="advsugs"><div class="advh"><b>Try this</b>${more ? `<button type="button" class="iconbtn" data-advmore="${esc(key)}" aria-label="Other suggestions">↻</button>` : ''}</div>
-    ${list.length ? list.map(x => `<div class="advsug"><span class="advemo">${x.emo}</span><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span><span class="advbtns"><button type="button" class="btn small primary" data-advplan="${x.id}">Plan</button><button type="button" class="btn small ghost" data-advskip="${x.id}" data-k="${esc(key)}">Skip</button></span></div>`).join('') : `<p class="lnone">${empty || ''}</p>`}</div>`;
+    ${list.length ? list.map(x => `<div class="advsug"><span class="advemo">${x.emo}</span><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span><span class="advbtns"><button type="button" class="btn small primary" data-advplan="${x.id}">${SUG_MORE_LBL[x.kind] ? 'Open' : 'Plan'}</button><button type="button" class="btn small ghost" data-advskip="${x.id}" data-k="${esc(key)}">Skip</button></span></div>`).join('') : `<p class="lnone">${empty || ''}</p>`}</div>`;
 };
 // tap a tip: what it means, how sure we are, things from your own app to try, the sources and a way to the page
 function adviceSheet(key) {
@@ -12711,6 +12723,7 @@ function adviceSheet(key) {
 }
 function advPlan(id) {
   const r = L.byId[id]; if (!r) return;
+  if (SUG_MORE_LBL[r.kind]) { if (/^https?:/.test(r.url || '')) { window.open(r.url, '_blank', 'noopener'); return; } C.closeSheet(); return openEditor(r.kind, id); }
   if (r.kind === 'recipes') return planRecipe(r);
   if (r.kind === 'rtn') return rtnPlan(id);
   const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label><input id="ap-d" type="date" value="${today()}"></div></div>`,
