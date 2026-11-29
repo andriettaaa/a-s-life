@@ -492,3 +492,22 @@ Rules and her own data, no AI; suggestions she taps or skips.
 9. **Guests coming:** a guest event in the calendar gives a short list the day before (bathroom, towels, groceries for the number of people).
 10. **Season switch:** spring and autumn jobs at the right time (bleed radiators, swap wardrobe, windows, smoke alarm batteries).
 12. **Home inventory:** photos and value per room for the contents insurance, from purchases and the home list.
+
+## Social as content strategist (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Filming day:** planned posts grouped by outfit and spot into one shoot plan with all shot lists and the time it takes.
+2. **Hook bank:** hooks from her posts ranked by views; pick one when writing a post; save new hooks.
+3. **Media kit:** one always-current page for brands (followers, reach, best posts, audience, rates), as a link or PDF.
+4. **Rate check:** a price range per deliverable from her followers, views and engagement plus usage rights; she decides.
+5. **Trend timer:** saved sounds and trends fade in about 2 weeks; a nudge to use one while it works.
+6. **Reply time:** 30 minutes after a post goes live, a nudge to spend 15 minutes replying.
+7. **Your life as content:** post ideas from her app (pieces worn often, recipes cooked often, new routines, trips) as suggestions.
+8. **Invoice in one tap:** a PDF invoice per deal with her business details (set by her in Settings, never in the code), VAT and the deal; a nudge when payment is late.
+9. **Pace check:** many posts and low energy in check-ins ⇒ suggest a lighter week with reposts.
+10. **Story ideas for today:** three story moments from her day (routine, outfit, meal, workout) to tick off.
+11. **Gifted products:** PR packages with what she promised, the due date and a thank-you tick.
+12. **Brand inbox:** every pitch and request in one list with status and follow-up nudges.
+
+
+## Product photos everywhere (29 Nov)
+- In every list, a product gets its official packshot first (brand or shop product page). Her own photo or screenshot only when no packshot exists (home-portioned food, second-hand or handmade things). The app's imports, link reading, screenshot reading and nightly round follow this order.
