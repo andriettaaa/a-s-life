@@ -2147,7 +2147,7 @@ const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: 
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' || kind === 'tasks' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' || kind === 'tasks' || kind === 'calnote' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -5674,6 +5674,7 @@ function calOn(d) {
   for (const a of recs('appts').filter(a => a.date === d && !a.done)) { const s = hmToMin(a.time); if (s != null) ev.push({ s, e: s + (num(a.dur) || 60) + (num(a.travel) || 0) }); }
   for (const n of recs('calnote').filter(n => n.date === d)) { if (n.allday) { ev.push({ all: true }); continue; } const s = hmToMin(n.time); if (s != null) ev.push({ s, e: hmToMin(n.end) ?? s + 60 }); }
   try { for (const tr of tripList()) if (d >= tr.start && d <= tripEnd(tr)) ev.push({ all: true, trip: true }); } catch {}
+  try { ev.push(...cvIcsOn(d)); } catch {}
   return ev;
 }
 const calFree = (d, from, to) => !calOn(d).some(e => e.all || (e.s < to && e.e > from));
@@ -9599,6 +9600,7 @@ function todayExtras() {
   const row = (a, b, attrs = '') => `<button type="button" class="trow" ${attrs}><span>${a}</span><span class="muted">${b}</span></button>`;
   try { const ev = calEvents(t, wk).filter(e => e.cat !== 'money' && e.cat !== 'orders' && !(e.date === t && !e.time)).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))).slice(0, 5);
     out.agenda = card('agenda', 'Agenda', ev.map(e => row(esc(e.title), esc(e.date === t ? e.time || 'today' : `${dayName(e.date)}${e.time ? ' ' + e.time : ''}`), 'data-act="go" data-v="plan/week"')), '<button class="chip link" data-act="go" data-v="plan/week">Calendar</button>'); } catch { out.agenda = ''; }
+  out.agenda = cvToday() + out.agenda;
   try { const occ = fOccs(t, wk).filter(o => !o.paid && !o.skipped).slice(0, 5); const sum = occ.reduce((n, o) => n + o.amount, 0);
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
@@ -9636,6 +9638,7 @@ function todayExtras() {
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { const a = asstToday(); if (a) out.learn = a + (out.learn || ''); } catch (e) { console.error(e); }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
+  try { const a = cvAheadHTML('today'); if (a) out.routines = a + (out.routines || ''); } catch (e) { console.error(e); }
   try { const b = moveToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
@@ -13148,7 +13151,7 @@ function secOwn(sec) {
     return wrap(`<section class="panel setpanel"><h3>Your day</h3><p class="muted">The timeline on Today and your bedtime reminder follow this. Office days come from Kitchen › Settings.</p>
       ${tm('wakeOffice', 'Up on office days', 'Office days')}${tm('wakeHome', 'Up on home days', 'Home working days')}${tm('wakeWeekend', 'Up at the weekend', 'Lie-in allowed')}${tm('workStart', 'Work starts', '')}${tm('workEnd', 'Work ends', '')}
       <div class="fset"><div><b>Hours of sleep</b><span>Bedtime is this many hours before the next alarm.</span></div><input class="finp" type="text" inputmode="decimal" min="6" max="10" data-dayset="sleep" value="${esc(c.sleep)}"></div>
-      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings() + worrySetPanel()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
+      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings() + worrySetPanel() + cvSetPanel()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
   }
   if (sec === 'body') return secOwn('care') + secOwn('health') + secOwn('fit');
   if (sec === 'care') {
@@ -14029,7 +14032,7 @@ function socialPinterest(host, inner) {
    Each source turns its records into events { id, cat, date, time, title, sub, imp, done, toggle, move, open, go }.
    Month, week, day (with your day rhythm) and agenda; filter per area; tick off, move (drag on a computer, Move on a phone)
    and add straight onto a day. The week review sits under it. */
-const CAL_CATS = [['life', 'Life'], ['body', 'Body'], ['kitchen', 'Kitchen'], ['money', 'Finance'], ['social', 'Social'], ['home', 'Home'], ['closet', 'Closet'], ['orders', 'Orders']];
+const CAL_CATS = [['life', 'Life'], ['body', 'Body'], ['kitchen', 'Kitchen'], ['money', 'Finance'], ['social', 'Social'], ['home', 'Home'], ['closet', 'Closet'], ['orders', 'Orders'], ['ext', 'Calendars']];
 const CAL_MS = [1, 3, 7, 14, 30, 60, 90, 182, 365];
 const NL_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const calLoad = () => { const c = L.cal ||= { view: innerWidth < 700 ? 'agenda' : 'month', date: today() }; if (!c.off) { try { c.off = new Set(JSON.parse(localStorage.getItem('calOff') || '[]')); } catch { c.off = new Set(); } try { c.view = localStorage.getItem('calView') || c.view; } catch {} } return c; };
@@ -14178,12 +14181,14 @@ function calEvents(from, to, all) {
     if (inR(o.returnBy, from, to) && o.status === 'Delivered') add({ id: 'ret:' + o.id, cat: 'orders', date: o.returnBy, title: 'Last return day: ' + (o.name || ''), imp: true, toggle: () => sv(o, { status: 'Kept' }), open: o.id });
   }
   });
+  // her own calendars (ICS links), read-only
+  safe('Calendars', () => { for (const x of cvIcsEvents(from, to)) add(x); });
   const off = calLoad().off;
   L.calBad = [...bad];
   return ev.filter(e => all || !off.has(e.cat)).sort((a, b) => a.date.localeCompare(b.date) || (hmToMin(a.time) ?? -1) - (hmToMin(b.time) ?? -1) || (b.imp ? 1 : 0) - (a.imp ? 1 : 0));
 }
 const calCatName = k => CAL_CATS.find(c => c[0] === k)?.[1] || k;
-const calItem = (e, cls = '') => `<button class="calit cal-${e.cat} ${e.imp ? 'imp' : ''} ${e.done ? 'done' : ''} ${cls}" data-cal="${esc(e.id)}" ${e.move ? 'draggable="true"' : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}">${e.time ? `<i>${esc(e.time.slice(0, 5))}</i>` : ''}${e.imp ? '<span class="calstar" aria-hidden="true">★</span>' : ''}<span>${esc(e.title)}</span></button>`;
+const calItem = (e, cls = '') => `<button class="calit cal-${e.cat} ${e.imp ? 'imp' : ''} ${e.done ? 'done' : ''} ${cls}" data-cal="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''} ${e.move ? 'draggable="true"' : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}">${e.time ? `<i>${esc(e.time.slice(0, 5))}</i>` : ''}${e.imp ? '<span class="calstar" aria-hidden="true">★</span>' : ''}<span>${esc(e.title)}</span></button>`;
 const calDayLabel = d => { const x = fromISO(d); return `${NL_WD[(x.getDay() + 6) % 7]} ${x.getDate()} ${x.toLocaleDateString('en-GB', { month: 'short' })}`; };
 function calRange(c) {
   const d = fromISO(c.date);
@@ -14227,7 +14232,7 @@ function calPageInner(host) {
   host.innerHTML = `<div class="viewhead"><h1>Calendar</h1><span class="sub">${esc(title)}</span></div>
   <div class="caltools"><div class="seg" role="group" aria-label="View">${[['month', 'Month'], ['week', 'Week'], ['3day', '3 days'], ['day', 'Day'], ['agenda', 'Agenda']].map(([k, l]) => `<button data-act="calview" data-v="${k}" aria-pressed="${c.view === k}">${l}</button>`).join('')}</div>
     <div class="calnav"><button class="iconbtn" data-act="calstep" data-v="-1" aria-label="Previous">‹</button><button class="btn small" data-act="calgo" data-v="${t}" data-keep="1">Today</button><button class="iconbtn" data-act="calstep" data-v="1" aria-label="Next">›</button></div></div>
-  <div class="calcats" role="group" aria-label="Sections">${CAL_CATS.map(([k, l]) => `<button class="chip calcat cal-${k}" data-act="calcat" data-v="${k}" aria-pressed="${!c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
+  <div class="calcats" role="group" aria-label="Sections">${CAL_CATS.filter(([k]) => k !== 'ext' || cvCals().length).map(([k, l]) => `<button class="chip calcat cal-${k}" data-act="calcat" data-v="${k}" aria-pressed="${!c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
   ${Object.keys(cm).length ? `<p class="lnone calcylegend"><span class="calcy cy-period">🩸</span> period <span class="calcy cy-predict">🩸</span> expected <span class="calcy cy-fertile">🌸</span> fertile <span class="calcy cy-ovul">🌼</span> ovulation <button class="chip link small" data-act="go" data-v="care/cycle">Cycle ›</button></p>` : ''}
   ${c.view !== 'agenda' ? calGlance(c) : ''}
   <div class="calsplit ${['month', 'week'].includes(c.view) ? 'hasside' : ''}"><div class="calbody">${body}</div>${['month', 'week'].includes(c.view) ? calSideHTML(c, byDay) : ''}</div>
@@ -14255,6 +14260,7 @@ function calPage(host) {
     L.cal = null; try { localStorage.removeItem('calView'); } catch {}
     try { calPageInner(host); } catch (err2) { console.error(err2); host.innerHTML = `<div class="viewhead"><h1>Calendar</h1></div><div class="note">The Calendar could not load: ${esc(String(err2?.message || err2))}. Send a screenshot of this to Claude.</div>`; return; }
   }
+  cvAfter(host);
   if (L.calBad?.length) host.querySelector('.calcats')?.insertAdjacentHTML('afterend', `<div class="note calbad">A few items from ${esc(L.calBad.join(', '))} could not go in the Calendar. The rest is there.</div>`);
 }
 function calSheet(id) {
@@ -14299,6 +14305,367 @@ document.addEventListener('dragstart', e => { const b = e.target.closest?.('[dat
 document.addEventListener('dragover', e => { const d = e.target.closest?.('[data-calday]'); if (d && [...(e.dataTransfer?.types || [])].includes('text/x-cal')) { e.preventDefault(); d.classList.add('drop'); } });
 document.addEventListener('dragleave', e => { e.target.closest?.('[data-calday]')?.classList.remove('drop'); });
 document.addEventListener('drop', e => { const d = e.target.closest?.('[data-calday]'); if (!d) return; const id = e.dataTransfer.getData('text/x-cal'); if (!id) return; e.preventDefault(); d.classList.remove('drop'); const ev = L.calMap?.[id]; if (ev && ev.date !== d.dataset.calday) calMove(ev, d.dataset.calday); });
+
+/* ---------- cv: the Calendar as planner ----------
+   Free time this week, her week rhythm, her own calendars (ICS links, read-only), the week ahead and the month at a glance.
+   Rules and her own data, no AI. What the app proposes is a calnote with sug: true (dashed, with Accept and Skip); recs()
+   leaves those out, so only what she accepts counts. Accepting a workout makes a real workout; the suggestion stays as
+   sug: 'took' so the same proposal does not come back. */
+const CV_COLORS = ['#7E6BB0', '#4E8A6A', '#C2703D', '#3F7FBF', '#B0476A', '#8A8F3C'];
+const CV_TYPES = [['workout', '🏋🏾‍♀️', 'Workout'], ['batch', '🍲', 'Batch cook'], ['content', '🎬', 'Content day'], ['money', '💶', 'Money date'], ['chore', '🧽', 'Chore'], ['meet', '☕', 'Meet-up'], ['idea', '✨', 'Idea'], ['other', '📌', 'Other']];
+const cvType = k => CV_TYPES.find(x => x[0] === k) || CV_TYPES[CV_TYPES.length - 1];
+const cvPrefs = () => C?.prefs?.() || {};
+const cvCals = () => [].concat(cvPrefs().cvCals || []).filter(c => c && c.id && c.url);
+const cvOnCals = () => cvCals().filter(c => c.on !== false);
+const cvSugs = () => L.all.filter(r => r.kind === 'calnote' && r.sug === true && r.cv);
+const cvH = m => { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}:${String(mm).padStart(2, '0')}` : String(h); };
+const cvStore = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const cvLoadLS = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+
+/* her own calendars: the offers function reads the links (the browser may not), the app keeps a copy for 30 minutes */
+const cvHash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return String(h >>> 0); };
+const cvIcsKey = () => cvHash(cvOnCals().map(c => c.id + '|' + c.url).join('\n'));
+let cvIcsBusy = false;
+async function cvIcsRefresh(force) {
+  const cals = cvOnCals(); if (!cals.length || cvIcsBusy || !C?.callFn) return;
+  const old = cvLoadLS('cvIcs'), k = cvIcsKey();
+  if (!force && old && old.k === k && Date.now() - (old.at || 0) < 30 * 60e3) return;
+  cvIcsBusy = true;
+  try {
+    const r = await C.callFn('offers', { action: 'icsin', cals: cals.map(c => ({ id: c.id, url: c.url })) }), out = { at: Date.now(), k, cals: {} };
+    for (const c of cals) { const v = r?.cals?.[c.id]; out.cals[c.id] = Array.isArray(v?.ev) ? { ev: v.ev, at: Date.now() } : { ev: old?.cals?.[c.id]?.ev || [], at: old?.cals?.[c.id]?.at || 0, error: String(v?.error || 'No answer from the calendar') }; }
+    cvStore('cvIcs', out);
+    if (force) C.toast('📲 Calendars updated');
+  } catch {
+    // keep the old copy and try again in 5 minutes
+    const o = old || { cals: {} }; o.at = Date.now() - 25 * 60e3; o.k = k; o.err = 1; cvStore('cvIcs', o);
+    if (force) C.toast('Could not reach your calendars. Try again later.');
+  } finally { cvIcsBusy = false; }
+  if (['plan/week', 'overview', 'plan/settings', 'settings'].includes(C.view?.()) || document.querySelector('[data-cvsetwrap]')) { C.render(); cvSetRefresh(); }
+}
+// her calendar events as Calendar items: read-only, in the calendar's own colour
+let cvIcsMem = { s: null, v: null };
+const cvIcsCache = () => { let raw = null; try { raw = localStorage.getItem('cvIcs'); } catch {} if (raw !== cvIcsMem.s) { let v = null; try { v = JSON.parse(raw || 'null'); } catch {} cvIcsMem = { s: raw, v }; } return cvIcsMem.v; };
+function cvIcsEvents(from, to) {
+  const cache = cvIcsCache(), out = []; if (!cache?.cals) return out;
+  for (const c of cvOnCals()) (cache.cals[c.id]?.ev || []).forEach((x, i) => {
+    if (!x?.d || (x.ed || x.d) < from || x.d > to) return;
+    const sub = [c.name || 'Calendar', x.s && x.e ? `${x.s} to ${x.e}` : '', x.ed && x.s ? 'until ' + shortDate(x.ed) : '', x.loc].filter(Boolean).join(' · ');
+    if (x.all) { for (let d = x.d > from ? x.d : from, n = 0; d <= (x.ed || x.d) && d <= to && n < 40; d = addDays(d, 1), n++) out.push({ id: `ics:${c.id}:${i}:${d}`, cat: 'ext', date: d, time: '', title: x.t, sub, color: c.color, ro: 1 }); }
+    else if (x.d >= from) out.push({ id: `ics:${c.id}:${i}`, cat: 'ext', date: x.d, time: x.s || '', title: x.t, sub, color: c.color, ro: 1, end: x.e || '', ed: x.ed || '' });
+  });
+  return out;
+}
+// timed events block free time and count for the day load; all-day ones (birthdays, holidays) do not
+const cvIcsOn = d => cvIcsEvents(d, d).filter(e => e.time).map(e => { const s = hmToMin(e.time); return { s, e: e.ed && e.ed > d ? 1440 : (hmToMin(e.end) ?? s + 60) || s + 60, ics: 1 }; });
+
+/* free time: what is taken on a day, then the open blocks of 1.5 hours or more between 08:00 and 22:00 */
+function cvBusy(d, work = true) {
+  const b = [];
+  for (const e of calOn(d)) { if (e.all) return [[0, 1440]]; if (e.s != null) b.push([e.s, Math.max(e.e, e.s + 15)]); }
+  const wkEnd = toMin(DAYCFG().workEnd), wt = dayType(d);
+  for (const w of recs('workouts').filter(w => w.date === d && !w.skipped && w.type !== 'Rest')) { const s = hmToMin(w.time) ?? (wt === 'weekend' ? 11 * 60 : wkEnd + 45); b.push([s, s + (num(w.minutes) || 60)]); }
+  try { for (const o of rtnOn(d)) { const s = hmToMin(o.time); if (s != null) b.push([s, s + Math.max(15, rtnMins(o.r) || 30)]); } } catch {}
+  for (const n of cvSugs().filter(n => n.date === d)) { const s = hmToMin(n.time); if (s != null) b.push([s, hmToMin(n.end) ?? s + 60]); }
+  if (work && (wt === 'office' || wt === 'home')) b.push([toMin(DAYCFG().workStart), wkEnd]);
+  return b.sort((x, y) => x[0] - y[0]);
+}
+function cvFree(d, minLen = 90) {
+  let lo = Math.max(8 * 60, wakeOn(d)); const hi = Math.min(22 * 60, bedOn(d));
+  if (d === today()) lo = Math.max(lo, Math.ceil((nowMin() + 15) / 30) * 30);
+  if (d < today()) return [];
+  const out = []; let at = lo;
+  const push = (s, e) => { s = Math.ceil(s / 30) * 30; e = Math.floor(e / 30) * 30; if (e - s >= minLen) out.push([s, e]); };
+  for (const [s, e] of cvBusy(d)) { if (e <= at) continue; if (s >= hi) break; if (s > at) push(at, Math.min(s, hi)); at = Math.max(at, e); }
+  if (at < hi) push(at, hi);
+  return out;
+}
+function cvFreeStrip(c) {
+  const t = today(), mon = weekMon(c.date), days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)).filter(d => d >= t);
+  if (!days.length) return '';
+  const bl = days.flatMap(d => cvFree(d).map(([s, e]) => ({ d, s, e })));
+  const chips = bl.slice(0, 14).map(x => `<button type="button" class="cvfb" data-cvfree="${x.d}|${x.s}|${x.e}"><b>${esc(dayName(x.d))} ${cvH(x.s)}-${cvH(x.e)}</b><small>${Math.round((x.e - x.s) / 6) / 10} h free</small></button>`).join('');
+  return `<section class="cvfree"><div class="cvfh"><b>🕊 Free this week</b><small>Open blocks of 1.5 hours or more between 08:00 and 22:00. Tap one to plan something in it as a suggestion.</small></div>${chips ? `<div class="cvfl">${chips}</div>` : '<p class="lnone">No free block of 1.5 hours left this week.</p>'}</section>`;
+}
+// what she can drop in a free block: a workout, a chore, a meet-up or a saved idea; it lands as a suggestion
+function cvFreePick(d, s, e) {
+  const st = { type: 'workout', name: '', ref: '', emoji: '🏋🏾‍♀️', dur: 60, at: s, where: '' };
+  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref]); } };
+    for (const r of recs('rtn').filter(r => r.area === 'Workout')) add(titleOf(r), r.id);
+    for (const w of recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))) add(w.name || w.type);
+    for (const n of ['Pilates', 'Strength', 'Run', 'Walk', 'Yoga']) add(n); return out.slice(0, 14); };
+  const pane = () => {
+    const pick = (l, emo) => `<div class="lwrap cvpicks">${l.map(([n, ref, sub]) => `<button type="button" class="chip" data-cvpick="${esc(n)}" data-ref="${esc(ref || '')}" data-emo="${esc(emo)}" aria-pressed="${norm(st.name) === norm(n)}">${esc(n)}${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
+    if (st.type === 'workout') return pick(woNames(), '🏋🏾‍♀️') + `<input class="finp" type="text" data-cvname placeholder="Or type a workout" value="${esc(woNames().some(x => x[0] === st.name) ? '' : st.name)}" autocomplete="off">`;
+    if (st.type === 'chore') { const l = recs('chores').map(c => [c.name || 'Chore', c.id, relDay(choreDue(c))]).sort((a, b) => choreDue(L.byId[a[1]]).localeCompare(choreDue(L.byId[b[1]]))).slice(0, 14); return l.length ? pick(l, '🧽') : quiet('No chores yet. Add them in Home › Chores.'); }
+    if (st.type === 'meet') return `<input class="finp" type="text" data-cvname placeholder="Who or what, like coffee with Lisa" value="${esc(st.name)}" autocomplete="off"><input class="finp" type="text" data-cvwhere placeholder="Where (optional)" value="${esc(st.where)}" autocomplete="off">`;
+    const l = [...recs('ideas').filter(x => !x.tried).map(x => [titleOf(x), x.id, x.area || 'idea']), ...recs('cideas').map(x => [titleOf(x), x.id, 'content idea'])].slice(0, 16);
+    return l.length ? pick(l, '✨') : quiet('No saved ideas yet. Save ideas in Care › Ideas or Social › Ideas.');
+  };
+  const durs = [30, 45, 60, 90, 120, 180].filter(n => n <= e - s);
+  const body = () => `<p class="lnone">🕊 ${esc(calDayLabel(d))}, free from ${hm(s)} to ${hm(e)}</p>
+    <div class="seg cvseg" role="group" aria-label="What">${[['workout', 'Workout'], ['chore', 'Chore'], ['meet', 'Meet-up'], ['idea', 'Idea']].map(([k, l]) => `<button type="button" data-cvpt="${k}" aria-pressed="${st.type === k}">${l}</button>`).join('')}</div>
+    <div class="cvpane">${pane()}</div>
+    <div class="cvwhen"><label class="lfield"><span>From</span><input class="finp" type="time" data-cvat value="${hm(st.at)}" min="${hm(s)}" max="${hm(e - 15)}" step="900"></label>
+    <div class="lfield"><span>How long</span><div class="seg cvseg" role="group" aria-label="How long">${durs.map(n => `<button type="button" data-cvdur="${n}" aria-pressed="${st.dur === n}">${n < 60 ? n + ' min' : n / 60 + ' h'}</button>`).join('')}</div></div></div>
+    <p class="lnone muted">It goes in as a suggestion with a dashed border. Only when you accept it does it count.</p>`;
+  const sh = C.sheet({ title: 'Plan in your free time', body: `<div data-cvpick-body>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-cvfreeok>Add as suggestion</button>' });
+  const draw = () => { const el = sh.querySelector('[data-cvpick-body]'); if (el) el.innerHTML = body(); };
+  st.dur = Math.min(60, durs[durs.length - 1] || 60);
+  draw();
+  sh.addEventListener('click', async ev => {
+    const t = ev.target.closest('[data-cvpt],[data-cvpick],[data-cvdur],[data-cvfreeok]'); if (!t) return;
+    if (t.dataset.cvpt) { st.type = t.dataset.cvpt; st.name = ''; st.ref = ''; st.emoji = { workout: '🏋🏾‍♀️', chore: '🧽', meet: '☕', idea: '✨' }[st.type]; const dd = { workout: 60, chore: 30, meet: 120, idea: 60 }[st.type]; st.dur = durs.includes(dd) ? dd : durs[durs.length - 1] || 60; return draw(); }
+    if (t.dataset.cvpick != null) { st.name = t.dataset.cvpick; st.ref = t.dataset.ref || ''; st.emoji = t.dataset.emo || st.emoji; return draw(); }
+    if (t.dataset.cvdur) { st.dur = +t.dataset.cvdur; return draw(); }
+    if (t.matches('[data-cvfreeok]')) {
+      if (!st.name.trim()) return C.toast('Pick or type something first');
+      const at = Math.max(s, Math.min(st.at, e - st.dur)), end = Math.min(e, at + st.dur);
+      try { await create('calnote', { name: st.name.trim(), emoji: st.emoji, date: d, time: hm(at), end: hm(end), where: st.where || undefined, sug: true, cv: 'free', cvt: st.type, ref: st.ref || undefined }); C.closeSheet(); C.toast('✨ Added as a suggestion. Accept it when it suits you.'); } catch (err) { failed(err); }
+      C.render();
+    }
+  });
+  sh.addEventListener('input', ev => { const t = ev.target; if (t.matches('[data-cvname]')) { st.name = t.value; st.ref = ''; } if (t.matches('[data-cvwhere]')) st.where = t.value; });
+  sh.addEventListener('change', ev => { const t = ev.target; if (t.matches('[data-cvat]')) { const v = hmToMin(t.value); if (v != null) st.at = Math.max(s, Math.min(v, e - 15)); } });
+}
+
+/* suggestions from the free time finder and the week rhythm: dashed, with Accept and Skip, and Accept all */
+const cvWoType = n => { const x = norm(n); return /gym|strength|kracht|weights/.test(x) ? 'Strength' : /pilates/.test(x) ? 'Pilates' : /\brun|hardlo|jog/.test(x) ? 'Run' : /walk|wandel/.test(x) ? 'Walk' : /yoga/.test(x) ? 'Yoga' : /hiit/.test(x) ? 'HIIT' : /cycl|fiets|spin|bike/.test(x) ? 'Cycling' : /stretch/.test(x) ? 'Stretching' : 'Other'; };
+async function cvAccept(r) {
+  if (r.cvt === 'workout') {
+    const mins = Math.max(15, (hmToMin(r.end) ?? 0) - (hmToMin(r.time) ?? 0)) || 60, opt = [15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - mins) < Math.abs(a - mins) ? b : a);
+    const id = await create('workouts', { date: r.date, time: r.time || undefined, name: r.name, type: cvWoType(r.name), minutes: String(opt), done: false });
+    await save(r, { sug: 'took', took: id });
+  } else await save(r, { sug: false });
+}
+async function cvSugAct(id, act) {
+  const r = L.byId[id]; if (!r) return;
+  try { if (act === 'ok') { await cvAccept(r); C.toast(r.cvt === 'workout' ? '✓ Accepted, it is in your workouts' : '✓ Accepted'); } else { await save(r, { sug: 'skip' }); C.toast('Skipped'); } } catch (e) { failed(e); }
+  C.render();
+}
+async function cvSugAll(from, to) {
+  const l = cvSugs().filter(r => r.date >= from && r.date <= to); if (!l.length) return;
+  let n = 0; for (const r of l) { try { await cvAccept(L.byId[r.id] || r); n++; } catch (e) { failed(e); break; } }
+  C.toast(`✓ ${plural(n, 'suggestion')} accepted`); C.render();
+}
+const cvSugChip = r => `<div class="cvsug"><button type="button" class="cvsugn" data-act="open" data-id="${r.id}"><span>✨ ${esc(r.emoji || cvType(r.cvt)[1])} <b>${esc(r.name || 'Plan')}</b></span><small>${esc([r.time && r.end ? `${r.time} to ${r.end}` : r.time, r.cv === 'rh' ? 'your week rhythm' : 'free time'].filter(Boolean).join(' · '))}</small></button><span class="sugbtns"><button type="button" data-cvsug="ok" data-id="${r.id}" aria-label="Accept">✓</button><button type="button" data-cvsug="skip" data-id="${r.id}" aria-label="Skip">✕</button></span></div>`;
+document.addEventListener('click', e => {
+  if (!C) return; const b = e.target.closest?.('[data-cvsug]'); if (b) { e.stopPropagation(); e.preventDefault(); return cvSugAct(b.dataset.id, b.dataset.cvsug); }
+  const a = e.target.closest?.('[data-cvsugall]'); if (a) { e.stopPropagation(); return cvSugAll(a.dataset.from, a.dataset.to); }
+  const f = e.target.closest?.('[data-cvfree]'); if (f) { const [d, s, en] = f.dataset.cvfree.split('|'); return cvFreePick(d, +s, +en); }
+}, true);
+
+/* the week rhythm: her fixed week (Mon gym, Wed batch cook, Fri content, Sun money date). Each new week it fills the
+   days as suggestions, once per week, and skips a day where something else is already at that time. */
+const cvRhythm = () => [].concat(cvPrefs().cvRhythm || []).filter(x => x && x.id && WEEKDAYS.includes(x.wd));
+const cvRhDone = new Set();
+async function cvRhythmFill() {
+  const rows = cvRhythm(); if (!C || !rows.length || !L.all.length) return;
+  const t = today(), now = nowMin(), filled = { ...(cvPrefs().cvRhFilled || {}) }, weeks = [weekMon(t), ...(wdOf(t) === 'Sun' ? [addDays(weekMon(t), 7)] : [])].filter(w => !filled[w] && !cvRhDone.has(w));
+  if (!weeks.length) return;
+  weeks.forEach(w => cvRhDone.add(w));
+  const add = [];
+  for (const w of weeks) for (const x of rows) {
+    const d = addDays(w, WEEKDAYS.indexOf(x.wd)), s = hmToMin(x.time) ?? 9 * 60, e = s + (num(x.dur) || 60);
+    if (d < t || (d === t && s < now)) continue;
+    if (L.all.some(r => r.kind === 'calnote' && r.cvrh === x.id && r.date === d)) continue;
+    if (x.type === 'workout' && recs('workouts').some(r => r.date === d && norm(r.name || r.type) === norm(x.name))) continue;
+    const busy = cvBusy(d, false).concat(add.filter(a => a.data.date === d).map(a => [hmToMin(a.data.time), hmToMin(a.data.end)]));
+    if (busy.some(([bs, be]) => bs < e && be > s)) continue;
+    add.push({ id: C.uuid(), kind: 'calnote', data: { name: x.name || cvType(x.type)[2], emoji: cvType(x.type)[1], date: d, time: hm(s), end: hm(Math.min(e, 1439)), sug: true, cv: 'rh', cvt: x.type, cvrh: x.id, ref: x.ref || undefined, created: Date.now() } });
+  }
+  for (const w of weeks) filled[w] = t;
+  for (const k of Object.keys(filled)) if (k < addDays(t, -35)) delete filled[k];
+  try { if (add.length) await putMany(add, null, `🔁 ${plural(add.length, 'suggestion')} from your week rhythm`); await C.savePrefs({ cvRhFilled: filled }); } catch {}
+}
+async function cvRhSave(list, refill = true) {
+  const p = { cvRhythm: list }; if (refill) { const f = { ...(cvPrefs().cvRhFilled || {}) }; delete f[weekMon()]; delete f[addDays(weekMon(), 7)]; p.cvRhFilled = f; cvRhDone.clear(); }
+  try { await C.savePrefs(p); } catch { C.toast('Could not save. Try again.'); return; }
+  cvSetRefresh(); C.render(); if (refill) cvRhythmFill();
+}
+
+/* settings: her calendars and her week rhythm, in Settings and in a sheet from the Calendar */
+function cvSetHTML() {
+  const cache = cvLoadLS('cvIcs') || { cals: {} }, cals = cvCals(), rh = cvRhythm().slice().sort((a, b) => WEEKDAYS.indexOf(a.wd) - WEEKDAYS.indexOf(b.wd) || (a.time || '').localeCompare(b.time || ''));
+  const host = u => { try { return new URL(String(u).replace(/^webcals?:/i, 'https:')).hostname; } catch { return 'link'; } };
+  const st = c => { const x = cache.cals?.[c.id]; if (c.on === false) return 'off'; if (!x) return 'not read yet'; const n = (x.ev || []).length; return x.error ? '⚠️ ' + x.error : `${plural(n, 'event')} in the next 60 days${x.at ? ' · updated ' + new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}`; };
+  const used = new Set(cals.map(c => c.color)), nextCol = CV_COLORS.find(x => !used.has(x)) || CV_COLORS[0];
+  const opts = (l, v) => l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const names = [...new Set([...recs('rtn').filter(r => r.area === 'Workout').map(titleOf), ...recs('chores').map(c => c.name).filter(Boolean)])].slice(0, 40);
+  return `<section class="panel setpanel cvset" data-cvsec="cals"><h3>📲 Calendars from your phone or work</h3>
+    <p class="muted">Paste a calendar link (it starts with webcal:// or https:// and often ends in .ics). Its events show in your Calendar and on Today, read-only, and count for your free time. The link stays private in your own settings.</p>
+    <p class="muted">iPhone: Calendar › Calendars › ⓘ next to a calendar › Public Calendar on › Share Link › Copy. Outlook at work: Settings › Calendar › Shared calendars › Publish a calendar › copy the ICS link.</p>
+    ${cals.length ? `<div class="cvcals">${cals.map(c => `<div class="cvcal"><span class="caldot" style="--c:${esc(c.color)}"></span><span class="cvcalm"><b>${esc(c.name || 'Calendar')}</b><small>${esc(host(c.url))} ••• · ${esc(st(c))}</small></span><label class="settog"><input type="checkbox" data-cvcalon="${esc(c.id)}" ${c.on === false ? '' : 'checked'}> Show</label><button type="button" class="iconbtn small" data-cvcaldel="${esc(c.id)}" aria-label="Remove ${esc(c.name || 'calendar')}">✕</button></div>`).join('')}</div>
+      <div class="lbar"><button type="button" class="btn small" data-cvcalnow>Refresh now</button></div>` : ''}
+    <form class="cvcaladd" data-cvcaladd><input class="finp" name="name" type="text" placeholder="Name, like Work or iPhone" autocomplete="off" required><input class="finp" name="url" type="url" inputmode="url" placeholder="webcal://… or https://….ics" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <div class="lwrap cvcols" role="radiogroup" aria-label="Colour">${CV_COLORS.map(x => `<label class="cvcol"><input type="radio" name="color" value="${x}" ${x === nextCol ? 'checked' : ''}><span style="background:${x}"></span></label>`).join('')}</div><button class="btn small primary" type="submit">Add calendar</button></form></section>
+  <section class="panel setpanel cvset" data-cvsec="rh"><h3>🔁 My week rhythm</h3>
+    <p class="muted">Your fixed week, like Monday gym, Wednesday batch cooking, Friday content and Sunday a money date. Each new week it fills your Calendar as suggestions you accept or skip. A day where something else is already planned at that time is skipped.</p>
+    ${rh.length ? `<div class="cvrhl">${rh.map(x => `<div class="cvrh"><b>${esc(x.wd)} ${esc(x.time || '')}</b><span>${esc(cvType(x.type)[1])} ${esc(x.name || cvType(x.type)[2])}<small class="muted"> · ${esc(cvType(x.type)[2])} · ${num(x.dur) || 60} min</small></span><button type="button" class="iconbtn small" data-cvrhdel="${esc(x.id)}" aria-label="Remove">✕</button></div>`).join('')}</div>` : quiet('Nothing in your rhythm yet.')}
+    <form class="cvrhadd" data-cvrhadd><select class="pill" name="wd" aria-label="Day">${opts(WEEKDAYS.map(w => [w, w]), 'Mon')}</select><input class="finp" name="time" type="time" value="18:00" aria-label="Time" required>
+      <select class="pill" name="dur" aria-label="How long">${opts([['30', '30 min'], ['45', '45 min'], ['60', '1 hour'], ['90', '1.5 hours'], ['120', '2 hours'], ['180', '3 hours'], ['240', '4 hours']], '60')}</select>
+      <select class="pill" name="type" aria-label="What">${opts(CV_TYPES.filter(x => !['meet', 'idea'].includes(x[0])).map(x => [x[0], x[1] + ' ' + x[2]]), 'workout')}</select>
+      <input class="finp" name="name" type="text" list="cvrhnames" placeholder="Name, like Gym" autocomplete="off"><datalist id="cvrhnames">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <button class="btn small primary" type="submit">Add to my rhythm</button></form>
+    ${rh.length ? `<div class="lbar"><button type="button" class="btn small" data-cvrhfill>Fill this week again</button></div>` : ''}</section>`;
+}
+const cvSetPanel = () => `<div class="cvsetwrap" data-cvsetwrap>${cvSetHTML()}</div>`;
+// redraw the two panels in place (Settings folds each panel into its own fold, so the panels are swapped one by one)
+function cvSetRefresh() {
+  const tmp = document.createElement('div'); tmp.innerHTML = cvSetHTML();
+  document.querySelectorAll('[data-cvsetwrap] [data-cvsec]').forEach(el => { const n = tmp.querySelector(`[data-cvsec="${el.dataset.cvsec}"]`); if (!n) return; const hid = el.querySelector(':scope > h3')?.hidden; el.innerHTML = n.innerHTML; if (hid) el.querySelector(':scope > h3').hidden = true; });
+}
+const cvSetSheet = () => C.sheet({ title: 'Rhythm and calendars', body: cvSetPanel() });
+async function cvCalsSave(list) { try { await C.savePrefs({ cvCals: list }); } catch { C.toast('Could not save. Try again.'); return false; } cvSetRefresh(); return true; }
+document.addEventListener('submit', async e => {
+  const f = e.target.closest?.('[data-cvcaladd],[data-cvrhadd]'); if (!f || !C) return; e.preventDefault();
+  const fd = new FormData(f);
+  if (f.matches('[data-cvcaladd]')) {
+    const url = String(fd.get('url') || '').trim(), name = String(fd.get('name') || '').trim() || 'Calendar';
+    if (!/^(webcals?|https?):\/\/[^\s/]+\.[^\s]+/i.test(url)) return C.toast('Paste the full calendar link, starting with webcal:// or https://');
+    if (cvCals().some(c => c.url === url)) return C.toast('This calendar is already in');
+    if (await cvCalsSave([...cvCals(), { id: tid(), name: name.slice(0, 40), url, color: String(fd.get('color') || CV_COLORS[0]), on: true }])) { C.toast('📲 Calendar added. Reading it now.'); cvIcsRefresh(true); }
+  } else {
+    const type = String(fd.get('type') || 'other'), name = String(fd.get('name') || '').trim() || cvType(type)[2];
+    const ref = (type === 'workout' ? recs('rtn').find(r => r.area === 'Workout' && norm(titleOf(r)) === norm(name)) : type === 'chore' ? recs('chores').find(c => norm(c.name) === norm(name)) : null)?.id;
+    await cvRhSave([...cvRhythm(), { id: tid(), wd: String(fd.get('wd') || 'Mon'), time: String(fd.get('time') || '18:00'), dur: Number(fd.get('dur')) || 60, type, name: name.slice(0, 60), ...(ref ? { ref } : {}) }]);
+    C.toast('🔁 In your week rhythm');
+  }
+});
+document.addEventListener('click', async e => {
+  if (!C) return; const b = e.target.closest?.('[data-cvcaldel],[data-cvcalnow],[data-cvrhdel],[data-cvrhfill],[data-cvset],[data-cvahead],[data-cvday]'); if (!b) return;
+  if (b.dataset.cvcaldel) { if (await cvCalsSave(cvCals().filter(c => c.id !== b.dataset.cvcaldel))) { C.toast('Calendar removed'); C.render(); } }
+  else if (b.matches('[data-cvcalnow]')) cvIcsRefresh(true);
+  else if (b.dataset.cvrhdel) cvRhSave(cvRhythm().filter(x => x.id !== b.dataset.cvrhdel), false);
+  else if (b.matches('[data-cvrhfill]')) { await cvRhSave(cvRhythm(), true); C.toast('🔁 This week filled from your rhythm'); }
+  else if (b.matches('[data-cvset]')) cvSetSheet();
+  else if (b.dataset.cvahead) { cvStore('cvAheadHide:' + b.dataset.cvahead, 1); C.render(); }
+  else if (b.dataset.cvday) cvDaySheet(b.dataset.cvday);
+});
+document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-cvcalon]')) return; cvCalsSave(cvCals().map(c => c.id === t.dataset.cvcalon ? { ...c, on: t.checked } : c)).then(ok => { if (ok) { C.render(); if (t.checked) cvIcsRefresh(true); } }); });
+
+/* the week ahead: on Sunday (and Monday morning) everything from every part, per day, with what to prepare */
+function cvPeopleBdays(from, to) {
+  const out = [];
+  for (const p of recs('people').filter(p => p.birthday)) { const d = nextBday({ date: p.birthday, occasion: 'Birthday' }, from); if (d && d <= to) out.push({ d, p }); }
+  return out;
+}
+function cvAheadData() {
+  const t = today(), wd = wdOf(t), mon = wd === 'Sun' ? addDays(t, 1) : weekMon(t), sun = addDays(mon, 6);
+  let ev = []; try { ev = calEvents(mon, sun, true); } catch {}
+  const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(mon, i), []])), prep = [], add = (d, emo, txt) => days[d]?.push([emo, txt]);
+  const gave = new Set();
+  for (const e of ev) {
+    const id = String(e.id), tm = e.time ? e.time.slice(0, 5) + ' ' : '';
+    if (/^(appt|note|ics):/.test(id)) add(e.date, id.startsWith('ics:') ? '📲' : '🗓', tm + e.title);
+    else if (id.startsWith('gift:')) { const g = L.byId[id.slice(5)]; add(e.date, g?.occasion === 'Birthday' ? '🎂' : '🎁', e.title); if (g) { gave.add(norm(g.for)); if (['Idea', 'To buy'].includes(g.status || 'Idea') || !g.status) prep.push(['🎁', `Buy ${g.name ? 'the gift: ' + g.name : 'a gift'} for ${g.for || 'them'} before ${dayName(e.date)}`]); else if (g.status === 'Received') prep.push(['🎀', `Wrap the gift for ${g.for || 'them'}`]); } }
+    else if (id.startsWith('bill:') && !e.done) add(e.date, '🧾', e.title);
+    else if (id.startsWith('pay:')) add(e.date, '💶', 'Salary');
+    else if (id === 'cycle') { add(e.date, '🩸', 'Period expected'); prep.push(['🩸', `Period expected around ${dayName(e.date)}: pads or tampons in your bag`]); }
+    else if (id.startsWith('trip:') && /^Departure: /.test(e.title)) { add(e.date, '✈️', e.title); prep.push(['🧳', `Pack for ${e.title.replace(/^Departure: /, '')} the evening before`]); }
+    else if (id.startsWith('trip:') && /^Back: /.test(e.title)) add(e.date, '🏠', e.title);
+    else if (/^(goal|proj|fg|fgoal|doc|trial|ins|ret):/.test(id)) add(e.date, '⏰', e.title);
+    else if (id.startsWith('post:') && (e.imp || /^Post: /.test(e.title))) add(e.date, /^Collab/.test(e.title) ? '🤝' : '📱', e.title);
+  }
+  for (const { d, p } of cvPeopleBdays(mon, sun)) { if (gave.has(norm(p.name))) continue; add(d, '🎂', `${p.name}'s birthday`); if (!recs('gifts').some(g => (g.person === p.id || norm(g.for) === norm(p.name)) && g.status && !['Idea', 'To buy'].includes(g.status) && g.status !== 'Given')) prep.push(['🎁', `Get a gift or card for ${p.name} before ${dayName(d)}`]); }
+  try { const bills = fOccs(mon, sun).filter(o => !o.paid && !o.skipped), sum = bills.reduce((n, o) => n + o.amount, 0); if (bills.length) prep.unshift(['💶', `${moneyHidden() ? 'Money' : eur(sum)} ready for ${plural(bills.length, 'bill')} this week`]); } catch {}
+  return { mon, sun, days, prep };
+}
+function cvAheadHTML(where) {
+  const n = new Date(), wd = wdOf(today()); if (!(wd === 'Sun' || (wd === 'Mon' && n.getHours() < 12))) return '';
+  const a = cvAheadData(); if (cvLoadLS('cvAheadHide:' + a.mon)) return '';
+  const list = Object.entries(a.days).filter(([, l]) => l.length);
+  const dayCard = ([d, l]) => `<button type="button" class="cvad" data-cvday="${d}"><b>${esc(calDayLabel(d))}</b>${l.slice(0, 5).map(([e, x]) => `<span>${e} ${esc(x)}</span>`).join('')}${l.length > 5 ? `<small class="muted">+${l.length - 5} more</small>` : ''}</button>`;
+  return `<section class="panel cvahead ${where}"><div class="lph3"><h3 class="mh">📆 Your week ahead</h3><span class="cvahb">${where === 'today' ? '<button class="chip link" data-act="go" data-v="plan/week">Calendar</button>' : ''}<button type="button" class="chip link" data-cvahead="${a.mon}" aria-label="Hide for this week">Hide</button></span></div>
+    <p class="lnone muted">${esc(shortDate(a.mon))} to ${esc(shortDate(a.sun))}: from every part of the app.</p>
+    ${list.length ? `<div class="cvadays">${list.map(dayCard).join('')}</div>` : quiet('A quiet week ahead. Nothing from your lists yet.')}
+    ${a.prep.length ? `<div class="cvprep"><b>To prepare</b>${a.prep.slice(0, 6).map(([e, x]) => `<span>${e} ${esc(x)}</span>`).join('')}</div>` : ''}</section>`;
+}
+
+/* the month at a glance: a coloured dot per kind of thing on each day, a legend, tap a day for its list */
+const CV_DOTS = [['appt', 'Appointments'], ['wo', 'Workouts'], ['period', 'Period'], ['bill', 'Bills'], ['post', 'Posts'], ['bday', 'Birthdays'], ['ext', 'Your calendars']];
+function cvDotKind(e) {
+  const id = String(e.id);
+  if (/^(appt|note):/.test(id)) return 'appt'; if (id.startsWith('ics:')) return 'ext';
+  if (id.startsWith('wo:') || (id.startsWith('rtn:') && e.cat === 'body')) return 'wo';
+  if (id.startsWith('bill:')) return 'bill'; if (id.startsWith('post:')) return 'post';
+  if (id.startsWith('gift:') && L.byId[id.slice(5)]?.occasion === 'Birthday') return 'bday';
+  return '';
+}
+function cvMonthDots(host, c, from, to) {
+  const cells = host.querySelectorAll('.calmonth .calday[data-calday]'); if (!cells.length) return;
+  let ev = []; try { ev = calEvents(from, to); } catch {}
+  const by = {}; const put = (d, k) => { (by[d] ||= new Set()).add(k); };
+  for (const e of ev) { const k = cvDotKind(e); if (k) put(e.date, k); }
+  if (!c.off.has('life')) for (const { d } of cvPeopleBdays(from, to)) put(d, 'bday');
+  try { if (!c.off.has('body')) { const cm = cycleMarks(from, to); for (const [d, m] of Object.entries(cm)) if (m.type === 'period' || m.type === 'predict') put(d, 'period'); } } catch {}
+  for (const r of cvSugs()) if (r.date >= from && r.date <= to) put(r.date, 'sug');
+  const seen = new Set();
+  cells.forEach(cell => { const d = cell.dataset.calday, s = by[d]; const n = ev.filter(e => e.date === d).length;
+    const dots = s ? [...CV_DOTS.map(x => x[0]), 'sug'].filter(k => s.has(k)) : []; dots.forEach(k => seen.add(k));
+    cell.querySelector('.caldh')?.insertAdjacentHTML('afterend', `<button type="button" class="cvdots" data-cvday="${d}" aria-label="${esc(calDayLabel(d))}: ${plural(n, 'thing')}">${dots.map(k => `<i class="cvd cvd-${k}"></i>`).join('')}${n ? `<small>${n}</small>` : ''}</button>`); });
+  const leg = CV_DOTS.filter(([k]) => seen.has(k));
+  host.querySelector('.calmonth')?.insertAdjacentHTML('afterend', `<div class="cvlegend">${leg.map(([k, l]) => `<span><i class="cvd cvd-${k}"></i>${esc(l)}</span>`).join('')}${seen.has('sug') ? '<span><i class="cvd cvd-sug"></i>Suggestions</span>' : ''}${leg.length ? '' : '<span class="muted">Dots show appointments, workouts, period, bills, posts and birthdays.</span>'}</div>`);
+}
+// one day as a list: what is planned and what is suggested, each one tap away
+function cvDaySheet(d) {
+  let ev = []; try { ev = calEvents(d, d); } catch {}
+  const bd = cvPeopleBdays(d, d).filter(({ p }) => !ev.some(e => String(e.id).startsWith('gift:') && norm(L.byId[String(e.id).slice(5)]?.for) === norm(p.name)));
+  const sg = cvSugs().filter(r => r.date === d);
+  for (const e of ev) (L.calMap ||= {})[e.id] ||= e;
+  const sh = C.sheet({ title: calDayLabel(d), body: `<div class="cvdayl">${ev.map(e => `<button type="button" class="calsrow cal-${e.cat}" data-cvdayopen="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''}><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(e.time ? e.time.slice(0, 5) : e.sub || '')}</small></button>`).join('')}
+    ${bd.map(({ p }) => `<button type="button" class="calsrow cal-life" data-act="open" data-id="${p.id}"><span class="caldot"></span><span>🎂 ${esc(p.name)}'s birthday</span><small class="muted">person</small></button>`).join('')}
+    ${sg.map(cvSugChip).join('')}${ev.length || bd.length || sg.length ? '' : quiet('Nothing on this day yet.')}</div>
+    <div class="cvdaybtns"><button type="button" class="btn small" data-cvdaygo>Open the day</button><button type="button" class="btn small primary" data-cvdayadd>Add something</button></div>` });
+  sh.addEventListener('click', ev2 => {
+    const o = ev2.target.closest('[data-cvdayopen]'); if (o) { C.closeSheet(); setTimeout(() => calSheet(o.dataset.cvdayopen), 0); return; }
+    if (ev2.target.closest('[data-act="open"]')) { C.closeSheet(); return; }
+    if (ev2.target.closest('[data-cvdaygo]')) { C.closeSheet(); const c = calLoad(); c.date = d; c.view = 'day'; C.render(); }
+    if (ev2.target.closest('[data-cvdayadd]')) { C.closeSheet(); setTimeout(() => calAdd(d), 0); }
+  });
+}
+// on a phone the month shows dots only, so a tap anywhere on a day opens its list
+document.addEventListener('click', e => {
+  if (!C || innerWidth > 760) return; const cell = e.target.closest?.('.calmonth .calday[data-calday]'); if (!cell || e.target.closest('.sheet')) return;
+  e.preventDefault(); e.stopPropagation(); cvDaySheet(cell.dataset.calday);
+}, true);
+
+/* the hook after the Calendar renders: refresh her calendars, fill the rhythm, and add the planner parts per view */
+function cvAfter(host) {
+  try {
+    cvIcsRefresh(); cvRhythmFill();
+    const c = calLoad(), [from, to] = calRange(c), t = today();
+    host.querySelector('.caltools .calnav')?.insertAdjacentHTML('beforeend', '<button type="button" class="btn small cvsetbtn" data-cvset aria-label="Rhythm and calendars">🔁 Rhythm and calendars</button>');
+    const split = host.querySelector('.calsplit'); if (!split) return;
+    const sgs = cvSugs().filter(r => r.date >= from && r.date <= to), open = sgs.filter(r => r.date >= t);
+    let top = cvAheadHTML('cal');
+    if (open.length) top += `<div class="sugbar cvsugbar"><span>✨ <b>${plural(open.length, 'suggestion')}</b> from your free time and week rhythm. Only what you accept counts.</span><button type="button" class="btn small primary" data-cvsugall data-from="${t > from ? t : from}" data-to="${to}">Accept all ${open.length}</button></div>`;
+    if (c.view === 'week') top += cvFreeStrip(c);
+    if (top) split.insertAdjacentHTML('beforebegin', `<div class="cvtop">${top}</div>`);
+    if (c.view === 'month') cvMonthDots(host, c, from, to);
+    // her calendars keep their own colour in the side lists too
+    host.querySelectorAll('[data-cal^="ics:"]').forEach(el => { const e = L.calMap?.[el.dataset.cal]; if (e?.color) el.style.setProperty('--c', e.color); });
+    const byDay = {}; for (const r of sgs) (byDay[r.date] ||= []).push(r);
+    for (const [d, l] of Object.entries(byDay)) {
+      const html = `<div class="cvsugs">${l.sort((a, b) => (a.time || '').localeCompare(b.time || '')).map(cvSugChip).join('')}</div>`;
+      if (c.view === 'week' || c.view === '3day') { const col = host.querySelector(`.calcol[data-calday="${d}"]`); if (!col) continue; col.querySelector(':scope > .lnone')?.remove(); col.querySelector('.caldh')?.insertAdjacentHTML('afterend', html); }
+      else if (c.view === 'day') host.querySelector('.calone')?.insertAdjacentHTML('afterbegin', html);
+      else if (c.view === 'agenda') {
+        let blk = host.querySelector(`.calag[data-calday="${d}"]`);
+        if (!blk) { const ag = host.querySelector('.calagenda'); if (!ag) continue; ag.querySelector(':scope > .lnone')?.remove(); const nx = [...ag.querySelectorAll('.calag[data-calday]')].find(x => x.dataset.calday > d); nx ? nx.insertAdjacentHTML('beforebegin', `<div class="calag" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}${d === t ? ' · today' : ''}</button></div></div>`) : ag.insertAdjacentHTML('beforeend', `<div class="calag" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}${d === t ? ' · today' : ''}</button></div></div>`); blk = host.querySelector(`.calag[data-calday="${d}"]`); }
+        blk.querySelector('.caldh')?.insertAdjacentHTML('afterend', html);
+      }
+    }
+  } catch (err) { console.error('calendar planner', err); }
+}
+// Today: the open suggestions of the coming week, above the agenda (the week ahead goes in the main column, see todayExtras)
+function cvToday() {
+  try {
+    cvIcsRefresh(); cvRhythmFill();
+    const t = today(), n = cvSugs().filter(r => r.date >= t && r.date <= addDays(t, 6)).length;
+    return (n ? `<button type="button" class="sugbar cvsugbar cvtsug" data-act="go" data-v="plan/week"><span>✨ <b>${plural(n, 'suggestion')}</b> in your Calendar this week, from your free time and week rhythm</span><span class="chip link">Review</span></button>` : '');
+  } catch (err) { console.error('today planner', err); return ''; }
+}
 
 /* ---------- Life: an overview and an analysis per group (Mind, Body, Plans, Wishlists) ----------
    Analyses look back over a period (7 days, 30 days, 3 months or a year; 30 days to start) and compare it with the
@@ -14509,7 +14876,7 @@ async function calFeedSync(force) {
   const now = Date.now(); if (!force && L.calFeedAt && now - L.calFeedAt < 10 * 60e3) return;
   L.calFeedAt = now;
   let ev; try { ev = calEvents(addDays(today(), -30), addDays(today(), 120), true); } catch { return; }
-  const items = ev.map(e => ({ id: e.id, cat: e.cat, date: e.date, time: e.time || '', title: e.title, sub: e.sub || '', imp: !!e.imp, done: !!e.done }));
+  const items = ev.filter(e => e.cat !== 'ext').map(e => ({ id: e.id, cat: e.cat, date: e.date, time: e.time || '', title: e.title, sub: e.sub || '', imp: !!e.imp, done: !!e.done }));
   // the coloured period days of the app calendar go to your iPhone as one all-day item per day
   try { for (const [d, m] of Object.entries(cycleMarks(addDays(today(), -30), addDays(today(), 120)))) if (m.type === 'period') items.push({ id: 'cy:' + d, cat: 'body', date: d, time: '', title: '🩸 Period' + (m.n ? ' day ' + m.n : ''), sub: '', imp: false, done: false }); } catch {}
   items.sort((a, b) => a.date.localeCompare(b.date));
@@ -14524,7 +14891,7 @@ function icalPanel() {
   const tok = C.prefs().calToken, feed = recs('calfeed')[0];
   return `<section class="panel setpanel"><h3>Calendar on your iPhone</h3><p class="muted">Every section as its own calendar on your iPhone, in the colours of your brand board. Your iPhone fetches it every hour; the app updates it when you open it.</p>
     ${tok ? `<div class="fset"><div><b>Your key</b><span>Put this in Supabase as the secret CAL_TOKEN.</span></div><button class="btn small" data-act="icalcopy" data-v="${esc(tok)}">Copy key</button></div>
-      <div class="lrows">${[...CAL_CATS, ['all', 'Everything together']].map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'all' ? '' : `<span class="caldot cal-${k}"></span> `}${esc(l)}</b></span><a class="btn small" href="${esc(icalUrl(k))}">Subscribe</a><button class="chip link" data-act="icalcopy" data-v="${esc(icalUrl(k))}">Copy link</button></div>`).join('')}</div>
+      <div class="lrows">${[...CAL_CATS.filter(([k]) => k !== 'ext'), ['all', 'Everything together']].map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'all' ? '' : `<span class="caldot cal-${k}"></span> `}${esc(l)}</b></span><a class="btn small" href="${esc(icalUrl(k))}">Subscribe</a><button class="chip link" data-act="icalcopy" data-v="${esc(icalUrl(k))}">Copy link</button></div>`).join('')}</div>
       <p class="lnone">${feed?.at ? 'Last updated ' + esc(new Date(feed.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ', ' + plural((feed.items || []).length, 'item') + '.' : 'Not updated yet.'} <button class="chip link" data-act="icaltest">Test connection</button> <button class="chip link" data-act="icalsync">Update now</button></p><p class="lnone" data-icalmsg aria-live="polite"> <button class="chip link" data-act="icalnew">New key</button></p>`
     : `<p class="lnone">Make a key first. It stays private in your own database.</p><button class="btn small primary" data-act="icalnew">Make a key</button>`}</section>`;
 }
