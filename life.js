@@ -4884,7 +4884,9 @@ function fDonut(parts) {
 const fMonth = s => s.slice(0, 7);
 const fMonthName = (m, opts = { month: 'long', year: 'numeric' }) => fromISO(m + '-01').toLocaleDateString('en-GB', opts);
 const fPrevMonth = (m, n = 1) => addMonths(m + '-01', -n).slice(0, 7);
-const fTile = (k, v, h, cls = '') => `<div class="tile"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="h">${h}</div></div>`;
+// a tile that leads somewhere: tap it (or press Enter) and the app opens the page with the details behind the number
+const goAttr = go => go ? ` data-act="go" data-v="${go}" role="link" tabindex="0"` : '';
+const fTile = (k, v, h, cls = '', go = '') => `<div class="tile${go ? ' tlink' : ''}"${goAttr(go)}><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="h">${h}</div></div>`;
 function fPace() {
   const ev = recs('ftx').filter(x => fEveryday(x) && x.date <= today()); if (!ev.length) return { pace: 0, days: 0 };
   // the days you actually wrote something down, so time away doesn't water down your usual
@@ -5494,14 +5496,17 @@ function moneyToday(host) {
   const run = st.pay ? `<div class="mdots">${runDays.map(d => `<i class="${d < t ? 'past' : d === t ? 'now' : ''}"></i>`).join('')}<i class="pay" title="Payday"></i></div>
     <div class="mpair"><p><span>Left to last</span><b>${fSigned(st.until)}</b></p><p><span>Each day</span><b>${fSigned(st.perDay)}</b></p></div>` : quiet('Set your payday under Accounts.');
   const w0 = addDays(t, -6), w7 = tx.filter(x => x.date >= w0 && x.date <= t);
-  const last7 = `<div class="mpair col"><p><span>Spent</span><b>${eur(fSum(w7.filter(fEveryday)))}</b></p><p><span>Bills paid</span><b>${eur(fSum(w7.filter(x => !fEveryday(x) && !fMoved(x))))}</b></p><p><span>Money in</span><b>${eur(fSum(recs('fincome').filter(i => i.date >= w0 && i.date <= t)))}</b></p></div>`;
+  const last7 = `<div class="mpair col"><p class="tlink"${goAttr('money/spending')}><span>Spent</span><b>${eur(fSum(w7.filter(fEveryday)))}</b></p><p class="tlink" data-jump="m-paid" role="link" tabindex="0"><span>Bills paid</span><b>${eur(fSum(w7.filter(x => !fEveryday(x) && !fMoved(x))))}</b></p><p class="tlink"${goAttr('money/repeats')}><span>Money in</span><b>${eur(fSum(recs('fincome').filter(i => i.date >= w0 && i.date <= t)))}</b></p></div>`;
+  /* recently paid bills: the last month of repeats and other bills that went out, newest first */
+  const paidRecent = tx.filter(x => x.date >= addDays(t, -30) && x.date <= t && !fEveryday(x) && !fMoved(x) && !x.transfer).sort((a, b) => (b.date + fSeq(b)).localeCompare(a.date + fSeq(a))).slice(0, 8);
+  const paidList = paidRecent.length ? `<div class="mlist">${paidRecent.map(x => `<button class="mup" data-act="open" data-id="${x.id}"><span class="mdate"><b>${fromISO(x.date).getDate()}</b>${esc(fromISO(x.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><span class="lmain"><b>${esc(x.name || 'Bill')}</b><span>${esc([x.category && L.byId[x.category] ? relName(x.category) : '', relDay(x.date)].filter(Boolean).join(' · '))}</span></span><b class="mamt">${eur(num(x.amount))}</b></button>`).join('')}</div>` : quiet('Bills you pay show up here.');
   /* goals, debt, net worth */
   const owned = [...st.bal.entries()].reduce((n, [id, b]) => n + (!isOwe(L.byId[id]) && b != null ? b : 0), 0);
   const owed = recs('fdebts').reduce((n, d) => n + Math.max(0, fDebtBal(d)), 0);
-  const tile = (k, v, h, bar) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="h">${h}</div>${bar != null ? `<span class="lprog mprog"><i style="width:${Math.min(100, bar)}%"></i></span>` : ''}</div>`;
+  const tile = (k, v, h, bar, go = '') => `<div class="tile${go ? ' tlink' : ''}"${goAttr(go)}><div class="k">${k}</div><div class="v">${v}</div><div class="h">${h}</div>${bar != null ? `<span class="lprog mprog"><i style="width:${Math.min(100, bar)}%"></i></span>` : ''}</div>`;
   const goals = recs('fgoals').filter(g => !g.done), gT = fSum(goals, 'target'), gS = fSum(goals, 'saved');
-  const tiles = `<div class="tiles" id="m-net">${tile('Goals', goals.length ? eur(gS) : '—', goals.length ? `of ${eur(gT)} across ${plural(goals.length, 'goal')}` : 'Add something to save for.', goals.length && gT ? 100 * gS / gT : null)}${tile('Spent this pay', eur(spentPay), `${envelopes ? `of ${fEur0(envelopes)} in your plan · ` : ''}${st.pay ? plural(st.days, 'day') + ' to payday' : ''}`, envelopes ? 100 * spentPay / envelopes : null)}
-    ${tile('Net worth', fSigned(owned - owed), `${eur(owned)} owned, ${eur(owed)} owed`)}${tile('Debt-free', owed > 0.5 ? 'Not yet' : 'Yes', owed > 0.5 ? `${eur(owed)} to go` : 'Nothing owed')}
+  const tiles = `<div class="tiles" id="m-net">${tile('Goals', goals.length ? eur(gS) : '—', goals.length ? `of ${eur(gT)} across ${plural(goals.length, 'goal')}` : 'Add something to save for.', goals.length && gT ? 100 * gS / gT : null, 'money/plan')}${tile('Spent this pay', eur(spentPay), `${envelopes ? `of ${fEur0(envelopes)} in your plan · ` : ''}${st.pay ? plural(st.days, 'day') + ' to payday' : ''}`, envelopes ? 100 * spentPay / envelopes : null, 'money/spending')}
+    ${tile('Net worth', fSigned(owned - owed), `${eur(owned)} owned, ${eur(owed)} owed`, null, 'money/networth')}${tile('Debt-free', owed > 0.5 ? 'Not yet' : 'Yes', owed > 0.5 ? `${eur(owed)} to go` : 'Nothing owed', null, 'money/debt')}
 </div>`;
   /* everyday spending this pay */
   /* spending per category this pay: donut and a table of budget, spent and left (money moved to savings left out) */
@@ -5527,7 +5532,7 @@ function moneyToday(host) {
   const recent = every.filter(x => x.date <= t).sort((a, b) => (b.date + fSeq(b)).localeCompare(a.date + fSeq(a))).slice(0, 2);
   const chipRow = `<div class="mchips">${recent.map(x => `<button class="chip mrecent" data-act="frepeat" data-id="${x.id}">${esc(x.name || 'Again')} ${eur(num(x.amount))}</button>`).join('')}${chips.map(c => `<button class="chip" data-act="fchip" data-id="${c.id}">${esc(titleOf(c))} ${eur(num(c.amount))}</button>`).join('')}</div>`;
   const pts = fProject(st, 30).pts, low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]);
-  const jump = [['m-safe', 'Safe to spend'], ['m-look', 'Worth a look'], ['m-wins', 'Small wins'], ['m-next', 'Next 30 days'], ['m-pay', 'Payments coming'], ['m-days', fMode() === 'pay' && st.pay ? 'Every day this pay' : 'Every day this month'], ['m-went', 'Where the money went'], ['m-net', 'Goals, debt, net worth'], ['m-cats', 'Per category'], ['m-months', 'Month by month'], ['m-big', 'Biggest spending'], ...(allWishes().length || wishBudget() ? [['m-wish', 'Wishlists']] : []), ...(recs('faccounts').some(x => x.type === 'Pot') ? [['m-pots', 'Pots']] : []), ...(recs('fbills').some(b => b.type === 'Subscription' && b.active !== false) ? [['m-subs', 'Subscriptions']] : [])];
+  const jump = [['m-safe', 'Safe to spend'], ['m-look', 'Worth a look'], ['m-wins', 'Small wins'], ['m-next', 'Next 30 days'], ['m-pay', 'Payments coming'], ['m-days', fMode() === 'pay' && st.pay ? 'Every day this pay' : 'Every day this month'], ['m-went', 'Where the money went'], ['m-paid', 'Recently paid'], ['m-net', 'Goals, debt, net worth'], ['m-cats', 'Per category'], ['m-months', 'Month by month'], ['m-big', 'Biggest spending'], ...(allWishes().length || wishBudget() ? [['m-wish', 'Wishlists']] : []), ...(recs('faccounts').some(x => x.type === 'Pot') ? [['m-pots', 'Pots']] : []), ...(recs('fbills').some(b => b.type === 'Subscription' && b.active !== false) ? [['m-subs', 'Subscriptions']] : [])];
   host.innerHTML = `<div class="viewhead dviewhead"><h1>${esc(window.APP_GREETING?.().hello || (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'))}</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span><div class="spacer"></div><button class="btn small" data-act="fcheck">Check my money</button><button class="btn small primary" data-act="new" data-v="ftx">+ Add spending</button></div>
   ${fDupNote()}${sortCardHTML('money')}<nav class="mjump" aria-label="On this page">${jump.map(([id, l]) => `<button class="chip" data-jump="${id}">${l}</button>`).join('')}</nav>
   <div class="mtop">${safe}${MP('Small wins', `${wins.join('')}<p class="lnone">${nWin ? `${nWin} down. That counts.` : 'Start with one.'}${streak > 1 ? ` 🔥 ${streak} days in a row.` : ''}</p>`, `<span class="lnone">${nWin} of ${W.picks.length}</span>`, 'wins')}</div>
@@ -5538,6 +5543,7 @@ function moneyToday(host) {
   ${MP('Payments coming', cal, `<span class="lnone">${eur(outNext)} going out · <span class="mgood">+${eur(inNext)}</span> coming in · next 5 weeks</span>`, 'pay')}
   <div class="mrow2">${MP(perPay ? 'Every day this pay' : 'Every day this month', heat, `<span class="lnone">${eur(monthSpend / Math.max(1, past.length))} a day so far</span>`, 'days')}${MP('Where the money went', went, mLink('Purchases', 'money/spending'), 'went')}</div>
   <div class="mrow2">${MP('Run to payday', run, `<span class="lnone">${st.pay ? plural(st.days, 'day') + ' left' : ''}</span>`)}${MP('Last 7 days', last7, `<span class="lnone">${esc(shortDate(w0))} – ${esc(shortDate(t))}</span>`)}</div>
+  ${MP('Recently paid', paidList, mLink('All repeats', 'money/repeats'), 'paid')}
   ${tiles}
   ${MP('Spending per category', bars + chipRow, mLink('Open spending', 'money/spending'), 'cats')}
   ${MP('Month by month', monthly, `<span class="lnone">money in and out, own transfers left out</span>`, 'months')}
@@ -14713,7 +14719,7 @@ function delta(cur, prev, unit = '', better = 1) {
   if (!pct) return '<span class="adelta">same as previous period</span>';
   return `<span class="adelta ${d * better > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs previous period</span>`;
 }
-const aTile = (k, v, sub) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="h">${sub || ''}</div></div>`;
+const aTile = (k, v, sub, go = '') => `<div class="tile${go ? ' tlink' : ''}"${goAttr(go)}><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="h">${sub || ''}</div></div>`;
 // a small line chart: one series, points, a dashed average line, a title per point for hover
 function aLine(days, vals, { label, unit = '', max } = {}) {
   const pts = vals.map((v, i) => [i, v]).filter(p => p[1] != null);
@@ -19267,3 +19273,5 @@ return {
   }
 };
 })();
+// a tile or row that leads to a page also opens with Enter or Space, like a link
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t?.matches?.('[role="link"][data-act], [role="link"][data-jump]')) { e.preventDefault(); t.click(); } });
