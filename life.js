@@ -3658,13 +3658,13 @@ const nlOn = d => recs('nlog').find(x => x.date === d);
 const STEP_GOALS = { office: 10000, home: 6000, off: 8000, weekend: 8000 };
 const stepGoals = () => ({ ...STEP_GOALS, ...(C?.prefs?.().stepGoals || {}) });
 const stepsOn = d => num(nlOn(d)?.steps);
-const stepGoal = d => num(stepGoals()[dayType(d)]) || 8000;
+const stepGoal = d => num((C?.prefs?.().stepGoals || {})[dayType(d)]) || stepGoalMain();
 const fmtSteps = n => n == null ? '–' : Math.round(n).toLocaleString('en-GB');
 function stepsPanel() {
   const t = today(), y = addDays(t, -1), days = [...Array(7).keys()].map(i => addDays(t, i - 6));
-  const box = (d, label) => { const v = stepsOn(d), g = stepGoal(d), pct = v == null ? 0 : Math.min(100, Math.round(100 * v / g)); return `<div class="stepbox"><span>${label} · ${esc(DAYTYPE_LABEL[dayType(d)] || '')}</span><b>${fmtSteps(v)}</b><div class="stepbar"><i style="width:${pct}%"></i></div><small>${v == null ? 'not in yet' : `${pct}% of ${fmtSteps(g)}`}</small></div>`; };
+  const box = (d, label) => { const v = stepsOn(d), g = stepGoal(d), pct = v == null ? 0 : Math.min(100, Math.round(100 * v / g)); return `<div class="stepbox"><span>${label} · ${esc(DAYTYPE_LABEL[dayType(d)] || '')}</span><b>${fmtSteps(v)}</b><div class="stepbar"><i style="width:${pct}%"></i></div><small>${v == null ? 'not in yet' : `${fmtSteps(v)} of ${fmtSteps(g)}`}</small></div>`; };
   const hit = days.filter(d => (stepsOn(d) ?? -1) >= stepGoal(d)).length;
-  return panel('👣 Steps', `<div class="stepgrid">${box(y, 'Yesterday')}${box(t, 'Today')}</div><p class="lnone">Goal reached on ${hit} of the last 7 days.</p>`, ['fit/stats', 'More']);
+  return panel('👣 Steps', `<div class="stepgrid">${box(y, 'Yesterday')}${box(t, 'Today')}</div><p class="lnone">Goal reached on ${hit} of the last 7 days.</p>${walkNudge(t)}${walkSugRows(t)}`, ['fit/stats', 'More']);
 }
 const waterOn = d => recs('water').find(w => w.date === d);
 const nlScore = (r, d = r?.date) => { if (!r && !waterOn(d)) return 0; const m = [].concat(r?.meals || []); const wg = Number(C?.prefs?.().waterGoal) || 8; return m.length + (r?.snack ? 1 : 0) + ((num(r?.veg) || 0) >= VEG_GOAL ? 1 : 0) + ((num(r?.fruit) || 0) >= 1 ? 1 : 0) + (r?.nosoda ? 1 : 0) + ((waterOn(d)?.glasses || 0) >= wg ? 1 : 0); };
@@ -5435,7 +5435,8 @@ function rtnOccSheet(pid, d) {
 }
 /* doing it: step by step with video, timer and rest, or as a checklist */
 function rtnRun(id, d = today(), mode = 'steps', pid = '') {
-  const r = L.byId[id]; if (!r) return; const steps = rtnStepsFor(r, d); if (!steps.length) { C.toast('Add steps first'); return rtnBuilder(id); }
+  if (L.byId[id]?.area === 'Workout' && !RD.pass) return readyGate(d, () => rtnRun(id, d, mode, pid));
+  const r = L.byId[id]; if (!r) return; const RDY = r.area === 'Workout' ? rdOf(d) : null, setsOf = s => { const n = num(s.sets) || 0; return RDY?.pick === 'lighter' && n > 1 ? n - 1 : n; }; const steps = rtnStepsFor(r, d); if (!steps.length) { C.toast('Add steps first'); return rtnBuilder(id); }
   const nightTxt = r.cycle ? nightLabel(cycNight(r, d)) : '';
   const p = pid ? L.byId[pid] : null, prog = new Set([].concat((p?.prog || {})[d] || []));
   // a brushing session (from Apple Health or added by you) in the same part of the day ticks Brush teeth off
@@ -5446,12 +5447,12 @@ function rtnRun(id, d = today(), mode = 'steps', pid = '') {
   const finish = async () => {
     clearInterval(timer);
     if (p) await save(p, { done: [...new Set([...[].concat(p.done || []), d])] });
-    if (r.area === 'Workout') { const m = rtnMins(r); await create('workouts', { date: d, type: /pilates/i.test(titleOf(r)) ? 'Pilates' : /yoga/i.test(titleOf(r)) ? 'Yoga' : 'Strength', minutes: String([15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a)), done: true, notes: `Routine: ${titleOf(r)}` }).catch(() => {}); }
+    if (r.area === 'Workout') { const m = rtnMins(r); await create('workouts', { date: d, type: /pilates/i.test(titleOf(r)) ? 'Pilates' : /yoga/i.test(titleOf(r)) ? 'Yoga' : 'Strength', minutes: String([15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a)), done: true, notes: `Routine: ${titleOf(r)}`, ...(RDY ? { ready: rdData(RDY) } : {}) }).catch(() => {}); }
     C.closeSheet(); C.toast(`${rtnEmo(r)} ${titleOf(r)} done. Well done!`); C.render();
   };
-  const listBody = () => `${nightTxt ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<div class="rlist">${steps.map(s => `<button type="button" class="rli ${prog.has(s.id) ? 'on' : ''}" data-lt="${s.id}"><span class="sttick">${prog.has(s.id) ? '✓' : ''}</span><span class="rsm"><b>${esc(stepName(s))}</b><small>${esc([s.s, stepSub(s)].filter(Boolean).join(' · '))}</small></span>${stepUrl(s) ? `<a class="chip small" href="${esc(stepUrl(s))}" target="_blank" rel="noopener">▶</a>` : ''}</button>`).join('')}</div>`;
-  const stepBody = () => { const s = steps[i], sets = num(s.sets) || 0, secs = num(s.secs) || (num(s.mins) && s.t !== 'video' ? num(s.mins) * 60 : 0), ph = stepPhoto(s), u = stepUrl(s);
-    return `<div class="rrun">${nightTxt && !i ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<p class="mxk">${esc(s.s || '')} · step ${i + 1} of ${steps.length}</p><h2>${esc(stepName(s))}</h2>${sets ? `<p class="rset">Set ${set} of ${sets}${s.reps ? ` · ${esc(s.reps)} reps` : ''}</p>` : s.reps ? `<p class="rset">${esc(s.reps)} reps</p>` : ''}
+  const listBody = () => `${rdNote(RDY)}${nightTxt ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<div class="rlist">${steps.map(s => `<button type="button" class="rli ${prog.has(s.id) ? 'on' : ''}" data-lt="${s.id}"><span class="sttick">${prog.has(s.id) ? '✓' : ''}</span><span class="rsm"><b>${esc(stepName(s))}</b><small>${esc([s.s, stepSub(s)].filter(Boolean).join(' · '))}</small></span>${stepUrl(s) ? `<a class="chip small" href="${esc(stepUrl(s))}" target="_blank" rel="noopener">▶</a>` : ''}</button>`).join('')}</div>`;
+  const stepBody = () => { const s = steps[i], sets = setsOf(s), secs = num(s.secs) || (num(s.mins) && s.t !== 'video' ? num(s.mins) * 60 : 0), ph = stepPhoto(s), u = stepUrl(s);
+    return `<div class="rrun">${!i ? rdNote(RDY) : ''}${nightTxt && !i ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<p class="mxk">${esc(s.s || '')} · step ${i + 1} of ${steps.length}</p><h2>${esc(stepName(s))}</h2>${sets ? `<p class="rset">Set ${set} of ${sets}${s.reps ? ` · ${esc(s.reps)} reps` : ''}</p>` : s.reps ? `<p class="rset">${esc(s.reps)} reps</p>` : ''}
       ${ph ? `<img class="rph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
       ${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">▶ Open the video</a>` : ''}
       ${stepRef(s)?.how || stepRef(s)?.tip ? `<p class="lnone">${esc(stepRef(s).how || stepRef(s).tip)}</p>` : ''}
@@ -5469,7 +5470,7 @@ function rtnRun(id, d = today(), mode = 'steps', pid = '') {
     if (q1('[data-rskip]')) { clearInterval(timer); left = 0; resting = false; return re(); }
     if ((b = q1('[data-rtime]'))) return startT(+b.dataset.rtime, false);
     if (q1('[data-rback]')) { clearInterval(timer); left = 0; i--; set = 1; return re(); }
-    if (q1('[data-rnext]')) { const s = steps[i], sets = num(s.sets) || 0;
+    if (q1('[data-rnext]')) { const s = steps[i], sets = setsOf(s);
       if (sets && set < sets) { set++; const rest = num(s.rest) || (r.area === 'Workout' ? 45 : 0); return rest ? startT(rest, true) : re(); }
       if (i >= steps.length - 1) return finish(); clearInterval(timer); left = 0; i++; set = 1; return re(); }
   });
@@ -7686,10 +7687,12 @@ function woTodayCard() {
 }
 function woRun(id) {
   const w = L.byId[id]; if (!w) return;
+  if (!RD.pass) return readyGate(w.date || today(), () => woRun(id), w);
+  const RDY = rdOf(w.date || today()), lite = RDY?.pick === 'lighter';
   const ex = [].concat(w.exercises?.length ? w.exercises : L.byId[w.plan]?.exercises || []).filter(x => L.byId[x]), start = Date.now();
-  const st = ex.map(e => { const l = lastSet(e), n = num(l?.sets) || 3; return { e, rows: Array.from({ length: n }, () => ({ w: num(l?.weight) ?? '', r: num(l?.reps) || 10, ok: false })) }; });
+  const st = ex.map(e => { const l = lastSet(e), n0 = num(l?.sets) || 3, n = lite && n0 > 1 ? n0 - 1 : n0, kg = num(l?.weight); return { e, rows: Array.from({ length: n }, () => ({ w: kg == null ? '' : lite ? rdLite(kg, weightStep(L.byId[e])) : kg, r: num(l?.reps) || 10, ok: false })) }; });
   let rest = 0, timer = null, msg = '';
-  const body = () => `${msg ? `<p class="wobest">${esc(msg)}</p>` : ''}${rest > 0 ? `<div class="worest"><small>Rest</small><b>${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</b><button class="chip" data-wrskip>Skip</button></div>` : ''}
+  const body = () => `${rdNote(RDY)}${msg ? `<p class="wobest">${esc(msg)}</p>` : ''}${rest > 0 ? `<div class="worest"><small>Rest</small><b>${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</b><button class="chip" data-wrskip>Skip</button></div>` : ''}
     ${st.map((x, i) => { const l = lastSet(x.e); return `<section class="panel worun"><div class="lph3"><h3 class="mh">${esc(relName(x.e))}</h3><small class="muted">${l ? `last ${num(l.sets) || 3} × ${num(l.reps) || 10}${num(l.weight) != null ? ` at ${String(l.weight).replace('.', ',')} kg` : ''}` : 'first time'}${(nx => nx ? ` · <b class="wonext">${esc(nx)}</b>` : '')(nextLine(x.e, w.plan))}</small></div>
       ${x.rows.map((r, j) => `<div class="woset ${r.ok ? 'ok' : ''}"><span>Set ${j + 1}</span><label><input class="finp" inputmode="decimal" data-ww="${i}:${j}" value="${r.w === '' ? '' : String(r.w).replace('.', ',')}" aria-label="Weight set ${j + 1}"> kg</label><label>× <input class="finp" inputmode="numeric" data-wr="${i}:${j}" value="${r.r}" aria-label="Reps set ${j + 1}"></label><button type="button" class="ffck ${r.ok ? 'on' : ''}" data-wok="${i}:${j}" aria-label="Set ${j + 1} done">${r.ok ? '✓' : ''}</button></div>`).join('')}
       <button class="chip link" data-wadd="${i}">+ Set</button></section>`; }).join('')}`;
@@ -7709,7 +7712,7 @@ function woRun(id) {
       clearInterval(timer); const t = today(), rows = [];
       for (const x of st) { const done = x.rows.filter(r => r.ok); if (!done.length) continue; const top = done.reduce((a, b) => (num(b.w) || 0) > (num(a.w) || 0) ? b : a); rows.push({ id: C.uuid(), kind: 'sets', data: { date: t, exercise: x.e, weight: num(top.w) ?? undefined, reps: top.r, sets: done.length, created: Date.now() } }); }
       const mins = Math.max(1, Math.round((Date.now() - start) / 6e4));
-      try { rows.push({ id: w.id, kind: 'workouts', data: { ...dataOf(w), done: true, skipped: false, minutes: w.minutes || String(mins), date: w.date || t } }); await putMany(rows, null, 'Workout logged'); C.closeSheet(); C.toast(`Done: ${plural(rows.length - 1, 'exercise')} in ${mins} min. How was it?`); openEditor('workouts', w.id); } catch { C.toast('Could not save. Please try again.'); }
+      try { rows.push({ id: w.id, kind: 'workouts', data: { ...dataOf(w), ...(RDY ? { ready: rdData(RDY) } : {}), done: true, skipped: false, minutes: w.minutes || String(mins), date: w.date || t } }); await putMany(rows, null, 'Workout logged'); C.closeSheet(); C.toast(`Done: ${plural(rows.length - 1, 'exercise')} in ${mins} min. How was it?`); openEditor('workouts', w.id); } catch { C.toast('Could not save. Please try again.'); }
     }
   });
 }
@@ -8579,6 +8582,7 @@ function todayExtras() {
   try { const p = prepCard(true); if (p) out.meals = p + (out.meals || ''); } catch (e) { console.error(e); }
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
+  try { const b = bodyToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -11291,8 +11295,9 @@ function secOwn(sec) {
   }
   if (sec === 'health') return wrap(healthPanel());
   if (sec === 'fit') { const wk = recs('fsched')[0]; return wrap(`<section class="panel setpanel"><h3>Fitness</h3><div class="fset"><div><b>Workout week</b><span>${esc(wk ? KINDS.fsched.sub(wk) : 'One video workout per day.')}</span></div><button class="btn small" data-act="${wk ? 'open' : 'new'}" ${wk ? `data-id="${wk.id}"` : 'data-v="fsched"'}>${wk ? 'Change' : 'Plan it'}</button></div>
-    <div class="fset"><div><b>👣 Step goal per kind of day</b><span>Office, home and free days come from Plan my week.</span></div></div>
-    <div class="stepgoals">${Object.keys(STEP_GOALS).map(k => `<label class="field"><span>${esc(DAYTYPE_LABEL[k])}</span><input class="finp" type="number" inputmode="numeric" min="0" step="500" data-stepgoal="${k}" value="${stepGoals()[k]}"></label>`).join('')}</div></section>`); }
+    <div class="fset"><div><b>👣 Daily step goal</b><span>Steps from Apple Health on Today and Train. After 16:00 a walk is suggested when you are under 60%.</span></div><input class="finp" type="number" inputmode="numeric" min="1000" max="60000" step="500" data-stepgoalmain value="${stepGoalMain()}" aria-label="Daily step goal"></div>
+    <div class="fset"><div><b>Other goal on some days</b><span>Optional. Empty means your daily goal. Office, home and free days come from Plan my week.</span></div></div>
+    <div class="stepgoals">${Object.keys(STEP_GOALS).map(k => `<label class="field"><span>${esc(DAYTYPE_LABEL[k])}</span><input class="finp" type="number" inputmode="numeric" min="0" step="500" data-stepgoal="${k}" value="${esc((C.prefs().stepGoals || {})[k] ?? '')}" placeholder="${fmtSteps(stepGoalMain())}"></label>`).join('')}</div></section>`); }
   if (sec === 'social') { const acc = recs('accounts'); return wrap(`<section class="panel setpanel"><h3>LTK and income</h3><div class="fset"><div><b>LTK profile link</b><span>Shown on Income, to share with followers.</span></div><input class="finp" type="url" data-ltkset="ltk" value="${esc(C.prefs().ltk || '')}" placeholder="https://www.shopltk.com/explore/..."></div><div class="fset"><div><b>Tax reserve</b><span>Percentage of content income to put aside.</span></div><input class="finp" type="number" min="0" max="60" data-ltkset="contentTax" value="${esc(C.prefs().contentTax ?? 30)}"></div></section><section class="panel setpanel"><h3>Accounts</h3>${acc.length ? `<div class="lrows">${acc.map(row).join('')}</div>` : quiet('Add your Instagram and TikTok so the feed planner shows your profile.')}<button class="btn small mmore" data-act="new" data-v="accounts">+ Account</button></section>`); }
   return '';
 }
@@ -11411,7 +11416,8 @@ document.addEventListener('change', e => {
   if (t.matches?.('[data-intent]')) C.savePrefs({ intent: { week: weekMon(addDays(today(), new Date().getDay() === 0 ? 1 : 0)), text: t.value.trim() } }).then(() => C.toast('Your focus is on Today')).catch(() => {});
   if (t.matches?.('[data-dayset]')) C.savePrefs({ day: { ...(C.prefs().day || {}), [t.dataset.dayset]: t.type === 'number' ? num(t.value) : t.value } }).catch(() => C.toast('Could not save.'));
   if (t.matches?.('[data-pinroom]')) { const m = L.byId[t.dataset.pinroom]; if (m) save(m, { room: t.value }); }
-  if (t.matches?.('[data-stepgoal]')) { const v = Math.round(Number(t.value)); if (v >= 0 && v < 100000) C.savePrefs({ stepGoals: { ...(C.prefs().stepGoals || {}), [t.dataset.stepgoal]: v } }).catch(() => C.toast('Could not save. Try again.')); }
+  if (t.matches?.('[data-stepgoal]')) { const v = Math.round(Number(t.value)), g = { ...(C.prefs().stepGoals || {}) }; if (t.value.trim() === '' || !v) delete g[t.dataset.stepgoal]; else if (v > 0 && v < 100000) g[t.dataset.stepgoal] = v; C.savePrefs({ stepGoals: g }).catch(() => C.toast('Could not save. Try again.')); }
+  if (t.matches?.('[data-stepgoalmain]')) { const v = Math.round(Number(t.value)); if (v >= 1000 && v <= 60000) C.savePrefs({ stepGoal: v }).then(() => C.toast(`👣 Step goal: ${fmtSteps(v)}`)).catch(() => C.toast('Could not save. Try again.')); }
   if (t.matches?.('[data-dkgoal]')) C.savePrefs({ drinkGoal: Number(t.value) }).catch(() => C.toast('Could not save.'));
   if (t.matches?.('[data-dkrem]')) C.savePrefs({ notify: { ...(C.prefs().notify || {}), drink: { on: t.checked } } }).catch(() => C.toast('Could not save.'));
   if (t.matches?.('[data-top3pin]')) { const d = today(); try { localStorage.setItem('top3:' + d, t.value.trim()); } catch {} C.render(); }
@@ -14758,15 +14764,19 @@ function fitWire(host) {
 const painPick = (pre, D) => PAIN_AREAS.map(([k, l]) => `<div class="fset fsetcol"><div><b>${l}</b><span>0 = no pain, 10 = a lot</span></div><div class="painrow">${[...Array(11).keys()].map(n => `<button type="button" class="chip small ${D[pre + k] === n ? 'on' : ''}" data-pain="${pre + k}" data-v="${n}">${n}</button>`).join('')}</div></div>`).join('');
 const DRAFT_KEY = 'aslife-train';
 function trainSheet(pid, d, after) {
-  const p = L.byId[pid]; if (!p) return;
+  if (!RD.pass) return readyGate(d, () => trainSheet(pid, d, after));
+  const p = L.byId[pid]; if (!p) return; const RDY = rdOf(d);
   let D = null; try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (s && s.pid === pid && s.d === d) D = s; } catch {}
   D ||= { pid, d, start: Date.now(), log: planRx(p).map(x => { const last = lastOf(x.id), a = aimOf(x.id);
     // a next time you accepted fills in the sets; otherwise last time's numbers
     if (a) return { ex: x.id, sets: [...Array(num(a.sets) || x.sets).keys()].map(() => ({ kg: a.kg || '', reps: a.reps || '', done: false })) };
     return { ex: x.id, sets: [...Array(x.sets).keys()].map(i => ({ kg: last?.sets?.[i]?.kg ?? last?.top?.kg ?? '', reps: last?.sets?.[i]?.reps ?? x.reps ?? '', done: false })) }; }) };
-  const NX = new Map(D.log.map(x => [x.ex, aimOf(x.ex) ? null : nextFor(x.ex, pid)]));
+  // Ready to train? said Lighter: one set less and about 10% less weight, for this session only
+  if (RDY && D.ready?.pick !== RDY.pick && RDY.pick === 'lighter') for (const x of D.log) { if (x.sets.length > 1) x.sets.pop(); const stp = weightStep(L.byId[x.ex]); x.sets.forEach(st => { if (!st.done && num(st.kg) > 0) st.kg = fmtKg(rdLite(st.kg, stp)); }); }
+  if (RDY) { D.ready = rdData(RDY); if (D.energy == null && RDY.energy) D.energy = { low: 2, ok: 3, great: 5 }[RDY.energy]; }
+  const NX = new Map(D.log.map(x => { const nx = aimOf(x.ex) ? null : nextFor(x.ex, pid); return [x.ex, nx && D.ready?.pick === 'lighter' ? { ...nx, sets: Math.max(1, nx.sets - 1), kg: nx.kg > 0 ? rdLite(nx.kg, nx.step) : nx.kg, why: 'Lighter today: one set less and about 10% less weight.' } : nx]; }));
   const keep = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(D)); } catch {} };
-  const body = () => `<p class="dsub">Before you start</p>${painPick('pb', D)}
+  const body = () => `${rdNote(D.ready)}<p class="dsub">Before you start</p>${painPick('pb', D)}
     <div class="fset fsetcol"><div><b>Energy</b><span>1 = empty, 5 = full of energy</span></div><div class="painrow">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="chip small ${D.energy === n ? 'on' : ''}" data-tset="energy" data-v="${n}">${n}</button>`).join('')}</div></div>
     <p class="dsub">Your exercises</p>
     ${D.log.map((x, i) => { const e = L.byId[x.ex], rx = planRx(p).find(r => r.id === x.ex)?.rx || '';
@@ -14796,7 +14806,7 @@ function trainSheet(pid, d, after) {
       const log = D.log.map(x => ({ ex: x.ex, sets: x.sets.map(s => ({ kg: num(String(s.kg).replace(',', '.')), reps: num(s.reps), done: !!s.done })) }));
       const mins = Math.max(10, Math.round((Date.now() - (D.start || Date.now())) / 60000));
       const data = { date: d, plan: pid, name: titleOf(p), type: p.type?.includes('Cardio') ? 'Cardio' : 'Strength', done: true, skipped: false, minutes: mins > 240 ? undefined : mins, log,
-        ...(D.energy ? { energy: D.energy } : {}), ...(D.rpe ? { rpe: D.rpe, intensity: D.rpe <= 4 ? 'Easy' : D.rpe <= 7 ? 'Moderate' : 'Hard' } : {}), ...(D.mood ? { mood: D.mood } : {}), ...(D.notes ? { notes: D.notes } : {}),
+        ...(D.energy ? { energy: D.energy } : {}), ...(D.rpe ? { rpe: D.rpe, intensity: D.rpe <= 4 ? 'Easy' : D.rpe <= 7 ? 'Moderate' : 'Hard' } : {}), ...(D.mood ? { mood: D.mood } : {}), ...(D.notes ? { notes: D.notes } : {}), ...(D.ready ? { ready: D.ready } : {}),
         exercises: log.filter(x => x.sets.some(s => s.done)).map(x => x.ex) };
       for (const [k] of PAIN_AREAS) for (const pre of ['pb', 'pa']) if (D[pre + k] != null) data[pre + k] = D[pre + k];
       for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
@@ -14830,6 +14840,130 @@ function checkSheet(time, after) {
       C.closeSheet(); C.toast('Saved in your logbook'); after?.();
     } });
 }
+/* ---------- Body as trainer: Ready to train?, steps and desk breaks (29 Nov) ----------
+   Rules on her own data, no AI. What the app proposes stays a suggestion she accepts or skips. */
+// Ready to train?: sleep and cycle fill in by themselves, one tap for soreness and energy, then Lighter, Full or Rest for this session only
+const RD = { on: null, pass: false };
+const RD_SORE = [['none', 'None'], ['bit', 'A bit'], ['sore', 'Sore']], RD_EN = [['low', 'Low'], ['ok', 'OK'], ['great', 'Great']];
+const rdLite = (kg, step = 2.5) => { const v = num(kg); return v > 0 ? Math.max(step, Math.round(v * .9 / step) * step) : kg; };
+const rdOf = d => RD.on && RD.on.d === d ? RD.on : null;
+const rdData = r => r ? { sleep: r.sleep, phase: r.phase, sore: r.sore, energy: r.energy, pick: r.pick } : undefined;
+function rdFacts(d) {
+  const s = recs('sleep').find(x => x.date === d), sleep = s ? sleepHours(s) : null;
+  let phase = null, cday = 0, late = false;
+  try { phase = phaseOnDate(d); const st = recs('cycles').map(c => c.start).filter(x => x && x <= d).sort().pop(); if (st) cday = diffDays(st, d) + 1;
+    const nx = cycleStats().next; late = phase === 'Luteal' && !!nx && nx >= d && diffDays(d, nx) <= 4; } catch {}
+  return { sleep, phase, cday, late, p12: phase === 'Period' && cday >= 1 && cday <= 2 };
+}
+function rdSuggest(f, sore, energy) {
+  const why = [];
+  if (f.sleep != null && f.sleep < 6) why.push(`only ${hoursHM(f.sleep)} of sleep`);
+  if (sore === 'sore') why.push('sore muscles');
+  if (energy === 'low') why.push((f.late || f.p12) ? `low energy ${f.late ? 'in the last days before your period' : `on day ${f.cday} of your period`}` : 'low energy');
+  if (f.sleep != null && f.sleep < 5 && sore === 'sore') return { pick: 'rest', why };
+  return { pick: why.length ? 'lighter' : 'full', why };
+}
+const RD_PICK = { lighter: ['🌿', 'Lighter', 'Same exercises, one set less, about 10% less weight.'], full: ['💪', 'Full', 'Your session as planned.'], rest: ['😌', 'Rest', 'Rest today, with a 20-minute walk or stretch.'] };
+function readyGate(d, go, wo) {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('readyCheck') || '{}')[d] || {}; } catch {}
+  const f = rdFacts(d), A = { sore: saved.sore || '', energy: saved.energy || '' };
+  const seg = (k, opts, lab) => `<div class="rdq"><b>${lab}</b><div class="seg rdseg" role="group" aria-label="${lab}">${opts.map(([v, l]) => `<button type="button" data-rdset="${k}" data-v="${v}" aria-pressed="${A[k] === v}">${l}</button>`).join('')}</div></div>`;
+  const body = () => { const s = rdSuggest(f, A.sore, A.energy), p = RD_PICK[s.pick];
+    return `<div class="rdfacts"><div><span>😴 Sleep last night</span><b>${f.sleep != null ? hoursHM(f.sleep) : 'no data'}</b></div>${f.phase ? `<div><span>🌱 Cycle</span><b>${esc(f.phase)}${f.cday ? ` · day ${f.cday}` : ''}</b></div>` : ''}</div>
+      ${seg('sore', RD_SORE, 'Soreness')}${seg('energy', RD_EN, 'Energy')}
+      <div class="rdsug rd-${s.pick}"><b>${p[0]} Suggested: ${p[1]}</b><small>${esc(p[2])}${s.why.length ? ` Because of ${esc(s.why.join(', '))}.` : ''}</small></div>`; };
+  const foot = () => { const s = rdSuggest(f, A.sore, A.energy).pick; return ['rest', 'lighter', 'full'].map(k => `<button type="button" class="btn${k === s ? ' primary' : ''}" data-rdpick="${k}">${RD_PICK[k][0]} ${RD_PICK[k][1]}</button>`).join(''); };
+  const sh = C.sheet({ title: 'Ready to train?', body: `<div data-rdbody>${body()}</div>`, foot: `<div class="rdfoot" data-rdfoot>${foot()}</div>` });
+  sh.classList.add('rdsheet');
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.rdset) { const k = b.dataset.rdset; A[k] = A[k] === b.dataset.v ? '' : b.dataset.v; sh.querySelector('[data-rdbody]').innerHTML = body(); sh.querySelector('[data-rdfoot]').innerHTML = foot(); return; }
+    if (!b.dataset.rdpick) return;
+    const ready = { sleep: f.sleep, phase: f.phase, sore: A.sore || null, energy: A.energy || null, pick: b.dataset.rdpick };
+    try { const all = JSON.parse(localStorage.getItem('readyCheck') || '{}'); for (const k of Object.keys(all)) if (k < addDays(today(), -7)) delete all[k]; all[d] = ready; localStorage.setItem('readyCheck', JSON.stringify(all)); } catch {}
+    C.closeSheet();
+    if (ready.pick === 'rest') {
+      const w = wo || recs('workouts').find(x => x.date === d && !x.done);
+      try { if (w) await save(w, { ready });
+        if (!L.all.some(x => x.kind === 'workouts' && x.date === d && x.rest20)) await create('workouts', { date: d, type: 'Walk', minutes: '15', name: '20-minute walk or stretch', notes: 'Rest day: an easy walk or a stretch helps you recover.', sug: true, done: false, rest20: true, ready });
+      } catch (err) { console.error(err); }
+      C.toast('😌 Rest today. A 20-minute walk or stretch is suggested on Today.'); C.render(); return;
+    }
+    RD.on = { d, ...ready }; RD.pass = true;
+    try { go(); } finally { RD.pass = false; }
+  });
+}
+const rdNote = r => r?.pick === 'lighter' ? `<p class="rdnote">🌿 Lighter today: same exercises, one set less, about 10% less weight.</p>` : '';
+
+// Steps: one goal (10,000 unless she changes it), a compact bar, and a walk suggestion after 16:00 when she is behind
+const stepGoalMain = () => num(C?.prefs?.().stepGoal) || 10000;
+const stepsBar = d => { const v = stepsOn(d), g = stepGoal(d), pct = v == null ? 0 : Math.min(100, Math.round(100 * v / g));
+  return `<button type="button" class="bsteps" data-act="go" data-v="fit/stats"><span class="bsring" style="--p:${pct}%"><i>👣</i></span><span class="bsm"><b>${fmtSteps(v)} <small>of ${fmtSteps(g)} steps</small></b><span class="stepbar"><i style="width:${pct}%"></i></span></span></button>`; };
+const walkSugs = d => L.all.filter(x => x.kind === 'workouts' && x.date === d && x.sug === true && x.type === 'Walk');
+function walkNudge(d = today()) {
+  if (d !== today() || new Date().getHours() < 16) return '';
+  const v = stepsOn(d), g = stepGoal(d); if (v == null || v >= g * .6) return '';
+  if ((C.prefs().walkNudge || {})[d] || L.all.some(x => x.kind === 'workouts' && x.date === d && x.walk10)) return '';
+  const gap = g - v, close = Math.min(gap, 1200);
+  return `<div class="trrow sug bwalk"><span>👟 <b>A 10-minute walk after dinner closes ${close >= gap ? 'the gap' : `about ${fmtSteps(close)} steps of the gap`}</b><small>${fmtSteps(v)} of ${fmtSteps(g)} steps so far</small></span><span class="trb"><button type="button" class="btn small primary" data-walk="plan">Plan it</button><button type="button" class="btn small" data-walk="no">Not today</button></span></div>`;
+}
+const walkSugRows = d => walkSugs(d).map(w => `<div class="trrow sug"><span>✨ 🚶🏾‍♀️ <b>${esc(w.name || 'Walk')}</b><small>suggestion${w.time ? ' · ' + esc(w.time) : ''}</small></span><span class="sugbtns"><button type="button" data-sug="ok" data-id="${w.id}" aria-label="Accept">✓</button><button type="button" data-sug="skip" data-id="${w.id}" aria-label="Skip">✕</button></span></div>`).join('');
+async function walkAct(v) {
+  const t = today(), all = Object.fromEntries(Object.entries(C.prefs().walkNudge || {}).filter(([k]) => k >= addDays(t, -7)));
+  try {
+    if (v === 'plan') await create('workouts', { date: t, time: '19:30', type: 'Walk', minutes: '15', name: '10-minute walk after dinner', sug: true, done: false, walk10: true });
+    await C.savePrefs({ walkNudge: { ...all, [t]: v } });
+    C.toast(v === 'plan' ? '✨ Suggested for tonight: accept it when you go' : 'Okay, not today');
+  } catch (e) { failed(e); }
+  C.render();
+}
+document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-walk]'); if (b) walkAct(b.dataset.walk); });
+
+// Desk breaks: on days with work in her calendar, a 3-minute mobility break every 2 hours of her work hours (card only, no push)
+const WORK_RE = /\b(work(?!out)\w*|werk\w*|office|kantoor|meetings?|calls?|shifts?|dienst(en)?)\b/i;
+function workSpan(d = today()) {
+  const isWork = (txt, cal) => WORK_RE.test(txt) || /^(work|werk)/i.test(String(cal || '').trim());
+  const sp = [], c = DAYCFG();
+  for (const a of recs('appts').filter(a => a.date === d && !a.done)) { if (!isWork([a.type, a.what, a.provider, a.category, a.notes].filter(Boolean).join(' '), a.calendar)) continue; const s = hmToMin(a.time); if (s != null) sp.push([s, s + (num(a.dur) || 60)]); }
+  for (const n of recs('calnote').filter(n => n.date === d)) { if (!isWork([n.name, n.where, n.category, n.notes].filter(Boolean).join(' '), n.calendar)) continue;
+    if (n.allday || !n.time) { sp.push([toMin(c.workStart), toMin(c.workEnd)]); continue; } const s = hmToMin(n.time); if (s != null) sp.push([s, hmToMin(n.end) ?? s + 60]); }
+  if (!sp.length) return null;
+  return { s: Math.min(...sp.map(x => x[0])), e: Math.max(...sp.map(x => x[1])) };
+}
+function deskSlot(d = today()) {
+  const w = workSpan(d); if (!w) return null; const now = nowMin(), st = (C.prefs().desk || {})[d] || {};
+  const slots = []; for (let m = w.s + 120; m < w.e; m += 120) slots.push(m);
+  const cur = slots.filter(m => m <= now).pop(); if (cur == null || now >= w.e || now >= cur + 120) return null;
+  if ([].concat(st.done || []).includes(cur) || (st.later && Date.now() < st.later)) return null;
+  return { slot: cur, n: slots.indexOf(cur) + 1, of: slots.length, w };
+}
+function deskCard() {
+  const x = deskSlot(); if (!x) return '';
+  return `<div class="trrow bdesk"><span>🧘🏾 <b>3-minute mobility break: neck, shoulders, hips</b><small>Work ${hm(x.w.s)} to ${hm(x.w.e)} · break ${x.n} of ${x.of}</small></span><span class="trb"><button type="button" class="btn small primary" data-desk="start" data-v="${x.slot}">▶ Start</button><button type="button" class="btn small" data-desk="later" data-v="${x.slot}">Later</button></span></div>`;
+}
+async function deskSave(patch) { const t = today(), all = { [t]: { ...((C.prefs().desk || {})[t] || {}), ...patch } }; try { await C.savePrefs({ desk: all }); } catch {} C.render(); }
+function deskRun(slot) {
+  const ST = [['Neck rolls', 'Slow circles, 30 seconds each way. Shoulders low, breathe out.'], ['Shoulder rolls', 'Big circles backwards, then forwards. Open up your chest.'], ['Hip openers', 'Stand up: a lunge or a figure-four stretch, 30 seconds per side.']];
+  let i = 0, left = 60, run = true, timer = null;
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const body = () => `<div class="rrun bdrun"><p class="mxk">step ${i + 1} of 3 · 1 minute</p><h2>${esc(ST[i][0])}</h2><p class="lnone">${esc(ST[i][1])}</p><div class="sktimer"><b data-dleft>${fmt(left)}</b><span>${run ? 'Keep going' : 'Paused'}</span></div><div class="bddots">${ST.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div></div>`;
+  const sh = C.sheet({ title: '🧘🏾 Mobility break', body: `<div data-dbody>${body()}</div>`, foot: '<button type="button" class="btn" data-dpause>Pause</button><div class="spacer"></div><button type="button" class="btn primary" data-dnext>Next ›</button>', onClose: () => clearInterval(timer) });
+  const re = () => { const h = sh.querySelector('[data-dbody]'); if (h) h.innerHTML = body(); const p = sh.querySelector('[data-dpause]'); if (p) p.textContent = run ? 'Pause' : 'Go on'; const n = sh.querySelector('[data-dnext]'); if (n) n.textContent = i < 2 ? 'Next ›' : 'Done 🎉'; };
+  const done = () => { clearInterval(timer); C.closeSheet(); C.toast('🧘🏾 Break done. Nice!'); deskSave({ done: [...new Set([...[].concat(((C.prefs().desk || {})[today()] || {}).done || []), slot])] }); };
+  const next = () => { if (i >= 2) return done(); i++; left = 60; try { navigator.vibrate?.([60, 40, 60]); } catch {} re(); };
+  timer = setInterval(() => { if (!sh.isConnected) return clearInterval(timer); if (!run) return; left--; if (left <= 0) return next(); const el = sh.querySelector('[data-dleft]'); if (el) el.textContent = fmt(left); }, 1000);
+  sh.addEventListener('click', e => { if (e.target.closest('[data-dpause]')) { run = !run; re(); } if (e.target.closest('[data-dnext]')) next(); });
+}
+document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-desk]'); if (!b) return; const slot = +b.dataset.v; if (b.dataset.desk === 'start') deskRun(slot); else deskSave({ later: Date.now() + 30 * 6e4 }).then(() => C.toast('Okay, in 30 minutes')); });
+
+// on Today: steps, the walk suggestion and the desk break in one small card
+function bodyToday() {
+  const t = today(), hasSteps = recs('nlog').some(r => r.steps != null && r.steps !== '' && r.date >= addDays(t, -14));
+  const rows = [deskCard(), walkNudge(t), walkSugRows(t)].join('');
+  if (!hasSteps && !rows) return '';
+  return `<section class="panel tblk tbodym" data-tblk="move"><div class="lph3"><h3 class="mh">Move today</h3><button class="chip link" data-act="go" data-v="fit/routine">Train ›</button></div>${hasSteps ? stepsBar(t) : ''}${rows}</section>`;
+}
+
 // the first gym day of this week: the day for your progress photos
 function firstGymDay(d = today()) { const mon = weekMon(d); for (let i = 0; i < 7; i++) { const x = addDays(mon, i); if (planOn(x)) return x; } return null; }
 const avgPain = r => { const v = PAIN_AREAS.map(([k]) => num(r['p' + k] ?? r['pb' + k])).filter(x => x != null); return v.length ? avgOf(v) : null; };
