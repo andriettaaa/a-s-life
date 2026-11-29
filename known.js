@@ -56,5 +56,32 @@ window.KNOWN = {
     'Action', 'Blokker', 'Bol', 'Coolblue', 'Gamma', 'Hornbach', 'HEMA', 'IKEA', 'Karwei', 'Kwantum', 'Leen Bakker', 'MediaMarkt', 'Praxis', 'Xenos', 'Dille & Kamille', 'Casa', 'Kwantum',
     'Flying Tiger', 'Søstrene Grene', 'Zara Home', 'H&M Home', 'Westwing', 'Fonq', 'Lampenlicht', 'Intratuin', 'Tuincentrum', 'Apple Store', 'Belsimpel', 'Alternate', 'Expert', 'BCC',
     'Decathlon', 'Intersport', 'Bever', 'Gymshark', 'Body & Fit', 'Myprotein', 'Thuisbezorgd'
+  ],
+  // common groceries in Dutch supermarkets, for the name of a pantry item
+  groceries: [
+    'Aardappelen', 'Aardbeien', 'Abrikozen', 'Ananas', 'Andijvie', 'Appels', 'Appelsap', 'Augurken', 'Avocado', 'Azijn', 'Bakpoeder', 'Bananen', 'Basilicum', 'Bataat', 'Beschuit', 'Bieslook',
+    'Bloem', 'Bloemkool', 'Blauwe bessen', 'Boerenkool', 'Bonen', 'Boter', 'Bouillonblokjes', 'Broccoli', 'Brood', 'Bruine bonen', 'Champignons', 'Chocolade', 'Chocoladepasta', 'Citroenen',
+    'Cottage cheese', 'Courgette', 'Couscous', 'Crackers', 'Crème fraîche', 'Druiven', 'Eieren', 'Erwten', 'Feta', 'Frambozen', 'Gehakt', 'Gember', 'Geraspte kaas', 'Gnocchi', 'Granola',
+    'Griekse yoghurt', 'Groene asperges', 'Halloumi', 'Ham', 'Havermelk', 'Havermout', 'Hagelslag', 'Honing', 'Hummus', 'Jam', 'Kaas', 'Kabeljauw', 'Kaneel', 'Kapucijners', 'Kerrie',
+    'Ketjap', 'Kidneybonen', 'Kikkererwten', 'Kipdijfilet', 'Kipfilet', 'Kipdrumsticks', 'Kiwi', 'Knoflook', 'Koffie', 'Komkommer', 'Kokosmelk', 'Koriander', 'Kwark', 'Lasagnebladen',
+    'Limoenen', 'Linzen', 'Mais', 'Mango', 'Mandarijnen', 'Margarine', 'Mayonaise', 'Melk', 'Meel', 'Mie', 'Mosterd', 'Mozzarella', 'Muesli', 'Nootmuskaat', 'Noten', 'Olijfolie', 'Olijven',
+    'Oregano', 'Paprika', 'Paprikapoeder', 'Parmezaan', 'Pasta', 'Peer', 'Penne', 'Peper', 'Peterselie', 'Pindakaas', 'Pompoen', 'Prei', 'Quinoa', 'Rijst', 'Rijstwafels', 'Rode kool',
+    'Rode linzen', 'Rode ui', 'Room', 'Roomkaas', 'Rucola', 'Rundergehakt', 'Sambal', 'Satésaus', 'Sinaasappels', 'Sinaasappelsap', 'Sjalotten', 'Skyr', 'Sla', 'Slagroom', 'Soja yoghurt',
+    'Sojamelk', 'Sojasaus', 'Spaghetti', 'Spekjes', 'Sperziebonen', 'Spinazie', 'Spruitjes', 'Suiker', 'Tahin', 'Taugé', 'Thee', 'Tofu', 'Tomaten', 'Tomatenblokjes', 'Tomatenpuree',
+    'Tonijn', 'Tortilla wraps', 'Ui', 'Vanillesuiker', 'Varkenshaas', 'Volkoren brood', 'Vla', 'Waspoeder', 'Water', 'Wortels', 'Yoghurt', 'Zalm', 'Zalmfilet', 'Zonnebloemolie', 'Zout',
+    'Zure room', 'Zuurkool', 'Eiernoedels', 'Garnalen', 'Kokosolie', 'Pesto', 'Passata', 'Roti', 'Pandan rijst', 'Basmatirijst', 'Bakbananen', 'Cassave', 'Kousenband', 'Tempeh'
+  ],
+  // dishes, for the name of a recipe or a meal
+  dishes: [
+    'Andijviestamppot', 'Bami goreng', 'Boerenkoolstamppot', 'Bolognese', 'Burrito bowl', 'Buddha bowl', 'Caesar salad', 'Carbonara', 'Chili con carne', 'Chicken curry', 'Couscous salade',
+    'Curry', 'Dahl', 'Erwtensoep', 'Fajitas', 'Falafel', 'Fried rice', 'Gado gado', 'Gnocchi', 'Granola bowl', 'Greek salad', 'Hutspot', 'Lasagne', 'Linzensoep', 'Macaroni', 'Moussaka',
+    'Nasi goreng', 'Omelet', 'Overnight oats', 'Pad thai', 'Pancakes', 'Pannenkoeken', 'Pasta pesto', 'Pom', 'Poke bowl', 'Quiche', 'Ramen', 'Risotto', 'Roti', 'Saté', 'Shakshuka',
+    'Smoothie bowl', 'Soep', 'Spaghetti bolognese', 'Stamppot', 'Stir fry', 'Sushi bowl', 'Taco’s', 'Tomatensoep', 'Tosti', 'Wrap', 'Zuurkoolstamppot', 'Chicken tikka masala',
+    'Teriyaki chicken', 'Pasta alfredo', 'Ovenschotel', 'Bloemkoolrijst', 'Kip pilav', 'Moksi meti', 'Bakabana', 'Bruine bonen soep', 'Pindasoep', 'Tom kha', 'Bibimbap', 'Gyoza'
+  ],
+  // cuisines, for the cuisine of a recipe or a restaurant
+  cuisines: [
+    'African', 'American', 'Asian', 'Caribbean', 'Chinese', 'Dutch', 'Dutch comfort', 'Ethiopian', 'French', 'Greek', 'Indian', 'Indonesian', 'Italian', 'Italian & Mediterranean', 'Japanese',
+    'Korean', 'Lebanese', 'Mediterranean', 'Mexican', 'Middle Eastern', 'Moroccan', 'Spanish', 'Surinamese', 'Surinamese & Indonesian', 'Thai', 'Turkish', 'Vietnamese', 'Vegan', 'Ghanaian', 'Nigerian'
   ]
 };

@@ -7254,7 +7254,7 @@ function fieldInner(kind, f, D) {
     case 'select': case 'multi': {
       if (f.dep && !D?.[f.dep] && !v) return span + `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
       const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
-      const add = `<input class="laddopt" data-addopt="${f.k}" placeholder="+ Add" aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
+      const add = `<input class="laddopt" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add"aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
       // many options: a dropdown, with what you picked shown as chips you can tap away
       if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(o)} ×</button>`).join('') : ''}</div>
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
@@ -7303,12 +7303,12 @@ function fieldInner(kind, f, D) {
       const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to], wide = !f.relFilter || !!D['_relall_' + f.k];
       const allChip = f.relFilter ? `<button type="button" class="chip ghost relall" data-relall="${f.k}" aria-pressed="${wide}">${wide ? `Only ${esc(f.relLabel || 'these')}` : 'Show all products'}</button>` : '';
       const all0 = recs(f.to).filter(x => ids.includes(x.id) || (!(T.hide?.(x)) && (wide || f.relFilter(x, D)))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
-      const find = `<input type="search" data-relq="${f.k}" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
+      const find = `<input type="search" data-relq="${f.k}" data-sugkinds="${f.to}" data-sugn="5" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
       if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}${allChip}</div>${find}`;
       return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
-    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
+    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
   }
 }
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
@@ -7375,6 +7375,131 @@ function textSugs(kind, f) {
 }
 // every shop you used anywhere in the app, for the closet's shop buttons
 const allShops = () => { const out = []; for (const r of L.all || []) for (const k of SUG_SHOP) if (r[k] && String(r[k]).trim().length <= 40) out.push(String(r[k]).trim()); return out; };
+/* ---------- typing: up to 5 words under a field while you type, a guess for the fields that follow, and her own form ----------
+   (DESIGN: Products, hair styles, pickers, typing and the More fold) */
+// common words per field next to her own entries: brands, shops, groceries, dishes and cuisines (known.js)
+function fieldWords(kind, k) {
+  const W = window.KNOWN || {};
+  if (k === 'brand') return W.brands || [];
+  if (SUG_SHOP.has(k) || (kind === 'ftx' && k === 'name')) return W.shops || [];
+  if (kind === 'ingredients' && k === 'name') return [...(W.groceries || []), ...sugVocab().ing];
+  if ((['recipes', 'mealprep'].includes(kind) && k === 'name') || (kind === 'meals' && k === 'what')) return W.dishes || [];
+  if (k === 'cuisine') return W.cuisines || [];
+  return [];
+}
+// what she typed in this field before, most used first (shops and brands count across the whole app, the closet too)
+const FOWN = new Map();
+function fieldOwn(kind, k) {
+  const ck = kind + ':' + k, hit = FOWN.get(ck); if (hit && hit.n === L.all.length) return hit.v;
+  const n = new Map(), add = (v, w = 1) => { if (typeof v !== 'string') return; const t = v.trim(); if (!t || t.length > 60) return; const x = norm(t), e = n.get(x); e ? (e.n += w) : n.set(x, { v: t, n: w }); };
+  const shop = SUG_SHOP.has(k), cross = shop || k === 'brand';
+  if (kind === 'closet') for (const v of C.closetVals?.(k) || []) add(v, 2);
+  else for (const r of recs(kind)) for (const v of [].concat(r[k] ?? [])) add(kind === 'ftx' && k === 'name' && typeof v === 'string' ? shopOfTx(v) || v : v, 2);
+  if (cross) { for (const r of L.all) if (r.kind !== kind) for (const kk of shop ? SUG_SHOP : ['brand']) add(r[kk]); if (kind !== 'closet') for (const v of C.closetVals?.(shop ? 'shop' : 'brand') || []) add(v); }
+  const v = [...n.values()].sort((a, b) => b.n - a.n).map(e => e.v);
+  FOWN.set(ck, { n: L.all.length, v }); return v;
+}
+// her own words first, then the common ones; what starts with your letters before what only contains them
+function fieldSugs(kind, k, q, max = 5) {
+  const t = norm(q); if (!t) return [];
+  const out = [], seen = new Set([t]);
+  const take = (list, own) => { for (const pass of [x => x.startsWith(t), x => x.includes(t)]) for (const v of list) { if (out.length >= max) return; const x = norm(v); if (!seen.has(x) && pass(x)) { seen.add(x); out.push({ v, own }); } } };
+  take(fieldOwn(kind, k), true); take(fieldWords(kind, k), false);
+  return out;
+}
+/* a guess for the fields that follow from a name: what she chose last time for the same name (or shop), her sort
+   rules, and known words (pantry kinds, product types). Shown as one chip she taps; never filled in silently */
+const GUESS_KEYS = new Set(['category', 'type', 'dish', 'cuisine', 'account', 'brand', 'shop', 'store', 'unit', 'location', 'room', 'step', 'texture', 'form', 'bodyKind', 'variety', 'freq']);
+const GUESS_FROM = (kind, k) => k === 'brand' || k === KINDS[kind]?.fields.find(f => f.type === 'text')?.k;
+const BEAUTY_GUESS = [[/shampoo|conditioner|leave.?in|\bcurl|krul|\bhair|\bhaar|edge|scalp|hoofdhuid|co.?wash|\bgel\b|mousse|styler|twist|braid/, 'Hair'], [/perfume|parfum|eau de|cologne|body mist|fragrance/, 'Fragrance'],
+  [/toothpaste|tandpasta|floss|mouthwash|mondwater/, 'Teeth'], [/\bnail|nagel|gel polish|top coat|base coat|cuticle/, 'Nails'],
+  [/mascara|foundation|concealer|lipstick|lip gloss|lipgloss|blush|bronzer|highlighter|eyeliner|eyeshadow|\bbrow|setting spray|powder|poeder|lip liner/, 'Makeup'],
+  [/\bbody|lichaam|deo|shower|douche|scrub|hand ?cream|handcr/, 'Body'], [/serum|cleans|toner|moistur|cream|crème|spf|sunscreen|zonnebrand|retin|niacin|essence|mask|masker|\beye|\bface|gezicht|micellar|peel|exfoli|\bacid|\boil\b/, 'Face']];
+const STEP_GUESS = [[/micellar|remover|balm/, 'Makeup remover'], [/cleans|wash|reinig/, 'Cleanser'], [/exfoli|peel|\baha\b|\bbha\b|glycolic|salicyl/, 'Exfoliant'], [/toner/, 'Toner'], [/essence/, 'Essence'], [/serum|retin|niacin|vitamin c/, 'Serum'],
+  [/\beye/, 'Eye cream'], [/spf|sunscreen|zonnebrand/, 'Sunscreen'], [/\boil\b|squalane/, 'Face oil'], [/mask|masker/, 'Mask'], [/\blip/, 'Lip care'], [/moistur|cream|crème|lotion/, 'Moisturiser']];
+function fieldGuess(kind, k, val, D, self) {
+  const K = KINDS[kind], t = norm(val); if (!K || t.length < 2) return [];
+  const out = {}, filled = kk => { const v = D[kk]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); };
+  const put = (kk, v) => { const f = K.fields.find(x => x.k === kk); if (!f || f.k === k || v == null || v === '' || kk in out || filled(kk)) return; if (f.type === 'rel' && !L.byId[v]) return; out[kk] = v; };
+  // 1. what she chose last time for the same name (a purchase by its shop: "Albert Heijn 1425" is Albert Heijn)
+  const key = kind === 'ftx' && k === 'name' ? x => norm(shopOfTx(x) || x) : x => norm(x), tk = key(val);
+  const prevs = k === 'brand' ? [] : recs(kind).filter(x => x.id !== self && typeof x[k] === 'string' && key(x[k]) === tk).sort((a, b) => String(b.date || b.created || '').localeCompare(String(a.date || a.created || '')));
+  // per field the latest one that has it, so one purchase without a category does not hide the rest
+  if (prevs.length) for (const f of K.fields) if (GUESS_KEYS.has(f.k) && !f.multi && !['long', 'check', 'multi'].includes(f.type)) { const p = prevs.find(x => x[f.k] != null && x[f.k] !== ''); if (p && (!f.when || f.when({ ...D, ...p }))) put(f.k, p[f.k]); }
+  // 2. her sort rules, then words the app knows
+  if (kind === 'ftx' && k === 'name') put('category', ruleFor(val)?.category);
+  if (kind === 'ingredients' && k === 'name') { const ty = ingGuess(val), cat = ty && Object.values(CAT_NL.ingredients).find(c => (ING_TYPES[c] || []).includes(ty)); if (cat) { put('category', cat); if ((out.category || D.category) === cat) put('type', ty); } }
+  if (kind === 'beauty') {
+    const by = k === 'brand' ? recs('beauty').filter(x => x.id !== self && norm(x.brand) === t && x.type) : [];
+    const ty = k === 'name' ? BEAUTY_GUESS.find(([re]) => re.test(t))?.[1] : by.length && by.every(x => x.type === by[0].type) ? by[0].type : '';
+    put('type', ty); if (k === 'name' && (out.type || D.type) === 'Face') put('step', STEP_GUESS.find(([re]) => re.test(t))?.[1]);
+  }
+  return Object.entries(out).slice(0, 3).map(([kk, v]) => ({ k: kk, v }));
+}
+const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.v}`; };
+const guessChip = (kind, k, gs) => gs.length ? `<button type="button" class="chip lguessb" data-guessok="${k}">✨ ${esc(gs.map(g => guessLabel(kind, g)).join(' · '))}? <b>✓</b></button><button type="button" class="iconbtn small lguessx" data-guessx="${k}" aria-label="Not this">✕</button>` : '';
+
+/* her own form: per kind, each field Show (in front), More (in the fold) or Hide, in her own order. Saved in
+   prefs.forms[kind] = { order, show, more, hide }, so every device follows. The name always stays in front */
+L.formLocal = {};
+const formCfg = kind => (kind in L.formLocal ? L.formLocal[kind] : C?.prefs?.().forms?.[kind]) || null;
+const FORM_SPECIAL = ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'];
+const kindLabel = kind => kind === 'closet' ? 'Closet pieces' : KINDS[kind]?.many || kind;
+const fedLabel = l => l.split(' (')[0].replace(/^[^\p{L}\p{N}]+\s*/u, '');
+// the fields of a form as she can arrange them: label, where the standard puts it, and whether it is locked in front
+function formFields(kind) {
+  if (kind === 'closet') return C.closetForm?.() || [];
+  const K = KINDS[kind]; if (!K) return [];
+  const title = K.fields.find(f => f.type === 'text')?.k;
+  const l = K.fields.map((f, i) => ({ k: f.k, label: fedLabel(f.label), std: (K.mainOnly ? f.main : i < 6 || FORM_SPECIAL.includes(f.type)) ? 'show' : 'more', lock: f.k === title || f.k === 'name', f }));
+  if (!K.mainOnly && l.filter(x => x.std === 'more').length < 3) l.forEach(x => { x.std = 'show'; });
+  return l;
+}
+// her order: the keys she saved first, a field she never placed (a new one) right after the field before it
+function formOrder(kind, fields = formFields(kind)) {
+  const cfg = formCfg(kind), keys = fields.map(x => x.k); if (!cfg?.order?.length) return fields;
+  const out = cfg.order.filter(k => keys.includes(k));
+  keys.forEach((k, i) => { if (out.includes(k)) return; const j = i ? out.indexOf(keys[i - 1]) : -1; out.splice(j + 1, 0, k); });
+  return out.map(k => fields.find(x => x.k === k));
+}
+const formPlace = (kind, x) => { const c = formCfg(kind); if (x.lock) return 'show'; return c?.show?.includes(x.k) ? 'show' : c?.more?.includes(x.k) ? 'more' : c?.hide?.includes(x.k) ? 'hide' : x.std; };
+// the list she arranges, in the form itself and in each section's Settings
+function formEditList(kind) {
+  const l = formOrder(kind), own = !!formCfg(kind);
+  return `<div class="fedlist" data-fedlist="${kind}">${l.map((x, i) => { const p = formPlace(kind, x); return `<div class="fedrow"><b>${esc(x.label)}</b>
+    <div class="seg fedseg" role="group" aria-label="${esc(x.label)}">${[['show', 'Show'], ['more', 'More'], ['hide', 'Hide']].map(([v, t]) => `<button type="button" data-fedp="${kind}" data-k="${esc(x.k)}" data-v="${v}" aria-pressed="${p === v}" ${x.lock && v !== 'show' ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    <span class="setmv"><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="-1" aria-label="Move ${esc(x.label)} up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="1" aria-label="Move ${esc(x.label)} down" ${i < l.length - 1 ? '' : 'disabled'}>↓</button></span></div>`; }).join('')}
+    <div class="fedfoot"><span class="lnone">${own ? 'Your own form.' : 'The standard form.'} Show sits in front, More folds away, Hide only comes back when the field has something in it.</span><button type="button" class="chip link" data-fedreset="${kind}" ${own ? '' : 'disabled'}>Back to standard</button></div></div>`;
+}
+async function formSave(kind, cfg) {
+  L.formLocal[kind] = cfg; document.querySelectorAll(`[data-fedlist="${kind}"]`).forEach(b => { b.outerHTML = formEditList(kind); });
+  const all = { ...(C.prefs().forms || {}) }; if (cfg) all[kind] = cfg; else delete all[kind];
+  try { await C.savePrefs({ forms: all }); delete L.formLocal[kind]; } catch { C.toast('Could not save. Try again.'); }
+}
+const formSnap = (kind, l) => { const by = p => l.filter(x => !x.lock && formPlace(kind, x) === p).map(x => x.k); return { order: l.map(x => x.k), show: by('show'), more: by('more'), hide: by('hide') }; };
+document.addEventListener('click', e => {
+  if (!C) return; let b;
+  if ((b = e.target.closest('[data-fedp]'))) { const kind = b.dataset.fedp, s = formSnap(kind, formOrder(kind)), k = b.dataset.k; for (const p of ['show', 'more', 'hide']) s[p] = s[p].filter(x => x !== k); s[b.dataset.v].push(k); formSave(kind, s); return; }
+  if ((b = e.target.closest('[data-fedmv]'))) { const kind = b.dataset.fedmv, l = formOrder(kind), i = l.findIndex(x => x.k === b.dataset.k), j = i + Number(b.dataset.d); if (i < 0 || j < 0 || j >= l.length) return; const s = formSnap(kind, l); [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; formSave(kind, s); return; }
+  if ((b = e.target.closest('[data-fedreset]'))) { formSave(b.dataset.fedreset, null); return; }
+  // "Edit this form" inside a form: the list takes the sheet's place; Done puts the form back the new way, with what she typed
+  if ((b = e.target.closest('[data-fedopen]'))) { const sh = b.closest('.sheet'), sb = sh?.querySelector('.sb'), kind = b.dataset.fedopen; if (!sb) return; sh.classList.add('feditmode');
+    sb.insertAdjacentHTML('afterbegin', `<div class="fedwrap"><p class="lnone">Choose for every field where it goes in ${esc(kind === 'closet' ? 'the closet form' : 'the form for ' + kindLabel(kind).toLowerCase())}. It counts on all your devices.</p>${formEditList(kind)}<div class="fedfoot2"><button type="button" class="btn primary" data-feddone>Done</button></div></div>`); sb.scrollTop = 0; return; }
+  if ((b = e.target.closest('[data-feddone]'))) { const sh = b.closest('.sheet'); sh.querySelector('.fedwrap')?.remove(); sh.classList.remove('feditmode'); sh._fedDone?.(); }
+});
+const formEditBtn = kind => `<div class="fedopen"><button type="button" class="chip link" data-fedopen="${kind}">✏️ Edit this form</button></div>`;
+// in each section's Settings: the forms of the lists in that section
+L.fedSel = {};
+function formPanel(sec) {
+  const S0 = SECTIONS.find(s => s.key === sec), own = new Set((S0?.views || []).map(v => vkey(S0, v)));
+  const kinds = [...(sec === 'closet' ? ['closet'] : []), ...new Set(Object.entries(PAGES).filter(([pg]) => pg.startsWith(sec + '/') || own.has(pg)).flatMap(([, c]) => [...(c.segs || []).map(x => x.kind), ...(c.adds || [])]))].filter(k => k === 'closet' || (KINDS[k] && !['rtn', 'plans'].includes(k)));
+  if (!kinds.length) return '';
+  const cur = kinds.includes(L.fedSel[sec]) ? L.fedSel[sec] : kinds[0];
+  return `<section class="panel setpanel" id="set-forms"><h3>Forms</h3><p class="muted">Choose per form what shows in front, what folds under More and what you never use. The same as ✏️ Edit this form at the bottom of a form.</p>
+    ${kinds.length > 1 ? `<select class="pill" data-fedsel="${sec}" aria-label="Form">${kinds.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(kindLabel(k))}</option>`).join('')}</select>` : ''}
+    <div data-fedbox="${sec}">${formEditList(cur)}</div></section>`;
+}
+document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-fedsel]')) return; L.fedSel[t.dataset.fedsel] = t.value; const box = document.querySelector(`[data-fedbox="${t.dataset.fedsel}"]`); if (box) box.innerHTML = formEditList(t.value); });
 /* a new purchase as a keypad: the amount big, a number pad, category tiles, the account; the full form is one tap away */
 function keypadSheet(preset = {}) {
   let ppl = 1, amt = '', cat = preset.category || '', acc = preset.account || fAccs().find(a => !isOwe(a))?.id || fAccs()[0]?.id || '', name = preset.name || '';
@@ -7411,14 +7536,18 @@ function openEditor(kind, id, preset = {}) {
   useFormFix(kind, r, D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
+  const formBody = () => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+    // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
+    const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
+    const main = [], more = [];
+    // her own form (Edit this form): her order and places; a hidden field only comes back (under More) when it has something in it
+    if (formCfg(kind)) for (const x of formOrder(kind)) { const p = formPlace(kind, x); if (p === 'show') main.push(x.f); else if (p === 'more' || has(x.f)) more.push(x.f); }
+    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type)) ? main : more).push(f));
+      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
+    return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
-      // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
-      const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
-      const main = [], more = []; K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type)) ? main : more).push(f));
-      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; }
-      return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => f.label.split(' (')[0]).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; })()}`,
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
   });
@@ -7489,9 +7618,32 @@ function openEditor(kind, id, preset = {}) {
     if (t.dataset.pctr) { D[t.dataset.pctr] = Number(t.value); D.fill = ''; const o = sh.querySelector(`[data-pctv="${t.dataset.pctr}"]`); if (o) o.textContent = t.value + '%'; sh.querySelectorAll(`[data-pct="${t.dataset.pctr}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === t.value)); }
     if (t.dataset.il !== undefined) { const x = D.ilines[+t.dataset.il]; if (x) x[t.dataset.ik] = t.value; }
     if (t.dataset.st !== undefined) D.steps[+t.dataset.st] = t.value;
-    // while you type, the buttons narrow down to what matches; a full match shows them all again
-    if (t.dataset.sugk) { const box = sh.querySelector(`[data-sugs="${t.dataset.sugk}"]`); box?.querySelectorAll('.lknown').forEach(b => b.remove()); const q = norm(t.value), bs = [...sh.querySelectorAll(`[data-tsug="${t.dataset.sugk}"]`)], exact = bs.some(b => norm(b.dataset.v) === q);
-      if (box && !exact) box.insertAdjacentHTML('beforeend', knownChips(t.dataset.sugk, t.value, bs.map(b => b.dataset.v), 'data-tsug')); bs.forEach(b => { b.hidden = !!q && !exact && !norm(b.dataset.v).includes(q); b.setAttribute('aria-pressed', norm(b.dataset.v) === q); }); }
+    // while you type, the words under the field (SUG) take over from the buttons; a full match shows them all again
+    if (t.dataset.sugk) { const box = sh.querySelector(`[data-sugs="${t.dataset.sugk}"]`), q = norm(t.value), bs = [...sh.querySelectorAll(`[data-tsug="${t.dataset.sugk}"]`)], exact = bs.some(b => norm(b.dataset.v) === q);
+      if (box) box.hidden = !!q && !exact; bs.forEach(b => b.setAttribute('aria-pressed', norm(b.dataset.v) === q)); }
+    if (t.dataset.k && GUESS_FROM(kind, t.dataset.k)) guessSoon(t.dataset.k);
+  });
+  // the guess chip under a name: "Category: Groceries? ✓"; tapping fills those fields, ✕ leaves them alone for this name
+  const guessNo = new Set();
+  let guessT = null;
+  const guessDraw = k => { const el = sh.querySelector(`[data-f="${k}"]`); if (!el) return; const v = String(D[k] || ''), gs = guessNo.has(k + '|' + norm(v)) ? [] : fieldGuess(kind, k, v, D, r?.id);
+    let box = el.querySelector(':scope > .lguess'); if (!gs.length) { box?.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'lguess'; el.appendChild(box); } box.innerHTML = guessChip(kind, k, gs); box._g = gs; };
+  const guessSoon = k => { clearTimeout(guessT); guessT = setTimeout(() => guessDraw(k), 250); };
+  sh.addEventListener('click', e => {
+    const ok = e.target.closest('[data-guessok]'), no = e.target.closest('[data-guessx]'); if (!ok && !no) return;
+    const k = (ok || no).dataset.guessok || no.dataset.guessx, box = (ok || no).closest('.lguess');
+    if (no) guessNo.add(k + '|' + norm(D[k] || '')); else for (const g of box?._g || []) { D[g.k] = g.v; redraw(g.k); }
+    box?.remove();
+    // a guess under another field that is now answered goes too
+    if (ok) sh.querySelectorAll('.lguess').forEach(b => { const f = b.closest('[data-f]')?.dataset.f; if (f) guessDraw(f); });
+  });
+  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); } };
+  // a word picked under the "+ Add" of a choice or the search of a link to another list counts as Enter
+  sh.addEventListener('sugpick', e => {
+    const t = e.target, v = e.detail;
+    if (t.dataset.addopt) { const k = t.dataset.addopt, f = fdef(k); D[k] = f.type === 'multi' ? [...new Set([...[].concat(D[k] || []), v])] : v; t.value = ''; redraw(k); }
+    else if (t.dataset.relq) { const bs = [...sh.querySelectorAll(`[data-relopts="${t.dataset.relq}"] [data-relpick]`)]; (bs.find(b => norm(b.textContent) === norm(v)) || bs[0])?.click(); }
   });
   sh.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.dataset?.buyq !== undefined) { e.preventDefault(); buysLine(D); redraw('items'); return; }
@@ -8470,31 +8622,39 @@ function sugMatches(list, q, n = 8) {
   return out;
 }
 const SUG = {
-  el: null, inp: null, i: -1,
+  el: null, inp: null, i: -1, quiet: null,
   box() { if (!this.el) { this.el = document.createElement('div'); this.el.className = 'sugpop'; this.el.setAttribute('role', 'listbox'); document.body.appendChild(this.el);
     this.el.addEventListener('mousedown', e => e.preventDefault());
     this.el.addEventListener('click', e => { const b = e.target.closest('[data-sugv]'); if (b) this.use(b.dataset.sugv); }); } return this.el; },
   hide() { if (this.el) this.el.hidden = true; this.i = -1; },
+  open() { return !!this.el && !this.el.hidden; },
   show(inp) {
     if (!C || L.status !== 'ok' || !inp?.isConnected) return this.hide();
-    const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp));
-    const m = sugMatches(list, inp.value); if (!m.length) return this.hide();
-    const b = this.box(), r = inp.getBoundingClientRect(); this.inp = inp; this.i = -1;
-    b.innerHTML = m.map((v, i) => `<button type="button" role="option" data-sugv="${esc(v)}" data-i="${i}">${esc(v)}</button>`).join('');
-    b.style.left = Math.max(8, r.left) + 'px'; b.style.top = (r.bottom + 4) + 'px'; b.style.width = Math.min(r.width, innerWidth - 16) + 'px'; b.hidden = false;
+    // a form field (data-sugf="kind:field"): her own words in that field, then common ones, 5 at most
+    let m;
+    if (inp.dataset.sugf) { const [kind, k] = inp.dataset.sugf.split(':'); m = fieldSugs(kind, k, inp.value); }
+    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
+    if (!m.length) return this.hide();
+    const b = this.box(), r = inp.getBoundingClientRect(), t = norm(inp.value), w = Math.min(Math.max(r.width, 200), innerWidth - 16); this.inp = inp; this.i = -1;
+    // the letters you typed in bold, so you see at a glance why a word is here
+    const hl = v => { const j = norm(v).indexOf(t); return j < 0 || !t ? esc(v) : esc(v.slice(0, j)) + '<b>' + esc(v.slice(j, j + t.length)) + '</b>' + esc(v.slice(j + t.length)); };
+    b.innerHTML = m.map((o, i) => `<button type="button" role="option" data-sugv="${esc(o.v)}" data-i="${i}"><span>${hl(o.v)}</span>${o.own ? '' : '<small>suggestion</small>'}</button>`).join('');
+    b.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - w)) + 'px'; b.style.top = (r.bottom + 4) + 'px'; b.style.width = w + 'px'; b.hidden = false;
   },
   move(d) { if (!this.el || this.el.hidden) return false; const bs = [...this.el.querySelectorAll('button')]; this.i = (this.i + d + bs.length) % bs.length; bs.forEach((x, j) => x.classList.toggle('on', j === this.i)); return true; },
   pick() { if (!this.el || this.el.hidden || this.i < 0) return false; const b = this.el.querySelectorAll('button')[this.i]; if (b) this.use(b.dataset.sugv); return !!b; },
   use(v) {
     const inp = this.inp; this.hide(); if (!inp?.isConnected) return;
     if (inp.matches('[data-ingq]')) { inp.value = ''; ingAdd(inp, v); return; }
-    inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    this.quiet = inp; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    inp.dispatchEvent(new CustomEvent('sugpick', { bubbles: true, detail: v }));
     setTimeout(() => { const a = document.activeElement; if (a && a !== inp && a.matches?.('input')) this.hide(); }, 0);
   }
 };
-const sugField = t => t?.matches?.('input[type="search"], input[data-sug]') && !t.matches('[data-nosug]');
-document.addEventListener('input', e => { if (!sugField(e.target)) return; setTimeout(() => { const a = document.activeElement; sugField(a) ? SUG.show(a) : SUG.hide(); }, 0); });
-document.addEventListener('keydown', e => { if (!sugField(e.target)) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (SUG.move(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); } else if (e.key === 'Escape') SUG.hide(); else if (e.key === 'Enter' && !e.target.matches('[data-ingq]') && SUG.pick()) e.preventDefault(); }, true);
+const sugField = t => t?.matches?.('input[type="search"], input[data-sug], input[data-sugf]') && !t.matches('[data-nosug]');
+document.addEventListener('input', e => { if (!sugField(e.target)) return; if (SUG.quiet === e.target) { SUG.quiet = null; return; } SUG.quiet = null; setTimeout(() => { const a = document.activeElement; sugField(a) ? SUG.show(a) : SUG.hide(); }, 0); });
+// arrows walk the words, Enter takes the one you walked to, Escape closes them (and only them, the form stays open)
+document.addEventListener('keydown', e => { if (!sugField(e.target)) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (SUG.move(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); } else if (e.key === 'Escape') { if (SUG.open()) { SUG.hide(); e.preventDefault(); e.stopPropagation(); } } else if (e.key === 'Enter' && !e.target.matches('[data-ingq]') && SUG.pick()) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (!sugField(document.activeElement)) SUG.hide(); }, 150));
 addEventListener('scroll', () => SUG.hide(), { passive: true, capture: true });
 addEventListener('resize', () => SUG.hide());
@@ -10432,7 +10592,7 @@ function healthPanel() {
     <p class="muted"><b>Last received:</b> ${seen.length ? esc(seen.join(' · ')) : 'nothing yet'}</p>
     <p class="muted"><b>Address for the Shortcuts:</b> <button class="chip link mono" data-copy="${esc(url)}">${esc(url)}</button></p></section>`;
 }
-function settingsPanels(sec) { if (!C) return ''; return secOwn(sec) + ovPanel(sec); }
+function settingsPanels(sec) { if (!C) return ''; return secOwn(sec) + ovPanel(sec) + formPanel(sec); }
 function secOwn(sec) {
   const wrap = h => h ? `<div class="secown">${h}</div>` : '';
   if (sec === 'money') return wrap(fSettings());
@@ -13928,7 +14088,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, settingsPanels, allShops,
+  search, openFound, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   canBuyWish: () => fAccs().length > 0,
   // a new closet piece: recent spends that could be it (last 3 weeks, a clothing category or shop, or the shop or brand you typed; the closest amount first)
