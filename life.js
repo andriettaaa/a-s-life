@@ -1707,13 +1707,13 @@ const inSeason = (m = monthNow()) => SEASONAL.filter(x => x[3].includes(m));
 const recipeWords = r => [r.name, ...[].concat(r.ilines || []).map(x => typeof x === 'string' ? x : x?.n || ''), ...[].concat(r.ingredients || []).map(id => L.byId[id]?.name || ''), String(r.instructions || '').split(/bereiding|method|steps/i)[0]].join(' \n ');
 const seasonHits = (r, m = monthNow()) => { const t = recipeWords(r); return inSeason(m).filter(x => x[2].test(t)); };
 // a recipe from photos or screenshots of cookbook pages: the photos go up now, the next run (every hour until 6 December, then at night) reads them and fills in the recipe
-const RECPAGE_HOW = n => `This recipe comes from ${n === 1 ? 'a photo of a cookbook page' : `${n} photos of cookbook pages, in reading order`} (field pagePhotos, paths in her photo storage; get a link with the photourl action). Read ${n === 1 ? 'the page' : 'all pages together as ONE recipe'} and fill name, ilines, steps, servings, prep, cook, category, summary, notes (tips from the page, in the page's language) and page (the page numbers shown, like "134-135"); also book when the page shows the book title and book is empty. Keep the language of the page. Leave photo empty unless the page shows a photo of the dish.`;
+const RECPAGE_HOW = g => { const n = g.length; return `This recipe comes from ${n === 1 ? 'a photo of a cookbook page' : `${n} photos of cookbook pages, in reading order`}: ${g.map(p => C.photoURL(p)).join(' , ')} . Download each with curl and look at it. Read ${n === 1 ? 'the page' : 'all pages together as ONE recipe'} and fill name, ilines, steps, servings, prep, cook, category, summary, notes (tips from the page, in the page's language) and page (the page numbers shown, like "134-135"); also book when the page shows the book title and book is empty. Keep the language of the page. Leave photo empty unless the page shows a photo of the dish.`; };
 async function recipeFromPages(files, one, book) {
   try {
     C.toast(`📷 Uploading ${plural(files.length, 'page')}…`);
     const paths = []; for (const f of files) paths.push(await C.uploadPhoto(f));
     const groups = one ? [paths] : paths.map(x => [x]);
-    for (const g of groups) await create('recipes', { name: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g.length) });
+    for (const g of groups) await create('recipes', { name: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g) });
     C.toast(`📖 Saved. ${groups.length > 1 ? `${groups.length} recipes are` : 'The recipe is'} typed out within the hour.`); C.render();
   } catch (err) { failed(err); }
 }
