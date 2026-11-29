@@ -2798,7 +2798,8 @@ function renderSettings(host) {
     ${lookPanel()}
     ${notiPanel()}
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Version ${APP_VERSION}.</p>
-      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><button class="btn small ghost" data-signout>Sign out on this device</button></div></section>
+      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><a class="btn small" href="?demo#overview">👀 View as a new user</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
+      <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
     <section class="panel setpanel" id="set-backup"><h3>Backup</h3><p class="muted">Your photos and data live in your own Supabase project. Keep a copy of everything, or bring things over from your old app.</p>
       <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div></section>
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>

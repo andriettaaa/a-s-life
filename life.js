@@ -13404,6 +13404,8 @@ return {
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
   count: () => L.all.length,
+  put: (kind, id, data) => put(kind, id, data),
+  rec: id => L.byId[id] ? { ...L.byId[id] } : null,
   fuSheet: (title, cards) => { try { fuSheet(title, cards); } catch (e) { console.error(e); } },
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
