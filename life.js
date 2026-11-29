@@ -1804,7 +1804,7 @@ const SECTIONS = [
     groups: { mind: ['Mind', P.pen], body: ['Body', P.pulse], plans: ['Plans', P.star], wish: ['Wishlists', P.heart] },
     // a third layer inside a group: Body › Health, Train, Beauty
     subs: { body: { health: ['Health', P.moon], train: ['Train', P.run], beauty: ['Beauty', P.drop] } },
-    views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar],
+    views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar], ['plan/sources', 'Sources', P.book],
       ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Habits', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
       ['body/today', 'Overview', P.grid, 'body'], ['care/routines', 'Routines', P.repeat, 'body'],
       ['care/overview', 'Overview', P.grid, 'body', 'health'], ['care/bodycare', 'Teeth & body', P.sparkle, 'body', 'beauty'], ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
@@ -1838,7 +1838,7 @@ const MERGES = { kov: ['Today', P.grid], fnow: ['Plan', P.sun], fwo: ['Workouts'
   uit: ['Spending', P.coins], clean: ['Cleaning', P.broom], move: ['Moving', P.box], collab: ['Collabs', P.handshake] };
 const NAV_FIX = {
   plan: { groups: { wish: ['Wishlist', P.heart], stats: ['Stats', P.trend], plans: ['Life admin', P.star] }, subs: { mind: { dagboek: ['Journal', P.pen], groei: ['Growth', P.target], visie: ['Vision', P.sparkle] }, body: { health: ['Health', P.heart] } },
-    hide: ['week', 'weekplan', 'todo', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
+    hide: ['week', 'weekplan', 'todo', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today'], order: ['care/checkin', 'care/journal', 'care/habits', 'care/mindful', 'care/growth', 'care/learn', 'care/discover', 'today', 'care/vision', 'reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'],
     set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Routines', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
       'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Symptoms'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
@@ -1950,6 +1950,7 @@ const PAGES = {
   'social/shop': { render: shopPage, adds: ['beauty', 'nprods', 'inventory', 'wishes', 'posts'] },
   'care/learned': { render: learnedPage, adds: ['reslinks'] },
   'care/routines': { render: routinesPage, adds: ['rtn'] },
+  'plan/sources': { title: 'Sources', render: sourcesPage },
   'care/overview': { render: careOverview, adds: ['beauty', 'devices', 'brushlog', 'appts', 'supplements'] },
   'care/bodycare': { render: bodyCarePage, adds: ['beauty', 'devices', 'brushlog', 'appts'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
@@ -12404,6 +12405,110 @@ function sleepPage(host) {
 }
 
 /* cycle: predictions, tips per phase, patterns and a summary for your GP */
+/* SOURCES and ADVICE: filled from research */
+const SOURCES = [];
+const ADVICE = {};
+/* ---------- sources: where the app's advice comes from ----------
+   Every tip the app gives has an evidence label and its sources. No evidence, no tip: where research does not back a tip,
+   the app only suggests something concrete from your own app (a recipe, a workout, a routine). */
+const EV = { strong: ['🟢', 'Strong evidence', 'Backed by guidelines, large reviews or many studies.'], some: ['🟡', 'Some evidence', 'Backed by a few studies or expert guidance; not settled yet.'] };
+const SRC_TYPES = { study: ['🔬', 'Studies'], official: ['🏛️', 'Official'], expert: ['🩺', 'Experts'] };
+const SRC_TOPICS = [['cycle', '🌱', 'Cycle', 'care/cycle'], ['food', '🍽', 'Food', 'kitchen/today'], ['training', '💪', 'Training', 'fit/routine'], ['sleep', '😴', 'Sleep', 'care/sleep'],
+  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['money', '💶', 'Money', 'money/today']];
+const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}">${EV[ev][0]} ${EV[ev][1].split(' ')[0]}</span>` : '';
+const srcType = u => /pubmed|ncbi|doi\.org|cochrane|jamanetwork|nejm|bmj|thelancet|springer|wiley|sciencedirect|frontiersin|mdpi|nature\.com|academic\.oup|journals\./i.test(u) ? 'study' : /youtube|youtu\.be|instagram|tiktok|substack|blog/i.test(u) ? 'expert' : 'official';
+// every source in the app: the researched list plus the reading lists that already lived on the Skin, Hair, Nails and Sleep tabs
+function allSources() {
+  const out = SOURCES.map(s => ({ ...s })), seen = new Set(out.map(s => s.url));
+  const add = (topic, list) => { for (const [, l] of list || []) for (const it of l) { const [title, a, b, c] = it, url = [a, b, c].find(x => /^https?:/.test(x || '')); if (!url || seen.has(url)) continue; seen.add(url);
+    out.push({ id: 'r' + out.length, topic, title, by: /^https?:/.test(a || '') ? '' : String(a || '').split('\n')[0].slice(0, 80), url, type: srcType(url) }); } };
+  try { add('skin', SKIN_RES); add('hair', HAIR_RES); add('nails', NAIL_RES); add('sleep', SLEEP_RES); } catch { }
+  return out;
+}
+const srcById = id => SOURCES.find(s => s.id === id);
+const srcRow = s => `<a class="srcrow" href="${esc(s.url)}" target="_blank" rel="noopener"><span>${SRC_TYPES[s.type]?.[0] || '🔗'}</span><span><b>${esc(s.title)}</b><small>${esc([s.by, SRC_TYPES[s.type]?.[1].replace(/s$/, '')].filter(Boolean).join(' · '))} ↗</small></span></a>`;
+
+// suggestions from your own app per kind of tip: recipes, video workouts and routines, refreshed with ↻
+const SUG_RE = {
+  iron: [/beef|steak|gehakt|mince|spinach|spinazie|lentil|linz|bean|bon|chickpea|kikker|egg|ei\b|eieren|liver|tofu|quinoa|kale|boerenkool/i, 'recipes'],
+  protein: [/chicken|kip|egg|ei\b|eieren|yogh?urt|kwark|quark|skyr|tofu|tempeh|salmon|zalm|tuna|tonijn|beef|turkey|kalkoen|bean|lentil|cottage|hüttenkäse|protein|eiwit/i, 'recipes'],
+  veg: [/salad|salade|veg|groente|bowl|stir.?fry|wok|soup|soep|broccoli|spinach|courgette|paprika|curry|traybake/i, 'recipes'],
+  fish: [/salmon|zalm|tuna|tonijn|cod|kabeljauw|fish|vis|shrimp|garnal|mackerel|makreel|sardine/i, 'recipes'],
+  snack: [/snack|nuts|noten|yogh?urt|kwark|hummus|egg|ei\b|cheese|kaas|peanut|pindakaas|energy ball|bar\b/i, 'recipes'],
+  gentle: [/walk|wandel|stretch|yoga|pilates|mobility|barre|gentle|recovery/i, 'vworkouts'],
+  strength: [/strength|kracht|glute|leg|full.?body|upper|lower|dumbbell|hiit|booty|gym/i, 'vworkouts'],
+  stretch: [/stretch|mobility|yoga|neck|hip|back|posture|desk/i, 'vworkouts'],
+  wind: [/evening|night|avond|wind.?down|sleep|slaap|bed|relax|stretch/i, 'rtn'],
+  skin: [/skin|huid|evening|avond|morning|ochtend/i, 'rtn']
+};
+function sugPool(kind) {
+  const [re, from] = SUG_RE[kind] || []; if (!re) return [];
+  if (from === 'recipes') return recs('recipes').filter(r => !r.archived && re.test([r.name, r.category, ...[].concat(r.tags || [])].join(' ') + ' ' + JSON.stringify(r.ingredients || r.ings || '').slice(0, 600)))
+    .map(r => ({ id: r.id, kind: 'recipes', name: titleOf(r), sub: ['Your recipe', totalTime(r) ? totalTime(r) + ' min' : ''].filter(Boolean).join(' · '), emo: REC_EMO?.[r.category] || '🍲' }));
+  if (from === 'vworkouts') return recs('vworkouts').filter(v => re.test([v.name, v.type, v.instructor].join(' ')))
+    .map(v => ({ id: v.id, kind: 'vworkouts', name: titleOf(v), sub: ['Video', v.type, v.minutes ? v.minutes + ' min' : ''].filter(Boolean).join(' · '), emo: '▶' }));
+  return recs('rtn').filter(r => re.test([r.name, r.area, r.when].join(' '))).map(r => ({ id: r.id, kind: 'rtn', name: titleOf(r), sub: ['Your routine', r.area].filter(Boolean).join(' · '), emo: '🔁' }));
+}
+L.advOff = L.advOff || {}; L.advSkip = L.advSkip || new Set();
+function advSugs(key, n = 3) {
+  const a = ADVICE[key]; if (!a?.sug) return { list: [], more: false };
+  const pool = sugPool(a.sug).filter(x => !L.advSkip.has(x.id)); if (!pool.length) return { list: [], more: false };
+  const off = (L.advOff[key] || 0) % pool.length, list = [...pool.slice(off), ...pool.slice(0, off)].slice(0, n);
+  return { list, more: pool.length > n };
+}
+const advSugHTML = key => {
+  const { list, more } = advSugs(key); const a = ADVICE[key]; if (!a?.sug) return '';
+  const empty = { recipes: 'Save a few recipes and the app suggests matching ones here.', vworkouts: 'Add a few video workouts and the app suggests matching ones here.', rtn: 'Build a routine and the app suggests it here.' }[SUG_RE[a.sug]?.[1]];
+  return `<div class="advsugs"><div class="advh"><b>Try this</b>${more ? `<button type="button" class="iconbtn" data-advmore="${esc(key)}" aria-label="Other suggestions">↻</button>` : ''}</div>
+    ${list.length ? list.map(x => `<div class="advsug"><span class="advemo">${x.emo}</span><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span><span class="advbtns"><button type="button" class="btn small primary" data-advplan="${x.id}">Plan</button><button type="button" class="btn small ghost" data-advskip="${x.id}" data-k="${esc(key)}">Skip</button></span></div>`).join('') : `<p class="lnone">${empty || ''}</p>`}</div>`;
+};
+// tap a tip: what it means, how sure we are, things from your own app to try, the sources and a way to the page
+function adviceSheet(key) {
+  const a = ADVICE[key]; if (!a) return; const top = SRC_TOPICS.find(t => t[0] === a.topic) || [];
+  const body = () => `<p class="advtext">${esc(a.long || a.t)}</p>${evTag(a.ev)} <small class="muted">${esc(EV[a.ev]?.[2] || '')}</small>
+    ${advSugHTML(key)}
+    <div class="advh"><b>Sources</b></div><div class="srclist">${[].concat(a.src || []).map(srcById).filter(Boolean).map(srcRow).join('')}</div>
+    <button type="button" class="linkbtn" data-advall="${esc(a.topic)}">📚 All ${esc((top[2] || '').toLowerCase())} sources →</button>`;
+  const sh = C.sheet({ title: a.title || 'Tip', body: `<div class="advbody">${body()}</div>`, foot: `<div class="spacer"></div>${top[3] ? `<button class="btn" data-advgo="${top[3]}">Open ${esc(top[2])} ›</button>` : ''}<button class="btn primary" data-close>Done</button>` });
+  L.advSheet = { key, el: sh, redraw: () => { const b = sh.querySelector('.advbody'); if (b) b.innerHTML = body(); } };
+}
+function advPlan(id) {
+  const r = L.byId[id]; if (!r) return;
+  if (r.kind === 'recipes') return planRecipe(r);
+  if (r.kind === 'rtn') return rtnPlan(id);
+  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label><input id="ap-d" type="date" value="${today()}"></div></div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to my workouts</button>` });
+  sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#ap-d').value || today(); create('workouts', { name: titleOf(r), date: d, video: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
+}
+document.addEventListener('click', e => {
+  if (!C) return; const t = e.target.closest?.('[data-adv],[data-advmore],[data-advskip],[data-advplan],[data-advall],[data-advgo],[data-srcf],[data-srct]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault(); const d = t.dataset;
+  if (d.adv) return adviceSheet(d.adv);
+  if (d.advmore) { L.advOff[d.advmore] = (L.advOff[d.advmore] || 0) + 3; return L.advSheet?.redraw(); }
+  if (d.advskip) { L.advSkip.add(d.advskip); return L.advSheet?.redraw(); }
+  if (d.advplan) return advPlan(d.advplan);
+  if (d.advall) { C.closeSheet(); L.srcTopic = d.advall; return C.go('plan/sources'); }
+  if (d.advgo) { C.closeSheet(); return C.go(d.advgo); }
+  if (d.srcf) { L.srcType = d.srcf; return C.render(); }
+  if (d.srct) { L.srcTopic = d.srct === L.srcTopic ? '' : d.srct; return C.render(); }
+}, true);
+// a small row that leads from a page to its sources
+const SRC_VIEW = { 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
+const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); return t ? `<button type="button" class="srclink" data-advall="${topic}">📚 Where this advice comes from: ${t[2]} sources ›</button>` : ''; };
+// Life › Sources: every source per topic, filtered by kind, with the tips that lean on it
+function sourcesPage(host) {
+  const all = allSources(), ty = L.srcType || 'all', tp = L.srcTopic || '';
+  const shown = all.filter(s => (ty === 'all' || s.type === ty) && (!tp || s.topic === tp));
+  const tipsFor = s => Object.values(ADVICE).filter(a => [].concat(a.src || []).includes(s.id));
+  const seg = `<div class="seg" role="group" aria-label="Kind of source">${[['all', 'All'], ...Object.entries(SRC_TYPES).map(([k, v]) => [k, v[1]])].map(([k, l]) => `<button type="button" data-srcf="${k}" aria-pressed="${ty === k}">${l}</button>`).join('')}</div>`;
+  const chips = `<div class="lwrap srcchips">${SRC_TOPICS.filter(t => all.some(s => s.topic === t[0])).map(([k, e, l]) => `<button type="button" class="chip ${tp === k ? 'on' : ''}" data-srct="${k}" aria-pressed="${tp === k}">${e} ${l} <small>${all.filter(s => s.topic === k).length}</small></button>`).join('')}</div>`;
+  const groups = SRC_TOPICS.map(([k, e, l]) => [k, e, l, shown.filter(s => s.topic === k)]).filter(g => g[3].length);
+  host.innerHTML = `<div class="viewhead"><h1>📚 Sources</h1><span class="sub">Where the app's advice comes from. A tip only shows when research or official guidance backs it.</span></div>
+    <div class="srcbar">${seg}${chips}</div>
+    <div class="srcgrid">${groups.map(([k, e, l, list]) => panel(`${e} ${l}`, `<div class="srclist">${list.map(s => srcRow(s) + (tipsFor(s).length ? `<div class="srctips">${tipsFor(s).map(a => `<button type="button" class="chip" data-adv="${esc(a.key)}">${EV[a.ev]?.[0] || ''} ${esc(a.title)}</button>`).join('')}</div>` : '')).join('')}</div>`)).join('') || quiet('No sources for this filter.')}</div>
+    <p class="lnone srcnote">Sources are general information, not medical advice. For anything that worries you, ask your GP.</p>`;
+}
+
 const PHASE_TIPS = {
   Period: ['🩸', 'Rest is fine: walks, stretching and light training. Iron-rich food (meat, spinach, lentils if you like them) and warm meals. Plan lighter work days if you can. Skin can be drier: extra moisture.'],
   Follicular: ['🌱', 'Energy rises: a good time for your heaviest gym sessions and new things. Fresh food and lots of vegetables. Good days for planning and starting projects.'],
@@ -13078,6 +13183,7 @@ return {
     L.panelN = 0;
     if (cfg.render) { host.dataset.sig = ''; cfg.render(host); if (view === overviewOf(sectionOf(view)?.key)) layoutOverview(host, view); } else listPage(host, view);
     mergeChips(host, view);
+    try { const st = SRC_VIEW[view]; if (st && !host.querySelector('.srclink')) host.insertAdjacentHTML('beforeend', srcLink(st)); } catch { }
     if (sectionOf(view)?.key === 'money') { const vh = host.querySelector('.viewhead'), old = vh?.querySelector('[data-moneyeye]'); if (old) old.outerHTML = eyeBtn(); else vh?.insertAdjacentHTML('beforeend', eyeBtn()); }
   },
   addLabel(view) {
