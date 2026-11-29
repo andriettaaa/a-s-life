@@ -3072,3 +3072,25 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+
+/* Body as trainer: Ready to train?, steps and desk breaks */
+.rdsheet .sb { display: grid; gap: 14px; }
+.rdfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.rdfacts > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.rdfacts span { color: var(--muted); font-size: 12.5px; } .rdfacts b { font-size: 17px; }
+.rdq { display: grid; gap: 6px; margin-top: 10px; } .rdq > b { font-size: 14px; }
+.seg.rdseg { display: flex; width: 100%; } .seg.rdseg button { flex: 1 1 0; padding: 8px 6px; }
+.rdsug { display: grid; gap: 3px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.rdsug small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.rdsug.rd-rest { border-color: color-mix(in srgb, var(--muted) 60%, transparent); background: var(--surface-2); }
+.rdfoot { display: flex; gap: 8px; width: 100%; } .rdfoot .btn { flex: 1 1 0; justify-content: center; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.rdnote { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13.5px; font-weight: 600; }
+.bsteps { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bsring { --p: 0%; flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c2, var(--accent)) var(--p), var(--line) 0); }
+.bsring i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); font-style: normal; font-size: 17px; }
+.bsm { flex: 1; display: grid; gap: 6px; min-width: 0; } .bsm b { font-size: 17px; } .bsm small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.trrow.bdesk { border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 12px; padding: 8px 10px; margin-top: 6px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.trrow.bwalk, .trrow.bdesk { flex-wrap: wrap; } .trrow.bwalk > span:first-child, .trrow.bdesk > span:first-child { flex: 1 1 220px; }
+.panel .trrow.bwalk { margin-top: 10px; }
+.bdrun h2 { margin: 4px 0; } .bddots { display: flex; gap: 6px; justify-content: center; margin-top: 12px; }
+.bddots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); } .bddots i.on { background: var(--accent); } .bddots i.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
