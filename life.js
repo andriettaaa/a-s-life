@@ -1274,8 +1274,14 @@ const KINDS = {
   ntuts: {
     one: 'tutorial', many: 'Nail tutorials', facet: 'cats', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('url', 'Link (TikTok, YouTube, Instagram)', 'url'), F('cats', 'Category', 'multi', { options: NTUT_CATS.map(c => c[0]) }), F('subs', 'Topic', 'multi', { options: NTUT_CATS.flatMap(c => c[1]) }),
-      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
+      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('summary', 'Summary', 'long', { rows: 2 }), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
     sub: r => [tutSource(r.url), [].concat(r.cats || []).join(', '), r.status].filter(Boolean).join(' · ')
+  },
+  // a link to a whole colour collection: the nightly round reads it into `found`, she ticks what to add
+  ncolls: {
+    one: 'collection', many: 'Colour collections',
+    fields: [F('name', 'Name'), F('url', 'Collection link', 'url'), F('set', 'Add to set', 'rel', { to: 'nsets', half: 1 }), F('notes', 'Notes', 'long')],
+    sub: r => [hostOf(r.url || ''), (r.found || []).length ? plural(r.found.length, 'colour', 'colours') + ' found' : r.collDone ? '' : 'read tonight'].filter(Boolean).join(' · ')
   },
   cyclelog: {
     one: 'day', many: 'Cycle diary', facet: 'flow',
@@ -2010,7 +2016,7 @@ const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: 
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => kind === 'meals' || kind === 'rplan' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -4339,7 +4345,7 @@ function fGoalsTop() {
   const gs = recs('fgoals').filter(g => !g.done), safe = fState().safeIds, saved = fSum(gs, 'saved');
   return `<div class="tiles lt3">${fTile('Saved so far', fEur0(saved), `across ${plural(gs.length, 'goal')}`)}${fTile('Still to save', fEur0(gs.reduce((n, g) => n + Math.max(0, (num(g.target) || 0) - (num(g.saved) || 0)), 0)), 'to reach every goal')}${fTile('Kept out of safe to spend', fEur0(fSum(gs.filter(g => safe.has(g.account)), 'saved')), 'goal money sitting in your everyday account')}</div>`
     + (() => { const gs2 = recs('fgoals').filter(g => !g.done); return gs2.length ? `<div class="fgoalcards">${gs2.map(g => { const t = num(g.target) || 0, sv = num(g.saved) || 0, pct = t ? Math.min(100, Math.round(sv / t * 100)) : 0, wk = g.by ? Math.max(1, Math.ceil(diffDays(today(), g.by) / 7)) : 0, per = wk && t > sv ? (t - sv) / wk : 0;
-      return `<button class="fgoalcard" data-act="open" data-id="${g.id}">${g.photo ? `<img src="${esc(photoURL(g.photo))}" alt="" loading="lazy">` : '<span class="fgph">🎯</span>'}<div><b>${esc(g.name || 'Goal')}</b><span class="mxbar dark"><i style="width:${pct}%"></i></span><small>${eur(sv)} of ${eur(t)}${per ? ` · ${eur(per)} a week until ${esc(niceDate(g.by))}` : ''}</small></div></button>`; }).join('')}</div>` : ''; })();
+      return `<button class="fgoalcard" data-act="open" data-id="${g.id}">${g.photo ? `<img src="${esc(C.photoURL(g.photo))}" alt="" loading="lazy">` : '<span class="fgph">🎯</span>'}<div><b>${esc(g.name || 'Goal')}</b><span class="mxbar dark"><i style="width:${pct}%"></i></span><small>${eur(sv)} of ${eur(t)}${per ? ` · ${eur(per)} a week until ${esc(niceDate(g.by))}` : ''}</small></div></button>`; }).join('')}</div>` : ''; })();
 }
 function fLastFull() { return fPrevMonth(fMonth(today())); }
 function fSafetyFill(fill) {
@@ -6012,7 +6018,7 @@ const CARD_EXAMPLES = [['Albert Heijn Bonuskaart', 'ah.nl'], ['Kruidvat', 'kruid
 const cardColor = c => c.color || Object.entries(BRAND_COLORS).find(([k]) => norm(c.name).includes(k))?.[1] || '#6b4a3c';
 const siteOf = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // a logo for any shop: your own upload, else the website's icon
-const logoUrl = r => r.logo ? (photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
+const logoUrl = r => r.logo ? (C.photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
 const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r), e = r.emoji || '💳', bg = `background:linear-gradient(160deg,${toneOf(r)})`; return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt emo',textContent:'${esc(e)}',style:'${bg}'}))">` : `<b class="${cls} txt emo" style="${bg}">${esc(e)}</b>`; };
 const scriptCache = {};
 const loadScript = src => scriptCache[src] ||= new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete scriptCache[src]; bad(new Error('Could not load')); }; document.head.appendChild(s); });
@@ -6030,7 +6036,7 @@ async function cardShow(id) {
   const raw = String(c.number || '').replace(/\s/g, ''), fmt = c.format || 'Streepjescode';
   const sh = C.sheet({ title: c.name || 'Card', body: `<div class="cardbig" style="--cc:${esc(cardColor(c))}"><div class="cbtop">${logoHTML(c)}<b>${esc(c.name || '')}</b></div>
     <div class="cbcode">${raw ? (fmt === 'Alleen nummer' ? '' : '<div data-code class="cbsvg">Loading…</div>') + `<p class="cbnum">${esc(String(c.number).replace(/(\d{4})(?=\d)/g, '$1 '))}</p>` : `<p>No number yet. Tap Edit or scan the code.</p>`}</div>
-    ${c.front || c.back ? `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(photoURL(p))}" alt="">`).join('')}</div>` : ''}</div>
+    ${c.front || c.back ? `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(C.photoURL(p))}" alt="">`).join('')}</div>` : ''}</div>
     <p class="lnone">Turn up your screen brightness if the till cannot read the code.</p>
     <div class="cbbar"><button class="btn" data-cbhere>📍 I'm at this shop</button><button class="btn" data-cbscan>📷 Scan code</button><button class="btn" data-cbedit>Edit</button></div>` });
   save(c, { used: (num(c.used) || 0) + 1, lastUsed: Date.now() });
@@ -7589,7 +7595,7 @@ function viewRecord(r) {
   const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : '';
+  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}
@@ -12328,9 +12334,9 @@ function bitsBody() {
     body = NPARTS.map(([p, ic]) => { const l = bits.filter(r => [].concat(r.steps || []).includes(p)); return l.length ? `<p class="nstep">${ic} ${esc(p)}</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(r.shape || titleOf(r))}</b>${pill(r)}${num(r.count) > 1 ? ` <em>×${num(r.count)}</em>` : ''}<small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></span></button>`).join('')}` : ''; }).join('')
       + (() => { const l = bits.filter(r => ![].concat(r.steps || []).length); return l.length ? `<p class="nstep">• No step yet</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(titleOf(r))}</b>${pill(r)}</span></button>`).join('')}` : ''; })();
   } else {
-    body = `<div class="ncards">${bits.map(r => `<button class="ncard" data-nbit="${r.id}"><div class="nimg" style="background:color-mix(in srgb, ${gritCol(r.grit)} 18%, var(--surface))">${r.photo ? `<img src="${esc(photoURL(r.photo))}" alt="" loading="lazy">` : `<span>${bitGlyph(r)}</span>`}${num(r.count) > 1 ? `<em>×${num(r.count)}</em>` : ''}</div><div class="nbd"><b>${esc(r.shape || titleOf(r))}</b><div class="ntags">${pill(r)}${r.material ? `<span>${esc(r.material)}</span>` : ''}${[].concat(r.steps || []).map(s => `<span>${esc(s)}</span>`).join('')}</div><small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></div></button>`).join('')}</div>`;
+    body = `<div class="ncards">${bits.map(r => `<button class="ncard" data-nbit="${r.id}"><div class="nimg" style="background:color-mix(in srgb, ${gritCol(r.grit)} 18%, var(--surface))">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy">` : `<span>${bitGlyph(r)}</span>`}${num(r.count) > 1 ? `<em>×${num(r.count)}</em>` : ''}</div><div class="nbd"><b>${esc(r.shape || titleOf(r))}</b><div class="ntags">${pill(r)}${r.material ? `<span>${esc(r.material)}</span>` : ''}${[].concat(r.steps || []).map(s => `<span>${esc(s)}</span>`).join('')}</div><small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></div></button>`).join('')}</div>`;
   }
-  return tools + dupHTML + body;
+  return tools + guessCards() + dupHTML + body;
 }
 function bitSheet(id) {
   const r = L.byId[id]; if (!r) return; const g = bitGuide(r.shape), n = Math.max(1, num(r.count) || 1), worn = num(r.worn) || 0, spare = num(r.spare) || 0, uses = num(r.uses) || 0, life = bitLife(r);
@@ -12372,8 +12378,8 @@ function colorsBody() {
   const l = all.filter(c => (!F2.finish || (F2.finish === 'wil' ? c.wanted : c.finish === F2.finish)) && (!F2.set || c.set === F2.set)).sort(colorSort);
   const chips = `<div class="nchips"><button class="chip ${!F2.finish ? 'on' : ''}" data-ncf="">All ${all.length}</button>${NFINISH.filter(f => all.some(c => c.finish === f)).map(f => `<button class="chip ${F2.finish === f ? 'on' : ''}" data-ncf="${esc(f)}">${esc(f)}</button>`).join('')}${all.some(c => c.wanted) ? `<button class="chip ${F2.finish === 'wil' ? 'on' : ''}" data-ncf="wil">🛒 Want</button>` : ''}</div>
     ${sets.length ? `<div class="nchips">${sets.map(s => `<button class="chip nsetchip ${F2.set === s.id ? 'on' : ''}" style="--sc:${hexOk(s.color) || '#6b4a3c'}" data-ncs="${s.id}"><i></i>${esc(nSetCode(s))}</button>`).join('')}</div>` : ''}`;
-  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button><button class="btn small" data-ncompare>Compare</button></div>`;
-  if (!all.length && v !== 'sets') return tools + `<div class="emptyx"><p class="ebig">🎨</p><p><b>No colours yet.</b> Paste a link of a colour, or add a whole set with a photo of the colour chart.</p><button class="btn primary" data-nsetnew>+ Add a set</button></div>`;
+  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button><button class="btn small" data-ncollnew>+ From a collection link</button><button class="btn small" data-ncompare>Compare</button></div>`;
+  if (!all.length && v !== 'sets') return tools + collCards() + `<div class="emptyx"><p class="ebig">🎨</p><p><b>No colours yet.</b> Paste a link of a colour, or add a whole set with a photo of the colour chart.</p><button class="btn primary" data-nsetnew>+ Add a set</button></div>`;
   // almost the same colour in two different sets
   const ok = new Set(nailPrefs().okPairs || []), pairs = [];
   for (let i = 0; i < all.length && pairs.length < 3; i++) for (let j = i + 1; j < all.length && pairs.length < 3; j++) { const a = all[i], b = all[j]; if (!a.hex || !b.hex || a.set === b.set || a.wanted || b.wanted) continue; const k = [a.id, b.id].sort().join('|'); if (!ok.has(k) && deltaE(a.hex, b.hex) < 5) pairs.push([a, b, k]); }
@@ -12387,7 +12393,7 @@ function colorsBody() {
     const pin = c => { const x = hexHsl(c.hex); if (!x) return ''; const r = 30 + 70 * (1 - Math.abs(x.l - .5) * 2) * Math.min(1, x.s + .2), a = (x.h - 90) * Math.PI / 180; return `<button class="npin" style="left:${50 + r / 2 * Math.cos(a)}%;top:${50 + r / 2 * Math.sin(a)}%;background:${hexOk(c.hex)}" data-act="open" data-id="${c.id}" title="${esc(titleOf(c))}"></button>`; };
     body = `<div class="nwheel">${l.map(pin).join('')}</div><p class="lnone" style="text-align:center">${miss.length ? 'You don\'t have any ' + miss.join(', ') + '.' : 'You have something from every colour family 🎉'}</p>`;
   } else body = sets.length ? `<div class="nsetlist">${sets.map(s => { const cs = nColorsOf(s.id).sort((a, b) => (Number(a.num) || 0) - (Number(b.num) || 0)); return `<div class="nsetcard"><div class="nsethead"><span class="nbadge" style="background:${hexOk(s.color) || '#6b4a3c'}">${esc(nSetCode(s))}</span><b>${esc(s.name || 'Set')}</b><span class="spacer"></span><button class="chip small" data-nsetfill="${s.id}">Add colours</button><button class="chip small" data-nstick="${s.id}">Stickers</button><button class="chip small" data-act="open" data-id="${s.id}">Edit</button></div><p class="lnone">${esc([s.brand, plural(cs.length, 'colour', 'colours') + (num(s.size) ? ' of ' + num(s.size) : '')].filter(Boolean).join(' · '))}</p><div class="nmini">${cs.map(c => `<i style="background:${hexOk(c.hex) || '#ddd'}" title="${esc(nCode(c))}"></i>`).join('')}</div></div>`; }).join('')}</div>` : `<p class="lnone">No sets yet. Tap + Set.</p>`;
-  return tools + (v === 'sets' ? '' : chips) + warn + body;
+  return tools + collCards() + (v === 'sets' ? '' : chips) + warn + body;
 }
 // a set: new or existing, then its numbers: from a photo of the colour card (tap the first and the last swatch) or one by one with the camera as a pipette
 function setNewSheet() {
@@ -12452,14 +12458,14 @@ function thingsBody() {
   const all = recs('nprods'), grp = c => NPROD_CATS.find(g => g[1].includes(c))?.[0] || 'Overig';
   const tools = `<div class="ntools"><span class="spacer"></span>${NPROD_CATS.map(([g, l]) => `<button class="btn small" data-lnew="nprods" data-pre='${esc(JSON.stringify({ cat: l[0] }))}'>+ ${esc(g.split(' ')[0])}</button>`).join('')}</div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🧴</p><p><b>No supplies yet.</b> Add your base, top, builder, prep liquids, nail art and devices, and you see what is nearly empty.</p></div>`;
-  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
+  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
 }
 
 // tutorials: rows per category, a grid with chips, and on the steps of your routines
 function tutsBody() {
   const v = nView('tuts', 'rows'), F2 = L.nTutF ||= { cat: '', st: '' }, all = recs('ntuts');
   const cats = [...new Set([...NTUT_CATS.map(c => c[0]), ...all.flatMap(r => [].concat(r.cats || []))])];
-  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
+  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(C.photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
   const tools = `<div class="ntools">${tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid']])}<span class="spacer"></span><button class="btn small primary" data-ntutlink>+ Link</button></div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🎬</p><p><b>No tutorials yet.</b> Paste a link from TikTok, YouTube or Instagram. The app adds it straight away, and overnight the steps and category are added.</p><button class="btn primary" data-ntutlink>+ Paste a link</button></div>`;
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
@@ -12485,16 +12491,83 @@ async function tutToRoutine(id) {
   await save(L.byId[rid], { parts: NPARTS.map(p => p[0]).filter(p => parts.includes(p)) }); C.toast('📋 Routine made. Give it a quick check.'); L.nailT = 'routines'; C.render(); routineBuilder(rid);
 }
 
+/* drafts from the nightly round: a routine read from a tutorial (sug true, with its own sug steps), a shape guess for a bit
+   from its photo, and the colours of a collection link. All stay suggestions until she accepts them. */
+const nDrafts = () => L.all.filter(r => r.kind === 'nroutines' && r.sug === true);
+const nGuesses = () => recs('nbits').filter(r => r.shapeGuess && !r.guessOk && (!r.shape || r.shapeAsk));
+const nCollsFound = () => recs('ncolls').filter(c => !c.hidden && (c.found || []).length);
+const nDraftSteps = id => L.all.filter(s => s.kind === 'nsteps' && s.sug && [].concat(s.only || []).includes(id));
+function draftCard(r) {
+  const t = L.byId[r.fromTut], st = routineSteps(r), mins = st.reduce((n, s) => n + (num(s.minutes) || 0), 0), more = st.length - 8;
+  return `<div class="sugcard ndraft"><div class="ndrafth"><b>✨ Draft from ${esc(t ? titleOf(t) : titleOf(r))}</b><small>${esc([titleOf(r), plural(st.length, 'step', 'steps'), mins ? '± ' + mins + ' min' : ''].filter(Boolean).join(' · '))}</small></div>
+    <ol class="ndsteps">${st.slice(0, 8).map(s => { const b = s.bit && L.byId[s.bit]; return `<li><i style="background:${partOf(s.part)[2]}"></i><span><b>${esc(s.name || 'Step')}</b><small>${esc([s.part, b ? bitGlyph(b) + ' ' + titleOf(b) : '', s.minutes ? s.minutes + ' min' : '', relNames(s.prods).join(', ')].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ol>
+    ${more > 0 ? `<p class="lnone">+ ${plural(more, 'more step', 'more steps')}</p>` : ''}
+    <div class="lbar2"><button class="btn small primary" data-ndok="${r.id}">✓ Accept</button><button class="btn small" data-nbuild="${r.id}">Open</button><button class="btn small" data-ndskip="${r.id}">Skip</button></div></div>`;
+}
+async function draftAccept(id) {
+  const r = L.byId[id]; if (!r) return;
+  await putMany([r, ...nDraftSteps(id)].map(x => ({ id: x.id, kind: x.kind, data: { ...dataOf(x), sug: false } })), null, 'Accepted ' + titleOf(r));
+  C.toast('📋 Routine added');
+}
+async function draftSkip(id) {
+  const r = L.byId[id]; if (!r) return;
+  const own = L.all.filter(s => s.kind === 'nsteps' && (s.sug || [].concat(s.only || []).length === 1) && [].concat(s.only || []).includes(id));
+  L.batch = true; try { for (const s of own) await del(s.id); await del(id); } finally { L.batch = false; }
+  C.toast('Skipped');
+}
+function guessCards() {
+  const l = nGuesses(); if (!l.length) return '';
+  return `<div class="nguesses">${l.map(r => `<div class="sugcard nguess">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy">` : `<span class="nic">${bitGuide(r.shapeGuess)?.[1] || '🔩'}</span>`}<div class="ngb"><b>Looks like a ${esc(r.shapeGuess)}${r.gritGuess ? ` (${esc(r.gritGuess)})` : ''}. Right?</b>${r.guessWhy ? `<small>${esc(r.guessWhy)}</small>` : ''}<div class="lbar2"><button class="btn small primary" data-nbyes="${r.id}">✓ Yes</button><button class="btn small" data-nbother="${r.id}">Other shape</button></div></div></div>`).join('')}</div>`;
+}
+async function guessYes(id) {
+  const r = L.byId[id]; if (!r) return; const g = bitGuide(r.shapeGuess), has = v => v != null && v !== '' && [].concat(v).length;
+  await save(r, { shape: r.shapeGuess, grit: r.gritGuess || r.grit || g?.[4] || '', steps: has(r.steps) ? r.steps : g?.[3] || [], use: r.use || g?.[2] || '', rpm: r.rpm || g?.[5] || '', shapeAsk: false, guessOk: true });
+  C.toast('🔩 ' + r.shapeGuess + ' saved');
+}
+function collCards() {
+  const l = recs('ncolls').filter(c => !c.hidden), found = l.filter(c => (c.found || []).length), wait = l.filter(c => !c.collDone), fail = l.filter(c => c.collDone && !(c.found || []).length);
+  const card = c => { const set = c.set && L.byId[c.set]; return `<div class="sugcard ncoll" data-ncoll="${c.id}"><div class="ndrafth"><b>🎨 Colours from ${esc(c.name || hostOf(c.url || '') || 'a collection')}: add?</b><small>${esc([plural(c.found.length, 'colour', 'colours'), set ? 'to set ' + nSetCode(set) : ''].filter(Boolean).join(' · '))}</small></div>
+    <div class="nswatches">${c.found.map((x, i) => `<label class="nswatch"><input type="checkbox" checked data-ncsw="${i}"><i style="--c:${hexOk(x.hex) || '#ccc'}"></i><small>${esc([x.code, x.name].filter(Boolean).join(' ') || 'Colour')}</small></label>`).join('')}</div>
+    <div class="lbar2"><button class="btn small primary" data-ncolladd="${c.id}">Add selected</button><button class="btn small" data-ncollskip="${c.id}">Skip</button></div></div>`; };
+  return (found.length ? `<div class="ndrafts">${found.map(card).join('')}</div>` : '')
+    + fail.map(c => `<div class="nwarn">🎨 <b>${esc(c.name || hostOf(c.url || ''))}</b>: no colours found${c.problem ? ' (' + esc(c.problem) + ')' : ''}. <button class="chip small" data-ncollskip="${c.id}">OK</button></div>`).join('')
+    + (wait.length ? `<p class="lnone">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
+}
+async function collAdd(id, box) {
+  const c = L.byId[id]; if (!c) return; const pick = [...box.querySelectorAll('[data-ncsw]:checked')].map(i => c.found[+i.dataset.ncsw]).filter(Boolean);
+  const set = c.set && L.byId[c.set], now = Date.now();
+  const rows = pick.map(x => ({ id: C.uuid(), kind: 'ncolors', data: { created: now, name: x.name || '', hex: hexOk(x.hex), ...(NFINISH.includes(x.finish) ? { finish: x.finish } : {}), ...(set ? { set: set.id, brand: set.brand || '' } : {}), ...(x.code ? { num: x.code } : {}), ...(x.photo ? { photo: x.photo } : {}), url: c.url || '', type: 'Gel polish' } }));
+  if (rows.length) await putMany(rows, null, `Added ${plural(rows.length, 'colour', 'colours')}`);
+  await save(c, { hidden: true, added: rows.length });
+  C.toast(rows.length ? `🎨 ${plural(rows.length, 'colour', 'colours')} added` : 'Nothing picked');
+}
+function collLinkSheet() {
+  const sets = recs('nsets');
+  const sh = C.sheet({ title: 'Colours from a collection', body: `<form data-ncollform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the collection link" required autofocus><input class="finp" name="name" placeholder="Name (optional)"><select class="pill" name="set"><option value="">No set</option>${sets.map(x => `<option value="${x.id}">${esc(nSetCode(x) + ' · ' + (x.name || ''))}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">Tonight the night round reads the colours. Tomorrow you tick the ones you want.</p>` });
+  sh.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target), url = String(f.get('url') || '').trim(); if (!url) return;
+    await create('ncolls', { url, name: String(f.get('name') || '').trim(), set: f.get('set') || '' }); C.closeSheet(); C.toast('🎨 Saved. Tonight the night round reads the colours.'); C.render(); });
+}
+// a tutorial's detail: ask the nightly round for a draft routine
+function tutMagic(r) {
+  const d = nDrafts().find(x => x.fromTut === r.id);
+  if (d) return `<p class="lnone">✨ A draft routine from this video waits in Routines.</p>`;
+  if (!r.draftDone) return `<p class="lnone">🪄 Tonight the night round reads this video${r.draftProblem ? '' : ' and can draft a routine'}.</p>`;
+  return `<button class="btn small" data-ntutdraft="${r.id}">🪄 Make a routine from this</button>${r.draftProblem ? `<p class="lnone">Last time: ${esc(r.draftProblem)}</p>` : ''}`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-ntutdraft]'); if (!b || !C) return; const r = L.byId[b.dataset.ntutdraft]; if (!r) return;
+  await save(r, { draftDone: false, draftProblem: '' }); C.closeSheet(); C.toast('🪄 Tonight the night round makes a draft routine'); C.render(); });
+
 // routines: sets made of blocks per part; a step without "only" is shared by every routine with that part
-const stepsFor = (rt, part) => recs('nsteps').filter(s => s.part === part && (![].concat(s.only || []).length || [].concat(s.only || []).includes(rt.id))).sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99));
+const stepsFor = (rt, part) => L.all.filter(s => s.kind === 'nsteps' && (rt.sug ? [].concat(s.only || []).includes(rt.id) : !s.sug || [].concat(s.only || []).includes(rt.id))).filter(s => s.part === part && (![].concat(s.only || []).length || [].concat(s.only || []).includes(rt.id))).sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99));
 const routineSteps = rt => [].concat(rt.parts || []).flatMap(p => stepsFor(rt, p));
 function routinesBody() {
   const all = recs('nroutines');
   const tools = `<div class="ntools"><span class="spacer"></span><button class="btn small primary" data-lnew="nroutines" data-pre='${esc(JSON.stringify({ parts: NPARTS.map(p => p[0]), emoji: '💅' }))}'>+ Routine</button><button class="btn small" data-ntutlink="routine">+ From a video</button></div>`;
-  const fromVid = recs('ntuts').filter(t => t.steps && t.makeRoutine && !recs('nroutines').some(r => r.url === t.url));
+  const fromVid = recs('ntuts').filter(t => t.steps && t.makeRoutine && !recs('nroutines').some(r => r.url === t.url) && !nDrafts().some(d => d.fromTut === t.id));
   const ask = fromVid.map(t => `<div class="nwarn">🎬 <b>New routine from video:</b> ${esc(titleOf(t))}. Is this right? <button class="chip small primary" data-ntut2r="${t.id}">Make routine</button></div>`).join('');
-  if (!all.length) return tools + ask + `<div class="emptyx"><p class="ebig">📋</p><p><b>No routines yet.</b> Build one per treatment, like BIAB fill or gel polish. You share the blocks per part between routines.</p><div class="lwrap">${['BIAB fill', 'New gel polish', 'Acrylic full set'].map(n => `<button class="chip" data-nrtex="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
-  return tools + ask + `<div class="nroutines">${all.map(r => { const st = routineSteps(r), done = byDate('naillog').filter(x => x.routine === r.id).length, mins = num(r.minutes) || st.reduce((n, s) => n + (num(s.minutes) || 0), 0);
+  const drafts = nDrafts(), dr = drafts.length ? `<div class="ndrafts">${drafts.map(draftCard).join('')}</div>` : '';
+  if (!all.length) return tools + dr + ask + `<div class="emptyx"><p class="ebig">📋</p><p><b>No routines yet.</b> Build one per treatment, like BIAB fill or gel polish. You share the blocks per part between routines.</p><div class="lwrap">${['BIAB fill', 'New gel polish', 'Acrylic full set'].map(n => `<button class="chip" data-nrtex="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
+  return tools + dr + ask + `<div class="nroutines">${all.map(r => { const st = routineSteps(r), done = byDate('naillog').filter(x => x.routine === r.id).length, mins = num(r.minutes) || st.reduce((n, s) => n + (num(s.minutes) || 0), 0);
     return `<div class="nrt"><div class="nrth"><b>${esc(r.emoji || '💅')} ${esc(titleOf(r))}</b><small>${mins ? '± ' + mins + ' min · ' : ''}${plural(st.length, 'step', 'steps')}${done ? ' · ' + done + ' times done' : ''}</small></div><div class="nblocks">${[].concat(r.parts || []).map(p => `<span style="background:${partOf(p)[2]}">${esc(p)} <i>${stepsFor(r, p).length}</i></span>`).join('')}</div><div class="lbar2"><button class="btn small primary" data-nrun="${r.id}">▶ Start</button><button class="btn small" data-nbuild="${r.id}">Build</button></div></div>`; }).join('')}</div>`;
 }
 function routineBuilder(rid) {
@@ -12504,7 +12577,7 @@ function routineBuilder(rid) {
       <p class="lnone">${[].concat(r.parts || []).includes(part) ? 'Steps without "only here" apply in every routine with this part.' : `${esc(part)} is not in this routine yet. <button class="chip small" data-nbon>Turn on</button>`}</p>
       ${st.map((s, i) => `<div class="nbstep"><span class="num">${i + 1}</span><button class="lmain" data-act="open" data-id="${s.id}"><b>${esc(s.name || 'Step')}</b><span>${esc([s.bit && L.byId[s.bit] ? bitGlyph(L.byId[s.bit]) + ' ' + titleOf(L.byId[s.bit]) : '', s.minutes ? '⏱ ' + s.minutes + ' min' : '', relNames(s.prods).join(', '), s.tut ? '🎬' : '', [].concat(s.only || []).length ? 'only here' : 'shared'].filter(Boolean).join(' · '))}</span></button><button class="iconbtn" data-nbmv="${s.id}" data-d="-1" aria-label="Up">↑</button><button class="iconbtn" data-nbmv="${s.id}" data-d="1" aria-label="Down">↓</button></div>`).join('') || '<p class="lnone">No steps yet.</p>'}
       <div class="lbar2"><button class="btn small primary" data-nbadd>+ Step</button><button class="btn small" data-nbadd="only">+ Step only for this routine</button></div>`; };
-  const sh = C.sheet({ title: 'Build: ' + titleOf(rt), body: `<div data-nbbody>${draw()}</div>`, foot: `<div class="spacer"></div><button class="btn primary" data-nrun="${rid}">▶ Start</button>` }), redraw = () => { sh.querySelector('[data-nbbody]').innerHTML = draw(); };
+  const sh = C.sheet({ title: 'Build: ' + titleOf(rt), body: `<div data-nbbody>${draw()}</div>`, foot: rt.sug ? `<button class="btn" data-ndskip="${rid}">Skip</button><div class="spacer"></div><button class="btn primary" data-ndok="${rid}">✓ Accept</button>` : `<div class="spacer"></div><button class="btn primary" data-nrun="${rid}">▶ Start</button>` }), redraw = () => { sh.querySelector('[data-nbbody]').innerHTML = draw(); };
   sh.addEventListener('click', async e => {
     const p = e.target.closest('[data-nbp]'); if (p) { L.nbPart = p.dataset.nbp; return redraw(); }
     if (e.target.closest('[data-nbon]')) { const r = L.byId[rid]; await save(r, { parts: NPARTS.map(x => x[0]).filter(x => [].concat(r.parts || []).includes(x) || x === L.nbPart) }); return redraw(); }
@@ -12512,11 +12585,12 @@ function routineBuilder(rid) {
     const m = e.target.closest('[data-nbmv]'); if (m) { const st = stepsFor(L.byId[rid], L.nbPart), i = st.findIndex(s => s.id === m.dataset.nbmv), j = i + Number(m.dataset.d); if (j < 0 || j >= st.length) return;
       [st[i], st[j]] = [st[j], st[i]]; for (let k = 0; k < st.length; k++) if (num(st[k].order) !== k + 1) await save(st[k], { order: k + 1 }); return redraw(); }
     const run = e.target.closest('[data-nrun]'); if (run) { C.closeSheet(); doMode(run.dataset.nrun); }
+    const ok = e.target.closest('[data-ndok], [data-ndskip]'); if (ok) { C.closeSheet(); ok.dataset.ndok ? await draftAccept(rid) : await draftSkip(rid); C.render(); }
   });
 }
 // do-mode: one step at a time, big, with the bit, the speed and a timer; on the iPad the holder and the video sit next to it
 function doMode(rid) {
-  const rt = L.byId[rid]; if (!rt) return; const st = routineSteps(rt); if (!st.length) { C.toast('This routine has no steps yet.'); return routineBuilder(rid); }
+  const rt = L.byId[rid]; if (!rt) return; if (rt.sug) return routineBuilder(rid); const st = routineSteps(rt); if (!st.length) { C.toast('This routine has no steps yet.'); return routineBuilder(rid); }
   let i = 0, left = 0, timer = null, started = Date.now(); const usedBits = new Set();
   const wide = innerWidth >= 900, slots = holderSlots();
   const draw = () => { const s = st[i], b = s.bit && L.byId[s.bit], g = b && bitGuide(b.shape), t = s.tut && L.byId[s.tut], slot = b && slots.find(x => x.b.id === b.id)?.slot;
@@ -12526,7 +12600,7 @@ function doMode(rid) {
       ${s.tip ? `<p class="ndotip">${esc(s.tip)}</p>` : ''}${relNames(s.prods).length ? `<p class="ndotip">🧴 ${esc(relNames(s.prods).join(', '))}</p>` : ''}
       ${left ? `<div class="ndotm" data-ntm>${String(Math.floor(left / 60)).padStart(2, '0')}:00</div><div class="ndoprog"><i data-ntp style="width:0%"></i></div>` : ''}
       <div class="ndob"><button class="btn" data-ndo="back" ${i ? '' : 'disabled'}>← Back</button>${left ? '<button class="btn" data-ndo="time">⏱ Start timer</button>' : ''}<button class="btn primary" data-ndo="next">✓ ${i === st.length - 1 ? 'Done' : 'Next'}</button>${t?.url && !wide ? `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">🎬 Video</a>` : ''}</div></div>`;
-    const side = wide ? `<div class="ndoside">${t ? `<a class="ndovid" href="${esc(t.url)}" target="_blank" rel="noopener" ${t.photo ? `style="background-image:url('${esc(photoURL(t.photo))}')"` : ''}><span>▶</span></a><b>${esc(titleOf(t))}</b>` : '<p class="lnone">No video for this step.</p>'}
+    const side = wide ? `<div class="ndoside">${t ? `<a class="ndovid" href="${esc(t.url)}" target="_blank" rel="noopener" ${t.photo ? `style="background-image:url('${esc(C.photoURL(t.photo))}')"` : ''}><span>▶</span></a><b>${esc(titleOf(t))}</b>` : '<p class="lnone">No video for this step.</p>'}
       <div class="nholder mini">${slots.map(x => `<span class="nslot ${b && x.b.id === b.id ? 'lit' : ''}"><span class="n">${x.slot}</span><span class="glyph">${bitGlyph(x.b)}</span></span>`).join('')}</div></div>` : '';
     return wide ? `<div class="ndowide">${main}${side}</div>` : main; };
   const sh = C.sheet({ title: (rt.emoji || '💅') + ' ' + titleOf(rt), body: `<div data-ndobody>${draw()}</div>` }), body = sh.querySelector('[data-ndobody]');
@@ -12560,7 +12634,9 @@ function nailsOverview() {
   const pickC = worn60.length ? worn60[new Date().getDate() % worn60.length] : null;
   const insp = pickT || pickC ? `<div class="ninsp">${pickT ? `<button class="nrow" data-act="open" data-id="${pickT.id}"><span class="nic">🎬</span><span><b>Try this: ${esc(titleOf(pickT))}</b><small>${esc(tutSource(pickT.url))}</small></span></button>` : ''}${pickC ? `<button class="nrow" data-act="open" data-id="${pickC.id}"><span class="nic"><i class="ndot big" style="background:${hexOk(pickC.hex) || '#ccc'}"></i></span><span><b>Not worn for a while: ${esc(nCode(pickC) || titleOf(pickC))}</b><small>${esc(titleOf(pickC))}</small></span></button>` : ''}</div>` : '';
   const lowHTML = low.length ? `<p class="nstep">Nearly empty</p>${low.map(r => `<div class="nrow"><span class="nic">🧴</span><span><b>${esc(titleOf(r))}</b><small>${num(r.left)}% over</small></span><button class="chip small" data-nwish="${r.id}">+ Wishlist</button></div>`).join('')}` : '';
-  return hero + nailSetsHTML() + tiles + insp + lowHTML;
+  const dN = nDrafts().length, gN = nGuesses().length, cN = nCollsFound().length, sN = dN + gN + cN;
+  const sug = sN ? `<div class="sugbar"><span>✨ <b>${plural(sN, 'draft', 'drafts')}</b> from the night round to check. Nothing counts until you accept it.</span><span class="lwrap">${dN ? `<button class="btn small" data-nailtab="routines">📋 ${plural(dN, 'routine', 'routines')}</button>` : ''}${gN ? `<button class="btn small" data-nailtab="bits">🔩 ${plural(gN, 'bit', 'bits')}</button>` : ''}${cN ? `<button class="btn small" data-nailtab="colors">🎨 ${plural(cN, 'collection', 'collections')}</button>` : ''}</span></div>` : '';
+  return hero + sug + nailSetsHTML() + tiles + insp + lowHTML;
 }
 function nailsPage(host) {
   const T = L.nailT ||= 'ov', l = byDate('naillog'), ins = recs('ideas').filter(r => r.area === 'Nails');
@@ -12601,6 +12677,13 @@ function nailsPage(host) {
     if ((b = q('[data-ntut2r]'))) return tutToRoutine(b.dataset.ntut2r);
     if ((b = q('[data-nrtex]'))) { const n = b.dataset.nrtex, parts = /acryl/i.test(n) ? ['Prep', 'Application', 'Finish', 'Aftercare'] : NPARTS.map(p => p[0]); const id = await create('nroutines', { name: n, emoji: /acryl/i.test(n) ? '🧊' : /gel polish/i.test(n) ? '✨' : '💅', parts }); return routineBuilder(id); }
     if ((b = q('[data-nbuild]'))) { L.nbPart = ''; return routineBuilder(b.dataset.nbuild); }
+    if ((b = q('[data-ndok]'))) { await draftAccept(b.dataset.ndok); return redo(); }
+    if ((b = q('[data-ndskip]'))) { await draftSkip(b.dataset.ndskip); return redo(); }
+    if ((b = q('[data-nbyes]'))) { await guessYes(b.dataset.nbyes); return redo(); }
+    if ((b = q('[data-nbother]'))) { const r = L.byId[b.dataset.nbother]; if (r) await save(r, { guessOk: true, shapeAsk: false }); return openEditor('nbits', b.dataset.nbother); }
+    if (q('[data-ncollnew]')) return collLinkSheet();
+    if ((b = q('[data-ncolladd]'))) { await collAdd(b.dataset.ncolladd, b.closest('[data-ncoll]')); return redo(); }
+    if ((b = q('[data-ncollskip]'))) { const c = L.byId[b.dataset.ncollskip]; if (c) await save(c, { hidden: true, collDone: true }); return redo(); }
     if ((b = q('[data-nrun]'))) return doMode(b.dataset.nrun);
     if ((b = q('[data-nwish]'))) { const r = L.byId[b.dataset.nwish]; if (!r) return; await create('wishes', { name: titleOf(r), brand: r.brand || '', url: r.url || '', photo: r.photo || '', price: r.price || null, category: WISH_CATS.find(c => /beaut/i.test(c)) || WISH_CATS[0] }); C.toast('🛒 On your wishlist'); }
   });

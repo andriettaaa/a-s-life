@@ -2853,3 +2853,23 @@ b.wonext { display: inline; }
 .wlink { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin: 6px 0 4px; } .wlink .mono { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .plform input { min-width: 0; }
 .frcats { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 640px) { .frcats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* nails: drafts from the night round (dashed until accepted) */
+.ndrafts, .nguesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 0 0 12px; }
+.ndraft, .ncoll { background: var(--surface); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ndrafth b { display: block; font-size: 15px; } .ndrafth small { color: var(--muted); font-size: 12.5px; }
+.ndsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ndsteps li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; } .ndsteps li > i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
+.ndsteps li span { min-width: 0; } .ndsteps b { display: block; font-size: 13.5px; font-weight: 600; } .ndsteps small { color: var(--muted); font-size: 12px; }
+.ndraft .lbar2, .ncoll .lbar2 { margin-top: auto; }
+.nguess { background: var(--surface); display: flex; gap: 12px; align-items: center; min-width: 0; }
+.nguess > img, .nguess > .nic { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.nguess .ngb { min-width: 0; display: grid; gap: 4px; } .nguess .ngb small { color: var(--muted); font-size: 12.5px; } .nguess .lbar2 { margin: 2px 0 0; }
+.nswatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.nswatch { position: relative; display: grid; justify-items: center; gap: 4px; cursor: pointer; text-align: center; min-width: 0; }
+.nswatch input { position: absolute; opacity: 0; pointer-events: none; }
+.nswatch i { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 2px solid var(--line); box-shadow: inset 0 0 0 2px var(--surface); }
+.nswatch input:checked + i { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.nswatch input:not(:checked) + i { opacity: .35; }
+.nswatch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nswatch small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
