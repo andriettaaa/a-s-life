@@ -1748,7 +1748,7 @@ h2 .tdside { font-size: .8em; color: var(--muted); }
 .ntim { aspect-ratio: 9 / 13; border-radius: 14px; position: relative; background: linear-gradient(160deg, #f3b6c4, #c4646a) center / cover; }
 .ntim .src, .ntim .done { position: absolute; left: 6px; top: 6px; font-size: 10px; background: rgba(0,0,0,.55); color: #fff; border-radius: 99px; padding: 2px 7px; } .ntim .done { left: auto; right: 6px; background: #3f9a5a; }
 .ntim .play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 26px; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
-.nroutines { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.nroutines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
 .nrt { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; } .nrth b { display: block; font-size: 16px; } .nrth small { color: var(--muted); font-size: 12.5px; }
 .nblocks { display: flex; gap: 4px; margin-top: 10px; } .nblocks span { flex: 1; font-size: 10.5px; font-weight: 700; text-align: center; padding: 8px 2px; border-radius: 8px; color: #fff; } .nblocks i { font-style: normal; opacity: .8; }
 .nbstep { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-bottom: 8px; } .nbstep .lmain { flex: 1; min-width: 0; }
@@ -2853,3 +2853,24 @@ b.wonext { display: inline; }
 .wlink { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin: 6px 0 4px; } .wlink .mono { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .plform input { min-width: 0; }
 .frcats { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 640px) { .frcats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* nails: drafts from the night round (dashed until accepted) */
+.ndrafts, .nguesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 0 0 12px; }
+.ndraft, .ncoll { background: var(--surface); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ndrafth b { display: block; font-size: 15px; } .ndrafth small { color: var(--muted); font-size: 12.5px; }
+.ndsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ndsteps li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; } .ndsteps li > i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
+.ndsteps li span { min-width: 0; } .ndsteps b { display: block; font-size: 13.5px; font-weight: 600; } .ndsteps small { color: var(--muted); font-size: 12px; }
+.ndraft .lbar2, .ncoll .lbar2 { margin-top: auto; }
+.nguess { background: var(--surface); display: flex; gap: 12px; align-items: center; min-width: 0; }
+.nguess > img, .nguess > .nic { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.nguess .ngb { min-width: 0; display: grid; gap: 4px; } .nguess .ngb small { color: var(--muted); font-size: 12.5px; } .nguess .lbar2 { margin: 2px 0 0; }
+.nswatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px; }
+.nswatch { position: relative; display: grid; justify-items: center; gap: 4px; cursor: pointer; text-align: center; min-width: 0; }
+.nswatch input { position: absolute; opacity: 0; pointer-events: none; }
+.nswatch i { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 2px solid var(--line); box-shadow: inset 0 0 0 2px var(--surface); }
+.nswatch input:checked + i { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.nswatch input:not(:checked) + i { opacity: .35; }
+.nswatch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nswatch small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.nwait { margin: 0 0 10px; }

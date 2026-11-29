@@ -18,6 +18,7 @@
 // Photos from recipe sites are copied into your own photo storage, so they stay when the site changes. All of this is
 // for your own private use in your own app.
 // Closet pieces from a video: closetlist, closetadd and closetundo (see where they are handled below).
+// Nails for the nightly round: nailslist and nailssave (draft routines, bit shape guesses, colours from a collection).
 // Secrets: OFFERS_TOKEN, SPEND_USER_ID (your user id), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and for Pinterest PINTEREST_APP_ID, PINTEREST_APP_SECRET. Turn off "Verify JWT" for this function.
 import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
 import webpush from 'npm:web-push@3.6.7';
@@ -1027,6 +1028,93 @@ Deno.serve(async req => {
       const mine = (deals as any[]).filter(d => d.match !== 'Brand you use').length;
       if (deals.length) await send(uid, { title: 'Beauty deals are in', body: mine ? `${mine} on your own products or wishes, ${deals.length} in total.` : `${deals.length} deals on brands you use.`, url: './#care/bdeals', tag: 'bdeals' });
       return json({ ok: true, deals: deals.length });
+    }
+    // Nails for the nightly round: tutorials to draft a routine from, bit photos to guess a shape for, colour collections to read
+    //   { "token": "...", "action": "nailslist" } → { tuts, bits, colls, mine: { bits, prods, routines, cats, parts } }
+    //   { "token": "...", "action": "nailssave", "tuts": [...], "bits": [...], "colls": [...] } → only suggestions: she accepts or skips them in the app
+    if (body.action === 'nailslist' || body.action === 'nailssave') {
+      const NAIL_CATS: [string, string[]][] = [['Nail art', ['French', 'Chrome', 'Aura', 'Ombré', 'Cat eye', '3D', 'Stamping', 'Line art', 'Stickers']], ['Applicatie', ['BIAB', 'Gel polish', 'Polygel', 'Acryl', 'Tips / Gel-X']],
+        ['Technieken', ['Vormen en vijlen', 'Apex', 'Capping', 'Drill gebruiken']], ['Removal', ['Soak off', 'Eraf drillen', 'Fill']], ['Prep', ['Nagelriemen', 'Dehydrator en primer']],
+        ['Finish', ['Top coat', 'Glans', 'Matte']], ['Aftercare', ['Nagelgezondheid', 'Olie', 'Reparatie']], ['Producten', ['Reviews', 'Swatches', 'Unboxings']]];
+      const NAIL_PARTS = ['Removal', 'Prep', 'Application', 'Finish', 'Aftercare'];
+      const { data, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['ntuts', 'nbits', 'ncolls', 'nprods', 'nroutines']);
+      if (error) throw error;
+      const of = (k: string) => (data || []).filter((r: any) => r.kind === k).sort((a: any, b: any) => (b.data?.created || 0) - (a.data?.created || 0));
+      const arr = (v: any) => [].concat(v ?? []).filter((x: any) => x != null && x !== '');
+      const bitName = (d: any) => d.name || [d.shape, d.grit].filter(Boolean).join(' · ') || 'Bit';
+      if (body.action === 'nailslist') {
+        const tuts = of('ntuts').filter((r: any) => r.data?.url && !r.data?.draftDone).slice(0, 15)
+          .map((r: any) => ({ id: r.id, name: r.data.name || '', url: r.data.url, creator: r.data.creator || '', cats: arr(r.data.cats), subs: arr(r.data.subs), notes: r.data.notes || '', steps: r.data.steps || '' }));
+        const bits = of('nbits').filter((r: any) => r.data?.photo && !r.data?.guessDone && (!r.data?.shape || r.data?.shapeAsk === true)).slice(0, 15)
+          .map((r: any) => ({ id: r.id, name: bitName(r.data), photo: pub(String(r.data.photo)), shape: r.data.shape || '', grit: r.data.grit || '' }));
+        const colls = of('ncolls').filter((r: any) => r.data?.url && !r.data?.collDone).slice(0, 10)
+          .map((r: any) => ({ id: r.id, url: r.data.url, name: r.data.name || '', set: r.data.set || '' }));
+        const mine = {
+          bits: of('nbits').map((r: any) => ({ id: r.id, name: bitName(r.data), shape: r.data.shape || '', grit: r.data.grit || '' })),
+          prods: of('nprods').filter((r: any) => !r.data?.finished).map((r: any) => ({ id: r.id, name: r.data.name || '', cat: r.data.cat || '' })),
+          routines: of('nroutines').filter((r: any) => !r.data?.sug).map((r: any) => ({ id: r.id, name: r.data.name || '' })),
+          cats: NAIL_CATS, parts: NAIL_PARTS
+        };
+        return json({ tuts, bits, colls, mine });
+      }
+      // nailssave: fill only what is empty, never overwrite what she chose; routines, shapes and colours stay suggestions
+      const by = new Map((data || []).map((r: any) => [r.id, r]));
+      const mineOf = (id: unknown, kind: string) => { const r: any = by.get(str(id, 60)); return r && r.kind === kind ? r : null; };
+      const empty = (v: any) => v == null || v === '' || (Array.isArray(v) && !v.length);
+      const allCats = NAIL_CATS.map(c => c[0]), allSubs = NAIL_CATS.flatMap(c => c[1]);
+      const now = new Date().toISOString(), rows: any[] = [];
+      let tutsN = 0, routinesN = 0, bitsN = 0, collsN = 0;
+      for (const t of (Array.isArray(body.tuts) ? body.tuts : []).slice(0, 30)) {
+        const rec = mineOf(t?.id, 'ntuts'); if (!rec) continue;
+        const d: any = { ...rec.data };
+        const cats = arr(t.cats).map((x: any) => str(x, 40)).filter((x: string) => allCats.includes(x)).slice(0, 4);
+        const subs = arr(t.subs).map((x: any) => str(x, 40)).filter((x: string) => allSubs.includes(x)).slice(0, 6);
+        const steps = arr(t.steps).map((x: any) => str(x, 200)).filter(Boolean).slice(0, 40).join('\n');
+        if (empty(d.cats) && cats.length) d.cats = cats;
+        if (empty(d.subs) && subs.length) d.subs = subs;
+        if (empty(d.summary) && str(t.summary, 600)) d.summary = str(t.summary, 600);
+        if (empty(d.steps) && steps) d.steps = steps;
+        if (str(t.problem, 300)) d.draftProblem = str(t.problem, 300);
+        d.draftDone = true;
+        const rt = t.routine && typeof t.routine === 'object' ? t.routine : null;
+        const has = (data || []).some((r: any) => r.kind === 'nroutines' && r.data?.sug && r.data?.fromTut === rec.id);
+        const rsteps = rt ? (Array.isArray(rt.steps) ? rt.steps : []).slice(0, 40).filter((s: any) => str(s?.name, 120)) : [];
+        if (rt && rsteps.length && !has) {
+          const rid = crypto.randomUUID(), parts = new Set<string>();
+          rsteps.forEach((s: any, i: number) => {
+            const part = NAIL_PARTS.includes(s.part) ? s.part : 'Application'; parts.add(part);
+            const bit = mineOf(s.bit, 'nbits') ? str(s.bit, 60) : '';
+            const prods = arr(s.prods).map((p: any) => str(p, 60)).filter((p: string) => mineOf(p, 'nprods')).slice(0, 8);
+            rows.push({ user_id: uid, id: crypto.randomUUID(), kind: 'nsteps', updated_at: now,
+              data: clean({ name: str(s.name, 120), part, order: i + 1, only: [rid], bit, minutes: num(s.minutes), prods, tip: str(s.tip, 400), tut: rec.id, sug: true, created: Date.now() }) });
+          });
+          rows.push({ user_id: uid, id: rid, kind: 'nroutines', updated_at: now,
+            data: clean({ name: str(rt.name, 120) || d.name || 'Routine', emoji: '💅', url: d.url, parts: NAIL_PARTS.filter(p => parts.has(p)), sug: true, fromTut: rec.id, created: Date.now() }) });
+          routinesN++;
+        }
+        rows.push({ user_id: uid, id: rec.id, kind: 'ntuts', data: d, updated_at: now }); tutsN++;
+      }
+      for (const b of (Array.isArray(body.bits) ? body.bits : []).slice(0, 30)) {
+        const rec = mineOf(b?.id, 'nbits'); if (!rec) continue;
+        const d: any = { ...rec.data, guessDone: true }, sg = str(b.shapeGuess, 40);
+        if (sg) { d.shapeGuess = sg; d.gritGuess = str(b.gritGuess, 30); d.guessWhy = str(b.why, 300); delete d.guessOk; bitsN++; }
+        rows.push({ user_id: uid, id: rec.id, kind: 'nbits', data: clean(d), updated_at: now });
+      }
+      for (const c of (Array.isArray(body.colls) ? body.colls : []).slice(0, 20)) {
+        const rec = mineOf(c?.id, 'ncolls'); if (!rec) continue;
+        const found = (Array.isArray(c.colors) ? c.colors : []).slice(0, 120).map((x: any) => {
+          const hex = /^#?[0-9a-f]{6}$/i.test(String(x?.hex || '').trim()) ? '#' + String(x.hex).trim().replace('#', '').toLowerCase() : '';
+          return clean({ name: str(x?.name, 80), hex, finish: str(x?.finish, 30), code: str(x?.code, 30), photo: /^https?:\/\//.test(String(x?.photo || '')) ? str(x.photo, 500) : '' });
+        }).filter((x: any) => x.name || x.hex);
+        const d: any = { ...rec.data, collDone: true };
+        if (found.length) { d.found = found; collsN++; }
+        if (str(c.problem, 300)) d.problem = str(c.problem, 300);
+        rows.push({ user_id: uid, id: rec.id, kind: 'ncolls', data: d, updated_at: now });
+      }
+      for (let i = 0; i < rows.length; i += 50) { const { error: e } = await sb.from('records').upsert(rows.slice(i, i + 50)); if (e) throw e; }
+      const n = routinesN + bitsN + collsN;
+      if (n) await send(uid, { title: 'Nails', body: `Nails: ${n} ${n === 1 ? 'draft' : 'drafts'} to check`, url: './#care/nails', tag: 'nails' });
+      return json({ ok: true, tuts: tutsN, routines: routinesN, bits: bitsN, colls: collsN });
     }
     if (body.action === 'recipes') {
       const { data, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['recipes', 'ingredients', 'wplans', 'rreviews', 'shops', 'meals']);
