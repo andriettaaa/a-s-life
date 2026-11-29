@@ -705,9 +705,14 @@ const KINDS = {
     one: 'entry', ones: 'entries', many: 'Journal', facet: 'mood',
     fields: [F('date', 'Date', 'date', { half: 1 }), F('mood', 'Mood', 'select', { options: ['Great', 'Good', 'Okay', 'Low', 'Bad'], half: 1 }),
       F('title', 'Title'), F('grateful', '3 things I’m grateful for', 'long'), F('good', 'What went well today?', 'long', { rows: 2 }), F('letgo', 'What do I let go of?', 'long', { rows: 2 }), F('forward', 'What do I look forward to tomorrow?', 'long', { rows: 2 }),
-      F('prompt', 'Today’s question', 'text'), F('answer', 'My answer', 'long', { rows: 3 }), F('entry', 'Free writing', 'long', { rows: 8 }), F('dump', 'Brain dump', 'long', { rows: 4 })],
+      F('prompt', 'Today’s question', 'text'), F('answer', 'My answer', 'long', { rows: 3 }), F('entry', 'Free writing', 'long', { rows: 8 }), F('dump', 'Brain dump', 'long', { rows: 4 }), F('photo', 'Photo', 'photo')],
     title: r => r.title || (r.date ? niceDate(r.date) : 'Entry'), sorts: [['-date', 'Newest']],
     sub: r => [r.title ? niceDate(r.date) : '', r.mood].filter(Boolean).join(' · ')
+  },
+  moments: {
+    one: 'moment', many: 'Moments', photo: 'photo',
+    fields: [F('date', 'Date', 'date', { half: 1 }), F('text', 'What happened', 'long', { rows: 3 }), F('photo', 'Photo', 'photo')],
+    title: r => String(r.text || 'Moment').split('\n')[0].slice(0, 60), sorts: [['-date', 'Newest']], sub: r => niceDate(r.date)
   },
   sleep: {
     one: 'night', many: 'Sleep',
@@ -1960,7 +1965,7 @@ const PAGES = {
   'wish/stats': { render: wishAnalysis, adds: ['wishes', 'orders'] },
   'plan/stats': { render: statsHub },
   'plan/overview': { render: lifeOverview, adds: ['journal', 'sleep', 'workouts', 'wishes', 'gifts'] },
-  'plan/today': { render: planToday, adds: ['habits', 'routines', 'journal', 'lgoals', 'fgoals'] },
+  'plan/today': { render: planToday, adds: ['habits', 'routines', 'journal', 'lgoals', 'fgoals', 'moments'] },
   'plan/week': { render: calPage, adds: ['calnote', 'appts', 'workouts', 'meals', 'posts', 'tasks', 'gifts', 'journal'] },
   'plan/weekplan': { render: weekPlanPage },
   'plan/reports': { render: reportsPage },
@@ -2210,6 +2215,8 @@ function followCheck(kind, id, before, data) {
   if (L.batch || L.noFollow || !C) return;
   const r = { ...data, id, kind }, was = before || {}, isNew = !before;
   const q = () => {
+    // Mind: a stressed or low check-in offers box breathing or a self-compassion break
+    if (kind === 'checkin' && mindAfterCheckin(r, was)) return;
     // Kitchen: "I made this" on a recipe, or a planned meal with a recipe ticked as eaten
     if (kind === 'recipes' && (num(r.cooks) || 0) > (num(was.cooks) || 0)) return cookFollow(L.byId[id] || r, recs('meals').find(m => m.date === today() && m.recipe === id && !m.fromLeft));
     if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
@@ -2491,7 +2498,7 @@ function prodCard(r, act = 'open') {
   return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}<span>${esc(sub)}</span></div></button>`;
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
-const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
+const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', moments: '✨', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
 const WORD_EMO = [[/chicken|kip/, '🍗'], [/pasta|spaghetti|pesto|lasagne/, '🍝'], [/rice|rijst|nasi|risotto/, '🍛'], [/egg|ei\b|shakshuka|omelet/, '🍳'], [/soup|soep|saoto/, '🍜'], [/salad|salade|bowl|poke/, '🥗'], [/fish|vis|salmon|zalm|tuna|tonijn/, '🐟'], [/noodle|bami|ramen/, '🍜'], [/curry|roti/, '🫓'], [/cake|taart|cookie|koek/, '🍰'], [/pizza/, '🍕'], [/burger/, '🍔'], [/taco|wrap|burrito/, '🌮'],
   [/cleans|wash|zeep/, '🧼'], [/serum|niacin|acid|retin/, '💧'], [/spf|sun|zon/, '☀️'], [/snail|essence/, '🐌'], [/cream|creme|moist/, '🫧'], [/hair|haar|olaplex|shampoo|conditioner/, '💇🏾‍♀️'], [/lip|lipstick/, '💄'], [/mascara|brow|liner/, '👁'], [/perfume|parfum|eau de/, '🌸'], [/nail|nagel/, '💅'],
   [/pilates|core|abs/, '🧘🏾‍♀️'], [/yoga|stretch/, '🧘'], [/leg|glute|squat/, '🦵🏾'], [/upper|arm|back|chest/, '💪🏾'], [/run|cardio|walk/, '🏃🏾‍♀️'], [/bath|badkamer|toilet/, '🛁'], [/kitchen|keuken/, '🍳'], [/vacuum|stofzuig/, '🧹'], [/bed|laken/, '🛏'], [/laundry|was\b/, '🧺']];
@@ -7064,6 +7071,209 @@ function mindTop() {
   const days = new Set(ms.map(m => m.date)); let d = days.has(t) ? t : addDays(t, -1), streak = 0; while (days.has(d) && streak < 3650) { streak++; d = addDays(d, -1); }
   return `<div class="tiles lt3">${fTile('This week', String(week.length), plural(week.length, 'session'))}${fTile('Minutes', String(mins), 'of calm this week')}${fTile('Streak', String(streak), streak === 1 ? 'day in a row' : 'days in a row')}</div>`;
 }
+/* ---------- Mind as coach: breathe, three good things, reframe, self-compassion, moments jar, phone-free evening ----------
+   Rules and her own data, no AI. Nothing starts by itself: after a check-in the app offers one short exercise, she taps Start or Not now. */
+const mTags = r => [].concat(r?.tags || []);
+const mHas = (r, t) => mTags(r).includes(t);
+const mReduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+// after a check-in: stress 4 or 5 (or feeling anxious or overwhelmed) offers box breathing; a low mood offers a self-compassion break. Never both, once a day each.
+function mindAfterCheckin(r, was) {
+  if (r.date && r.date !== today()) return;
+  const hi = x => (num(x?.stress) || 0) >= 4 || [].concat(x?.feelings || []).some(f => f === 'Anxious' || f === 'Overwhelmed');
+  const low = x => { const m = num(x?.mood); return m != null && m > 0 && m <= 2; };
+  const done = L.mindOffer ||= new Set(), t = today();
+  if (hi(r) && !hi(was) && !done.has('breathe' + t)) { done.add('breathe' + t); mOffer('😮‍💨 1 minute box breathing', 'A lot going on right now. Four slow rounds of breathing calm your body down in one minute.', breatheSheet); return true; }
+  if (low(r) && !low(was) && !done.has('selfcomp' + t)) { done.add('selfcomp' + t); mOffer('💛 Self-compassion break', 'A hard moment. Three short steps, in your own words, about one minute.', selfCompSheet); return true; }
+}
+function mOffer(title, sub, start) {
+  const sh = C.sheet({ title, body: `<p class="moffer">${esc(sub)}</p>`, foot: '<button class="btn" data-close>Not now</button><div class="spacer"></div><button class="btn primary" data-mstart>Start</button>' });
+  sh.querySelector('[data-mstart]').addEventListener('click', () => start());
+}
+// 5. box breathing: In 4 · Hold 4 · Out 4 · Hold 4, four rounds; logs one minute of Breathwork when it is done
+function breatheSheet() {
+  const PH = [['In', 'in'], ['Hold', 'hold1'], ['Out', 'out'], ['Hold', 'hold2']], ROUNDS = 4, still = mReduced();
+  let tick = 0, timer = null;
+  const sh = C.sheet({ title: '😮‍💨 Box breathing', onClose: () => clearInterval(timer),
+    body: `<div class="mbreath ${still ? 'still' : ''}">${still ? '' : '<div class="mbsq" aria-hidden="true"><i></i></div>'}<b class="mphase" aria-live="polite">Ready?</b><span class="mcount">In 4 · Hold 4 · Out 4 · Hold 4</span><small class="mround">4 rounds · 1 minute</small></div>`,
+    foot: '<button class="btn" data-close>Stop</button><div class="spacer"></div><button class="btn primary" data-mgo>Start</button>' });
+  const $q = s => sh.querySelector(s), box = $q('.mbreath');
+  const show = () => {
+    const ph = Math.floor(tick / 4) % 4, round = Math.floor(tick / 16) + 1, left = 4 - tick % 4;
+    box.dataset.ph = PH[ph][1]; $q('.mphase').textContent = PH[ph][0]; $q('.mcount').textContent = String(left); $q('.mround').textContent = `Round ${round} of ${ROUNDS}`;
+  };
+  const finish = async () => {
+    clearInterval(timer); box.dataset.ph = 'done'; $q('.mphase').textContent = 'Well done 🌿'; $q('.mcount').textContent = 'Notice how you feel now.'; $q('.mround').textContent = '1 minute of breathwork, logged under Mindfulness';
+    $q('.sf').innerHTML = '<div class="spacer"></div><button class="btn primary" data-close>Done</button>';
+    try { await create('meditation', { date: today(), minutes: 1, type: 'Breathwork', notes: 'Box breathing, 4 rounds' }); } catch { C.toast('Could not save. Try again.'); }
+  };
+  sh.querySelector('[data-mgo]').addEventListener('click', e => {
+    e.currentTarget.remove(); tick = 0; show();
+    timer = setInterval(() => { if (!sh.isConnected) return clearInterval(timer); tick++; if (tick >= ROUNDS * 16) return finish(); show(); }, 1000);
+  });
+}
+// 9. self-compassion break: notice, common humanity, kindness in her own words
+const SC_STEPS = [['🤲', 'Notice', 'This is hard right now.', 'Put a hand on your heart or your arm. Breathe out slowly. It is okay to feel this.'],
+  ['🫂', 'Common humanity', 'I’m not alone in this.', 'Everyone has moments like this. Other people feel this way too, right now.'],
+  ['💛', 'Kindness', 'What do I need to hear?', 'Say it the way you would to a good friend.']];
+function selfCompSheet() {
+  let step = 0, text = '';
+  const sh = C.sheet({ title: '💛 Self-compassion break', body: '', foot: '' });
+  const draw = () => {
+    const [e, k, line, hint] = SC_STEPS[step], last = step === SC_STEPS.length - 1;
+    sh.querySelector('.sb').innerHTML = `<div class="msteps">${SC_STEPS.map((s, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="mcomp"><span class="memo">${e}</span><small>Step ${step + 1} of 3 · ${esc(k)}</small><b>${esc(line)}</b><p>${esc(hint)}</p>
+      ${last ? `<textarea class="finp" rows="3" data-scnote placeholder="In your own words, like: It makes sense that you feel this. You are doing your best.">${esc(text)}</textarea>` : `<span class="mslow" aria-hidden="true"><i></i></span>`}</div>`;
+    sh.querySelector('.sf').innerHTML = `${step ? '<button class="btn" data-scback>Back</button>' : '<button class="btn" data-close>Not now</button>'}<div class="spacer"></div><button class="btn primary" data-scnext>${last ? 'Done' : 'Next'}</button>`;
+    if (last) setTimeout(() => sh.querySelector('[data-scnote]')?.focus(), 60);
+  };
+  if (!sh.querySelector('.sf')) sh.insertAdjacentHTML('beforeend', '<div class="sf"></div>');
+  sh.addEventListener('input', e => { if (e.target.matches('[data-scnote]')) text = e.target.value; });
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-scback]')) { step--; return draw(); }
+    if (!e.target.closest('[data-scnext]')) return;
+    if (step < SC_STEPS.length - 1) { step++; return draw(); }
+    const v = text.trim(); C.closeSheet();
+    if (!v) return C.toast('Be gentle with yourself today 💛');
+    try { await create('journal', { date: today(), title: '💛 Self-compassion break', tags: ['selfcomp'], entry: v }); C.toast('Saved in your journal 💛'); } catch { C.toast('Could not save. Try again.'); }
+  });
+  draw();
+}
+// 8. reframe a thought: catch, check, change (CBT)
+const TRAPS = [['All-or-nothing', 'Only perfect or failed, nothing in between'], ['Mind reading', 'Sure you know what others think'], ['Catastrophising', 'Expecting the worst to happen'],
+  ['Should-statements', 'Rules like I should, I must, I have to'], ['Labelling', 'One mistake becomes “I am a failure”']];
+function reframeSheet() {
+  const st = { step: 0, thought: '', traps: new Set(), friend: '', kinder: '' }, NAMES = ['Catch', 'Check', 'Change'];
+  const sh = C.sheet({ title: '🔄 Reframe a thought', body: '', foot: '' });
+  if (!sh.querySelector('.sf')) sh.insertAdjacentHTML('beforeend', '<div class="sf"></div>');
+  const draw = () => {
+    const s = st.step, body = [
+      `<p class="dsub">What is the thought?</p><p class="lnone">Write it down just as it sounds in your head.</p><textarea class="finp" rows="3" data-rf="thought" placeholder="Like: I messed up, everyone thinks I am bad at this.">${esc(st.thought)}</textarea>`,
+      `${st.thought ? `<p class="mquote">“${esc(st.thought)}”</p>` : ''}<p class="dsub">Which thinking traps do you see?</p><div class="mtraps">${TRAPS.map(([k, h]) => `<button type="button" class="mtrap" data-rftrap="${esc(k)}" aria-pressed="${st.traps.has(k)}"><b>${esc(k)}</b><small>${esc(h)}</small></button>`).join('')}</div>
+        <p class="dsub">What would you tell a friend?</p><textarea class="finp" rows="2" data-rf="friend" placeholder="If a friend said this, I would tell her…">${esc(st.friend)}</textarea>`,
+      `${st.thought ? `<p class="mquote">“${esc(st.thought)}”</p>` : ''}${st.traps.size ? `<div class="lwrap">${[...st.traps].map(t => `<span class="chip small on">${esc(t)}</span>`).join('')}</div>` : ''}<p class="dsub">A kinder, truer thought</p><p class="lnone">Not forced positive: what is also true?</p><textarea class="finp" rows="3" data-rf="kinder" placeholder="Like: One thing went wrong. I can fix it, and I usually do fine.">${esc(st.kinder)}</textarea>`][s];
+    sh.querySelector('.sb').innerHTML = `<div class="mstepbar">${NAMES.map((n, i) => `<span class="${i === s ? 'on' : i < s ? 'done' : ''}"><b>${i + 1}</b>${n}</span>`).join('')}</div>${body}`;
+    sh.querySelector('.sf').innerHTML = `${s ? '<button class="btn" data-rfback>Back</button>' : '<button class="btn" data-close>Cancel</button>'}<div class="spacer"></div><button class="btn primary" data-rfnext>${s === 2 ? 'Save' : 'Next'}</button>`;
+    setTimeout(() => sh.querySelector('.sb textarea')?.focus({ preventScroll: true }), 60);
+  };
+  sh.addEventListener('input', e => { const k = e.target.dataset?.rf; if (k) st[k] = e.target.value; });
+  sh.addEventListener('click', async e => {
+    const tp = e.target.closest('[data-rftrap]'); if (tp) { const k = tp.dataset.rftrap; st.traps.has(k) ? st.traps.delete(k) : st.traps.add(k); tp.setAttribute('aria-pressed', st.traps.has(k)); return; }
+    if (e.target.closest('[data-rfback]')) { st.step--; return draw(); }
+    if (!e.target.closest('[data-rfnext]')) return;
+    if (st.step === 0 && !st.thought.trim()) { C.toast('Write the thought first.'); return sh.querySelector('[data-rf="thought"]')?.focus(); }
+    if (st.step < 2) { st.step++; return draw(); }
+    const traps = [...st.traps], entry = [`Thought: ${st.thought.trim()}`, traps.length ? `Thinking traps: ${traps.join(', ')}` : '', st.friend.trim() ? `To a friend: ${st.friend.trim()}` : '', st.kinder.trim() ? `Kinder thought: ${st.kinder.trim()}` : ''].filter(Boolean).join('\n');
+    C.closeSheet();
+    try { await create('journal', { date: today(), title: '🔄 Reframed thought', tags: ['reframe'], thought: st.thought.trim(), traps, friend: st.friend.trim(), kinder: st.kinder.trim(), entry }); C.toast('Saved in your journal 🔄'); C.render(); } catch { C.toast('Could not save. Try again.'); }
+  });
+  draw();
+}
+// the buttons on Mind › Journal
+const mindJournalBtns = () => `<button class="btn small" data-mnd="reframe">🔄 Reframe a thought</button>`;
+// a photo picked in a form: the file waits until Save, then goes through the app's own upload
+const mPhotoPick = (k, file) => { (L.mPhoto ||= {})[k] = file || null; };
+async function mPhotoUp(k) { const f = L.mPhoto?.[k]; if (!f) return ''; try { return await C.uploadPhoto(await C.photoToJpeg(f)); } catch (e) { console.error(e); C.toast('The photo did not upload, the rest is saved.'); return ''; } finally { L.mPhoto[k] = null; } }
+const mPhotoBtn = (k, label = '📷 Photo') => { const f = L.mPhoto?.[k]; let src = ''; try { src = f ? URL.createObjectURL(f) : ''; } catch {} return `<label class="btn small mphoto">${src ? `<img src="${esc(src)}" alt="">` : ''}<input type="file" accept="image/*" data-mphoto="${k}" hidden>${f ? 'Change photo' : esc(label)}</label>`; };
+// 7. three good things: on Today from 19:00; on a low day one from 20 to 40 days ago comes back
+const g3Of = d => recs('journal').find(j => j.date === d && mHas(j, 'good3'));
+const g3Lines = j => [].concat(j?.good3 || String(j?.good || '').split('\n')).map(x => String(x || '').trim()).filter(Boolean);
+function good3HTML(t) {
+  const j = g3Of(t);
+  if (j) return `<div class="mg3 done"><div class="mg3h"><b>🙏 What went well today</b><button class="chip link" data-act="open" data-id="${j.id}">Edit</button></div><ol>${g3Lines(j).map(x => `<li>${esc(x)}</li>`).join('')}</ol>${j.photo ? `<img class="mg3ph" referrerpolicy="no-referrer" src="${esc(C.photoURL(j.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>`;
+  const D = L.g3D?.date === t ? L.g3D : (L.g3D = { date: t, l: ['', '', ''] });
+  return `<div class="mg3"><b>🙏 What went well today?</b><small class="muted">Three small things are enough.</small>${D.l.map((v, i) => `<input class="finp" data-g3="${i}" maxlength="140" value="${esc(v)}" placeholder="${['A good moment…', 'Something I did well…', 'Someone who made me smile…'][i]}" aria-label="Good thing ${i + 1}">`).join('')}
+    <div class="mg3f">${mPhotoBtn('g3')}<span class="spacer"></span><button class="btn small primary" data-mnd="g3save">Save</button></div></div>`;
+}
+function g3Memory(t) {
+  const old = recs('journal').filter(j => mHas(j, 'good3') && j.date >= addDays(t, -40) && j.date <= addDays(t, -20)).sort((a, b) => a.date.localeCompare(b.date));
+  if (!old.length) return '';
+  const j = old[Math.floor(fromISO(t).getTime() / 864e5) % old.length], ls = g3Lines(j);
+  return `<button type="button" class="mmemo" data-act="open" data-id="${j.id}">${j.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(j.photo))}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="memo">🙏</span>'}<span><small>A month ago · ${esc(shortDate(j.date))}</small><b>${esc(ls.join(' · ') || 'A good day')}</b></span></button>`;
+}
+async function g3Save(btn) {
+  const t = today(), D = L.g3D || { l: [] }, l = D.l.map(x => String(x || '').trim()).filter(Boolean);
+  if (!l.length) { C.toast('Write at least one good thing.'); return document.querySelector('[data-g3="0"]')?.focus(); }
+  btn.disabled = true; const photo = await mPhotoUp('g3');
+  try { await create('journal', { date: t, title: '🙏 Three good things', tags: ['good3'], good3: l, good: l.join('\n'), ...(photo ? { photo } : {}) }); L.g3D = null; C.toast('Saved. Sleep well 🌙'); C.render(); } catch { btn.disabled = false; C.toast('Could not save. Try again.'); }
+}
+// 12. phone-free evening: screen time from the Health Shortcut (nlog.screen, in minutes) or the evening check-in, and the wind-down time from Body
+function mScreenMin(v) {
+  if (v == null || v === '') return null; if (typeof v === 'number') return isFinite(v) && v >= 0 ? Math.round(v > 1440 ? v / 60 : v) : null;
+  const s = String(v).toLowerCase(), c = s.match(/(\d{1,2})\s*:\s*(\d{2})/); if (c) return +c[1] * 60 + +c[2];
+  const h = s.match(/(\d+(?:[.,]\d+)?)\s*(h|u|hour|uur)/), m = s.match(/(\d+)\s*(m|min)/);
+  if (h || m) return Math.round((h ? parseFloat(h[1].replace(',', '.')) * 60 : 0) + (m ? +m[1] : 0));
+  const n = parseFloat(s.replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n > 1440 ? n / 60 : n) : null;
+}
+const mScreenOn = d => { const n = mScreenMin(nlOn(d)?.screen); if (n != null) return n; const c = recs('checkin').filter(x => x.date === d && x.screen).pop(); return c ? mScreenMin(c.screen) : null; };
+const mHM = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}`;
+// minutes after midnight; a time after midnight counts as late evening (00:15 = 24:15)
+function mWindDown() {
+  const p = C?.prefs?.().windDown, raw = typeof p === 'object' && p ? p.time || p.at : p, clk = m => m < 360 ? m + 1440 : m;
+  if (typeof raw === 'number' && raw > 0) return clk(raw);
+  if (/^\d{1,2}:\d{2}$/.test(String(raw || ''))) return clk(toMin(raw));
+  const beds = recs('sleep').filter(s => s.date >= addDays(today(), -21) && /^\d{1,2}:\d{2}$/.test(String(s.bed || ''))).map(s => clk(toMin(s.bed))).sort((a, b) => a - b);
+  if (beds.length >= 3) return beds[Math.floor(beds.length / 2)] - 30;
+  return 22 * 60 + 30;
+}
+function phoneHTML(t) {
+  const sc = mScreenOn(t), wd = mWindDown(), d = new Date(), now = d.getHours() * 60 + d.getMinutes() + (d.getHours() < 6 ? 1440 : 0), past = now >= wd;
+  return `<div class="mphone${past ? ' past' : ''}">${sc != null ? `<p class="dline"><span>📵 Screen time</span><b>${esc(mHM(sc))} today</b></p>` : ''}<p class="dline"><span>📱 Phone down at</span><b>${esc(hm(wd))}</b></p>
+    ${past ? `<p class="mgentle">🌙 It is past ${esc(hm(wd))}. Put your phone on the charger away from your bed and let the day go. Tomorrow-you says thanks.</p>` : `<p class="lnone">${plural(wd - now, 'minute')} of screen left. A book, a shower or stretching helps you wind down.</p>`}</div>`;
+}
+// the Today card: in the evening good things and the phone; on a low day a good memory, any time
+function mindToday() {
+  const t = today(), eve = new Date().getHours() >= 19, low = recs('checkin').some(c => c.date === t && num(c.mood) && num(c.mood) <= 2), parts = [];
+  if (low) parts.push(g3Memory(t));
+  if (eve) parts.push(good3HTML(t), phoneHTML(t));
+  const body = parts.filter(Boolean).join(''); if (!body) return '';
+  return `<section class="panel tblk mtoday" data-tblk="mind"><div class="lph3"><h3 class="mh">${eve ? '🌙 This evening' : '💛 For you'}</h3><button class="chip link" data-mnd="moment">✨ Save a moment</button></div>${body}</section>`;
+}
+// 11. moments jar: a happy moment and a photo in two taps
+function momentSheet() {
+  const sh = C.sheet({ title: '✨ Save a moment', body: `<p class="lnone">A small happy moment you want to keep. On 20 December they come back as your year.</p><textarea class="finp" rows="3" data-mmtext placeholder="What made you smile?"></textarea><div class="mg3f" data-mmph>${mPhotoBtn('mm', '📷 Add a photo')}</div>`,
+    foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-mmsave>Save</button>', onClose: () => mPhotoPick('mm', null) });
+  setTimeout(() => sh.querySelector('[data-mmtext]')?.focus(), 60);
+  sh.addEventListener('change', e => { const f = e.target.closest('[data-mphoto]'); if (!f) return; mPhotoPick('mm', f.files?.[0]); sh.querySelector('[data-mmph]').innerHTML = mPhotoBtn('mm', '📷 Add a photo'); });
+  sh.querySelector('[data-mmsave]').addEventListener('click', async e => {
+    const text = sh.querySelector('[data-mmtext]').value.trim(); if (!text && !L.mPhoto?.mm) { C.toast('Write a line or add a photo.'); return sh.querySelector('[data-mmtext]').focus(); }
+    e.currentTarget.disabled = true; const photo = await mPhotoUp('mm');
+    try { await create('moments', { date: today(), text, ...(photo ? { photo } : {}) }); C.closeSheet(); C.toast('✨ In your moments jar'); C.render(); } catch { e.currentTarget.disabled = false; C.toast('Could not save. Try again.'); }
+  });
+}
+const momentsOf = y => recs('moments').filter(m => String(m.date || '').startsWith(y)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+const mStoryOn = () => { const t = today(); return t.slice(5) >= '12-20'; };
+const mTile = m => `<button type="button" class="mjtile${m.photo ? '' : ' txt'}" data-act="open" data-id="${m.id}" aria-label="${esc(String(m.text || 'Moment').slice(0, 60))}">${m.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(m.photo))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('txt');this.remove()">` : ''}<span>${esc(String(m.text || '✨').slice(0, 70))}</span><small>${esc(shortDate(m.date))}</small></button>`;
+function momentsYearHTML() {
+  const y = today().slice(0, 4), l = momentsOf(y);
+  return `<section class="panel lpanel mjar"><div class="lph3"><h3>✨ ${l.length ? plural(l.length, 'moment') + ' this year' : 'Moments jar'}</h3><span class="mjbtns">${l.length && mStoryOn() ? '<button class="btn small" data-mnd="story">📖 Your year</button>' : ''}<button class="btn small primary" data-mnd="moment">✨ Save a moment</button></span></div>
+    ${l.length ? `<div class="mjgrid">${l.slice(0, 12).map(mTile).join('')}</div>${l.length > 12 ? `<p class="lnone">And ${plural(l.length - 12, 'more moment')}. ${mStoryOn() ? 'See them all in Your year.' : 'On 20 December they all come back as your year.'}</p>` : ''}` : quiet('Happy moments with a photo, saved in two taps. On 20 December your year comes back as a story.')}</section>`;
+}
+// "Your year": full-screen cards per month, tap or swipe through
+function momentStory() {
+  const y = today().slice(0, 4), l = momentsOf(y).reverse(); if (!l.length) return;
+  const byM = new Map(); for (const m of l) { const k = String(m.date).slice(0, 7); byM.set(k, [...(byM.get(k) || []), m]); }
+  const photos = l.filter(m => m.photo).length;
+  const cards = [`<div class="mscard intro"><span class="memo">✨</span><h2>Your ${y}</h2><p>${plural(l.length, 'moment')} in your jar${photos ? `, ${plural(photos, 'photo')}` : ''}.</p><small>Tap to go on</small></div>`,
+    ...[...byM].map(([k, ms]) => `<div class="mscard"><h2>${esc(fromISO(k + '-01').toLocaleDateString('en-GB', { month: 'long' }))}</h2><small>${plural(ms.length, 'moment')}</small><div class="msgrid n${Math.min(ms.length, 4)}">${ms.slice(0, 6).map(m => `<figure>${m.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(m.photo))}" alt="" onerror="this.remove()">` : ''}<figcaption><b>${esc(m.text || '✨')}</b><small>${esc(shortDate(m.date))}</small></figcaption></figure>`).join('')}</div>${ms.length > 6 ? `<p>and ${plural(ms.length - 6, 'more')}</p>` : ''}</div>`),
+    `<div class="mscard outro"><span class="memo">💛</span><h2>What a year</h2><p>Keep saving the small things. They are the year.</p><button class="btn primary" data-msclose>Close</button></div>`];
+  let i = 0; const el = document.createElement('div'); el.className = 'mystory'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Your ${y}`);
+  const draw = () => { el.innerHTML = `<div class="msbars">${cards.map((c, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div><button class="iconbtn msx" data-msclose aria-label="Close">${svg(P.x)}</button>${cards[i]}<button class="msnav prev" data-msgo="-1" aria-label="Back"></button><button class="msnav next" data-msgo="1" aria-label="Next"></button>`; };
+  const close = () => { el.remove(); document.body.style.overflow = ''; removeEventListener('keydown', key); };
+  const step = n => { const j = i + n; if (j >= cards.length) return close(); i = Math.max(0, j); draw(); };
+  const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); };
+  let x0 = null; el.addEventListener('pointerdown', e => { x0 = e.clientX; });
+  el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) { el.dataset.swiped = '1'; step(dx < 0 ? 1 : -1); } });
+  el.addEventListener('click', e => { if (el.dataset.swiped) { delete el.dataset.swiped; return; } if (e.target.closest('[data-msclose]')) return close(); const g = e.target.closest('[data-msgo]'); if (g) step(+g.dataset.msgo); });
+  addEventListener('keydown', key); document.body.appendChild(el); document.body.style.overflow = 'hidden'; draw();
+}
+const mMomentBtn = () => `<div class="dbtns mvisbtn"><button class="btn small" data-mnd="moment">✨ Save a moment</button></div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mnd]'); if (!b || !C) return;
+  const a = b.dataset.mnd;
+  if (a === 'reframe') reframeSheet(); else if (a === 'moment') momentSheet(); else if (a === 'story') momentStory(); else if (a === 'g3save') g3Save(b); else if (a === 'breathe') breatheSheet(); else if (a === 'selfcomp') selfCompSheet();
+});
+document.addEventListener('input', e => { const i = e.target.closest?.('[data-g3]'); if (!i || !C) return; const D = L.g3D || (L.g3D = { date: today(), l: ['', '', ''] }); D.l[+i.dataset.g3] = i.value; });
+document.addEventListener('change', e => { const f = e.target.closest?.('[data-mphoto="g3"]'); if (!f || !C) return; mPhotoPick('g3', f.files?.[0]); const lab = f.closest('.mphoto'); if (lab) lab.outerHTML = mPhotoBtn('g3'); });
 /* ---------- charts ----------
    Inline SVG in the app's own palette (--c1 … --c8, checked for colour blindness in light and dark). Every chart
    carries a legend or direct labels and a table, so colour never works alone. Hover a mark to see its numbers. */
@@ -8592,6 +8802,7 @@ function todayExtras() {
   try { const b = bodyToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
+  try { out.mind = mindToday(); } catch (e) { console.error(e); out.mind = ''; }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -12042,7 +12253,7 @@ function visionTop() {
   const l = recs('vision'), done = l.filter(r => r.done).length, areas = new Set(l.map(r => r.area).filter(Boolean));
   let aff = ''; try { aff = C.affirmToday?.() || ''; } catch {}
   const affHTML = `<div class="banner">${aff ? `<p class="tintent"><span>Today's affirmation</span><b>${esc(aff)}</b></p>` : quiet('No affirmations yet.')}<button class="btn small" data-act="affmanage">Manage affirmations</button></div>`;
-  return affHTML + (l.length ? `<div class="tiles lt3">${fTile('Dreams', String(l.length), areas.size ? `in ${plural(areas.size, 'life area')}` : 'add a life area')}${fTile('Came true', String(done), done ? 'well done' : 'not yet')}${fTile('Linked to a goal', String(l.filter(r => r.goal).length), 'so you work towards it')}</div>` : `<p class="lnone">Put photos and dreams for the coming years here: your new home, travel, healthy living. Link them to a goal in My year.</p>`);
+  return affHTML + (l.length ? `<div class="tiles lt3">${fTile('Dreams', String(l.length), areas.size ? `in ${plural(areas.size, 'life area')}` : 'add a life area')}${fTile('Came true', String(done), done ? 'well done' : 'not yet')}${fTile('Linked to a goal', String(l.filter(r => r.goal).length), 'so you work towards it')}</div>` : `<p class="lnone">Put photos and dreams for the coming years here: your new home, travel, healthy living. Link them to a goal in My year.</p>`) + mMomentBtn();
 }
 const DISC_START = [
   ['Mijn sterke punten', 'Strengths', 'Waar vragen mensen mij om hulp bij?\nWanneer verlies ik de tijd omdat ik zo bezig ben?\nWelke drie complimenten krijg ik het vaakst?\nWaar ben ik trots op uit het afgelopen jaar?'],
@@ -12728,7 +12939,7 @@ function planToday(host) {
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
     ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', safe === 'check' ? 'Check your balance' : fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(safe === 'check' ? [['Check your balance', 'act:fcheck']] : []), ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
     ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
-  </div>`;
+  </div>${momentsYearHTML()}`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
 }
 async function bufferGoal() {
@@ -14587,9 +14798,10 @@ const JOURNAL_PROMPTS = ['What gave you energy today, and what took it?', 'When 
 const promptOf = (d = today()) => JOURNAL_PROMPTS[Math.floor(fromISO(d).getTime() / 864e5) % JOURNAL_PROMPTS.length];
 function journalTop() {
   const t = today(), j = recs('journal').find(r => r.date === t);
-  return `<div class="panel jtop"><p class="dsub">✍️ Today’s question</p><p class="lbig">${esc(promptOf())}</p><div class="dbtns">${j ? `<button class="btn small" data-act="open" data-id="${j.id}">Open tonight’s entry</button>` : newBtn('journal', 'Write tonight', { prompt: promptOf() })}${newBtn('journal', 'Free writing')}</div></div>` + worryParkHTML();
+  return `<div class="panel jtop"><p class="dsub">✍️ Today’s question</p><p class="lbig">${esc(promptOf())}</p><div class="dbtns">${j ? `<button class="btn small" data-act="open" data-id="${j.id}">Open tonight’s entry</button>` : newBtn('journal', 'Write tonight', { prompt: promptOf() })}${newBtn('journal', 'Free writing')}${mindJournalBtns()}</div></div>` + worryParkHTML();
 }
 function checkinPage(host) {
+  L.panelN = 0; // it redraws itself on every tap: keep the panels that were open by default open
   const t = today(), time = new Date().getHours() < 14 ? 'Morning' : 'Evening', cur = recs('checkin').find(r => r.date === t && r.time === time);
   const D = L.ciD && L.ciD.date === t && L.ciD.time === time ? L.ciD : (L.ciD = { date: t, time, ...(cur ? dataOf(cur) : {}) });
   const emo = (k, sc) => `<div class="fset fsetcol"><div><b>${{ mood: 'Mood', energy: 'Energy', stress: 'Stress' }[k]}</b></div><div class="lemo">${EMO[sc].map(([n, e, l]) => `<button type="button" data-ci="${k}" data-v="${n}" aria-pressed="${D[k] === n}"><span>${e}</span><small>${esc(l)}</small></button>`).join('')}</div></div>`;
@@ -15521,6 +15733,7 @@ return {
   sections: SECTIONS.map(s => ({ key: s.key, label: s.label, icon: G(s.icon), groups: Object.fromEntries(Object.entries(s.groups || {}).map(([g, [l, ic]]) => [g, [l, G(ic)]])), subs: Object.fromEntries(Object.entries(s.subs || {}).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([k, [l, ic]]) => [k, [l, G(ic)]]))])), views: s.views.map(v => [vkey(s, v), v[1], G(v[2]), v[3] || '', v[4] || '', v[5] || '', v[6] || 0]) })),
   todoCount: sec => C ? todoCount(sec) : 0,
   listSpent: k => { try { return C && L.status === 'ok' ? listSpentLine(k) : ''; } catch { return ''; } },
+  saveMoment: () => { if (C) momentSheet(); },
   todayExtras: () => { try { return C && L.status === 'ok' ? todayExtras() : {}; } catch (e) { console.error(e); return {}; } },
   sortCard: where => { try { return C && L.status === 'ok' ? sortCardHTML(where) : ''; } catch (e) { console.error(e); return ''; } },
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
