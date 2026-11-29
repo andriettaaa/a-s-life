@@ -3072,3 +3072,40 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .tastetop > div { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; } .tastetop small { color: var(--muted); font-size: 12px; } .tastetop .tte { font-size: 20px; }
 span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: center; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--c6) 75%, var(--ink)); background: color-mix(in srgb, var(--c6) 14%, var(--surface)); }
 .ccsame { margin: 0; font-size: 13px; color: var(--muted); } .ccsame b { color: var(--ink); }
+/* Body as dermatologist: SPF by UV, clash check, patch test, before and after */
+.bx-panel { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; } .bx-panel > .bx-card { flex: 1 1 300px; }
+.bx-card { display: grid; gap: 6px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.bx-card > b { font-size: 14.5px; } .bx-card small { font-size: 12.5px; line-height: 1.45; }
+.bx-line { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.bx-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.bx-uv { background: color-mix(in srgb, var(--c3, #E0A85A) 14%, var(--surface)); border-color: color-mix(in srgb, var(--c3, #E0A85A) 35%, var(--line)); }
+.bx-uv.bx-done { opacity: .75; }
+.bx-clash { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); }
+.bx-patch { background: color-mix(in srgb, var(--c5, #7FA37A) 12%, var(--surface)); border-color: color-mix(in srgb, var(--c5, #7FA37A) 32%, var(--line)); }
+.bx-tick { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.bx-tick[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.bx-q { font-size: 13px; color: var(--muted); } .bx-seg button { padding: 5px 14px; font-size: 13px; }
+.bx-warn { color: var(--danger); }
+.bx-today .bx-card + .bx-card, .bx-prod .bx-card + .bx-card, .bx-rtn .bx-card + .bx-card { margin-top: 8px; }
+.bx-today .bx-card { margin-top: 8px; }
+.bx-prod { display: grid; gap: 8px; margin: 12px 0; } .bx-prod > .chip.link { justify-self: start; font-size: 13px; }
+.bx-rtn { display: grid; gap: 8px; margin: 0 0 12px; }
+.bx-nudge { grid-column: 1 / -1; }
+.bx-nudge .bx-btns { margin-top: 8px; }
+.bx-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bx-pick { display: grid; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--muted); } .bx-pick select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.bx-segs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.bx-ba { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: var(--surface-2); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+.bx-ba img, .bx-ba .bx-none { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.bx-before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.bx-handle { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.bx-handle span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #222; display: grid; place-items: center; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.bx-handle:focus-visible span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bx-tag { position: absolute; top: 10px; font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.5); color: #fff; pointer-events: none; }
+.bx-tag.l { left: 10px; } .bx-tag.r { right: 10px; }
+.bx-none { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.bx-side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bx-side figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.bx-side img, .bx-side .bx-none { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
+.bx-side figcaption { font-size: 12px; color: var(--muted); }
+.bx-cmpsheet .lnone { margin-top: 10px; text-align: center; }

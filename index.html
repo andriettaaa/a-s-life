@@ -1980,6 +1980,10 @@ function wxStore(json) {
       if (d.temperature_2m_max[j] == null) return;
       box[t] = { c: d.weather_code[j], hi: Math.round(d.temperature_2m_max[j]), lo: Math.round(d.temperature_2m_min[j]), p: d.precipitation_probability_max?.[j] ?? box[t]?.p ?? null };
     });
+    // the UV index per hour (for the SPF card), kept from yesterday on only
+    const hr = r.hourly; if (hr?.time && hr.uv_index) { const k = CITIES[i].k, from = iso(new Date(Date.now() - 864e5)), u = WX.uv = WX.uv || {}, box2 = {};
+      hr.time.forEach((t, j) => { const d0 = String(t).slice(0, 10); if (d0 < from) return; (box2[d0] ||= Array(24).fill(null))[Number(String(t).slice(11, 13))] = hr.uv_index[j]; });
+      u[k] = box2; }
   });
   pref.set('wx', WX);
 }
@@ -1992,7 +1996,7 @@ async function wxFetch(base, extra) {
 async function wxRefresh() {
   if (wxBusy || Date.now() - WX.at < 3 * 36e5) return;
   wxBusy = true;
-  try { wxStore(await wxFetch('https://api.open-meteo.com/v1/forecast', `${WX_DAILY},precipitation_probability_max&past_days=31&forecast_days=16`)); WX.at = Date.now(); pref.set('wx', WX); render(); }
+  try { wxStore(await wxFetch('https://api.open-meteo.com/v1/forecast', `${WX_DAILY},precipitation_probability_max&hourly=uv_index&past_days=31&forecast_days=16`)); WX.at = Date.now(); pref.set('wx', WX); render(); }
   catch (e) { console.warn(e); } finally { wxBusy = false; }
 }
 // older months come from the archive, once, when you page back in the calendar
@@ -5128,6 +5132,8 @@ async function start(session) {
     closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
     // Plan my week: the weather of a day, and the outfit planned on a day
     wxDay: d => { const w = wxDay(d); return w ? { ...w, icon: wmo(w.c)[1], word: wmo(w.c)[2] } : null; },
+    // the UV index per hour of a day (24 values, local time), for the SPF card
+    wxUV: d => WX.uv?.[wxMain()]?.[d] || null,
     closetDayOutfit: d => S.days?.[d]?.outfit || '',
     // Check your closet (in Life): the pieces in your closet, and saving a change on one
     closetCheckList: () => S.items.filter(inCloset).map(it => ({ ...it, kind: 'items' })).sort((a, b) => String(a.cat || a.category || '').localeCompare(String(b.cat || b.category || '')) || String(a.name || '').localeCompare(String(b.name || ''))),

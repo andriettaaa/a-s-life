@@ -517,6 +517,29 @@ function routinesMsg(recs: Rec[], day: string) {
   const l = routinesOn(recs, day).filter(o => !o.done && (o.r.remind || 'bundle') === 'bundle'); if (!l.length) return null;
   return { title: 'Routines today', body: l.map(o => `${o.time ? o.time + ' ' : ''}${o.r.name || 'Routine'}`).join('\n'), url: './#care/routines', tag: 'routines' };
 }
+// SPF by the UV index: one push at the first reapply time on a day with UV 3 or more (the same rule as the card on
+// Today: reapply 2 hours after the morning routine or the start of the high hours, whichever is later). Only for her
+// own city in Settings, and not when she ticked Done or Skip today. Cheap checks first: no weather call before 2.5 hours
+// after waking, only on the ticks at :00 and :30, and none once the push went out.
+async function spfNudge(uid: string, prefs: any, now: { day: string; mins: number }, wake: number) {
+  const p = prefs?.place;
+  if (prefs?.notify?.spf?.on === false || !p?.name || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) return 0;
+  if ((prefs?.spf || {})[now.day]) return 0;
+  if (now.mins < wake + 150 || now.mins > 19 * 60 || now.mins % 30 >= 5) return 0;
+  const { data: had } = await sb.from('push_log').select('slot').eq('user_id', uid).eq('slot', 'spf').eq('day', now.day).limit(1);
+  if (had?.length) return 0;
+  let uv: number[] = [];
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${Number(p.lat).toFixed(4)}&longitude=${Number(p.lon).toFixed(4)}&timezone=auto&hourly=uv_index&start_date=${now.day}&end_date=${now.day}`);
+    if (!r.ok) return 0; const hr = (await r.json())?.hourly; if (!hr?.time) return 0;
+    uv = Array(24).fill(NaN); hr.time.forEach((t: string, j: number) => { if (String(t).startsWith(now.day)) uv[Number(String(t).slice(11, 13))] = Number(hr.uv_index?.[j]); });
+  } catch { return 0; }
+  const hi = uv.map((x, i) => x >= 3 ? i : -1).filter(i => i >= 0); if (!hi.length) return 0;
+  const from = hi[0], to = hi[hi.length - 1] + 1, max = Math.round(Math.max(...uv.filter(Number.isFinite))), first = Math.max(from * 60, wake + 30) + 120;
+  if (first >= to * 60 || now.mins < first || now.mins >= first + 30) return 0;
+  if (!(await claim(uid, 'spf', now.day))) return 0;
+  return send(uid, { title: '☀️ Reapply your SPF', body: `UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, url: './#care/skin', tag: 'spf' });
+}
 const BUNDLES: Record<string, string[]> = {
   morning: ['routines', 'bodycare', 'morning', 'content', 'reminders', 'shopday', 'eatbf', 'payday', 'skindiary', 'freezer', 'progress', 'period'],
   midday: ['sleepask', 'eatlunch', 'eatsnack', 'bills', 'keepup'],
@@ -534,6 +557,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const moment = (b: string) => cfg.moments?.[b] !== false;
   const dt = dayTimes(prefs, now.day), wkend = ['sat', 'sun'].includes(now.wd);
   const h = Math.floor(now.mins / 60), firstHalf = now.mins % 60 < 30, live = !only && moment('now');
+  if (live) { try { await spfNudge(uid, prefs, now, dt.wake); } catch (e) { console.error(e); } }
 
   // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
