@@ -4154,6 +4154,7 @@ function openItem(id) {
         ${priceLine ? `<p class="priceline">${priceLine}</p>` : ''}
         ${!wish && cur.origPrice > 0 ? `<div class="note">Original price ${eur(cur.origPrice)}${sv ? ` · you saved <b>${eur(sv)}</b> (${Math.round(sv / cur.origPrice * 100)}%)` : ''}</div>` : ''}
         ${wish && !isPassed(cur) ? window.LIFE?.wishPanel?.('closet', id) || '' : ''}
+        ${wish && !isPassed(cur) ? window.LIFE?.closetMatch?.('closet', id) || '' : ''}
         ${wish && cur.why ? `<div class="note"><span class="lbl" style="display:block">Why I want it</span>${esc(cur.why)}</div>` : ''}
         <dl class="props">
           ${row('Category', cur.cat ? `<button class="chip link" data-go="cat" data-v="${esc(cur.cat)}">${esc(cur.cat)}</button>` : '—')}
@@ -4581,6 +4582,32 @@ function goesWith(it) {
   }
   return out;
 }
+/* ---------- Already in your closet (DESIGN: Admin and Wishlist 5) ----------
+   For a clothing wish: the pieces you own of that kind and colour, how often you wear them, and how many new outfits
+   it would make (the pieces of the matching kind it goes with, by season and colour). Read only, used by life.js. */
+const LIKE_WORDS = [['knitwear', /\b(knit|sweater|jumper|cardigan|trui|gebreid|pullover|turtleneck|coltrui)/], ['dresses', /\b(dress|jurk|jumpsuit|playsuit)/], ['outerwear', /\b(coat|jacket|blazer|trench|parka|puffer|jas|jack)\b/],
+  ['bottoms', /\b(jeans|trousers?|pants|skirt|shorts|broek|rok|legging|chino|culotte)/], ['shoes', /\b(shoes?|sneakers?|boots?|heels?|loafers?|sandals?|pumps?|mules?|flats|schoen|laars|laarzen|ballerina)/],
+  ['bags', /\b(bag|tas|tote|purse|clutch|backpack|rugzak)\b/], ['swim', /\b(bikini|swimsuit|swim|badpak)/], ['activewear', /\b(sports? bra|activewear|gym|running)/],
+  ['accessories', /\b(belt|scarf|hat|cap|beanie|necklace|earrings?|bracelet|ring|sunglasses|riem|sjaal|muts|ketting)\b/], ['tops', /\b(top|t-?shirt|tee|shirt|blouse|tank|bodysuit|polo|overhemd|hemd)\b/]];
+const LIKE_CORE = { tops: ['bottoms'], knitwear: ['bottoms', 'dresses'], bottoms: ['tops', 'knitwear'], dresses: ['shoes', 'outerwear'], outerwear: ['tops', 'knitwear', 'dresses'], shoes: ['bottoms', 'dresses'], bags: ['dresses', 'bottoms'], accessories: ['tops', 'dresses'], activewear: ['activewear'], swim: ['swim'] };
+window.closetLike = q => {
+  try {
+    const src = q?.id ? S.byId[q.id] : null;
+    let key = src ? catKey(src.cat) : (S.cats.find(c => c.key === q?.cat || norm(c.name) === norm(q?.cat))?.key || '');
+    if (!key && q?.words) { const w = String(q.words).toLowerCase(); key = LIKE_WORDS.find(([, re]) => re.test(w))?.[0] || ''; }
+    if (!key) return null;
+    const known = COLORS.map(c => c[0]), colors = src ? (src.colors || []) : [].concat(q?.colors || []).flatMap(c => String(c).split(/\s*[,/&+]\s*|\s+and\s+/i)).map(c => known.find(k => norm(k) === norm(c)) || '').filter(Boolean);
+    const seasons = src ? (src.seasons || []) : [].concat(q?.seasons || []), wish = { colors, seasons, occasions: src?.occasions || [] };
+    const live = S.items.filter(i => i.id !== src?.id && inCloset(i) && !isInbox(i) && !isWishAll(i));
+    const same = live.filter(i => catKey(i.cat) === key && (!colors.length || (i.colors || []).some(c => colors.includes(c))));
+    const fit = i => { const s = pairScore(wish, i); if (s == null) return false; return !colors.length || s - (i.photo ? 2 : 0) - Math.min(wearCount(i), 20) / 20 >= 1; };
+    const pairKeys = LIKE_CORE[key] || [], partners = live.filter(i => pairKeys.includes(catKey(i.cat)) && fit(i));
+    const total = same.reduce((n, i) => n + wearCount(i), 0);
+    return { key, catName: (S.cats.find(c => c.key === key)?.name || key).toLowerCase(), colors, n: same.length, avg: same.length ? Math.round(total / same.length * 10) / 10 : 0,
+      pieces: same.sort((a, b) => wearCount(b) - wearCount(a)).slice(0, 6).map(i => ({ id: i.id, name: i.name || '', photo: i.photo ? photoURL(i.photo) : '', wears: wearCount(i) })),
+      outfits: partners.length, pairWith: pairKeys.map(k => (S.cats.find(c => c.key === k)?.name || k).toLowerCase()) };
+  } catch (e) { console.error(e); return null; }
+};
 const CARE_QUICK = [
   ['easy', '🧺 30° · line dry', { wash: 'Machine 30°', dry: 'Line dry' }],
   ['cotton', '40° · tumble dry low · iron medium', { wash: 'Machine 40°', dry: 'Tumble dry low', iron: 'Iron medium' }],
