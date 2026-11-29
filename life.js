@@ -7448,7 +7448,7 @@ const mScreenOn = d => { const n = mScreenMin(nlOn(d)?.screen); if (n != null) r
 const mHM = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}`;
 // minutes after midnight; a time after midnight counts as late evening (00:15 = 24:15)
 function mWindDown() {
-  const p = C?.prefs?.().windDown, raw = typeof p === 'object' && p ? p.time || p.at : p, clk = m => m < 360 ? m + 1440 : m;
+  const p = C?.prefs?.().windDown, raw = typeof p === 'object' && p ? p.at || p.time || p.auto : p, clk = m => m < 360 ? m + 1440 : m;
   if (typeof raw === 'number' && raw > 0) return clk(raw);
   if (/^\d{1,2}:\d{2}$/.test(String(raw || ''))) return clk(toMin(raw));
   const beds = recs('sleep').filter(s => s.date >= addDays(today(), -21) && /^\d{1,2}:\d{2}$/.test(String(s.bed || ''))).map(s => clk(toMin(s.bed))).sort((a, b) => a - b);
@@ -16379,7 +16379,7 @@ async function fragSugClick(e) {
 /* ---------- Body: sleep rhythm, supplement timing, cycle week ahead, check-ups, heat and hair ----------
    Rules on her own data, no AI. Nothing is added to her lists, meal plan or workouts unless she taps. */
 const BOD_MONTH = d => fromISO(d).toLocaleDateString('en-GB', { month: 'long' });
-const bodPrefs = k => C.prefs()[k] || {};
+const bodPrefs = k => { const v = C.prefs()[k]; return typeof v === 'string' ? { at: v } : v && typeof v === 'object' ? v : {}; };
 const bodSave = (patch, msg) => C.savePrefs(patch).then(() => { if (msg) C.toast(msg); C.render(); }).catch(() => C.toast('Could not save. Try again.'));
 
 /* 5 · sleep rhythm: the mean and spread of her bedtimes over the last 7 nights with a bed time */
