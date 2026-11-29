@@ -2119,7 +2119,7 @@ function useOf(r) {
 }
 const inRoutineUse = r => useOf(r) === 'In my routine';
 const useKey = v => USE.find(u => u[0] === v)?.[3] || (v === 'Toss' ? 'toss' : '');
-function useTag(r) { if (r.kind === 'recipes') return haveTag(r); const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
+function useTag(r) { if (r.kind === 'recipes') return altSearchTag(r) + haveTag(r); const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
 // the filter on a product list: All plus the four labels, each with how many
 function useFilterHTML(list, cur, attr) {
   const n = {}; for (const r of list) { const v = useOf(r); if (v) n[v] = (n[v] || 0) + 1; }
@@ -2299,7 +2299,7 @@ function cookFollow(rec, meal) {
   const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
   const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
-  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...leftoverCards(rec, m, d), review]);
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
 }
 
 async function put(kind, id, data) {
@@ -2670,9 +2670,9 @@ function filtered(page, seg) {
   const uf = USE_KINDS.has(seg.kind) && u.usef?.[seg.key]; if (uf) list = list.filter(r => useOf(r) === uf);
   if (fk && fv) list = list.filter(r => [].concat(r[fk] || []).includes(fv));
   if (K.facet2 && fv && u.facet2) list = list.filter(r => [].concat(r[K.facet2] || []).includes(u.facet2));
-  if (q) list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
+  if (q && seg.kind !== 'recipes') list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
   if (seg.kind === 'recipes') list = list.filter(ingMatch);
-  if (seg.kind === 'recipes' && (f === 'have' || u.sort[seg.key] === 'have')) return haveSort(list);
+  if (seg.kind === 'recipes') return altRank(f === 'have' || u.sort[seg.key] === 'have' ? haveSort(list) : sortList(list, K, u.sort[seg.key] || defSort(K)), u.q, K);
   return sortList(list, K, u.sort[seg.key] || defSort(K));
 }
 // the list tools (sort, group, view, select) open from one button next to the search
@@ -2723,9 +2723,9 @@ function fillList(host, page) {
   } else host.querySelector('[data-usef]')?.remove();
   if (seg.fill) { seg.fill(fill, page); return; }
   // Finance lists say so when something is in there twice, with the button to clean it up
-  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + ingFilterHTML() : '') + (seg.top ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
+  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + altSearchTop() + ingFilterHTML(true) : '') + (seg.top && !(seg.kind === 'recipes' && altSearchOn()) ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
   // under a page's own blocks the list itself folds too, with a name of its own
-  const lh = list.length ? groupedHTML(list, K, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K)) : emptyList(K, all.length), lt = (seg.listLabel || K.many) + ` · ${list.length}`;
+  const lh = list.length ? (seg.kind === 'recipes' && altSearchOn() ? altListHTML(list, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K)) : groupedHTML(list, K, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K))) : emptyList(K, all.length), lt = (seg.listLabel || K.many) + ` · ${list.length}`;
   fill.innerHTML = top + (seg.top && list.length ? `<details class="panel lpanel fpanel listfold" data-foldk="${esc(foldKey(seg.listLabel || K.many))}" ${foldOpen(seg.listLabel || K.many) ? 'open' : ''}><summary class="lph3"><h3>${esc(lt)}</h3><span class="fchev" aria-hidden="true"></span></summary>${lh}</details>` : lh);
   fitGroups(fill);
   drawSel(host, page, list);
@@ -3880,7 +3880,7 @@ function recHave(r) {
   if (haveCache.ver !== L.ver) haveCache = { ver: L.ver, m: new Map() };
   const hit = haveCache.m.get(r.id); if (hit) return hit;
   const lines = Array.isArray(r.ilines) && r.ilines.length ? r.ilines.filter(x => x && x.h == null && String(x.n || '').trim()) : (r.instructions ? parseText(r).lines.map(ilineParse).filter(x => x.n) : []);
-  const items = lines.length ? lines.filter(x => !HAVE_SKIP.test(deUml(x.n))).map(x => ilIng(x) || pantryHit(x.n)) : [].concat(r.ingredients || []).map(id => L.byId[id]);
+  const items = lines.length ? lines.filter(x => !HAVE_SKIP.test(deUml(x.n))).map(x => altHome(r, x)) : [].concat(r.ingredients || []).map(id => L.byId[id]);
   const home = items.filter(atHome), soon = [...new Set(home.filter(useSoon).map(i => i.id))];
   const out = { have: home.length, total: items.length, share: items.length ? home.length / items.length : 0, soon };
   haveCache.m.set(r.id, out); return out;
@@ -4272,7 +4272,7 @@ function kitTonightHTML() {
   const sug = () => { const l = recs('recipes').filter(x => !x.archived && ['Dinner', 'Soup', undefined, ''].includes(x.category)); const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0); return [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3); };
   if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
   if (false) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
-  const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? (r.ingredients || []).filter(id => !stock.has(id)).map(relName).filter(Boolean) : [];
+  const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? altMissNames(r, stock) : [];
   return `<section class="panel ktonight"><div class="ktph" style="${ph ? '' : `background:linear-gradient(160deg,${toneOf(r || din)})`}">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${foodEmo(name)}</span>`}</div>
     <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[r?.prep && `${r.prep} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
     <div class="dbtns">${r ? `<button class="btn small primary" data-act="open" data-id="${r.id}">👩‍🍳 Cook</button>` : ''}<button class="btn small" data-act="go" data-v="kitchen/meals">Swap</button></div></div></section>`;
@@ -6179,7 +6179,7 @@ function groceryFill(fill) {
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<button class="btn primary stgo" data-storemode>🛒 I'm in the store</button>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -6513,7 +6513,7 @@ function mealBuilder(date, slot, mealId) {
 function openSlot(date, slot) { mealBuilder(date, slot); }
 function openRecipe(r) {
   const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
-  const missing = ings.filter(i => !i.stock && !i.list), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
+  const missing = altPlan(r), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
   let serv = base;
   const sh = C.sheet({
     title: r.name || 'Recipe', wide: true,
@@ -6523,7 +6523,7 @@ function openRecipe(r) {
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
-        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines>${linesHTML(pr.lines, 1, pr.secs)}</ul>` : ''}
+        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
         ${nutriPanel(r)}
@@ -6532,11 +6532,11 @@ function openRecipe(r) {
     foot: `${missing.length ? `<button class="btn" data-miss>Add ${missing.length} missing to list</button>` : ''}<button class="btn" data-plan>Plan it</button><div class="spacer"></div><button class="btn" data-edit>Edit</button>${pr.steps.length || pr.lines.length ? '<button class="btn primary" data-cook>Start cooking</button>' : ''}`
   });
   sh.querySelector('[data-edit]').onclick = () => openEditor('recipes', r.id);
-  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); sh.querySelector('[data-rlines]').innerHTML = linesHTML(pr.lines, serv / base, pr.secs); });
+  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); altLinesSet(sh, r, serv / base); });
   const ck = sh.querySelector('[data-cook]'); if (ck) ck.onclick = () => { C.closeSheet(); cookMode(r, serv / base); };
   sh.querySelector('[data-plan]').onclick = () => planRecipe(r);
   const m = sh.querySelector('[data-miss]');
-  if (m) m.onclick = () => { missing.forEach(i => save(i, { list: true })); C.toast(`${plural(missing.length, 'thing')} added to your list`); C.closeSheet(); };
+  if (m) m.onclick = async () => { C.closeSheet(); await altListAdd(missing).catch(() => {}); C.toast(`${plural(missing.length, 'thing')} added to your list`); };
 }
 
 /* ---------- recipe text: ingredient lines and steps, portions, cook mode ----------
@@ -9932,9 +9932,10 @@ const ingHas = (r, term) => { const txt = ingText(r); return ingTerms(term).some
 const ingF = () => (L.ingF ||= { sel: [], mode: 'all' });
 const ingHits = r => ingF().sel.filter(t => ingHas(r, t)).length;
 const ingMatch = r => { const F = ingF(); if (!F.sel.length) return true; const h = ingHits(r); return F.mode === 'any' ? h > 0 : h === F.sel.length; };
-function ingFilterHTML() {
+function ingFilterHTML(noInput) {
   const F = ingF(), sel = new Set(F.sel.map(norm)), soon = recs('ingredients').filter(useSoon).map(i => i.name).filter(n => !sel.has(norm(n))).slice(0, 6);
-  return `<div class="ingf"><input class="finp" type="search" data-ingq data-sug="ing" placeholder="Filter on ingredient, like rice" autocomplete="off" enterkeyhint="done" aria-label="Filter on ingredient">
+  if (noInput && !F.sel.length && !soon.length) return '';
+  return `<div class="ingf">${noInput ? '' : '<input class="finp" type="search" data-ingq data-sug="ing" placeholder="Filter on ingredient, like rice" autocomplete="off" enterkeyhint="done" aria-label="Filter on ingredient">'}
     ${F.sel.length || soon.length ? `<div class="lwrap">${F.sel.map(t => `<button class="chip on" data-ingx="${esc(t)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('')}${F.sel.length > 1 ? `<span class="ingmode"><button class="chip small ${F.mode === 'all' ? 'on' : ''}" data-ingmode="all" aria-pressed="${F.mode === 'all'}">Has all</button><button class="chip small ${F.mode === 'any' ? 'on' : ''}" data-ingmode="any" aria-pressed="${F.mode === 'any'}">Has any</button></span>` : ''}${soon.length ? `${F.sel.length ? '<span class="lsep"></span>' : ''}<span class="muted ingsoon">Use first:</span>${soon.map(n => `<button class="chip small" data-ingadd="${esc(n)}">+ ${esc(n)}</button>`).join('')}` : ''}</div>` : ''}</div>`;
 }
 // a change to the filter: the nearest place that shows it draws again
@@ -9950,6 +9951,206 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || !t.matches?.('[data-ingq]')) return; e.preventDefault(); if (SUG.pick()) return; ingAdd(t, t.value); });
 document.addEventListener('ingchange', e => { if (!C || e.defaultPrevented) return; if (e.target.closest?.('#viewHost') || document.querySelector('#viewHost')?.contains(e.target)) C.render(); });
 
+/* ---------- recipes: alternatives per ingredient, and one search for names and ingredients ----------
+   Every ingredient line keeps its original text. Next to it: her own alternatives (alts, with altn = how often she
+   used each) and the common swaps the app knows (families, Dutch and English). At home, the grocery list and the
+   search all look at the original and its alternatives. Rules only, no AI. */
+// a family is a list of things that can stand in for each other; each thing is "Dutch/English/other names"
+const ALT_FAM = [
+  "guanciale/guanciale|pancetta/pancetta|spekblokjes/diced bacon/spekjes/lardons|bacon/bacon/ontbijtspek/bacon strips",
+  "pecorino/pecorino/pecorino romano|parmezaan/parmesan/parmigiano/parmigiano reggiano/parmezaanse kaas|grana padano/grana padano|geraspte kaas/grated cheese|poederkaas/powdered cheese",
+  "spaghetti/spaghetti|linguine/linguine|tagliatelle/tagliatelle/fettuccine|penne/penne|fusilli/fusilli|rigatoni/rigatoni|macaroni/macaroni|pasta/pasta/volkoren pasta",
+  "crème fraîche/crème fraîche/creme fraiche|zure room/sour cream|kookroom/cooking cream|slagroom/heavy cream/room/cream/whipping cream",
+  "kipfilet/chicken breast/kippenborst/chicken breasts/kipfilets|kippendijfilet/chicken thighs/kippendij/kippendijen/dijfilet/chicken thigh/kipdij",
+  "rundergehakt/ground beef/minced beef/gehakt/mince|half-om-half gehakt/mixed mince/half om half|kipgehakt/ground chicken/chicken mince|varkensgehakt/ground pork",
+  "sjalot/shallot/sjalotten/shallots|ui/onion/uien/onions/gele ui|rode ui/red onion/rode uien",
+  "lente-ui/spring onion/lenteui/bosui/scallions|bieslook/chives",
+  "verse kruiden/fresh herbs|gedroogde kruiden/dried herbs/italiaanse kruiden/italian herbs",
+  "verse peterselie/fresh parsley/peterselie/parsley|gedroogde peterselie/dried parsley",
+  "verse basilicum/fresh basil/basilicum/basil|gedroogde basilicum/dried basil",
+  "verse tijm/fresh thyme/tijm/thyme|gedroogde tijm/dried thyme",
+  "verse oregano/fresh oregano|gedroogde oregano/dried oregano/oregano",
+  "verse koriander/fresh coriander/koriander/cilantro|korianderpoeder/ground coriander/gemalen koriander",
+  "boter/butter/roomboter|margarine/margarine/plantaardige boter/plant butter",
+  "olijfolie/olive oil|zonnebloemolie/sunflower oil|arachideolie/peanut oil|plantaardige olie/vegetable oil",
+  "basmatirijst/basmati rice|jasmijnrijst/jasmine rice|zilvervliesrijst/brown rice|witte rijst/white rice/rijst/rice",
+  "melk/milk/halfvolle melk/volle melk|havermelk/oat milk|sojamelk/soy milk|amandelmelk/almond milk",
+  "griekse yoghurt/greek yogurt/turkse yoghurt|yoghurt/yogurt/plain yogurt|kwark/quark|skyr/skyr",
+  "mozzarella/mozzarella|burrata/burrata",
+  "feta/feta|geitenkaas/goat cheese",
+  "ricotta/ricotta|hüttenkäse/cottage cheese|mascarpone/mascarpone",
+  "citroensap/lemon juice|limoensap/lime juice",
+  "citroen/lemon|limoen/lime",
+  "groentebouillon/vegetable stock/groentebouillonblokje|kippenbouillon/chicken stock/kippenbouillonblokje|runderbouillon/beef stock|bouillonblokje/stock cube/bouillon/broth",
+  "tomatenblokjes/chopped tomatoes/tomaten in blik|gepelde tomaten/peeled tomatoes|passata/passata/tomato passata",
+  "honing/honey|ahornsiroop/maple syrup|agavesiroop/agave syrup",
+  "suiker/sugar/kristalsuiker/witte suiker|rietsuiker/cane sugar|basterdsuiker/brown sugar",
+  "spinazie/spinach/babyspinazie/baby spinach|snijbiet/chard|boerenkool/kale",
+  "champignons/mushrooms/witte champignons|kastanjechampignons/chestnut mushrooms|oesterzwammen/oyster mushrooms",
+  "sojasaus/soy sauce|tamari/tamari|ketjap/kecap manis/ketjap manis",
+  "witte wijnazijn/white wine vinegar/wijnazijn|appelazijn/apple cider vinegar/appelciderazijn|rode wijnazijn/red wine vinegar",
+  "zalm/salmon/zalmfilet/salmon fillet|forel/trout",
+  "kabeljauw/cod|koolvis/pollock|witvis/white fish|schelvis/haddock",
+  "garnalen/shrimp/prawns/garnaal|scampi/king prawns/gamba's",
+  "tortilla/tortilla/wraps/wrap/tortillas|pita/pita/pitabroodje",
+  "eiernoedels/egg noodles/mie/noedels/noodles|rijstnoedels/rice noodles|udon/udon",
+  "paneermeel/breadcrumbs|panko/panko",
+  "bloem/flour/tarwebloem/patentbloem/plain flour|speltbloem/spelt flour",
+  "knoflook/garlic/knoflookteentjes|knoflookpoeder/garlic powder",
+  "gember/ginger/verse gember|gemberpoeder/ground ginger",
+  "sperziebonen/green beans/haricots verts|snijbonen/runner beans",
+  "kikkererwten/chickpeas|witte bonen/white beans|kidneybonen/kidney beans"
+].map(f => f.split('|').map(e => e.split('/')));
+const altK = s => ' ' + deUml(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+// the family of an ingredient line: the longest name that appears in it as whole words; the others in its language
+const ALT_FAMC = new Map();
+function altFamOf(n) {
+  const t = altK(n); if (ALT_FAMC.has(t)) return ALT_FAMC.get(t);
+  let best = null, len = 0, lang = 0;
+  for (const f of ALT_FAM) for (const e of f) e.forEach((m, k) => { const mk = altK(m); if (mk.length > len && t.includes(mk)) { best = [f, e]; len = mk.length; lang = k === 1 ? 1 : 0; } });
+  const out = !best ? [] : best[0].filter(e => e !== best[1] && !e.some(m => t.includes(altK(m)))).map(e => ({ d: e[lang] || e[0], s: e }));
+  ALT_FAMC.set(t, out); return out;
+}
+const altArr = v => [].concat(v || []).map(x => String(x || '').trim()).filter(Boolean);
+// the ingredient lines of a recipe, in the order the recipe view shows them, with her alternatives
+function altRefs(r) {
+  if (Array.isArray(r.ilines) && r.ilines.length) return r.ilines.map((x, j) => [x, j]).filter(([x]) => x && x.h == null && ilineText(x)).map(([x, j]) => ({ j, x, n: String(x.n).trim(), alts: altArr(x.alts), altn: x.altn || {} }));
+  const m = r.ialts || {};
+  return parseRecipe(r).lines.map(l => { const x = ilineParse(l), e = m[norm(x.n)] || {}; return { j: -1, key: norm(x.n), x, n: x.n, alts: altArr(e.alts), altn: e.altn || {} }; });
+}
+// her own first, then the family ones (those at home first), never the original itself; own and fam are names to show
+function altOpts(ref, max = 3) {
+  const seen = new Set([altK(ref.n)]), own = [], fam = [], syn = new Map();
+  for (const a of ref.alts) if (!seen.has(altK(a))) { seen.add(altK(a)); own.push(a); syn.set(a, [a]); }
+  const fl = altFamOf(ref.n).filter(e => !e.s.some(m => seen.has(altK(m)))).map(e => [e, altFindAny(e.s) ? 1 : 0]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  for (const e of fl) { if (own.length + fam.length >= Math.max(max, own.length)) break; fam.push(e.d); syn.set(e.d, e.s); }
+  return { own, fam, syn };
+}
+// what is at home, by name, once per change of the data
+let ALT_HOME = { ver: -1, m: new Map() };
+function altFind(name) {
+  if (ALT_HOME.ver !== L.ver) { const m = new Map(); for (const i of recs('ingredients')) if (atHome(i)) m.set(deUml(i.name).trim(), i); ALT_HOME = { ver: L.ver, m }; }
+  const k = deUml(name).trim(); if (!k) return null;
+  return ALT_HOME.m.get(k) || k.split(' ').map(w => w.length > 3 ? ALT_HOME.m.get(w) : null).find(Boolean) || null;
+}
+const altFindAny = names => { for (const n of names) { const i = altFind(n); if (i) return i; } return null; };
+const altLineOf = (r, x) => { if (Array.isArray(x.alts)) return altArr(x.alts); return altArr(r?.ialts?.[norm(x.n)]?.alts); };
+// at home: the original, or else one of its alternatives (hers or the family's)
+function altHome(r, x) {
+  const orig = ilIng(x) || pantryHit(x.n); if (atHome(orig)) return orig;
+  for (const a of altLineOf(r, x)) { const i = altFind(a); if (i) return i; }
+  for (const e of altFamOf(x.n)) { const i = altFindAny(e.s); if (i) return i; }
+  return orig;
+}
+const altUsual = ref => { const n = ref.altn || {}, best = ref.alts.map(a => [a, num(n[norm(a)]) || 0]).sort((a, b) => b[1] - a[1])[0]; return best && best[1] > 0 ? best[0] : ref.alts[0] || ''; };
+const altItem = n => recs('ingredients').find(i => norm(i.name) === norm(n)) || null;
+// what one line needs on the grocery list: nothing when at home or already listed; the original on offer; else her usual one
+function altBuy(r, ref) {
+  if (!ref.n || HAVE_SKIP.test(deUml(ref.n))) return null;
+  if (atHome(altHome(r, ref.x))) return null;
+  const { own, fam, syn } = altOpts(ref, 3), names = [ref.n, ...own, ...fam];
+  if ((ilIng(ref.x) || altItem(ref.n))?.list || [...own, ...fam].some(a => (syn.get(a) || [a]).some(m => altItem(m)?.list))) return null;
+  const offers = liveOffers(), deal = dealsFor(ref.n, offers)[0];
+  const pick = deal ? ref.n : altUsual(ref) || ref.n, item = pick === ref.n ? ilIng(ref.x) || altItem(ref.n) : altItem(pick);
+  const others = names.filter(n => altK(n) !== altK(pick)).slice(0, 3), pd = deal || dealsFor(pick, offers)[0], price = pd && num(pd.price) ? `🏷️ ${eur(num(pd.price))}${pd.store ? ' at ' + pd.store : ''}` : item && num(item.price) ? `about ${eur(num(item.price))}` : '';
+  return { n: pick, item, note: [`for ${titleOf(r)}`, others.length ? 'or: ' + others.join(', ') : '', price].filter(Boolean).join(' · ') };
+}
+// every line of a recipe that still has to be bought; a recipe without lines uses its linked pantry items
+function altPlan(r) {
+  const refs = altRefs(r);
+  if (!refs.length) return [].concat(r.ingredients || []).map(id => L.byId[id]).filter(i => i && !i.stock && !i.list).map(i => ({ n: i.name, item: i, note: `for ${titleOf(r)}` }));
+  const out = [], seen = new Set();
+  for (const ref of refs) { const b = altBuy(r, ref); if (b && !seen.has(norm(b.n))) { seen.add(norm(b.n)); out.push(b); } }
+  return out;
+}
+// what is not at home for a recipe (on the list or not): the original and none of its alternatives
+const altMissNames = (r, stock) => { const refs = altRefs(r); return refs.length ? refs.filter(ref => ref.n && !HAVE_SKIP.test(deUml(ref.n)) && !atHome(altHome(r, ref.x))).map(ref => ref.n) : (r.ingredients || []).filter(id => !stock?.has(id)).map(relName).filter(Boolean); };
+async function altListAdd(plan) {
+  const at = new Date().toISOString(); L.batch = true;
+  try { for (const p of plan) { const it = p.item && L.byId[p.item.id]; if (it) await save(it, { list: true, listFor: p.note, listAt: at }); else await create('ingredients', { name: p.n, list: true, stock: false, listFor: p.note, listAt: at }); } }
+  finally { L.batch = false; }
+  C.render();
+}
+// the small line under a grocery item: what it is for and what else would do
+const altListNote = i => i.list && i.listFor && (!i.bought || String(i.listAt || '').slice(0, 10) >= i.bought) ? `<small class="altfor">${esc(i.listFor)}</small>` : '';
+// the recipe view: each line with "or:" chips, hers first, the family softer, and + alternative
+function altLinesHTML(r, pr, f) {
+  const refs = altRefs(r), secs = pr.secs || [];
+  return pr.lines.map((l, i) => { const ref = refs[i], o = ref ? altOpts(ref) : { own: [], fam: [], syn: new Map() }, hm = a => altFindAny(o.syn.get(a) || [a]) ? ' ✓' : '';
+    const chips = [...o.own.map(a => `<span class="chip small altown">${esc(a)}${hm(a)}<button type="button" class="altx" data-altx="${esc(a)}" data-alti="${i}" aria-label="Remove ${esc(a)}">×</button></span>`),
+      ...o.fam.map(a => `<button type="button" class="chip small altfam" data-altmine="${esc(a)}" data-alti="${i}" title="Tap to keep as your own alternative">${esc(a)}${hm(a)}</button>`)].join('');
+    return `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li class="altli"><span class="altorig">${esc(scaleLine(l, f))}${ref && atHome(ilIng(ref.x) || pantryHit(ref.n)) ? ' <span class="althome">✓ at home</span>' : ''}</span>${ref ? `<span class="altor ${chips ? 'has' : ''}">${chips ? `<span class="muted">or:</span>${chips}` : ''}<button type="button" class="chip small ghost altadd" data-altadd="${i}">+ alternative</button></span>` : ''}</li>`; }).join('');
+}
+function altLinesSet(sh, r, f) { const ul = sh.querySelector('[data-rlines]'); if (!ul) return; const rr = L.byId[r.id] || r; ul.dataset.altf = f; ul.dataset.altr = rr.id; ul.innerHTML = altLinesHTML(rr, parseRecipe(rr), f); }
+async function altWrite(rid, i, fn) {
+  const r = L.byId[rid]; if (!r) return; const ref = altRefs(r)[i]; if (!ref) return;
+  const v = fn({ alts: [...ref.alts], altn: { ...ref.altn } }); if (!v) return;
+  if (ref.j >= 0) await save(r, { ilines: r.ilines.map((x, k) => k === ref.j ? { ...x, alts: v.alts, altn: v.altn } : x) });
+  else await save(r, { ialts: { ...(r.ialts || {}), [ref.key]: { alts: v.alts, altn: v.altn } } });
+}
+const altAddTo = (v, a) => { a = String(a || '').trim(); if (!a || v.alts.some(x => altK(x) === altK(a))) return a ? v : null; v.alts.push(a); return v; };
+function altRedraw(el) { const ul = el.closest('[data-rlines]'); if (!ul) return; const r = L.byId[ul.dataset.altr]; if (r) ul.innerHTML = altLinesHTML(r, parseRecipe(r), +ul.dataset.altf || 1); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-altadd], [data-altx], [data-altmine]'); if (!b || !C) return; const ul = b.closest('[data-rlines]'); if (!ul) return; e.preventDefault();
+  const rid = ul.dataset.altr, d = b.dataset;
+  if (d.altadd != null) { const li = b.closest('li'); if (li.querySelector('[data-altform]')) return; b.insertAdjacentHTML('afterend', `<form class="altform" data-altform="${d.altadd}"><input type="text" data-sug="ing" data-altin placeholder="Alternative, like bacon" autocomplete="off" enterkeyhint="done" aria-label="Alternative ingredient"><button class="btn small primary" type="submit">Add</button></form>`); b.remove(); li.querySelector('[data-altin]').focus(); return; }
+  if (d.altx) { await altWrite(rid, +d.alti, v => { v.alts = v.alts.filter(x => x !== d.altx); return v; }); altRedraw(ul.firstElementChild || ul); C.toast(`${d.altx} removed`); return; }
+  if (d.altmine) { await altWrite(rid, +d.alti, v => altAddTo(v, d.altmine)); altRedraw(ul.firstElementChild || ul); C.toast(`${d.altmine} is one of your alternatives now`); }
+});
+async function altSubmit(f) {
+  const ul = f.closest('[data-rlines]'), v = f.querySelector('input').value.trim(); if (!ul) return; if (!v) { altRedraw(f); return; }
+  await altWrite(ul.dataset.altr, +f.dataset.altform, x => altAddTo(x, v)); altRedraw(ul.firstElementChild || ul); C.toast(`Added: or ${v}`);
+}
+document.addEventListener('submit', e => { const f = e.target.closest?.('[data-altform]'); if (!f || !C) return; e.preventDefault(); e.stopPropagation(); altSubmit(f); }, true);
+document.addEventListener('sugpick', e => { const f = e.target.closest?.('[data-altform]'); if (f && C) altSubmit(f); });
+// after cooking: did she swap anything? Her pick goes into that line's alternatives (counted), the original stays
+function altCookCards(rec) {
+  const refs = altRefs(rec).map((ref, i) => [ref, i, altOpts(ref, 3)]).filter(([, , o]) => o.own.length + o.fam.length).slice(0, 4);
+  return refs.map(([ref, i, o], k) => ({ t: `🔁 ${esc(ref.n)}`, sub: k ? '' : 'Did you swap anything? Tap what you used.', chips: [['As in the recipe', () => {}], ...[...o.own, ...o.fam].map(a => [a, () => altWrite(rec.id, i, v => { v = altAddTo(v, a) || v; v.altn[norm(a)] = (num(v.altn[norm(a)]) || 0) + 1; return v; }).then(() => C.toast(`Noted: ${a} instead of ${ref.n}`))])] }));
+}
+/* one search on Recipes: names first, then recipes with that ingredient (Dutch or English), then with it as an
+   alternative; the rest stays below instead of hidden when you search for an ingredient */
+Object.assign(ING_SYN, { kip: ['chicken', 'kipfilet', 'kippenborst', 'kippendij', 'kippendijen', 'kippendijfilet', 'kipdij', 'chicken thighs', 'chicken thigh', 'chicken breast', 'drumsticks', 'drumstick', 'kippenpoten', 'kippenpootjes', 'chicken wings', 'kippenvleugels', 'kipgehakt', 'kippenbouillon'],
+  kipfilet: ['chicken breast', 'kippenborst'], kippendij: ['chicken thighs', 'chicken thigh', 'kippendijen', 'kippendijfilet', 'dijfilet'],
+  gehakt: ['minced meat', 'ground beef', 'mince', 'ground meat', 'rundergehakt', 'half om half', 'kipgehakt', 'varkensgehakt', 'gehaktballen', 'minced beef'],
+  spek: ['bacon', 'spekblokjes', 'spekjes', 'ontbijtspek', 'pancetta', 'guanciale', 'lardons'], kaas: ['cheese', 'geraspte kaas', 'parmezaan', 'pecorino', 'parmesan', 'cheddar', 'mozzarella', 'feta', 'geitenkaas', 'grana padano'],
+  pasta: ['pasta', 'spaghetti', 'penne', 'macaroni', 'linguine', 'tagliatelle', 'fusilli', 'rigatoni', 'farfalle', 'lasagne', 'fettuccine'], room: ['cream', 'kookroom', 'cooking cream', 'slagroom'],
+  rundvlees: ['beef', 'rundergehakt', 'biefstuk', 'runderreepjes', 'steak'], vis: ['fish', 'zalm', 'kabeljauw', 'koolvis', 'tonijn', 'salmon', 'cod'], varkensvlees: ['pork', 'varkenshaas', 'karbonade', 'speklappen'],
+  zure_room: ['sour cream'], creme_fraiche: ['crème fraîche', 'creme fraiche'], sjalot: ['shallot', 'shallots', 'sjalotten'], kruiden: ['herbs'], rijst: ['rice', 'basmatirijst', 'jasmijnrijst', 'zilvervliesrijst', 'basmati'] });
+const altTxt = s => ' ' + norm(s).replace(/[^a-z0-9à-ÿ]+/g, ' ') + ' ';
+const altTermHit = (terms, s) => { const t = altTxt(s); return terms.some(w => ingRe(w).test(t)); };
+// which line of the recipe has it: the original first, else an alternative ("or bacon")
+function altIngHit(r, terms) {
+  const refs = altRefs(r), names = [...refs.map(x => x.n), ...relNames(r.ingredients)];
+  const n = names.find(x => altTermHit(terms, x)); if (n) return { n: String(n).replace(/\(.*?\)/g, '').trim(), alt: false };
+  for (const ref of refs) { const o = altOpts(ref, 8), a = [...o.own, ...o.fam].find(x => (o.syn.get(x) || [x]).some(m => altTermHit(terms, m))); if (a) return { n: a, alt: true, of: ref.n }; }
+  return null;
+}
+L.altS = null;
+function altRank(list, qRaw, K) {
+  const q = norm(qRaw); L.altS = null; if (!q) return list;
+  const terms = ingTerms(q), name = [], syn = [], ing = [], alt = [], other = [], rest = [], hits = new Map();
+  for (const r of list) {
+    const tt = norm(titleOf(r) + ' ' + (r.cuisine || ''));
+    if (tt.includes(q) || altTermHit(terms, titleOf(r))) { (tt.includes(q) ? name : syn).push(r); const h = altIngHit(r, terms); if (h && !h.alt) hits.set(r.id, h); continue; }
+    const h = altIngHit(r, terms); if (h) { hits.set(r.id, h); (h.alt ? alt : ing).push(r); continue; }
+    if (norm([K.sub?.(r), r.notes, r.summary, r.category].join(' ')).includes(q)) other.push(r); else rest.push(r);
+  }
+  const isIng = ing.length + alt.length > 0 || terms.length > 1 || sugVocab().ing.some(v => norm(v) === q);
+  L.altS = { q: qRaw.trim(), hits, top: name.length + syn.length + ing.length + alt.length + other.length, rest: isIng ? rest.length : 0, isIng };
+  return [...name, ...syn, ...ing, ...alt, ...other, ...(isIng ? rest : [])];
+}
+const altSearchOn = () => !!(L.altS && C && C.view() === 'kitchen/recipes' && norm(uiOf('kitchen/recipes').q));
+// while searching: the best matches in rank order (no groups), the rest under its own heading
+const altListHTML = (list, draw) => { const S = L.altS, top = list.slice(0, S.top), rest = list.slice(S.top); return (top.length ? draw(top) : '') + (rest.length ? `<h3 class="lgh altrest">Without “${esc(S.q)}” · ${rest.length}</h3>${draw(rest)}` : ''); };
+function altSearchTag(r) { if (!altSearchOn()) return ''; const h = L.altS.hits.get(r.id); return h ? `<span class="utag altfound">${h.alt ? '🔁 or ' : '🔍 '}${esc(h.n)}</span>` : ''; }
+function altSearchTop() {
+  if (!altSearchOn()) return ''; const S = L.altS;
+  return `<div class="altsum"><span>${S.top ? `🔍 ${plural(S.top, 'recipe')} with “${esc(S.q)}” on top` : `No recipe with “${esc(S.q)}” yet`}${S.rest ? `, ${S.rest} more below` : ''}</span>${S.isIng && !ingF().sel.some(x => norm(x) === norm(S.q)) ? `<button type="button" class="chip small" data-altpin="${esc(S.q)}">+ Only with ${esc(S.q)}</button>` : ''}</div>`;
+}
+// "Only with kip": the search becomes an ingredient chip (more chips: has all or any), the search field is free again
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-altpin]'); if (!b || !C) return; uiOf('kitchen/recipes').q = ''; const inp = document.querySelector('#viewHost [data-lq]'); if (inp) inp.value = ''; ingAdd(b, b.dataset.altpin); });
+
 /* ---------- suggestions while you type: every search field, and every field where you type an ingredient ---------- */
 let SUGV = { n: -1, ing: [], all: [] };
 function sugVocab() {
@@ -9958,6 +10159,7 @@ function sugVocab() {
   for (const i of recs('ingredients')) add(i.name, i.stock ? 50 : 10);
   for (const r of recs('recipes')) for (const x of [].concat(r.ilines || [])) if (x && x.n) add(x.n.replace(/\(.*?\)/g, '').replace(/,.*$/, ''), 1);
   for (const k of Object.keys(ING_SYN)) add(k.replace(/_/g, ' '), 5);
+  for (const f of ALT_FAM) for (const e of f) add(e[0], 2);
   const ing = [...cnt.values()].sort((a, b) => b.n - a.n).map(x => x.v);
   SUGV = { n: L.all.length, ing, byKind: new Map() };
   return SUGV;
@@ -9995,7 +10197,7 @@ const SUG = {
     // a form field (data-sugf="kind:field"): her own words in that field, then common ones, 5 at most
     let m;
     if (inp.dataset.sugf) { const [kind, k] = inp.dataset.sugf.split(':'); m = fieldSugs(kind, k, inp.value); }
-    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
+    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : inp.matches('[data-lq]') && C.view() === 'kitchen/recipes' ? [...sugTitles(['recipes']), ...sugVocab().ing] : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
     if (!m.length) return this.hide();
     const b = this.box(), r = inp.getBoundingClientRect(), t = norm(inp.value), w = Math.min(Math.max(r.width, 200), innerWidth - 16); this.inp = inp; this.i = -1;
     // the letters you typed in bold, so you see at a glance why a word is here
@@ -10062,9 +10264,9 @@ function missingFor(wk) {
   const meals = recs('meals').filter(m => wpIn(m.date, wk) && (mealRecipeIds(m).length || mealIngIds(m).length));
   const ids = new Set(), names = new Map();
   for (const m of meals) for (const id of mealIngIds(m)) { const i = L.byId[id]; if (i && !i.stock && !i.list) ids.add(id); }
-  for (const m of meals) for (const r of mealRecipeIds(m).map(id => L.byId[id])) { for (const id of [].concat(r.ingredients || [])) { const i = L.byId[id]; if (i && !i.stock && !i.list) ids.add(id); }
-    for (const x of [].concat(r.ilines || []).filter(x => x && x.n && !x.h)) { const n = norm(x.n); const have = recs('ingredients').find(i => norm(i.name) === n); if (!have) names.set(n, x.n); else if (!have.stock && !have.list) ids.add(have.id); } }
-  return { ids: [...ids], names: [...names.values()].slice(0, 30) };
+  const notes = new Map();
+  for (const m of meals) for (const r of mealRecipeIds(m).map(id => L.byId[id]).filter(Boolean)) for (const p of altPlan(r)) { if (p.item) { if (!p.item.list) { ids.add(p.item.id); notes.set(p.item.id, p.note); } } else if (!names.has(norm(p.n))) { names.set(norm(p.n), p.n); notes.set(norm(p.n), p.note); } }
+  return { ids: [...ids], names: [...names.values()].slice(0, 30), notes };
 }
 function wpBody(step, wk) {
   const k = step.k, end = addDays(wk, 6), W = WK(wk);
@@ -10232,7 +10434,7 @@ function weekPlanPage(host) {
       L.wpMeal = ''; L.wpMealQ = ''; try { await create('meals', data); } catch {} return again();
     }
     if (d.wpmealx) { try { await del(d.wpmealx); } catch {} return again(); }
-    if (b.hasAttribute('data-wpmisslist')) { const m = missingFor(WKN()); L.batch = true; try { for (const id of m.ids) { const r = L.byId[id]; if (r) await save(r, { list: true }); } for (const n of m.names) await create('ingredients', { name: n, list: true }); } finally { L.batch = false; } C.toast(`${plural(m.ids.length + m.names.length, 'thing')} on your shopping list`); return again(); }
+    if (b.hasAttribute('data-wpmisslist')) { const m = missingFor(WKN()); L.batch = true; try { const at = new Date().toISOString(), nt = k => m.notes?.get(k) ? { listFor: m.notes.get(k), listAt: at } : {}; for (const id of m.ids) { const r = L.byId[id]; if (r) await save(r, { list: true, ...nt(id) }); } for (const n of m.names) await create('ingredients', { name: n, ...nt(norm(n)), list: true }); } finally { L.batch = false; } C.toast(`${plural(m.ids.length + m.names.length, 'thing')} on your shopping list`); return again(); }
     if (d.wptodo) { const W = WK(), todo = { ...W.todo }; todo[d.wptodo] === d.d ? delete todo[d.wptodo] : (todo[d.wptodo] = d.d); await saveWk({ todo }); return again(); }
     if (d.wpwish) { const r = L.byId[d.id]; if (!r) return; const a = d.wpwish;
       if (a === 'buy' && r.planBuy) { const { planBuy, ...rest } = dataOf(r); await put(r.kind, r.id, rest).catch(() => {}); C.toast('No longer planned'); }
@@ -10838,9 +11040,9 @@ document.addEventListener('click', async e => {
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
-    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = (L.buyN ||= {})[r.id] ?? stepOf(r), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = (L.buyN ||= {})[r.id] ?? stepOf(r), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
     case 'buyn': { const r = L.byId[d.id]; if (!r) break; const m = (L.buyN ||= {}); m[r.id] = Math.max(stepOf(r), (m[r.id] ?? stepOf(r)) + Number(d.v) * stepOf(r)); C.render(); break; }
-    case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false }); break; }
+    case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false, listFor: null }); break; }
     case 'tolist': { const r = L.byId[d.id]; if (r) { save(r, { list: true }); const inp = $('.lqadd input'); if (inp) { inp.value = ''; inp.focus(); } } break; }
     case 'supp': toggleSupp(d.id, d.t); break;
     case 'envmode': saveFset({ envMode: d.v }); break;
