@@ -694,6 +694,10 @@ SECTIONS.forEach(s => { s.base ||= s.label; s.baseIcon ||= s.icon; });
 // all icons you can pick from: the app's own set plus the closet and menu icons
 const ICONS = () => ({ hanger: VIEWS[0][2], ...(window.LIFE?.icons || {}) });
 function applyNames() { const n = S.prefs.names || {}, ic = S.prefs.icons || {}, all = ICONS(); for (const s of SECTIONS) { s.label = String(n[s.key] || '').trim() || s.base; s.icon = all[ic[s.key]] || s.baseIcon; } }
+// someone else's copy: their own app name, and a neutral round mark instead of the original owner's portrait
+function applyBrand() { const own = CFG.own || window.ASLIFE_DEMO, an = String(S.prefs.appName || '').trim(); if (!own && !an) return;
+  const name = an || 'My Life'; document.querySelectorAll('.brandname').forEach(x => { x.textContent = name; }); document.title = name;
+  if (own) document.querySelectorAll('.brand img').forEach(img => { const m = document.createElement('span'); m.className = 'brandinit'; m.textContent = name.trim()[0].toUpperCase(); img.replaceWith(m); }); }
 function pickIcon(key) {
   const s = SECTIONS.find(x => x.key === key); if (!s) return;
   const cur = (S.prefs.icons || {})[key], all = ICONS();
@@ -1274,7 +1278,7 @@ document.addEventListener('click', e => { const b = e.target.closest('nav [data-
 
 /* ---------- main render ---------- */
 function render() {
-  applyNames();
+  applyNames(); applyBrand();
   const signedIn = !!UID;
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
@@ -1399,6 +1403,43 @@ function renderWelcome(step = 0, msg = '') {
       m.textContent = '✓ Connected. One moment…'; setTimeout(() => location.reload(), 600);
     } catch { m.textContent = 'Could not reach that address. Check the Project URL and your internet.'; }
   });
+}
+
+
+/* ---------- the first time someone opens their own (or the demo) app: name, which parts, look ---------- */
+// only for a fresh account: nothing saved yet. Everything stays changeable in Settings.
+const isFresh = () => !S.prefs.setupDone && !S.prefs.name && !S.prefs.nav && !S.items.length && !(window.LIFE?.count?.() > 0);
+function firstRun() {
+  const parts = SECTIONS.filter(s => !['overview', 'settings', 'agenda'].includes(s.key));
+  const st = { step: 0, name: '', app: '', hidden: [], theme: 'auto', accent: 'brown' };
+  const steps = [
+    () => `<p class="lnone">Welcome! Two small questions and you are in. You can change everything later in Settings.</p>
+      <div class="field"><label for="fr-name">Your first name</label><input id="fr-name" type="text" autocomplete="given-name" value="${esc(st.name)}" placeholder="For the greeting on Today"></div>
+      <div class="field"><label for="fr-app">What do you call your app?</label><input id="fr-app" type="text" value="${esc(st.app)}" placeholder="${esc(st.name ? st.name + '’s Life' : 'My Life')}" maxlength="24"></div>`,
+    () => `<p class="lnone">Which parts do you want? Tap to switch one off. Hidden parts stay in the menu under More, so nothing is lost.</p>
+      <div class="frparts">${parts.map(s => `<button type="button" class="frpart" data-frpart="${s.key}" aria-pressed="${!st.hidden.includes(s.key)}"><span>${icon(s.icon)}</span><b>${esc(s.base || s.label)}</b></button>`).join('')}</div>`,
+    () => `<p class="lnone">How should it look?</p>
+      <div class="setgroup"><p class="dsub">Light or dark</p><div class="lookopts">${LOOK_OPTS.theme.map(o => `<button data-frlook="theme" data-v="${o[0]}" aria-pressed="${st.theme === o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
+      <div class="setgroup"><p class="dsub">Accent colour</p><div class="lookopts">${LOOK_OPTS.accent.map(o => `<button data-frlook="accent" data-v="${o[0]}" aria-pressed="${st.accent === o[0]}"><span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small></button>`).join('')}</div></div>`,
+    () => `<p class="lnone">All set${st.name ? ', ' + esc(st.name) : ''}! A few ways to start:</p>
+      <ul class="wlist"><li>☀️ <b>Today</b> shows your day: meals, drinks, routines and what is next.</li><li>➕ The <b>+</b> button adds anything: a recipe, an expense, a piece of clothing.</li><li>⚙️ <b>Settings</b> holds your menu, names, colours and notifications.</li><li>📚 Every tip in the app shows its sources.</li></ul>`
+  ];
+  const titles = ['Make it yours', 'Your parts', 'Your look', 'Ready'];
+  const sh = sheet({ title: titles[0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true }).catch(() => { }); } });
+  const draw = () => { $('[data-frbody]', sh).innerHTML = `<div class="wdots">${steps.map((_, i) => `<i class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"></i>`).join('')}</div>${steps[st.step]()}`; const h = sh.querySelector('h2, .sheethead h2, header h2'); if (h) h.textContent = titles[st.step];
+    $('[data-frback]', sh).hidden = !st.step; $('[data-frnext]', sh).textContent = st.step === steps.length - 1 ? 'Start' : 'Next'; };
+  const keep = () => { const n = $('#fr-name', sh), a = $('#fr-app', sh); if (n) st.name = n.value.trim().slice(0, 30); if (a) st.app = a.value.trim().slice(0, 24); };
+  sh.addEventListener('click', async e => {
+    const p = e.target.closest('[data-frpart]'); if (p) { const k = p.dataset.frpart, i = st.hidden.indexOf(k); i >= 0 ? st.hidden.splice(i, 1) : st.hidden.push(k); p.setAttribute('aria-pressed', i >= 0); return; }
+    const l = e.target.closest('[data-frlook]'); if (l) { st[l.dataset.frlook] = l.dataset.v; saveLook({ [l.dataset.frlook]: l.dataset.v }); draw(); return; }
+    if (e.target.closest('[data-frback]')) { keep(); st.step--; draw(); return; }
+    if (!e.target.closest('[data-frnext]')) return;
+    keep();
+    if (st.step < steps.length - 1) { st.step++; draw(); return; }
+    try { await DB.savePrefs({ setupDone: true, ...(st.name ? { name: st.name } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
+    closeSheet(); applyNames(); render();
+  });
+  draw();
 }
 
 /* ---------- closet & wishlist ---------- */
@@ -2582,7 +2623,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v269';
+const APP_VERSION = 'hangtag-v270';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -4779,6 +4820,7 @@ async function start(session) {
   // a notification link: keep trying in the background until its record has loaded
   openPending();
   try { await loadAll(); await lifeLoad; purgePhotos(); } catch (e) { console.error(e); S.status = 'offline'; render(); }
+  try { if (isFresh() && (CFG.own || window.ASLIFE_DEMO)) setTimeout(firstRun, 400); } catch (e) { console.error(e); }
   const qd = /^#do=(\w+)/.exec(location.hash || ''); if (qd) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(qd[1]); }
 }
 if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key)) {

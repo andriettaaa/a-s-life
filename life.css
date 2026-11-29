@@ -2752,3 +2752,8 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .wbtns { display: flex; gap: 8px; margin: 10px 0 4px; }
 .wnav { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
 .welcome .field { margin: 10px 0; }
+.brandinit { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; background: var(--accent); color: var(--accent-ink, #fff); flex: none; }
+.frparts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.frpart { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.frpart[aria-pressed="false"] { opacity: .45; border-style: dashed; } .frpart[aria-pressed="true"] { border-color: var(--accent); }
+.frpart span { display: grid; width: 22px; height: 22px; } .frpart span svg { width: 22px; height: 22px; }
