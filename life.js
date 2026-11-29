@@ -3224,7 +3224,7 @@ function socialInsights(host) {
     ${panel('By format', byFormat.length ? avgTable(byFormat, 'Average views by format') : quiet('Give posts a format to compare them.'))}
     ${byPillar.length ? panel('By pillar', avgTable(byPillar, 'Average views by pillar')) : ''}
     ${panel('Top posts', top.length ? `<div class="lrows">${top.map(row).join('')}</div>` : quiet('Your best posts show up here.'), ['social/posts', 'All posts'])}
-    ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
+    ${panel('Ready to use again', reuse.length ? `<div class="lrows">${reuse.slice(0, 8).map(row).join('')}</div><p class="lnone">Posts marked Top performer or Repurpose this, posted 3 months ago or more. Remake the idea in a new way: Instagram shows reposted reels less often.</p>` : quiet('Mark a post Top performer or Repurpose this. After 3 months it shows up here, and you get a reminder.'))}
   </div>`;
 }
 /* Skincare week: seven days, a morning and an evening each, with the products in the order you use them.
@@ -6785,7 +6785,7 @@ function homeToday(host) {
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
   host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>
   <div class="panels kpanels">
-    ${q15.length ? panel(`⏱ Today ± ${mm} minutes`, `<p class="lnone">A quarter of an hour a day keeps your home on track, with no big cleaning day.</p><div class="lrows">${q15.map(row).join('')}</div>`) : ''}
+    ${q15.length ? panel(`⏱ Today ± ${mm} minutes`, `<p class="lnone">A short daily round, if that rhythm suits you: pick the one you actually keep up.</p><div class="lrows">${q15.map(row).join('')}</div>`) : ''}
     ${panel('🧻 Household stock', `${house.length ? `<div class="lrows">${house.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b><span>${i.list ? '🛒 on your list' : i.low ? 'nearly empty' : i.stock ? 'enough' : 'empty'}</span></span><div class="lwrap"><button class="chip small" data-hstock="${i.id}" data-v="low">Nearly empty</button><button class="chip small" data-hstock="${i.id}" data-v="out">Empty</button><button class="chip small" data-hstock="${i.id}" data-v="got">Bought</button></div></div>`).join('')}</div>` : quiet('Add loo roll, washing powder and the like here. Nearly empty? Then it goes onto your grocery list by itself.')}${newBtn('ingredients', '+ Huishoudspul', { category: 'Household', stock: true })}`)}
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
       return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? inv.length + ' things' : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
@@ -7920,14 +7920,14 @@ function repInsights(secs, prev) {
   if ((get('move', 'Workouts done') ?? 0) < (WPCFG().moveGoal || 3)) tips.push(`Put your ${WPCFG().moveGoal || 3} workouts on fixed days in Plan my week, short ones on office days.`);
   if ((get('move', 'Sleep a night') ?? 8) < 7) tips.push('Go to bed 30 minutes earlier on two weeknights.');
   if ((get('sleep', '🌙 Evening routine') ?? 100) < 50) tips.push('Start your evening routine with one step only, like phone away at 22:30, and tick it off for a week.');
-  if ((get('mind', '😣 Stress') ?? 0) >= 3.5) tips.push('Your stress was high: plan two short breathwork sessions and one evening with nothing planned.');
+  if ((get('mind', '😣 Stress') ?? 0) >= 3.5) tips.push('Stress was high: a few short breathwork sessions can lower stress a little, and a quiet evening may help too.');
   if ((get('food', '💧 Water a day') ?? 8) < 6) tips.push('Put a full bottle of water on your desk in the morning and one in the afternoon.');
   if ((get('move', 'Days stretched') ?? 7) < 5) tips.push('Do your 5-minute morning stretch right after you brush your teeth: it helps your back, neck and shoulders most when you do it every day.');
   if (Math.max(...PAIN_AREAS.map(([, l]) => get('move', `${l} pain`) ?? 0)) >= 6) tips.push('Your pain scores are high. Keep stretching, go lighter in the gym, and see your GP or a physiotherapist if it stays like this.');
   if ((get('skin', 'Diary entries') ?? 0) < 1) tips.push('Add one skin diary entry with a photo, so you can see what your routine does.');
   if ((get('money', 'Groceries') ?? 0) > 0 && (get('food', 'Meals planned') ?? 0) < 5) tips.push('Plan at least 5 meals before you shop: it keeps your groceries cheaper.');
   if ((get('food', 'Soda and juice') ?? 0) > 5) tips.push('Swap a few glasses of soda or juice for sparkling water.');
-  if ((get('home', 'Habits kept') ?? 100) < 60) tips.push('Pick the one habit that matters most and do only that one every day.');
+  if ((get('home', 'Habits kept') ?? 100) < 60) tips.push('Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo your progress.');
   if ((get('skin', 'Products running low') ?? 0) > 0) tips.push('Put the beauty products that run low on your shopping list.');
   return { good: good.sort((a, b) => b.w - a.w).slice(0, 3).map(x => x.t), watch: watch.sort((a, b) => b.w - a.w).slice(0, 3).map(x => x.t), tips: tips.slice(0, 4) };
 }
@@ -12534,7 +12534,7 @@ const ADVICE = {};
 const EV = { strong: ['🟢', 'Strong evidence', 'Backed by guidelines, large reviews or many studies.'], some: ['🟡', 'Some evidence', 'Backed by a few studies or expert guidance; not settled yet.'] };
 const SRC_TYPES = { study: ['🔬', 'Studies', 'Study'], official: ['🏛️', 'Official', 'Official guidance'], expert: ['🩺', 'Experts', 'Expert'] };
 const SRC_TOPICS = [['cycle', '🌱', 'Cycle', 'care/cycle'], ['food', '🍽', 'Food', 'kitchen/today'], ['training', '💪', 'Training', 'fit/routine'], ['sleep', '😴', 'Sleep', 'care/sleep'],
-  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['supps', '💊', 'Supplements', 'care/supplements'], ['money', '💶', 'Money', 'money/today']];
+  ['skin', '✨', 'Skin', 'care/skin'], ['teeth', '🦷', 'Teeth', 'care/bodycare'], ['hair', '💇🏾‍♀️', 'Hair', 'care/hair'], ['nails', '💅', 'Nails', 'care/nails'], ['quit', '🚭', 'Smoke-free', 'body/clean'], ['supps', '💊', 'Supplements', 'care/supplements'], ['mind', '🧠', 'Mind', 'plan/mind'], ['home', '🏠', 'Home', 'home/today'], ['closet', '👗', 'Closet', 'closet'], ['social', '📱', 'Social', 'social/today'], ['money', '💶', 'Money', 'money/today']];
 const evTag = ev => EV[ev] ? `<span class="evtag ev-${ev}"><i class="evdot"></i>${EV[ev][1].split(' ')[0]}</span>` : '';
 const srcType = u => /pubmed|ncbi|doi\.org|cochrane|jamanetwork|nejm|bmj|thelancet|springer|wiley|sciencedirect|frontiersin|mdpi|nature\.com|academic\.oup|journals\./i.test(u) ? 'study' : /youtube|youtu\.be|instagram|tiktok|substack|blog/i.test(u) ? 'expert' : 'official';
 // every source in the app: the researched list plus the reading lists that already lived on the Skin, Hair, Nails and Sleep tabs
@@ -12616,7 +12616,7 @@ document.addEventListener('click', e => {
   if (d.srct) { L.srcTopic = d.srct === L.srcTopic ? '' : d.srct; return C.render(); }
 }, true);
 // a small row that leads from a page to its sources
-const SRC_VIEW = { 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'care/supplements': 'supps', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
+const SRC_VIEW = { 'plan/mind': 'mind', 'home/today': 'home', 'social/today': 'social', 'care/cycle': 'cycle', 'care/sleep': 'sleep', 'care/skin': 'skin', 'care/bodycare': 'teeth', 'care/hair': 'hair', 'care/nails': 'nails', 'body/clean': 'quit', 'care/supplements': 'supps', 'money/today': 'money', 'fit/routine': 'training', 'kitchen/today': 'food' };
 const srcLink = topic => { const t = SRC_TOPICS.find(x => x[0] === topic); return t ? `<button type="button" class="srclink" data-advall="${topic}">📚 Where this advice comes from: ${t[2]} sources ›</button>` : ''; };
 // Life › Sources: every source per topic, filtered by kind, with the tips that lean on it
 function sourcesPage(host) {
@@ -12821,6 +12821,48 @@ document.addEventListener('click', e => {
   const k = a.dataset.suppskip; C.savePrefs({ suppSkip: [...new Set([...(C.prefs().suppSkip || []), k])] }).then(() => C.render()).catch(() => {});
 }, true);
 
+
+SOURCES.push(
+  S('fincham-2023', 'mind', 'study', 'Effect of breathwork on stress and mental health: a meta-analysis of randomised controlled trials', 'Scientific Reports, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/'),
+  S('gardner-2012', 'mind', 'study', 'Making health habitual: the psychology of habit-formation and general practice', 'British Journal of General Practice, 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/'),
+  S('smyth-2018', 'mind', 'study', 'Online positive affect journaling in the improvement of mental distress and well-being: a randomized controlled trial', 'JMIR Mental Health, 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6305886/'),
+  S('expressive-writing-2023', 'mind', 'study', 'The delayed, durable effect of expressive writing on depression, anxiety and stress: a meta-analytic review', 'British Journal of Clinical Psychology, 2023', 'https://ifp.nyu.edu/2023/meta-analyses-systematic-reviews/bjc-12408/'),
+  S('cregg-2021', 'mind', 'study', 'Gratitude interventions: effective self-help? A meta-analysis on symptoms of depression and anxiety', 'Journal of Happiness Studies, 2021', 'https://ideas.repec.org/a/spr/jhappi/v22y2021i1d10.1007_s10902-020-00236-6.html'),
+  S('gollwitzer-2006', 'mind', 'study', 'Implementation intentions and goal achievement: a meta-analysis of effects and processes', 'Advances in Experimental Social Psychology, 2006', 'https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes'),
+  S('nhs-reframing', 'mind', 'official', 'Reframing unhelpful thoughts', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/reframing-unhelpful-thoughts/'),
+  S('vc-keuken', 'home', 'official', 'Waar kan ik op letten bij de grote schoonmaak van mijn keuken?', 'Voedingscentrum', 'https://voedingscentrum.nl/nl/service/vraag-en-antwoord/veilig-eten-en-e-nummers/grote-schoonmaak-keuken-tips.aspx'),
+  S('rijk-rookmelders', 'home', 'official', 'Hoeveel rookmelders moet ik in mijn huis hebben?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/gezond-en-veilig-wonen/vraag-en-antwoord/gezonde-en-veilige-leefomgeving/hoeveel-rookmelders-moet-ik-in-mijn-huis-hebben'),
+  S('rijk-garantie', 'home', 'official', 'Welke garanties heb ik op een product?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/bescherming-van-consumenten/vraag-en-antwoord/welke-garanties-heb-ik-op-een-product'),
+  S('mc-kleding', 'closet', 'official', 'Factsheet milieu-impact kleding', 'Milieu Centraal, 2022', 'https://www.milieucentraal.nl/media/yuvg3d3p/factsheet-milieu-impact-kleding-milieu-centraal.pdf'),
+  S('mc-verzorgen', 'closet', 'official', 'Hoe zorg je goed voor je kleren?', 'Milieu Centraal', 'https://www.milieucentraal.nl/spullen-en-kleding/kleding/hoe-zorg-je-goed-voor-je-kleren/'),
+  S('mc-motten', 'closet', 'official', 'Motten in huis: dit kun je doen', 'Milieu Centraal', 'https://www.milieucentraal.nl/huis-en-tuin/ongediertebestrijding/motten/'),
+  S('wrap-clothes', 'closet', 'official', 'Valuing our clothes: the cost of UK fashion', 'WRAP, 2017', 'https://www.wrap.ngo/resources/report/valuing-our-clothes-cost-uk-fashion'),
+  S('ig-reach', 'social', 'official', 'Tips for improving your reach', 'Instagram for Creators, 2023', 'https://creators.instagram.com/blog/tips-for-improving-your-reach'),
+  S('ig-ranking', 'social', 'official', 'Instagram ranking explained', 'Instagram, 2023', 'https://about.instagram.com/blog/announcements/instagram-ranking-explained'),
+  S('smt-hashtags-2025', 'social', 'expert', 'Instagram implements new limits on hashtag use', 'Social Media Today, 2025', 'https://www.socialmediatoday.com/news/instagrams-implementing-new-limits-on-hashtag-use/808309/'),
+  S('tiktok-hooks', 'social', 'official', 'Scroll-stopping tips from top TikTok creators', 'TikTok Newsroom, 2025', 'https://newsroom.tiktok.com/scroll-stopping-tips-from-top-tiktok-creators?lang=en-GB'),
+  S('yt-key-moments', 'social', 'official', 'Measure key moments for audience retention', 'YouTube Help', 'https://support.google.com/youtube/answer/9314415?hl=en'),
+  S('yt-audience', 'social', 'official', 'Understand your YouTube audience', 'YouTube Help', 'https://support.google.com/youtube/answer/9314416?hl=en')
+);
+A('mind:breath', 'mind', '🌬️ Breathwork', ['🌬️', 'Breathe'], 'A few short breathwork sessions can lower stress a little: trials show a small to medium effect.', 'some', ['fincham-2023'], 'stretch');
+A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 10 weeks to feel automatic.', 'some', ['gardner-2012']);
+A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['gollwitzer-2006']);
+A('mind:journal', 'mind', '✍️ Journaling', ['✍️', 'Write it down'], 'Writing about your thoughts and feelings has a small effect on stress and low mood, often after a few weeks. Do it if you enjoy it.', 'some', ['expressive-writing-2023', 'smyth-2018']);
+A('mind:gratitude', 'mind', '🙏 Gratitude', ['🙏', 'Three good things'], 'Writing down what you are grateful for can lift your mood a little; keep it if it feels good, not as a fix for anxiety or low mood.', 'some', ['cregg-2021']);
+A('mind:reframe', 'mind', '🔄 Reframing a thought', ['🔄', 'Catch, check, change'], 'Catch it, check it, change it: questioning an unhelpful thought and finding a fairer one is a CBT self-help skill. If low mood or worry keeps going, talk to your GP.', 'some', ['nhs-reframing']);
+A('home:cloth', 'home', '🧽 Kitchen hygiene', ['🧽', 'Fresh cloth daily'], 'Use a fresh dishcloth every day (wash cloths at 60°C) and a brush instead of a sponge; hot water with cleaner is enough, no disinfectant needed.', 'some', ['vc-keuken']);
+A('home:fridge', 'home', '🧊 The fridge', ['🧊', 'Monthly clean'], 'Clean the fridge about once a month with soapy water or soda, and the pantry and freezer about every 3 months.', 'some', ['vc-keuken']);
+A('home:smoke', 'home', '🚨 Smoke alarms', ['🚨', 'One per floor'], 'By law every floor with a living room, bedroom or kitchen needs a smoke alarm; when you rent, the landlord fits them.', 'strong', ['rijk-rookmelders']);
+A('home:warranty', 'home', '🧾 Warranty', ['🧾', 'Legal rights'], 'After the warranty date you still have legal rights for as long as a product should normally last: ask the shop, not only the maker.', 'strong', ['rijk-garantie']);
+A('closet:wear', 'closet', '♻️ Wear it longer', ['♻️', 'Wear it longer'], 'Wearing what you own for longer is one of the biggest ways to cut the climate impact of clothes, more than which material you buy.', 'some', ['mc-kleding', 'wrap-clothes']);
+A('closet:first', 'closet', '👗 Style before you buy', ['👗', 'Style unworn first'], 'Style pieces you have never worn before you buy something new: not buying what you do not need helps most.', 'some', ['mc-kleding']);
+A('closet:care', 'closet', '🧺 Washing', ['🧺', 'Wash less, air more'], 'Wash clothes only when they need it and air them out in between: they wear out more slowly and colours stay bright. Check the care label first.', 'some', ['mc-verzorgen']);
+A('closet:store', 'closet', '🦋 Storing a season', ['🦋', 'Wash, then store'], 'Wash clothes before you store them and keep them in closed bags or boxes: this helps keep moths out.', 'some', ['mc-motten']);
+A('social:remake', 'social', '🔁 Remake, do not repost', ['🔁', 'Remake top ideas'], 'Remake a top idea in a new way rather than reposting the same video: Instagram recommends reposted reels and watermarked videos less often.', 'strong', ['ig-reach', 'ig-ranking']);
+A('social:hook', 'social', '🪝 The first seconds', ['🪝', 'Strong opening'], 'Make the first seconds match what the title and cover promise; YouTube shows how many viewers stay after 30 seconds, and TikTok creators advise a strong opening.', 'some', ['yt-key-moments', 'tiktok-hooks']);
+A('social:hashtags', 'social', '#️⃣ Hashtags', ['#️⃣', 'Up to 5'], 'Use up to 5 relevant hashtags: Instagram caps them at five and says they help people find a post, but do not boost reach.', 'some', ['smt-hashtags-2025', 'ig-reach']);
+A('social:formats', 'social', '📊 What reaches people', ['📊', 'Follow your Insights'], 'Look at which formats reach the most people and make more like them; posting when followers are online is a small extra, not a proven way to grow.', 'some', ['ig-reach', 'yt-audience']);
+
 const PHASE_TIPS = {
   Period: ['🩸', 'Day 1 until your period stops. Tap a tile for what research backs and things from your app to try.'],
   Follicular: ['🌱', 'From the end of your period until ovulation. Tap a tile for what research backs and things from your app to try.'],
@@ -12956,9 +12998,9 @@ document.addEventListener('click', e => { const cp = e.target.closest('[data-cop
 /* ---------- the Analyse tab of each section shows your new logbooks too ---------- */
 // every stats page the same: the period toggle, 4 numbers with an arrow, the rest under More numbers, and one tip
 const ANA_TIP = { 'plan/mindstats': 'A short check-in each evening makes these links between sleep, moves and mood much sharper.', 'body/stats': 'Sleep is the lever that moves the rest: aim for the same bedtime five nights a week.',
-  'plan/planstats': 'Pick one plan for this month and give it a date. Plans with a date get done far more often.', 'wish/stats': 'Waiting 30 days before you buy lets most impulses fade by themselves.',
+  'plan/planstats': 'Pick one plan for this month and decide exactly when and where you do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'wish/stats': 'Waiting before you buy is a habit to try: many wishes feel less urgent after a while.',
   'kitchen/stats': 'Cook double twice a week and you have lunch or a freezer portion without extra work.', 'care/skinstats': 'Change one product at a time and give it 4 to 6 weeks before you judge it.',
-  'fit/stats': 'Small and steady wins: three sessions a week you keep beats six you skip.', 'social/insights': 'Post at your best time and reuse a format that did well: it is the quickest way to grow.' };
+  'fit/stats': 'Small and steady wins: three sessions a week you keep beats six you skip.', 'social/insights': 'Look at which formats reach the most people and make more like them; posting when your followers are online is a small extra.' };
 function anaUnify(host, page) {
   const tiles = host.querySelector('.tiles'); if (!tiles || host.querySelector('.anatip')) return;
   const all = [...tiles.children].filter(x => x.classList.contains('tile'));
