@@ -384,3 +384,14 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 
 ## Later
 - Make her Claude scheduled tasks lighter (smaller model, stop early when nothing is new, Albo less often, current tab names): only when the app is finished; she comes back to it.
+
+## Products, hair styles, pickers, typing and the More fold (29 Nov)
+- How much is left in an open product: a bottle you tap or slide, plus quick buttons Full, ¾, ½, ⅓, Almost out. Next to it a stepper for unopened backups in stock. When a product is empty and there is a backup: ask "Open a backup?" (stock −1, the new one is full).
+- Hair log: style is multi-select (she mixes styles); log and stats count every picked style.
+- Product pickers only show products of that part (hair routine shows hair products, skin shows skin, nails shows nails, kitchen shows pantry), with "Show all products" as a way out. Everywhere in the app.
+- Predictive text while typing: her own earlier entries in that field (most used first) plus common words per field (brands, shops, dishes). The app also suggests the right category and other fields from what she types (a suggestion she taps).
+- Her own "More": per kind of card she chooses per field Show, More or Hide and the order; both from an "Edit this form" button in the form and in each section's Settings. Back to standard any time.
+- Closet form: no "Material details" text field any more; the materials with their percentages say it all (29 Nov).
+- Use status per product (29 Nov): In my routine, Open now and then, Sealed for later, Not using, Toss. The product check offers these five; every product carries one label with a filter, in beauty and hair, nails, supplements, kitchen gear and home.
+- A "Check your ..." card with the number still to check (never or over 30 days ago) on Pantry (pantry, household, freezer), Supplements, Kitchen gear, Fitness gear and Nail supplies, like Check your products (29 Nov).
+- App link (29 Nov): rename the repo to a-s-life (andriettaaa.github.io/a-s-life), no redirect project: everything in one place; she re-adds the home screen icon. Do it after the current round is live.

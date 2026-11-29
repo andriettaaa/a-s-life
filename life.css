@@ -1748,7 +1748,7 @@ h2 .tdside { font-size: .8em; color: var(--muted); }
 .ntim { aspect-ratio: 9 / 13; border-radius: 14px; position: relative; background: linear-gradient(160deg, #f3b6c4, #c4646a) center / cover; }
 .ntim .src, .ntim .done { position: absolute; left: 6px; top: 6px; font-size: 10px; background: rgba(0,0,0,.55); color: #fff; border-radius: 99px; padding: 2px 7px; } .ntim .done { left: auto; right: 6px; background: #3f9a5a; }
 .ntim .play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 26px; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
-.nroutines { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.nroutines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
 .nrt { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; } .nrth b { display: block; font-size: 16px; } .nrth small { color: var(--muted); font-size: 12.5px; }
 .nblocks { display: flex; gap: 4px; margin-top: 10px; } .nblocks span { flex: 1; font-size: 10.5px; font-weight: 700; text-align: center; padding: 8px 2px; border-radius: 8px; color: #fff; } .nblocks i { font-style: normal; opacity: .8; }
 .nbstep { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-bottom: 8px; } .nbstep .lmain { flex: 1; min-width: 0; }
@@ -2853,3 +2853,104 @@ b.wonext { display: inline; }
 .wlink { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin: 6px 0 4px; } .wlink .mono { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .plform input { min-width: 0; }
 .frcats { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 640px) { .frcats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* nails: drafts from the night round (dashed until accepted) */
+.ndrafts, .nguesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 0 0 12px; }
+.ndraft, .ncoll { background: var(--surface); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ndrafth b { display: block; font-size: 15px; } .ndrafth small { color: var(--muted); font-size: 12.5px; }
+.ndsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ndsteps li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; } .ndsteps li > i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
+.ndsteps li span { min-width: 0; } .ndsteps b { display: block; font-size: 13.5px; font-weight: 600; } .ndsteps small { color: var(--muted); font-size: 12px; }
+.ndraft .lbar2, .ncoll .lbar2 { margin-top: auto; }
+.nguess { background: var(--surface); display: flex; gap: 12px; align-items: center; min-width: 0; }
+.nguess > img, .nguess > .nic { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.nguess .ngb { min-width: 0; display: grid; gap: 4px; } .nguess .ngb small { color: var(--muted); font-size: 12.5px; } .nguess .lbar2 { margin: 2px 0 0; }
+.nswatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px; }
+.nswatch { position: relative; display: grid; justify-items: center; gap: 4px; cursor: pointer; text-align: center; min-width: 0; }
+.nswatch input { position: absolute; opacity: 0; pointer-events: none; }
+.nswatch i { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 2px solid var(--line); box-shadow: inset 0 0 0 2px var(--surface); }
+.nswatch input:checked + i { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.nswatch input:not(:checked) + i { opacity: .35; }
+.nswatch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nswatch small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.nwait { margin: 0 0 10px; }
+.ckbanner { margin-bottom: 12px; } .ckbanner .ltools { margin-top: 8px; flex-wrap: wrap; }
+.ckok { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+/* how much is left: a bottle you tap or slide, with quick buttons; backups as a stepper */
+.lbottle { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.lbside { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.lbval { font-size: 22px; font-variant-numeric: tabular-nums; }
+.lbside .lnone { margin: 0; }
+.bottle { all: unset; box-sizing: border-box; flex: none; width: 78px; height: 156px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.bottle:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 18px; }
+.bottle .bcap { width: 36%; height: 14px; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--ink) 72%, transparent); }
+.bottle .bneck { width: 26%; height: 10px; background: color-mix(in srgb, var(--ink) 14%, var(--surface)); border-inline: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); box-sizing: border-box; }
+.bottle .bbody { position: relative; flex: 1; width: 100%; border: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 24px 24px 18px 18px; background: var(--surface-2); overflow: hidden; }
+.bottle .bliq { position: absolute; inset: auto 0 0 0; height: var(--p); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, var(--surface)), var(--accent)); box-shadow: inset 0 3px 0 color-mix(in srgb, #fff 35%, transparent); transition: height .12s ease-out; }
+.bottle.low .bliq { background: linear-gradient(180deg, #e8a0a8, #d9707c); }
+.bottle.sealed .bliq { opacity: .45; }
+.bottle.sealed .bneck { background: var(--accent); }
+.bottle .btick { position: absolute; right: 0; width: 24%; height: 2px; bottom: var(--t); background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.bottle .bseal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-8deg); font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 3px 7px; border-radius: 6px; background: var(--surface); color: var(--ink); border: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent); white-space: nowrap; }
+.leftchip .bottle { width: 11px; height: 20px; cursor: inherit; }
+.leftchip .bottle .bcap { height: 3px; border-radius: 1px; }
+.leftchip .bottle .bneck { height: 2px; border-inline-width: 1px; }
+.leftchip .bottle .bbody { border-width: 1.5px; border-radius: 4px 4px 3px 3px; }
+.leftchip .bottle .bliq { box-shadow: none; transition: none; }
+.leftchip small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.lbk { margin-top: 12px; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 0; }
+.bkstep b { font-size: 14px; }
+.bkstep { width: max-content; justify-self: start; display: inline-flex; }
+.bkstep button:disabled { opacity: .35; cursor: default; }
+.bkask { display: flex; align-items: center; gap: 16px; }
+.bkask .bottle { width: 48px; height: 96px; }
+.bkask p { margin: 4px 0 0; }
+.nrow { cursor: default; }
+.nrowm { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; }
+.nrowm > span:nth-child(2) { flex: 1; min-width: 0; } .nrowm b { font-size: 14.5px; } .nrowm small { display: block; color: var(--muted); font-size: 12.5px; }
+.nrowm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.relall, .rallp .chip { border-style: dashed; }
+.rallp { margin: 4px 0 8px; }
+.rvlevel { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.rvlevel .bottle { width: 30px; height: 58px; cursor: inherit; }
+.rvlevel .bottle .bcap { height: 6px; } .rvlevel .bottle .bneck { height: 4px; } .rvlevel .bottle .bbody { border-radius: 10px 10px 8px 8px; }
+.rvlevel > span:last-child { display: grid; gap: 2px; } .rvlevel b { font-size: 17px; } .rvlevel small { color: var(--muted); font-size: 12.5px; }
+.rvlevel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the use label on a product: a small coloured tag, and the filter over a product list */
+span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: inline-flex; align-items: center; gap: 3px; justify-self: start; width: fit-content; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--uc) 72%, var(--ink)); background: color-mix(in srgb, var(--uc) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--uc) 35%, transparent); }
+.utag { --uc: var(--c5); } .utag.u-some { --uc: var(--c3); } .utag.u-sealed { --uc: var(--c2); } .utag.u-notuse { --uc: var(--c8); } .utag.u-toss { --uc: var(--danger); }
+.nrow span.utag { margin-left: 6px; vertical-align: 1px; }
+.rvuse { display: flex; justify-content: center; margin: 2px 0 4px; } .rvuse span.utag { font-size: 12.5px; padding: 2px 10px; }
+.useseg { display: flex; width: 100%; margin: 0 0 12px; }
+.useseg button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: space-between; gap: 1px; white-space: normal; text-align: center; padding: 5px 2px; line-height: 1.2; }
+.useseg button span { font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
+.useseg button small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.panel .useseg { margin-top: 2px; }
+.pcuse { justify-content: center; } .pcuse .btn { flex: 1 1 140px; }
+.prodchk .lnone span.utag { vertical-align: 1px; }
+.fseg2[aria-label="How you use it"] { width: 100%; } .fseg2[aria-label="How you use it"] button { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: normal; line-height: 1.2; font-size: 13px; }
+/* typing: words under a field, the guess chip, and her own form (Edit this form) */
+.sugpop button { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.sugpop button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugpop button b { font-weight: 700; }
+.sugpop button small { flex: none; font-size: 11px; color: var(--muted); }
+.lguess { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.lguess .lguessb { border-style: dashed; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); white-space: normal; text-align: left; }
+.lguess .lguessb b { color: var(--accent); margin-left: 2px; }
+.fedopen { display: flex; justify-content: center; margin: 14px 0 4px; }
+.fedlist { display: grid; gap: 6px; }
+.fedrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fedrow > b { font-weight: 600; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }
+.fedseg { display: inline-flex; padding: 3px; border-radius: 999px; }
+.fedseg button { padding: 6px 11px; font-size: 13px; }
+.fedseg button:disabled { opacity: .35; }
+.fedfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fedfoot .lnone { flex: 1 1 240px; margin: 0; }
+.fedfoot2 { display: flex; justify-content: flex-end; margin-top: 12px; }
+.fedfoot2 .btn { min-width: 140px; }
+.sheet.feditmode .sb > :not(.fedwrap), .sheet.feditmode .sf { display: none !important; }
+@media (max-width: 420px) { .fedrow { grid-template-columns: minmax(0, 1fr) auto; } .fedrow .fedseg { grid-column: 1; grid-row: 2; justify-self: start; } .fedrow .setmv { grid-row: 1 / span 2; grid-column: 2; } }
+.lguess:empty { display: none; }
+.lguess .chip, .lguess .iconbtn { margin: 0; }
+[data-formbody] { display: contents; } .fedwrap, .fedopen { min-width: 0; }

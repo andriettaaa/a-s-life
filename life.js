@@ -129,9 +129,9 @@ const GOOD_LABELS = [...NUTRI, 'Meal prep', 'Freezes well', 'Office lunch', 'Mic
 const canMakeNow = r => { const ids = [].concat(r.ingredients || []); return ids.length > 0 && ids.every(id => { const i = L.byId[id]; return i && (i.stock || (cntOf(i) || 0) > 0); }); };
 const FILL_LEVELS = ['Full', 'Three quarters', 'Half', 'Almost empty'];
 // how much is left in an open product, in percent (0 to 100); the older fill words still read
-const LEFT_STEPS = [[100, 'Full'], [75, '3/4'], [50, 'Half'], [25, '1/4'], [10, 'Nearly empty']];
+const LEFT_STEPS = [[100, 'Full'], [75, '¾'], [50, '½'], [33, '⅓'], [10, 'Almost out']];
 const FILL_PCT = { Full: 100, 'Three quarters': 75, Half: 50, 'Almost empty': 10 };
-const LEFT_KINDS = new Set(['ingredients', 'beauty']);
+const LEFT_KINDS = new Set(['ingredients', 'beauty', 'nprods']);
 const leftOf = r => { const n = num(r?.left); return n != null ? Math.max(0, Math.min(100, n)) : r?.fill && r.fill !== 'Full' ? FILL_PCT[r.fill] ?? null : null; };
 const SHOP_TYPES = ['Supermarket', 'Toko', 'Butcher', 'Fishmonger', 'Greengrocer', 'Market', 'Household', 'Drugstore', 'Perfumery', 'Brand store', 'Webshop', 'Other'];
 // the shops you keep in Kitchen › Shops and Beauty › Deals; the weekly tasks read the deals of every shop that has them on
@@ -451,6 +451,10 @@ const MOOD_FACTORS = ['Work', 'People', 'Sleep', 'Food', 'Cycle', 'Social media'
 const CYCLE_SYM = ['Cramps', 'Headache', 'Bloating', 'Fatigue', 'Acne', 'Tender breasts', 'Back pain', 'Cravings', 'Nausea', 'Diarrhoea', 'Constipation', 'Insomnia'];
 const HAIR_STYLES = ['Wash-and-go', 'Afro or puff', 'Twist-out', 'Braid-out', 'Box braids', 'Knotless braids', 'Twists', 'Cornrows', 'Faux locs', 'Bantu knots', 'Other'];
 const PROTECTIVE = new Set(['Box braids', 'Knotless braids', 'Twists', 'Cornrows', 'Faux locs', 'Bantu knots']);
+// a hair entry can mix styles; older entries hold one style as text
+const stylesOf = r => [].concat(r?.style || []).filter(Boolean);
+const styleTxt = r => stylesOf(r).join(' + ');
+const isProtective = r => stylesOf(r).some(s => PROTECTIVE.has(s));
 const RES_AREAS = ['Skin', 'Training', 'Hair', 'Nails', 'Sleep', 'Cycle', 'Mind', 'Food', 'Money', 'Home', 'Closet', 'Social', 'Other'];
 const ROUTINE_AREAS = ['Body', 'Hair', 'Skin', 'Mind', 'Kitchen', 'Money', 'Home', 'Closet', 'Social', 'Training'];
 const ROUTINE_PAGE = { Body: 'care/sleep', Hair: 'care/hair', Skin: 'care/skin', Mind: 'care/checkin', Kitchen: 'kitchen/foodlog', Money: 'money/impulse', Home: 'home/houselog', Closet: 'closet', Social: 'social/today', Training: 'fit/routine' };
@@ -515,7 +519,7 @@ const KINDS = {
       F('location', 'Kept in', 'select', { options: ['Koelkast', 'Vriezer', 'Voorraadkast', 'Keukenkast', 'Fruitmand', 'Broodtrommel', 'Kelder / Berging', 'Overig'] }),
       F('stock', 'In stock', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('list', 'On grocery list', 'check', { half: 1 }),
       F('expires', 'Best before', 'date', { half: 1 }), F('frozen', 'Frozen on', 'date', { half: 1 }), F('portions', 'Portions', 'num', { half: 1 }), F('shop', 'Buy at', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('amount', 'How much is left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('staple', 'Basic: always keep in stock', 'check', { half: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }),
-      F('qty', 'Amount', 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('qty', 'Amount', 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('backups', 'Unopened packs in stock', 'backups', { half: 1 }), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['brand', 'Brand'], ['category', 'Category'], ['type', 'Type'], ['form', 'Form'], ['location', 'Where it is']],
     filters: [['all', 'All'], ['in', 'In stock'], ['low', 'Running low'], ['soon', 'Use soon'], ['out', 'Out of stock'], ['basic', 'Basics']],
     filter: (r, f) => f === 'basic' ? !!r.staple : f === 'in' ? !!r.stock : f === 'out' ? !r.stock : f === 'low' ? !!r.low : f === 'soon' ? useSoon(r) : true,
@@ -639,7 +643,7 @@ const KINDS = {
       F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => D.type !== 'Fragrance' }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }),
       F('how', 'How to use', 'text', { when: D => D.type !== 'Fragrance' }), F('startOn', 'Start using on', 'date', { half: 1, when: D => D.type !== 'Fragrance' }),
       F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => D.type !== 'Fragrance' }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => D.type !== 'Fragrance' }),
-      F('qty', 'How many', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('left', 'Open: how much is left', 'pct'),
+      F('left', 'Open: how much is left', 'pct'), F('qty', 'Unopened in stock', 'backups', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('pao', 'Good for after opening (months)', 'num', { half: 1 }), F('lasts', 'A bottle lasts (months)', 'num', { half: 1 }), F('staple', '📌 Staple (holy grail)', 'check', { half: 1 }), F('use', 'Do you use it', 'select', { options: ['Using', 'Not using', 'Later', 'Use up'], half: 1 }),
       F('expiry', 'Use before', 'date', { half: 1 }), F('rating', 'Rating', 'rating', { half: 1 }),
       F('fav', 'Favourite', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }),
@@ -650,7 +654,7 @@ const KINDS = {
     filter: (r, f) => f === 'own' ? !r.wish : f === 'want' ? !!r.wish : true,
     hide: r => r.finished || r.archived, hideLabel: 'Show finished',
     quick: r => ({ on: !!r.low, label: 'Running low', act: () => save(r, { low: !r.low }) }),
-    sub: r => [r.low ? 'running low' : '', num(r.qty) != null ? `${num(r.qty)} in stock` : '', leftOf(r) != null ? `open, ${leftOf(r)}%` : '', r.wish ? 'Wishlist' : '', r.brand, r.variant, r.type, r.texture, r.am && r.pm ? 'AM + PM' : r.am ? 'AM' : r.pm ? 'PM' : ''].filter(Boolean).join(' · '),
+    sub: r => [r.low ? 'running low' : '', leftOf(r) != null ? `open, ${leftOf(r)}%` : '', num(r.qty) ? `${num(r.qty)} unopened` : '', r.wish ? 'Wishlist' : '', r.brand, r.variant, r.type, r.texture, r.am && r.pm ? 'AM + PM' : r.am ? 'AM' : r.pm ? 'PM' : ''].filter(Boolean).join(' · '),
     side: r => r.expiry ? (r.expiry < today() ? 'expired' : diffDays(today(), r.expiry) <= 30 ? 'use by ' + shortDate(r.expiry) : '') : ''
   },
   supplements: {
@@ -882,7 +886,7 @@ const KINDS = {
       F('breakouts', 'Breakouts', 'select', { options: SKIN_LEVELS, half: 1 }), F('redness', 'Redness', 'select', { options: SKIN_LEVELS, half: 1 }),
       F('dryness', 'Dryness', 'select', { options: SKIN_LEVELS, half: 1 }), F('oiliness', 'Oiliness', 'select', { options: SKIN_LEVELS, half: 1 }),
       F('score', 'Skin score (1 to 10)', 'num', { half: 1, main: 1 }), F('spots', 'New spots', 'select', { options: ['0', '1', '2', '3'], keep: 1, seg: 1, show: o => o === '3' ? '3+' : o, main: 1 }),
-      F('glow', 'Glow', 'rating', { half: 1 }), F('used', 'Products used', 'rel', { to: 'beauty', multi: 1 }),
+      F('glow', 'Glow', 'rating', { half: 1 }), F('used', 'Products used', 'rel', { to: 'beauty', multi: 1, relFilter: b => !NOT_FACE.includes(b.type), relLabel: 'face products' }),
       F('sleep', 'Sleep', 'num', { unit: 'hours', half: 1 }), F('stress', 'Stress', 'select', { options: ['Low', 'Medium', 'High'], half: 1 }),
       F('cycle', 'Cycle day', 'num', { half: 1 }), F('weather', 'Weather', 'text', { half: 1 }), F('food', 'Food and drink', 'text'), F('notes', 'Notes', 'long')],
     title: r => r.date ? niceDate(r.date) : 'Diary entry', sorts: [['-date', 'Newest']],
@@ -1182,13 +1186,13 @@ const KINDS = {
     mainOnly: true,
     fields: [F('type', 'What you did', 'select', { options: ['Wash day', 'Refresh', 'Scalp oil', 'Night routine', 'Style in', 'Style out', 'Trim'], keep: 1, main: 1 }),
       F('washsteps', 'Steps', 'multi', { options: ['Pre-poo', 'Shampoo', 'Deep condition', 'Leave-in', 'Oil', 'Style'], keep: 1, main: 1, when: D => !D.type || D.type === 'Wash day' }),
-      F('style', 'Style', 'select', { options: HAIR_STYLES, main: 1 }), F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1, main: 1 }),
+      F('style', 'Style (pick all you mixed)', 'multi', { options: HAIR_STYLES, main: 1 }), F('steps', 'Products used', 'rel', { to: 'beauty', multi: 1, main: 1, relFilter: b => b.type === 'Hair', relLabel: 'hair products' }),
       F('lasted', 'How long the style lasted', 'select', { options: ['1 to 3 days', '4 to 7 days', '1 to 2 weeks', 'Longer'], keep: 1, seg: 1, main: 1 }),
       F('date', 'Date', 'date', { half: 1 }), F('minutes', 'Minutes', 'num', { half: 1 }),
       F('moisture', 'Moisture', 'emo', { scale: EMO.hair }), F('breakage', 'Little breakage', 'emo', { scale: EMO.hair }), F('tangles', 'Easy to detangle', 'emo', { scale: EMO.hair }), F('shine', 'Shine and curl pattern', 'emo', { scale: EMO.hair }),
       F('scalp', 'Scalp', 'multi', { options: ['Fine', 'Itchy', 'Dry', 'Flaky', 'Sensitive', 'Oily', 'Tender'] }), F('length', 'Length (stretched)', 'num', { unit: 'cm', half: 1 }),
       F('front', 'Photo front', 'pphoto'), F('back', 'Photo back', 'pphoto'), F('side', 'Photo side', 'pphoto'), F('notes', 'Notes', 'long')],
-    title: r => `${r.type || 'Hair'}${r.style && /Style/.test(r.type || '') ? ': ' + r.style : ''}`, sorts: [['-date', 'Newest']],
+    title: r => `${r.type || 'Hair'}${stylesOf(r).length && /Style/.test(r.type || '') ? ': ' + styleTxt(r) : ''}`, sorts: [['-date', 'Newest']],
     sub: r => [niceDate(r.date), ...['moisture', 'breakage', 'shine'].map(k => emoOf('hair', r[k])), r.length ? r.length + ' cm' : '', relNames(r.steps).slice(0, 3).join(', ')].filter(Boolean).join(' · ')
   },
   naillog: {
@@ -1238,10 +1242,10 @@ const KINDS = {
   },
   nprods: {
     one: 'product', many: 'Nail supplies', facet: 'cat', photo: 'photo', display: 'cards',
-    fields: [F('name', 'Name'), F('cat', 'Type', 'select', { options: NPROD_CATS.flatMap(c => c[1]), half: 1 }), F('brand', 'Brand', 'text', { half: 1 }), F('left', 'How much is left', 'pct'),
+    fields: [F('name', 'Name'), F('cat', 'Type', 'select', { options: NPROD_CATS.flatMap(c => c[1]), half: 1 }), F('brand', 'Brand', 'text', { half: 1 }), F('left', 'How much is left', 'pct'), F('backups', 'Unopened in stock', 'backups', { half: 1 }),
       F('photo', 'Photo', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('ml', 'Volume (ml)', 'num', { half: 1 }), F('warranty', 'Warranty until', 'date', { half: 1 }), F('care', 'Care', 'text'),
       F('score', 'Review', 'rating'), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
-    sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% over' : ''].filter(Boolean).join(' · ')
+    sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% left' : '', bkOf(r) ? bkOf(r) + ' unopened' : ''].filter(Boolean).join(' · ')
   },
   devices: {
     one: 'device', many: 'Devices', photo: 'photo',
@@ -1274,8 +1278,14 @@ const KINDS = {
   ntuts: {
     one: 'tutorial', many: 'Nail tutorials', facet: 'cats', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('url', 'Link (TikTok, YouTube, Instagram)', 'url'), F('cats', 'Category', 'multi', { options: NTUT_CATS.map(c => c[0]) }), F('subs', 'Topic', 'multi', { options: NTUT_CATS.flatMap(c => c[1]) }),
-      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
+      F('status', 'Status', 'select', { options: ['Nog proberen', 'Gedaan', 'Bewaard'], half: 1, show: optEn }), F('creator', 'Maker', 'text', { half: 1 }), F('photo', 'Image', 'photo'), F('summary', 'Summary', 'long', { rows: 2 }), F('steps', 'Steps from the video', 'long', { rows: 4 }), F('notes', 'Notes', 'long')],
     sub: r => [tutSource(r.url), [].concat(r.cats || []).join(', '), r.status].filter(Boolean).join(' · ')
+  },
+  // a link to a whole colour collection: the nightly round reads it into `found`, she ticks what to add
+  ncolls: {
+    one: 'collection', many: 'Colour collections',
+    fields: [F('name', 'Name'), F('url', 'Collection link', 'url'), F('set', 'Add to set', 'rel', { to: 'nsets', half: 1 }), F('notes', 'Notes', 'long')],
+    sub: r => [hostOf(r.url || ''), (r.found || []).length ? plural(r.found.length, 'colour', 'colours') + ' found' : r.collDone ? '' : 'read tonight'].filter(Boolean).join(' · ')
   },
   cyclelog: {
     one: 'day', many: 'Cycle diary', facet: 'flow',
@@ -1738,9 +1748,9 @@ function skinOrder(list) {
   return [...list].sort((a, b) => pos(a) - pos(b) || norm(a.name).localeCompare(norm(b.name)));
 }
 const NOT_FACE = ['Body', 'Teeth', 'Hair', 'Fragrance', 'Makeup', 'Nails'];
-const skinSlot = (wd, eve) => skinOrder(recs('beauty').filter(b => skinUsable(b) && !NOT_FACE.includes(b.type) && (eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
+const skinSlot = (wd, eve) => skinOrder(recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && !NOT_FACE.includes(b.type) && (eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
 // body care after showering: everything for the body planned on that weekday, morning or evening
-const bodyOn = wd => skinOrder(recs('beauty').filter(b => skinUsable(b) && b.type === 'Body' && (amDaysOf(b).includes(wd) || pmDaysOf(b).includes(wd))));
+const bodyOn = wd => skinOrder(recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && b.type === 'Body' && (amDaysOf(b).includes(wd) || pmDaysOf(b).includes(wd))));
 function routineFor(eve) {
   const type = eve ? nightOf() : '', ps = skinSlot(wdOf(), eve);
   return { type, ps, pick: [] };
@@ -1748,7 +1758,7 @@ function routineFor(eve) {
 const prodChips = ps => ps.map(b => `<button class="chip" data-act="open" data-id="${b.id}">${esc(b.name)}</button>`).join('');
 function careTile() {
   const t = today(), w = waterToday(), goal = Number(C.prefs().waterGoal) || 8, glasses = w?.glasses || 0;
-  const sups = recs('supplements').filter(s => !s.finished);
+  const sups = recs('supplements').filter(s => !s.finished && inRoutineUse(s));
   const doses = sups.reduce((n, s) => n + [].concat(s.times?.length ? s.times : ['AM']).length, 0);
   const taken = recs('suplog').filter(l => l.date === t).length;
   const cy = cycleStats();
@@ -1904,7 +1914,7 @@ const PAGES = {
 
   'kitchen/meals': { title: 'Meal plan', segs: [{ key: 'week', label: 'Week', kind: 'meals', fill: weekFill, tools: false }, { key: 'month', label: 'Month', kind: 'meals', fill: monthFill, tools: false }, { kind: 'mealprep' }] },
   'kitchen/groceries': { title: 'Groceries', segs: [{ key: 'list', label: 'Shopping list', kind: 'ingredients', fill: groceryFill, tools: false }] },
-  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => foodTossTop() + `<div class="ltools ckbar">${checkBtn('pantry')}${checkBtn('household')}${checkBtn('freezer')}</div>` }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
+  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => foodTossTop() + checkBanner(['pantry', 'household', 'freezer'], 'pantry') }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
   'kitchen/shops': { title: 'Shops', segs: [{ kind: 'shops', label: 'Your shops' }] },
   'plan/mind': { render: mindOverview, adds: ['journal', 'meditation', 'lgoals', 'habits'] },
   'plan/mindstats': { render: h => { mindAnalysis(h); anaAdd(h, mindExtra()); }, adds: ['journal', 'checkin'] },
@@ -1921,7 +1931,7 @@ const PAGES = {
   'body/clean': { render: cleanPage, adds: ['cleanlog'] },
   'social/income': { render: socialIncome, adds: ['ltk', 'deals'] },
   'care/bdeals': { title: 'Beauty deals', segs: [{ key: 'deals', label: 'This week', kind: 'bdeals', fill: bdealFill, tools: false }, { kind: 'bshops' }, { kind: 'bdeals', label: 'All deals' }] },
-  'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] },
+  'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => checkBanner('things', 'things') }] },
   'care/today': { render: careToday, adds: ['mindful', 'lgoals', 'courses', 'hobbies', 'habits', 'routines', 'journal', 'sleep', 'beauty', 'supplements', 'appts', 'symptoms', 'meditation', 'ideas', 'gifts', 'documents'] },
   'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : checkBtn('beauty', 'Check stock')}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
   'care/skin': { render: skinWeek, adds: ['beauty'] },
@@ -1931,7 +1941,7 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
@@ -1999,18 +2009,76 @@ const PAGES = {
   'fit/plans': { title: 'Workout plans', segs: [{ kind: 'plans' }] },
   'fit/exercises': { title: 'Exercises', segs: [{ kind: 'exercises', top: () => exVidNote() }, { kind: 'sets' }] },
   'fit/body': { title: 'Body', segs: [{ kind: 'body', top: bodyTop }] },
-  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] }
+  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => checkBanner('things', 'things') }] }
 };
 { const r = PAGES['money/year']?.render; if (r) PAGES['money/year'].render = h => { r(h); try { const w = wastePanel(); if (w) (h.querySelector('.panels') || h).insertAdjacentHTML('beforeend', w); } catch (e) { console.error(e); } }; }
 for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
 for (const k of ['plan/mindstats', 'body/stats', 'plan/planstats', 'wish/stats', 'kitchen/stats', 'care/skinstats', 'fit/stats', 'social/insights']) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { anaUnify(h, k); } catch (e) { console.error(e); } }; }
-{ const bs = KINDS.beauty.sub; KINDS.beauty.sub = r => [r.staple ? '⭐ staple' : '', pastDate(r) ? 'past its date' : '', r.use === 'Later' ? 'kept for later' : r.use === 'Use up' ? 'use it up' : '', bs(r)].filter(Boolean).join(' · '); }
+{ const bs = KINDS.beauty.sub; KINDS.beauty.sub = r => [r.staple ? '⭐ staple' : '', pastDate(r) ? 'past its date' : '', r.use === 'Use up' || r.useUp ? 'use it up' : '', bs(r)].filter(Boolean).join(' · '); }
+/* ---------- the use label: one per product ----------
+   Every product she owns carries one label: In my routine, Open now and then, Sealed for later or Not using (Toss takes it
+   out of the list, as before). Stored in `useState`; the older `use` stays as it was and maps without losing anything: Using and Use up count as In my
+   routine, Later as Sealed for later (or Not using when it is open). With nothing stored the app reads what it knows:
+   staples and products on routine days are In my routine, an unopened product is Sealed for later, an opened one Open now
+   and then. Only In my routine counts in routines and staple suggestions; Sealed for later does not start the time after opening. */
+const USE_KINDS = new Set(['beauty', 'nprods', 'supplements', 'gear', 'inventory']);
+const USE = [['In my routine', '✓', 'In routine', 'routine'], ['Now and then', '🌗', 'Now & then', 'some'], ['Sealed', '📦', 'Sealed', 'sealed'], ['Not using', '💤', 'Not using', 'notuse']];
+const USE_VALS = USE.map(u => u[0]);
+const USE_NAME = { 'In my routine': 'In my routine', 'Now and then': 'Open now and then', Sealed: 'Sealed for later', 'Not using': 'Not using', Toss: 'Tossed' };
+// products a routine step points to (skin, hair, day, nails), worked out once per change of your data
+function useRefs() {
+  if (L.useRefs?.v === L.ver) return L.useRefs.s;
+  const s = new Set([...recs('rtn').flatMap(r => [].concat(r.steps || []).map(x => x?.ref)), ...recs('nsteps').flatMap(r => [].concat(r.prods || []))].filter(Boolean));
+  L.useRefs = { v: L.ver, s }; return s;
+}
+function useOf(r) {
+  if (!r || !USE_KINDS.has(r.kind) || r.wish) return '';
+  if (r.finished) return r.out === 'Tossed' ? 'Toss' : '';
+  if (r.archived) return '';
+  if (r.kind === 'gear' && (!r.own || r.dropped || r.state === 'Given away')) return '';
+  if (r.kind === 'inventory' && invStatus(r) !== 'Gekocht') return '';
+  const u = r.useState || r.use;
+  if (USE_VALS.includes(u)) return u;
+  if (u === 'Using' || u === 'Use up') return 'In my routine';
+  if (u === 'Later') return r.opened ? 'Not using' : 'Sealed';
+  if (r.kind === 'gear') return ['Give away', 'Broken'].includes(r.state) ? 'Not using' : r.state === 'In use' ? 'In my routine' : '';
+  if (r.kind === 'supplements') return 'In my routine';
+  if (r.kind === 'inventory') return '';
+  if (r.staple || amDaysOf(r).length || pmDaysOf(r).length || useRefs().has(r.id)) return 'In my routine';
+  if (r.openQ === 'Sealed' || (!r.opened && !['Today', 'Earlier'].includes(r.openQ) && leftOf(r) == null && !num(r.score))) return 'Sealed';
+  return 'Now and then';
+}
+const inRoutineUse = r => useOf(r) === 'In my routine';
+const useKey = v => USE.find(u => u[0] === v)?.[3] || (v === 'Toss' ? 'toss' : '');
+function useTag(r) { const v = useOf(r); if (!v) return ''; const u = USE.find(x => x[0] === v); return `<span class="utag u-${useKey(v)}">${u ? u[1] + ' ' : '🗑️ '}${esc(USE_NAME[v])}</span>`; }
+// the filter on a product list: All plus the four labels, each with how many
+function useFilterHTML(list, cur, attr) {
+  const n = {}; for (const r of list) { const v = useOf(r); if (v) n[v] = (n[v] || 0) + 1; }
+  if (!USE_VALS.some(v => n[v])) return '';
+  const b = (v, l, c) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${(cur || '') === v}"><span>${esc(l)}</span><small>${c}</small></button>`;
+  return `<div class="seg useseg" role="group" aria-label="How you use them">${b('', 'All', USE_VALS.reduce((s, v) => s + (n[v] || 0), 0))}${USE.map(u => b(u[0], u[2], n[u[0]] || 0)).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = C && e.target.closest?.('[data-usepick], [data-hairuse], [data-nailuse]'); if (!b) return; const d = b.dataset;
+  if (d.usepick != null) { const page = C.view(), u = uiOf(page); (u.usef ||= {})[curSeg(page).key] = d.usepick; }
+  else if (d.hairuse != null) L.hairUse = d.hairuse; else L.nUse = d.nailuse;
+  C.render();
+});
+// the label in each form, as a slide toggle; open now and then starts the time after opening, sealed keeps it sealed
+{
+  const useField = when => F('useState', 'How you use it', 'select', { options: USE_VALS, seg: 1, keep: 1, show: o => USE.find(u => u[0] === o)?.[2] || o, ...(when ? { when } : {}) });
+  const put1 = (k, after, when) => { const fs = KINDS[k].fields, i = fs.findIndex(f => f.k === 'use' && f.type === 'select'); if (i >= 0) fs.splice(i, 1); const j = fs.findIndex(f => f.k === after); fs.splice(j >= 0 ? j + 1 : Math.max(0, fs.length - 1), 0, useField(when)); };
+  put1('beauty', 'staple'); put1('nprods', 'left'); put1('supplements', 'low'); put1('gear', 'state', D => D.own); put1('inventory', 'status', D => (INV_OLD.status[D.status] || D.status) === 'Gekocht');
+  for (const k of ['beauty', 'nprods']) { const b0 = KINDS[k].beforeSave; KINDS[k].beforeSave = D => { b0?.(D); if (D.useState === 'Now and then' && !D.opened) { D.opened = today(); if (!D.openQ || D.openQ === 'Sealed') D.openQ = 'Today'; } if (D.useState === 'Sealed' && !D.opened && k === 'beauty') D.openQ = 'Sealed'; }; }
+}
+// an older value in the form shows as its new label, so the toggle is never empty for a product that has one
+const useFormFix = (kind, r, D) => { if (r && USE_KINDS.has(kind) && !D.useState && D.use && typeof D.use === 'string' && USE_VALS.includes(useOf(r))) D.useState = useOf(r); };
 const segsOf = page => (PAGES[page]?.segs || []).map(s => ({ key: s.key || s.kind, label: s.label || KINDS[s.kind].many, tools: true, ...s }));
 const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: '', sort: {}, filter: {}, all: false });
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => kind === 'meals' || kind === 'rplan' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -2110,6 +2178,8 @@ function followCheck(kind, id, before, data) {
     if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
     // Training: a workout with logged sets (the trainings sheet calls fitFollow itself)
     if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
+    // a product went empty and there is an unopened one: open it?
+    if (!isNew && BK_KINDS.has(kind) && bkOf(r) > 0 && isEmptied(r) && !isEmptied(was)) return backupAsk(id);
     if (kind === 'beauty' && isNew && !r.wish && !r.finished) {
       const same = recs('beauty').filter(b => b.id !== id && !b.finished && !b.wish && b.type === r.type && (!r.step || !b.step || b.step === r.step)).slice(0, 4);
       const isSkin = !['Fragrance', 'Makeup', 'Teeth'].includes(r.type);
@@ -2314,33 +2384,78 @@ async function countStep(id, dir) {
 function row(r) {
   const K = KINDS[r.kind], q = K.quick?.(r), side = K.side?.(r);
   const ph = photoOf(r);
-  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
+  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${useTag(r)}${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
 }
 function leftChip(r) {
-  const p = leftOf(r);
-  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left. Adjust` : 'Mark as open'}">${p != null ? `<i class="leftbar" style="--p:${p}%"></i>${p}%` : 'Open?'}</button>`;
+  const p = leftOf(r), n = bkOf(r);
+  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Open?'}${n ? `<small>+${n}</small>` : ''}</button>`;
 }
-// change how much is left without opening the whole product
+/* how much is left: a bottle you tap or drag (the tap height is the level), arrow keys work too; quick buttons beside it */
+const BK_KINDS = new Set(['beauty', 'nprods', 'ingredients']);
+// unopened backups: beauty keeps them in qty (its In stock count), the pantry and nail supplies in backups
+const bkKey = r => r.kind === 'beauty' ? 'qty' : 'backups';
+const bkOf = r => BK_KINDS.has(r?.kind) ? Math.max(0, Math.floor(num(r[bkKey(r)]) || 0)) : 0;
+const leftWord = p => p == null ? 'Sealed' : p === 0 ? 'Empty' : p + '% left';
+function bottleHTML(p, attrs = '', tag = 'button', label = 'How much is left') {
+  const v = p ?? 100, live = tag === 'button';
+  return `<${tag} ${live ? `type="button" role="slider" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${leftWord(p)}"` : 'aria-hidden="true"'} class="bottle ${p == null ? 'sealed' : ''} ${p != null && p <= 10 ? 'low' : ''}" style="--p:${v}%" ${attrs}><span class="bcap"></span><span class="bneck"></span><span class="bbody"><i class="bliq"></i>${live ? '<i class="btick" style="--t:75%"></i><i class="btick" style="--t:50%"></i><i class="btick" style="--t:25%"></i>' : ''}${p == null && live ? '<span class="bseal">Sealed</span>' : ''}</span></${tag}>`;
+}
+const levelHTML = (p, k) => `<div class="lbottle">${bottleHTML(p, `data-pct="${k}" data-v="${p ?? ''}"`)}<div class="lbside"><b class="lbval">${leftWord(p)}</b><small class="lnone">Tap or slide the bottle to the level</small>
+  <div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-pct="${k}" data-v="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div></div></div>`;
+const bkStepper = (n, k = '') => `<span class="stepper bkstep" role="group" aria-label="Unopened in stock"><button type="button" data-bk="${k}" data-v="-1" aria-label="One less" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button type="button" data-bk="${k}" data-v="1" aria-label="One more">+</button></span>`;
+(() => {
+  if (typeof document === 'undefined') return;
+  let drag = null, quiet = 0, kt = null;
+  const lvl = (el, y) => { const b = el.querySelector('.bbody').getBoundingClientRect(); return Math.max(0, Math.min(100, Math.round((b.bottom - y) / b.height * 20) * 5)); };
+  const show = (el, v) => { el.style.setProperty('--p', v + '%'); el.classList.remove('sealed'); el.classList.toggle('low', v <= 10); el.querySelector('.bseal')?.remove(); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', leftWord(v)); el.dataset.v = v; const o = el.closest('.lbottle')?.querySelector('.lbval'); if (o) o.textContent = leftWord(v); };
+  // after the click the field is drawn again: keep the keyboard on the bottle
+  const commit = (el, keep) => { const k = el.dataset.pct, box = el.closest('.sheet') || document; el.click(); if (!keep) return; const n = box.querySelector(`button.bottle[data-pct="${k}"]`); if (n && document.activeElement !== n) n.focus({ preventScroll: true }); };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest?.('button.bottle'); if (!el || e.button > 0) return; e.preventDefault(); drag = el; try { el.setPointerCapture(e.pointerId); } catch {} show(el, lvl(el, e.clientY)); });
+  document.addEventListener('pointermove', e => { if (drag) show(drag, lvl(drag, e.clientY)); });
+  const end = e => { if (!drag) return; const el = drag; drag = null; if (e.type === 'pointerup') { quiet = Date.now() + 400; commit(el); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  // the browser's own click after a drag is swallowed: the bottle already passed its level on
+  document.addEventListener('click', e => { if (e.isTrusted && Date.now() < quiet && e.target.closest?.('button.bottle, .lbottle')) { quiet = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('keydown', e => { const el = e.target.closest?.('button.bottle'); if (!el) return;
+    const cur = el.dataset.v === '' ? 100 : Number(el.dataset.v), m = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 25, PageDown: -25 }[e.key];
+    const v = e.key === 'Home' ? 0 : e.key === 'End' ? 100 : m != null ? Math.max(0, Math.min(100, cur + m)) : null; if (v == null) return;
+    e.preventDefault(); show(el, v); clearTimeout(kt); kt = setTimeout(() => { if (el.isConnected) commit(el, true); }, 450); });
+})();
+// what changes with the level: nearly empty with no backup means running low (the pantry: on the list or out of stock)
+function leftPatch(r, p) {
+  const out = { left: p, fill: '' };
+  if (p != null && p <= 10 && !bkOf(r) && (r.kind !== 'ingredients' || (cntOf(r) ?? 1) <= 1)) { if (r.kind === 'ingredients' && p === 0) Object.assign(out, { stock: false, ...(r.staple ? { list: true } : {}) }); else out.low = true; }
+  return out;
+}
+const isEmptied = x => num(x?.left) === 0 || !!x?.finished;
+// one backup opened: one less in stock, the new one is full and opened today
+const openBackupPatch = r => { const n = bkOf(r) - 1; return { [bkKey(r)]: Math.max(0, n), left: 100, fill: '', opened: today(), finished: false, ...(r.kind === 'ingredients' ? { stock: true } : {}), ...(n > 0 ? { low: false } : {}) }; };
+function backupAsk(id) {
+  const r = L.byId[id]; if (!r || !bkOf(r)) return;
+  const sh = C.sheet({ title: 'Open a backup?', body: `<div class="bkask">${bottleHTML(null, '', 'span')}<div><b>${esc(titleOf(r))} is empty</b><p class="lnone">You have ${plural(bkOf(r), 'unopened one', 'unopened ones')} in stock. Open one now? It starts full, opened today.</p></div></div>`,
+    foot: '<button class="btn" data-close>No</button><div class="spacer"></div><button class="btn primary" data-bkyes>Yes, open one</button>' });
+  sh.querySelector('[data-bkyes]').addEventListener('click', async () => { const cur = L.byId[id]; if (!cur) return C.closeSheet(); const p = openBackupPatch(cur); L.noFollow = true; try { await save(cur, p); } finally { L.noFollow = false; } C.closeSheet(); C.toast(`📦 New one opened · ${plural(p[bkKey(cur)], 'backup')} left`); C.render(); });
+}
+// change how much is left without opening the whole product: the bottle, the quick buttons and the backups
 function leftSheet(id) {
-  const r = L.byId[id]; if (!r) return;
-  let p = leftOf(r);
-  const sh = C.sheet({ title: titleOf(r), body: `<p class="muted">How much is left in the open product?</p><div class="lpct"><div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-lp="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div>
-    <div class="lpctr"><input type="range" min="0" max="100" step="5" data-lpr value="${p ?? 100}" aria-label="How much is left"><b data-lpv>${p == null ? 'Not open' : p + '%'}</b></div></div>`,
-    foot: `<button class="btn" data-lpused>Empty, thrown away</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>` });
-  const show = () => { sh.querySelector('[data-lpv]').textContent = p == null ? 'Not open' : p + '%'; sh.querySelectorAll('[data-lp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lp === '' ? p == null : Number(b.dataset.lp) === p)); };
-  const store = () => { const cur = L.byId[id]; if (cur) save(cur, { left: p, fill: '', ...(p != null && p <= 10 && (cntOf(cur) ?? 1) <= 1 ? { low: true } : {}) }); };
+  const r0 = L.byId[id]; if (!r0) return;
+  let p = leftOf(r0);
+  const body = () => { const r = L.byId[id] || r0; return levelHTML(p, 'left') + (BK_KINDS.has(r.kind) ? `<div class="fset lbk"><div><b>Unopened in stock</b><span>Backups you have not opened yet</span></div>${bkStepper(bkOf(r))}</div>` : ''); };
+  const sh = C.sheet({ title: titleOf(r0), body: `<p class="muted">How much is left in the open one?</p><div data-lsb>${body()}</div>`,
+    foot: `<button class="btn" data-lpused>Used up</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>` });
+  const re = () => { sh.querySelector('[data-lsb]').innerHTML = body(); };
+  const store = () => { const cur = L.byId[id]; if (cur) save(cur, leftPatch(cur, p)); };
   sh.addEventListener('click', e => {
-    const b = e.target.closest('[data-lp]'); if (b) { p = b.dataset.lp === '' ? null : Number(b.dataset.lp); if (p != null) sh.querySelector('[data-lpr]').value = p; show(); store(); return; }
-    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; const n = cntOf(cur); save(cur, { left: null, fill: '', ...(n != null ? countPatch(cur, -1) : { stock: false }) }); C.closeSheet(); C.toast('Updated: one is used up'); }
+    const b = e.target.closest('[data-pct]'); if (b) { p = b.dataset.v === '' ? null : Number(b.dataset.v); re(); store(); return; }
+    const k = e.target.closest('[data-bk]'); if (k) { const cur = L.byId[id]; if (!cur) return; save(cur, { [bkKey(cur)]: Math.max(0, bkOf(cur) + Number(k.dataset.v)) }); re(); return; }
+    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) C.toast(pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'); }
   });
-  sh.addEventListener('change', e => { if (e.target.matches('[data-lpr]')) { p = Number(e.target.value); show(); store(); } });
-  sh.addEventListener('input', e => { if (e.target.matches('[data-lpr]')) { p = Number(e.target.value); show(); } });
 }
 // a product tile looks like a closet piece: the whole photo on a soft stage, name and price under it
 function prodCard(r, act = 'open') {
   const K = KINDS[r.kind] || {}, ph = r.closet ? r.photo : photoOf(r), price = num(r.price);
   const sub = [...(r.closet ? [r.brand, price ? eur(price) : ''] : [K.sub?.(r), price && !String(K.sub?.(r) || '').includes(eur(price)) ? eur(price) : '']), WISHY[r.kind] || r.closet ? wishLine(r.closet ? 'closet' : r.kind, r.id, price, r.closet ? r.plan : undefined) : ''].filter(Boolean).join(' · ');
-  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b><span>${esc(sub)}</span></div></button>`;
+  return `<button class="lcard prod" data-act="${act}" data-id="${r.id}"><div class="stage">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${r.closet ? '' : ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(r.closet ? r.name || 'Piece' : titleOf(r))}</b>${r.closet ? '' : useTag(r)}<span>${esc(sub)}</span></div></button>`;
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
@@ -2354,9 +2469,9 @@ const phFill = r => `<span class="lemofill" style="background:linear-gradient(16
 function card(r) {
   if (PRODUCTS.has(r.kind)) return prodCard(r);
   const K = KINDS[r.kind], ph = photoOf(r);
-  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(K.sub?.(r) || '')}</span></div></button>`;
+  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b>${useTag(r)}<span>${esc(K.sub?.(r) || '')}</span></div></button>`;
 }
-const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${stepper(r)}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
+const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) || LEFT_KINDS.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : ''}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
 /* every block folds: the first two on a page start open, the rest closed; what you open or close is remembered per page on this device */
 const foldKey = title => 'fold:' + (C?.view?.() || '') + ':' + norm(title).slice(0, 40);
 const foldOpen = title => { try { const v = localStorage.getItem(foldKey(title)); if (v != null) return v === '1'; } catch {} return (L.panelN = (L.panelN || 0) + 1) <= 2; };
@@ -2467,6 +2582,7 @@ function filtered(page, seg) {
   let list = recs(seg.kind);
   if (K.hide && !u.all) list = list.filter(r => !K.hide(r));
   if (K.filter && f) list = list.filter(r => K.filter(r, f));
+  const uf = USE_KINDS.has(seg.kind) && u.usef?.[seg.key]; if (uf) list = list.filter(r => useOf(r) === uf);
   if (fk && fv) list = list.filter(r => [].concat(r[fk] || []).includes(fv));
   if (K.facet2 && fv && u.facet2) list = list.filter(r => [].concat(r[K.facet2] || []).includes(u.facet2));
   if (q) list = list.filter(r => norm([titleOf(r), K.sub?.(r), r.brand, r.variant, r.notes, ...relNames(r.ingredients)].join(' ')).includes(q));
@@ -2513,6 +2629,12 @@ function fillList(host, page) {
     f2.innerHTML = (() => { if (!K.facet2 || !u.facet) return ''; const c2 = {}; for (const r of all) if ([].concat(r[K.facet] || []).includes(u.facet)) for (const v of [].concat(r[K.facet2] || [])) c2[v] = (c2[v] || 0) + 1; const o2 = Object.keys(c2).sort(azCmp); return o2.length ? `<div class="lfacet2" role="group" aria-label="Type">${o2.map(v => `<button class="chip small" data-act="facet2" data-v="${esc(v)}" aria-pressed="${u.facet2 === v}">${esc(v)}<span class="n">${c2[v]}</span></button>`).join('')}</div>` : ''; })();
     f2.hidden = !f2.innerHTML;
   }
+  // how you use them: All, In routine, Now and then, Sealed, Not using, with counts
+  if (USE_KINDS.has(seg.kind) && !seg.fill) {
+    let uh = host.querySelector('[data-usef]'); if (!uh) { uh = document.createElement('div'); uh.dataset.usef = ''; fill.before(uh); }
+    const f = u.filter[seg.key] ?? K.filters?.[0]?.[0], base = all.filter(r => (u.all || !K.hide?.(r)) && (!K.filter || !f || K.filter(r, f)));
+    uh.innerHTML = useFilterHTML(base, u.usef?.[seg.key], 'data-usepick'); uh.hidden = !uh.innerHTML;
+  } else host.querySelector('[data-usef]')?.remove();
   if (seg.fill) { seg.fill(fill, page); return; }
   // Finance lists say so when something is in there twice, with the button to clean it up
   const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + ingFilterHTML() : '') + (seg.top ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
@@ -3322,6 +3444,7 @@ async function setSkinDays(b, eve, days) {
   const k = eve ? 'pmDays' : 'amDays', o = eve ? 'amDays' : 'pmDays', d = dataOf(b);
   const data = { ...d, [k]: WEEKDAYS.filter(x => days.includes(x)), [o]: eve ? amDaysOf(b) : pmDaysOf(b) };
   data.am = data.amDays.length > 0; data.pm = data.pmDays.length > 0;
+  if (days.length && (b.useState || b.use) && !inRoutineUse(b)) data.useState = 'In my routine'; // on a routine day means in your routine
   await put('beauty', b.id, data);
 }
 /* Skin diary photos live in a private bucket "skin": only you, signed in, can open them (links last an hour). */
@@ -3345,7 +3468,7 @@ function beautyReviews(r) {
   const wk = r.opened ? Math.floor(diffDays(r.opened, today()) / 7) : null, has = a => vs.some(v => v.after === a);
   const due = wk == null ? (vs.length ? '' : 'First use') : wk >= 8 && !has('8 weeks') ? '8 weeks' : wk >= 4 && !has('4 weeks') ? '4 weeks' : wk >= 1 && !has('1 week') ? '1 week' : !vs.length ? 'First use' : '';
   const fillRow = `<div class="lwrap bfill"><span class="lnone">Open one:</span>${leftChip(r)}</div>`;
-  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">In stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.'}</span></div>`;
+  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.'}</span></div>`;
   return lowBtn + `<section class="ltipsteps"><div class="lph3"><h3>Reviews</h3><button type="button" class="chip ${due ? 'on' : ''}" data-act="newreview" data-id="${r.id}" data-v="${esc(due || 'Later')}">${due ? `Write your ${esc(due.toLowerCase())} review` : 'Add a review'}</button></div>
     ${vs.length ? `<div class="lrows">${vs.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.after || 'Review')}${reviewAvg(v) ? ` · ${reviewAvg(v).toFixed(1)} / 5` : ''}</b><span>${esc([v.date && niceDate(v.date), v.again && 'buy again: ' + v.again.toLowerCase(), v.reason].filter(Boolean).join(' · '))}</span></button></div>`).join('')}</div>` : '<p class="lnone">No reviews yet. Rate how your skin reacts, how it feels, and whether you would buy it again.</p>'}</section>`;
 }
@@ -3427,10 +3550,13 @@ function skinWeek(host) {
   });
 }
 function skinAdd(wd, eve) {
-  const list = skinOrder(recs('beauty').filter(b => skinUsable(b) && !(eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
-  const sh = C.sheet({ title: `Add to ${wd} ${eve ? 'evening' : 'morning'}`, body: list.length ? `<div class="lrows">${list.map(b => `<label class="lrow lbatch"><input type="checkbox" value="${b.id}"><span class="lmain"><b>${esc(b.name)}</b><span>${esc([b.brand, b.step, b.type].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>
-      <label class="lrow lbatch" style="margin-top:10px"><input type="checkbox" data-alldays><span class="lmain"><b>Every ${eve ? 'evening' : 'morning'}</b><span>Add it to all seven days at once</span></span></label>` : quiet('Every product is on this moment already. Add a new product under Beauty.'),
+  let wide = false;
+  const listOf = () => skinOrder(recs('beauty').filter(b => skinUsable(b) && (wide || !NOT_FACE.includes(b.type)) && !(eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
+  const draw = () => { const list = listOf(); return `<div class="lwrap"><button type="button" class="chip ghost" data-skall aria-pressed="${wide}">${wide ? 'Only face products' : 'Show all products'}</button></div>` + (list.length ? `<div class="lrows">${list.map(b => `<label class="lrow lbatch"><input type="checkbox" value="${b.id}"><span class="lmain"><b>${esc(b.name)}</b><span>${esc([b.brand, b.step, b.type].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>
+      <label class="lrow lbatch" style="margin-top:10px"><input type="checkbox" data-alldays><span class="lmain"><b>Every ${eve ? 'evening' : 'morning'}</b><span>Add it to all seven days at once</span></span></label>` : quiet('Every product is on this moment already. Add a new product under Beauty.')); };
+  const sh = C.sheet({ title: `Add to ${wd} ${eve ? 'evening' : 'morning'}`, body: `<div data-skab>${draw()}</div>`,
     foot: `<button class="btn" data-act="new" data-v="beauty">New product</button><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-skok>Add</button>` });
+  sh.addEventListener('click', e => { if (!e.target.closest('[data-skall]')) return; const on = new Set([...sh.querySelectorAll('.lrows input:checked')].map(i => i.value)); wide = !wide; sh.querySelector('[data-skab]').innerHTML = draw(); sh.querySelectorAll('.lrows input').forEach(i => { i.checked = on.has(i.value); }); });
   sh.querySelector('[data-skok]').onclick = async () => {
     const ids = [...sh.querySelectorAll('.lrows input:checked')].map(i => i.value), all = sh.querySelector('[data-alldays]')?.checked;
     for (const id of ids) { const b = L.byId[id]; await setSkinDays(b, eve, all ? WEEKDAYS : [...new Set([...(eve ? pmDaysOf(b) : amDaysOf(b)), wd])]); }
@@ -4339,7 +4465,7 @@ function fGoalsTop() {
   const gs = recs('fgoals').filter(g => !g.done), safe = fState().safeIds, saved = fSum(gs, 'saved');
   return `<div class="tiles lt3">${fTile('Saved so far', fEur0(saved), `across ${plural(gs.length, 'goal')}`)}${fTile('Still to save', fEur0(gs.reduce((n, g) => n + Math.max(0, (num(g.target) || 0) - (num(g.saved) || 0)), 0)), 'to reach every goal')}${fTile('Kept out of safe to spend', fEur0(fSum(gs.filter(g => safe.has(g.account)), 'saved')), 'goal money sitting in your everyday account')}</div>`
     + (() => { const gs2 = recs('fgoals').filter(g => !g.done); return gs2.length ? `<div class="fgoalcards">${gs2.map(g => { const t = num(g.target) || 0, sv = num(g.saved) || 0, pct = t ? Math.min(100, Math.round(sv / t * 100)) : 0, wk = g.by ? Math.max(1, Math.ceil(diffDays(today(), g.by) / 7)) : 0, per = wk && t > sv ? (t - sv) / wk : 0;
-      return `<button class="fgoalcard" data-act="open" data-id="${g.id}">${g.photo ? `<img src="${esc(photoURL(g.photo))}" alt="" loading="lazy">` : '<span class="fgph">🎯</span>'}<div><b>${esc(g.name || 'Goal')}</b><span class="mxbar dark"><i style="width:${pct}%"></i></span><small>${eur(sv)} of ${eur(t)}${per ? ` · ${eur(per)} a week until ${esc(niceDate(g.by))}` : ''}</small></div></button>`; }).join('')}</div>` : ''; })();
+      return `<button class="fgoalcard" data-act="open" data-id="${g.id}">${g.photo ? `<img src="${esc(C.photoURL(g.photo))}" alt="" loading="lazy">` : '<span class="fgph">🎯</span>'}<div><b>${esc(g.name || 'Goal')}</b><span class="mxbar dark"><i style="width:${pct}%"></i></span><small>${eur(sv)} of ${eur(t)}${per ? ` · ${eur(per)} a week until ${esc(niceDate(g.by))}` : ''}</small></div></button>`; }).join('')}</div>` : ''; })();
 }
 function fLastFull() { return fPrevMonth(fMonth(today())); }
 function fSafetyFill(fill) {
@@ -4787,12 +4913,15 @@ const stepPhoto = s => { const x = stepRef(s); return x ? (photoOf(x) || x.photo
 function rtnSources(area) {
   const live = l => l.filter(r => !r.archived && !r.finished && !r.wish);
   if (area === 'Workout') return { video: live(recs('vworkouts')), item: recs('exercises'), itemLabel: 'Exercise' };
-  if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !['Hair', 'Makeup', 'Fragrance', 'Nails'].includes(b.type)), itemLabel: 'Product' };
+  if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !NOT_FACE.includes(b.type)), itemLabel: 'Product' };
   if (area === 'Hair') return { video: recs('ideas').filter(r => r.area === 'Hair' && (r.url || r.link)), item: live(recs('beauty')).filter(b => b.type === 'Hair'), itemLabel: 'Product' };
   if (area === 'Nails') return { video: recs('ntuts'), item: [...recs('nsteps'), ...live(recs('nprods')), ...recs('nbits')], itemLabel: 'Step or product' };
   if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines'), ...live(recs('beauty')).filter(b => ['Teeth', 'Body'].includes(b.type)), ...recs('devices')], itemLabel: 'Habit, product or device' };
   return { video: recs('reslinks').filter(r => r.area === 'Home' && r.url), item: recs('chores'), itemLabel: 'Chore' };
 }
+// the way out of a part's own products: every product you have (beauty, nail supplies, supplements)
+const PROD_AREAS = new Set(['Skin', 'Hair', 'Nails', 'Day']);
+const allProducts = () => ['beauty', 'nprods', 'supplements'].flatMap(k => recs(k)).filter(r => !r.archived && !r.finished && !r.wish).sort((a, b) => azCmp(titleOf(a), titleOf(b)));
 const SKIN_SEC = { 'Makeup remover': 'Cleanse', Cleanser: 'Cleanse', Exfoliant: 'Treat', Toner: 'Treat', Essence: 'Treat', Treatment: 'Treat', Serum: 'Treat', 'Eye cream': 'Treat', 'Spot treatment': 'Treat', Moisturiser: 'Moisturise', 'Face oil': 'Moisturise', Mask: 'Moisturise', 'Lip care': 'Moisturise', Sunscreen: 'Protect' };
 const ROOM_SEC = { Keuken: 'Kitchen', Badkamer: 'Bathroom', Toilet: 'Bathroom', Woonkamer: 'Living room', Slaapkamer: 'Bedroom' };
 // the section a thing from your lists belongs in
@@ -4835,7 +4964,7 @@ const occChip = o => `<span class="rchip ${o.sug ? 'sug' : ''} ${o.done ? 'done'
 function rtnBuilder(id, area) {
   const r = id && L.byId[id];
   const D = r ? JSON.parse(JSON.stringify({ name: r.name || '', area: r.area || 'Workout', emoji: r.emoji || '', steps: r.steps || [], remind: r.remind || 'bundle', notes: r.notes || '', cycle: !!r.cycle, cycleFrom: r.cycleFrom || '' })) : { name: '', area: area || L.rtnArea || 'Workout', steps: [], remind: 'bundle', notes: '', cycle: false, cycleFrom: '' };
-  let add = null, edit = null, q = '', view = 'order';
+  let add = null, edit = null, q = '', view = 'order', allP = false;
   const stepRow = (s, i, list) => `<div class="rstep" data-si="${s.id}">${stepPhoto(s) ? `<img src="${esc(C.photoURL(stepPhoto(s)))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="rsic">${s.t === 'video' ? '▶' : s.t === 'text' ? '✍️' : itemEmo(stepRef(s) || { name: stepName(s), kind: 'routines' })}</span>`}
     <span class="rsm"><b>${s.pin ? '📌 ' : ''}${esc(stepName(s))}</b><small>${esc([stepSub(s), s.days?.length && !s.pin ? s.days.join(' ') : ''].filter(Boolean).join(' · '))}</small>${D.cycle && !s.pin ? `<span class="rnights">${[[[1], '🍋 Exfoliate'], [[2], '✨ Retinoid'], [[3, 4], '🌿 Recover']].map(([ns, l]) => `<button type="button" data-rsnight="${s.id}" data-n="${ns.join(',')}" aria-pressed="${ns.every(n => [].concat(s.nights || []).includes(n))}">${l}</button>`).join('')}</span>` : ''}</span>
     <span class="rsb"><button type="button" class="iconbtn small rspin ${s.pin ? 'on' : ''}" data-rspin="${s.id}" aria-label="${s.pin ? 'Not a staple' : 'Make it a staple'}" aria-pressed="${!!s.pin}">📌</button><button type="button" class="iconbtn small" data-rsup="${s.id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-rsdown="${s.id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="iconbtn small" data-rsedit="${s.id}" aria-label="Edit">✎</button><button type="button" class="iconbtn small" data-rsdel="${s.id}" aria-label="Remove">✕</button></span></div>
@@ -4845,7 +4974,7 @@ function rtnBuilder(id, area) {
     const src = rtnSources(D.area), match = x => !q || norm(titleOf(x)).includes(norm(q));
     const pick = (l, t) => `<input class="finp" data-rq value="${esc(q)}" placeholder="Search" autocomplete="off"><div class="rpick">${l.filter(match).slice(0, 30).map(x => `<button type="button" data-rpick="${x.id}" data-t="${t}">${photoOf(x) || x.photo ? `<img src="${esc(C.photoURL(photoOf(x) || x.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${t === 'video' ? '▶' : itemEmo(x)}</span>`}<b>${esc(titleOf(x))}</b></button>`).join('') || '<p class="lnone">Nothing found.</p>'}</div>`;
     const body = add.mode === 'video' ? pick(src.video, 'video') + `<form class="lqadd" data-rlink><input class="finp" type="url" placeholder="Or paste a video link (TikTok, Instagram, YouTube)"><button class="btn small" type="submit">Add</button></form>`
-      : add.mode === 'item' ? pick(src.item, 'item')
+      : add.mode === 'item' ? (PROD_AREAS.has(D.area) ? `<div class="lwrap rallp"><button type="button" class="chip ghost" data-rallp aria-pressed="${allP}">${allP ? `Only ${esc(D.area.toLowerCase())} products` : 'Show all products'}</button></div>` : '') + pick(allP && PROD_AREAS.has(D.area) ? [...new Map([...src.item, ...allProducts()].map(x => [x.id, x])).values()] : src.item, 'item')
       : add.mode === 'text' ? `<form class="rtext" data-rtext><input class="finp" name="n" placeholder="What to do, e.g. Plank" required><div class="rgrid"><input class="finp" name="sets" inputmode="numeric" placeholder="Sets"><input class="finp" name="reps" inputmode="numeric" placeholder="Reps"><input class="finp" name="secs" inputmode="numeric" placeholder="Seconds"><input class="finp" name="mins" inputmode="numeric" placeholder="Minutes"></div><button class="btn small primary" type="submit">Add step</button></form>`
       : `<div class="rsugs">${rtnSuggest(D.area, sec, D).map((o, i) => `<div class="rsug"><span>✨ <b>${esc(o.x ? titleOf(o.x) : o.text)}</b><small>${esc(o.why)}</small></span><button type="button" class="btn small" data-rsugadd="${i}">Add</button></div>`).join('') || '<p class="lnone">No suggestion for this part yet.</p>'}</div>`;
     return `<div class="radd"><div class="seg" role="group">${[['video', '▶ Video'], ['item', esc(src.itemLabel)], ['text', '✍️ Type'], ['sug', '✨ Suggest']].map(([k, l]) => `<button type="button" data-rmode="${k}" aria-pressed="${add.mode === k}">${l}</button>`).join('')}</div>${body}</div>`;
@@ -4879,6 +5008,7 @@ function rtnBuilder(id, area) {
     if ((b = q1('[data-rrem]'))) { D.remind = b.dataset.rrem; return re(); }
     if ((b = q1('[data-radd]'))) { add = add?.sec === b.dataset.radd ? null : { sec: b.dataset.radd, mode: 'item' }; q = ''; edit = null; return re(); }
     if ((b = q1('[data-rmode]'))) { add.mode = b.dataset.rmode; q = ''; return re(); }
+    if ((b = q1('[data-rallp]'))) { allP = !allP; return re(); }
     if ((b = q1('[data-rpick]'))) { const x = L.byId[b.dataset.rpick]; if (x) D.steps.push(newStep({ s: add.sec, t: b.dataset.t, ref: x.id, mins: num(x.minutes) || '' })); return re(); }
     if ((b = q1('[data-rsugadd]'))) { const o = rtnSuggest(D.area, add.sec, D)[+b.dataset.rsugadd]; if (o) D.steps.push(newStep(o.x ? { s: add.sec, t: o.t, ref: o.x.id } : { s: add.sec, t: 'text', name: o.text })); return re(); }
     if ((b = q1('[data-rsup]'))) return move(b.dataset.rsup, -1);
@@ -5194,7 +5324,7 @@ function bodyCarePage(host) {
 function careOverview(host) {
   const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
   let cy = null; try { cy = cycleStats(); } catch {}
-  const sups = recs('supplements').filter(s => !s.finished && !s.wish), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
+  const sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
   const line = [rt.length ? `${done} of ${rt.length} routines done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
   const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
   const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
@@ -5211,7 +5341,7 @@ function careOverview(host) {
   host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
     <section class="mixhero care"><p class="mxk">Today</p><h2>${esc(line[0] || 'A calm day')}</h2><p class="mxs">${esc(line.slice(1).join(' · '))}</p>${rt.length ? '<div class="mxb"><button class="btn" data-act="go" data-v="care/routines">Your routines</button></div>' : ''}</section>
     <div class="caretiles">${tiles.map(([e, n, s, go, bt]) => `<button type="button" class="caretile" data-carego="${go}" ${bt ? `data-bc="${bt}"` : ''}><span>${e}</span><b>${n}</b><small>${esc(s)}</small></button>`).join('')}</div>
-    <div class="panels careafter">${left ? `<section class="panel pcbanner"><div class="lph3"><h3 class="mh">🧺 Check your products</h3></div><p class="lnone">${plural(left, 'product')} to go: using, not using or toss. Card by card, stop whenever you like.</p><button type="button" class="btn primary" data-pcheck>Start the check</button></section>` : ''}${productIdeasHTML(null, 4)}${wastePanel()}</div>`;
+    <div class="panels careafter">${left ? `<section class="panel pcbanner"><div class="lph3"><h3 class="mh">🧺 Check your products</h3></div><p class="lnone">${plural(left, 'product')} to go: in your routine, now and then, sealed, not using or toss. Card by card, stop whenever you like.</p><button type="button" class="btn primary" data-pcheck>Start the check</button></section>` : ''}${productIdeasHTML(null, 4)}${wastePanel()}</div>`;
   if (host.dataset.cow) return; host.dataset.cow = '1';
   host.addEventListener('click', e => { const b = e.target.closest('[data-carego]'); if (!b) return; if (b.dataset.bc) L.bcT = b.dataset.bc; C.go(b.dataset.carego); });
 }
@@ -5228,9 +5358,10 @@ function paoOf(b) {
   if (/mascara|liner/.test(n)) return 3; if (/vitamin c|vit c|ascorb|retinol|retinal|tretin/.test(n)) return 6;
   if (b.type === 'Fragrance') return 48; if (b.kind === 'nprods' || /polish|lak|gel/.test(n)) return 24; if (b.type === 'Body') return 18; if (b.type === 'Teeth') return 24; return 12;
 }
-const goodUntil = b => b.opened ? addMonths(b.opened, paoOf(b)) : '';
-const pastDate = b => !!b.opened && goodUntil(b) < today();
-const monthsOpen = b => b.opened ? Math.floor(diffDays(b.opened, today()) / 30.4) : null;
+// sealed for later does not start the clock; open now and then does (it gets an opened date when you pick it)
+const goodUntil = b => b.opened && useOf(b) !== 'Sealed' ? addMonths(b.opened, paoOf(b)) : '';
+const pastDate = b => { const g = goodUntil(b); return !!g && g < today(); };
+const monthsOpen = b => b.opened && useOf(b) !== 'Sealed' ? Math.floor(diffDays(b.opened, today()) / 30.4) : null;
 const lastsMonths = b => num(b.lasts) || (b.type === 'Fragrance' ? 8 : b.type === 'Teeth' ? 1.5 : 2.5);
 // what your staples cost a month, roughly: price / how many months a bottle lasts
 const basisCost = refs => refs.map(id => L.byId[id]).filter(x => x && num(x.price)).reduce((n, x) => n + num(x.price) / lastsMonths(x), 0);
@@ -5268,17 +5399,21 @@ const CARE_KINDS = ['beauty', 'nprods'];
 function productIdeas(types) {
   const t = today(), out = [], live = recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && (!types || types.includes(b.type)));
   const onList = n => recs('ingredients').some(i => i.list && norm(i.name).includes(norm(n))) || recs('wishes').some(w => !w.bought && norm(w.name || '').includes(norm(n)));
-  for (const b of live.filter(b => b.staple)) {
+  for (const b of live.filter(b => b.staple && inRoutineUse(b))) {
     if ((b.low || (num(b.left) != null && num(b.left) <= 20)) && !onList(titleOf(b))) out.push({ k: 'restock', b, title: `Buy ${titleOf(b)} again`, why: 'A staple that is almost empty' });
     else if (!b.forever && !(b.snooze > t) && ((monthsOpen(b) != null && monthsOpen(b) >= 6) || (num(b.rating) && num(b.rating) <= 3) || b.low)) out.push({ k: 'new', b, title: `Try something new instead of ${titleOf(b)}?`, why: `📌 Staple${monthsOpen(b) != null ? ` for ${plural(monthsOpen(b), 'month')}` : ''}${num(b.rating) ? ` · rated ${num(b.rating)}/5` : ''}` });
   }
-  for (const b of live.filter(b => !b.staple && b.opened && monthsOpen(b) >= 6 && (!b.useChk || b.useChk < addMonths(t, -6)) && b.use !== 'Later')) out.push({ k: 'using', b, title: `Still using ${titleOf(b)}?`, why: `Opened ${plural(monthsOpen(b), 'month')} ago${pastDate(b) ? ' · past its date' : ''}` });
+  // what you marked Not using comes back as a declutter question: toss, give away or keep
+  for (const b of live.filter(b => useOf(b) === 'Not using' && !(b.snooze > t))) out.push({ k: 'declutter', b, title: `Not using ${titleOf(b)}`, why: `${b.opened ? `Open ${plural(monthsOpen(b) || 0, 'month')}${pastDate(b) ? ' · past its date' : ''}` : 'Still sealed'} · toss, give away or keep it?` });
+  for (const b of live.filter(b => !b.staple && monthsOpen(b) >= 6 && (!b.useChk || b.useChk < addMonths(t, -6)) && !['Not using', 'Sealed'].includes(useOf(b)))) out.push({ k: 'using', b, title: `Still using ${titleOf(b)}?`, why: `Opened ${plural(monthsOpen(b), 'month')} ago${pastDate(b) ? ' · past its date' : ''}` });
   return out;
 }
-const ideaCard = (o, i) => `<div class="rsug sugcard" data-pi="${i}"><span>${o.k === 'restock' ? '🔁' : o.k === 'new' ? '✨' : '🧐'} <b>${esc(o.title)}</b><small>${esc(o.why)}</small></span><span class="pibtns">${o.k === 'restock' ? `<button type="button" class="btn small primary" data-pact="list">Shopping list</button><button type="button" class="btn small" data-pact="wish">Wishlist</button><button type="button" class="btn small" data-pact="skip">✕</button>`
+const ideaCard = (o, i) => `<div class="rsug sugcard" data-pi="${i}"><span>${o.k === 'restock' ? '🔁' : o.k === 'new' ? '✨' : o.k === 'declutter' ? '💤' : '🧐'} <b>${esc(o.title)}</b><small>${esc(o.why)}</small></span><span class="pibtns">${o.k === 'declutter' ? `<button type="button" class="btn small primary" data-pact="no">Decide</button><button type="button" class="btn small" data-pact="later">Not now</button>` : o.k === 'restock' ? `<button type="button" class="btn small primary" data-pact="list">Shopping list</button><button type="button" class="btn small" data-pact="wish">Wishlist</button><button type="button" class="btn small" data-pact="skip">✕</button>`
   : o.k === 'new' ? `<button type="button" class="btn small primary" data-pact="show">Show</button><button type="button" class="btn small" data-pact="later">Not now</button><button type="button" class="btn small" data-pact="forever">Keep it forever</button>`
   : `<button type="button" class="btn small primary" data-pact="yes">Yes</button><button type="button" class="btn small" data-pact="no">No</button>`}</span></div>`;
 function productIdeasHTML(types, max = 4) { const l = productIdeas(types).slice(0, max); L.pIdeas = l; return l.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Your products</h3></div><div class="rideas">${l.map(ideaCard).join('')}</div></section>` : ''; }
+// keep for later and use it up first, in the new labels
+const useAfter = (b, k) => k === 'Use up' ? { useState: 'In my routine', useUp: true, useChk: today() } : k === 'Later' ? { useState: b.opened ? 'Not using' : 'Sealed', ...(b.opened ? {} : { openQ: 'Sealed' }), snooze: addMonths(today(), 6), useChk: today() } : { useState: k, useChk: today() };
 async function toss(b, how) {
   await save(b, { finished: true, out: how, outDate: today() });
   if (how === 'Tossed') await create('waste', { date: today(), what: 'product', name: titleOf(b), value: num(b.price) || null, ref: b.id });
@@ -5287,7 +5422,7 @@ function notUsingSheet(b, after) {
   const sh = C.sheet({ title: titleOf(b), body: `<p class="lnone">${b.opened ? `Opened ${plural(monthsOpen(b), 'month')} ago · good for ${paoOf(b)} months${pastDate(b) ? ' · past its date' : ''}` : 'Not opened'}</p>
     <div class="nuopts">${[['Tossed', '🗑', 'Toss', 'Out of your list, counted as waste'], ['Given away', '🎁', 'Give away', 'To a friend, or Vinted'], ['Later', '📦', 'Keep for later', 'Still good: in a later box'], ['Use up', '🔁', 'Use it up first', 'Back in use until it is empty']].map(([k, e, l, m]) => `<button type="button" class="nuopt" data-nu="${k}"><span>${e}</span><b>${l}</b><small>${m}</small></button>`).join('')}</div>` });
   sh.addEventListener('click', async e => { const x = e.target.closest('[data-nu]'); if (!x) return; const k = x.dataset.nu;
-    if (k === 'Tossed' || k === 'Given away') await toss(b, k); else await save(b, { use: k, useChk: today() });
+    if (k === 'Tossed' || k === 'Given away') await toss(b, k); else await save(b, useAfter(b, k));
     C.closeSheet(); C.toast(k === 'Tossed' ? '🗑 Tossed' : k === 'Given away' ? '🎁 Given away' : k === 'Later' ? '📦 Kept for later' : '🔁 Use it up first'); after ? after() : C.render(); });
 }
 document.addEventListener('click', async e => {
@@ -5299,12 +5434,12 @@ document.addEventListener('click', async e => {
     else if (a === 'show') return openEditor('wishes', null, { name: `Alternative to ${titleOf(x)}`, category: 'Beauty', why: `To try instead of ${titleOf(x)}` });
     else if (a === 'later') await save(x, { snooze: addMonths(today(), 6) });
     else if (a === 'forever') await save(x, { forever: true });
-    else if (a === 'yes') await save(x, { use: 'Using', useChk: today() });
+    else if (a === 'yes') await save(x, { useState: useOf(x) === 'Now and then' ? 'Now and then' : 'In my routine', useChk: today() });
     else if (a === 'no') return notUsingSheet(x);
     C.render();
   } catch (err) { failed(err); }
 });
-/* the one-time product check: card by card, Using, Not using or Toss */
+/* the one-time product check: card by card, In my routine, Open now and then, Sealed for later, Not using or Toss */
 function productCheck() {
   const t = today(), list = recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && !b.useChk).sort((a, b) => (pastDate(b) - pastDate(a)) || (a.opened || '9').localeCompare(b.opened || '9'));
   const total = list.length + recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && b.useChk).length; let i = 0;
@@ -5313,16 +5448,21 @@ function productCheck() {
     return `<div class="prodchk">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="prodemo">${b.kind === 'nprods' ? '💅' : BEAUTY_EMO[b.type] || '🧴'}</span>`}
       <b>${esc(titleOf(b))}</b><small>${esc([b.brand, b.type].filter(Boolean).join(' · '))}</small>
       <p class="lnone">${b.opened ? `Opened ${plural(monthsOpen(b), 'month')} ago · good for ${paoOf(b)} months` : 'Not opened yet'}${pastDate(b) ? ' · <b class="bwarn">past its date</b>' : ''}</p>
-      <div class="rcb"><button type="button" class="btn primary" data-pc="using">✓ Using</button><button type="button" class="btn" data-pc="not">Not using</button><button type="button" class="btn" data-pc="toss">🗑 Toss</button></div>
+      ${useOf(b) ? `<p class="lnone">The app thinks: ${useTag(b)}</p>` : ''}
+      <div class="rcb pcuse"><button type="button" class="btn primary" data-pc="In my routine">✓ In my routine</button><button type="button" class="btn" data-pc="Now and then">🌗 Open, now and then</button><button type="button" class="btn" data-pc="Sealed">📦 Sealed, for later</button><button type="button" class="btn" data-pc="not">💤 Not using</button><button type="button" class="btn" data-pc="toss">🗑️ Toss</button></div>
       <p class="lnone">${done + 1} of ${total} · you can stop and go on later</p></div>`; };
   const sh = C.sheet({ title: 'Check your products', body: `<div data-pcb>${card()}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Stop for now</button>' });
   const next = () => { i++; sh.querySelector('[data-pcb]').innerHTML = card(); };
   sh.addEventListener('click', async e => { const x = e.target.closest('[data-pc]'); if (!x) return; const b = list[i];
-    if (x.dataset.pc === 'using') { save(b, { use: 'Using', useChk: today() }); next(); }
-    else if (x.dataset.pc === 'toss') { toss(b, 'Tossed'); next(); }
-    else { const sub = sh.querySelector('[data-pcb]'); sub.insertAdjacentHTML('beforeend', `<div class="nuopts">${[['Given away', '🎁', 'Give away'], ['Later', '📦', 'Keep for later'], ['Use up', '🔁', 'Use it up first'], ['Tossed', '🗑', 'Toss']].map(([k, e2, l]) => `<button type="button" class="nuopt" data-pcn="${k}"><span>${e2}</span><b>${l}</b></button>`).join('')}</div>`); }
+    const k = x.dataset.pc;
+    // open now and then starts the time after opening; sealed for later keeps it sealed
+    if (k === 'In my routine') { save(b, { useState: k, useChk: today() }); next(); }
+    else if (k === 'Now and then') { save(b, { useState: k, useChk: today(), ...(b.opened ? {} : { opened: today(), openQ: 'Today' }) }); next(); }
+    else if (k === 'Sealed') { save(b, { useState: k, useChk: today(), ...(b.opened ? {} : { openQ: 'Sealed' }) }); next(); }
+    else if (k === 'toss') { toss(b, 'Tossed'); next(); }
+    else if (!sh.querySelector('[data-pcn]')) { const sub = sh.querySelector('[data-pcb] .prodchk'); sub.querySelector('.pcuse').insertAdjacentHTML('afterend', `<p class="lnone">Not using it. What now?</p><div class="nuopts">${[['Not using', '💤', 'Keep it', 'Marked Not using: it comes back as a declutter tip'], ['Given away', '🎁', 'Give away', 'To a friend, or Vinted'], ['Use up', '🔁', 'Use it up first', 'Back in your routine until it is empty'], ['Tossed', '🗑️', 'Toss', 'Out of your list, counted as waste']].map(([k2, e2, l, m]) => `<button type="button" class="nuopt" data-pcn="${k2}"><span>${e2}</span><b>${l}</b><small>${m}</small></button>`).join('')}</div>`); }
   });
-  sh.addEventListener('click', e => { const x = e.target.closest('[data-pcn]'); if (!x) return; const b = list[i], k = x.dataset.pcn; if (k === 'Tossed' || k === 'Given away') toss(b, k); else save(b, { use: k, useChk: today() }); next(); });
+  sh.addEventListener('click', e => { const x = e.target.closest('[data-pcn]'); if (!x) return; const b = list[i], k = x.dataset.pcn; if (k === 'Tossed' || k === 'Given away') toss(b, k); else save(b, useAfter(b, k)); next(); });
 }
 document.addEventListener('click', e => { if (C && e.target.closest?.('[data-pcheck]')) productCheck(); });
 const checkLeft = () => recs('beauty').concat(recs('nprods')).filter(b => !b.finished && !b.wish && !b.useChk).length;
@@ -5967,7 +6107,7 @@ function planRecipe(r) {
 /* ---------- self-care ---------- */
 function careToday(host) {
   const t = today(), w = waterToday(), goal = Number(C.prefs().waterGoal) || 8, glasses = w?.glasses || 0;
-  const sups = recs('supplements').filter(s => !s.finished).sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
+  const sups = recs('supplements').filter(s => !s.finished && inRoutineUse(s)).sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
   const taken = recs('suplog').filter(l => l.date === t);
   const times = ['AM', 'Midday', 'PM'].filter(tm => sups.some(s => [].concat(s.times?.length ? s.times : ['AM']).includes(tm)));
   const sl = recs('sleep').filter(s => s.date).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -6012,7 +6152,7 @@ const CARD_EXAMPLES = [['Albert Heijn Bonuskaart', 'ah.nl'], ['Kruidvat', 'kruid
 const cardColor = c => c.color || Object.entries(BRAND_COLORS).find(([k]) => norm(c.name).includes(k))?.[1] || '#6b4a3c';
 const siteOf = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // a logo for any shop: your own upload, else the website's icon
-const logoUrl = r => r.logo ? (photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
+const logoUrl = r => r.logo ? (C.photoURL(r.logo)) : r.website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(r.website))}&sz=128` : '';
 const logoHTML = (r, cls = 'clogo') => { const u = logoUrl(r), e = r.emoji || '💳', bg = `background:linear-gradient(160deg,${toneOf(r)})`; return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'${cls} txt emo',textContent:'${esc(e)}',style:'${bg}'}))">` : `<b class="${cls} txt emo" style="${bg}">${esc(e)}</b>`; };
 const scriptCache = {};
 const loadScript = src => scriptCache[src] ||= new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete scriptCache[src]; bad(new Error('Could not load')); }; document.head.appendChild(s); });
@@ -6030,7 +6170,7 @@ async function cardShow(id) {
   const raw = String(c.number || '').replace(/\s/g, ''), fmt = c.format || 'Streepjescode';
   const sh = C.sheet({ title: c.name || 'Card', body: `<div class="cardbig" style="--cc:${esc(cardColor(c))}"><div class="cbtop">${logoHTML(c)}<b>${esc(c.name || '')}</b></div>
     <div class="cbcode">${raw ? (fmt === 'Alleen nummer' ? '' : '<div data-code class="cbsvg">Loading…</div>') + `<p class="cbnum">${esc(String(c.number).replace(/(\d{4})(?=\d)/g, '$1 '))}</p>` : `<p>No number yet. Tap Edit or scan the code.</p>`}</div>
-    ${c.front || c.back ? `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(photoURL(p))}" alt="">`).join('')}</div>` : ''}</div>
+    ${c.front || c.back ? `<div class="cbphotos">${[c.front, c.back].filter(Boolean).map(p => `<img src="${esc(C.photoURL(p))}" alt="">`).join('')}</div>` : ''}</div>
     <p class="lnone">Turn up your screen brightness if the till cannot read the code.</p>
     <div class="cbbar"><button class="btn" data-cbhere>📍 I'm at this shop</button><button class="btn" data-cbscan>📷 Scan code</button><button class="btn" data-cbedit>Edit</button></div>` });
   save(c, { used: (num(c.used) || 0) + 1, lastUsed: Date.now() });
@@ -7100,11 +7240,8 @@ function fieldInner(kind, f, D) {
     case 'plate': return span + plateHTML(D);
     case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.scan && !v ? `<button type="button" class="btn small primary" data-scanbc="${f.k}">Scan</button>` : ''}${f.paste && !v ? `<button type="button" class="btn small${f.scan ? '' : ' primary'}" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
-    case 'pct': {
-      const p = leftOf({ left: v, fill: D.fill });
-      return span + `<div class="lpct"><div class="lwrap">${[['', 'Sealed'], ...LEFT_STEPS].map(([n, l]) => `<button type="button" class="chip" data-pct="${f.k}" data-v="${n}" aria-pressed="${n === '' ? p == null : p === n}">${l}</button>`).join('')}</div>
-        <div class="lpctr"><input type="range" min="0" max="100" step="5" data-pctr="${f.k}" value="${p ?? 100}" ${p == null ? 'disabled' : ''} aria-label="${esc(f.label)}"><b data-pctv="${f.k}">${p == null ? 'Not open' : p + '%'}</b></div></div>`;
-    }
+    case 'pct': return span + levelHTML(leftOf({ left: v, fill: D.fill }), f.k);
+    case 'backups': return span + bkStepper(Math.max(0, Math.floor(num(v) || 0)), f.k);
     case 'emo': { const sc = f.scale || EMO.mood; return span + `<div class="lemo">${sc.map(([n, e, l]) => `<button type="button" data-rate="${f.k}" data-v="${n}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${v === n}"><span>${e}</span><small>${esc(l)}</small></button>`).join('')}</div>`; }
     case 'rating': { const x = sc10(v), st = SCORE_STYLE(kind), n10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       const show = st === 'plates' ? `<div class="scplates">${[1, 2, 3, 4, 5].map(i => { const f = Math.max(0, Math.min(1, ((x || 0) - (i - 1) * 2) / 2)); return `<span class="scplate ${f >= 1 ? 'on' : f >= .5 ? 'half' : 'off'}">🍽</span>`; }).join('')}</div>`
@@ -7117,7 +7254,7 @@ function fieldInner(kind, f, D) {
     case 'select': case 'multi': {
       if (f.dep && !D?.[f.dep] && !v) return span + `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
       const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
-      const add = `<input class="laddopt" data-addopt="${f.k}" placeholder="+ Add" aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
+      const add = `<input class="laddopt" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add"aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
       // many options: a dropdown, with what you picked shown as chips you can tap away
       if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(o)} ×</button>`).join('') : ''}</div>
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
@@ -7163,14 +7300,15 @@ function fieldInner(kind, f, D) {
     }
     case 'rel': {
       // tap one of your own records; a dropdown when there are many; the search still adds a new one
-      const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to];
-      const all0 = recs(f.to).filter(x => ids.includes(x.id) || !(T.hide?.(x))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
-      const find = `<input type="search" data-relq="${f.k}" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
-      if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}</div>${find}`;
-      return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}</div>
+      const ids = [].concat(v || []).filter(x => L.byId[x]), T = KINDS[f.to], wide = !f.relFilter || !!D['_relall_' + f.k];
+      const allChip = f.relFilter ? `<button type="button" class="chip ghost relall" data-relall="${f.k}" aria-pressed="${wide}">${wide ? `Only ${esc(f.relLabel || 'these')}` : 'Show all products'}</button>` : '';
+      const all0 = recs(f.to).filter(x => ids.includes(x.id) || (!(T.hide?.(x)) && (wide || f.relFilter(x, D)))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
+      const find = `<input type="search" data-relq="${f.k}" data-sugkinds="${f.to}" data-sugn="5" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
+      if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}${allChip}</div>${find}`;
+      return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
-    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
+    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
   }
 }
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
@@ -7237,6 +7375,131 @@ function textSugs(kind, f) {
 }
 // every shop you used anywhere in the app, for the closet's shop buttons
 const allShops = () => { const out = []; for (const r of L.all || []) for (const k of SUG_SHOP) if (r[k] && String(r[k]).trim().length <= 40) out.push(String(r[k]).trim()); return out; };
+/* ---------- typing: up to 5 words under a field while you type, a guess for the fields that follow, and her own form ----------
+   (DESIGN: Products, hair styles, pickers, typing and the More fold) */
+// common words per field next to her own entries: brands, shops, groceries, dishes and cuisines (known.js)
+function fieldWords(kind, k) {
+  const W = window.KNOWN || {};
+  if (k === 'brand') return W.brands || [];
+  if (SUG_SHOP.has(k) || (kind === 'ftx' && k === 'name')) return W.shops || [];
+  if (kind === 'ingredients' && k === 'name') return [...(W.groceries || []), ...sugVocab().ing];
+  if ((['recipes', 'mealprep'].includes(kind) && k === 'name') || (kind === 'meals' && k === 'what')) return W.dishes || [];
+  if (k === 'cuisine') return W.cuisines || [];
+  return [];
+}
+// what she typed in this field before, most used first (shops and brands count across the whole app, the closet too)
+const FOWN = new Map();
+function fieldOwn(kind, k) {
+  const ck = kind + ':' + k, hit = FOWN.get(ck); if (hit && hit.n === L.all.length) return hit.v;
+  const n = new Map(), add = (v, w = 1) => { if (typeof v !== 'string') return; const t = v.trim(); if (!t || t.length > 60) return; const x = norm(t), e = n.get(x); e ? (e.n += w) : n.set(x, { v: t, n: w }); };
+  const shop = SUG_SHOP.has(k), cross = shop || k === 'brand';
+  if (kind === 'closet') for (const v of C.closetVals?.(k) || []) add(v, 2);
+  else for (const r of recs(kind)) for (const v of [].concat(r[k] ?? [])) add(kind === 'ftx' && k === 'name' && typeof v === 'string' ? shopOfTx(v) || v : v, 2);
+  if (cross) { for (const r of L.all) if (r.kind !== kind) for (const kk of shop ? SUG_SHOP : ['brand']) add(r[kk]); if (kind !== 'closet') for (const v of C.closetVals?.(shop ? 'shop' : 'brand') || []) add(v); }
+  const v = [...n.values()].sort((a, b) => b.n - a.n).map(e => e.v);
+  FOWN.set(ck, { n: L.all.length, v }); return v;
+}
+// her own words first, then the common ones; what starts with your letters before what only contains them
+function fieldSugs(kind, k, q, max = 5) {
+  const t = norm(q); if (!t) return [];
+  const out = [], seen = new Set([t]);
+  const take = (list, own) => { for (const pass of [x => x.startsWith(t), x => x.includes(t)]) for (const v of list) { if (out.length >= max) return; const x = norm(v); if (!seen.has(x) && pass(x)) { seen.add(x); out.push({ v, own }); } } };
+  take(fieldOwn(kind, k), true); take(fieldWords(kind, k), false);
+  return out;
+}
+/* a guess for the fields that follow from a name: what she chose last time for the same name (or shop), her sort
+   rules, and known words (pantry kinds, product types). Shown as one chip she taps; never filled in silently */
+const GUESS_KEYS = new Set(['category', 'type', 'dish', 'cuisine', 'account', 'brand', 'shop', 'store', 'unit', 'location', 'room', 'step', 'texture', 'form', 'bodyKind', 'variety', 'freq']);
+const GUESS_FROM = (kind, k) => k === 'brand' || k === KINDS[kind]?.fields.find(f => f.type === 'text')?.k;
+const BEAUTY_GUESS = [[/shampoo|conditioner|leave.?in|\bcurl|krul|\bhair|\bhaar|edge|scalp|hoofdhuid|co.?wash|\bgel\b|mousse|styler|twist|braid/, 'Hair'], [/perfume|parfum|eau de|cologne|body mist|fragrance/, 'Fragrance'],
+  [/toothpaste|tandpasta|floss|mouthwash|mondwater/, 'Teeth'], [/\bnail|nagel|gel polish|top coat|base coat|cuticle/, 'Nails'],
+  [/mascara|foundation|concealer|lipstick|lip gloss|lipgloss|blush|bronzer|highlighter|eyeliner|eyeshadow|\bbrow|setting spray|powder|poeder|lip liner/, 'Makeup'],
+  [/\bbody|lichaam|deo|shower|douche|scrub|hand ?cream|handcr/, 'Body'], [/serum|cleans|toner|moistur|cream|crème|spf|sunscreen|zonnebrand|retin|niacin|essence|mask|masker|\beye|\bface|gezicht|micellar|peel|exfoli|\bacid|\boil\b/, 'Face']];
+const STEP_GUESS = [[/micellar|remover|balm/, 'Makeup remover'], [/cleans|wash|reinig/, 'Cleanser'], [/exfoli|peel|\baha\b|\bbha\b|glycolic|salicyl/, 'Exfoliant'], [/toner/, 'Toner'], [/essence/, 'Essence'], [/serum|retin|niacin|vitamin c/, 'Serum'],
+  [/\beye/, 'Eye cream'], [/spf|sunscreen|zonnebrand/, 'Sunscreen'], [/\boil\b|squalane/, 'Face oil'], [/mask|masker/, 'Mask'], [/\blip/, 'Lip care'], [/moistur|cream|crème|lotion/, 'Moisturiser']];
+function fieldGuess(kind, k, val, D, self) {
+  const K = KINDS[kind], t = norm(val); if (!K || t.length < 2) return [];
+  const out = {}, filled = kk => { const v = D[kk]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); };
+  const put = (kk, v) => { const f = K.fields.find(x => x.k === kk); if (!f || f.k === k || v == null || v === '' || kk in out || filled(kk)) return; if (f.type === 'rel' && !L.byId[v]) return; out[kk] = v; };
+  // 1. what she chose last time for the same name (a purchase by its shop: "Albert Heijn 1425" is Albert Heijn)
+  const key = kind === 'ftx' && k === 'name' ? x => norm(shopOfTx(x) || x) : x => norm(x), tk = key(val);
+  const prevs = k === 'brand' ? [] : recs(kind).filter(x => x.id !== self && typeof x[k] === 'string' && key(x[k]) === tk).sort((a, b) => String(b.date || b.created || '').localeCompare(String(a.date || a.created || '')));
+  // per field the latest one that has it, so one purchase without a category does not hide the rest
+  if (prevs.length) for (const f of K.fields) if (GUESS_KEYS.has(f.k) && !f.multi && !['long', 'check', 'multi'].includes(f.type)) { const p = prevs.find(x => x[f.k] != null && x[f.k] !== ''); if (p && (!f.when || f.when({ ...D, ...p }))) put(f.k, p[f.k]); }
+  // 2. her sort rules, then words the app knows
+  if (kind === 'ftx' && k === 'name') put('category', ruleFor(val)?.category);
+  if (kind === 'ingredients' && k === 'name') { const ty = ingGuess(val), cat = ty && Object.values(CAT_NL.ingredients).find(c => (ING_TYPES[c] || []).includes(ty)); if (cat) { put('category', cat); if ((out.category || D.category) === cat) put('type', ty); } }
+  if (kind === 'beauty') {
+    const by = k === 'brand' ? recs('beauty').filter(x => x.id !== self && norm(x.brand) === t && x.type) : [];
+    const ty = k === 'name' ? BEAUTY_GUESS.find(([re]) => re.test(t))?.[1] : by.length && by.every(x => x.type === by[0].type) ? by[0].type : '';
+    put('type', ty); if (k === 'name' && (out.type || D.type) === 'Face') put('step', STEP_GUESS.find(([re]) => re.test(t))?.[1]);
+  }
+  return Object.entries(out).slice(0, 3).map(([kk, v]) => ({ k: kk, v }));
+}
+const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.v}`; };
+const guessChip = (kind, k, gs) => gs.length ? `<button type="button" class="chip lguessb" data-guessok="${k}">✨ ${esc(gs.map(g => guessLabel(kind, g)).join(' · '))}? <b>✓</b></button><button type="button" class="iconbtn small lguessx" data-guessx="${k}" aria-label="Not this">✕</button>` : '';
+
+/* her own form: per kind, each field Show (in front), More (in the fold) or Hide, in her own order. Saved in
+   prefs.forms[kind] = { order, show, more, hide }, so every device follows. The name always stays in front */
+L.formLocal = {};
+const formCfg = kind => (kind in L.formLocal ? L.formLocal[kind] : C?.prefs?.().forms?.[kind]) || null;
+const FORM_SPECIAL = ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'];
+const kindLabel = kind => kind === 'closet' ? 'Closet pieces' : KINDS[kind]?.many || kind;
+const fedLabel = l => l.split(' (')[0].replace(/^[^\p{L}\p{N}]+\s*/u, '');
+// the fields of a form as she can arrange them: label, where the standard puts it, and whether it is locked in front
+function formFields(kind) {
+  if (kind === 'closet') return C.closetForm?.() || [];
+  const K = KINDS[kind]; if (!K) return [];
+  const title = K.fields.find(f => f.type === 'text')?.k;
+  const l = K.fields.map((f, i) => ({ k: f.k, label: fedLabel(f.label), std: (K.mainOnly ? f.main : i < 6 || FORM_SPECIAL.includes(f.type)) ? 'show' : 'more', lock: f.k === title || f.k === 'name', f }));
+  if (!K.mainOnly && l.filter(x => x.std === 'more').length < 3) l.forEach(x => { x.std = 'show'; });
+  return l;
+}
+// her order: the keys she saved first, a field she never placed (a new one) right after the field before it
+function formOrder(kind, fields = formFields(kind)) {
+  const cfg = formCfg(kind), keys = fields.map(x => x.k); if (!cfg?.order?.length) return fields;
+  const out = cfg.order.filter(k => keys.includes(k));
+  keys.forEach((k, i) => { if (out.includes(k)) return; const j = i ? out.indexOf(keys[i - 1]) : -1; out.splice(j + 1, 0, k); });
+  return out.map(k => fields.find(x => x.k === k));
+}
+const formPlace = (kind, x) => { const c = formCfg(kind); if (x.lock) return 'show'; return c?.show?.includes(x.k) ? 'show' : c?.more?.includes(x.k) ? 'more' : c?.hide?.includes(x.k) ? 'hide' : x.std; };
+// the list she arranges, in the form itself and in each section's Settings
+function formEditList(kind) {
+  const l = formOrder(kind), own = !!formCfg(kind);
+  return `<div class="fedlist" data-fedlist="${kind}">${l.map((x, i) => { const p = formPlace(kind, x); return `<div class="fedrow"><b>${esc(x.label)}</b>
+    <div class="seg fedseg" role="group" aria-label="${esc(x.label)}">${[['show', 'Show'], ['more', 'More'], ['hide', 'Hide']].map(([v, t]) => `<button type="button" data-fedp="${kind}" data-k="${esc(x.k)}" data-v="${v}" aria-pressed="${p === v}" ${x.lock && v !== 'show' ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    <span class="setmv"><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="-1" aria-label="Move ${esc(x.label)} up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="1" aria-label="Move ${esc(x.label)} down" ${i < l.length - 1 ? '' : 'disabled'}>↓</button></span></div>`; }).join('')}
+    <div class="fedfoot"><span class="lnone">${own ? 'Your own form.' : 'The standard form.'} Show sits in front, More folds away, Hide only comes back when the field has something in it.</span><button type="button" class="chip link" data-fedreset="${kind}" ${own ? '' : 'disabled'}>Back to standard</button></div></div>`;
+}
+async function formSave(kind, cfg) {
+  L.formLocal[kind] = cfg; document.querySelectorAll(`[data-fedlist="${kind}"]`).forEach(b => { b.outerHTML = formEditList(kind); });
+  const all = { ...(C.prefs().forms || {}) }; if (cfg) all[kind] = cfg; else delete all[kind];
+  try { await C.savePrefs({ forms: all }); delete L.formLocal[kind]; } catch { C.toast('Could not save. Try again.'); }
+}
+const formSnap = (kind, l) => { const by = p => l.filter(x => !x.lock && formPlace(kind, x) === p).map(x => x.k); return { order: l.map(x => x.k), show: by('show'), more: by('more'), hide: by('hide') }; };
+document.addEventListener('click', e => {
+  if (!C) return; let b;
+  if ((b = e.target.closest('[data-fedp]'))) { const kind = b.dataset.fedp, s = formSnap(kind, formOrder(kind)), k = b.dataset.k; for (const p of ['show', 'more', 'hide']) s[p] = s[p].filter(x => x !== k); s[b.dataset.v].push(k); formSave(kind, s); return; }
+  if ((b = e.target.closest('[data-fedmv]'))) { const kind = b.dataset.fedmv, l = formOrder(kind), i = l.findIndex(x => x.k === b.dataset.k), j = i + Number(b.dataset.d); if (i < 0 || j < 0 || j >= l.length) return; const s = formSnap(kind, l); [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; formSave(kind, s); return; }
+  if ((b = e.target.closest('[data-fedreset]'))) { formSave(b.dataset.fedreset, null); return; }
+  // "Edit this form" inside a form: the list takes the sheet's place; Done puts the form back the new way, with what she typed
+  if ((b = e.target.closest('[data-fedopen]'))) { const sh = b.closest('.sheet'), sb = sh?.querySelector('.sb'), kind = b.dataset.fedopen; if (!sb) return; sh.classList.add('feditmode');
+    sb.insertAdjacentHTML('afterbegin', `<div class="fedwrap"><p class="lnone">Choose for every field where it goes in ${esc(kind === 'closet' ? 'the closet form' : 'the form for ' + kindLabel(kind).toLowerCase())}. It counts on all your devices.</p>${formEditList(kind)}<div class="fedfoot2"><button type="button" class="btn primary" data-feddone>Done</button></div></div>`); sb.scrollTop = 0; return; }
+  if ((b = e.target.closest('[data-feddone]'))) { const sh = b.closest('.sheet'); sh.querySelector('.fedwrap')?.remove(); sh.classList.remove('feditmode'); sh._fedDone?.(); }
+});
+const formEditBtn = kind => `<div class="fedopen"><button type="button" class="chip link" data-fedopen="${kind}">✏️ Edit this form</button></div>`;
+// in each section's Settings: the forms of the lists in that section
+L.fedSel = {};
+function formPanel(sec) {
+  const S0 = SECTIONS.find(s => s.key === sec), own = new Set((S0?.views || []).map(v => vkey(S0, v)));
+  const kinds = [...(sec === 'closet' ? ['closet'] : []), ...new Set(Object.entries(PAGES).filter(([pg]) => pg.startsWith(sec + '/') || own.has(pg)).flatMap(([, c]) => [...(c.segs || []).map(x => x.kind), ...(c.adds || [])]))].filter(k => k === 'closet' || (KINDS[k] && !['rtn', 'plans'].includes(k)));
+  if (!kinds.length) return '';
+  const cur = kinds.includes(L.fedSel[sec]) ? L.fedSel[sec] : kinds[0];
+  return `<section class="panel setpanel" id="set-forms"><h3>Forms</h3><p class="muted">Choose per form what shows in front, what folds under More and what you never use. The same as ✏️ Edit this form at the bottom of a form.</p>
+    ${kinds.length > 1 ? `<select class="pill" data-fedsel="${sec}" aria-label="Form">${kinds.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(kindLabel(k))}</option>`).join('')}</select>` : ''}
+    <div data-fedbox="${sec}">${formEditList(cur)}</div></section>`;
+}
+document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-fedsel]')) return; L.fedSel[t.dataset.fedsel] = t.value; const box = document.querySelector(`[data-fedbox="${t.dataset.fedsel}"]`); if (box) box.innerHTML = formEditList(t.value); });
 /* a new purchase as a keypad: the amount big, a number pad, category tiles, the account; the full form is one tap away */
 function keypadSheet(preset = {}) {
   let ppl = 1, amt = '', cat = preset.category || '', acc = preset.account || fAccs().find(a => !isOwe(a))?.id || fAccs()[0]?.id || '', name = preset.name || '';
@@ -7270,16 +7533,21 @@ function openEditor(kind, id, preset = {}) {
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
+  useFormFix(kind, r, D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
+  const formBody = () => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+    // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
+    const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
+    const main = [], more = [];
+    // her own form (Edit this form): her order and places; a hidden field only comes back (under More) when it has something in it
+    if (formCfg(kind)) for (const x of formOrder(kind)) { const p = formPlace(kind, x); if (p === 'show') main.push(x.f); else if (p === 'more' || has(x.f)) more.push(x.f); }
+    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type)) ? main : more).push(f));
+      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
+    return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}${(() => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
-      // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
-      const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
-      const main = [], more = []; K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'].includes(f.type)) ? main : more).push(f));
-      if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; }
-      return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => f.label.split(' (')[0]).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; })()}`,
+    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
   });
@@ -7290,7 +7558,7 @@ function openEditor(kind, id, preset = {}) {
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
     if (!n) { box.innerHTML = ''; return; }
-    const m = recs(f.to).filter(x => !have.includes(x.id) && norm(titleOf(x)).includes(n)).sort((a, b) => norm(titleOf(a)).indexOf(n) - norm(titleOf(b)).indexOf(n)).slice(0, 10);
+    const m = recs(f.to).filter(x => !have.includes(x.id) && norm(titleOf(x)).includes(n) && (!f.relFilter || D['_relall_' + k] || f.relFilter(x, D))).sort((a, b) => norm(titleOf(a)).indexOf(n) - norm(titleOf(b)).indexOf(n)).slice(0, 10);
     const exact = recs(f.to).some(x => norm(titleOf(x)) === n);
     box.innerHTML = m.map(x => `<button type="button" class="chip" data-relpick="${k}" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')
       + (exact || KINDS[f.to].fields[0].k !== 'name' ? '' : `<button type="button" class="chip ghost" data-relnew="${k}" data-v="${esc(q.trim())}">+ New ${esc(KINDS[f.to].one)} “${esc(q.trim())}”</button>`);
@@ -7350,9 +7618,32 @@ function openEditor(kind, id, preset = {}) {
     if (t.dataset.pctr) { D[t.dataset.pctr] = Number(t.value); D.fill = ''; const o = sh.querySelector(`[data-pctv="${t.dataset.pctr}"]`); if (o) o.textContent = t.value + '%'; sh.querySelectorAll(`[data-pct="${t.dataset.pctr}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === t.value)); }
     if (t.dataset.il !== undefined) { const x = D.ilines[+t.dataset.il]; if (x) x[t.dataset.ik] = t.value; }
     if (t.dataset.st !== undefined) D.steps[+t.dataset.st] = t.value;
-    // while you type, the buttons narrow down to what matches; a full match shows them all again
-    if (t.dataset.sugk) { const box = sh.querySelector(`[data-sugs="${t.dataset.sugk}"]`); box?.querySelectorAll('.lknown').forEach(b => b.remove()); const q = norm(t.value), bs = [...sh.querySelectorAll(`[data-tsug="${t.dataset.sugk}"]`)], exact = bs.some(b => norm(b.dataset.v) === q);
-      if (box && !exact) box.insertAdjacentHTML('beforeend', knownChips(t.dataset.sugk, t.value, bs.map(b => b.dataset.v), 'data-tsug')); bs.forEach(b => { b.hidden = !!q && !exact && !norm(b.dataset.v).includes(q); b.setAttribute('aria-pressed', norm(b.dataset.v) === q); }); }
+    // while you type, the words under the field (SUG) take over from the buttons; a full match shows them all again
+    if (t.dataset.sugk) { const box = sh.querySelector(`[data-sugs="${t.dataset.sugk}"]`), q = norm(t.value), bs = [...sh.querySelectorAll(`[data-tsug="${t.dataset.sugk}"]`)], exact = bs.some(b => norm(b.dataset.v) === q);
+      if (box) box.hidden = !!q && !exact; bs.forEach(b => b.setAttribute('aria-pressed', norm(b.dataset.v) === q)); }
+    if (t.dataset.k && GUESS_FROM(kind, t.dataset.k)) guessSoon(t.dataset.k);
+  });
+  // the guess chip under a name: "Category: Groceries? ✓"; tapping fills those fields, ✕ leaves them alone for this name
+  const guessNo = new Set();
+  let guessT = null;
+  const guessDraw = k => { const el = sh.querySelector(`[data-f="${k}"]`); if (!el) return; const v = String(D[k] || ''), gs = guessNo.has(k + '|' + norm(v)) ? [] : fieldGuess(kind, k, v, D, r?.id);
+    let box = el.querySelector(':scope > .lguess'); if (!gs.length) { box?.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'lguess'; el.appendChild(box); } box.innerHTML = guessChip(kind, k, gs); box._g = gs; };
+  const guessSoon = k => { clearTimeout(guessT); guessT = setTimeout(() => guessDraw(k), 250); };
+  sh.addEventListener('click', e => {
+    const ok = e.target.closest('[data-guessok]'), no = e.target.closest('[data-guessx]'); if (!ok && !no) return;
+    const k = (ok || no).dataset.guessok || no.dataset.guessx, box = (ok || no).closest('.lguess');
+    if (no) guessNo.add(k + '|' + norm(D[k] || '')); else for (const g of box?._g || []) { D[g.k] = g.v; redraw(g.k); }
+    box?.remove();
+    // a guess under another field that is now answered goes too
+    if (ok) sh.querySelectorAll('.lguess').forEach(b => { const f = b.closest('[data-f]')?.dataset.f; if (f) guessDraw(f); });
+  });
+  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); } };
+  // a word picked under the "+ Add" of a choice or the search of a link to another list counts as Enter
+  sh.addEventListener('sugpick', e => {
+    const t = e.target, v = e.detail;
+    if (t.dataset.addopt) { const k = t.dataset.addopt, f = fdef(k); D[k] = f.type === 'multi' ? [...new Set([...[].concat(D[k] || []), v])] : v; t.value = ''; redraw(k); }
+    else if (t.dataset.relq) { const bs = [...sh.querySelectorAll(`[data-relopts="${t.dataset.relq}"] [data-relpick]`)]; (bs.find(b => norm(b.textContent) === norm(v)) || bs[0])?.click(); }
   });
   sh.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.dataset?.buyq !== undefined) { e.preventDefault(); buysLine(D); redraw('items'); return; }
@@ -7491,7 +7782,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'optadd') { C.closeSheet(); return openEditor('invopts', null, { item: d.id }); }
     if (d.act === 'optopen') { C.closeSheet(); return openEditor('invopts', d.id); }
     if (d.act === 'optbuy') { C.closeSheet(); return invBuy(d.id, d.v || null); }
-    if (d.act === 'cnt') { const r0 = L.byId[d.id]; if (!r0) return; const p = countPatch({ ...r0, ...D, kind: r0.kind }, Number(d.v)); Object.assign(D, p); for (const [k, v] of Object.entries(p)) { const inp = sh.querySelector(`input[data-k="${k}"]`); if (inp) inp.value = v ?? ''; const ck = sh.querySelector(`[data-chk="${k}"]`); if (ck) { ck.setAttribute('aria-pressed', !!v); ck.innerHTML = (v ? svg(P.check) : '') + esc(K.fields.find(f => f.k === k)?.label || k); } } await save(r0, p).catch(() => C.toast('Could not save. Try again.')); const st = b.closest('.stepper'); if (st) st.outerHTML = stepper({ ...r0, ...D, kind: r0.kind, id: r0.id }); return; }
+    if (d.act === 'cnt') { const r0 = L.byId[d.id]; if (!r0) return; const p = countPatch({ ...r0, ...D, kind: r0.kind }, Number(d.v)); Object.assign(D, p); for (const [k, v] of Object.entries(p)) { const inp = sh.querySelector(`input[data-k="${k}"]`); if (inp) inp.value = v ?? ''; const ck = sh.querySelector(`[data-chk="${k}"]`); if (ck) { ck.setAttribute('aria-pressed', !!v); ck.innerHTML = (v ? svg(P.check) : '') + esc(K.fields.find(f => f.k === k)?.label || k); } } await save(r0, p).catch(() => C.toast('Could not save. Try again.')); for (const k of Object.keys(p)) if (fdef(k)?.type === 'backups') redraw(k); const st = b.closest('.stepper'); if (st) st.outerHTML = stepper({ ...r0, ...D, kind: r0.kind, id: r0.id }); return; }
     if (d.act === 'blowsheet') { const b = L.byId[d.id]; if (!b) return; sh.querySelector('[data-chk="low"]')?.click(); const on = !!D.low; const btn = sh.querySelector('[data-act="blowsheet"]'); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.innerHTML = on ? svg(P.check) + ' Running low' : 'Running low?'; } return save(b, { low: on }).then(() => C.toast(on ? 'On the running low list' : 'Taken off the running low list')); }
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
@@ -7509,6 +7800,8 @@ function openEditor(kind, id, preset = {}) {
     else if (d.rate) { const n = Number(d.v); D[d.rate] = D[d.rate] === n ? 0 : n; redraw(d.rate); }
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
+    else if (d.bk) { D[d.bk] = Math.max(0, Math.floor(num(D[d.bk]) || 0) + Number(d.v)); redraw(d.bk); }
+    else if (d.relall) { D['_relall_' + d.relall] = !D['_relall_' + d.relall]; redraw(d.relall); }
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
     else if (d.besttime) { D.time = d.besttime; redraw('time'); }
     else if (d.rectile) { D.recipe = D.recipe === d.rectile ? '' : d.rectile; redraw('recipe'); }
@@ -7586,13 +7879,15 @@ function viewRecord(r) {
   const K = KINDS[r.kind]; if (!K) return openEditor(r.kind, r.id);
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
   const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
-  const tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type)).slice(0, 3);
-  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type)).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
-  const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : '';
+  const lvl = LEFT_KINDS.has(r.kind), tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3);
+  // a product: the bottle with how much is left and the backups, one tap to change
+  const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
+  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
+  const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
+  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
-    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}
+    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -7870,7 +8165,7 @@ function giftsTop() {
 }
 // supplements: today's pill box, morning and evening, plus what runs low
 function pillBox() {
-  const t = today(), sups = recs('supplements').filter(s => !s.finished && !s.wish); if (!sups.length) return '';
+  const t = today(), sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)); if (!sups.length) return '';
   const taken = (id, tm) => recs('suplog').some(l => l.date === t && l.supplement === id && (l.time || 'AM') === tm);
   const slots = [['AM', '🌅 Morning'], ['Midday', '☀️ Midday'], ['PM', '🌙 Evening']].map(([k, l]) => [k, l, sups.filter(s => [].concat(s.times?.length ? s.times : ['AM']).includes(k))]).filter(x => x[2].length);
   const daysLeft = s => { const per = (num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length), n = num(s.left); return n == null ? null : Math.floor(n / per); };
@@ -8168,6 +8463,8 @@ const CHECKS = {
   freezer: { title: 'Check freezer', type: 'stock', count: 'portions', list: () => recs('ingredients').filter(r => r.location === 'Vriezer' && inPantry(r)).sort((a, b) => String(a.frozen || '9').localeCompare(String(b.frozen || '9')) || azCmp(titleOf(a), titleOf(b))), group: () => 'Vriezer' },
   beauty: { title: 'Check beauty', type: 'stock', list: () => [...recs('beauty').filter(STOCK_KEEP.beauty).sort((a, b) => azCmp(a.type || '', b.type || '') || azCmp(titleOf(a), titleOf(b))), ...recs('supplements').filter(STOCK_KEEP.supplements).sort((a, b) => azCmp(titleOf(a), titleOf(b)))], group: r => r.kind === 'supplements' ? 'Supplements' : r.type || 'Beauty' },
   things: { title: 'Check your things', type: 'own', list: () => [...recs('gear'), ...recs('fitgear')].filter(r => r.own && r.state !== 'Given away').sort((a, b) => (a.kind === 'gear' ? 0 : 1) - (b.kind === 'gear' ? 0 : 1) || azCmp(a.category || '', b.category || '') || azCmp(titleOf(a), titleOf(b))), group: r => r.kind === 'gear' ? 'Kitchen' : 'Fitness' },
+  supplements: { title: 'Check supplements', type: 'stock', list: () => recs('supplements').filter(STOCK_KEEP.supplements).sort((a, b) => azCmp(titleOf(a), titleOf(b))) },
+  nails: { title: 'Check nail supplies', type: 'stock', list: () => recs('nprods').filter(r => !r.finished && !r.wish).sort((a, b) => azCmp(a.cat || '', b.cat || '') || azCmp(titleOf(a), titleOf(b))), group: r => r.cat || 'Nails' },
   closet: { title: 'Check your closet', type: 'closet', list: () => C.closetCheckList?.() || [], group: r => r.cat || r.category || 'Closet' }
 };
 const checkCount = (cfg, r) => cfg.count && r.kind === 'ingredients' ? cfg.count : CK(r);
@@ -8214,6 +8511,14 @@ function checkRun(key) {
     else if (d.ck === 'go' || d.ck === 'give') { tally.go++; await savePatch(r, key === 'closet' ? { sell: d.ck === 'go' ? 'Vinted' : 'Weggeven', checked: today0 } : { state: 'Give away', checked: today0 }); next(); }
     else if (d.ck === 'broken') { tally.broken++; await savePatch(r, { state: 'Broken', repair: true, checked: today0 }); next(); }
   });
+}
+// a calm card on top of a list: how many still to check (never or more than 30 days ago) and the way to start
+const checkDue = key => { try { const d30 = addDays(today(), -30); return CHECKS[key].list().filter(r => !r.checked || String(r.checked) < d30).length; } catch { return 0; } };
+function checkBanner(keys, what) {
+  keys = [].concat(keys); const due = keys.map(k => [k, checkDue(k)]), total = due.reduce((n, [, c]) => n + c, 0);
+  if (!total) return `<div class="ckok">✅ All ${esc(what)} checked this month</div>`;
+  return `<section class="panel pcbanner ckbanner"><div class="lph3"><h3 class="mh">🧺 Check your ${esc(what)}</h3></div><p class="lnone">${plural(total, 'item')} to go: what is left, almost out or out. Card by card, stop whenever you like.</p>
+    <div class="ltools">${due.filter(([, c]) => c).map(([k, c], i) => `<button type="button" class="btn small ${i ? '' : 'primary'}" data-act="check" data-v="${k}">${esc(keys.length > 1 ? CHECKS[k].title.replace(/^Check /, '').replace(/^./, x => x.toUpperCase()) + ' · ' + c : 'Start the check')}</button>`).join('')}</div></section>`;
 }
 const checkBtn = (key, label) => `<button class="btn small primary" data-act="check" data-v="${key}">✅ ${esc(label || CHECKS[key].title)}</button>`;
 // the usual suspects first: basics, what you marked before, what you bought in the last two months
@@ -8317,31 +8622,39 @@ function sugMatches(list, q, n = 8) {
   return out;
 }
 const SUG = {
-  el: null, inp: null, i: -1,
+  el: null, inp: null, i: -1, quiet: null,
   box() { if (!this.el) { this.el = document.createElement('div'); this.el.className = 'sugpop'; this.el.setAttribute('role', 'listbox'); document.body.appendChild(this.el);
     this.el.addEventListener('mousedown', e => e.preventDefault());
     this.el.addEventListener('click', e => { const b = e.target.closest('[data-sugv]'); if (b) this.use(b.dataset.sugv); }); } return this.el; },
   hide() { if (this.el) this.el.hidden = true; this.i = -1; },
+  open() { return !!this.el && !this.el.hidden; },
   show(inp) {
     if (!C || L.status !== 'ok' || !inp?.isConnected) return this.hide();
-    const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp));
-    const m = sugMatches(list, inp.value); if (!m.length) return this.hide();
-    const b = this.box(), r = inp.getBoundingClientRect(); this.inp = inp; this.i = -1;
-    b.innerHTML = m.map((v, i) => `<button type="button" role="option" data-sugv="${esc(v)}" data-i="${i}">${esc(v)}</button>`).join('');
-    b.style.left = Math.max(8, r.left) + 'px'; b.style.top = (r.bottom + 4) + 'px'; b.style.width = Math.min(r.width, innerWidth - 16) + 'px'; b.hidden = false;
+    // a form field (data-sugf="kind:field"): her own words in that field, then common ones, 5 at most
+    let m;
+    if (inp.dataset.sugf) { const [kind, k] = inp.dataset.sugf.split(':'); m = fieldSugs(kind, k, inp.value); }
+    else { const ing = inp.matches('[data-sug="ing"]'), list = ing ? sugVocab().ing : sugTitles(sugKinds(inp)); m = sugMatches(list, inp.value, +inp.dataset.sugn || 8).map(v => ({ v, own: true })); }
+    if (!m.length) return this.hide();
+    const b = this.box(), r = inp.getBoundingClientRect(), t = norm(inp.value), w = Math.min(Math.max(r.width, 200), innerWidth - 16); this.inp = inp; this.i = -1;
+    // the letters you typed in bold, so you see at a glance why a word is here
+    const hl = v => { const j = norm(v).indexOf(t); return j < 0 || !t ? esc(v) : esc(v.slice(0, j)) + '<b>' + esc(v.slice(j, j + t.length)) + '</b>' + esc(v.slice(j + t.length)); };
+    b.innerHTML = m.map((o, i) => `<button type="button" role="option" data-sugv="${esc(o.v)}" data-i="${i}"><span>${hl(o.v)}</span>${o.own ? '' : '<small>suggestion</small>'}</button>`).join('');
+    b.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - w)) + 'px'; b.style.top = (r.bottom + 4) + 'px'; b.style.width = w + 'px'; b.hidden = false;
   },
   move(d) { if (!this.el || this.el.hidden) return false; const bs = [...this.el.querySelectorAll('button')]; this.i = (this.i + d + bs.length) % bs.length; bs.forEach((x, j) => x.classList.toggle('on', j === this.i)); return true; },
   pick() { if (!this.el || this.el.hidden || this.i < 0) return false; const b = this.el.querySelectorAll('button')[this.i]; if (b) this.use(b.dataset.sugv); return !!b; },
   use(v) {
     const inp = this.inp; this.hide(); if (!inp?.isConnected) return;
     if (inp.matches('[data-ingq]')) { inp.value = ''; ingAdd(inp, v); return; }
-    inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    this.quiet = inp; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    inp.dispatchEvent(new CustomEvent('sugpick', { bubbles: true, detail: v }));
     setTimeout(() => { const a = document.activeElement; if (a && a !== inp && a.matches?.('input')) this.hide(); }, 0);
   }
 };
-const sugField = t => t?.matches?.('input[type="search"], input[data-sug]') && !t.matches('[data-nosug]');
-document.addEventListener('input', e => { if (!sugField(e.target)) return; setTimeout(() => { const a = document.activeElement; sugField(a) ? SUG.show(a) : SUG.hide(); }, 0); });
-document.addEventListener('keydown', e => { if (!sugField(e.target)) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (SUG.move(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); } else if (e.key === 'Escape') SUG.hide(); else if (e.key === 'Enter' && !e.target.matches('[data-ingq]') && SUG.pick()) e.preventDefault(); }, true);
+const sugField = t => t?.matches?.('input[type="search"], input[data-sug], input[data-sugf]') && !t.matches('[data-nosug]');
+document.addEventListener('input', e => { if (!sugField(e.target)) return; if (SUG.quiet === e.target) { SUG.quiet = null; return; } SUG.quiet = null; setTimeout(() => { const a = document.activeElement; sugField(a) ? SUG.show(a) : SUG.hide(); }, 0); });
+// arrows walk the words, Enter takes the one you walked to, Escape closes them (and only them, the form stays open)
+document.addEventListener('keydown', e => { if (!sugField(e.target)) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (SUG.move(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); } else if (e.key === 'Escape') { if (SUG.open()) { SUG.hide(); e.preventDefault(); e.stopPropagation(); } } else if (e.key === 'Enter' && !e.target.matches('[data-ingq]') && SUG.pick()) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (!sugField(document.activeElement)) SUG.hide(); }, 150));
 addEventListener('scroll', () => SUG.hide(), { passive: true, capture: true });
 addEventListener('resize', () => SUG.hide());
@@ -8469,7 +8782,7 @@ function wpBody(step, wk) {
   if (k === 'skin') {
     const starts = [...recs('beauty').filter(b => wpIn(b.startOn, wk)).map(b => ({ d: b.startOn, t: `Start ${titleOf(b)}`, how: b.how })),
       ...recs('skintech').flatMap(t => String(t.ramp || '').split('\n').map(l => l.match(/^\s*(\d{4}-\d{2}-\d{2})\s*[:=-]?\s*(.*)$/)).filter(m => m && wpIn(m[1], wk)).map(m => ({ d: m[1], t: `${titleOf(t)}: ${m[2]}`, how: (t.steps || '').split('\n')[0] })))];
-    const masks = d => recs('beauty').filter(b => skinUsable(b) && b.step === 'Mask' && (amDaysOf(b).includes(wdShort(d)) || pmDaysOf(b).includes(wdShort(d))));
+    const masks = d => recs('beauty').filter(b => skinUsable(b) && inRoutineUse(b) && b.step === 'Mask' && (amDaysOf(b).includes(wdShort(d)) || pmDaysOf(b).includes(wdShort(d))));
     const hairAppts = recs('appts').filter(a => wpIn(a.date, wk) && ['Hair', 'Nails'].includes(a.type));
     return `${panel('New this week', starts.length ? `<div class="lrows">${starts.map(s => `<div class="lrow"><span class="lmain"><b>${esc(s.t)}</b><span>${esc([niceDate(s.d), s.how].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div>` : quiet('Nothing new starts this week: keep going with what you do.'))}
       <p class="lnone">Tap Hair wash day on the days you wash your hair.</p>
@@ -10279,7 +10592,7 @@ function healthPanel() {
     <p class="muted"><b>Last received:</b> ${seen.length ? esc(seen.join(' · ')) : 'nothing yet'}</p>
     <p class="muted"><b>Address for the Shortcuts:</b> <button class="chip link mono" data-copy="${esc(url)}">${esc(url)}</button></p></section>`;
 }
-function settingsPanels(sec) { if (!C) return ''; return secOwn(sec) + ovPanel(sec); }
+function settingsPanels(sec) { if (!C) return ''; return secOwn(sec) + ovPanel(sec) + formPanel(sec); }
 function secOwn(sec) {
   const wrap = h => h ? `<div class="secown">${h}</div>` : '';
   if (sec === 'money') return wrap(fSettings());
@@ -10520,7 +10833,7 @@ function dayPlan(d = today()) {
   // supplements, per time of day
   const taken = recs('suplog').filter(l => l.date === d), supAt = { AM: w + 35, Midday: lunchAt, PM: bed - 45 }, supSub = { AM: 'morning', Midday: 'lunch', PM: 'evening' };
   // one line per moment of the day; the sheet ticks them one by one
-  const sups = recs('supplements').filter(x => !x.finished), isTaken = (sp, tm) => taken.some(l => l.supplement === sp.id && (l.time || 'AM') === tm);
+  const sups = recs('supplements').filter(x => !x.finished && inRoutineUse(x)), isTaken = (sp, tm) => taken.some(l => l.supplement === sp.id && (l.time || 'AM') === tm);
   for (const tm of ['AM', 'Midday', 'PM']) {
     const list = sups.filter(sp => [].concat(sp.times?.length ? sp.times : ['AM']).includes(tm)); if (!list.length) continue;
     const n = list.filter(sp => isTaken(sp, tm)).length;
@@ -11860,7 +12173,7 @@ function groupsOf(b) {
 const watchOf = b => { const inci = inciOf(b); return WATCH.filter(w => w.re.test(inci)); };
 const BASIC_STEPS = ['Makeup remover', 'Cleanser', 'Moisturiser', 'Sunscreen'];
 // how often a product is used per week, morning and evening together
-const usesPerWeek = b => skinUsable(b) ? new Set([...amDaysOf(b).map(d => 'a' + d), ...pmDaysOf(b).map(d => 'p' + d)]).size : 0;
+const usesPerWeek = b => skinUsable(b) && inRoutineUse(b) ? new Set([...amDaysOf(b).map(d => 'a' + d), ...pmDaysOf(b).map(d => 'p' + d)]).size : 0;
 /* what a product does for you: the best evidence among its groups for your concerns, weighted by how much a concern
    counts for you, and whether it is a basic (cleanser, moisturiser, SPF) that every routine needs anyway */
 function skinVerdict(b, all = recs('beauty').filter(x => skinUsable(x) && usesPerWeek(x))) {
@@ -12231,12 +12544,12 @@ function hairPage(host) {
     const prods = recs('beauty').filter(b => b.type === 'Hair' && !b.wish && !b.finished && !b.archived);
     const sd = N.style ? daysAgo(N.style.date) : null;
     body = `<div class="tiles lt3"><div class="tile"><div class="k">🚿 Next wash day</div><div class="v">${N.next <= t ? 'Today' : esc(shortDate(N.next))}</div><div class="h">${N.lastWash ? 'last one ' + esc(niceDate(N.lastWash.date)) : 'log your first wash day'}</div></div>
-      <div class="tile"><div class="k">💇🏾‍♀️ Style</div><div class="v">${N.style ? esc(N.style.style || 'In') : 'Out'}</div><div class="h">${N.style ? `${sd} days in${PROTECTIVE.has(N.style.style) ? `, out by ${esc(shortDate(addDays(N.style.date, 42)))}` : ''}` : 'no protective style in'}</div></div>
+      <div class="tile"><div class="k">💇🏾‍♀️ Style</div><div class="v">${N.style ? (() => { const l = stylesOf(N.style); return l.length ? esc(l[0]) + (l.length > 1 ? ` <small title="${esc(styleTxt(N.style))}">+${l.length - 1}</small>` : '') : 'In'; })() : 'Out'}</div><div class="h">${N.style ? `${sd} days in${isProtective(N.style) ? `, out by ${esc(shortDate(addDays(N.style.date, 42)))}` : ''}` : 'no protective style in'}</div></div>
       <div class="tile"><div class="k">📏 Length</div><div class="v">${(() => { const x = N.l.filter(r => num(r.length)).pop(); return x ? x.length + ' cm' : '–'; })()}</div><div class="h">stretched, measured monthly</div></div></div>
-      ${sd != null && PROTECTIVE.has(N.style.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: N.style.style })}</div>` : ''}
+      ${sd != null && isProtective(N.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: stylesOf(N.style) })}</div>` : ''}
       <div class="lplanhead">${newBtn('hairlog', '🚿 Wash day', { type: 'Wash day' })}${newBtn('hairlog', '💧 Refresh', { type: 'Refresh' })}${newBtn('hairlog', '🫒 Scalp oil', { type: 'Scalp oil' })}${newBtn('hairlog', '🌙 Night routine', { type: 'Night routine' })}${newBtn('hairlog', '💇🏾‍♀️ Style in', { type: 'Style in' })}</div>
       <div class="panels">${areaRoutines('Hair')}
-      ${panel('Your hair products', prods.length ? `<div class="lrows">${prods.map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b><span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
+      ${panel('Your hair products', prods.length ? `${useFilterHTML(prods, L.hairUse, 'data-hairuse')}<div class="lrows">${prods.filter(b => !L.hairUse || useOf(b) === L.hairUse).map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b>${useTag(b)}<span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
       ${panel('Wash day rhythm', `<div class="fset"><div><b>Wash day every</b><span>The app counts from your last wash day.</span></div><select class="pill" data-hairevery>${[7, 10, 14, 21].map(n => `<option value="${n}" ${N.every === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></div>`)}</div>`;
   } else if (H === 'diary') {
     body = `<div class="lplanhead">${newBtn('hairlog', '+ Entry')}</div>${logRows(byDate('hairlog'), r => thumbs(r, ['front', 'back', 'side'])) || quiet('Log your first wash day with a few photos.')}`;
@@ -12245,11 +12558,14 @@ function hairPage(host) {
     const prod = new Map(); for (const r of wash) { const s = scoreAvg(r, ['moisture', 'breakage', 'tangles', 'shine']); if (s == null) continue; for (const id of [].concat(r.steps || [])) { const e = prod.get(id) || []; e.push(s); prod.set(id, e); } }
     const pr = [...prod.entries()].map(([id, v]) => [relName(id), avgOf(v), v.length]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
     const pairs = N.l.filter(r => r.type === 'Style in').map(i => { const o = N.l.find(r => r.type === 'Style out' && r.date >= i.date); return { i, o, days: diffDays(i.date, o ? o.date : t), score: o ? scoreAvg(o, ['moisture', 'breakage', 'tangles', 'shine']) : null }; });
+    const sc = new Map(); for (const r of N.l) if (r.type !== 'Style out') for (const x of stylesOf(r)) sc.set(x, (sc.get(x) || 0) + 1);
+    const styleN = [...sc.entries()].sort((a, b) => b[1] - a[1]);
     const withP = N.l.filter(r => r.front || r.back || r.side), a = withP[0], z = withP[withP.length - 1];
     const fig = (r, k) => r?.[k] ? `<figure class="sdfig"><img data-spath="${esc(r[k])}" alt=""><figcaption>${esc(niceDate(r.date))}</figcaption></figure>` : '';
     body = `<div class="panels">${panel('📏 Length over time', aLine(len.map(r => r.date), len.map(r => num(r.length)), { label: 'Length', unit: ' cm' }))}
       ${panel('🧴 What works', pr.length ? `<div class="lrows">${pr.map(([n, v, c]) => `<div class="lrow"><span class="lmain"><b>${esc(n)}</b><span>${c} wash ${c === 1 ? 'day' : 'days'}</span></span><span class="lside">${emoOf('hair', v)} ${r1(v)}/5</span></div>`).join('')}</div><p class="lnone">How your hair felt on wash days with each product (moisture, breakage, detangling, shine).</p>` : quiet('Log your wash days with the products you used and how your hair felt.'))}
-      ${panel('💇🏾‍♀️ Styles', pairs.length ? `<div class="lrows">${pairs.reverse().map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.i.style || 'Style')}</b><span>${esc(niceDate(x.i.date))} · ${x.days} days${x.o ? '' : ' (still in)'}</span></span><span class="lside">${x.score != null ? emoOf('hair', x.score) + ' after' : ''}</span></div>`).join('')}</div>` : quiet('Log Style in and Style out to see how long your styles stay in.'))}
+      ${styleN.length ? panel('💇🏾‍♀️ Styles you wore', `<div class="lwrap">${styleN.map(([x, n]) => `<span class="chip on">${esc(x)} <b>×${n}</b></span>`).join('')}</div><p class="lnone">Every style you picked counts, also when you mixed two.</p>`) : ''}
+      ${panel('💇🏾‍♀️ Styles', pairs.length ? `<div class="lrows">${pairs.reverse().map(x => `<div class="lrow"><span class="lmain"><b>${esc(styleTxt(x.i) || 'Style')}</b><span>${esc(niceDate(x.i.date))} · ${x.days} days${x.o ? '' : ' (still in)'}</span></span><span class="lside">${x.score != null ? emoOf('hair', x.score) + ' after' : ''}</span></div>`).join('')}</div>` : quiet('Log Style in and Style out to see how long your styles stay in.'))}
       ${withP.length > 1 ? panel('📸 Before and after', ['front', 'back', 'side'].map(k => a[k] && z[k] ? `<p class="dsub">${k}</p><div class="sdcompare">${fig(a, k)}${fig(z, k)}</div>` : '').join('') || quiet('Take photos from the same side to compare.')) : ''}</div>`;
   } else body = `<div class="panels">${resTips(HAIR_RES, 'Hair')}${resLinks('Hair')}</div>`;
   host.innerHTML = `<div class="viewhead"><h1>Hair</h1><span class="sub">4c, wash day every ${N.every} days</span></div>${hairTopHTML(N)}${tabsHTML('data-hairt', H, [['routine', 'Routine'], ['diary', 'Diary'], ['stats', 'Analysis'], ['res', 'Resources']])}${body}`;
@@ -12328,9 +12644,9 @@ function bitsBody() {
     body = NPARTS.map(([p, ic]) => { const l = bits.filter(r => [].concat(r.steps || []).includes(p)); return l.length ? `<p class="nstep">${ic} ${esc(p)}</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(r.shape || titleOf(r))}</b>${pill(r)}${num(r.count) > 1 ? ` <em>×${num(r.count)}</em>` : ''}<small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></span></button>`).join('')}` : ''; }).join('')
       + (() => { const l = bits.filter(r => ![].concat(r.steps || []).length); return l.length ? `<p class="nstep">• No step yet</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(titleOf(r))}</b>${pill(r)}</span></button>`).join('')}` : ''; })();
   } else {
-    body = `<div class="ncards">${bits.map(r => `<button class="ncard" data-nbit="${r.id}"><div class="nimg" style="background:color-mix(in srgb, ${gritCol(r.grit)} 18%, var(--surface))">${r.photo ? `<img src="${esc(photoURL(r.photo))}" alt="" loading="lazy">` : `<span>${bitGlyph(r)}</span>`}${num(r.count) > 1 ? `<em>×${num(r.count)}</em>` : ''}</div><div class="nbd"><b>${esc(r.shape || titleOf(r))}</b><div class="ntags">${pill(r)}${r.material ? `<span>${esc(r.material)}</span>` : ''}${[].concat(r.steps || []).map(s => `<span>${esc(s)}</span>`).join('')}</div><small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></div></button>`).join('')}</div>`;
+    body = `<div class="ncards">${bits.map(r => `<button class="ncard" data-nbit="${r.id}"><div class="nimg" style="background:color-mix(in srgb, ${gritCol(r.grit)} 18%, var(--surface))">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy">` : `<span>${bitGlyph(r)}</span>`}${num(r.count) > 1 ? `<em>×${num(r.count)}</em>` : ''}</div><div class="nbd"><b>${esc(r.shape || titleOf(r))}</b><div class="ntags">${pill(r)}${r.material ? `<span>${esc(r.material)}</span>` : ''}${[].concat(r.steps || []).map(s => `<span>${esc(s)}</span>`).join('')}</div><small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></div></button>`).join('')}</div>`;
   }
-  return tools + dupHTML + body;
+  return tools + guessCards() + dupHTML + body;
 }
 function bitSheet(id) {
   const r = L.byId[id]; if (!r) return; const g = bitGuide(r.shape), n = Math.max(1, num(r.count) || 1), worn = num(r.worn) || 0, spare = num(r.spare) || 0, uses = num(r.uses) || 0, life = bitLife(r);
@@ -12372,8 +12688,8 @@ function colorsBody() {
   const l = all.filter(c => (!F2.finish || (F2.finish === 'wil' ? c.wanted : c.finish === F2.finish)) && (!F2.set || c.set === F2.set)).sort(colorSort);
   const chips = `<div class="nchips"><button class="chip ${!F2.finish ? 'on' : ''}" data-ncf="">All ${all.length}</button>${NFINISH.filter(f => all.some(c => c.finish === f)).map(f => `<button class="chip ${F2.finish === f ? 'on' : ''}" data-ncf="${esc(f)}">${esc(f)}</button>`).join('')}${all.some(c => c.wanted) ? `<button class="chip ${F2.finish === 'wil' ? 'on' : ''}" data-ncf="wil">🛒 Want</button>` : ''}</div>
     ${sets.length ? `<div class="nchips">${sets.map(s => `<button class="chip nsetchip ${F2.set === s.id ? 'on' : ''}" style="--sc:${hexOk(s.color) || '#6b4a3c'}" data-ncs="${s.id}"><i></i>${esc(nSetCode(s))}</button>`).join('')}</div>` : ''}`;
-  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button><button class="btn small" data-ncompare>Compare</button></div>`;
-  if (!all.length && v !== 'sets') return tools + `<div class="emptyx"><p class="ebig">🎨</p><p><b>No colours yet.</b> Paste a link of a colour, or add a whole set with a photo of the colour chart.</p><button class="btn primary" data-nsetnew>+ Add a set</button></div>`;
+  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button><button class="btn small" data-ncollnew>+ From a collection link</button><button class="btn small" data-ncompare>Compare</button></div>`;
+  if (!all.length && v !== 'sets') return tools + collCards() + `<div class="emptyx"><p class="ebig">🎨</p><p><b>No colours yet.</b> Paste a link of a colour, or add a whole set with a photo of the colour chart.</p><button class="btn primary" data-nsetnew>+ Add a set</button></div>`;
   // almost the same colour in two different sets
   const ok = new Set(nailPrefs().okPairs || []), pairs = [];
   for (let i = 0; i < all.length && pairs.length < 3; i++) for (let j = i + 1; j < all.length && pairs.length < 3; j++) { const a = all[i], b = all[j]; if (!a.hex || !b.hex || a.set === b.set || a.wanted || b.wanted) continue; const k = [a.id, b.id].sort().join('|'); if (!ok.has(k) && deltaE(a.hex, b.hex) < 5) pairs.push([a, b, k]); }
@@ -12387,7 +12703,7 @@ function colorsBody() {
     const pin = c => { const x = hexHsl(c.hex); if (!x) return ''; const r = 30 + 70 * (1 - Math.abs(x.l - .5) * 2) * Math.min(1, x.s + .2), a = (x.h - 90) * Math.PI / 180; return `<button class="npin" style="left:${50 + r / 2 * Math.cos(a)}%;top:${50 + r / 2 * Math.sin(a)}%;background:${hexOk(c.hex)}" data-act="open" data-id="${c.id}" title="${esc(titleOf(c))}"></button>`; };
     body = `<div class="nwheel">${l.map(pin).join('')}</div><p class="lnone" style="text-align:center">${miss.length ? 'You don\'t have any ' + miss.join(', ') + '.' : 'You have something from every colour family 🎉'}</p>`;
   } else body = sets.length ? `<div class="nsetlist">${sets.map(s => { const cs = nColorsOf(s.id).sort((a, b) => (Number(a.num) || 0) - (Number(b.num) || 0)); return `<div class="nsetcard"><div class="nsethead"><span class="nbadge" style="background:${hexOk(s.color) || '#6b4a3c'}">${esc(nSetCode(s))}</span><b>${esc(s.name || 'Set')}</b><span class="spacer"></span><button class="chip small" data-nsetfill="${s.id}">Add colours</button><button class="chip small" data-nstick="${s.id}">Stickers</button><button class="chip small" data-act="open" data-id="${s.id}">Edit</button></div><p class="lnone">${esc([s.brand, plural(cs.length, 'colour', 'colours') + (num(s.size) ? ' of ' + num(s.size) : '')].filter(Boolean).join(' · '))}</p><div class="nmini">${cs.map(c => `<i style="background:${hexOk(c.hex) || '#ddd'}" title="${esc(nCode(c))}"></i>`).join('')}</div></div>`; }).join('')}</div>` : `<p class="lnone">No sets yet. Tap + Set.</p>`;
-  return tools + (v === 'sets' ? '' : chips) + warn + body;
+  return tools + collCards() + (v === 'sets' ? '' : chips) + warn + body;
 }
 // a set: new or existing, then its numbers: from a photo of the colour card (tap the first and the last swatch) or one by one with the camera as a pipette
 function setNewSheet() {
@@ -12452,14 +12768,14 @@ function thingsBody() {
   const all = recs('nprods'), grp = c => NPROD_CATS.find(g => g[1].includes(c))?.[0] || 'Overig';
   const tools = `<div class="ntools"><span class="spacer"></span>${NPROD_CATS.map(([g, l]) => `<button class="btn small" data-lnew="nprods" data-pre='${esc(JSON.stringify({ cat: l[0] }))}'>+ ${esc(g.split(' ')[0])}</button>`).join('')}</div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🧴</p><p><b>No supplies yet.</b> Add your base, top, builder, prep liquids, nail art and devices, and you see what is nearly empty.</p></div>`;
-  return tools + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<button class="nrow" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b><small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>`; }).join('')}` : ''; }).join('');
+  return tools + useFilterHTML(all, L.nUse, 'data-nailuse') + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g && (!L.nUse || useOf(r) === L.nUse)); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<div class="nrow"><button type="button" class="nrowm" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b>${useTag(r)}<small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>${leftChip(r)}</div>`; }).join('')}` : ''; }).join('');
 }
 
 // tutorials: rows per category, a grid with chips, and on the steps of your routines
 function tutsBody() {
   const v = nView('tuts', 'rows'), F2 = L.nTutF ||= { cat: '', st: '' }, all = recs('ntuts');
   const cats = [...new Set([...NTUT_CATS.map(c => c[0]), ...all.flatMap(r => [].concat(r.cats || []))])];
-  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
+  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(C.photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
   const tools = `<div class="ntools">${tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid']])}<span class="spacer"></span><button class="btn small primary" data-ntutlink>+ Link</button></div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🎬</p><p><b>No tutorials yet.</b> Paste a link from TikTok, YouTube or Instagram. The app adds it straight away, and overnight the steps and category are added.</p><button class="btn primary" data-ntutlink>+ Paste a link</button></div>`;
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
@@ -12485,16 +12801,83 @@ async function tutToRoutine(id) {
   await save(L.byId[rid], { parts: NPARTS.map(p => p[0]).filter(p => parts.includes(p)) }); C.toast('📋 Routine made. Give it a quick check.'); L.nailT = 'routines'; C.render(); routineBuilder(rid);
 }
 
+/* drafts from the nightly round: a routine read from a tutorial (sug true, with its own sug steps), a shape guess for a bit
+   from its photo, and the colours of a collection link. All stay suggestions until she accepts them. */
+const nDrafts = () => L.all.filter(r => r.kind === 'nroutines' && r.sug === true);
+const nGuesses = () => recs('nbits').filter(r => r.shapeGuess && !r.guessOk && (!r.shape || r.shapeAsk));
+const nCollsFound = () => recs('ncolls').filter(c => !c.hidden && (c.found || []).length);
+const nDraftSteps = id => L.all.filter(s => s.kind === 'nsteps' && s.sug && [].concat(s.only || []).includes(id));
+function draftCard(r) {
+  const t = L.byId[r.fromTut], st = routineSteps(r), mins = st.reduce((n, s) => n + (num(s.minutes) || 0), 0), more = st.length - 8;
+  return `<div class="sugcard ndraft"><div class="ndrafth"><b>✨ Draft from ${esc(t ? titleOf(t) : titleOf(r))}</b><small>${esc([titleOf(r), plural(st.length, 'step', 'steps'), mins ? '± ' + mins + ' min' : ''].filter(Boolean).join(' · '))}</small></div>
+    <ol class="ndsteps">${st.slice(0, 8).map(s => { const b = s.bit && L.byId[s.bit]; return `<li><i style="background:${partOf(s.part)[2]}"></i><span><b>${esc(s.name || 'Step')}</b><small>${esc([s.part, b ? bitGlyph(b) + ' ' + titleOf(b) : '', s.minutes ? s.minutes + ' min' : '', relNames(s.prods).join(', ')].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ol>
+    ${more > 0 ? `<p class="lnone">+ ${plural(more, 'more step', 'more steps')}</p>` : ''}
+    <div class="lbar2"><button class="btn small primary" data-ndok="${r.id}">✓ Accept</button><button class="btn small" data-nbuild="${r.id}">Open</button><button class="btn small" data-ndskip="${r.id}">Skip</button></div></div>`;
+}
+async function draftAccept(id) {
+  const r = L.byId[id]; if (!r) return;
+  await putMany([r, ...nDraftSteps(id)].map(x => ({ id: x.id, kind: x.kind, data: { ...dataOf(x), sug: false } })), null, 'Accepted ' + titleOf(r));
+  C.toast('📋 Routine added');
+}
+async function draftSkip(id) {
+  const r = L.byId[id]; if (!r) return;
+  const own = L.all.filter(s => s.kind === 'nsteps' && (s.sug || [].concat(s.only || []).length === 1) && [].concat(s.only || []).includes(id));
+  L.batch = true; try { for (const s of own) await del(s.id); await del(id); } finally { L.batch = false; }
+  C.toast('Skipped');
+}
+function guessCards() {
+  const l = nGuesses(); if (!l.length) return '';
+  return `<div class="nguesses">${l.map(r => `<div class="sugcard nguess">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy">` : `<span class="nic">${bitGuide(r.shapeGuess)?.[1] || '🔩'}</span>`}<div class="ngb"><b>Looks like a ${esc(r.shapeGuess)}${r.gritGuess ? ` (${esc(r.gritGuess)})` : ''}. Right?</b>${r.guessWhy ? `<small>${esc(r.guessWhy)}</small>` : ''}<div class="lbar2"><button class="btn small primary" data-nbyes="${r.id}">✓ Yes</button><button class="btn small" data-nbother="${r.id}">Other shape</button></div></div></div>`).join('')}</div>`;
+}
+async function guessYes(id) {
+  const r = L.byId[id]; if (!r) return; const g = bitGuide(r.shapeGuess), has = v => v != null && v !== '' && [].concat(v).length;
+  await save(r, { shape: r.shapeGuess, grit: r.gritGuess || r.grit || g?.[4] || '', steps: has(r.steps) ? r.steps : g?.[3] || [], use: r.use || g?.[2] || '', rpm: r.rpm || g?.[5] || '', shapeAsk: false, guessOk: true });
+  C.toast('🔩 ' + r.shapeGuess + ' saved');
+}
+function collCards() {
+  const l = recs('ncolls').filter(c => !c.hidden), found = l.filter(c => (c.found || []).length), wait = l.filter(c => !c.collDone), fail = l.filter(c => c.collDone && !(c.found || []).length);
+  const card = c => { const set = c.set && L.byId[c.set]; return `<div class="sugcard ncoll" data-ncoll="${c.id}"><div class="ndrafth"><b>🎨 Colours from ${esc(c.name || hostOf(c.url || '') || 'a collection')}: add?</b><small>${esc([plural(c.found.length, 'colour', 'colours'), set ? 'to set ' + nSetCode(set) : ''].filter(Boolean).join(' · '))}</small></div>
+    <div class="nswatches">${c.found.map((x, i) => `<label class="nswatch"><input type="checkbox" checked data-ncsw="${i}"><i style="--c:${hexOk(x.hex) || '#ccc'}"></i><small>${esc([x.code, x.name].filter(Boolean).join(' ') || 'Colour')}</small></label>`).join('')}</div>
+    <div class="lbar2"><button class="btn small primary" data-ncolladd="${c.id}">Add selected</button><button class="btn small" data-ncollskip="${c.id}">Skip</button></div></div>`; };
+  return (found.length ? `<div class="ndrafts">${found.map(card).join('')}</div>` : '')
+    + fail.map(c => `<div class="nwarn">🎨 <b>${esc(c.name || hostOf(c.url || ''))}</b>: no colours found${c.problem ? ' (' + esc(c.problem) + ')' : ''}. <button class="chip small" data-ncollskip="${c.id}">OK</button></div>`).join('')
+    + (wait.length ? `<p class="lnone nwait">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
+}
+async function collAdd(id, box) {
+  const c = L.byId[id]; if (!c) return; const pick = [...box.querySelectorAll('[data-ncsw]:checked')].map(i => c.found[+i.dataset.ncsw]).filter(Boolean);
+  const set = c.set && L.byId[c.set], now = Date.now();
+  const rows = pick.map(x => ({ id: C.uuid(), kind: 'ncolors', data: { created: now, name: x.name || '', hex: hexOk(x.hex), ...(NFINISH.includes(x.finish) ? { finish: x.finish } : {}), ...(set ? { set: set.id, brand: set.brand || '' } : {}), ...(x.code ? { num: x.code } : {}), ...(x.photo ? { photo: x.photo } : {}), url: c.url || '', type: 'Gel polish' } }));
+  if (rows.length) await putMany(rows, null, `Added ${plural(rows.length, 'colour', 'colours')}`);
+  await save(c, { hidden: true, added: rows.length });
+  C.toast(rows.length ? `🎨 ${plural(rows.length, 'colour', 'colours')} added` : 'Nothing picked');
+}
+function collLinkSheet() {
+  const sets = recs('nsets');
+  const sh = C.sheet({ title: 'Colours from a collection', body: `<form data-ncollform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the collection link" required autofocus><input class="finp" name="name" placeholder="Name (optional)"><select class="pill" name="set"><option value="">No set</option>${sets.map(x => `<option value="${x.id}">${esc(nSetCode(x) + ' · ' + (x.name || ''))}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">Tonight the night round reads the colours. Tomorrow you tick the ones you want.</p>` });
+  sh.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target), url = String(f.get('url') || '').trim(); if (!url) return;
+    await create('ncolls', { url, name: String(f.get('name') || '').trim(), set: f.get('set') || '' }); C.closeSheet(); C.toast('🎨 Saved. Tonight the night round reads the colours.'); C.render(); });
+}
+// a tutorial's detail: ask the nightly round for a draft routine
+function tutMagic(r) {
+  const d = nDrafts().find(x => x.fromTut === r.id);
+  if (d) return `<p class="lnone">✨ A draft routine from this video waits in Routines.</p>`;
+  if (!r.draftDone) return `<p class="lnone">🪄 Tonight the night round reads this video${r.draftProblem ? '' : ' and can draft a routine'}.</p>`;
+  return `<button class="btn small" data-ntutdraft="${r.id}">🪄 Make a routine from this</button>${r.draftProblem ? `<p class="lnone">Last time: ${esc(r.draftProblem)}</p>` : ''}`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-ntutdraft]'); if (!b || !C) return; const r = L.byId[b.dataset.ntutdraft]; if (!r) return;
+  await save(r, { draftDone: false, draftProblem: '' }); C.closeSheet(); C.toast('🪄 Tonight the night round makes a draft routine'); C.render(); });
+
 // routines: sets made of blocks per part; a step without "only" is shared by every routine with that part
-const stepsFor = (rt, part) => recs('nsteps').filter(s => s.part === part && (![].concat(s.only || []).length || [].concat(s.only || []).includes(rt.id))).sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99));
+const stepsFor = (rt, part) => L.all.filter(s => s.kind === 'nsteps' && (rt.sug ? [].concat(s.only || []).includes(rt.id) : !s.sug || [].concat(s.only || []).includes(rt.id))).filter(s => s.part === part && (![].concat(s.only || []).length || [].concat(s.only || []).includes(rt.id))).sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99));
 const routineSteps = rt => [].concat(rt.parts || []).flatMap(p => stepsFor(rt, p));
 function routinesBody() {
   const all = recs('nroutines');
   const tools = `<div class="ntools"><span class="spacer"></span><button class="btn small primary" data-lnew="nroutines" data-pre='${esc(JSON.stringify({ parts: NPARTS.map(p => p[0]), emoji: '💅' }))}'>+ Routine</button><button class="btn small" data-ntutlink="routine">+ From a video</button></div>`;
-  const fromVid = recs('ntuts').filter(t => t.steps && t.makeRoutine && !recs('nroutines').some(r => r.url === t.url));
+  const fromVid = recs('ntuts').filter(t => t.steps && t.makeRoutine && !recs('nroutines').some(r => r.url === t.url) && !nDrafts().some(d => d.fromTut === t.id));
   const ask = fromVid.map(t => `<div class="nwarn">🎬 <b>New routine from video:</b> ${esc(titleOf(t))}. Is this right? <button class="chip small primary" data-ntut2r="${t.id}">Make routine</button></div>`).join('');
-  if (!all.length) return tools + ask + `<div class="emptyx"><p class="ebig">📋</p><p><b>No routines yet.</b> Build one per treatment, like BIAB fill or gel polish. You share the blocks per part between routines.</p><div class="lwrap">${['BIAB fill', 'New gel polish', 'Acrylic full set'].map(n => `<button class="chip" data-nrtex="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
-  return tools + ask + `<div class="nroutines">${all.map(r => { const st = routineSteps(r), done = byDate('naillog').filter(x => x.routine === r.id).length, mins = num(r.minutes) || st.reduce((n, s) => n + (num(s.minutes) || 0), 0);
+  const drafts = nDrafts(), dr = drafts.length ? `<div class="ndrafts">${drafts.map(draftCard).join('')}</div>` : '';
+  if (!all.length) return tools + dr + ask + `<div class="emptyx"><p class="ebig">📋</p><p><b>No routines yet.</b> Build one per treatment, like BIAB fill or gel polish. You share the blocks per part between routines.</p><div class="lwrap">${['BIAB fill', 'New gel polish', 'Acrylic full set'].map(n => `<button class="chip" data-nrtex="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
+  return tools + dr + ask + `<div class="nroutines">${all.map(r => { const st = routineSteps(r), done = byDate('naillog').filter(x => x.routine === r.id).length, mins = num(r.minutes) || st.reduce((n, s) => n + (num(s.minutes) || 0), 0);
     return `<div class="nrt"><div class="nrth"><b>${esc(r.emoji || '💅')} ${esc(titleOf(r))}</b><small>${mins ? '± ' + mins + ' min · ' : ''}${plural(st.length, 'step', 'steps')}${done ? ' · ' + done + ' times done' : ''}</small></div><div class="nblocks">${[].concat(r.parts || []).map(p => `<span style="background:${partOf(p)[2]}">${esc(p)} <i>${stepsFor(r, p).length}</i></span>`).join('')}</div><div class="lbar2"><button class="btn small primary" data-nrun="${r.id}">▶ Start</button><button class="btn small" data-nbuild="${r.id}">Build</button></div></div>`; }).join('')}</div>`;
 }
 function routineBuilder(rid) {
@@ -12504,19 +12887,20 @@ function routineBuilder(rid) {
       <p class="lnone">${[].concat(r.parts || []).includes(part) ? 'Steps without "only here" apply in every routine with this part.' : `${esc(part)} is not in this routine yet. <button class="chip small" data-nbon>Turn on</button>`}</p>
       ${st.map((s, i) => `<div class="nbstep"><span class="num">${i + 1}</span><button class="lmain" data-act="open" data-id="${s.id}"><b>${esc(s.name || 'Step')}</b><span>${esc([s.bit && L.byId[s.bit] ? bitGlyph(L.byId[s.bit]) + ' ' + titleOf(L.byId[s.bit]) : '', s.minutes ? '⏱ ' + s.minutes + ' min' : '', relNames(s.prods).join(', '), s.tut ? '🎬' : '', [].concat(s.only || []).length ? 'only here' : 'shared'].filter(Boolean).join(' · '))}</span></button><button class="iconbtn" data-nbmv="${s.id}" data-d="-1" aria-label="Up">↑</button><button class="iconbtn" data-nbmv="${s.id}" data-d="1" aria-label="Down">↓</button></div>`).join('') || '<p class="lnone">No steps yet.</p>'}
       <div class="lbar2"><button class="btn small primary" data-nbadd>+ Step</button><button class="btn small" data-nbadd="only">+ Step only for this routine</button></div>`; };
-  const sh = C.sheet({ title: 'Build: ' + titleOf(rt), body: `<div data-nbbody>${draw()}</div>`, foot: `<div class="spacer"></div><button class="btn primary" data-nrun="${rid}">▶ Start</button>` }), redraw = () => { sh.querySelector('[data-nbbody]').innerHTML = draw(); };
+  const sh = C.sheet({ title: 'Build: ' + titleOf(rt), body: `<div data-nbbody>${draw()}</div>`, foot: rt.sug ? `<button class="btn" data-ndskip="${rid}">Skip</button><div class="spacer"></div><button class="btn primary" data-ndok="${rid}">✓ Accept</button>` : `<div class="spacer"></div><button class="btn primary" data-nrun="${rid}">▶ Start</button>` }), redraw = () => { sh.querySelector('[data-nbbody]').innerHTML = draw(); };
   sh.addEventListener('click', async e => {
     const p = e.target.closest('[data-nbp]'); if (p) { L.nbPart = p.dataset.nbp; return redraw(); }
     if (e.target.closest('[data-nbon]')) { const r = L.byId[rid]; await save(r, { parts: NPARTS.map(x => x[0]).filter(x => [].concat(r.parts || []).includes(x) || x === L.nbPart) }); return redraw(); }
-    const a = e.target.closest('[data-nbadd]'); if (a) { const st = stepsFor(L.byId[rid], L.nbPart); C.closeSheet(); return openEditor('nsteps', null, { part: L.nbPart, order: st.length + 1, ...(a.dataset.nbadd === 'only' ? { only: [rid] } : {}) }); }
+    const a = e.target.closest('[data-nbadd]'); if (a) { const st = stepsFor(L.byId[rid], L.nbPart); C.closeSheet(); return openEditor('nsteps', null, { part: L.nbPart, order: st.length + 1, ...(L.byId[rid]?.sug ? { only: [rid], sug: true } : a.dataset.nbadd === 'only' ? { only: [rid] } : {}) }); }
     const m = e.target.closest('[data-nbmv]'); if (m) { const st = stepsFor(L.byId[rid], L.nbPart), i = st.findIndex(s => s.id === m.dataset.nbmv), j = i + Number(m.dataset.d); if (j < 0 || j >= st.length) return;
       [st[i], st[j]] = [st[j], st[i]]; for (let k = 0; k < st.length; k++) if (num(st[k].order) !== k + 1) await save(st[k], { order: k + 1 }); return redraw(); }
     const run = e.target.closest('[data-nrun]'); if (run) { C.closeSheet(); doMode(run.dataset.nrun); }
+    const ok = e.target.closest('[data-ndok], [data-ndskip]'); if (ok) { C.closeSheet(); ok.dataset.ndok ? await draftAccept(rid) : await draftSkip(rid); C.render(); }
   });
 }
 // do-mode: one step at a time, big, with the bit, the speed and a timer; on the iPad the holder and the video sit next to it
 function doMode(rid) {
-  const rt = L.byId[rid]; if (!rt) return; const st = routineSteps(rt); if (!st.length) { C.toast('This routine has no steps yet.'); return routineBuilder(rid); }
+  const rt = L.byId[rid]; if (!rt) return; if (rt.sug) return routineBuilder(rid); const st = routineSteps(rt); if (!st.length) { C.toast('This routine has no steps yet.'); return routineBuilder(rid); }
   let i = 0, left = 0, timer = null, started = Date.now(); const usedBits = new Set();
   const wide = innerWidth >= 900, slots = holderSlots();
   const draw = () => { const s = st[i], b = s.bit && L.byId[s.bit], g = b && bitGuide(b.shape), t = s.tut && L.byId[s.tut], slot = b && slots.find(x => x.b.id === b.id)?.slot;
@@ -12526,7 +12910,7 @@ function doMode(rid) {
       ${s.tip ? `<p class="ndotip">${esc(s.tip)}</p>` : ''}${relNames(s.prods).length ? `<p class="ndotip">🧴 ${esc(relNames(s.prods).join(', '))}</p>` : ''}
       ${left ? `<div class="ndotm" data-ntm>${String(Math.floor(left / 60)).padStart(2, '0')}:00</div><div class="ndoprog"><i data-ntp style="width:0%"></i></div>` : ''}
       <div class="ndob"><button class="btn" data-ndo="back" ${i ? '' : 'disabled'}>← Back</button>${left ? '<button class="btn" data-ndo="time">⏱ Start timer</button>' : ''}<button class="btn primary" data-ndo="next">✓ ${i === st.length - 1 ? 'Done' : 'Next'}</button>${t?.url && !wide ? `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">🎬 Video</a>` : ''}</div></div>`;
-    const side = wide ? `<div class="ndoside">${t ? `<a class="ndovid" href="${esc(t.url)}" target="_blank" rel="noopener" ${t.photo ? `style="background-image:url('${esc(photoURL(t.photo))}')"` : ''}><span>▶</span></a><b>${esc(titleOf(t))}</b>` : '<p class="lnone">No video for this step.</p>'}
+    const side = wide ? `<div class="ndoside">${t ? `<a class="ndovid" href="${esc(t.url)}" target="_blank" rel="noopener" ${t.photo ? `style="background-image:url('${esc(C.photoURL(t.photo))}')"` : ''}><span>▶</span></a><b>${esc(titleOf(t))}</b>` : '<p class="lnone">No video for this step.</p>'}
       <div class="nholder mini">${slots.map(x => `<span class="nslot ${b && x.b.id === b.id ? 'lit' : ''}"><span class="n">${x.slot}</span><span class="glyph">${bitGlyph(x.b)}</span></span>`).join('')}</div></div>` : '';
     return wide ? `<div class="ndowide">${main}${side}</div>` : main; };
   const sh = C.sheet({ title: (rt.emoji || '💅') + ' ' + titleOf(rt), body: `<div data-ndobody>${draw()}</div>` }), body = sh.querySelector('[data-ndobody]');
@@ -12560,13 +12944,15 @@ function nailsOverview() {
   const pickC = worn60.length ? worn60[new Date().getDate() % worn60.length] : null;
   const insp = pickT || pickC ? `<div class="ninsp">${pickT ? `<button class="nrow" data-act="open" data-id="${pickT.id}"><span class="nic">🎬</span><span><b>Try this: ${esc(titleOf(pickT))}</b><small>${esc(tutSource(pickT.url))}</small></span></button>` : ''}${pickC ? `<button class="nrow" data-act="open" data-id="${pickC.id}"><span class="nic"><i class="ndot big" style="background:${hexOk(pickC.hex) || '#ccc'}"></i></span><span><b>Not worn for a while: ${esc(nCode(pickC) || titleOf(pickC))}</b><small>${esc(titleOf(pickC))}</small></span></button>` : ''}</div>` : '';
   const lowHTML = low.length ? `<p class="nstep">Nearly empty</p>${low.map(r => `<div class="nrow"><span class="nic">🧴</span><span><b>${esc(titleOf(r))}</b><small>${num(r.left)}% over</small></span><button class="chip small" data-nwish="${r.id}">+ Wishlist</button></div>`).join('')}` : '';
-  return hero + nailSetsHTML() + tiles + insp + lowHTML;
+  const dN = nDrafts().length, gN = nGuesses().length, cN = nCollsFound().length, sN = dN + gN + cN;
+  const sug = sN ? `<div class="sugbar"><span>✨ <b>${plural(sN, 'draft', 'drafts')}</b> from the night round to check. Nothing counts until you accept it.</span><span class="lwrap">${dN ? `<button class="btn small" data-nailtab="routines">📋 ${plural(dN, 'routine', 'routines')}</button>` : ''}${gN ? `<button class="btn small" data-nailtab="bits">🔩 ${plural(gN, 'bit', 'bits')}</button>` : ''}${cN ? `<button class="btn small" data-nailtab="colors">🎨 ${plural(cN, 'collection', 'collections')}</button>` : ''}</span></div>` : '';
+  return hero + sug + nailSetsHTML() + tiles + insp + lowHTML;
 }
 function nailsPage(host) {
   const T = L.nailT ||= 'ov', l = byDate('naillog'), ins = recs('ideas').filter(r => r.area === 'Nails');
   const lasted = l.map(nailDays).filter(x => x != null), mins = l.map(r => num(r.minutes)).filter(x => x != null);
   const card = r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>💅</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b><span>${esc(KINDS.naillog.sub(r))}</span>${[].concat(r.colors || []).length ? `<span class="nmini">${[].concat(r.colors).map(id => L.byId[id] ? `<i style="background:${hexOk(L.byId[id].hex) || '#ccc'}"></i>` : '').join('')}</span>` : ''}</div></button>`;
-  const body = T === 'ov' ? nailsOverview() : T === 'routines' ? routinesBody() : T === 'bits' ? bitsBody() : T === 'colors' ? colorsBody() : T === 'things' ? thingsBody() : T === 'tuts' ? tutsBody()
+  const body = T === 'ov' ? nailsOverview() : T === 'routines' ? routinesBody() : T === 'bits' ? bitsBody() : T === 'colors' ? colorsBody() : T === 'things' ? checkBanner('nails', 'nail supplies') + thingsBody() : T === 'tuts' ? tutsBody()
     : T === 'log' ? `<div class="tiles lt3"><div class="tile"><div class="k">💅 Sets</div><div class="v">${l.filter(r => ['Full set', 'Fill'].includes(r.what)).length}</div><div class="h">full sets and fills</div></div><div class="tile"><div class="k">⏳ Lasted</div><div class="v">${lasted.length ? Math.round(lasted.reduce((a, b) => a + b, 0) / lasted.length) : '–'}</div><div class="h">days on average</div></div><div class="tile"><div class="k">⏱ Time</div><div class="v">${mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : '–'}</div><div class="h">minutes on average</div></div></div>
       <div class="lplanhead">${newBtn('naillog', '+ Full set', { what: 'Full set' })}${newBtn('naillog', '+ Fill', { what: 'Fill' })}${newBtn('naillog', 'Off or broken', { what: 'Removed' })}</div>${l.length ? `<div class="lgrid">${l.map(card).join('')}</div>` : quiet('Log your sets, and you see how long they last and which colours work best.')}`
     : T === 'inspo' ? `<div class="lplanhead">${newBtn('ideas', '+ Inspiration', { area: 'Nails', what: 'Look' })}</div>${ins.length ? `<div class="lgrid">${ins.map(r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>✨</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b></div></button>`).join('')}</div>` : quiet('Save looks you want to try.')}`
@@ -12601,6 +12987,13 @@ function nailsPage(host) {
     if ((b = q('[data-ntut2r]'))) return tutToRoutine(b.dataset.ntut2r);
     if ((b = q('[data-nrtex]'))) { const n = b.dataset.nrtex, parts = /acryl/i.test(n) ? ['Prep', 'Application', 'Finish', 'Aftercare'] : NPARTS.map(p => p[0]); const id = await create('nroutines', { name: n, emoji: /acryl/i.test(n) ? '🧊' : /gel polish/i.test(n) ? '✨' : '💅', parts }); return routineBuilder(id); }
     if ((b = q('[data-nbuild]'))) { L.nbPart = ''; return routineBuilder(b.dataset.nbuild); }
+    if ((b = q('[data-ndok]'))) { await draftAccept(b.dataset.ndok); return redo(); }
+    if ((b = q('[data-ndskip]'))) { await draftSkip(b.dataset.ndskip); return redo(); }
+    if ((b = q('[data-nbyes]'))) { await guessYes(b.dataset.nbyes); return redo(); }
+    if ((b = q('[data-nbother]'))) { const r = L.byId[b.dataset.nbother]; if (r) await save(r, { guessOk: true, shapeAsk: false }); return openEditor('nbits', b.dataset.nbother); }
+    if (q('[data-ncollnew]')) return collLinkSheet();
+    if ((b = q('[data-ncolladd]'))) { await collAdd(b.dataset.ncolladd, b.closest('[data-ncoll]')); return redo(); }
+    if ((b = q('[data-ncollskip]'))) { const c = L.byId[b.dataset.ncollskip]; if (c) await save(c, { hidden: true, collDone: true }); return redo(); }
     if ((b = q('[data-nrun]'))) return doMode(b.dataset.nrun);
     if ((b = q('[data-nwish]'))) { const r = L.byId[b.dataset.nwish]; if (!r) return; await create('wishes', { name: titleOf(r), brand: r.brand || '', url: r.url || '', photo: r.photo || '', price: r.price || null, category: WISH_CATS.find(c => /beaut/i.test(c)) || WISH_CATS[0] }); C.toast('🛒 On your wishlist'); }
   });
@@ -13695,7 +14088,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, settingsPanels, allShops,
+  search, openFound, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   canBuyWish: () => fAccs().length > 0,
   // a new closet piece: recent spends that could be it (last 3 weeks, a clothing category or shop, or the shop or brand you typed; the closest amount first)
