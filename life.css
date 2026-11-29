@@ -2771,3 +2771,10 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 /* a small word before a number ("about −€2,416"): on its own line in narrow tiles so the amount fits */
 .tile .v .vpre { font-size: .55em; font-weight: 600; opacity: .75; letter-spacing: 0; }
 @media (max-width: 560px) { .tiles.lt3 .tile .v .vpre { display: block; font-size: 12px; line-height: 1.2; } .tiles.lt3 .tile { min-width: 0; } }
+/* follow-ups after cooking and training: the exercise above its next time; the suggested next time where you start */
+.fucard .fuk { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.wonext, .worow small.wonext { display: block; color: var(--accent); font-size: 12px; font-weight: 600; }
+b.wonext { display: inline; }
+.trnext { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.trnext > span { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; }
+.trnext small { color: var(--muted); font-size: 12px; }
