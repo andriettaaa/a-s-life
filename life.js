@@ -460,7 +460,8 @@ const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fi
 const APPT_EMO = { Dentist: '🦷', Doctor: '🩺', Hair: '💇🏾‍♀️', Nails: '💅', Physio: '🦵', Beauty: '✨', Massage: '💆🏾‍♀️', Therapy: '🛋', Other: '📅' };
 const NAIL_SHAPE = { Almond: '🥚', Oval: '⬭', Square: '⬜', Squoval: '▢', Coffin: '⚰️', Stiletto: '🔺', Round: '⚪' };
 const TASK_EMO = { Finances: '💶', Fitness: '🏋️', Growth: '🌱', Household: '🏠', Nutrition: '🥗', Planning: '🗓', Productivity: '⚡', 'Self-Care': '🛁' };
-const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', Body: '🛁', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
+const BODY_KINDS = { Teeth: [['Toothpaste', '🦷'], ['Toothbrush', '🪥'], ['Brush heads', '🔁'], ['Floss', '🧵'], ['Mouthwash', '🫧'], ['Tongue scraper', '👅']], Body: [['Shower gel', '🚿'], ['Deodorant', '🧴'], ['Body lotion', '🧴'], ['Body scrub', '🧽'], ['Razor', '🪒'], ['Foot care', '🦶'], ['Hand cream', '🤲']] };
+const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', Body: '🛁', Teeth: '🦷', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
 const WO_EMO = { Strength: '🏋️', Pilates: '🧘', Run: '🏃', Walk: '🚶', HIIT: '🔥', Yoga: '🧎', Cycling: '🚴', Stretching: '🤸', Sport: '⚽', Cardio: '❤️', Other: '✨' };
 const REC_EMO = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '🍎', Dessert: '🍰', 'Side Dish': '🥗', Appetizer: '🥟', Soup: '🍲', Baking: '🥐', Drink: '🥤', 'Sauce & Condiment': '🫙' };
 const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
@@ -610,7 +611,8 @@ const KINDS = {
     one: 'product', many: 'Beauty', facet: 'type', mainOnly: true,
     beforeSave: D => { if (D.ampm && !(D.amDays || []).length && !(D.pmDays || []).length) { if (D.ampm !== 'PM') D.amDays = [...WEEKDAYS]; if (D.ampm !== 'AM') D.pmDays = [...WEEKDAYS]; } if (D.openQ === 'Today' && !D.opened) D.opened = today(); if (D.openQ === 'Sealed') D.opened = ''; },
     fields: [F('url', 'Scan the barcode or paste a link', 'url', { paste: 1, scan: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }), F('brand', 'Brand', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
-      F('type', 'What is it', 'select', { options: ['Face', 'Hair', 'Body', 'Makeup', 'Fragrance', 'Nails', 'Other'], keep: 1, tiles: o => BEAUTY_EMO[o] || '✨', show: o => o === 'Fragrance' ? 'Scent' : o, main: 1 }),
+      F('type', 'What is it', 'select', { options: ['Face', 'Hair', 'Body', 'Teeth', 'Makeup', 'Fragrance', 'Nails', 'Other'], keep: 1, tiles: o => BEAUTY_EMO[o] || '✨', show: o => o === 'Fragrance' ? 'Scent' : o, main: 1 }),
+      F('bodyKind', 'Kind', 'select', { options: [...BODY_KINDS.Teeth, ...BODY_KINDS.Body].map(x => x[0]), tiles: o => [...BODY_KINDS.Teeth, ...BODY_KINDS.Body].find(x => x[0] === o)?.[1] || '✨', keep: 1, main: 1, when: D => ['Teeth', 'Body'].includes(D.type) }),
       F('ampm', 'When', 'select', { options: ['AM', 'PM', 'Both'], keep: 1, seg: 1, main: 1, when: D => D.type !== 'Fragrance' }), F('openQ', 'Opened', 'select', { options: ['Sealed', 'Today', 'Earlier'], keep: 1, seg: 1, main: 1 }), F('opened', 'Opened on', 'date', { half: 1, main: 1, when: D => D.openQ === 'Earlier' }),
       F('variant', 'Variant or shade', 'text', { half: 1 }), F('size', 'Size', 'text', { half: 1 }),
       F('about', 'What it does', 'long', { rows: 3 }),
@@ -1224,6 +1226,14 @@ const KINDS = {
       F('score', 'Review', 'rating'), F('again', 'Buy again?', 'select', { options: ['Ja', 'Misschien', 'Nee'], half: 1 }), F('notes', 'Notes', 'long')],
     sub: r => [r.cat, r.brand, num(r.left) != null ? num(r.left) + '% over' : ''].filter(Boolean).join(' · ')
   },
+  devices: {
+    one: 'device', many: 'Devices', photo: 'photo',
+    fields: [F('type', 'What', 'select', { options: ['Electric toothbrush', 'Water flosser', 'Shaver', 'Hair dryer', 'Straightener', 'Other'], keep: 1, tiles: o => ({ 'Electric toothbrush': '🪥', 'Water flosser': '💦', Shaver: '🪒', 'Hair dryer': '💨', Straightener: '🔥' })[o] || '🔌', main: 1 }),
+      F('name', 'Name, e.g. Oral-B iO', 'text', { main: 1 }), F('headSince', 'New head or part since', 'date', { half: 1, main: 1 }), F('every', 'Replace every (days)', 'num', { half: 1, main: 1 }), F('spare', 'Spare heads', 'num', { half: 1, main: 1 }),
+      F('photo', 'Photo', 'photo'), F('url', 'Link', 'url'), F('price', 'Price', 'money', { half: 1 }), F('bought', 'Bought on', 'date', { half: 1 }), F('notes', 'Notes', 'long')],
+    sub: r => [r.type, r.headSince ? `head ${headAge(r)} days old` : ''].filter(Boolean).join(' · ')
+  },
+  brushlog: { one: 'brushing', many: 'Brushing', fields: [F('date', 'Date', 'date', { half: 1 }), F('time', 'Time', 'time', { half: 1 }), F('secs', 'Seconds', 'num', { half: 1 }), F('source', 'From', 'text', { half: 1 })], title: r => `Brushing ${r.time || ''}`.trim() },
   rtn: {
     one: 'routine', many: 'Routines',
     fields: [F('name', 'Name'), F('area', 'Kind', 'select', { options: ['Workout', 'Skin', 'Hair', 'Nails', 'Day', 'Cleaning'] }), F('notes', 'Notes', 'long')],
@@ -1709,7 +1719,7 @@ function skinOrder(list) {
   const ord = skinPlan()?.order || [], pos = b => { const i = ord.indexOf(b.id); return i < 0 ? 1000 + SKIN_STEPS.indexOf(b.step || 'Other') * 10 : i; };
   return [...list].sort((a, b) => pos(a) - pos(b) || norm(a.name).localeCompare(norm(b.name)));
 }
-const NOT_FACE = ['Body', 'Hair', 'Fragrance', 'Makeup', 'Nails'];
+const NOT_FACE = ['Body', 'Teeth', 'Hair', 'Fragrance', 'Makeup', 'Nails'];
 const skinSlot = (wd, eve) => skinOrder(recs('beauty').filter(b => skinUsable(b) && !NOT_FACE.includes(b.type) && (eve ? pmDaysOf(b) : amDaysOf(b)).includes(wd)));
 // body care after showering: everything for the body planned on that weekday, morning or evening
 const bodyOn = wd => skinOrder(recs('beauty').filter(b => skinUsable(b) && b.type === 'Body' && (amDaysOf(b).includes(wd) || pmDaysOf(b).includes(wd))));
@@ -1796,7 +1806,7 @@ const SECTIONS = [
     views: [['overview', 'Overview', P.grid], ['week', 'Calendar', P.calendar],
       ['plan/mind', 'Overview', P.grid, 'mind'], ['today', 'My year', P.target, 'mind'], ['care/checkin', 'Check-in', P.heart, 'mind'], ['care/habits', 'Habits', P.repeat, 'mind'], ['care/journal', 'Journal', P.pen, 'mind'], ['care/mindful', 'Mindfulness', P.moon, 'mind'], ['care/growth', 'Growth', P.target, 'mind'], ['care/learn', 'Learning', P.book, 'mind'], ['care/learned', 'What I learned', P.star, 'mind'], ['care/vision', 'Vision', P.sparkle, 'mind'], ['care/discover', 'Self discovery', P.user, 'mind'], ['plan/mindstats', 'Analysis', P.trend, 'mind'],
       ['body/today', 'Overview', P.grid, 'body'], ['care/routines', 'Routines', P.repeat, 'body'],
-      ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
+      ['care/overview', 'Overview', P.grid, 'body', 'health'], ['care/bodycare', 'Teeth & body', P.sparkle, 'body', 'beauty'], ['care/sleep', 'Sleep', P.moon, 'body', 'health'], ['care/health', 'Health', P.pill, 'body', 'health'], ['care/cycle', 'Cycle', P.moon, 'body', 'health'], ['care/supplements', 'Supplements', P.pill, 'body', 'health'], ['body/clean', 'Clean', P.leaf, 'body', 'health'],
       ['fit/routine', 'Routine', P.list, 'body', 'train'], ['fit/log', 'Logbook', P.pen, 'body', 'train'], ['fit/workouts', 'Workouts', P.run, 'body', 'train'], ['fit/library', 'Videos', P.star, 'body', 'train'], ['fit/plans', 'Plans', P.list, 'body', 'train'], ['fit/exercises', 'Exercises', P.dumbbell, 'body', 'train'], ['fit/fgoals', 'Goals', P.target, 'body', 'train'], ['fit/body', 'Body', P.scale, 'body', 'train'], ['fit/stats', 'Analysis', P.trend, 'body', 'train'], ['fit/res', 'Resources', P.book, 'body', 'train'], ['fit/gear', 'Gear', P.box, 'body', 'train'],
       ['care/beauty', 'Products', P.drop, 'body', 'beauty'], ['care/skin', 'Skincare', P.flask, 'body', 'beauty'], ['care/skinmonth', 'Month', P.calendar, 'body', 'beauty'], ['care/skinstats', 'Skin stats', P.trend, 'body', 'beauty'], ['care/skinres', 'Resources', P.book, 'body', 'beauty'], ['care/hair', 'Hair', P.drop, 'body', 'beauty'], ['care/nails', 'Nails', P.sparkle, 'body', 'beauty'], ['care/perfume', 'Perfume', P.star, 'body', 'beauty'], ['care/diary', 'Skin diary', P.camera, 'body', 'beauty'], ['care/bdeals', 'Deals', P.tag, 'body', 'beauty'], ['body/stats', 'Analysis', P.trend, 'body'],
       ['plan/plans', 'Overview', P.grid, 'plans'], ['care/trips', 'Trips', P.plane, 'plans'], ['care/docs', 'Documents', P.doc, 'plans'], ['care/ideas', 'Ideas', P.star, 'plans'], ['care/saved', 'Saved links', P.link, 'plans'], ['care/gifts', 'Gifts', P.gift, 'plans'], ['plan/planstats', 'Analysis', P.trend, 'plans'],
@@ -1847,6 +1857,12 @@ for (const sec of SECTIONS) { const f = NAV_FIX[sec.key]; if (!f) continue;
   if (f.flat) for (const v of sec.views) v[3] = '';
   // your own order inside a group (Mind: Dagboek first), and the analyses as their own group at the end of the row
   if (f.order) { const pos = v => { const i = f.order.indexOf(v[0]); return i < 0 ? -1 : i; }, idx = new Map(sec.views.map((v, i) => [v, i])); sec.views.sort((a, b) => (a[3] === 'stats') - (b[3] === 'stats') || (pos(a) >= 0 && pos(b) >= 0 ? pos(a) - pos(b) : idx.get(a) - idx.get(b))); } }
+// Health and Beauty are one tab, Care: an overview first, then the parts in the order of the body
+{ const sec = SECTIONS.find(x => x.key === 'plan'), RANK = ['care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/hair', 'care/nails', 'care/bodycare', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'care/perfume', 'care/beauty', 'body/clean'];
+  for (const v of sec.views) if (v[3] === 'body' && ['health', 'beauty'].includes(v[4])) v[4] = 'care';
+  sec.subs.body = { care: ['Care', P.heart], train: sec.subs.body.train };
+  const slots = sec.views.map((v, i) => v[4] === 'care' ? i : -1).filter(i => i >= 0), rank = v => RANK.indexOf(v[0]) + 1 || 50;
+  const sorted = slots.map(i => sec.views[i]).sort((a, b) => rank(a) - rank(b)); slots.forEach((i, k) => { sec.views[i] = sorted[k]; }); }
 // a view is "page" for this section, or a full key when it borrows a page from another area
 const vkey = (s, v) => v[0].includes('/') ? v[0] : s.key + '/' + v[0];
 const TODO_ADDS = { plan: ['ideas', 'gifts', 'documents', 'wishes', 'orders', 'vision', 'discover', 'beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], body: ['beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], kitchen: ['recipes', 'ingredients', 'gear'], care: ['beauty', 'supplements', 'ideas', 'gifts', 'courses', 'documents'], social: ['posts', 'cideas', 'stips', 'inspo', 'deals'], wish: ['wishes'], money: ['fbills', 'fdebts', 'fgoals', 'insurance'], home: ['plants', 'inventory', 'chores', 'moodboard'], fit: ['exercises', 'vworkouts', 'fitgear', 'plans'] };
@@ -1933,6 +1949,8 @@ const PAGES = {
   'social/shop': { render: shopPage, adds: ['beauty', 'nprods', 'inventory', 'wishes', 'posts'] },
   'care/learned': { render: learnedPage, adds: ['reslinks'] },
   'care/routines': { render: routinesPage, adds: ['rtn'] },
+  'care/overview': { render: careOverview, adds: ['beauty', 'devices', 'brushlog', 'appts', 'supplements'] },
+  'care/bodycare': { render: bodyCarePage, adds: ['beauty', 'devices', 'brushlog', 'appts'] },
   'social/insights': { render: h => { socialInsights(h); anaAdd(h, socialExtra()); }, adds: ['posts', 'pillars'] },
   'social/pinterest': { render: h => { L.insNet = 'Pinterest'; setTimeout(() => C.go('social/insights'), 0); h.innerHTML = ''; }, adds: ['posts', 'inspo', 'moodboard'] },
   'care/health': { title: 'Health', segs: [{ kind: 'sleep' }, { kind: 'appts' }, { kind: 'symptoms' }, { kind: 'meditation' }, { kind: 'water' }] },
@@ -4610,7 +4628,7 @@ function rtnSources(area) {
   if (area === 'Skin') return { video: recs('skintech').filter(r => r.url), item: live(recs('beauty')).filter(b => !['Hair', 'Makeup', 'Fragrance', 'Nails'].includes(b.type)), itemLabel: 'Product' };
   if (area === 'Hair') return { video: recs('ideas').filter(r => r.area === 'Hair' && (r.url || r.link)), item: live(recs('beauty')).filter(b => b.type === 'Hair'), itemLabel: 'Product' };
   if (area === 'Nails') return { video: recs('ntuts'), item: [...recs('nsteps'), ...live(recs('nprods')), ...recs('nbits')], itemLabel: 'Step or product' };
-  if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines')], itemLabel: 'Habit or supplement' };
+  if (area === 'Day') return { video: [...live(recs('vworkouts')).filter(v => ['Yoga', 'Stretching', 'Walk'].includes(v.type)), ...recs('meditation').filter(m => m.url)], item: [...recs('habits'), ...live(recs('supplements')), ...recs('routines'), ...live(recs('beauty')).filter(b => ['Teeth', 'Body'].includes(b.type)), ...recs('devices')], itemLabel: 'Habit, product or device' };
   return { video: recs('reslinks').filter(r => r.area === 'Home' && r.url), item: recs('chores'), itemLabel: 'Chore' };
 }
 const SKIN_SEC = { 'Makeup remover': 'Cleanse', Cleanser: 'Cleanse', Exfoliant: 'Treat', Toner: 'Treat', Essence: 'Treat', Treatment: 'Treat', Serum: 'Treat', 'Eye cream': 'Treat', 'Spot treatment': 'Treat', Moisturiser: 'Moisturise', 'Face oil': 'Moisturise', Mask: 'Moisturise', 'Lip care': 'Moisturise', Sunscreen: 'Protect' };
@@ -4622,7 +4640,7 @@ function secGuess(area, x) {
   if (area === 'Skin') return SKIN_SEC[x.step] || 'Treat';
   if (area === 'Hair') { const n = norm(titleOf(x)); return /shampoo|wash|clarif/.test(n) ? 'Wash' : /condition|mask|masker|deep/.test(n) ? 'Condition' : /oil|olie|serum|scalp|treat/.test(n) ? 'Treat' : 'Style'; }
   if (area === 'Nails') return x.kind === 'nsteps' && x.part ? x.part : x.kind === 'nbits' ? 'Prep' : 'Application';
-  if (area === 'Day') { if (x.kind === 'supplements' || x.kind === 'vworkouts') return 'Body'; if (x.kind === 'meditation') return 'Mind';
+  if (area === 'Day') { if (x.kind === 'devices' || (x.kind === 'beauty' && x.type === 'Teeth')) return 'Wake'; if (x.kind === 'supplements' || x.kind === 'vworkouts') return 'Body'; if (x.kind === 'meditation') return 'Mind';
     const n = norm(titleOf(x));
     if (/to-?do|top 3|plan|outfit|lunch|tas |klaarzet|klaarleg|content|keuken|badkamer|slaapkamer|opruim|vaat/.test(n)) return 'Plan';
     if (/check-?in|intentie|dankbaar|journal|lezen|thee|telefoon|meditat|adem/.test(n)) return 'Mind';
@@ -4790,6 +4808,9 @@ function rtnOccSheet(pid, d) {
 function rtnRun(id, d = today(), mode = 'steps', pid = '') {
   const r = L.byId[id]; if (!r) return; const steps = [].concat(r.steps || []); if (!steps.length) { C.toast('Add steps first'); return rtnBuilder(id); }
   const p = pid ? L.byId[pid] : null, prog = new Set([].concat((p?.prog || {})[d] || []));
+  // a brushing session (from Apple Health or added by you) in the same part of the day ticks Brush teeth off
+  { const part = tm => (tm || '') < '14:00' ? 'am' : 'pm', rp = part((p?.times || {})[d] || p?.time || (new Date().getHours() < 14 ? '09:00' : '20:00'));
+    if (brushOn(d).some(b => part(b.time) === rp)) for (const s of steps) if (/brush|poets|tanden/i.test(stepName(s)) || stepRef(s)?.kind === 'devices') prog.add(s.id); }
   let i = 0, set = 1, timer = null, left = 0, resting = false;
   const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const finish = async () => {
@@ -4941,6 +4962,82 @@ async function rtnMigrate() {
     await C.savePrefs({ rtnMig: true });
     if (rows.length) { C.toast(`🔁 ${plural(rows.filter(r => r.kind === 'rtn').length, 'routine')} converted. Check them once under Routines.`); C.render(); }
   } catch (e) { console.error(e); rtnMigDone = false; }
+}
+/* ---------- Care: body care and hygiene, and the overview of every part of Care ----------
+   Teeth and body products are beauty products with type Teeth or Body (one product list for all of Care). Devices (an
+   electric toothbrush) keep when a new head went on, how often it is replaced and how many spare heads are left.
+   Brushing comes in from Apple Health (kind brushlog, through the health Shortcut) or you add it yourself. */
+const bodyEmo = r => [...BODY_KINDS.Teeth, ...BODY_KINDS.Body].find(([k]) => k === r.bodyKind)?.[1] || (r.type === 'Teeth' ? '🦷' : '🧴');
+const isDentist = a => a.type === 'Dentist' || /tandarts|dentist|mondhyg|hygi[eë]nist/i.test(`${a.what || ''} ${a.type || ''}`);
+const brushOn = d => recs('brushlog').filter(b => b.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+const fmtSecs = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+const headAge = v => v.headSince ? diffDays(v.headSince, today()) : null;
+const headLeft = v => { const a = headAge(v); return a == null ? null : (num(v.every) || 90) - a; };
+// the dentist: the last visit that is done or past, and when the next check-up is due (every 6 months)
+function dentistNext() {
+  const t = today(), l = recs('appts').filter(isDentist), next = l.filter(a => a.date >= t && !a.done).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (next) return { planned: next, due: next.date };
+  const last = l.filter(a => a.date < t || a.done).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return { last, due: last ? addDays(last.date, 182) : '' };
+}
+// a new product you have used for two weeks or more and not rated yet
+const toReview = types => recs('beauty').filter(b => types.includes(b.type) && !b.rating && !b.finished && !b.wish && (b.opened || b.bought) && diffDays(b.opened || b.bought, today()) >= 14 && diffDays(b.opened || b.bought, today()) <= 120);
+function bodyCarePage(host) {
+  const T = L.bcT || 'Teeth', t = today(), types = T === 'All' ? ['Teeth', 'Body'] : [T];
+  const prods = recs('beauty').filter(b => types.includes(b.type) && !b.finished && !b.wish).sort((a, b) => (b.low ? 1 : 0) - (a.low ? 1 : 0) || titleOf(a).localeCompare(titleOf(b)));
+  const devs = recs('devices').filter(v => T === 'All' || (T === 'Teeth' ? /tooth|tand|floss/i.test(`${v.type} ${v.name}`) : !/tooth|tand|floss/i.test(`${v.type} ${v.name}`)));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)), bt = brushOn(t), all7 = week.flatMap(brushOn), avg = all7.filter(b => b.secs).length ? all7.filter(b => b.secs).reduce((n, b) => n + b.secs, 0) / all7.filter(b => b.secs).length : 0;
+  const brush = T === 'Body' ? '' : `<section class="panel bcbrush"><div class="lph3"><h3 class="mh">🪥 Brushing</h3><button type="button" class="btn small" data-bcbrush>+ I brushed</button></div>
+    <p class="bcnow"><b>${bt.length ? `${plural(bt.length, 'time')} today` : 'Not yet today'}</b>${bt.length ? ` · ${esc(bt.map(b => [b.time, fmtSecs(b.secs)].filter(Boolean).join(' ')).join(', '))}` : ''}</p>
+    <div class="bcweek">${week.map(d => { const n = brushOn(d).length; return `<div><i style="height:${Math.min(2, n) * 50}%" class="${n >= 2 ? 'full' : ''}"></i><small>${esc(WEEKDAYS[(fromISO(d).getDay() + 6) % 7].slice(0, 2))}</small></div>`; }).join('')}</div>
+    <p class="lnone">${week.filter(d => brushOn(d).length >= 2).length} of 7 days twice${avg ? ` · on average ${fmtSecs(avg)}` : ''}. ${recs('brushlog').some(b => b.source === 'Apple Health') ? 'Your Oral-B sessions come in from Apple Health.' : 'Brushing from Apple Health comes in through your Shortcut.'}</p></section>`;
+  const devCard = v => { const a = headAge(v), left = headLeft(v), sp = num(v.spare); return `<section class="panel bcdev"><button type="button" class="bcdevm" data-act="open" data-id="${v.id}"><span class="bcdi">${/tooth|tand/i.test(`${v.type} ${v.name}`) ? '🪥' : '🔌'}</span><span class="rsm"><b>${esc(titleOf(v))}</b><small>${esc(v.type || 'Device')}</small></span></button>
+    ${a != null ? `<div class="dbar"><i style="width:${Math.min(100, 100 * a / (num(v.every) || 90))}%" class="${left <= 0 ? 'over' : ''}"></i></div><p class="lnone">${left > 0 ? `Head ${a} days old · new one in ${plural(left, 'day')}` : `Head ${a} days old · time for a new one`}${sp != null ? ` · ${plural(sp, 'spare head')}` : ''}</p>` : '<p class="lnone">Tap New head fitted when you put a new one on.</p>'}
+    <div class="rcb"><button type="button" class="btn small primary" data-bchead="${v.id}">New head fitted</button>${sp != null && sp <= 1 ? `<button type="button" class="btn small" data-bclist="${v.id}">Spare heads on my list</button>` : ''}</div></section>`; };
+  const prodRow = b => `<button type="button" class="bcprod" data-act="open" data-id="${b.id}">${photoOf(b) || b.photo ? `<img src="${esc(C.photoURL(photoOf(b) || b.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="rsic">${bodyEmo(b)}</span>`}<span class="rsm"><b>${esc(titleOf(b))}</b><small>${esc([b.bodyKind || b.type, b.brand, (b.opened || b.bought) && diffDays(b.opened || b.bought, t) <= 30 ? 'new' : ''].filter(Boolean).join(' · '))}</small></span>${b.low ? '<span class="chip small on">running low</span>' : ''}</button>`;
+  const dn = dentistNext(), rev = toReview(types);
+  const next = [T !== 'Body' ? (dn.planned ? `<div class="trrow"><span>🦷 <b>${esc(titleOf(dn.planned))}</b><small>${esc(dayName(dn.planned.date))} ${esc(shortDate(dn.planned.date))}</small></span></div>` : `<div class="trrow"><span>🦷 <b>Dentist or hygienist</b><small>${dn.due ? (dn.due <= t ? 'check-up due now' : 'due ' + esc(fromISO(dn.due).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))) : 'every 6 months'}</small></span><button type="button" class="btn small" data-bcdent>Plan it</button></div>`) : '',
+    ...rev.map(b => `<div class="trrow"><span>⭐ <b>How do you like ${esc(titleOf(b))}?</b><small>${plural(diffDays(b.opened || b.bought, t), 'day')} in use</small></span><button type="button" class="btn small" data-act="open" data-id="${b.id}">Rate</button></div>`)].filter(Boolean);
+  host.innerHTML = `<div class="viewhead"><h1>Teeth & body</h1><span class="sub">Body care and hygiene</span></div>
+    <div class="seg" role="group" aria-label="Part">${[['Teeth', '🦷 Teeth'], ['Body', '🚿 Shower & body'], ['All', 'All']].map(([k, l]) => `<button type="button" data-bct="${k}" aria-pressed="${T === k}">${l}</button>`).join('')}</div>
+    <div class="panels bcgrid">${brush}${devs.map(devCard).join('')}
+    <section class="panel"><div class="lph3"><h3 class="mh">In use</h3><button type="button" class="btn small" data-bcnew="${T === 'All' ? 'Teeth' : T}">+ Product</button></div>${prods.length ? `<div class="bcprods">${prods.map(prodRow).join('')}</div>` : quiet(`Add your ${T === 'Body' ? 'shower gel, deodorant and lotion' : 'toothpaste, floss and toothbrush'}. Scan the barcode and the rest fills in.`)}
+      ${devs.length ? '' : `<button type="button" class="chip link" data-bcdev>+ Electric toothbrush or other device</button>`}</section>
+    ${next.length ? `<section class="panel"><div class="lph3"><h3 class="mh">Next</h3></div>${next.join('')}</section>` : ''}</div>`;
+  if (host.dataset.bcw) return; host.dataset.bcw = '1';
+  host.addEventListener('click', async e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-bct]'))) { L.bcT = b.dataset.bct; return bodyCarePage(host); }
+    if (q1('[data-bcbrush]')) { const n = new Date(); await create('brushlog', { date: today(), time: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, source: 'Myself' }); C.toast('🪥 Brushing added'); return C.render(); }
+    if ((b = q1('[data-bchead]'))) { const v = L.byId[b.dataset.bchead]; const sp = num(v.spare); await save(v, { headSince: today(), ...(sp != null ? { spare: Math.max(0, sp - 1) } : {}) }); C.toast('🔁 New head noted'); return C.render(); }
+    if ((b = q1('[data-bclist]'))) { const v = L.byId[b.dataset.bclist]; await create('ingredients', { name: `Brush heads ${titleOf(v)}`, list: true, stock: false, category: 'Verzorging' }); C.toast('On your shopping list'); return; }
+    if (q1('[data-bcdent]')) return openEditor('appts', null, { type: 'Dentist', what: 'Dentist check-up' });
+    if ((b = q1('[data-bcnew]'))) return openEditor('beauty', null, { type: b.dataset.bcnew });
+    if (q1('[data-bcdev]')) return openEditor('devices', null, { type: 'Electric toothbrush', every: 90, headSince: today() });
+  });
+}
+// the overview of Care: your day on top, then a tile per part with what matters now
+function careOverview(host) {
+  const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
+  let cy = null; try { cy = cycleStats(); } catch {}
+  const sups = recs('supplements').filter(s => !s.finished && !s.wish), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
+  const line = [rt.length ? `${done} of ${rt.length} routines done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
+  const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
+  const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
+  const nails = (() => { try { const ls = lastNailSet(); if (!ls) return 'no set logged'; const due = nailFillDays() - diffDays(ls.date, t); return due > 0 ? `fill in ${plural(due, 'day')}` : 'time for a fill'; } catch { return ''; } })();
+  const tb = recs('devices').find(v => /tooth|tand/i.test(`${v.type} ${v.name}`)), teeth = tb && headLeft(tb) != null ? (headLeft(tb) > 0 ? `head ${headAge(tb)} days old` : 'new head due') : br ? `brushed ${br}× today` : 'add your toothbrush';
+  const bodyLow = recs('beauty').filter(b => b.type === 'Body' && b.low && !b.finished), body = bodyLow.length ? `${titleOf(bodyLow[0])} low` : plural(recs('beauty').filter(b => b.type === 'Body' && !b.finished && !b.wish).length, 'product');
+  const sl = sleepOn(t) ?? sleepOn(addDays(t, -1)), appt = recs('appts').filter(a => a.date >= t && !a.done && ['Dentist', 'Doctor', 'Physio', 'Therapy'].includes(a.type)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const prods = recs('beauty').filter(b => !b.finished && !b.wish), lowN = prods.filter(b => b.low).length;
+  const tiles = [['🧴', 'Skin', sk ? `${eve ? 'evening' : 'morning'} ${plural(sk, 'step')}` : 'no routine today', 'care/skin'], ['💇🏾‍♀️', 'Hair', hair, 'care/hair'], ['💅', 'Nails', nails, 'care/nails'],
+    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(cyclePhase(cy.day) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
+    ['😴', 'Sleep', sl != null ? `${Math.floor(sl)}h${String(Math.round((sl % 1) * 60)).padStart(2, '0')} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
+    ['🌸', 'Perfume', plural(prods.filter(b => b.type === 'Fragrance').length, 'scent'), 'care/perfume'], ['🧺', 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
+  host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
+    <section class="mixhero care"><p class="mxk">Today</p><h2>${esc(line[0] || 'A calm day')}</h2><p class="mxs">${esc(line.slice(1).join(' · '))}</p>${rt.length ? '<div class="mxb"><button class="btn" data-act="go" data-v="care/routines">Your routines</button></div>' : ''}</section>
+    <div class="caretiles">${tiles.map(([e, n, s, go, bt]) => `<button type="button" class="caretile" data-carego="${go}" ${bt ? `data-bc="${bt}"` : ''}><span>${e}</span><b>${n}</b><small>${esc(s)}</small></button>`).join('')}</div>`;
+  if (host.dataset.cow) return; host.dataset.cow = '1';
+  host.addEventListener('click', e => { const b = e.target.closest('[data-carego]'); if (!b) return; if (b.dataset.bc) L.bcT = b.dataset.bc; C.go(b.dataset.carego); });
 }
 function weekFill(fill) {
   const start = weekStart(L.week), days = Array.from({ length: 7 }, (_, i) => addDays(start, i)), t = today();

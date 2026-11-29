@@ -2664,3 +2664,17 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 @media (max-width: 999px) { .rstrip .rweek { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; } .rstrip .rday { flex-direction: column; flex-flow: column; align-items: flex-start; min-height: 64px; } }
 .rday > .lnone { display: inline; width: auto; margin: 0; }
 @media (max-width: 999px) { .rday { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .rday .rdh { width: auto; min-width: 70px; } .rstrip .rday { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; } }
+/* Care */
+.mixhero.care { background: linear-gradient(135deg, var(--cal-life), color-mix(in srgb, var(--cal-life) 60%, var(--accent))); color: #fff; }
+.caretiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+@media (max-width: 600px) { .caretiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.caretile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.caretile span { font-size: 26px; line-height: 1; margin-bottom: 4px; } .caretile b { font-size: 16px; } .caretile small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caretile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bcgrid { margin-top: 12px; }
+.bcnow { margin: 4px 0 10px; } .bcweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 80px; align-items: end; }
+.bcweek > div { display: grid; grid-template-rows: 1fr auto; height: 100%; justify-items: center; gap: 3px; } .bcweek i { align-self: end; width: 100%; border-radius: 6px; background: color-mix(in srgb, var(--accent) 45%, transparent); min-height: 4px; } .bcweek i.full { background: var(--accent); } .bcweek small { color: var(--muted); font-size: 11px; }
+.bcdevm { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .bcdi { font-size: 26px; }
+.bcprods { display: grid; } .bcprod { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); width: 100%; }
+.bcprod img, .bcprod .rsic { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+@media (min-width: 700px) { .caretiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

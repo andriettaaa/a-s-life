@@ -334,3 +334,11 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - **A suggestion left alone** moves on to the next free day until she accepts or skips it.
 - **Existing routines are converted** into the new builder (nail routines, skincare products per day, workout plans); she checks each converted routine once.
 - **Reminders per routine:** in a bundle, at its own time, or none.
+
+## Care: Health and Beauty together (Nov 2026)
+- **One tab Care** in Body (Routines, Care, Train, Learn) replaces Health and Beauty. It opens on an overview: today on top (routines done, brushing, cycle day, what runs low), then a tile per part with what matters now: Skin, Hair, Nails, Teeth, Body, Cycle, Sleep, Health, Perfume, Products. Tap a tile to open that part.
+- **One product list** for everything she owns; each product belongs to a part (Skin, Hair, Nails, Teeth, Body, Perfume, Makeup) and also shows on that part. Existing body products show up under Body by themselves.
+- **Teeth and Body (body care and hygiene):** toothpaste, toothbrush and brush heads, floss, mouthwash, tongue scraper; shower gel, deodorant, body lotion, razor, foot care. Devices (electric toothbrush) with the brush head age, how many heads are left and when to replace.
+- **Brushing from Apple Health** (the Oral-B app shares it): the app reads her brushing sessions through a Shortcuts automation, ticks off Brush teeth in her routine and shows her brushing week. She can add a session herself when she brushed without the app.
+- **Reminders:** new brush head every 3 months, dentist or hygienist every 6 months, running low (a suggestion for the shopping list), and a review of a new product after 2 weeks.
+- **Routine steps link to products**, like skincare: Brush teeth with her toothbrush and toothpaste.

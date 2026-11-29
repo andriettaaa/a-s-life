@@ -2513,7 +2513,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v264';
+const APP_VERSION = 'hangtag-v265';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2803,6 +2803,7 @@ const NOTI = [
   ['progress', 'Progress photos', 'Your first training day of the week: photos and measurements', '08:00'],
   ['period', 'Period coming', 'Two days before your period is due', '08:00'],
   ['keepup', 'Keep up training and home', 'A soft nudge when you have not trained or cleaned for 3 days', '12:45'],
+  ['bodycare', 'Body care', 'A new brush head, the dentist every 6 months, and a new product to rate after 2 weeks', '08:00'],
   ['routines', 'Routines today', 'Your planned routines with their time (per routine: in a bundle, at its time or none)', '07:15'],
   ['sleepask', 'Rate your night', 'When last night has no rating yet: tap and rate it in one tap', '10:00'],
   ['freezer', 'Freezer', 'Sundays: what has been in the freezer for 3 months or more', '17:00'],
@@ -2819,7 +2820,7 @@ const NOTI = [
 ];
 const notiCfg = () => S.prefs.notify || {};
 // the same split as the notify function: with bundling on, each one rides along in one of four messages a day
-const NOTI_BUNDLE = { routines: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
+const NOTI_BUNDLE = { routines: 'morning', bodycare: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
   eatlunch: 'midday', eatsnack: 'midday', bills: 'midday', keepup: 'midday', shopask: 'evening', weekly: 'evening', weekahead: 'evening', socialweek: 'evening', foodweek: 'evening', movelist: 'evening', fillstep: 'evening', bedtime: 'bedtime', evening: 'bedtime' };
 const BUNDLE_LABEL = { morning: '🌅 Morning', midday: '☀️ Midday', evening: '🌆 Evening', bedtime: '🌙 Bedtime' };
 const NOTI_SUNDAY = new Set(['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask']);
@@ -2827,7 +2828,7 @@ const NOTI_GROUPS = [
   ['day', '🌅 Your day', ['morning', 'evening', 'bedtime']],
   ['food', '🍳 Food and groceries', ['eatbf', 'eatlunch', 'eatsnack', 'shopday', 'shopask', 'freezer', 'foodweek']],
   ['money', '💶 Money', ['payday', 'bills', 'budget', 'applepay', 'weekly', 'movelist']],
-  ['care', '💆🏾‍♀️ Body and care', ['routines', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
+  ['care', '💆🏾‍♀️ Body and care', ['routines', 'bodycare', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
   ['social', '📱 Content', ['content', 'socialweek']],
   ['plan', '🗓 Planning and reminders', ['fillstep', 'reminders', 'weekahead']]
 ];
