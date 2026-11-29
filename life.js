@@ -18855,6 +18855,284 @@ document.addEventListener('click', async e => {
     try { await C.savePrefs({ tpReady: all }); const left = tpReadyRows().rows.filter(x => !s.has(x.k)).length; if (!left) C.toast('🌙 All set for tomorrow. Sleep well.'); C.render(); } catch { C.toast('Could not save. Try again.'); } }
 });
 
+/* ---------- Nails as nail tech, 8 to 12 (nx): inspiration to set, lamp and cure, hand care, allergy watch, supply restock ----------
+   Rules on her own lists, no AI. "Plan this set" only suggests a day (sug: true); restock buttons act only on her tap. */
+const NX_GEL = { Base: 60, 'Rubber base': 60, Top: 60, BIAB: 90, 'Builder gel': 90, Polygel: 90 };
+const NX_NOLEFT = new Set(['Drill', 'Lamp', 'Penseel', 'Dotting tool', 'Stofzuiger', 'Ander apparaat']);
+{ const fs = KINDS.nprods.fields, at = Math.max(0, fs.findIndex(f => f.k === 'score'));
+  fs.splice(at, 0, F('watt', 'Lamp power (watt)', 'num', { half: 1, when: D => D.cat === 'Lamp' }),
+    F('cure', 'Cure time in seconds (empty = by type and your lamp)', 'num', { half: 1, when: D => !D.cat || !!NX_GEL[D.cat] }),
+    F('hema', 'HEMA-free', 'select', { options: ['Yes', 'No', 'Not sure'], half: 1, when: D => !NX_NOLEFT.has(D.cat) }));
+  const s0 = KINDS.nprods.sub; KINDS.nprods.sub = r => { const n = nxReactsFor(r.id).length; return [s0(r), r.hema === 'Yes' ? 'HEMA-free' : '', n ? `⚠️ ${plural(n, 'reaction')}` : ''].filter(Boolean).join(' · '); }; }
+KINDS.nreact = {
+  one: 'reaction', many: 'Nail reactions', photo: 'photo', display: 'cards',
+  fields: [F('date', 'Date', 'date', { half: 1 }), F('set', 'After this set', 'rel', { to: 'naillog', half: 1 }),
+    F('signs', 'What you notice', 'multi', { options: ['Itch', 'Redness', 'Swelling', 'Blisters', 'Dry or peeling skin', 'Nail lifting', 'Pain'] }),
+    F('where', 'Where', 'multi', { options: ['Fingertips', 'Cuticles', 'Around the nails', 'Hands', 'Face or eyes', 'Elsewhere'] }),
+    F('prods', 'Products used in that set', 'rel', { to: 'nprods', multi: 1 }), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+  title: r => 'Reaction' + ([].concat(r.signs || []).length ? ': ' + [].concat(r.signs).join(', ').toLowerCase() : ''), sorts: [['-date', 'Newest']],
+  sub: r => [niceDate(r.date), [].concat(r.where || []).join(', '), relNames(r.prods).join(', ')].filter(Boolean).join(' · ')
+};
+KIND_EMO.nreact = '⚠️';
+PAGES['care/nails']?.adds?.push('nreact');
+
+/* 9. lamp and cure: her lamp's watt (a Lamp in her supplies, or Nails settings), defaults per type for a 48 W LED, scaled */
+const nxLamp = () => recs('nprods').find(p => p.cat === 'Lamp' && !p.finished && !p.wish);
+const nxWatt = () => num(nxLamp()?.watt) || num(nailPrefs().lampW) || 48;
+const nxR5 = s => Math.max(15, Math.round(s / 5) * 5);
+const nxCure = p => p ? num(p.cure) || (NX_GEL[p.cat] ? nxR5(NX_GEL[p.cat] * 48 / nxWatt()) : null) : null;
+const nxFmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+// a step that uses a gel: the longest cure of its products; otherwise the step name (base, colour, builder, top, cure)
+function nxStepCure(name, prods) {
+  const t = [].concat(prods || []).map(id => nxCure(L.byId[id])).filter(Boolean); if (t.length) return Math.max(...t);
+  const n = norm(name); if (!n || /remov|soak|file|drill|vijl|eraf|oil|olie|cuticle|nagelriem|wipe|clean|dehydr|primer|push|shape|vorm/.test(n)) return null;
+  if (/builder|biab|polygel|apex|capping/.test(n)) return nxR5(90 * 48 / nxWatt());
+  return /\b(cure|lamp|uithard\w*|colou?rs?|kleur\w*|gel polish|cat ?eye|chrome|base|top ?coat|top|gel)\b/.test(n) ? nxR5(60 * 48 / nxWatt()) : null;
+}
+// do-mode and the routine player: a cure button next to the step's own buttons, with the right time for her lamp
+function nxCureHook(box, stepAt, btnSel) {
+  if (!box || box.dataset.nxhook) return; box.dataset.nxhook = '1';
+  const T = { key: '', left: 0, total: 0, iv: null };
+  const stop = () => { clearInterval(T.iv); T.iv = null; };
+  const label = () => T.iv ? `💡 ${nxFmt(T.left)} · pause` : T.left && T.left < T.total ? `💡 ${nxFmt(T.left)} · go on` : `💡 Cure ${nxFmt(T.total)}`;
+  const inject = () => { const s = stepAt(); if (!s) return; const secs = nxStepCure(s.name, s.prods);
+    if (s.key !== T.key) { stop(); T.key = s.key; T.total = secs || 0; T.left = T.total; }
+    if (!secs || box.querySelector('[data-nxcure]')) return; const row = box.querySelector(btnSel); if (!row) return;
+    row.insertAdjacentHTML('afterbegin', `<button type="button" class="btn nx-cure" data-nxcure title="${esc(`${nxWatt()} W lamp`)}">${label()}</button>`); };
+  inject(); new MutationObserver(inject).observe(box, { childList: true });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-nxcure]'); if (!b) return; e.stopPropagation();
+    if (T.iv) { stop(); b.textContent = label(); return; } if (!T.left) T.left = T.total;
+    T.iv = setInterval(() => { if (!box.isConnected) return stop(); T.left = Math.max(0, T.left - 1); const x = box.querySelector('[data-nxcure]');
+      if (!T.left) { stop(); T.left = T.total; try { navigator.vibrate?.([80, 40, 80]); } catch {} C.toast('💡 Cured. On to the next layer.'); }
+      if (x) x.textContent = label(); }, 1000); b.textContent = label(); });
+}
+
+/* 11. allergy watch: reactions per product; a warning before a routine that uses one again, with a HEMA-free swap she owns */
+const nxReactsFor = id => recs('nreact').filter(x => [].concat(x.prods || []).includes(id)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const nxLive = p => p && !p.finished && !p.wish && !p.archived;
+const nxSwaps = p => recs('nprods').filter(q => q.id !== p.id && nxLive(q) && q.cat === p.cat && q.hema === 'Yes' && !nxReactsFor(q.id).length);
+const nxHits = ids => [...new Set([].concat(ids || []))].map(id => L.byId[id]).filter(p => p && nxReactsFor(p.id).length);
+const nxWarnLine = p => { const r = nxReactsFor(p.id)[0]; return `You had a reaction after ${titleOf(p)} on ${niceDate(r.date) || 'an earlier set'}`; };
+function nxWarnSheet(hits, start, swapIn) {
+  const pick = Object.fromEntries(hits.map(p => [p.id, nxSwaps(p)[0]?.id || '']));
+  const draw = () => hits.map(p => { const r = nxReactsFor(p.id)[0], alts = nxSwaps(p);
+    return `<div class="nx-warn"><b>⚠️ ${esc(nxWarnLine(p))}</b><small>${esc([[].concat(r.signs || []).join(', '), [].concat(r.where || []).join(', '), nxReactsFor(p.id).length > 1 ? plural(nxReactsFor(p.id).length, 'reaction') + ' in all' : ''].filter(Boolean).join(' · ') || 'Logged in your allergy watch')}</small>
+      ${alts.length ? `<p class="nx-k">Swap for a HEMA-free ${esc(p.cat || 'product')} you own</p>${tabsHTML(`data-nxpick="${p.id}" data-v`, pick[p.id], [...alts.map(a => [a.id, titleOf(a)]), ['', 'Keep this one']])}`
+        : `<p class="nx-k">No HEMA-free ${esc(p.cat || 'product')} in your supplies yet.</p><button type="button" class="chip small" data-nx="wishname" data-v="${esc(`HEMA-free ${p.cat || 'nail product'}`)}">+ Wishlist: HEMA-free ${esc(p.cat || 'product')}</button>`}</div>`; }).join('')
+    + '<p class="lnone">Skin reactions to gel often come from (HEMA) acrylates, mostly after gel touched the skin or was not cured long enough. Keep gel off your skin and cure every layer fully.</p>';
+  const sh = C.sheet({ title: 'Before you start', body: `<div data-nxwb>${draw()}</div>`, foot: `<button class="btn" data-nxw="any">Use anyway</button><div class="spacer"></div><button class="btn primary" data-nxw="swap">Swap and start</button>` });
+  const foot = () => { const b = sh.querySelector('[data-nxw="swap"]'); if (b) b.disabled = !Object.values(pick).some(Boolean); }; foot();
+  sh.addEventListener('click', async e => {
+    const pk = e.target.closest('[data-nxpick]'); if (pk) { pick[pk.dataset.nxpick] = pk.dataset.v; sh.querySelector('[data-nxwb]').innerHTML = draw(); foot(); return; }
+    const w = e.target.closest('[data-nxw]'); if (!w) return;
+    if (w.dataset.nxw === 'swap') { for (const [from, to] of Object.entries(pick)) if (to) await swapIn(from, to); C.toast('🔁 Swapped in your routine'); }
+    C.closeSheet(); start();
+  });
+}
+// swap a product in the steps of a nail routine (old style nroutines, or a routine with area Nails)
+async function nxSwapSteps(steps, from, to) { for (const s of steps) if ([].concat(s.prods || []).includes(from)) await save(s, { prods: [].concat(s.prods).map(x => x === from ? to : x) }); }
+{ const o = doMode; doMode = rid => { const rt = L.byId[rid];
+    const run = () => { o(rid); const box = [...document.querySelectorAll('[data-ndobody]')].pop(), st = rt ? routineSteps(L.byId[rid] || rt) : [];
+      nxCureHook(box, () => { const m = (box?.querySelector('.ndo .k')?.textContent || '').match(/step (\d+) of/), s = m && st[+m[1] - 1]; return s ? { key: s.id, name: s.name, prods: s.prods } : null; }, '.ndob'); };
+    try { if (rt && !rt.sug && routineSteps(rt).length) { const hits = nxHits(routineSteps(rt).flatMap(s => [].concat(s.prods || []))); if (hits.length) return nxWarnSheet(hits, run, (f, t) => nxSwapSteps(routineSteps(L.byId[rid]), f, t)); } } catch (e) { console.error(e); }
+    run(); }; }
+{ const o = rtnRun; rtnRun = (id, d, mode, pid) => { const r = L.byId[id];
+    if (r?.area !== 'Nails') return o(id, d, mode, pid);
+    const steps = () => { try { return rtnStepsFor(L.byId[id], d || today()); } catch { return []; } };
+    const prodsOf = s => { const x = stepRef(s); return x?.kind === 'nprods' ? [x.id] : x?.kind === 'nsteps' ? [].concat(x.prods || []) : []; };
+    const run = () => { o(id, d, mode, pid); if (mode === 'list') return; const box = [...document.querySelectorAll('[data-rr]')].pop(), st = steps();
+      nxCureHook(box, () => { const m = (box?.querySelector('.rrun .mxk')?.textContent || '').match(/step (\d+) of/), s = m && st[+m[1] - 1]; return s ? { key: s.id, name: stepName(s), prods: prodsOf(s) } : null; }, '.rbtns'); };
+    try { const hits = nxHits(steps().flatMap(prodsOf)); if (hits.length) return nxWarnSheet(hits, run, async (f, t) => { const x = L.byId[id]; if ([].concat(x.steps || []).some(s => s.ref === f)) await save(x, { steps: [].concat(x.steps).map(s => s.ref === f ? { ...s, ref: t } : s) }); await nxSwapSteps(steps().map(stepRef).filter(y => y?.kind === 'nsteps'), f, t); }); } catch (e) { console.error(e); }
+    run(); }; }
+// the products of her last set, to fill in a new reaction
+const nxLastSetProds = () => { const s = byDate('naillog')[0], rt = s?.routine && L.byId[s.routine]; return rt?.kind === 'nroutines' ? [...new Set(routineSteps(rt).flatMap(x => [].concat(x.prods || [])))] : []; };
+const nxReactPre = () => { const s = byDate('naillog')[0]; return { date: today(), ...(s ? { set: s.id } : {}), prods: nxLastSetProds() }; };
+function nxAllergyCard() {
+  const rs = byDate('nreact'), prods = [...new Set(rs.flatMap(r => [].concat(r.prods || [])))].map(id => L.byId[id]).filter(Boolean), free = recs('nprods').filter(p => nxLive(p) && p.hema === 'Yes').length, unk = recs('nprods').filter(p => nxLive(p) && !NX_NOLEFT.has(p.cat) && !p.hema && NX_GEL[p.cat]).length;
+  return `<section class="panel nx-card" data-tblk="nxallergy"><div class="lph3"><h3 class="mh">⚠️ Allergy watch</h3>${newBtn('nreact', '+ Log a reaction', nxReactPre())}</div>
+    ${prods.length ? '<div class="nx-rows">' + prods.map(p => { const l = nxReactsFor(p.id); return `<button type="button" class="nrow" data-act="open" data-id="${p.id}"><span class="nic">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '🧴'}</span><span><b>${esc(titleOf(p))}</b><small>${esc(`${plural(l.length, 'reaction')}, last on ${niceDate(l[0].date) || '?'} · ${p.hema === 'Yes' ? 'HEMA-free' : p.hema === 'No' ? 'has HEMA' : 'HEMA unknown'}`)}</small></span><em class="nlow">warns you</em></button>`; }).join('') + '</div>'
+      : `<p class="lnone">No reactions logged. Itch, redness or swelling after a set? Log it with the products you used, and the app warns you before you use them again.</p>`}
+    <p class="nx-k">${free ? `${plural(free, 'HEMA-free product')} in your supplies` : 'Mark your gels HEMA-free (yes, no or not sure) to get swap ideas'}${unk ? ` · ${unk} gel${unk > 1 ? 's' : ''} still unknown` : ''}</p></section>`;
+}
+
+/* 12. supply restock: under 25 % with no backup, marked low, or used up lately */
+const nxOnWish = p => recs('wishes').some(w => norm(w.name) === norm(titleOf(p)) && !['Bought', 'Dropped'].includes(w.status));
+const nxOnList = p => recs('ingredients').some(i => i.list && norm(i.name) === norm(titleOf(p)));
+function nxLow() {
+  const t = today(), all = recs('nprods').filter(p => !p.wish && !p.archived && !NX_NOLEFT.has(p.cat) && !(nailPrefs().nxSkip || []).includes(p.id));
+  return all.filter(p => { const l = num(p.left), bk = bkOf(p);
+    if (p.finished) { const d = p.outDate || p.finishedOn; return !!d && diffDays(d, t) <= 45 && !all.some(q => q.id !== p.id && !q.finished && norm(titleOf(q)) === norm(titleOf(p))); }
+    return bk === 0 && ((l != null && l < 25) || !!p.low); }).sort((a, b) => (a.finished ? -1 : num(a.left) ?? 50) - (b.finished ? -1 : num(b.left) ?? 50));
+}
+// the official packshot: a product with a shop link and no photo gets the photo of that page, once per session
+function nxShots(list) {
+  L.nxShot ||= new Set(); for (const p of list.filter(x => x.url && !x.photo && !L.nxShot.has(x.id)).slice(0, 3)) { L.nxShot.add(p.id);
+    C.callFn?.('offers', { action: 'linkinfo', url: p.url, kind: 'nprods' }).then(info => { const ph = info?.photo; if (ph && !L.byId[p.id]?.photo) return save(L.byId[p.id], { photo: ph }).then(() => C.render()); }).catch(() => {}); }
+}
+function nxRestockCard() {
+  const low = nxLow(); if (!low.length) return ''; nxShots(low);
+  const open = low.filter(p => !nxOnList(p) && !nxOnWish(p));
+  return `<section class="panel nx-card nx-low" data-tblk="nxlow"><div class="lph3"><h3 class="mh">🛒 Running low</h3><small class="muted">${plural(low.length, 'product')}</small></div>
+    <div class="nx-rows">${low.map(p => { const l = num(p.left), st = nxOnList(p) ? 'on your shopping list' : nxOnWish(p) ? 'on your wishlist' : '';
+      return `<div class="nrow nx-lrow"><button type="button" class="nx-lmain" data-act="open" data-id="${p.id}"><span class="nic">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '🧴'}</span><span><b>${esc(titleOf(p))}</b><small>${esc([p.cat, p.brand, p.finished ? 'used up' : l != null ? l + '% left' : 'running low', 'no backup'].filter(Boolean).join(' · '))}</small>${!p.finished && l != null ? `<span class="nleft"><i style="width:${l}%;background:#d9707c"></i></span>` : ''}</span></button>
+        <span class="nx-lacts">${st ? `<em class="nx-ok">✓ ${st}</em>` : `<button type="button" class="chip small" data-nx="wish" data-id="${p.id}">+ Wishlist</button><button type="button" class="chip small" data-nx="list" data-id="${p.id}">+ Shopping list</button>`}<button type="button" class="iconbtn small" data-nx="lowskip" data-id="${p.id}" aria-label="Not now">✕</button></span></div>`; }).join('')}</div>
+    ${open.length > 1 ? `<div class="lbar2"><button type="button" class="btn small primary" data-nx="alllist">All ${open.length} low ones to my list</button></div>` : ''}</section>`;
+}
+const nxWish = p => create('wishes', { name: titleOf(p), brand: p.brand || '', url: p.url || '', photo: p.photo || '', price: p.price || null, category: WISH_CATS.find(c => /beaut|nail/i.test(c)) || WISH_CATS[0], status: 'Wish' });
+
+/* 9. lamp cleaning, once a month, on Nails › Overview */
+function nxLampNudge() {
+  const P2 = nailPrefs(), t = today(); if (P2.lampClean === false || !(nxLamp() || num(P2.lampW))) return '';
+  if (P2.lampSnooze && P2.lampSnooze > t) return ''; const ago = P2.lampCleaned ? diffDays(P2.lampCleaned, t) : null; if (ago != null && ago < 30) return '';
+  return `<section class="panel nx-card nx-lampn" data-tblk="nxlamp"><div class="nx-lampi">🧽</div><div><b>Clean your lamp</b><small>${ago != null ? `Last time ${plural(ago, 'day')} ago. ` : ''}Wipe the reflector and the bottom with a lint-free wipe and a little cleaner (no acetone) and pick off gel spots. A clean lamp cures evenly.</small>
+    <div class="lwrap"><button type="button" class="btn small primary" data-nx="lampdone">✓ Cleaned</button><button type="button" class="btn small" data-nx="lamplater">Next week</button></div></div></section>`;
+}
+
+/* 10. hand care: cuticle oil morning and evening, hand cream, gloves for cleaning; only when she switches it on */
+const NX_HAND = { AM: [['oilAM', '💧', 'Cuticle oil'], ['creamAM', '🧴', 'Hand cream'], ['gloves', '🧤', 'Gloves for cleaning']], PM: [['oilPM', '💧', 'Cuticle oil'], ['creamPM', '🧴', 'Hand cream'], ['gloves', '🧤', 'Gloves for cleaning']] };
+const nxHandDone = (d, k) => [].concat((nailPrefs().handLog || {})[d] || []).includes(k) || (k === 'oilAM' || k === 'oilPM') && [].concat(dpState(d).done || []).includes(k === 'oilAM' ? 'oil:AM' : 'oil:PM');
+const nxHandStreak = () => { const ok = d => nxHandDone(d, 'oilAM') && nxHandDone(d, 'oilPM'); let d = today(), n = 0; if (!ok(d)) d = addDays(d, -1); while (ok(d) && n < 400) { n++; d = addDays(d, -1); } return n; };
+async function nxHandTick(k) {
+  const t = today(), log = { ...(nailPrefs().handLog || {}) }, s = new Set(log[t] || []), on = !nxHandDone(t, k); on ? s.add(k) : s.delete(k); log[t] = [...s];
+  for (const d of Object.keys(log)) if (d < addDays(t, -120)) delete log[d];
+  await nailSave({ handLog: log });
+  if (k === 'oilAM' || k === 'oilPM') { const dk = k === 'oilAM' ? 'oil:AM' : 'oil:PM', done = new Set(dpState(t).done || []); on ? done.add(dk) : done.delete(dk); await dpSave(t, { done: [...done] }); }
+  if (on && NX_HAND[k.endsWith('PM') ? 'PM' : 'AM'].every(([x]) => x === k || nxHandDone(t, x))) try { confetti(); } catch {}
+  C.render();
+}
+function nxHandCard() {
+  if (!nailPrefs().hand) return ''; const h = new Date().getHours(), t = today(), amOpen = NX_HAND.AM.some(([k]) => !nxHandDone(t, k));
+  const part = h < 12 || (h < 17 && amOpen) ? 'AM' : h >= 17 ? 'PM' : ''; if (!part) return '';
+  const n = nxHandStreak(), list = NX_HAND[part], done = list.filter(([k]) => nxHandDone(t, k)).length;
+  return `<section class="panel tblk nx-hand" data-tblk="nxhand"><div class="lph3"><h3 class="mh">🤲 Hand care · ${part === 'AM' ? 'morning' : 'evening'}</h3><small class="muted">${n ? `🔥 ${plural(n, 'day')} in a row` : 'start your streak today'}</small></div>
+    <div class="nx-ticks">${list.map(([k, e, l]) => { const on = nxHandDone(t, k); return `<button type="button" class="nx-tick" data-nx="hand" data-v="${k}" aria-pressed="${on}"><span class="nx-tb">${on ? '✓' : e}</span><b>${esc(l)}</b></button>`; }).join('')}</div>
+    <div class="nx-hbar"><i style="width:${Math.round(100 * done / list.length)}%"></i></div></section>`;
+}
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const s = nxHandCard(); if (s) out.routines = s + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
+
+/* Nails settings: lamp, cure times, lamp cleaning, hand care */
+function nxSettings() {
+  const draw = () => { const P2 = nailPrefs(), lamp = nxLamp(), w = nxWatt();
+    return `<div class="nx-set"><p class="nx-k">💡 Your lamp</p>${lamp ? `<button type="button" class="nrow" data-act="open" data-id="${lamp.id}"><span class="nic">💡</span><span><b>${esc(titleOf(lamp))}</b><small>${num(lamp.watt) ? lamp.watt + ' W' : 'Add the watt to your lamp for the right cure times'}</small></span></button>`
+      : `${tabsHTML('data-nxwatt', String(num(P2.lampW) || 48), [24, 36, 48, 54, 72, 80].map(n => [String(n), n + ' W']))}<div class="lwrap">${newBtn('nprods', '+ Add your lamp to your supplies', { cat: 'Lamp', watt: num(P2.lampW) || 48 })}</div>`}
+      <p class="nx-k">⏱ Cure times with ${w} W</p><div class="nx-cures">${[['Base', 'Base'], ['Colour', ''], ['Builder', 'Builder gel'], ['Top', 'Top']].map(([l, c]) => `<span><b>${nxFmt(c ? nxCure({ cat: c }) : nxR5(60 * 48 / w))}</b><small>${l}</small></span>`).join('')}</div>
+      <p class="lnone">Your own time on a product (field "Cure time") always wins. In do-mode the steps with a gel get a 💡 Cure button.</p>
+      <p class="nx-k">🧽 Clean your lamp</p>${tabsHTML('data-nxclean', P2.lampClean === false ? 'off' : 'on', [['on', 'Every month'], ['off', 'Off']])}
+      <p class="nx-k">🤲 Hand care</p>${tabsHTML('data-nxhandon', P2.hand ? 'on' : 'off', [['off', 'Off'], ['on', 'On']])}
+      <p class="lnone">On: a small card on Today in the morning and evening with cuticle oil, hand cream and gloves for cleaning, and your streak. Off: nothing is added.</p></div>`; };
+  const sh = C.sheet({ title: '💅 Nail settings', body: `<div data-nxsb>${draw()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' }), re = () => { sh.querySelector('[data-nxsb]').innerHTML = draw(); };
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-nxwatt], [data-nxclean], [data-nxhandon]'); if (!b) return;
+    if (b.dataset.nxwatt) await nailSave({ lampW: Number(b.dataset.nxwatt) });
+    if (b.dataset.nxclean) await nailSave({ lampClean: b.dataset.nxclean === 'on' });
+    if (b.dataset.nxhandon) await nailSave({ hand: b.dataset.nxhandon === 'on' });
+    re(); C.render(); });
+}
+
+/* 8. inspiration to set: what she has (colours, bits, tutorials), what she misses, and Plan this set */
+const NX_LOOKS = [
+  ['Chrome', /chrome|glazed|metallic|mirror/, { fin: ['Chrome'], need: [['Chrome-poeder', 'Chrome powder', /chrome/], ['Top', 'No-wipe top coat', /no.?wipe|top/]] }],
+  ['Aura', /aura|airbrush/, { need: [['Penseel', 'Sponge or soft brush', /spons|sponge|brush|penseel|airbrush/]] }],
+  ['French', /french/, { cols: ['white'], need: [['Penseel', 'Thin liner brush', /liner|brush|penseel/]] }],
+  ['Cat eye', /cat.?eye|magnet|velvet/, { fin: ['Cat eye'], finNeed: 'Cat eye gel', need: [['', 'Cat eye magnet', /magnet/]] }],
+  ['Glitter', /glitter|sparkl/, { fin: ['Glitter'], need: [['Glitter', 'Glitter', /glitter/, 'Glitter']] }],
+  ['Ombré', /ombr[eé]|baby.?boomer|fade/, { need: [['Penseel', 'Sponge or ombré brush', /spons|sponge|ombr|brush|penseel/]] }],
+  ['3D', /\b3d\b|charm|rhinestone|\bgems?\b/, { need: [['Charms', 'Charms or gems', /charm|gem|stone/], ['Builder gel', 'Builder gel to fix them', /builder|biab|glue/]] }],
+  ['Stickers', /sticker|decal/, { need: [['Stickers', 'Nail stickers', /sticker|decal/]] }],
+  ['Foil', /foil/, { need: [['Foils', 'Transfer foil', /foil/]] }],
+  ['Line art', /line.?art|swirl|abstract/, { need: [['Penseel', 'Thin liner brush', /liner|brush|penseel/]] }],
+  ['Stamping', /stamp/, { need: [['', 'Stamping plate and stamper', /stamp/]] }],
+  ['Matte', /\bmatte?\b/, { need: [['', 'Matte top coat', /matt/]] }],
+  ['Jelly', /jelly/, { fin: ['Jelly'] }], ['Neon', /neon/, { fin: ['Neon'] }], ['Glow', /glow in|glow/, { fin: ['Glow'] }], ['Thermal', /thermal/, { fin: ['Thermal'] }]];
+const NX_COLW = [['red', /\b(red|rood|rode|cherry|burgundy|bordeaux|wine|wijnrood)\b/], ['pink', /\b(pink|roze|blush|rose)\b/], ['nude', /\b(nude|beige|milky|milk|naturel|natural|skin|sheer)\b/], ['white', /\b(white|wit|witte)\b/],
+  ['black', /\b(black|zwart|zwarte)\b/], ['blue', /\b(blue|blauw|navy)\b/], ['green', /\b(green|groen|sage|olive)\b/], ['purple', /\b(purple|paars|lilac|lila|lavender)\b/], ['orange', /\b(orange|oranje|coral|koraal|terracotta)\b/],
+  ['yellow', /\b(yellow|geel|butter)\b/], ['brown', /\b(brown|bruin|mocha|chocolate|choco|caramel|espresso)\b/], ['gold', /\b(gold|goud)\b/], ['silver', /\b(silver|zilver)\b/]];
+function nxColIs(c, w) {
+  const nm = norm([c.name, c.notes].join(' ')), rx = NX_COLW.find(x => x[0] === w)?.[1]; if (rx && rx.test(nm)) return true;
+  const x = hexHsl(c.hex), fam = familyOf(c.hex); if (!x) return false;
+  if (w === 'white') return x.l > .88 && x.s < .5; if (w === 'black') return x.l < .14; if (w === 'nude') return x.l > .62 && x.l < .9 && x.s < .6 && (x.h < 45 || x.h > 330);
+  if (w === 'gold') return ['yellow', 'orange'].includes(fam) && ['Chrome', 'Shimmer', 'Glitter'].includes(c.finish); if (w === 'silver') return fam === 'neutral' && ['Chrome', 'Shimmer', 'Glitter'].includes(c.finish);
+  if ((w === 'pink' || w === 'red') && nxColIs(c, 'nude')) return false;
+  if (w === 'red') return fam === 'red' && x.l < .7; if (w === 'pink') return fam === 'pink' || (fam === 'red' && x.l >= .7); return fam === w;
+}
+const nxText = r => norm([r.name, r.summary, r.notes, r.what, r.design, [].concat(r.cats || []).join(' '), [].concat(r.subs || []).join(' '), r.kind === 'ntuts' ? r.steps : ''].filter(Boolean).join(' '));
+const nxIsArt = r => r.kind === 'ideas' ? r.area === 'Nails' : r.kind === 'ntuts' && ([].concat(r.cats || []).includes('Nail art') || [].concat(r.subs || []).some(s => NTUT_CATS[0][1].includes(s)));
+function nxRoutineFor(tx) {
+  const rs = recs('nroutines'), by = re => rs.find(r => re.test(norm(r.name)));
+  return (/acryl/.test(tx) && by(/acryl/)) || (/gel polish|gellak|gel lak/.test(tx) && by(/gel polish|gel lak|gellak|polish/)) || by(/fill|biab|builder/) || by(/gel/) || rs[0] || null;
+}
+function nxNeed(r) {
+  const tx = nxText(r), looks = NX_LOOKS.filter(([, re]) => re.test(tx)), words = NX_COLW.filter(([, re]) => re.test(tx)).map(x => x[0]);
+  for (const [, , o] of looks) for (const w of o.cols || []) if (!words.includes(w)) words.push(w);
+  const wall = recs('ncolors').filter(c => !c.wanted), hexes = (tx.match(/#[0-9a-f]{6}\b/g) || []), fins = looks.flatMap(([, , o]) => o.fin || []);
+  const cols = [], miss = [];
+  for (const w of words) { const l = wall.filter(c => nxColIs(c, w)); if (l.length) cols.push(...l.slice(0, 3).map(c => [c, w])); else miss.push([`A ${w} colour`, `${w[0].toUpperCase() + w.slice(1)} gel colour`]); }
+  for (const hx of hexes) { const l = wall.filter(c => hexOk(c.hex) && deltaE(c.hex, hx) < 18).sort((a, b) => deltaE(a.hex, hx) - deltaE(b.hex, hx)); if (l.length) cols.push([l[0], 'close match']); else miss.push([`A colour like ${hx}`, `Gel colour ${hx}`]); }
+  for (const f of fins) { const l = wall.filter(c => c.finish === f); cols.push(...l.slice(0, 2).map(c => [c, f.toLowerCase()])); }
+  const own = recs('nprods').filter(nxLive), seen = new Set();
+  for (const [, , o] of looks) {
+    if (o.finNeed && !wall.some(c => (o.fin || []).includes(c.finish))) miss.push([o.finNeed, o.finNeed]);
+    for (const [cat, label, rx, finAlt] of o.need || []) { if (seen.has(label)) continue; seen.add(label);
+      const has = own.some(p => (cat && p.cat === cat && (cat !== 'Top' || rx.test(norm(titleOf(p))) || label === 'No-wipe top coat')) || rx.test(norm([titleOf(p), p.brand].join(' ')))) || (finAlt && wall.some(c => c.finish === finAlt));
+      if (!has) miss.push([label, label]); } }
+  const uniq = [...new Map(cols.map(x => [x[0].id, x])).values()].slice(0, 8);
+  const tutKeys = looks.map(x => x[0]), tuts = recs('ntuts').filter(t => t.id !== r.id && ([].concat(t.subs || []).some(s => tutKeys.includes(s)) || looks.some(([, re]) => re.test(norm(titleOf(t)))))).slice(0, 4);
+  const rt = nxRoutineFor(tx), steps = rt ? routineSteps(rt) : [], bitIds = [...new Set(steps.map(s => s.bit).filter(Boolean))];
+  const bits = (bitIds.length ? bitIds.map(id => L.byId[id]).filter(Boolean) : recs('nbits').filter(b => [].concat(b.steps || []).includes('Prep'))).slice(0, 6);
+  const hits = rt ? nxHits(steps.flatMap(s => [].concat(s.prods || []))) : [];
+  return { looks: tutKeys, cols: uniq, miss: [...new Map(miss.map(m => [m[1], m])).values()], tuts, rt, bits, hits };
+}
+function nxNeedHTML(r) {
+  const N = nxNeed(r), plan = r.nxPlan && L.byId[r.nxPlan.id] ? r.nxPlan : null, pr = plan && L.byId[plan.id];
+  const wishOn = n => recs('wishes').some(w => norm(w.name) === norm(n) && !['Bought', 'Dropped'].includes(w.status));
+  return `<section class="nx-need" data-nxneed="${r.id}"><div class="lph3"><h3 class="mh">🎨 What you need</h3>${N.looks.length ? `<small class="muted">${esc(N.looks.join(' · '))}</small>` : ''}</div>
+    ${N.cols.length ? `<p class="nx-k">From your colour wall</p><div class="nx-cols">${N.cols.map(([c, why]) => `<button type="button" class="nx-col" data-act="open" data-id="${c.id}"><i style="background:${hexOk(c.hex) || '#ccc'}"></i><b>${esc(nCode(c) || titleOf(c))}</b><small>${esc(why)}</small></button>`).join('')}</div>` : ''}
+    ${N.bits.length ? `<p class="nx-k">Bits${N.rt ? ' for ' + esc(titleOf(N.rt)) : ''}</p><div class="lwrap">${N.bits.map(b => `<button type="button" class="chip" data-act="open" data-id="${b.id}">${bitGlyph(b)} ${esc(titleOf(b))}</button>`).join('')}</div>` : ''}
+    ${N.tuts.length ? `<p class="nx-k">Tutorials that fit</p><div class="nx-tuts">${N.tuts.map(t => `<button type="button" class="nrow" data-act="open" data-id="${t.id}"><span class="nic">🎬</span><span><b>${esc(titleOf(t))}</b><small>${esc([tutSource(t.url), t.status ? optEn(t.status) : ''].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>` : ''}
+    ${N.miss.length ? `<p class="nx-k">What you miss</p>${N.miss.map(([l, w]) => `<div class="nx-miss"><span>➕ ${esc(l)}</span>${wishOn(w) ? '<em class="nx-ok">✓ on your wishlist</em>' : `<button type="button" class="chip small" data-nx="wishname" data-v="${esc(w)}">+ Wishlist</button>`}</div>`).join('')}` : `<p class="nx-k">✓ You have everything for this look</p>`}
+    ${N.hits.map(p => `<p class="nx-warn"><b>⚠️ ${esc(nxWarnLine(p))}</b><small>This routine uses it. You can swap it when you start.</small></p>`).join('')}
+    <div class="lbar2">${plan ? `<span class="nx-ok">✨ Suggested for ${esc(dayName(plan.date))} ${esc(shortDate(plan.date))}${pr?.sug ? '. Accept it in your routines.' : ''}</span><button type="button" class="btn small" data-act="go" data-v="care/routines">Routines ›</button>`
+      : `<button type="button" class="btn small primary" data-nx="plan" data-id="${r.id}">📅 Plan this set</button><small class="muted">a suggestion, you accept or skip it</small>`}</div></section>`;
+}
+async function nxPlan(r) {
+  const tx = nxText(r), nr = nxRoutineFor(tx), rn = recs('rtn').filter(x => x.area === 'Nails'), t = today();
+  const rt = (nr && rn.find(x => norm(x.name) === norm(nr.name))) || rn.find(x => /fill|biab|gel/.test(norm(x.name))) || rn[0];
+  const last = lastNailSet(), due = last ? addDays(last.date, nailFillDays()) : null; let d = due && due > t ? due : addDays(t, 1);
+  for (let k = 0; k < 14 && rtnOn(d, true).some(o => o.r.area === 'Nails'); k++) d = addDays(d, 1);
+  const id = rt ? await create('rplan', { routine: rt.id, dates: [d], time: '', sug: true, inspo: r.id, created: Date.now() })
+    : await create('nroutines', { name: titleOf(r) + ' set', emoji: '💅', parts: (nr?.parts || NPARTS.map(p => p[0])), sug: true, fromInspo: r.id, plannedFor: d, notes: 'From your inspiration ' + titleOf(r) });
+  await save(L.byId[r.id], { nxPlan: { id, date: d } });
+  C.toast(`✨ Suggested for ${dayName(d)} ${shortDate(d)}. Nothing is planned until you accept it.`);
+}
+{ const o = viewRecord; viewRecord = r => { const out = o(r); try { if (r && nxIsArt(r)) { const v = [...document.querySelectorAll('.rview')].pop(); if (v) { const at = v.querySelector('.rvlist') || v.querySelector('.rvnotes'); const h = nxNeedHTML(r); at ? at.insertAdjacentHTML('beforebegin', h) : v.insertAdjacentHTML('beforeend', h); } } } catch (e) { console.error(e); } return out; }; }
+
+/* the Nails page: ⚙︎ settings, lamp nudge on Overview, Running low and Allergy watch on Products, a reaction button on Log */
+function nxPage(h) {
+  h.querySelectorAll('[data-nxin]').forEach(x => x.remove()); const T = L.nailT || 'ov';
+  const vh = h.querySelector(':scope > .viewhead'); if (vh) vh.insertAdjacentHTML('beforeend', '<button type="button" class="iconbtn nx-gear" data-nx="settings" data-nxin aria-label="Nail settings" title="Nail settings">⚙︎</button>');
+  if (T === 'ov') { const n = nxLampNudge(), hero = h.querySelector('.mixhero.nails'); if (n && hero) hero.insertAdjacentHTML('afterend', `<div data-nxin>${n}</div>`); }
+  if (T === 'things') { const tabs = h.querySelector(':scope > .ntabs'); const html = nxRestockCard() + nxAllergyCard(); if (tabs) tabs.insertAdjacentHTML('afterend', `<div class="nx-grid" data-nxin>${html}</div>`); }
+  if (T === 'log') { const lh = h.querySelector('.lplanhead'); if (lh) lh.insertAdjacentHTML('beforeend', `<span data-nxin>${newBtn('nreact', '⚠️ Reaction', nxReactPre())}</span>`); }
+  if (T === 'inspo') h.querySelectorAll('.lgrid .lcard[data-id]').forEach(c => { const r = L.byId[c.dataset.id]; if (r?.kind === 'ideas') { const N = nxNeed(r); c.querySelector('.lcb')?.insertAdjacentHTML('beforeend', `<span class="nx-mini" data-nxin>${N.cols.slice(0, 5).map(([x]) => `<i style="background:${hexOk(x.hex) || '#ccc'}"></i>`).join('')}${N.miss.length ? `<small>${plural(N.miss.length, 'thing')} to get</small>` : '<small>✓ all set</small>'}</span>`); } });
+}
+{ const o = nailsPage; nailsPage = h => { o(h); try { nxPage(h); } catch (e) { console.error(e); } }; }
+{ const r = PAGES['care/nails']?.render; if (r) PAGES['care/nails'].render = h => { r(h); try { nxPage(h); } catch (e) { console.error(e); } }; }
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-nx]'); if (!b || !C) return; const a = b.dataset.nx, p = b.dataset.id && L.byId[b.dataset.id];
+  try {
+    if (a === 'settings') return nxSettings();
+    if (a === 'hand') return nxHandTick(b.dataset.v);
+    if (a === 'lampdone') { await nailSave({ lampCleaned: today(), lampSnooze: '' }); C.toast('🧽 Lamp clean. See you next month.'); return C.render(); }
+    if (a === 'lamplater') { await nailSave({ lampSnooze: addDays(today(), 7) }); return C.render(); }
+    if (a === 'wish' && p) { await nxWish(p); C.toast('💝 On your wishlist'); return C.render(); }
+    if (a === 'list' && p) { await toList(titleOf(p)); return C.render(); }
+    if (a === 'lowskip' && p) { await nailSave({ nxSkip: [...(nailPrefs().nxSkip || []), p.id] }); return C.render(); }
+    if (a === 'alllist') { const l = nxLow().filter(x => !nxOnList(x) && !nxOnWish(x)); if (!l.length) return; await putMany(l.map(x => ({ id: C.uuid(), kind: 'ingredients', data: { name: titleOf(x), list: true, stock: false, category: 'Verzorging', created: Date.now() } })), null, `${plural(l.length, 'nail product')} on your list`); C.toast(`🛒 ${plural(l.length, 'product')} on your shopping list`); return C.render(); }
+    if (a === 'wishname') { const n = b.dataset.v; await create('wishes', { name: n, category: WISH_CATS.find(c => /beaut|nail/i.test(c)) || WISH_CATS[0], status: 'Wish' }); C.toast('💝 On your wishlist'); b.outerHTML = '<em class="nx-ok">✓ on your wishlist</em>'; return; }
+    if (a === 'plan' && p) { b.disabled = true; await nxPlan(p); const box = b.closest('[data-nxneed]'); if (box) box.outerHTML = nxNeedHTML(L.byId[p.id]); return; }
+  } catch (err) { failed(err); }
+});
+
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
