@@ -449,7 +449,7 @@ Rules and her own data, no AI; suggestions she taps or skips.
 8. **Reframe a thought:** catch, check, change in three steps (CBT).
 9. **Self-compassion break:** after a low check-in, three short steps in her own words.
 11. **Moments jar:** a happy moment with a photo in 2 taps; on 31 December the year as a story.
-12. **Phone-free evening:** screen time from an iPhone Shortcut; phone down at her wind-down time (from Body).
+12. **Phone-free evening:** only "Phone down at" her wind-down time (from Body). No screen time: iPhone Shortcuts cannot read Screen Time, and she does not want to enter it.
 
 ## Admin and Wishlist as assistant and stylist (29 Nov, with pictures)
 Rules and her own data, no AI; suggestions she taps or skips.
@@ -518,3 +518,45 @@ Rules and her own data, no AI; suggestions she taps or skips.
 - **At home:** an ingredient counts as at home when the original or any alternative is in the pantry.
 - **Groceries:** 1) at home (original or alternative) ⇒ nothing on the list; 2) the original is on offer this week ⇒ the original; 3) otherwise her usual alternative (the one she used most, else the first); the list line shows the other options and a price hint when known.
 - **Search:** one search bar on Recipes for names and ingredients, Dutch and English (kip finds chicken, kipfilet, kippendij, drumsticks); best matches on top with the matching ingredient shown, recipes without it lower instead of hidden.
+
+## Today and Calendar as planner (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Evening wind-down:** from 20:00 a "Tomorrow ready" card: outfit for tomorrow, bag items, lunch, first thing tomorrow, as ticks.
+2. **Leave on time:** for appointments with a place, a "Leave at 09:05" card and push, from travel time (bike, public transport, car or walk, picked per appointment, default bike) and the weather (rain adds time). Rules and distance, no paid route service.
+3. **Day load:** in the morning how full the day is (things and free hours); on a full day a suggestion to move flexible things (chores, admin) to a quieter day.
+4. **Free time finder:** the free blocks of the week in the Calendar; drop a workout, chore or meet-up in as a suggestion.
+5. **Rhythm of the week:** her fixed weekly rhythm (Mon gym, Wed batch cook, Fri content, Sun money date) as a template that fills each week as suggestions.
+6. **Calendars in the app:** her iPhone and work calendars come in via a calendar link (ICS), read-only, next to the app's own plans.
+8. **Weekly look-ahead:** on Sunday the week ahead from every part (birthdays, bills, period, trips, deadlines) with what to prepare.
+9. **Quick add by typing:** "tandarts di 9:30" or "dinner with Lisa fri 19:00" becomes an appointment (Dutch and English).
+10. **Done list:** in the evening what she did today, as a small win list.
+11. **Focus block:** a focus timer for one task with a short break after.
+12. **Month at a glance:** colour dots per day (appointments, workouts, period, bills, posts), tap a day for the list.
+
+## Nails as nail tech (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Nail health check:** after each set one tap per issue (lifting, chip, break, thin after removal, dry cuticles, per nail when she wants); tips when something repeats.
+2. **Set timeline:** "BIAB fill · day 16 of 21" with grow-out; the goal is **21 days**, but it often ends sooner, so the timeline shows how long sets really last (average). During a set she logs a **chip, break, lifting or something else** on the current set (which nail, date, photo optional); the set's review and average use it.
+3. **Season colours:** winter, spring, summer and autumn picks from her own colour wall.
+5. **Cost per set:** cost at home per set from products used and how long they last, against a salon price she sets; saved this year.
+6. **Practice tracker:** tries per technique with score and photos side by side.
+7. **Shape and length:** almond, square, coffin, oval and more, short to long, per set; which shape lasts longest.
+8. **Inspiration to set:** from a saved inspiration, what colours, bits and tutorials she has and what she misses, with Plan this set.
+9. **Lamp and cure:** her lamp (wattage), cure times per product, a timer in do-mode, a lamp-cleaning reminder.
+10. **Hand care:** cuticle oil twice a day and hand cream as a tiny routine with a streak.
+11. **Allergy watch:** reactions per product (and HEMA-free or not), a warning before using one again.
+12. **Supply restock:** low supplies to the wishlist or shopping list on tap.
+
+## Closet as stylist (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Colour palette:** she picks her best colours once; wishes and outfits show whether they fit.
+2. **30 wears test:** on a clothing wish, how many outfits it makes and how often she wears similar pieces: will she wear it 30 times?
+3. **Wear what you forgot:** a piece not worn in 90 days in an outfit for tomorrow's weather, as a suggestion.
+4. **Care and repair:** per piece a small to-do (button, cobbler, dry clean), with a nudge when its season starts.
+5. **Sell or donate:** pieces not worn in a year, one by one: keep, sell (with a price hint) or donate.
+6. **Season switch:** at the start of a season what goes into storage, what comes out and what is missing.
+7. **Dress for the occasion:** for appointments with a dress code word (meeting, wedding, party, date, sport), three outfits from her closet with the weather; picking one plans it on that day.
+8. **Fit notes:** notes on what fits her (high waist, wide leg, wrap...); matching wishes and outfits get a ✓.
+9. **Outfit repeat check:** only on content days, a note when an outfit was posted recently, with a fresh swap.
+10. **Style DNA:** her style mix from what she wears most; wishes outside her style get a note.
+12. **Packing from outfits:** the packing list follows from the planned travel outfits ("8 pieces make 9 outfits").
