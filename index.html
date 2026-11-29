@@ -2811,6 +2811,78 @@ function affirmManage() {
 /* Settings stay calm: every panel folds into one line with its title and a short hint. What you opened stays open
    while the page redraws, and search opens the panel it jumps to */
 const SET_OPEN = new Set();
+/* Settings › Tabs as one tree: the same names and order as the menu (group › sub-group › shared page › page). Drag ⋮⋮ to move a row among its siblings. */
+const TREE_FOLD = {};
+const tabSkip = (sec, v) => !!v[6] || /\/(todo|settings)$/.test(v[0]) || (sec === 'closet' && v[0] === 'todo');
+const tabTree = sec => {
+  const so = SECTIONS.find(x => x.key === sec) || {}, groups = so.groups || {}, M = window.LIFE?.merges || {}, root = [], idx = {};
+  const node = (list, id, mk) => idx[id] || (list.push(idx[id] = { id, kids: [], ...mk() }), idx[id]);
+  for (const v of viewsAll(sec)) {
+    if (tabSkip(sec, v)) continue;
+    let list = root; const g = groups[v[3]] ? v[3] : '';
+    if (g) { list = node(list, 'g:' + g, () => ({ label: groups[g][0], ic: groups[g][1] })).kids;
+      const subs = so.subs?.[g] || {}, sg = subs[v[4]] ? v[4] : '';
+      if (sg) list = node(list, 'g:' + g + '/s:' + sg, () => ({ label: subs[sg][0], ic: subs[sg][1] })).kids; }
+    // a shared page sits where its first page sits, like the menu
+    const m = v[5] && M[v[5]] ? v[5] : '';
+    if (m) list = idx['m:' + m] ? idx['m:' + m].kids : node(list, 'm:' + m, () => ({ label: M[m][0], ic: M[m][1] })).kids;
+    list.push({ id: v[0], key: v[0], label: v[1], ic: v[2], kids: [] });
+  }
+  return root;
+};
+const tabTreeHTML = sec => {
+  const h = new Set(NAV().views?.[sec]?.hidden || []);
+  const keys = n => n.key ? [n.key] : n.kids.flatMap(keys);
+  const row = (n, lvl) => { const shown = keys(n).some(k => !h.has(k)), has = n.kids.length, open = has && (TREE_FOLD[sec + '|' + n.id] ?? lvl === 0);
+    const hint = has ? `${n.kids.length} · ${n.kids.map(k => k.label).join(', ')}` : '';
+    return `<div class="tnode l${Math.min(lvl, 2)}${open ? ' open' : ''}" data-tid="${esc(n.id)}"${n.key ? ` data-vkey="${esc(n.key)}"` : ''}>
+      <div class="trow"><span class="thandle" data-thandle aria-label="Drag to move ${esc(n.label)}" role="button">⋮⋮</span>${has ? `<button type="button" class="tfold" data-tfold aria-expanded="${!!open}" aria-label="Fold ${esc(n.label)}"></button>` : '<span class="tfold"></span>'}<span class="seti">${icon(n.ic || '')}</span><span class="tlab"><b>${esc(n.label)}</b>${hint ? `<small class="muted thint">${esc(hint)}</small>` : ''}</span>
+      <label class="settog"><input type="checkbox" data-tshow="1" ${shown ? 'checked' : ''} aria-label="Show ${esc(n.label)}"><span class="tshowt">Show</span></label><input type="checkbox" class="ttick" data-ttick aria-label="Tick ${esc(n.label)}"></div>
+      ${has ? `<div class="tkids">${n.kids.map(k => row(k, lvl + 1)).join('')}</div>` : ''}</div>`; };
+  return `<div class="ttree" data-ttree>${tabTree(sec).map(n => row(n, 0)).join('')}</div>`;
+};
+// drag with pointer events: mouse, pen and touch alike; the handle has touch-action:none so the page does not scroll under the finger
+function wireTabTree(host, saveOrder) {
+  let d = null;
+  const sibsOf = nd => [...nd.parentElement.children].filter(x => x.classList.contains('tnode'));
+  const finish = ok => {
+    if (!d) return; const { drag, ph, ghost, handle, pid } = d; cancelAnimationFrame(d.raf); d = null;
+    try { handle.releasePointerCapture(pid); } catch { }
+    ghost.remove(); document.body.classList.remove('tdragging');
+    if (ok && ph.parentElement) drag.forEach(n => ph.before(n));
+    ph.remove(); drag.forEach(n => n.classList.remove('tdrag'));
+    if (!ok) return;
+    const tree = host.querySelector('[data-ttree]'); if (!tree) return;
+    tree.querySelectorAll('.tnode.ticked').forEach(n => { n.classList.remove('ticked'); const c = n.querySelector(':scope > .trow [data-ttick]'); if (c) c.checked = false; });
+    const order = [...tree.querySelectorAll('[data-vkey]')].map(n => n.dataset.vkey), all = viewsAll(SET.tabs).map(v => v[0]);
+    if (order.join() === all.filter(k => order.includes(k)).join()) return;
+    saveOrder([...order, ...all.filter(k => !order.includes(k))]);
+  };
+  const place = y => {
+    const { drag, ph } = d, box = drag[0].parentElement, sibs = sibsOf(drag[0]).filter(x => !drag.includes(x));
+    const before = sibs.find(x => { const r = x.querySelector(':scope > .trow').getBoundingClientRect(); return y < r.top + r.height / 2; });
+    if (before) { if (ph.nextElementSibling !== before) before.before(ph); } else if (box.lastElementChild !== ph) box.append(ph);
+  };
+  // near the top or bottom of the screen the page scrolls along
+  const tick = () => { if (!d) return; const e = 70, y = d.y, sp = y < e ? -(e - y) / 4 : y > innerHeight - e ? (y - innerHeight + e) / 4 : 0; if (sp) { scrollBy(0, sp); place(y); } d.raf = requestAnimationFrame(tick); };
+  host.addEventListener('pointerdown', e => {
+    const handle = e.target.closest?.('[data-thandle]'); if (!handle || d || (e.pointerType === 'mouse' && e.button)) return;
+    e.preventDefault();
+    const nd = handle.closest('.tnode'), drag = nd.classList.contains('ticked') ? sibsOf(nd).filter(x => x.classList.contains('ticked')) : [nd];
+    const ph = document.createElement('div'); ph.className = 'tph';
+    const ghost = document.createElement('div'); ghost.className = 'tghost'; ghost.textContent = drag.map(n => n.querySelector(':scope > .trow b').textContent).join(', ');
+    document.body.append(ghost); document.body.classList.add('tdragging');
+    const mvG = (x, y) => { ghost.style.transform = `translate(${Math.max(8, Math.min(x + 12, innerWidth - ghost.offsetWidth - 8))}px, ${y - 18}px)`; };
+    d = { drag, ph, ghost, handle, pid: e.pointerId, y: e.clientY, raf: 0, mvG };
+    try { handle.setPointerCapture(e.pointerId); } catch { }
+    drag.forEach(n => n.classList.add('tdrag')); nd.before(ph);
+    mvG(e.clientX, e.clientY); place(e.clientY); d.raf = requestAnimationFrame(tick);
+  });
+  host.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.pid) return; e.preventDefault(); d.y = e.clientY; d.mvG(e.clientX, e.clientY); place(e.clientY); });
+  host.addEventListener('pointerup', e => { if (d && e.pointerId === d.pid) finish(true); });
+  host.addEventListener('pointercancel', e => { if (d && e.pointerId === d.pid) finish(false); });
+  document.addEventListener('keydown', e => { if (d && e.key === 'Escape') finish(false); });
+}
 function foldSettings(host) {
   for (const p of host.querySelectorAll('.setpanels section.setpanel, .setpanels .fsetgrid > section.mpanel')) {
     if (p.parentElement.closest('section.setpanel, section.mpanel') || p.parentElement.matches('details.setfold')) continue;
@@ -2881,7 +2953,6 @@ function renderSettings(host) {
   </div>`;
   } else {
     SET.tabs = sec;
-    const vh = n.views?.[sec]?.hidden || [], vs = viewsAll(sec);
     const cat = listCatalog().filter(g => g.key === sec), items = cat.flatMap(g => g.items);
     if (items.length && !items.some(i => i.id === SET.list)) SET.list = items[0].id;
     const L = items.length ? fullList(SET.list) : { list: [], hidden: [] }, lh = new Set(L.hidden.map(norm));
@@ -2892,8 +2963,8 @@ function renderSettings(host) {
     host.innerHTML = `<div class="viewhead"><h1>${esc(secObj?.label || '')} settings</h1><span class="sub">Only for ${esc(secObj?.label || 'this section')}</span></div>
   <div class="panels setpanels">
     ${own}${sec === 'closet' ? window.LIFE?.formPanel?.('closet') || '' : ''}
-    <section class="panel setpanel" id="set-tabs"><h3>Tabs</h3><p class="muted">Show, hide and order the tabs of ${esc(secObj?.label || 'this section')}. It opens on the first visible tab.</p>
-      ${vs.map((v, i) => `<div class="setrow"><span class="seti">${icon(v[2])}</span><b>${esc(v[1])}</b>${v[3] && secObj?.groups?.[v[3]] ? `<span class="muted setgrp">in ${esc(secObj.groups[v[3]][0])}</span>` : ''}<div class="spacer"></div><label class="settog"><input type="checkbox" data-vshow="${esc(v[0])}" ${vh.includes(v[0]) ? '' : 'checked'}> Show</label>${mv('data-vmove', v[0], i, vs.length)}</div>`).join('')}</section>
+    <section class="panel setpanel" id="set-tabs"><h3>Tabs</h3><p class="muted">Drag ⋮⋮ to move a tab. A group takes everything under it along. Tick several to move them together.</p>
+      ${tabTreeHTML(sec)}</section>
     ${items.length ? `<section class="panel setpanel" id="set-lists"><h3>Choice lists</h3><p class="muted">The options you pick from. Rename one and everything that uses it follows.</p>
       <select class="pill" data-listsel aria-label="Choice list">${items.map(i => `<option value="${esc(i.id)}" ${i.id === SET.list ? 'selected' : ''}>${esc(i.label)}</option>`).join('')}</select>
       ${L.list.map((o, i) => `<div class="setrow"><input class="setname" data-oren="${i}" value="${esc(o)}" aria-label="Rename ${esc(o)}"><label class="settog"><input type="checkbox" data-oshow="${i}" ${lh.has(norm(o)) ? '' : 'checked'}> Show</label>${mv('data-omove', i, i, L.list.length)}</div>`).join('') || '<p class="muted">No options yet.</p>'}
@@ -2906,6 +2977,7 @@ function renderSettings(host) {
   if (host.dataset.swired) return;
   host.dataset.swired = '1';
   const saveNav = patch => DB.savePrefs({ nav: { ...NAV(), ...patch } }).catch(err => saveErr(err, 'Could not save. Try again.'));
+  wireTabTree(host, order => { const views = { ...(NAV().views || {}) }; views[SET.tabs] = { ...(views[SET.tabs] || {}), order, v2: true }; return saveNav({ views }); });
   const swap = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return arr; [arr[i], arr[j]] = [arr[j], arr[i]]; return arr; };
   host.addEventListener('change', e => {
     const ni = e.target.closest?.('[data-nname]'); if (!ni) return;
@@ -2928,7 +3000,8 @@ function renderSettings(host) {
     if (t.closest('[data-plclear]')) return DB.savePrefs({ place: null }).then(() => { toast('Weather for Almere and Amsterdam'); render(); }).catch(err => saveErr(err, 'Could not save. Try again.'));
     const dd = t.closest('[data-devdel]'); if (dd) { const devs = { ...(S.prefs.devices || {}) }; delete devs[dd.dataset.devdel]; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     const nm = t.closest('[data-nmove]'); if (nm) { const ks = navAll().map(s => s.key); return saveNav({ order: swap(ks, ks.indexOf(nm.dataset.nmove), +nm.dataset.d) }); }
-    const vm = t.closest('[data-vmove]'); if (vm) { const ks = viewsAll(SET.tabs).map(v => v[0]), views = { ...(NAV().views || {}) }; views[SET.tabs] = { ...(views[SET.tabs] || {}), order: swap(ks, ks.indexOf(vm.dataset.vmove), +vm.dataset.d) }; return saveNav({ views }); }
+    const tf = t.closest('[data-tfold]'); if (tf) { const nd = tf.closest('.tnode'), open = !nd.classList.contains('open'); nd.classList.toggle('open', open); tf.setAttribute('aria-expanded', open); TREE_FOLD[SET.tabs + '|' + nd.dataset.tid] = open; return; }
+    const tk = t.closest('[data-ttick]'); if (tk) { tk.closest('.tnode').classList.toggle('ticked', tk.checked); return; }
     const om = t.closest('[data-omove]'); if (om) { const L = fullList(SET.list); return saveList(SET.list, swap(L.list, +om.dataset.omove, +om.dataset.d), L.hidden); }
     if (t.closest('[data-nreset]')) return DB.savePrefs({ nav: {} });
     const ipf = t.closest('[data-ipickfor]'); if (ipf) return pickIcon(ipf.dataset.ipickfor);
@@ -2948,10 +3021,10 @@ function renderSettings(host) {
   host.addEventListener('change', async e => {
     if (e.target.matches('[data-tdreq]')) { const sk = todoSkip(), k = e.target.dataset.tdreq; e.target.checked ? sk.delete(k) : sk.add(k); return DB.savePrefs({ closetTodoSkip: [...sk] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (e.target.matches('[data-devname]')) { const v = e.target.value.trim().slice(0, 40); const devs = { ...(S.prefs.devices || {}) }; devs[DEV_ID] = { ...(devs[DEV_ID] || {}), name: v || devGuess(), custom: !!v || undefined }; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
-    const t = e.target, ns = t.dataset.nshow, nb = t.dataset.nbot, v = t.dataset.vshow;
+    const t = e.target, ns = t.dataset.nshow, nb = t.dataset.nbot;
     if (ns) { const h = new Set(NAV().hidden || []); t.checked ? h.delete(ns) : h.add(ns); return saveNav({ hidden: [...h] }); }
     if (nb) { const cur = NAV().bottom?.length ? NAV().bottom : navAll().filter(s => !(NAV().hidden || []).includes(s.key)).map(s => s.key).slice(0, BOTTOM_DEFAULT); const b = new Set(cur); t.checked ? b.add(nb) : b.delete(nb); return saveNav({ bottom: b.size ? [...b] : null }); }
-    if (v) { const views = { ...(NAV().views || {}) }, c = { ...(views[SET.tabs] || {}) }, h = new Set(c.hidden || []); t.checked ? h.delete(v) : h.add(v); views[SET.tabs] = { ...c, hidden: [...h] }; return saveNav({ views }); }
+    if (t.dataset.tshow) { const nd = t.closest('.tnode'), ks = [nd, ...nd.querySelectorAll('.tnode')].map(x => x.dataset.vkey).filter(Boolean), views = { ...(NAV().views || {}) }, c = { ...(views[SET.tabs] || {}) }, h = new Set(c.hidden || []); ks.forEach(k => t.checked ? h.delete(k) : h.add(k)); views[SET.tabs] = { ...c, hidden: [...h] }; return saveNav({ views }); }
     if (t.dataset.nmoment) { const c = notiCfg(); return DB.savePrefs({ notify: { ...c, tz: TZ(), moments: { ...(c.moments || {}), [t.dataset.nmoment]: t.checked } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (t.dataset.nquiet || t.matches('[data-nquieton]')) { const c = notiCfg(), box = t.closest('.nquiet'); return DB.savePrefs({ notify: { ...c, tz: TZ(), quiet: { on: box.querySelector('[data-nquieton]').checked, from: box.querySelector('[data-nquiet="from"]').value, to: box.querySelector('[data-nquiet="to"]').value } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (t.dataset.non || t.dataset.ntime) { const k = t.dataset.non || t.dataset.ntime, c = notiCfg(); return DB.savePrefs({ notify: { ...c, tz: TZ(), [k]: { ...(c[k] || {}), ...(t.dataset.non ? { on: t.checked } : { time: t.value }) } } }).catch(err => saveErr(err, 'Could not save. Try again.')); }
