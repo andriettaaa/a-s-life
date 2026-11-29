@@ -3591,3 +3591,22 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
   body.scs-print .scs-mk .panels { display: grid !important; grid-template-columns: 1fr 1fr; columns: auto; }
   body.scs-print .scs-mk .lmain b, body.scs-print .scs-mk .lmain span { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 }
+/* ---------- recipes: alternatives per ingredient line, and the one search (alt) ---------- */
+.rlines .altli { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 2px 0; }
+.rlines .altli .altorig { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rlines .altor:not(.has) { margin-left: auto; }
+.rlines .altor.has { flex: 1 1 100%; }
+.rlines .althome { font-size: 11.5px; color: var(--c5, #62973E); white-space: nowrap; }
+.rlines .altor { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; font-size: 12.5px; }
+.rlines .altor > .muted { font-size: 12px; }
+.altor .chip.small { min-height: 26px; }
+.altor .chip.altown { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--ink); font-weight: 600; gap: 2px; padding-right: 2px; }
+.altor .chip.altfam { background: var(--surface-2); border: 1px dashed var(--line); color: var(--muted); font-weight: 500; }
+.altor .chip.altfam:hover { color: var(--ink); border-style: solid; }
+.altor .chip.altadd { background: transparent; border: 1px dashed var(--line); color: var(--accent); }
+.altor .altx { border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; padding: 0 6px; cursor: pointer; min-height: 22px; }
+.altform { display: flex; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.altform input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.altsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+span.utag.altfound, .lmain span.utag.altfound, .lcard .meta span.utag.altfound { --uc: var(--accent); }
+.lmain small.altfor { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
