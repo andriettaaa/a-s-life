@@ -1366,7 +1366,7 @@ const WELCOME_PREVIEW = !!window.ASLIFE_DEMO && /[?&]welcome\b/.test(location.se
 const ownForget = () => { try { localStorage.setItem('aslife-own', 'null'); } catch { } };
 // your own project on this device (url, key and the optional public notification key)
 const ownGet = () => { try { return JSON.parse(localStorage.getItem('aslife-own') || 'null') || {}; } catch { return {}; } };
-const GUIDE_URL = 'https://github.com/andriettaaa/jettas-closet/blob/main/SETUP.md';
+const GUIDE_URL = 'https://github.com/andriettaaa/a-s-life/blob/main/SETUP.md';
 
 /* ---------- your own A's Life: a step-by-step welcome for someone with their own free Supabase project ---------- */
 // nobody else can see your data: the app talks straight to your own project, set up once per device
@@ -2692,7 +2692,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v275';
+const APP_VERSION = 'hangtag-v276';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3767,7 +3767,7 @@ function clearHoles(tol) {
   }
 }
 function exportBackup() {
-  const name = `jettas-closet-backup-${today()}.json`;
+  const name = `as-life-backup-${today()}.json`;
   const blob = new Blob([JSON.stringify({ app: 'Jetta’s Closet', exported: new Date().toISOString(), items: S.items, outfits: S.outfits, days: S.days }, null, 2)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
