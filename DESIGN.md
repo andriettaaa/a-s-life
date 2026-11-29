@@ -372,3 +372,11 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Habits: counts on the Smoke-free page as "Bought after all".
 - After saving: usual buys (log again with one tap), what food on the go costs per month with a saving tip, coffee or tea on the go counts in today's drinks.
 - When she often buys a meal outside: the app suggests a recipe to make it at home, or one she already has, with how to meal prep it (a suggestion she accepts or skips).
+
+## Follow-up questions in the rest of the app (all as suggestions she taps or skips)
+- Closet, after adding a piece: bought? (find and link the expense), goes well with (3 pieces, save as outfit), care label (pick or photo), one in, one out (let go of a similar old piece).
+- Kitchen, after cooking: update the pantry (used up or half, used up goes to the shopping list), leftovers (lunch tomorrow, freezer, none), then the review she already has (scores, never stars) plus "felt like", "next time" (more spice, less salt, double it, a note) and "make again" (in 2 weeks, monthly, not again: it comes back as a suggestion). Do not ask what the review sheet already asks.
+- Beauty, after a new product: opened today (starts the period after opening), does it replace one (the old one goes to finished), in your routine (morning or evening, with a clash warning), link the expense.
+- Training: progressive overload is the focus. Next time first more reps within the range; more weight only when all sets hit the top of the range two sessions in a row with good form. The app suggests the next plan after 6 to 8 weeks of progress or when she stalls 3 sessions; she decides. Also a cool-down video and a protein recipe as suggestions.
+- Home: after a chore the next date, and what ran out goes to the list; a purchase for home asks the room, links the expense and keeps the receipt or warranty.
+- Other moments: supplement finished (buy again, stop, try another), wish bought (into closet or home with the expense), nails done (photo, products used, redo in 3 weeks), appointment done (cost to Money, next appointment as a suggestion).
