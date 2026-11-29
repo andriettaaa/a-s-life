@@ -3676,7 +3676,7 @@ function scDealRate(D) {
     ${ks.length && ok.length ? `<div class="scs-rrow tot"><span>Total</span><b>${scEur(lo)} to ${scEur(hi)}</b>${num(D.fee) === mid ? '' : `<button type="button" class="chip small" data-scfee="${mid}" ${D.id ? `data-id="${D.id}"` : ''}>Use ${scEur(mid)} as the fee</button>`}</div>` : ''}
     <small class="muted">${ks.length ? '' : 'Write the deliverables (like “1 reel, 3 stories”) for a total. '}A suggestion from your numbers; you set the fee.</small></div>`;
 }
-{ const o = dealCard; dealCard = (r, ...a) => { const h = o(r, ...a); if (r?.kind !== 'deals' || ['Paid', 'Declined'].includes(r.status)) return h; let x = ''; try { x = `<div class="dlcard scs-dealrate"><div class="dlhead"><b>💶 Rate check</b>${num(r.fee) ? `<span class="muted">fee ${esc(eur(num(r.fee)))}</span>` : ''}</div>${scDealRate(r)}</div>`; } catch (e) { console.error(e); } return h + x; }; }
+{ const o = collabCard; collabCard = (r, ...a) => { const h = o(r, ...a); if (r?.kind !== 'deals' || ['Paid', 'Declined'].includes(r.status)) return h; let x = ''; try { x = `<div class="dlcard scs-dealrate"><div class="dlhead"><b>💶 Rate check</b>${num(r.fee) ? `<span class="muted">fee ${esc(eur(num(r.fee)))}</span>` : ''}</div>${scDealRate(r)}</div>`; } catch (e) { console.error(e); } return h + x; }; }
 { const f = KINDS.deals.fields, i = f.findIndex(x => x.k === 'fee'); if (i >= 0 && !f.some(x => x.k === 'scrate')) f.splice(f.findIndex(x => x.k === 'deliverables') + 1 || i + 1, 0, F('scrate', 'Rate check', 'info', { html: D => scDealRate(D) })); }
 
 /* 3. Media kit: one page that is always up to date, to share as text or save as PDF; her details come from her settings */
@@ -9517,7 +9517,7 @@ function viewRecord(r) {
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? dealCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
+  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
@@ -9554,7 +9554,7 @@ function postStory(r) {
     <div class="psverdict"><small>Next time</small>${[['Do more of this', '🔁'], ['Keep testing', '🧪'], ['Skip this', '🙅‍♀️']].map(([v, e]) => `<button type="button" class="chip" data-verdict="${v}" aria-pressed="${r.verdict === v}">${e} ${v}</button>`).join('')}</div></div>`;
 }
 /* a collab as one card: the money, the deadlines on a line from draft to paid, and the deliverables to tick off */
-function dealCard(r) {
+function collabCard(r) {
   const lines = String(r.deliverables || '').split(/\n|;/).map(x => x.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean), done = new Set([].concat(r.delivDone || []));
   const steps = [['✍️', 'Draft', r.draftBy], ['📲', 'Post', r.postBy || r.due], ['🧾', 'Invoice', r.invoiced ? 'done' : ''], ['💶', 'Paid', r.status === 'Paid' ? 'done' : r.payBy]].filter(x => x[2]);
   const t = today(), stepOn = d => d === 'done' || (d && d < t);
