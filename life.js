@@ -2147,7 +2147,7 @@ const uiOf = page => (L.ui[page] ||= { seg: segsOf(page)[0]?.key, q: '', facet: 
 const curSeg = page => { const ss = segsOf(page), u = uiOf(page); return ss.find(s => s.key === u.seg) || ss[0]; };
 
 /* ---------- data ---------- */
-const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' || kind === 'tasks' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
+const recs = kind => kind === 'meals' || kind === 'rplan' || kind === 'nroutines' || kind === 'nsteps' || kind === 'tasks' || kind === 'calnote' ? L.all.filter(r => r.kind === kind && !r.sug) : L.all.filter(r => r.kind === kind);
 const dataOf = r => { const { id, kind, ...d } = r; return d; };
 const isMissing = e => ['PGRST205', '42P01'].includes(e?.code) || /does not exist|could not find the table/i.test(e?.message || '');
 /* every record is in the list once. Pages that overlap (a record that changes while the next page loads moves
@@ -2280,8 +2280,9 @@ function followCheck(kind, id, before, data) {
       !r.room ? { t: '🛋️ Which room?', chips: ROOMS.slice(0, 8).map(x => [roomName ? roomName(x) : x, () => save(L.byId[id] || r, { room: x })]) } : null,
       { t: '💶 Link the spend', chips: fuSpends(id, null, num(r.price)).map(x => fuSpendChip(x, 'inventory', r)) },
       { t: '🧾 Receipt and warranty', chips: [['Add receipt or warranty', () => { C.closeSheet(); openEditor('inventory', id); }], ['Not needed', () => { }]] }]);
+    if (kind === 'naillog' && isNew && r.what === 'Removed' && ntAfterRemoved(r)) return;
     if (kind === 'naillog' && isNew && r.what !== 'Removed' && r.what !== 'Care') return fuSheet('Nails done 💅', [
-      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null,
+      !r.photo ? { t: '📷 A photo', chips: [['Add a photo', () => { C.closeSheet(); openEditor('naillog', id); }]] } : null, ntEndCard(r, id),
       { t: '🗓️ Redo', chips: [['In 3 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 21) })], ['In 4 weeks', () => create('appts', { type: 'Nails', what: 'Nails: fill or new set', date: addDays(r.date || today(), 28) })], ['Not now', () => { }]] }]);
   };
   // after the editor closed: the questions come next
@@ -5673,6 +5674,7 @@ function calOn(d) {
   for (const a of recs('appts').filter(a => a.date === d && !a.done)) { const s = hmToMin(a.time); if (s != null) ev.push({ s, e: s + (num(a.dur) || 60) + (num(a.travel) || 0) }); }
   for (const n of recs('calnote').filter(n => n.date === d)) { if (n.allday) { ev.push({ all: true }); continue; } const s = hmToMin(n.time); if (s != null) ev.push({ s, e: hmToMin(n.end) ?? s + 60 }); }
   try { for (const tr of tripList()) if (d >= tr.start && d <= tripEnd(tr)) ev.push({ all: true, trip: true }); } catch {}
+  try { ev.push(...cvIcsOn(d)); } catch {}
   return ev;
 }
 const calFree = (d, from, to) => !calOn(d).some(e => e.all || (e.s < to && e.e > from));
@@ -6508,7 +6510,7 @@ function sugs(fill, text) {
   const m = recs('ingredients').filter(i => !i.list && norm(i.name).includes(q)).slice(0, 8);
   h.innerHTML = m.map(i => `<button class="chip" data-act="tolist" data-id="${i.id}">+ ${esc(i.name)}</button>`).join('');
 }
-async function quickAdd(form) {
+async function groceryQuickAdd(form) {
   const inp = form.querySelector('input'), name = inp.value.trim();
   if (!name) return;
   const hit = recs('ingredients').find(i => norm(i.name) === norm(name));
@@ -9081,7 +9083,7 @@ const kindLabel = kind => kind === 'closet' ? 'Closet pieces' : KINDS[kind]?.man
 const fedLabel = l => l.split(' (')[0].replace(/^[^\p{L}\p{N}]+\s*/u, '');
 // the fields of a form as she can arrange them: label, where the standard puts it, and whether it is locked in front
 function formFields(kind) {
-  if (kind === 'closet') return C.closetForm?.() || [];
+  if (kind === 'closet') return C?.closetForm?.() || [];
   const K = KINDS[kind]; if (!K) return [];
   const title = K.fields.find(f => f.type === 'text')?.k;
   const l = K.fields.map((f, i) => ({ k: f.k, label: fedLabel(f.label), std: (K.mainOnly ? f.main : i < 6 || FORM_SPECIAL.includes(f.type)) ? 'show' : 'more', lock: f.k === title || f.k === 'name', f }));
@@ -9517,7 +9519,7 @@ function viewRecord(r) {
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
-  const ring = ringOf(r, 'lg'), story = r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '';
+  const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
@@ -9598,6 +9600,7 @@ function todayExtras() {
   const row = (a, b, attrs = '') => `<button type="button" class="trow" ${attrs}><span>${a}</span><span class="muted">${b}</span></button>`;
   try { const ev = calEvents(t, wk).filter(e => e.cat !== 'money' && e.cat !== 'orders' && !(e.date === t && !e.time)).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))).slice(0, 5);
     out.agenda = card('agenda', 'Agenda', ev.map(e => row(esc(e.title), esc(e.date === t ? e.time || 'today' : `${dayName(e.date)}${e.time ? ' ' + e.time : ''}`), 'data-act="go" data-v="plan/week"')), '<button class="chip link" data-act="go" data-v="plan/week">Calendar</button>'); } catch { out.agenda = ''; }
+  out.agenda = cvToday() + out.agenda;
   try { const occ = fOccs(t, wk).filter(o => !o.paid && !o.skipped).slice(0, 5); const sum = occ.reduce((n, o) => n + o.amount, 0);
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
@@ -9635,6 +9638,7 @@ function todayExtras() {
   try { out.learn = learnCard(); } catch (e) { console.error(e); out.learn = ''; }
   try { const a = asstToday(); if (a) out.learn = a + (out.learn || ''); } catch (e) { console.error(e); }
   try { out.routines = rtnToday(); } catch (e) { console.error(e); out.routines = ''; }
+  try { const a = cvAheadHTML('today'); if (a) out.routines = a + (out.routines || ''); } catch (e) { console.error(e); }
   try { const b = moveToday(); if (b) out.routines = b + (out.routines || ''); } catch (e) { console.error(e); }
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
@@ -11517,7 +11521,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!C || !t.matches('[data-lsort]')) return;
   const page = C.view(); uiOf(page).sort[curSeg(page).key] = t.value; C.render();
 });
-document.addEventListener('submit', e => { if (e.target.matches('[data-qadd]')) { e.preventDefault(); quickAdd(e.target); } });
+document.addEventListener('submit', e => { if (e.target.matches('[data-qadd]')) { e.preventDefault(); groceryQuickAdd(e.target); } });
 document.addEventListener('submit', e => {
   if (!e.target.matches('[data-winbox]')) return; e.preventDefault();
   const inp = e.target.querySelector('input'), v = inp.value.trim(); if (!v) return;
@@ -12530,6 +12534,7 @@ function search(q) {
 const QDAYS = { maandag: 1, ma: 1, dinsdag: 2, di: 2, woensdag: 3, wo: 3, donderdag: 4, do: 4, vrijdag: 5, vr: 5, zaterdag: 6, za: 6, zondag: 0, zo: 0 };
 function quickAdd(q) {
   const t = String(q || '').trim(); if (t.length < 3) return null;
+  { const tq = tpQuick(t); if (tq) return tq; }
   let m = t.match(/^(.+?)\s+op\s+(?:de\s+|mijn\s+)?(?:boodschappen)?lijst(?:je)?$/i);
   if (m) { const name = m[1].trim().replace(/^./, c => c.toUpperCase()), hit = recs('ingredients').find(i => norm(i.name) === norm(name));
     return { label: `🛒 ${name} on your grocery list`, run: async () => { if (hit) await save(hit, { list: true }); else await create('ingredients', { name, list: true }); C.toast(`🛒 ${name} is on your list`); } }; }
@@ -13146,7 +13151,7 @@ function secOwn(sec) {
     return wrap(`<section class="panel setpanel"><h3>Your day</h3><p class="muted">The timeline on Today and your bedtime reminder follow this. Office days come from Kitchen › Settings.</p>
       ${tm('wakeOffice', 'Up on office days', 'Office days')}${tm('wakeHome', 'Up on home days', 'Home working days')}${tm('wakeWeekend', 'Up at the weekend', 'Lie-in allowed')}${tm('workStart', 'Work starts', '')}${tm('workEnd', 'Work ends', '')}
       <div class="fset"><div><b>Hours of sleep</b><span>Bedtime is this many hours before the next alarm.</span></div><input class="finp" type="text" inputmode="decimal" min="6" max="10" data-dayset="sleep" value="${esc(c.sleep)}"></div>
-      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings() + worrySetPanel()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
+      <p class="muted">Tonight: bed at ${hm(bedOn(today()))}, up at ${hm(wakeOn(addDays(today(), 1)))}.</p></section>` + wpSettings() + worrySetPanel() + cvSetPanel()) + secOwn('wish') + secOwn('care') + secOwn('health') + secOwn('fit') + icalPanel();
   }
   if (sec === 'body') return secOwn('care') + secOwn('health') + secOwn('fit');
   if (sec === 'care') {
@@ -14027,7 +14032,7 @@ function socialPinterest(host, inner) {
    Each source turns its records into events { id, cat, date, time, title, sub, imp, done, toggle, move, open, go }.
    Month, week, day (with your day rhythm) and agenda; filter per area; tick off, move (drag on a computer, Move on a phone)
    and add straight onto a day. The week review sits under it. */
-const CAL_CATS = [['life', 'Life'], ['body', 'Body'], ['kitchen', 'Kitchen'], ['money', 'Finance'], ['social', 'Social'], ['home', 'Home'], ['closet', 'Closet'], ['orders', 'Orders']];
+const CAL_CATS = [['life', 'Life'], ['body', 'Body'], ['kitchen', 'Kitchen'], ['money', 'Finance'], ['social', 'Social'], ['home', 'Home'], ['closet', 'Closet'], ['orders', 'Orders'], ['ext', 'Calendars']];
 const CAL_MS = [1, 3, 7, 14, 30, 60, 90, 182, 365];
 const NL_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const calLoad = () => { const c = L.cal ||= { view: innerWidth < 700 ? 'agenda' : 'month', date: today() }; if (!c.off) { try { c.off = new Set(JSON.parse(localStorage.getItem('calOff') || '[]')); } catch { c.off = new Set(); } try { c.view = localStorage.getItem('calView') || c.view; } catch {} } return c; };
@@ -14176,12 +14181,14 @@ function calEvents(from, to, all) {
     if (inR(o.returnBy, from, to) && o.status === 'Delivered') add({ id: 'ret:' + o.id, cat: 'orders', date: o.returnBy, title: 'Last return day: ' + (o.name || ''), imp: true, toggle: () => sv(o, { status: 'Kept' }), open: o.id });
   }
   });
+  // her own calendars (ICS links), read-only
+  safe('Calendars', () => { for (const x of cvIcsEvents(from, to)) add(x); });
   const off = calLoad().off;
   L.calBad = [...bad];
   return ev.filter(e => all || !off.has(e.cat)).sort((a, b) => a.date.localeCompare(b.date) || (hmToMin(a.time) ?? -1) - (hmToMin(b.time) ?? -1) || (b.imp ? 1 : 0) - (a.imp ? 1 : 0));
 }
 const calCatName = k => CAL_CATS.find(c => c[0] === k)?.[1] || k;
-const calItem = (e, cls = '') => `<button class="calit cal-${e.cat} ${e.imp ? 'imp' : ''} ${e.done ? 'done' : ''} ${cls}" data-cal="${esc(e.id)}" ${e.move ? 'draggable="true"' : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}">${e.time ? `<i>${esc(e.time.slice(0, 5))}</i>` : ''}${e.imp ? '<span class="calstar" aria-hidden="true">★</span>' : ''}<span>${esc(e.title)}</span></button>`;
+const calItem = (e, cls = '') => `<button class="calit cal-${e.cat} ${e.imp ? 'imp' : ''} ${e.done ? 'done' : ''} ${cls}" data-cal="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''} ${e.move ? 'draggable="true"' : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}">${e.time ? `<i>${esc(e.time.slice(0, 5))}</i>` : ''}${e.imp ? '<span class="calstar" aria-hidden="true">★</span>' : ''}<span>${esc(e.title)}</span></button>`;
 const calDayLabel = d => { const x = fromISO(d); return `${NL_WD[(x.getDay() + 6) % 7]} ${x.getDate()} ${x.toLocaleDateString('en-GB', { month: 'short' })}`; };
 function calRange(c) {
   const d = fromISO(c.date);
@@ -14225,7 +14232,7 @@ function calPageInner(host) {
   host.innerHTML = `<div class="viewhead"><h1>Calendar</h1><span class="sub">${esc(title)}</span></div>
   <div class="caltools"><div class="seg" role="group" aria-label="View">${[['month', 'Month'], ['week', 'Week'], ['3day', '3 days'], ['day', 'Day'], ['agenda', 'Agenda']].map(([k, l]) => `<button data-act="calview" data-v="${k}" aria-pressed="${c.view === k}">${l}</button>`).join('')}</div>
     <div class="calnav"><button class="iconbtn" data-act="calstep" data-v="-1" aria-label="Previous">‹</button><button class="btn small" data-act="calgo" data-v="${t}" data-keep="1">Today</button><button class="iconbtn" data-act="calstep" data-v="1" aria-label="Next">›</button></div></div>
-  <div class="calcats" role="group" aria-label="Sections">${CAL_CATS.map(([k, l]) => `<button class="chip calcat cal-${k}" data-act="calcat" data-v="${k}" aria-pressed="${!c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
+  <div class="calcats" role="group" aria-label="Sections">${CAL_CATS.filter(([k]) => k !== 'ext' || cvCals().length).map(([k, l]) => `<button class="chip calcat cal-${k}" data-act="calcat" data-v="${k}" aria-pressed="${!c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
   ${Object.keys(cm).length ? `<p class="lnone calcylegend"><span class="calcy cy-period">🩸</span> period <span class="calcy cy-predict">🩸</span> expected <span class="calcy cy-fertile">🌸</span> fertile <span class="calcy cy-ovul">🌼</span> ovulation <button class="chip link small" data-act="go" data-v="care/cycle">Cycle ›</button></p>` : ''}
   ${c.view !== 'agenda' ? calGlance(c) : ''}
   <div class="calsplit ${['month', 'week'].includes(c.view) ? 'hasside' : ''}"><div class="calbody">${body}</div>${['month', 'week'].includes(c.view) ? calSideHTML(c, byDay) : ''}</div>
@@ -14253,6 +14260,7 @@ function calPage(host) {
     L.cal = null; try { localStorage.removeItem('calView'); } catch {}
     try { calPageInner(host); } catch (err2) { console.error(err2); host.innerHTML = `<div class="viewhead"><h1>Calendar</h1></div><div class="note">The Calendar could not load: ${esc(String(err2?.message || err2))}. Send a screenshot of this to Claude.</div>`; return; }
   }
+  cvAfter(host);
   if (L.calBad?.length) host.querySelector('.calcats')?.insertAdjacentHTML('afterend', `<div class="note calbad">A few items from ${esc(L.calBad.join(', '))} could not go in the Calendar. The rest is there.</div>`);
 }
 function calSheet(id) {
@@ -14297,6 +14305,367 @@ document.addEventListener('dragstart', e => { const b = e.target.closest?.('[dat
 document.addEventListener('dragover', e => { const d = e.target.closest?.('[data-calday]'); if (d && [...(e.dataTransfer?.types || [])].includes('text/x-cal')) { e.preventDefault(); d.classList.add('drop'); } });
 document.addEventListener('dragleave', e => { e.target.closest?.('[data-calday]')?.classList.remove('drop'); });
 document.addEventListener('drop', e => { const d = e.target.closest?.('[data-calday]'); if (!d) return; const id = e.dataTransfer.getData('text/x-cal'); if (!id) return; e.preventDefault(); d.classList.remove('drop'); const ev = L.calMap?.[id]; if (ev && ev.date !== d.dataset.calday) calMove(ev, d.dataset.calday); });
+
+/* ---------- cv: the Calendar as planner ----------
+   Free time this week, her week rhythm, her own calendars (ICS links, read-only), the week ahead and the month at a glance.
+   Rules and her own data, no AI. What the app proposes is a calnote with sug: true (dashed, with Accept and Skip); recs()
+   leaves those out, so only what she accepts counts. Accepting a workout makes a real workout; the suggestion stays as
+   sug: 'took' so the same proposal does not come back. */
+const CV_COLORS = ['#7E6BB0', '#4E8A6A', '#C2703D', '#3F7FBF', '#B0476A', '#8A8F3C'];
+const CV_TYPES = [['workout', '🏋🏾‍♀️', 'Workout'], ['batch', '🍲', 'Batch cook'], ['content', '🎬', 'Content day'], ['money', '💶', 'Money date'], ['chore', '🧽', 'Chore'], ['meet', '☕', 'Meet-up'], ['idea', '✨', 'Idea'], ['other', '📌', 'Other']];
+const cvType = k => CV_TYPES.find(x => x[0] === k) || CV_TYPES[CV_TYPES.length - 1];
+const cvPrefs = () => C?.prefs?.() || {};
+const cvCals = () => [].concat(cvPrefs().cvCals || []).filter(c => c && c.id && c.url);
+const cvOnCals = () => cvCals().filter(c => c.on !== false);
+const cvSugs = () => L.all.filter(r => r.kind === 'calnote' && r.sug === true && r.cv);
+const cvH = m => { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}:${String(mm).padStart(2, '0')}` : String(h); };
+const cvStore = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const cvLoadLS = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+
+/* her own calendars: the offers function reads the links (the browser may not), the app keeps a copy for 30 minutes */
+const cvHash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return String(h >>> 0); };
+const cvIcsKey = () => cvHash(cvOnCals().map(c => c.id + '|' + c.url).join('\n'));
+let cvIcsBusy = false;
+async function cvIcsRefresh(force) {
+  const cals = cvOnCals(); if (!cals.length || cvIcsBusy || !C?.callFn) return;
+  const old = cvLoadLS('cvIcs'), k = cvIcsKey();
+  if (!force && old && old.k === k && Date.now() - (old.at || 0) < 30 * 60e3) return;
+  cvIcsBusy = true;
+  try {
+    const r = await C.callFn('offers', { action: 'icsin', cals: cals.map(c => ({ id: c.id, url: c.url })) }), out = { at: Date.now(), k, cals: {} };
+    for (const c of cals) { const v = r?.cals?.[c.id]; out.cals[c.id] = Array.isArray(v?.ev) ? { ev: v.ev, at: Date.now() } : { ev: old?.cals?.[c.id]?.ev || [], at: old?.cals?.[c.id]?.at || 0, error: String(v?.error || 'No answer from the calendar') }; }
+    cvStore('cvIcs', out);
+    if (force) C.toast('📲 Calendars updated');
+  } catch {
+    // keep the old copy and try again in 5 minutes
+    const o = old || { cals: {} }; o.at = Date.now() - 25 * 60e3; o.k = k; o.err = 1; cvStore('cvIcs', o);
+    if (force) C.toast('Could not reach your calendars. Try again later.');
+  } finally { cvIcsBusy = false; }
+  if (['plan/week', 'overview', 'plan/settings', 'settings'].includes(C.view?.()) || document.querySelector('[data-cvsetwrap]')) { C.render(); cvSetRefresh(); }
+}
+// her calendar events as Calendar items: read-only, in the calendar's own colour
+let cvIcsMem = { s: null, v: null };
+const cvIcsCache = () => { let raw = null; try { raw = localStorage.getItem('cvIcs'); } catch {} if (raw !== cvIcsMem.s) { let v = null; try { v = JSON.parse(raw || 'null'); } catch {} cvIcsMem = { s: raw, v }; } return cvIcsMem.v; };
+function cvIcsEvents(from, to) {
+  const cache = cvIcsCache(), out = []; if (!cache?.cals) return out;
+  for (const c of cvOnCals()) (cache.cals[c.id]?.ev || []).forEach((x, i) => {
+    if (!x?.d || (x.ed || x.d) < from || x.d > to) return;
+    const sub = [c.name || 'Calendar', x.s && x.e ? `${x.s} to ${x.e}` : '', x.ed && x.s ? 'until ' + shortDate(x.ed) : '', x.loc].filter(Boolean).join(' · ');
+    if (x.all) { for (let d = x.d > from ? x.d : from, n = 0; d <= (x.ed || x.d) && d <= to && n < 40; d = addDays(d, 1), n++) out.push({ id: `ics:${c.id}:${i}:${d}`, cat: 'ext', date: d, time: '', title: x.t, sub, color: c.color, ro: 1 }); }
+    else if (x.d >= from) out.push({ id: `ics:${c.id}:${i}`, cat: 'ext', date: x.d, time: x.s || '', title: x.t, sub, color: c.color, ro: 1, end: x.e || '', ed: x.ed || '' });
+  });
+  return out;
+}
+// timed events block free time and count for the day load; all-day ones (birthdays, holidays) do not
+const cvIcsOn = d => cvIcsEvents(d, d).filter(e => e.time).map(e => { const s = hmToMin(e.time); return { s, e: e.ed && e.ed > d ? 1440 : (hmToMin(e.end) ?? s + 60) || s + 60, ics: 1 }; });
+
+/* free time: what is taken on a day, then the open blocks of 1.5 hours or more between 08:00 and 22:00 */
+function cvBusy(d, work = true) {
+  const b = [];
+  for (const e of calOn(d)) { if (e.all) return [[0, 1440]]; if (e.s != null) b.push([e.s, Math.max(e.e, e.s + 15)]); }
+  const wkEnd = toMin(DAYCFG().workEnd), wt = dayType(d);
+  for (const w of recs('workouts').filter(w => w.date === d && !w.skipped && w.type !== 'Rest')) { const s = hmToMin(w.time) ?? (wt === 'weekend' ? 11 * 60 : wkEnd + 45); b.push([s, s + (num(w.minutes) || 60)]); }
+  try { for (const o of rtnOn(d)) { const s = hmToMin(o.time); if (s != null) b.push([s, s + Math.max(15, rtnMins(o.r) || 30)]); } } catch {}
+  for (const n of cvSugs().filter(n => n.date === d)) { const s = hmToMin(n.time); if (s != null) b.push([s, hmToMin(n.end) ?? s + 60]); }
+  if (work && (wt === 'office' || wt === 'home')) b.push([toMin(DAYCFG().workStart), wkEnd]);
+  return b.sort((x, y) => x[0] - y[0]);
+}
+function cvFree(d, minLen = 90) {
+  let lo = Math.max(8 * 60, wakeOn(d)); const hi = Math.min(22 * 60, bedOn(d));
+  if (d === today()) lo = Math.max(lo, Math.ceil((nowMin() + 15) / 30) * 30);
+  if (d < today()) return [];
+  const out = []; let at = lo;
+  const push = (s, e) => { s = Math.ceil(s / 30) * 30; e = Math.floor(e / 30) * 30; if (e - s >= minLen) out.push([s, e]); };
+  for (const [s, e] of cvBusy(d)) { if (e <= at) continue; if (s >= hi) break; if (s > at) push(at, Math.min(s, hi)); at = Math.max(at, e); }
+  if (at < hi) push(at, hi);
+  return out;
+}
+function cvFreeStrip(c) {
+  const t = today(), mon = weekMon(c.date), days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)).filter(d => d >= t);
+  if (!days.length) return '';
+  const bl = days.flatMap(d => cvFree(d).map(([s, e]) => ({ d, s, e })));
+  const chips = bl.slice(0, 14).map(x => `<button type="button" class="cvfb" data-cvfree="${x.d}|${x.s}|${x.e}"><b>${esc(dayName(x.d))} ${cvH(x.s)}-${cvH(x.e)}</b><small>${Math.round((x.e - x.s) / 6) / 10} h free</small></button>`).join('');
+  return `<section class="cvfree"><div class="cvfh"><b>🕊 Free this week</b><small>Open blocks of 1.5 hours or more between 08:00 and 22:00. Tap one to plan something in it as a suggestion.</small></div>${chips ? `<div class="cvfl">${chips}</div>` : '<p class="lnone">No free block of 1.5 hours left this week.</p>'}</section>`;
+}
+// what she can drop in a free block: a workout, a chore, a meet-up or a saved idea; it lands as a suggestion
+function cvFreePick(d, s, e) {
+  const st = { type: 'workout', name: '', ref: '', emoji: '🏋🏾‍♀️', dur: 60, at: s, where: '' };
+  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref]); } };
+    for (const r of recs('rtn').filter(r => r.area === 'Workout')) add(titleOf(r), r.id);
+    for (const w of recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))) add(w.name || w.type);
+    for (const n of ['Pilates', 'Strength', 'Run', 'Walk', 'Yoga']) add(n); return out.slice(0, 14); };
+  const pane = () => {
+    const pick = (l, emo) => `<div class="lwrap cvpicks">${l.map(([n, ref, sub]) => `<button type="button" class="chip" data-cvpick="${esc(n)}" data-ref="${esc(ref || '')}" data-emo="${esc(emo)}" aria-pressed="${norm(st.name) === norm(n)}">${esc(n)}${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
+    if (st.type === 'workout') return pick(woNames(), '🏋🏾‍♀️') + `<input class="finp" type="text" data-cvname placeholder="Or type a workout" value="${esc(woNames().some(x => x[0] === st.name) ? '' : st.name)}" autocomplete="off">`;
+    if (st.type === 'chore') { const l = recs('chores').map(c => [c.name || 'Chore', c.id, relDay(choreDue(c))]).sort((a, b) => choreDue(L.byId[a[1]]).localeCompare(choreDue(L.byId[b[1]]))).slice(0, 14); return l.length ? pick(l, '🧽') : quiet('No chores yet. Add them in Home › Chores.'); }
+    if (st.type === 'meet') return `<input class="finp" type="text" data-cvname placeholder="Who or what, like coffee with Lisa" value="${esc(st.name)}" autocomplete="off"><input class="finp" type="text" data-cvwhere placeholder="Where (optional)" value="${esc(st.where)}" autocomplete="off">`;
+    const l = [...recs('ideas').filter(x => !x.tried).map(x => [titleOf(x), x.id, x.area || 'idea']), ...recs('cideas').map(x => [titleOf(x), x.id, 'content idea'])].slice(0, 16);
+    return l.length ? pick(l, '✨') : quiet('No saved ideas yet. Save ideas in Care › Ideas or Social › Ideas.');
+  };
+  const durs = [30, 45, 60, 90, 120, 180].filter(n => n <= e - s);
+  const body = () => `<p class="lnone">🕊 ${esc(calDayLabel(d))}, free from ${hm(s)} to ${hm(e)}</p>
+    <div class="seg cvseg" role="group" aria-label="What">${[['workout', 'Workout'], ['chore', 'Chore'], ['meet', 'Meet-up'], ['idea', 'Idea']].map(([k, l]) => `<button type="button" data-cvpt="${k}" aria-pressed="${st.type === k}">${l}</button>`).join('')}</div>
+    <div class="cvpane">${pane()}</div>
+    <div class="cvwhen"><label class="lfield"><span>From</span><input class="finp" type="time" data-cvat value="${hm(st.at)}" min="${hm(s)}" max="${hm(e - 15)}" step="900"></label>
+    <div class="lfield"><span>How long</span><div class="seg cvseg" role="group" aria-label="How long">${durs.map(n => `<button type="button" data-cvdur="${n}" aria-pressed="${st.dur === n}">${n < 60 ? n + ' min' : n / 60 + ' h'}</button>`).join('')}</div></div></div>
+    <p class="lnone muted">It goes in as a suggestion with a dashed border. Only when you accept it does it count.</p>`;
+  const sh = C.sheet({ title: 'Plan in your free time', body: `<div data-cvpick-body>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-cvfreeok>Add as suggestion</button>' });
+  const draw = () => { const el = sh.querySelector('[data-cvpick-body]'); if (el) el.innerHTML = body(); };
+  st.dur = Math.min(60, durs[durs.length - 1] || 60);
+  draw();
+  sh.addEventListener('click', async ev => {
+    const t = ev.target.closest('[data-cvpt],[data-cvpick],[data-cvdur],[data-cvfreeok]'); if (!t) return;
+    if (t.dataset.cvpt) { st.type = t.dataset.cvpt; st.name = ''; st.ref = ''; st.emoji = { workout: '🏋🏾‍♀️', chore: '🧽', meet: '☕', idea: '✨' }[st.type]; const dd = { workout: 60, chore: 30, meet: 120, idea: 60 }[st.type]; st.dur = durs.includes(dd) ? dd : durs[durs.length - 1] || 60; return draw(); }
+    if (t.dataset.cvpick != null) { st.name = t.dataset.cvpick; st.ref = t.dataset.ref || ''; st.emoji = t.dataset.emo || st.emoji; return draw(); }
+    if (t.dataset.cvdur) { st.dur = +t.dataset.cvdur; return draw(); }
+    if (t.matches('[data-cvfreeok]')) {
+      if (!st.name.trim()) return C.toast('Pick or type something first');
+      const at = Math.max(s, Math.min(st.at, e - st.dur)), end = Math.min(e, at + st.dur);
+      try { await create('calnote', { name: st.name.trim(), emoji: st.emoji, date: d, time: hm(at), end: hm(end), where: st.where || undefined, sug: true, cv: 'free', cvt: st.type, ref: st.ref || undefined }); C.closeSheet(); C.toast('✨ Added as a suggestion. Accept it when it suits you.'); } catch (err) { failed(err); }
+      C.render();
+    }
+  });
+  sh.addEventListener('input', ev => { const t = ev.target; if (t.matches('[data-cvname]')) { st.name = t.value; st.ref = ''; } if (t.matches('[data-cvwhere]')) st.where = t.value; });
+  sh.addEventListener('change', ev => { const t = ev.target; if (t.matches('[data-cvat]')) { const v = hmToMin(t.value); if (v != null) st.at = Math.max(s, Math.min(v, e - 15)); } });
+}
+
+/* suggestions from the free time finder and the week rhythm: dashed, with Accept and Skip, and Accept all */
+const cvWoType = n => { const x = norm(n); return /gym|strength|kracht|weights/.test(x) ? 'Strength' : /pilates/.test(x) ? 'Pilates' : /\brun|hardlo|jog/.test(x) ? 'Run' : /walk|wandel/.test(x) ? 'Walk' : /yoga/.test(x) ? 'Yoga' : /hiit/.test(x) ? 'HIIT' : /cycl|fiets|spin|bike/.test(x) ? 'Cycling' : /stretch/.test(x) ? 'Stretching' : 'Other'; };
+async function cvAccept(r) {
+  if (r.cvt === 'workout') {
+    const mins = Math.max(15, (hmToMin(r.end) ?? 0) - (hmToMin(r.time) ?? 0)) || 60, opt = [15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - mins) < Math.abs(a - mins) ? b : a);
+    const id = await create('workouts', { date: r.date, time: r.time || undefined, name: r.name, type: cvWoType(r.name), minutes: String(opt), done: false });
+    await save(r, { sug: 'took', took: id });
+  } else await save(r, { sug: false });
+}
+async function cvSugAct(id, act) {
+  const r = L.byId[id]; if (!r) return;
+  try { if (act === 'ok') { await cvAccept(r); C.toast(r.cvt === 'workout' ? '✓ Accepted, it is in your workouts' : '✓ Accepted'); } else { await save(r, { sug: 'skip' }); C.toast('Skipped'); } } catch (e) { failed(e); }
+  C.render();
+}
+async function cvSugAll(from, to) {
+  const l = cvSugs().filter(r => r.date >= from && r.date <= to); if (!l.length) return;
+  let n = 0; for (const r of l) { try { await cvAccept(L.byId[r.id] || r); n++; } catch (e) { failed(e); break; } }
+  C.toast(`✓ ${plural(n, 'suggestion')} accepted`); C.render();
+}
+const cvSugChip = r => `<div class="cvsug"><button type="button" class="cvsugn" data-act="open" data-id="${r.id}"><span>✨ ${esc(r.emoji || cvType(r.cvt)[1])} <b>${esc(r.name || 'Plan')}</b></span><small>${esc([r.time && r.end ? `${r.time} to ${r.end}` : r.time, r.cv === 'rh' ? 'your week rhythm' : 'free time'].filter(Boolean).join(' · '))}</small></button><span class="sugbtns"><button type="button" data-cvsug="ok" data-id="${r.id}" aria-label="Accept">✓</button><button type="button" data-cvsug="skip" data-id="${r.id}" aria-label="Skip">✕</button></span></div>`;
+document.addEventListener('click', e => {
+  if (!C) return; const b = e.target.closest?.('[data-cvsug]'); if (b) { e.stopPropagation(); e.preventDefault(); return cvSugAct(b.dataset.id, b.dataset.cvsug); }
+  const a = e.target.closest?.('[data-cvsugall]'); if (a) { e.stopPropagation(); return cvSugAll(a.dataset.from, a.dataset.to); }
+  const f = e.target.closest?.('[data-cvfree]'); if (f) { const [d, s, en] = f.dataset.cvfree.split('|'); return cvFreePick(d, +s, +en); }
+}, true);
+
+/* the week rhythm: her fixed week (Mon gym, Wed batch cook, Fri content, Sun money date). Each new week it fills the
+   days as suggestions, once per week, and skips a day where something else is already at that time. */
+const cvRhythm = () => [].concat(cvPrefs().cvRhythm || []).filter(x => x && x.id && WEEKDAYS.includes(x.wd));
+const cvRhDone = new Set();
+async function cvRhythmFill() {
+  const rows = cvRhythm(); if (!C || !rows.length || !L.all.length) return;
+  const t = today(), now = nowMin(), filled = { ...(cvPrefs().cvRhFilled || {}) }, weeks = [weekMon(t), ...(wdOf(t) === 'Sun' ? [addDays(weekMon(t), 7)] : [])].filter(w => !filled[w] && !cvRhDone.has(w));
+  if (!weeks.length) return;
+  weeks.forEach(w => cvRhDone.add(w));
+  const add = [];
+  for (const w of weeks) for (const x of rows) {
+    const d = addDays(w, WEEKDAYS.indexOf(x.wd)), s = hmToMin(x.time) ?? 9 * 60, e = s + (num(x.dur) || 60);
+    if (d < t || (d === t && s < now)) continue;
+    if (L.all.some(r => r.kind === 'calnote' && r.cvrh === x.id && r.date === d)) continue;
+    if (x.type === 'workout' && recs('workouts').some(r => r.date === d && norm(r.name || r.type) === norm(x.name))) continue;
+    const busy = cvBusy(d, false).concat(add.filter(a => a.data.date === d).map(a => [hmToMin(a.data.time), hmToMin(a.data.end)]));
+    if (busy.some(([bs, be]) => bs < e && be > s)) continue;
+    add.push({ id: C.uuid(), kind: 'calnote', data: { name: x.name || cvType(x.type)[2], emoji: cvType(x.type)[1], date: d, time: hm(s), end: hm(Math.min(e, 1439)), sug: true, cv: 'rh', cvt: x.type, cvrh: x.id, ref: x.ref || undefined, created: Date.now() } });
+  }
+  for (const w of weeks) filled[w] = t;
+  for (const k of Object.keys(filled)) if (k < addDays(t, -35)) delete filled[k];
+  try { if (add.length) await putMany(add, null, `🔁 ${plural(add.length, 'suggestion')} from your week rhythm`); await C.savePrefs({ cvRhFilled: filled }); } catch {}
+}
+async function cvRhSave(list, refill = true) {
+  const p = { cvRhythm: list }; if (refill) { const f = { ...(cvPrefs().cvRhFilled || {}) }; delete f[weekMon()]; delete f[addDays(weekMon(), 7)]; p.cvRhFilled = f; cvRhDone.clear(); }
+  try { await C.savePrefs(p); } catch { C.toast('Could not save. Try again.'); return; }
+  cvSetRefresh(); C.render(); if (refill) cvRhythmFill();
+}
+
+/* settings: her calendars and her week rhythm, in Settings and in a sheet from the Calendar */
+function cvSetHTML() {
+  const cache = cvLoadLS('cvIcs') || { cals: {} }, cals = cvCals(), rh = cvRhythm().slice().sort((a, b) => WEEKDAYS.indexOf(a.wd) - WEEKDAYS.indexOf(b.wd) || (a.time || '').localeCompare(b.time || ''));
+  const host = u => { try { return new URL(String(u).replace(/^webcals?:/i, 'https:')).hostname; } catch { return 'link'; } };
+  const st = c => { const x = cache.cals?.[c.id]; if (c.on === false) return 'off'; if (!x) return 'not read yet'; const n = (x.ev || []).length; return x.error ? '⚠️ ' + x.error : `${plural(n, 'event')} in the next 60 days${x.at ? ' · updated ' + new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}`; };
+  const used = new Set(cals.map(c => c.color)), nextCol = CV_COLORS.find(x => !used.has(x)) || CV_COLORS[0];
+  const opts = (l, v) => l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const names = [...new Set([...recs('rtn').filter(r => r.area === 'Workout').map(titleOf), ...recs('chores').map(c => c.name).filter(Boolean)])].slice(0, 40);
+  return `<section class="panel setpanel cvset" data-cvsec="cals"><h3>📲 Calendars from your phone or work</h3>
+    <p class="muted">Paste a calendar link (it starts with webcal:// or https:// and often ends in .ics). Its events show in your Calendar and on Today, read-only, and count for your free time. The link stays private in your own settings.</p>
+    <p class="muted">iPhone: Calendar › Calendars › ⓘ next to a calendar › Public Calendar on › Share Link › Copy. Outlook at work: Settings › Calendar › Shared calendars › Publish a calendar › copy the ICS link.</p>
+    ${cals.length ? `<div class="cvcals">${cals.map(c => `<div class="cvcal"><span class="caldot" style="--c:${esc(c.color)}"></span><span class="cvcalm"><b>${esc(c.name || 'Calendar')}</b><small>${esc(host(c.url))} ••• · ${esc(st(c))}</small></span><label class="settog"><input type="checkbox" data-cvcalon="${esc(c.id)}" ${c.on === false ? '' : 'checked'}> Show</label><button type="button" class="iconbtn small" data-cvcaldel="${esc(c.id)}" aria-label="Remove ${esc(c.name || 'calendar')}">✕</button></div>`).join('')}</div>
+      <div class="lbar"><button type="button" class="btn small" data-cvcalnow>Refresh now</button></div>` : ''}
+    <form class="cvcaladd" data-cvcaladd><input class="finp" name="name" type="text" placeholder="Name, like Work or iPhone" autocomplete="off" required><input class="finp" name="url" type="url" inputmode="url" placeholder="webcal://… or https://….ics" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <div class="lwrap cvcols" role="radiogroup" aria-label="Colour">${CV_COLORS.map(x => `<label class="cvcol"><input type="radio" name="color" value="${x}" ${x === nextCol ? 'checked' : ''}><span style="background:${x}"></span></label>`).join('')}</div><button class="btn small primary" type="submit">Add calendar</button></form></section>
+  <section class="panel setpanel cvset" data-cvsec="rh"><h3>🔁 My week rhythm</h3>
+    <p class="muted">Your fixed week, like Monday gym, Wednesday batch cooking, Friday content and Sunday a money date. Each new week it fills your Calendar as suggestions you accept or skip. A day where something else is already planned at that time is skipped.</p>
+    ${rh.length ? `<div class="cvrhl">${rh.map(x => `<div class="cvrh"><b>${esc(x.wd)} ${esc(x.time || '')}</b><span>${esc(cvType(x.type)[1])} ${esc(x.name || cvType(x.type)[2])}<small class="muted"> · ${esc(cvType(x.type)[2])} · ${num(x.dur) || 60} min</small></span><button type="button" class="iconbtn small" data-cvrhdel="${esc(x.id)}" aria-label="Remove">✕</button></div>`).join('')}</div>` : quiet('Nothing in your rhythm yet.')}
+    <form class="cvrhadd" data-cvrhadd><select class="pill" name="wd" aria-label="Day">${opts(WEEKDAYS.map(w => [w, w]), 'Mon')}</select><input class="finp" name="time" type="time" value="18:00" aria-label="Time" required>
+      <select class="pill" name="dur" aria-label="How long">${opts([['30', '30 min'], ['45', '45 min'], ['60', '1 hour'], ['90', '1.5 hours'], ['120', '2 hours'], ['180', '3 hours'], ['240', '4 hours']], '60')}</select>
+      <select class="pill" name="type" aria-label="What">${opts(CV_TYPES.filter(x => !['meet', 'idea'].includes(x[0])).map(x => [x[0], x[1] + ' ' + x[2]]), 'workout')}</select>
+      <input class="finp" name="name" type="text" list="cvrhnames" placeholder="Name, like Gym" autocomplete="off"><datalist id="cvrhnames">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <button class="btn small primary" type="submit">Add to my rhythm</button></form>
+    ${rh.length ? `<div class="lbar"><button type="button" class="btn small" data-cvrhfill>Fill this week again</button></div>` : ''}</section>`;
+}
+const cvSetPanel = () => `<div class="cvsetwrap" data-cvsetwrap>${cvSetHTML()}</div>`;
+// redraw the two panels in place (Settings folds each panel into its own fold, so the panels are swapped one by one)
+function cvSetRefresh() {
+  const tmp = document.createElement('div'); tmp.innerHTML = cvSetHTML();
+  document.querySelectorAll('[data-cvsetwrap] [data-cvsec]').forEach(el => { const n = tmp.querySelector(`[data-cvsec="${el.dataset.cvsec}"]`); if (!n) return; const hid = el.querySelector(':scope > h3')?.hidden; el.innerHTML = n.innerHTML; if (hid) el.querySelector(':scope > h3').hidden = true; });
+}
+const cvSetSheet = () => C.sheet({ title: 'Rhythm and calendars', body: cvSetPanel() });
+async function cvCalsSave(list) { try { await C.savePrefs({ cvCals: list }); } catch { C.toast('Could not save. Try again.'); return false; } cvSetRefresh(); return true; }
+document.addEventListener('submit', async e => {
+  const f = e.target.closest?.('[data-cvcaladd],[data-cvrhadd]'); if (!f || !C) return; e.preventDefault();
+  const fd = new FormData(f);
+  if (f.matches('[data-cvcaladd]')) {
+    const url = String(fd.get('url') || '').trim(), name = String(fd.get('name') || '').trim() || 'Calendar';
+    if (!/^(webcals?|https?):\/\/[^\s/]+\.[^\s]+/i.test(url)) return C.toast('Paste the full calendar link, starting with webcal:// or https://');
+    if (cvCals().some(c => c.url === url)) return C.toast('This calendar is already in');
+    if (await cvCalsSave([...cvCals(), { id: tid(), name: name.slice(0, 40), url, color: String(fd.get('color') || CV_COLORS[0]), on: true }])) { C.toast('📲 Calendar added. Reading it now.'); cvIcsRefresh(true); }
+  } else {
+    const type = String(fd.get('type') || 'other'), name = String(fd.get('name') || '').trim() || cvType(type)[2];
+    const ref = (type === 'workout' ? recs('rtn').find(r => r.area === 'Workout' && norm(titleOf(r)) === norm(name)) : type === 'chore' ? recs('chores').find(c => norm(c.name) === norm(name)) : null)?.id;
+    await cvRhSave([...cvRhythm(), { id: tid(), wd: String(fd.get('wd') || 'Mon'), time: String(fd.get('time') || '18:00'), dur: Number(fd.get('dur')) || 60, type, name: name.slice(0, 60), ...(ref ? { ref } : {}) }]);
+    C.toast('🔁 In your week rhythm');
+  }
+});
+document.addEventListener('click', async e => {
+  if (!C) return; const b = e.target.closest?.('[data-cvcaldel],[data-cvcalnow],[data-cvrhdel],[data-cvrhfill],[data-cvset],[data-cvahead],[data-cvday]'); if (!b) return;
+  if (b.dataset.cvcaldel) { if (await cvCalsSave(cvCals().filter(c => c.id !== b.dataset.cvcaldel))) { C.toast('Calendar removed'); C.render(); } }
+  else if (b.matches('[data-cvcalnow]')) cvIcsRefresh(true);
+  else if (b.dataset.cvrhdel) cvRhSave(cvRhythm().filter(x => x.id !== b.dataset.cvrhdel), false);
+  else if (b.matches('[data-cvrhfill]')) { await cvRhSave(cvRhythm(), true); C.toast('🔁 This week filled from your rhythm'); }
+  else if (b.matches('[data-cvset]')) cvSetSheet();
+  else if (b.dataset.cvahead) { cvStore('cvAheadHide:' + b.dataset.cvahead, 1); C.render(); }
+  else if (b.dataset.cvday) cvDaySheet(b.dataset.cvday);
+});
+document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-cvcalon]')) return; cvCalsSave(cvCals().map(c => c.id === t.dataset.cvcalon ? { ...c, on: t.checked } : c)).then(ok => { if (ok) { C.render(); if (t.checked) cvIcsRefresh(true); } }); });
+
+/* the week ahead: on Sunday (and Monday morning) everything from every part, per day, with what to prepare */
+function cvPeopleBdays(from, to) {
+  const out = [];
+  for (const p of recs('people').filter(p => p.birthday)) { const d = nextBday({ date: p.birthday, occasion: 'Birthday' }, from); if (d && d <= to) out.push({ d, p }); }
+  return out;
+}
+function cvAheadData() {
+  const t = today(), wd = wdOf(t), mon = wd === 'Sun' ? addDays(t, 1) : weekMon(t), sun = addDays(mon, 6);
+  let ev = []; try { ev = calEvents(mon, sun, true); } catch {}
+  const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(mon, i), []])), prep = [], add = (d, emo, txt) => days[d]?.push([emo, txt]);
+  const gave = new Set();
+  for (const e of ev) {
+    const id = String(e.id), tm = e.time ? e.time.slice(0, 5) + ' ' : '';
+    if (/^(appt|note|ics):/.test(id)) add(e.date, id.startsWith('ics:') ? '📲' : '🗓', tm + e.title);
+    else if (id.startsWith('gift:')) { const g = L.byId[id.slice(5)]; add(e.date, g?.occasion === 'Birthday' ? '🎂' : '🎁', e.title); if (g) { gave.add(norm(g.for)); if (['Idea', 'To buy'].includes(g.status || 'Idea') || !g.status) prep.push(['🎁', `Buy ${g.name ? 'the gift: ' + g.name : 'a gift'} for ${g.for || 'them'} before ${dayName(e.date)}`]); else if (g.status === 'Received') prep.push(['🎀', `Wrap the gift for ${g.for || 'them'}`]); } }
+    else if (id.startsWith('bill:') && !e.done) add(e.date, '🧾', e.title);
+    else if (id.startsWith('pay:')) add(e.date, '💶', 'Salary');
+    else if (id === 'cycle') { add(e.date, '🩸', 'Period expected'); prep.push(['🩸', `Period expected around ${dayName(e.date)}: pads or tampons in your bag`]); }
+    else if (id.startsWith('trip:') && /^Departure: /.test(e.title)) { add(e.date, '✈️', e.title); prep.push(['🧳', `Pack for ${e.title.replace(/^Departure: /, '')} the evening before`]); }
+    else if (id.startsWith('trip:') && /^Back: /.test(e.title)) add(e.date, '🏠', e.title);
+    else if (/^(goal|proj|fg|fgoal|doc|trial|ins|ret):/.test(id)) add(e.date, '⏰', e.title);
+    else if (id.startsWith('post:') && (e.imp || /^Post: /.test(e.title))) add(e.date, /^Collab/.test(e.title) ? '🤝' : '📱', e.title);
+  }
+  for (const { d, p } of cvPeopleBdays(mon, sun)) { if (gave.has(norm(p.name))) continue; add(d, '🎂', `${p.name}'s birthday`); if (!recs('gifts').some(g => (g.person === p.id || norm(g.for) === norm(p.name)) && g.status && !['Idea', 'To buy'].includes(g.status) && g.status !== 'Given')) prep.push(['🎁', `Get a gift or card for ${p.name} before ${dayName(d)}`]); }
+  try { const bills = fOccs(mon, sun).filter(o => !o.paid && !o.skipped), sum = bills.reduce((n, o) => n + o.amount, 0); if (bills.length) prep.unshift(['💶', `${moneyHidden() ? 'Money' : eur(sum)} ready for ${plural(bills.length, 'bill')} this week`]); } catch {}
+  return { mon, sun, days, prep };
+}
+function cvAheadHTML(where) {
+  const n = new Date(), wd = wdOf(today()); if (!(wd === 'Sun' || (wd === 'Mon' && n.getHours() < 12))) return '';
+  const a = cvAheadData(); if (cvLoadLS('cvAheadHide:' + a.mon)) return '';
+  const list = Object.entries(a.days).filter(([, l]) => l.length);
+  const dayCard = ([d, l]) => `<button type="button" class="cvad" data-cvday="${d}"><b>${esc(calDayLabel(d))}</b>${l.slice(0, 5).map(([e, x]) => `<span>${e} ${esc(x)}</span>`).join('')}${l.length > 5 ? `<small class="muted">+${l.length - 5} more</small>` : ''}</button>`;
+  return `<section class="panel cvahead ${where}"><div class="lph3"><h3 class="mh">📆 Your week ahead</h3><span class="cvahb">${where === 'today' ? '<button class="chip link" data-act="go" data-v="plan/week">Calendar</button>' : ''}<button type="button" class="chip link" data-cvahead="${a.mon}" aria-label="Hide for this week">Hide</button></span></div>
+    <p class="lnone muted">${esc(shortDate(a.mon))} to ${esc(shortDate(a.sun))}: from every part of the app.</p>
+    ${list.length ? `<div class="cvadays">${list.map(dayCard).join('')}</div>` : quiet('A quiet week ahead. Nothing from your lists yet.')}
+    ${a.prep.length ? `<div class="cvprep"><b>To prepare</b>${a.prep.slice(0, 6).map(([e, x]) => `<span>${e} ${esc(x)}</span>`).join('')}</div>` : ''}</section>`;
+}
+
+/* the month at a glance: a coloured dot per kind of thing on each day, a legend, tap a day for its list */
+const CV_DOTS = [['appt', 'Appointments'], ['wo', 'Workouts'], ['period', 'Period'], ['bill', 'Bills'], ['post', 'Posts'], ['bday', 'Birthdays'], ['ext', 'Your calendars']];
+function cvDotKind(e) {
+  const id = String(e.id);
+  if (/^(appt|note):/.test(id)) return 'appt'; if (id.startsWith('ics:')) return 'ext';
+  if (id.startsWith('wo:') || (id.startsWith('rtn:') && e.cat === 'body')) return 'wo';
+  if (id.startsWith('bill:')) return 'bill'; if (id.startsWith('post:')) return 'post';
+  if (id.startsWith('gift:') && L.byId[id.slice(5)]?.occasion === 'Birthday') return 'bday';
+  return '';
+}
+function cvMonthDots(host, c, from, to) {
+  const cells = host.querySelectorAll('.calmonth .calday[data-calday]'); if (!cells.length) return;
+  let ev = []; try { ev = calEvents(from, to); } catch {}
+  const by = {}; const put = (d, k) => { (by[d] ||= new Set()).add(k); };
+  for (const e of ev) { const k = cvDotKind(e); if (k) put(e.date, k); }
+  if (!c.off.has('life')) for (const { d } of cvPeopleBdays(from, to)) put(d, 'bday');
+  try { if (!c.off.has('body')) { const cm = cycleMarks(from, to); for (const [d, m] of Object.entries(cm)) if (m.type === 'period' || m.type === 'predict') put(d, 'period'); } } catch {}
+  for (const r of cvSugs()) if (r.date >= from && r.date <= to) put(r.date, 'sug');
+  const seen = new Set();
+  cells.forEach(cell => { const d = cell.dataset.calday, s = by[d]; const n = ev.filter(e => e.date === d).length;
+    const dots = s ? [...CV_DOTS.map(x => x[0]), 'sug'].filter(k => s.has(k)) : []; dots.forEach(k => seen.add(k));
+    cell.querySelector('.caldh')?.insertAdjacentHTML('afterend', `<button type="button" class="cvdots" data-cvday="${d}" aria-label="${esc(calDayLabel(d))}: ${plural(n, 'thing')}">${dots.map(k => `<i class="cvd cvd-${k}"></i>`).join('')}${n ? `<small>${n}</small>` : ''}</button>`); });
+  const leg = CV_DOTS.filter(([k]) => seen.has(k));
+  host.querySelector('.calmonth')?.insertAdjacentHTML('afterend', `<div class="cvlegend">${leg.map(([k, l]) => `<span><i class="cvd cvd-${k}"></i>${esc(l)}</span>`).join('')}${seen.has('sug') ? '<span><i class="cvd cvd-sug"></i>Suggestions</span>' : ''}${leg.length ? '' : '<span class="muted">Dots show appointments, workouts, period, bills, posts and birthdays.</span>'}</div>`);
+}
+// one day as a list: what is planned and what is suggested, each one tap away
+function cvDaySheet(d) {
+  let ev = []; try { ev = calEvents(d, d); } catch {}
+  const bd = cvPeopleBdays(d, d).filter(({ p }) => !ev.some(e => String(e.id).startsWith('gift:') && norm(L.byId[String(e.id).slice(5)]?.for) === norm(p.name)));
+  const sg = cvSugs().filter(r => r.date === d);
+  for (const e of ev) (L.calMap ||= {})[e.id] ||= e;
+  const sh = C.sheet({ title: calDayLabel(d), body: `<div class="cvdayl">${ev.map(e => `<button type="button" class="calsrow cal-${e.cat}" data-cvdayopen="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''}><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(e.time ? e.time.slice(0, 5) : e.sub || '')}</small></button>`).join('')}
+    ${bd.map(({ p }) => `<button type="button" class="calsrow cal-life" data-act="open" data-id="${p.id}"><span class="caldot"></span><span>🎂 ${esc(p.name)}'s birthday</span><small class="muted">person</small></button>`).join('')}
+    ${sg.map(cvSugChip).join('')}${ev.length || bd.length || sg.length ? '' : quiet('Nothing on this day yet.')}</div>
+    <div class="cvdaybtns"><button type="button" class="btn small" data-cvdaygo>Open the day</button><button type="button" class="btn small primary" data-cvdayadd>Add something</button></div>` });
+  sh.addEventListener('click', ev2 => {
+    const o = ev2.target.closest('[data-cvdayopen]'); if (o) { C.closeSheet(); setTimeout(() => calSheet(o.dataset.cvdayopen), 0); return; }
+    if (ev2.target.closest('[data-act="open"]')) { C.closeSheet(); return; }
+    if (ev2.target.closest('[data-cvdaygo]')) { C.closeSheet(); const c = calLoad(); c.date = d; c.view = 'day'; C.render(); }
+    if (ev2.target.closest('[data-cvdayadd]')) { C.closeSheet(); setTimeout(() => calAdd(d), 0); }
+  });
+}
+// on a phone the month shows dots only, so a tap anywhere on a day opens its list
+document.addEventListener('click', e => {
+  if (!C || innerWidth > 760) return; const cell = e.target.closest?.('.calmonth .calday[data-calday]'); if (!cell || e.target.closest('.sheet')) return;
+  e.preventDefault(); e.stopPropagation(); cvDaySheet(cell.dataset.calday);
+}, true);
+
+/* the hook after the Calendar renders: refresh her calendars, fill the rhythm, and add the planner parts per view */
+function cvAfter(host) {
+  try {
+    cvIcsRefresh(); cvRhythmFill();
+    const c = calLoad(), [from, to] = calRange(c), t = today();
+    host.querySelector('.caltools .calnav')?.insertAdjacentHTML('beforeend', '<button type="button" class="btn small cvsetbtn" data-cvset aria-label="Rhythm and calendars">🔁 Rhythm and calendars</button>');
+    const split = host.querySelector('.calsplit'); if (!split) return;
+    const sgs = cvSugs().filter(r => r.date >= from && r.date <= to), open = sgs.filter(r => r.date >= t);
+    let top = cvAheadHTML('cal');
+    if (open.length) top += `<div class="sugbar cvsugbar"><span>✨ <b>${plural(open.length, 'suggestion')}</b> from your free time and week rhythm. Only what you accept counts.</span><button type="button" class="btn small primary" data-cvsugall data-from="${t > from ? t : from}" data-to="${to}">Accept all ${open.length}</button></div>`;
+    if (c.view === 'week') top += cvFreeStrip(c);
+    if (top) split.insertAdjacentHTML('beforebegin', `<div class="cvtop">${top}</div>`);
+    if (c.view === 'month') cvMonthDots(host, c, from, to);
+    // her calendars keep their own colour in the side lists too
+    host.querySelectorAll('[data-cal^="ics:"]').forEach(el => { const e = L.calMap?.[el.dataset.cal]; if (e?.color) el.style.setProperty('--c', e.color); });
+    const byDay = {}; for (const r of sgs) (byDay[r.date] ||= []).push(r);
+    for (const [d, l] of Object.entries(byDay)) {
+      const html = `<div class="cvsugs">${l.sort((a, b) => (a.time || '').localeCompare(b.time || '')).map(cvSugChip).join('')}</div>`;
+      if (c.view === 'week' || c.view === '3day') { const col = host.querySelector(`.calcol[data-calday="${d}"]`); if (!col) continue; col.querySelector(':scope > .lnone')?.remove(); col.querySelector('.caldh')?.insertAdjacentHTML('afterend', html); }
+      else if (c.view === 'day') host.querySelector('.calone')?.insertAdjacentHTML('afterbegin', html);
+      else if (c.view === 'agenda') {
+        let blk = host.querySelector(`.calag[data-calday="${d}"]`);
+        if (!blk) { const ag = host.querySelector('.calagenda'); if (!ag) continue; ag.querySelector(':scope > .lnone')?.remove(); const nx = [...ag.querySelectorAll('.calag[data-calday]')].find(x => x.dataset.calday > d); nx ? nx.insertAdjacentHTML('beforebegin', `<div class="calag" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}${d === t ? ' · today' : ''}</button></div></div>`) : ag.insertAdjacentHTML('beforeend', `<div class="calag" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}${d === t ? ' · today' : ''}</button></div></div>`); blk = host.querySelector(`.calag[data-calday="${d}"]`); }
+        blk.querySelector('.caldh')?.insertAdjacentHTML('afterend', html);
+      }
+    }
+  } catch (err) { console.error('calendar planner', err); }
+}
+// Today: the open suggestions of the coming week, above the agenda (the week ahead goes in the main column, see todayExtras)
+function cvToday() {
+  try {
+    cvIcsRefresh(); cvRhythmFill();
+    const t = today(), n = cvSugs().filter(r => r.date >= t && r.date <= addDays(t, 6)).length;
+    return (n ? `<button type="button" class="sugbar cvsugbar cvtsug" data-act="go" data-v="plan/week"><span>✨ <b>${plural(n, 'suggestion')}</b> in your Calendar this week, from your free time and week rhythm</span><span class="chip link">Review</span></button>` : '');
+  } catch (err) { console.error('today planner', err); return ''; }
+}
 
 /* ---------- Life: an overview and an analysis per group (Mind, Body, Plans, Wishlists) ----------
    Analyses look back over a period (7 days, 30 days, 3 months or a year; 30 days to start) and compare it with the
@@ -14507,7 +14876,7 @@ async function calFeedSync(force) {
   const now = Date.now(); if (!force && L.calFeedAt && now - L.calFeedAt < 10 * 60e3) return;
   L.calFeedAt = now;
   let ev; try { ev = calEvents(addDays(today(), -30), addDays(today(), 120), true); } catch { return; }
-  const items = ev.map(e => ({ id: e.id, cat: e.cat, date: e.date, time: e.time || '', title: e.title, sub: e.sub || '', imp: !!e.imp, done: !!e.done }));
+  const items = ev.filter(e => e.cat !== 'ext').map(e => ({ id: e.id, cat: e.cat, date: e.date, time: e.time || '', title: e.title, sub: e.sub || '', imp: !!e.imp, done: !!e.done }));
   // the coloured period days of the app calendar go to your iPhone as one all-day item per day
   try { for (const [d, m] of Object.entries(cycleMarks(addDays(today(), -30), addDays(today(), 120)))) if (m.type === 'period') items.push({ id: 'cy:' + d, cat: 'body', date: d, time: '', title: '🩸 Period' + (m.n ? ' day ' + m.n : ''), sub: '', imp: false, done: false }); } catch {}
   items.sort((a, b) => a.date.localeCompare(b.date));
@@ -14522,7 +14891,7 @@ function icalPanel() {
   const tok = C.prefs().calToken, feed = recs('calfeed')[0];
   return `<section class="panel setpanel"><h3>Calendar on your iPhone</h3><p class="muted">Every section as its own calendar on your iPhone, in the colours of your brand board. Your iPhone fetches it every hour; the app updates it when you open it.</p>
     ${tok ? `<div class="fset"><div><b>Your key</b><span>Put this in Supabase as the secret CAL_TOKEN.</span></div><button class="btn small" data-act="icalcopy" data-v="${esc(tok)}">Copy key</button></div>
-      <div class="lrows">${[...CAL_CATS, ['all', 'Everything together']].map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'all' ? '' : `<span class="caldot cal-${k}"></span> `}${esc(l)}</b></span><a class="btn small" href="${esc(icalUrl(k))}">Subscribe</a><button class="chip link" data-act="icalcopy" data-v="${esc(icalUrl(k))}">Copy link</button></div>`).join('')}</div>
+      <div class="lrows">${[...CAL_CATS.filter(([k]) => k !== 'ext'), ['all', 'Everything together']].map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'all' ? '' : `<span class="caldot cal-${k}"></span> `}${esc(l)}</b></span><a class="btn small" href="${esc(icalUrl(k))}">Subscribe</a><button class="chip link" data-act="icalcopy" data-v="${esc(icalUrl(k))}">Copy link</button></div>`).join('')}</div>
       <p class="lnone">${feed?.at ? 'Last updated ' + esc(new Date(feed.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ', ' + plural((feed.items || []).length, 'item') + '.' : 'Not updated yet.'} <button class="chip link" data-act="icaltest">Test connection</button> <button class="chip link" data-act="icalsync">Update now</button></p><p class="lnone" data-icalmsg aria-live="polite"> <button class="chip link" data-act="icalnew">New key</button></p>`
     : `<p class="lnone">Make a key first. It stays private in your own database.</p><button class="btn small primary" data-act="icalnew">Make a key</button>`}</section>`;
 }
@@ -17526,7 +17895,8 @@ function closetMatch(kind, id) {
   const what = `${m.colors.length ? m.colors.join(' and ').toLowerCase() + ' ' : ''}${m.catName}`;
   const head = m.n ? `You have ${m.n} ${what} · ${m.avg ? `worn ${m.avg}× on average` : 'never worn yet'}` : `You have no ${what} yet`;
   const outs = m.outfits ? `This one would make ${plural(m.outfits, 'new outfit')} with what you own (the ${m.pairWith.join(' and ')} it goes with)` : `Nothing you own pairs with it yet (${m.pairWith.join(' or ')})`;
-  return `<div class="wscard clmatch"><small>👗 Already in your closet</small><b>${esc(head)}</b>${m.pieces.length ? `<div class="clmthumbs">${m.pieces.map(p => `<span class="clmthumb" title="${esc(p.name)} · ${p.wears}×">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc(String(p.name).slice(0, 1))}</em>`}<i>${p.wears}×</i></span>`).join('')}</div>` : ''}<small>${esc(outs)}${m.n >= 3 && m.avg < 2 ? '. You already have a few that wait to be worn.' : !m.n && m.outfits ? '. It fills a gap.' : ''}</small></div>`;
+  return `<div class="wscard clmatch"><small>👗 Already in your closet</small><b>${esc(head)}</b>${m.pieces.length ? `<div class="clmthumbs">${m.pieces.map(p => `<span class="clmthumb" title="${esc(p.name)} · ${p.wears}×">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc(String(p.name).slice(0, 1))}</em>`}<i>${p.wears}×</i></span>`).join('')}</div>` : ''}<small>${esc(outs)}${m.n >= 3 && m.avg < 2 ? '. You already have a few that wait to be worn.' : !m.n && m.outfits ? '. It fills a gap.' : ''}</small></div>`
+    + (window.csWishCards?.(m, kind === 'closet' ? { id } : (r => ({ name: r?.name, type: r?.type, tags: r?.tags }))(L.byId[id])) || ''); // the closet stylist: 30 wears, palette, fit, style
 }
 // on the wish's own sheet: the price watch with its target, and what is already in the closet
 function asstWishView(r) {
@@ -17900,6 +18270,869 @@ document.addEventListener('click', async e => {
   } catch (err) { failed(err); }
 });
 
+
+/* ---------- Nails as nail tech (29 Nov): health check, set timeline, season colours, cost per set, practice and shape ----------
+   Rules on her own data, no AI. The fill plan is a suggestion until she accepts it. Everything here is prefixed nt. */
+const NT_ISSUES = [['lifting', '🫧', 'Lifting'], ['chip', '🔨', 'Chip'], ['break', '💔', 'Break'], ['thin', '🩹', 'Thin after removal'], ['cuticles', '🌵', 'Dry cuticles'], ['other', '✏️', 'Other']];
+const NT_SPOTS = ['Free edge', 'Sidewall', 'Near the cuticle'];
+const NT_FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+const NT_SHAPES = ['Almond', 'Oval', 'Round', 'Square', 'Squoval', 'Coffin', 'Stiletto'];
+const NT_LENGTH = { Short: '▁', Medium: '▃', Long: '▅', 'Extra long': '▇' };
+const NT_TIPS = {
+  lifting: ['Lifting keeps coming back', 'Push back and remove the cuticle film fully, buff the shine off lightly, clean with cleaner and use a dehydrator (and primer) right before the base. Keep the product a hair away from the skin, apply thin layers and cure every layer the full time in your lamp.'],
+  chip: ['Chips keep coming back', 'Cap the free edge: run base, builder and top coat over the tip of the nail. File the edge smooth before you cap, and do not use your nails as tools.'],
+  chipEdge: ['Chips at the free edge', 'Cap the edge with every layer (base, builder, colour and top), and keep the free edge a little shorter for a while.'],
+  break: ['Breaks keep coming back', 'Build a stronger apex over the stress point, keep the length a bit shorter for a few sets and check the sidewalls are not filed too thin.'],
+  thin: ['Thin nails after removal', 'Remove more gently: a lower e-file speed, a finer bit, light pressure, or soak off. Never file down to the natural nail, leave a thin layer of base, and give your nails oil every day.'],
+  cuticles: ['Dry cuticles', 'Cuticle oil twice a day, morning and evening (you get the tick on Today), hand cream after washing, and gloves for cleaning.']
+};
+const ntIssue = t => NT_ISSUES.find(x => x[0] === t) || NT_ISSUES[5];
+const ntNail = k => /^[LR][1-5]$/.test(k || '') ? `${k[0] === 'L' ? 'left' : 'right'} ${NT_FINGERS[+k[1] - 1].toLowerCase()}` : '';
+const ntSets = () => byDate('naillog').filter(r => ['Full set', 'Fill'].includes(r.what));
+const ntIssues = r => [].concat(r?.issues || []).filter(x => x && x.type);
+const ntTech = r => r?.technique === 'Biab' ? 'BIAB' : r?.technique || '';
+const ntLabel = r => { const t = ntTech(r), w = r?.what || 'Set'; return t ? `${t} ${w.toLowerCase()}` : w; };
+const ntCur = () => { const s = ntSets()[0]; if (!s || s.off) return null; return byDate('naillog').some(x => x.what === 'Removed' && x.id !== s.id && x.date >= s.date) ? null : s; };
+const ntAvgOf = l => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null;
+const ntLasted = () => ntSets().map(nailDays).filter(x => x != null);
+const ntSalon = () => num(nailPrefs().salon) ?? 45;
+const ntSeasonNow = () => ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][new Date().getMonth()];
+
+// the length tiles in the set form, and shape in the usual order
+{ const fs = KINDS.naillog.fields, i = fs.findIndex(f => f.k === 'shape');
+  if (i >= 0) { fs[i].options = NT_SHAPES; if (!fs.some(f => f.k === 'length')) fs.splice(i + 1, 0, F('length', 'Length', 'select', { options: Object.keys(NT_LENGTH), keep: 1, tiles: o => NT_LENGTH[o], main: 1 })); }
+  const s0 = KINDS.naillog.sub; KINDS.naillog.sub = r => [s0(r), [r.shape, r.length ? String(r.length).toLowerCase() : ''].filter(Boolean).join(' '), ntIssues(r).length ? `⚠️ ${plural(ntIssues(r).length, 'issue')}` : ''].filter(Boolean).join(' · ');
+  const p = KINDS.nprods.fields, j = p.findIndex(f => f.k === 'ml');
+  if (!p.some(f => f.k === 'sets')) p.splice(j < 0 ? p.length : j + 1, 0, F('sets', 'Lasts ± sets (your own number)', 'num', { half: 1 }), F('pack', 'Pieces in the pack', 'num', { half: 1 })); }
+
+/* 1 · nail health check: issues on a set, tips when one comes back in 2 of the last 4 sets */
+function ntRepeats() {
+  const last = ntSets().slice(0, 4), out = [];
+  for (const [t] of NT_ISSUES.filter(x => NT_TIPS[x[0]])) { const hit = last.filter(s => ntIssues(s).some(x => x.type === t)); if (hit.length >= 2) out.push([t, hit.length]); }
+  // chips mostly at the free edge get the capping tip
+  return out.map(([t, n]) => { const edge = t === 'chip' && last.flatMap(ntIssues).filter(x => x.type === 'chip' && x.spot === 'Free edge').length >= 2; return [edge ? 'chipEdge' : t, n, t]; });
+}
+const ntTipHTML = () => { const l = ntRepeats(); return l.length ? `<div class="nttips">${l.map(([k, n, t]) => `<div class="nttip"><span class="ntemo">${ntIssue(t)[1]}</span><span><b>${esc(NT_TIPS[k][0])}</b><small>${n} of your last 4 sets</small><p>${esc(NT_TIPS[k][1])}</p></span></div>`).join('')}</div>` : ''; };
+async function ntAddIssues(setId, list, ended = false) {
+  const r = L.byId[setId]; if (!r || !list.length) return; await save(r, { issues: [...ntIssues(r), ...list], ...(ended ? { checked: true } : {}) });
+}
+function ntCheckSheet(setId, o = {}) {
+  const set = L.byId[setId]; if (!set) return C.toast('Log a set first.');
+  const st = { type: o.type || '', spot: '', nails: new Set(), date: o.date || today(), note: '', file: null };
+  const nailBtn = k => `<button type="button" class="ntnail ${st.nails.has(k) ? 'on' : ''}" data-ntn="${k}" style="--h:${[30, 38, 42, 38, 28][+k[1] - 1]}px" aria-pressed="${st.nails.has(k)}"><i></i><small>${NT_FINGERS[+k[1] - 1].slice(0, 1)}</small></button>`;
+  const draw = () => { const cur = ntIssues(L.byId[setId] || set);
+    return `<p class="lnone">${esc(ntLabel(set))} from ${esc(niceDate(set.date))}${o.ended ? ', which just ended' : ''}. One tap per issue; which nail is optional.</p>
+      <div class="nttypes">${NT_ISSUES.filter(([t]) => t !== 'thin' || o.ended || set.off || !ntCur() || ntCur().id !== setId).map(([t, e, l]) => `<button type="button" class="nttype ${st.type === t ? 'on' : ''}" data-ntt="${t}" aria-pressed="${st.type === t}"><span>${e}</span>${esc(l)}</button>`).join('')}</div>
+      ${['lifting', 'chip', 'break'].includes(st.type) ? `<p class="dsub">Where on the nail (optional)</p><div class="seg" role="group">${NT_SPOTS.map(s => `<button type="button" data-nts2="${s}" aria-pressed="${st.spot === s}">${s}</button>`).join('')}</div>` : ''}
+      ${st.type && st.type !== 'cuticles' ? `<p class="dsub">Which nail (optional)</p><div class="nthands"><div><small>Left hand</small><div class="nthand">${['L5', 'L4', 'L3', 'L2', 'L1'].map(nailBtn).join('')}</div></div><div><small>Right hand</small><div class="nthand">${['R1', 'R2', 'R3', 'R4', 'R5'].map(nailBtn).join('')}</div></div></div>` : ''}
+      ${st.type ? `<div class="ntrow2"><label>Date <input class="finp" type="date" data-ntdate value="${esc(st.date)}" max="${today()}"></label><label class="btn small">📷 ${st.file ? 'Photo added' : 'Photo'}<input type="file" accept="image/*" class="vh" data-ntphoto></label></div><input class="finp" data-ntnote placeholder="Note (optional)" value="${esc(st.note)}">` : ''}
+      ${cur.length ? `<p class="dsub">On this set</p><div class="ntlist">${cur.map((x, i) => `<div class="ntli"><span>${ntIssue(x.type)[1]}</span><span><b>${esc(x.type === 'other' && x.note ? x.note : ntIssue(x.type)[2])}</b><small>${esc([ntNail(x.nail), x.spot, x.date ? shortDate(x.date) : '', x.type !== 'other' ? x.note : ''].filter(Boolean).join(' · '))}</small></span>${x.photo ? `<img src="${esc(C.photoURL(x.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button type="button" class="chip small" data-ntdel="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
+      ${ntTipHTML()}`; };
+  const sh = C.sheet({ title: '🩺 Nail check', body: `<div data-ntbody>${draw()}</div>`, foot: `${o.ended ? '<button class="btn" data-ntok>✓ All good</button>' : ''}<div class="spacer"></div><button class="btn primary" data-ntsave>Save</button>` });
+  const body = sh.querySelector('[data-ntbody]'), redraw = () => { body.innerHTML = draw(); };
+  sh.addEventListener('input', e => { if (e.target.matches('[data-ntnote]')) st.note = e.target.value; if (e.target.matches('[data-ntdate]')) st.date = e.target.value || today(); });
+  sh.addEventListener('change', e => { if (e.target.matches('[data-ntphoto]')) { st.file = e.target.files?.[0] || null; redraw(); } });
+  sh.addEventListener('click', async e => { const q = s => e.target.closest(s); let b;
+    if ((b = q('[data-ntt]'))) { st.type = st.type === b.dataset.ntt ? '' : b.dataset.ntt; return redraw(); }
+    if ((b = q('[data-nts2]'))) { st.spot = st.spot === b.dataset.nts2 ? '' : b.dataset.nts2; return redraw(); }
+    if ((b = q('[data-ntn]'))) { const k = b.dataset.ntn; st.nails.has(k) ? st.nails.delete(k) : st.nails.add(k); return redraw(); }
+    if ((b = q('[data-ntdel]'))) { const r = L.byId[setId], l = ntIssues(r); l.splice(Number(b.dataset.ntdel), 1); await save(r, { issues: l }); return redraw(); }
+    if (q('[data-ntok]')) { await save(L.byId[setId], { checked: true }); C.closeSheet(); C.toast('💅 Noted: all good'); return C.render(); }
+    if (q('[data-ntsave]')) { if (!st.type) return C.toast('Tap what happened first.');
+      let photo = ''; if (st.file) { try { photo = await C.uploadPhoto(await C.photoToJpeg(st.file)); } catch (err) { console.error(err); C.toast('The photo did not upload, the rest is saved.'); } }
+      const base = { type: st.type, date: st.date, ...(st.spot ? { spot: st.spot } : {}), ...(st.note.trim() ? { note: st.note.trim() } : {}), ...(photo ? { photo } : {}) };
+      await ntAddIssues(setId, st.nails.size ? [...st.nails].map(nail => ({ ...base, nail })) : [{ ...base, nail: '' }], !!o.ended);
+      C.closeSheet(); const rep = ntRepeats().find(x => x[2] === st.type); C.toast(rep ? `${ntIssue(st.type)[1]} Saved. This one keeps coming back: see the tip on Nails.` : `${ntIssue(st.type)[1]} Saved on your set`); C.render(); }
+  });
+}
+// the follow-up after a new set: one tap for how the set before it ended
+function ntEndCard(r, id) {
+  const prev = ntSets().find(s => s.id !== id && s.date <= (r.date || today())); if (!prev || prev.checked) return null;
+  const add = t => ntAddIssues(prev.id, [{ type: t, date: r.date || today(), nail: '' }], true);
+  return { t: '🩺 How did your last set end?', sub: `${ntLabel(prev)} from ${shortDate(prev.date)}`, chips: [['✓ All good', () => save(prev, { checked: true })], ...NT_ISSUES.slice(0, 5).map(([t, e, l]) => [`${e} ${l}`, () => add(t)]), ['Per nail…', () => { C.closeSheet(); ntCheckSheet(prev.id, { ended: true, date: r.date }); }]] };
+}
+// a removal: the check for the set that just came off
+function ntAfterRemoved(r) {
+  const prev = ntSets().find(s => s.date <= (r.date || today())); if (!prev || prev.checked) return false;
+  setTimeout(() => ntCheckSheet(prev.id, { ended: true, date: r.date || today() }), 450); return true;
+}
+
+/* 2 · set timeline: day x of the goal, grow-out, how long sets really last, and a fill plan as a suggestion */
+function ntFillDays(s) {
+  const goal = nailFillDays(), end = addDays(s.date, goal), t = today(), busy = d => recs('appts').some(a => a.date === d) || recs('calnote').some(c => c.date === d);
+  const days = []; for (let d = addDays(t, 1), i = 0; i < 10; i++, d = addDays(d, 1)) days.push(d);
+  const inWin = days.filter(d => d <= addDays(end, 1)), free = d => !busy(d), wk = d => [0, 6].includes(fromISO(d).getDay());
+  return [...inWin.filter(d => free(d) && wk(d)), ...inWin.filter(d => free(d) && !wk(d)), ...days.filter(d => !inWin.includes(d) && free(d)), ...days].filter((d, i, a) => a.indexOf(d) === i);
+}
+async function ntPlan(s, act) {
+  const fs = nailPrefs().fillSug || {}, cur = fs.set === s.id ? fs : { set: s.id, tried: [] }, opts = ntFillDays(s);
+  if (act === 'skip') return nailSave({ fillSug: { ...cur, st: 'skip' } });
+  if (act === 'ok' && cur.date) { const rt = recs('nroutines').find(r => /fill/i.test(r.name || '')) || recs('nroutines')[0];
+    const id = await create('calnote', { name: `💅 ${ntLabel(s).replace(/full set|fill/i, 'fill')}`, date: cur.date, time: '19:00', emoji: '💅', notes: rt ? `Routine: ${titleOf(rt)}` : '' });
+    C.toast(`📅 Planned for ${longDay(cur.date)} ${shortDate(cur.date)}`); return nailSave({ fillSug: { ...cur, st: 'ok', cal: id } }); }
+  const tried = [...new Set([...(cur.tried || []), ...(cur.date ? [cur.date] : [])])], next = opts.find(d => !tried.includes(d)) || opts[0];
+  return nailSave({ fillSug: { set: s.id, date: next, st: 'open', tried: act === 'other' ? tried : [] } });
+}
+function ntTimelineCard() {
+  const s = ntCur(); if (!s) return '';
+  const goal = nailFillDays(), age = Math.max(0, diffDays(s.date, today())), day = Math.max(1, age), avg = ntAvgOf(ntLasted()), n = ntLasted().length;
+  const pct = Math.min(100, Math.round(day / goal * 100)), mk = avg ? Math.min(100, Math.round(avg / goal * 100)) : null, grow = Math.round(age * .1 * 10) / 10;
+  const iss = ntIssues(s), fs = nailPrefs().fillSug || {}, sug = fs.set === s.id ? fs : null, late = day >= goal - 3;
+  const cal = sug?.st === 'ok' && sug.cal && L.byId[sug.cal];
+  const plan = !late ? '' : cal ? `<div class="ntplan ok">📅 <span><b>Fill planned</b><small>${esc(longDay(cal.date))} ${esc(shortDate(cal.date))}${cal.time ? ' · ' + esc(cal.time) : ''}</small></span></div>`
+    : sug?.st === 'skip' ? '' : sug?.st === 'open' && sug.date ? `<div class="ntplan sugcard"><span>✨</span><span><b>Suggestion: fill on ${esc(longDay(sug.date))} ${esc(shortDate(sug.date))}</b><small>Day ${diffDays(s.date, sug.date)} of your set. Nothing is planned until you accept it.</small></span><span class="lwrap"><button class="btn small primary" data-nt="planok" data-id="${s.id}">✓ Accept</button><button class="btn small" data-nt="planother" data-id="${s.id}">Another day</button><button class="btn small" data-nt="planskip" data-id="${s.id}">Skip</button></span></div>`
+    : `<div class="ntplan"><span>🗓️</span><span><b>Day ${day}: time to plan your fill</b><small>The app picks a free evening, you decide.</small></span><button class="btn small" data-nt="plan" data-id="${s.id}">Suggest a day</button></div>`;
+  return `<section class="panel ntcard ntline"><div class="lph3"><h3 class="mh">💅 ${esc(ntLabel(s))} · day ${day} of ${goal}</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div>
+    <div class="ntbar"><i style="width:${pct}%"></i>${mk != null ? `<b style="left:${mk}%" title="Your average"></b>` : ''}</div>
+    <div class="ntbarl"><span>${esc(shortDate(s.date))}</span>${mk != null ? `<span>avg. ${avg} days</span>` : ''}<span>goal ${esc(shortDate(addDays(s.date, goal)))}</span></div>
+    <div class="ntfacts"><span><b>±${grow} mm</b><small>grow-out (0.1 mm a day)</small></span><span><b>${avg != null ? avg + ' days' : '–'}</b><small>${n ? `your sets really last (${plural(n, 'set')})` : 'average once a set ends'}</small></span><span><b>${iss.length || '✓'}</b><small>${iss.length ? esc(iss.map(x => ntIssue(x.type)[2].toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).join(', ')) : 'no issues yet'}</small></span></div>
+    ${plan}<div class="lbar2"><button class="btn small" data-nt="check" data-id="${s.id}">🔨 Log a chip or break</button></div></section>`;
+}
+function ntSettings() {
+  const P2 = nailPrefs(), goal = nailFillDays();
+  const sh = C.sheet({ title: '⚙️ Nails settings', body: `<p class="dsub">Goal: how long a set should last</p><div class="seg" role="group">${[14, 18, 21, 24, 28, 35].map(n => `<button type="button" data-ntgoal="${n}" aria-pressed="${n === goal}">${n} days</button>`).join('')}</div>
+    <p class="lnone">The fill reminder and the set timeline use this goal.</p><p class="dsub">Salon price for a set</p><input class="finp" type="number" min="0" step="1" inputmode="decimal" data-ntsalon value="${esc(String(num(P2.salon) ?? 45))}"><p class="lnone">Used to show what you save by doing your nails yourself.</p>`,
+    foot: '<div class="spacer"></div><button class="btn primary" data-ntsetsave>Save</button>' });
+  let g = goal; sh.addEventListener('click', async e => { const b = e.target.closest('[data-ntgoal]'); if (b) { g = Number(b.dataset.ntgoal); sh.querySelectorAll('[data-ntgoal]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    if (e.target.closest('[data-ntsetsave]')) { const s = num(sh.querySelector('[data-ntsalon]').value); C.closeSheet(); await nailSave({ fillDays: g, salon: s ?? 45 }); C.toast('⚙️ Saved'); } });
+}
+
+/* 3 · season colours from her own colour wall: rules on hue, lightness, saturation and finish */
+const NT_SEASONS = [['winter', '❄️', 'Winter', 'deep reds, burgundy, chocolate, plum, chrome and glitter'], ['spring', '🌸', 'Spring', 'pastels, soft pinks, lilac and mint'], ['summer', '☀️', 'Summer', 'brights, neon, coral and white'], ['autumn', '🍂', 'Autumn', 'terracotta, olive, mustard, caramel and nude browns']];
+function ntSeasonFit(c, season) {
+  const x = hexHsl(c.hex); if (!x) return null; const { h, s, l } = x, f = c.finish || '', red = h >= 340 || h < 15, inH = (a, b) => h >= a && h < b;
+  const R = {
+    winter: [[red && l < .42 && s > .35 && l >= .18, 'deep red', 3], [(h >= 320 || h < 10) && l < .3 && s > .25, 'burgundy', 3], [inH(10, 40) && l < .32 && s > .15, 'chocolate', 3], [inH(270, 330) && l < .38 && s > .2, 'plum', 3], [l < .12, 'midnight', 1.5], [f === 'Chrome', 'chrome', 2.5], [f === 'Glitter', 'glitter', 2]],
+    spring: [[l > .75 && s > .25 && !(inH(320, 360) || h < 15) && !inH(250, 300) && !inH(130, 175), 'pastel', 2.5], [(inH(320, 360) || h < 15) && l >= .7 && l <= .92 && s > .2, 'soft pink', 3], [inH(250, 300) && l > .62 && s > .15, 'lilac', 3], [inH(130, 175) && l > .62 && s > .15, 'mint', 3]],
+    summer: [[f === 'Neon', 'neon', 3.5], [inH(0, 22) && l >= .52 && l <= .72 && s > .55, 'coral', 3], [s > .65 && l >= .4 && l <= .65, 'bright', 2.5], [l > .92 && s < .3, 'white', 2.5], [f === 'Glow', 'glow', 1.5]],
+    autumn: [[inH(8, 26) && l >= .32 && l <= .55 && s >= .3 && s <= .75, 'terracotta', 3], [inH(50, 95) && l >= .2 && l <= .45 && s >= .15 && s <= .65, 'olive', 3], [inH(38, 55) && l >= .38 && l <= .62 && s > .45, 'mustard', 3], [inH(24, 40) && l >= .42 && l <= .62 && s >= .35 && s <= .75, 'caramel', 3], [inH(12, 42) && s < .48 && l >= .4 && l <= .78, 'nude brown', 2.5]]
+  }[season] || [];
+  const hit = R.filter(r => r[0]); if (!hit.length) return null; return [hit.reduce((a, r) => a + r[2], 0), hit[0][1]];
+}
+function ntSeasonHTML() {
+  const own = recs('ncolors').filter(c => !c.wanted && hexOk(c.hex)); if (!own.length) return '';
+  const se = L.ntSeason ||= ntSeasonNow(), meta = NT_SEASONS.find(x => x[0] === se);
+  const picks = own.map(c => [c, ntSeasonFit(c, se)]).filter(x => x[1]).sort((a, b) => b[1][0] - a[1][0] || colorSort(a[0], b[0])).slice(0, 12);
+  return `<section class="panel ntseason"><div class="lph3"><h3 class="mh">${meta[1]} Season picks</h3><small class="muted">${picks.length ? plural(picks.length, 'colour', 'colours') + ' from your wall' : ''}</small></div>
+    <div class="seg ntseg" role="group" aria-label="Season">${NT_SEASONS.map(([k, e, l]) => `<button type="button" data-nt="season" data-v="${k}" aria-pressed="${k === se}">${e} ${l}</button>`).join('')}</div>
+    <p class="lnone">${esc(meta[2])}: ${esc(meta[3])}.</p>
+    ${picks.length ? `<div class="ntpicks">${picks.map(([c, [, why]]) => `<button class="ntpick" data-act="open" data-id="${c.id}"><i style="background:${hexOk(c.hex)}"></i><span><b>${esc(nCode(c) || titleOf(c))}</b><small>${esc(why)}${c.finish ? ' · ' + esc(c.finish.toLowerCase()) : ''}</small></span></button>`).join('')}</div>`
+      : `<p class="lnone">None of your colours fit ${esc(meta[2].toLowerCase())} yet. Add one you want and tick “Still want it”.</p>`}</section>`;
+}
+
+/* 5 · cost per set: price over the sets a product lasts (your own number, a finished bottle's real count, or an estimate per type) */
+const NT_DEVICES = new Set(['Drill', 'Lamp', 'Penseel', 'Dotting tool', 'Stofzuiger', 'Ander apparaat', 'Cuticle oil']);
+const NT_DECOR = new Set(['Stickers', 'Foils', 'Chrome-poeder', 'Glitter', 'Charms']);
+const ntFile = r => !/e-?file|drill/.test(norm(r.name)) && /\b(nail ?)?(files?|vijl\w*|buffers?|bufferblok)\b/.test(norm(r.name));
+function ntUse(r) {
+  if (num(r.sets) > 0) return [num(r.sets), 'your number'];
+  if (r.finished && r.opened && r.finishedOn) { const n = ntSets().filter(s => s.date >= r.opened && s.date <= r.finishedOn).length; if (n) return [n, 'counted from your log']; }
+  const ml = num(r.ml), c = r.cat || '';
+  if (NT_DEVICES.has(c) && !ntFile(r)) return null;
+  if (ntFile(r)) return [num(r.pack) || 1, 'one per set'];
+  if (['Base', 'Top', 'Rubber base', 'BIAB', 'Builder gel'].includes(c)) return [Math.max(1, Math.round(35 * (ml || 15) / 15)), 'estimate: ± 35 sets per 15 ml'];
+  if (['Polygel', 'Acryl'].includes(c)) return [Math.max(1, Math.round(30 * (ml || 30) / 30)), 'estimate: ± 30 sets per 30 ml'];
+  if (c === 'Cleaner') return [Math.max(1, Math.round((ml || 100) / 3)), 'estimate: ± 3 ml a set'];
+  if (c === 'Remover') return [Math.max(1, Math.round((ml || 100) / 15)), 'estimate: ± 15 ml a set'];
+  if (['Dehydrator', 'Primer'].includes(c)) return [Math.max(1, Math.round((ml || 15) / .5)), 'estimate: ± 0.5 ml a set'];
+  if (['Tips', 'Forms'].includes(c)) return [Math.max(1, Math.round((num(r.pack) || 100) / 10)), 'estimate: 10 a set'];
+  if (NT_DECOR.has(c)) return [20, 'estimate: ± 20 sets'];
+  return null;
+}
+function ntCost() {
+  const rows = [], groups = {};
+  for (const r of recs('nprods').filter(r => !r.wish && num(r.price) > 0)) { const u = ntUse(r); if (!u) continue; const g = NT_DECOR.has(r.cat) ? 'Nail art' : ntFile(r) ? 'Files' : r.cat || 'Other', per = num(r.price) / u[0]; rows.push({ r, g, per, how: u[1], sets: u[0] }); (groups[g] ||= []).push(per); }
+  const cols = recs('ncolors').filter(c => !c.wanted && num(c.price) > 0), used = ntSets().map(s => [].concat(s.colors || []).length).filter(Boolean), perSet = used.length ? used.reduce((a, b) => a + b, 0) / used.length : 1;
+  for (const c of cols) { const per = num(c.price) / (num(c.sets) || 25); rows.push({ r: c, g: 'Colour', per: per * perSet, how: `± 25 sets a bottle${perSet !== 1 ? ` · ${Math.round(perSet * 10) / 10} colours a set` : ''}`, sets: 25 }); (groups.Colour ||= []).push(per * perSet); }
+  const total = Object.values(groups).reduce((a, l) => a + l.reduce((x, y) => x + y, 0) / l.length, 0);
+  const yr = String(new Date().getFullYear()), done = ntSets().filter(s => s.date.startsWith(yr) && !s.salon).length, salon = ntSalon();
+  return { rows, groups, total, done, salon, saved: Math.max(0, Math.round((salon - total) * done)) };
+}
+function ntCostCard() {
+  const prods = recs('nprods').filter(r => !r.wish); if (!prods.length && !recs('ncolors').some(c => num(c.price) > 0)) return '';
+  const k = ntCost();
+  if (!k.total) return `<section class="panel ntcard"><div class="lph3"><h3 class="mh">💶 Cost per set</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div><p class="lnone">Add the price and size to your base, top, builder and prep liquids, and you see what a set costs you at home against the salon (${eur(k.salon)}).</p><div class="lbar2"><button class="btn small" data-nailtab="things">Add prices</button></div></section>`;
+  return `<section class="panel ntcard ntcost"><div class="lph3"><h3 class="mh">💶 Cost per set</h3><button class="chip link" data-nt="settings" aria-label="Nails settings">⚙️</button></div>
+    <p class="ntbig">${eur(Math.round(k.total * 100) / 100)} <small>per set at home</small></p>
+    <div class="ntfacts"><span><b>${eur(k.salon)}</b><small>salon price</small></span><span><b>${eur(k.saved)}</b><small>saved this year (${plural(k.done, 'set')})</small></span></div>
+    <div class="lbar2"><button class="btn small" data-nt="cost">How it adds up</button></div></section>`;
+}
+function ntCostSheet() {
+  const k = ntCost(), g = Object.keys(k.groups);
+  C.sheet({ title: '💶 Cost per set', body: `<p class="lnone">Per kind of product the average cost per set, added up. Change “Lasts ± sets” on a product to use your own number.</p>
+    ${g.map(n => `<p class="dsub">${esc(n)} · ${eur(Math.round(k.groups[n].reduce((a, b) => a + b, 0) / k.groups[n].length * 100) / 100)} a set</p>${k.rows.filter(x => x.g === n).map(x => `<button class="nrow" data-act="open" data-id="${x.r.id}"><span class="nic">${x.r.kind === 'ncolors' ? `<i class="ndot" style="background:${hexOk(x.r.hex) || '#ccc'}"></i>` : '🧴'}</span><span><b>${esc(titleOf(x.r))}</b><small>${esc(eur(num(x.r.price)))} · ${esc(x.how)}</small></span><em>${esc(eur(Math.round(x.per * 100) / 100))}</em></button>`).join('')}`).join('')}
+    <p class="ntbig">${eur(Math.round(k.total * 100) / 100)} <small>per set · salon ${eur(k.salon)}</small></p>` });
+}
+
+/* 7 · shape and length: which one lasts longest */
+function ntShapeCard() {
+  const by = {}; for (const s of ntSets()) { const d = nailDays(s); if (d == null || !s.shape) continue; const k = [s.shape, s.length ? String(s.length).toLowerCase() : ''].filter(Boolean).join(' '); (by[k] ||= []).push(d); }
+  const l = Object.entries(by).map(([k, v]) => [k, ntAvgOf(v), v.length]).sort((a, b) => b[1] - a[1] || b[2] - a[2]); if (!l.length) return '';
+  const max = Math.max(...l.map(x => x[1]), 1);
+  return `<section class="panel ntcard ntshape"><div class="lph3"><h3 class="mh">📐 Shape and length</h3></div><p class="ntbig sm">${NAIL_SHAPE[l[0][0].split(' ')[0]] || '💅'} ${esc(l[0][0])} <small>lasts longest · ${l[0][1]} days</small></p>
+    ${l.slice(0, 4).map(([k, d, n]) => `<div class="ntsrow"><span>${esc(k)}</span><span class="ntsbar"><i style="width:${Math.round(d / max * 100)}%"></i></span><b>${d} d</b><small>${plural(n, 'set')}</small></div>`).join('')}</section>`;
+}
+function ntHealthCard() {
+  const last = ntSets().slice(0, 4), all = last.flatMap(ntIssues), tips = ntTipHTML(); if (!all.length) return '';
+  const cnt = {}; for (const x of all) cnt[x.type] = (cnt[x.type] || 0) + 1;
+  return `<section class="panel ntcard nthealth"><div class="lph3"><h3 class="mh">🩺 Nail health</h3><small class="muted">last ${plural(last.length, 'set')}</small></div>
+    <div class="lwrap">${Object.entries(cnt).map(([t, n]) => `<span class="chip">${ntIssue(t)[1]} ${esc(ntIssue(t)[2])} ×${n}</span>`).join('')}</div>${tips || '<p class="lnone">Nothing comes back yet. A tip shows when an issue repeats in 2 of 4 sets.</p>'}</section>`;
+}
+// cards fill their rows on every width: an odd last card spans the row (2 columns), or fills what is left of it (3 columns)
+const ntGrid = cards => { const l = cards.filter(Boolean), n = l.length; return n ? `<div class="ntgrid${n % 2 ? ' ntg-o' : ''}${n > 3 && n % 3 ? ' ntg-m' + (n % 3) : ''}${n === 4 && /ntline/.test(l[0].slice(0, 60)) ? ' ntg-4l' : ''}" style="--ntn:${Math.min(n, 3)}">${l.join('')}</div>` : ''; };
+
+/* 6 · practice tracker: tries per technique with a score and a photo, first against latest */
+KINDS.ntries = {
+  kind: 'ntries', one: 'practice try', many: 'Practice tries', facet: 'tech', photo: 'photo',
+  fields: [F('tech', 'Technique'), F('date', 'Date', 'date', { half: 1 }), F('score', 'Score (1 to 5)', 'select', { options: ['1', '2', '3', '4', '5'], seg: 1, half: 1 }), F('photo', 'Photo', 'photo'), F('tut', 'Tutorial', 'rel', { to: 'ntuts' }), F('notes', 'Notes', 'long')],
+  title: r => r.tech || 'Try', sorts: [['-date', 'Newest']], sub: r => [niceDate(r.date), num(r.score) ? r.score + '/5' : ''].filter(Boolean).join(' · ')
+};
+KIND_EMO.ntries = '🎯';
+const NT_TECHS = ['French tips', 'Chrome', 'Cat eye', 'Line art', 'Aura', 'Ombré', 'Stamping', '3D', 'Apex', 'Capping', 'Shaping'];
+const ntDots = s => { const n = num(s) || 0; return `<span class="ntdots" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`; };
+const ntTechs = () => { const by = {}; for (const r of byDate('ntries')) { const k = norm(r.tech); if (!k) continue; (by[k] ||= []).push(r); } return Object.values(by).sort((a, b) => b[0].date.localeCompare(a[0].date)); };
+function ntPracticeHTML() {
+  const tl = ntTechs(), tuts = recs('ntuts');
+  const side = (r, l) => `<div class="ntside">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=&quot;ntnoph&quot;>📷</span>'">` : `<span class="ntnoph">${num(r.score) || '–'}<small>/5</small></span>`}<small><b>${l}</b> ${esc(shortDate(r.date))}</small>${ntDots(r.score)}</div>`;
+  const card = l => { const first = l[l.length - 1], last = l[0], tech = last.tech, d = (num(last.score) || 0) - (num(first.score) || 0), tut = tuts.find(t => [].concat(t.subs || []).concat(t.name || '').some(x => norm(x).includes(norm(tech).split(' ')[0])));
+    return `<section class="panel ntcard ntprac"><div class="lph3"><h3 class="mh">🎯 ${esc(tech)}</h3><small class="muted">${plural(l.length, 'try', 'tries')}${l.length > 1 && d ? ` · ${d > 0 ? '↑ +' : '↓ '}${d}` : ''}</small></div>
+      <div class="ntvs">${l.length > 1 ? side(first, 'First') + side(last, 'Latest') : side(last, 'First try')}</div>
+      ${l.length > 2 ? `<div class="nttrail">${l.slice().reverse().map(r => `<button class="ntdot" data-act="open" data-id="${r.id}" style="--s:${num(r.score) || 0}" title="${esc(shortDate(r.date))}">${num(r.score) || '·'}</button>`).join('')}</div>` : ''}
+      <div class="lbar2"><button class="btn small primary" data-nt="try" data-v="${esc(tech)}">Practise again</button>${tut ? `<button class="btn small" data-act="open" data-id="${tut.id}">🎬 ${esc(titleOf(tut)).slice(0, 28)}</button>` : ''}</div></section>`; };
+  const sugg = NT_TECHS.filter(t => !tl.some(l => norm(l[0].tech) === norm(t))).slice(0, 6);
+  return `<div class="ntools"><span class="lnone">Track your tries per technique and see how far you came.</span><span class="spacer"></span><button class="btn small primary" data-nt="try">+ A try</button></div>
+    ${tl.length ? ntGrid(tl.map(card)) : `<div class="emptyx"><p class="ebig">🎯</p><p><b>No tries yet.</b> Log a try with a score and a photo; next time you see your first try next to your latest.</p></div>`}
+    ${sugg.length ? `<p class="dsub">Start practising</p><div class="lwrap">${sugg.map(t => `<button class="chip" data-nt="try" data-v="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>` : ''}`;
+}
+function ntTrySheet(tech = '') {
+  const st = { tech, score: 0, file: null, note: '' }, known = [...new Set([...ntTechs().map(l => l[0].tech), ...NT_TECHS])].slice(0, 12);
+  const draw = () => `<input class="finp" data-nttech placeholder="Technique, e.g. French tips" value="${esc(st.tech)}"><div class="lwrap">${known.map(t => `<button type="button" class="chip ${norm(t) === norm(st.tech) ? 'on' : ''}" data-nttk="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <p class="dsub">How did it go?</p><div class="seg ntseg" role="group">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-ntsc="${n}" aria-pressed="${st.score === n}">${['😖', '😕', '🙂', '😊', '🤩'][n - 1]} ${n}</button>`).join('')}</div>
+    <div class="ntrow2"><label class="btn small">📷 ${st.file ? 'Photo added' : 'Photo'}<input type="file" accept="image/*" class="vh" data-ntphoto></label></div><input class="finp" data-ntnote placeholder="Note (optional)" value="${esc(st.note)}">`;
+  const sh = C.sheet({ title: '🎯 A practice try', body: `<div data-ntbody>${draw()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-nttrysave>Save</button>' });
+  const body = sh.querySelector('[data-ntbody]'), redraw = () => { body.innerHTML = draw(); };
+  sh.addEventListener('input', e => { if (e.target.matches('[data-nttech]')) st.tech = e.target.value; if (e.target.matches('[data-ntnote]')) st.note = e.target.value; });
+  sh.addEventListener('change', e => { if (e.target.matches('[data-ntphoto]')) { st.file = e.target.files?.[0] || null; redraw(); } });
+  sh.addEventListener('click', async e => { let b;
+    if ((b = e.target.closest('[data-nttk]'))) { st.tech = b.dataset.nttk; return redraw(); }
+    if ((b = e.target.closest('[data-ntsc]'))) { st.score = Number(b.dataset.ntsc); return redraw(); }
+    if (!e.target.closest('[data-nttrysave]')) return; if (!st.tech.trim()) return C.toast('Type or tap the technique first.');
+    let photo = ''; if (st.file) { try { photo = await C.uploadPhoto(await C.photoToJpeg(st.file)); } catch (err) { console.error(err); C.toast('The photo did not upload, the rest is saved.'); } }
+    const prev = ntTechs().find(l => norm(l[0].tech) === norm(st.tech)), tech = prev ? prev[0].tech : st.tech.trim();
+    await create('ntries', { tech, date: today(), ...(st.score ? { score: String(st.score) } : {}), ...(photo ? { photo } : {}), ...(st.note.trim() ? { notes: st.note.trim() } : {}) });
+    C.closeSheet(); const best = prev && st.score > Math.max(...prev.map(r => num(r.score) || 0)); C.toast(best ? `🎉 Your best ${tech} yet` : `🎯 ${tech}: try saved`); C.render(); });
+}
+
+/* hooks: small wrappers around the Nails bodies, and one click listener for everything nt */
+{ const o = nailsOverview; nailsOverview = () => { const h = o(), add = ntGrid([ntTimelineCard(), ntCostCard(), ntShapeCard(), ntHealthCard()]); if (!add) return h; const i = h.indexOf('</section>'); return i < 0 ? add + h : h.slice(0, i + 10) + add + h.slice(i + 10); }; }
+{ const o = colorsBody; colorsBody = () => { const h = o(); if (nView('colors', 'wall') === 'sets') return h; const se = ntSeasonHTML(); if (!se) return h;
+  const a = h.indexOf('<div class="ntools">'), b = a < 0 ? -1 : h.indexOf('</div>', h.indexOf('</div>', a) + 6); return b < 0 ? se + h : h.slice(0, b + 6) + se + h.slice(b + 6); }; }
+{ const o = tutsBody; tutsBody = () => { const v = nView('tuts', 'rows'), tabs = tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid'], ['practice', 'Practice']]);
+  if (v === 'practice') return `<div class="ntools">${tabs}</div>` + ntPracticeHTML();
+  const h = o(); return h.replace(/<div class="seg lseg" role="group">(?:(?!<\/div>).)*data-ntv(?:(?!<\/div>).)*<\/div>/s, tabs); }; }
+{ const ntLog = h => { if (L.nailT !== 'log' || h.querySelector('.ntgrid')) return; const t = h.querySelector('.tiles.lt3'); const add = ntGrid([ntHealthCard(), ntShapeCard()]); if (t && add) t.insertAdjacentHTML('afterend', add); };
+  const o = nailsPage; nailsPage = h => { o(h); try { ntLog(h); } catch (e) { console.error(e); } };
+  const r = PAGES['care/nails']?.render; if (r) PAGES['care/nails'].render = h => { r(h); try { ntLog(h); } catch (e) { console.error(e); } }; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-nt]'); if (!b || !C) return; const a = b.dataset.nt, r = b.dataset.id && L.byId[b.dataset.id];
+  try {
+    if (a === 'check' && r) ntCheckSheet(r.id);
+    else if (a === 'settings') ntSettings();
+    else if (a === 'cost') ntCostSheet();
+    else if (a === 'season') { L.ntSeason = b.dataset.v; C.render(); }
+    else if (a === 'try') ntTrySheet(b.dataset.v || '');
+    else if (a === 'plan' && r) await ntPlan(r, 'new');
+    else if (a === 'planother' && r) await ntPlan(r, 'other');
+    else if (a === 'planok' && r) await ntPlan(r, 'ok');
+    else if (a === 'planskip' && r) { await ntPlan(r, 'skip'); C.toast('Skipped. The fill reminder still comes.'); }
+  } catch (err) { console.error(err); C.toast('Could not save. Please try again.'); }
+});
+
+/* ---------- Today as planner (tp): tomorrow ready, leave on time, day load, quick add by typing, done list, focus block ----------
+   Rules and her own data only, no AI. Cards are suggestions: nothing moves or gets planned until she taps.
+   Ticks, bags, focus minutes and the leave times for the push live in prefs (tpReady, tpBags, tpFocus, tpLeave). */
+const TP_MODES = { Bike: ['🚲', 15, 0, 'by bike'], 'Public transport': ['🚆', 20, 10, 'by public transport'], Car: ['🚗', 35, 5, 'by car'], Walk: ['🚶🏾‍♀️', 5, 0, 'on foot'] };
+const TP_BAGS = { work: ['Laptop and charger', 'Badge', 'Water bottle', 'Lunch box'], gym: ['Gym clothes', 'Trainers', 'Towel', 'Water bottle'] };
+const tpP = () => C?.prefs?.() || {};
+const tpPrune = (o, keep) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= addDays(today(), -keep)));
+const tpHour = () => new Date().getHours();
+const tpMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+// appointments: how you go (a slide toggle, bike when empty) right under Where
+try { const f = KINDS.appts.fields, i = f.findIndex(x => x.k === 'place'); if (i >= 0 && !f.some(x => x.k === 'travelBy')) f.splice(i + 1, 0, F('travelBy', 'How you go', 'select', { options: Object.keys(TP_MODES), keep: 1, seg: 1, main: 1 }));
+  const tv = f.find(x => x.k === 'travel'); if (tv) tv.label = 'Own travel time (min, optional)';
+  const b0 = KINDS.appts.beforeSave; KINDS.appts.beforeSave = D => { b0?.(D); if (D.place && !D.travelBy) D.travelBy = 'Bike'; }; } catch (e) { console.error(e); }
+const tpPlace = a => String(a.place || a.where || a.location || '').trim();
+const tpTitle = a => a.what || a.type || a.name || 'Appointment';
+
+/* ---- 2. leave on time ---- */
+const tpHome = () => { const p = tpP().place; return p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon) ? { lat: +p.lat, lon: +p.lon } : null; };
+const tpKm = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); };
+// rain per hour at home: one small Open-Meteo call, kept 3 hours on this device; without it the day's rain chance
+function tpRain(d, h) {
+  const home = tpHome(); if (!home) return false;
+  let c = null; try { c = JSON.parse(localStorage.getItem('tp:rain') || 'null'); } catch {}
+  const sig = `${home.lat.toFixed(2)},${home.lon.toFixed(2)}`;
+  if (!c || c.sig !== sig || Date.now() - c.at > 3 * 36e5) { if (!L.tpRainAsk || Date.now() - L.tpRainAsk > 6e5) { L.tpRainAsk = Date.now();
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${home.lat.toFixed(3)}&longitude=${home.lon.toFixed(3)}&hourly=precipitation&forecast_days=2&timezone=auto`).then(r => r.ok ? r.json() : null).then(j => { const hr = j?.hourly; if (!hr?.time) return; const box = {}; hr.time.forEach((t, i) => { box[String(t).slice(0, 13)] = hr.precipitation?.[i]; }); try { localStorage.setItem('tp:rain', JSON.stringify({ sig, at: Date.now(), h: box })); } catch {} C.render(); }).catch(() => {}); } }
+  const v = c?.sig === sig ? c.h?.[`${d}T${String(h).padStart(2, '0')}`] : undefined;
+  if (v != null) return v >= 0.3;
+  const w = (() => { try { return C.wxDay?.(d); } catch { return null; } })(); return !!(w && w.p != null && w.p >= 60);
+}
+// where an appointment is: from OpenStreetMap once per new place, kept on the record (lat, lon, geoQ); a miss is not asked again
+let tpGeoBusy = false;
+async function tpGeocode() {
+  const home = tpHome(); if (tpGeoBusy || !home) return; const t = today(), tried = L.tpGeoTried ||= new Set();
+  const todo = recs('appts').filter(a => !a.done && a.date >= t && a.date <= addDays(t, 7) && tpPlace(a) && norm(a.geoQ) !== norm(tpPlace(a)) && !tried.has(a.id)); if (!todo.length) return;
+  tpGeoBusy = true;
+  try { for (const a of todo.slice(0, 3)) { tried.add(a.id); const q = tpPlace(a), same = recs('appts').find(x => x.id !== a.id && norm(x.geoQ) === norm(q) && Number.isFinite(+x.lat));
+      if (same) { await save(a, { lat: +same.lat, lon: +same.lon, geoQ: q }); continue; }
+      try { const box = [home.lon - .6, home.lat + .4, home.lon + .6, home.lat - .4].map(n => n.toFixed(3)).join(',');
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}&viewbox=${box}`, { headers: { 'User-Agent': 'AsLife-planner/1.0 (personal app)', 'Accept-Language': 'nl,en' } });
+        if (!r.ok) continue; const j = await r.json(), hit = Array.isArray(j) ? j[0] : null;
+        await save(a, hit && Number.isFinite(+hit.lat) ? { lat: +(+hit.lat).toFixed(5), lon: +(+hit.lon).toFixed(5), geoQ: q } : { geoQ: q, lat: null, lon: null });
+      } catch {} await new Promise(res => setTimeout(res, 1100)); } } finally { tpGeoBusy = false; }
+}
+// travel time: straight distance × 1.3 at an easy speed, plus parking or waiting; rain adds 10 min by bike or on foot
+function tpTrip(a) {
+  const by = TP_MODES[a.travelBy] ? a.travelBy : 'Bike', [emo, kmh, extra, word] = TP_MODES[by], at = hmToMin(a.time); if (at == null) return null;
+  const own = num(a.travel), home = tpHome(), dest = Number.isFinite(+a.lat) && a.lat != null && Number.isFinite(+a.lon) && a.lon != null ? { lat: +a.lat, lon: +a.lon } : null;
+  if (!own && !(home && dest)) return null;
+  const km = home && dest ? tpKm(home, dest) * 1.3 : null; let mins = own || Math.max(5, Math.ceil(km / kmh * 60) + extra);
+  const wet = (by === 'Bike' || by === 'Walk') && tpRain(a.date, Math.floor(Math.max(0, at - mins) / 60)); if (wet && !own) mins += 10;
+  const leave = Math.floor((at - mins) / 5) * 5;
+  return { by, emo, word, km, mins, wet, leave: Math.max(0, leave), at };
+}
+function tpLeaveCards() {
+  const t = today(), now = tpMin(), out = [];
+  for (const a of recs('appts').filter(a => a.date === t && !a.done && a.time && tpPlace(a))) { const tr = tpTrip(a); if (!tr || now < tr.at - 120 || now >= tr.at) continue;
+    const late = now >= tr.leave, sub = [tr.km != null ? `${tr.km < 10 ? tr.km.toFixed(1) : Math.round(tr.km)} km ${tr.word}` : tr.word, `${tr.mins} min`, tr.wet ? 'rain adds 10 min' : '', tpPlace(a)].filter(Boolean).join(' · ');
+    out.push(`<div class="tp-leave${late ? ' late' : ''}"><span class="tp-leaveemo" aria-hidden="true">${tr.emo}</span><div><b>${late ? 'Leave now' : `Leave at ${hmOf(tr.leave)}`} for ${esc(tpTitle(a))} (${esc(a.time)})</b><small>${esc(sub)}</small></div><button class="chip link" data-act="open" data-id="${a.id}">Open</button></div>`); }
+  return out.length ? `<section class="panel tblk tp-card" data-tblk="tpleave">${out.join('')}</section>` : '';
+}
+// the leave times of today and tomorrow, for the push 10 minutes before (the notify function reads prefs.tpLeave)
+function tpLeaveSync() {
+  const t = today(), l = recs('appts').filter(a => !a.done && a.time && tpPlace(a) && (a.date === t || a.date === addDays(t, 1))).map(a => { const tr = tpTrip(a); return tr ? { id: a.id, day: a.date, at: hmOf(tr.leave), time: a.time, title: String(tpTitle(a)).slice(0, 60), by: tr.word, mins: tr.mins } : null; }).filter(Boolean);
+  const cur = JSON.stringify(tpP().tpLeave || []), nx = JSON.stringify(l); if (cur === nx || L.tpLeaveSent === nx) return; L.tpLeaveSent = nx;
+  setTimeout(() => C.savePrefs({ tpLeave: l }).catch(() => { L.tpLeaveSent = ''; }), 1200);
+}
+
+/* ---- 3. day load ---- */
+const TP_MEAL_MIN = 40;
+function tpLoad(d) {
+  const key = d + ':' + (L.ver || 0) + ':' + JSON.stringify(tpP().wplan?.weeks?.[weekMon(d)]?.days?.[d] || ''); const cache = L.tpLoadC ||= {}; if (cache[d]?.k === key) return cache[d].v;
+  const things = [], busy = [], from = 8 * 60, to = 22 * 60; let loose = 0;
+  for (const a of recs('appts').filter(a => a.date === d && !a.done)) { things.push({ t: 'appt', label: tpTitle(a) }); const s = hmToMin(a.time); if (s != null) busy.push([s - (tpTrip(a)?.mins || num(a.travel) || 0), s + (num(a.dur) || 60)]); else loose += 60; }
+  for (const n of recs('calnote').filter(n => n.date === d)) { things.push({ t: 'appt', label: n.name || 'Agenda' }); if (n.allday) busy.push([from, to]); else { const s = hmToMin(n.time); if (s != null) busy.push([s, hmToMin(n.end) ?? s + 60]); } }
+  const dt = dayType(d), c = DAYCFG(); if (dt === 'office' || dt === 'home') busy.push([toMin(c.workStart), toMin(c.workEnd)]);
+  for (const w of recs('workouts').filter(w => w.date === d && !w.skipped && w.type !== 'Rest')) { things.push({ t: 'workout', label: w.name || w.type || 'Workout' }); const s = hmToMin(w.time), m = num(w.minutes) || 45; if (s != null) busy.push([s, s + m]); else loose += m; }
+  const flex = [];
+  for (const ch of recs('chores').filter(ch => choreDue(ch) <= d && ch.last !== d)) { things.push({ t: 'chore', label: ch.name || 'Chore' }); loose += num(ch.mins) || 15; flex.push({ id: ch.id, kind: 'chores', label: ch.name || 'Chore', sub: `chore · ${num(ch.mins) || 15} min` }); }
+  for (const k of recs('tasks').filter(k => k.date && (k.date === d || (d === today() && k.date < d)) && !['Completed', 'Done', 'Dropped'].includes(k.status))) { things.push({ t: 'task', label: k.name || 'Task' }); loose += 30;
+    if (k.status !== 'In progress' && !/urgent|asap|spoed|vandaag|today|deadline/i.test([k.name, k.notes].join(' '))) flex.push({ id: k.id, kind: 'tasks', label: k.name || 'Task', sub: `${k.category ? k.category.toLowerCase() + ' ' : ''}task` }); }
+  try { for (const o of rtnOn(d)) { things.push({ t: 'routine', label: titleOf(o.r) }); const s = hmToMin(o.time), m = rtnMins(o.r) || 15; if (s != null) busy.push([s, s + m]); else loose += m; } } catch {}
+  for (const m of recs('meals').filter(m => m.date === d && !m.away && m.recipe && ['Lunch', 'Dinner'].includes(m.slot))) { things.push({ t: 'meal', label: relName(m.recipe) || 'Cook' }); loose += TP_MEAL_MIN; }
+  // free minutes between 8 and 22: the timed things merged, minus the loose ones
+  const iv = busy.map(([s, e]) => [Math.max(from, s), Math.min(to, e)]).filter(([s, e]) => e > s).sort((a, b) => a[0] - b[0]); let used = 0, cs = -1, ce = -1;
+  for (const [s, e] of iv) { if (s > ce) { if (ce > cs) used += ce - cs; cs = s; ce = e; } else ce = Math.max(ce, e); } if (ce > cs) used += ce - cs;
+  const free = Math.max(0, to - from - used - loose), v = { things, free, flex, busy: Math.min(1, (to - from - free) / (to - from)) };
+  cache[d] = { k: key, v }; return v;
+}
+const tpHrs = m => { const h = Math.round(m / 30) / 2; return h === 1 ? '1 h' : `${String(h).replace('.5', '½')} h`; };
+const tpFull = v => v.things.length >= 6 || v.free < 180;
+function tpQuiet(t = today()) { return Array.from({ length: 6 }, (_, i) => addDays(t, i + 1)).map(d => ({ d, v: tpLoad(d) })).sort((a, b) => (a.v.things.length - a.v.free / 120) - (b.v.things.length - b.v.free / 120)); }
+function tpLoadCard() {
+  if (tpHour() >= 12) return ''; const t = today(), v = tpLoad(t); if (!v.things.length) return '';
+  if ((tpP().tpLoadSeen || {})[t] === 'skip') return '';
+  const full = tpFull(v), word = full ? 'Full day' : v.things.length <= 2 ? 'Calm day' : 'Good day', pct = Math.round(v.busy * 100);
+  const kinds = {}; for (const x of v.things) kinds[x.t] = (kinds[x.t] || 0) + 1;
+  const KN = { appt: ['📅', 'plan'], workout: ['🏋🏾‍♀️', 'workout'], chore: ['🧽', 'chore'], task: ['📝', 'task'], routine: ['🔁', 'routine'], meal: ['🍳', 'meal to cook', 'meals to cook'] };
+  const quiet = full && v.flex.length ? tpQuiet(t)[0] : null;
+  return `<section class="panel tblk tp-card tp-load${full ? ' full' : ''}" data-tblk="tpload"><div class="lph3"><h3 class="mh">🌡 ${word}: ${plural(v.things.length, 'thing')}, ${tpHrs(v.free)} free</h3></div>
+    <div class="tp-bar" role="img" aria-label="${pct}% of your day between 8 and 22 is planned"><i style="width:${pct}%"></i></div>
+    <div class="tp-kinds">${Object.entries(kinds).map(([k, n]) => `<span class="tp-kind">${KN[k][0]} ${n} ${n === 1 ? KN[k][1] : KN[k][2] || KN[k][1] + 's'}</span>`).join('')}</div>
+    ${quiet ? `<div class="tp-loadmove"><span>${plural(v.flex.length, 'thing')} can wait. ${esc(dayName(quiet.d))} ${esc(shortDate(quiet.d))} is your quietest day.</span><span class="tp-btns"><button class="btn small primary" data-tpmove>Move</button><button class="btn small" data-tploadskip>Keep it</button></span></div>` : ''}</section>`;
+}
+function tpMoveSheet() {
+  const t = today(), v = tpLoad(t), days = tpQuiet(t).slice(0, 3), pick = new Set(v.flex.map(x => x.id)); let to = days[0]?.d; if (!to || !v.flex.length) return;
+  const sh = C.sheet({ title: 'Move to a quieter day', body: '<div data-tpmb></div>', foot: '<button class="btn" data-close>Not now</button><div class="spacer"></div><button class="btn primary" data-tpmovego>Move</button>' });
+  const draw = () => { sh.querySelector('[data-tpmb]').innerHTML = `<p class="lnone">These can wait. Tick what you want to move; the rest stays today.</p>
+    <div class="seg tp-seg" role="group" aria-label="Move to">${days.map(x => `<button type="button" data-tpto="${x.d}" aria-pressed="${x.d === to}">${esc(dayName(x.d))} ${esc(shortDate(x.d))}<small>${plural(x.v.things.length, 'thing')}</small></button>`).join('')}</div>
+    <div class="lrows">${v.flex.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.label)}</b><span>${esc(x.sub)}</span></span>${tick(pick.has(x.id) ? 'Move' : 'Stay', pick.has(x.id), `data-tppick="${x.id}"`)}</div>`).join('')}</div>`;
+    sh.querySelector('[data-tpmovego]').textContent = pick.size ? `Move ${pick.size} to ${dayName(to)}` : 'Move'; };
+  draw();
+  sh.addEventListener('click', async e => {
+    const d = e.target.closest('[data-tpto]'); if (d) { to = d.dataset.tpto; return draw(); }
+    const p = e.target.closest('[data-tppick]'); if (p) { const id = p.dataset.tppick; pick.has(id) ? pick.delete(id) : pick.add(id); return draw(); }
+    if (e.target.closest('[data-tpmovego]')) { if (!pick.size) return C.closeSheet(); const n = pick.size;
+      for (const x of v.flex.filter(x => pick.has(x.id))) { const r = L.byId[x.id]; if (r) await save(r, x.kind === 'chores' ? { plan: to } : { date: to }); }
+      C.closeSheet(); C.toast(`📅 ${plural(n, 'thing')} moved to ${dayName(to)}`); C.render(); }
+  });
+}
+
+/* ---- 1. evening: tomorrow ready ---- */
+const tpBags = () => ({ ...TP_BAGS, ...(tpP().tpBags || {}) });
+function tpReadyRows() {
+  const d = addDays(today(), 1), rows = [], dt = dayType(d);
+  const oid = (() => { try { return C.closetDayOutfit?.(d) || ''; } catch { return ''; } })(), on = oid && (C.outfits?.() || []).find(o => o.id === oid);
+  rows.push({ k: 'outfit', emo: '👗', t: 'Outfit', sub: on ? on.name || 'Planned' : oid ? 'Planned' : 'Not planned yet', plan: !oid });
+  const bags = tpBags(), wo = recs('workouts').find(w => w.date === d && !w.skipped && w.type !== 'Rest');
+  if (dt === 'office') rows.push({ k: 'bag:work', emo: '💼', t: 'Work bag', sub: [].concat(bags.work || []).join(', ') || 'Add what goes in', bag: 'work' });
+  if (wo) rows.push({ k: 'bag:gym', emo: '🎒', t: 'Gym bag', sub: [].concat(bags.gym || []).join(', ') || 'Add what goes in', bag: 'gym' });
+  const lunch = recs('meals').find(m => m.date === d && m.slot === 'Lunch' && !m.away), lname = lunch && (relName(lunch.recipe) || lunch.what || relNames(lunch.ing).join(', '));
+  const left = !lname && recs('meals').filter(m => m.leftover === 'Fridge' && m.date && m.date <= today() && m.date >= addDays(today(), -3)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (lname) rows.push({ k: 'lunch', emo: '🥪', t: 'Lunch', sub: lname });
+  else if (left) rows.push({ k: 'lunch', emo: '🥡', t: 'Lunch', sub: `Leftover ${titleOf(left)} from the fridge` });
+  else if (dt === 'office') rows.push({ k: 'lunch', emo: '🥪', t: 'Lunch', sub: 'Nothing planned: pack something', go: 'kitchen/meals' });
+  const first = [...recs('appts').filter(a => a.date === d && !a.done && a.time).map(a => ({ a, time: a.time, name: tpTitle(a) })), ...recs('calnote').filter(n => n.date === d && n.time && !n.allday).map(n => ({ time: n.time, name: n.name || 'Agenda' }))].sort((x, y) => x.time.localeCompare(y.time))[0];
+  if (first) { const tr = first.a && tpTrip(first.a); rows.push({ k: 'first', emo: '⏰', t: `First: ${first.time} ${first.name}`, sub: tr ? `Leave at ${hmOf(tr.leave)} ${tr.word}` : first.a && tpPlace(first.a) ? tpPlace(first.a) : 'Set your alarm' }); }
+  return { d, rows };
+}
+function tpReadyCard() {
+  if (tpHour() < 20) return ''; const { d, rows } = tpReadyRows(), done = new Set((tpP().tpReady || {})[d] || []); if (!rows.length || rows.every(r => done.has(r.k))) return '';
+  const n = rows.filter(r => done.has(r.k)).length;
+  return `<section class="panel tblk tp-card tp-ready" data-tblk="tpready"><div class="lph3"><h3 class="mh">🌙 Tomorrow ready</h3><small class="muted">${n} of ${rows.length} · ${esc(dayName(d))}</small></div>
+    <div class="lrows">${rows.map(r => `<div class="lrow tp-rrow${done.has(r.k) ? ' on' : ''}"><span class="tp-remo" aria-hidden="true">${r.emo}</span><span class="lmain"><b>${esc(r.t)}</b><span>${esc(r.sub)}</span></span>${r.plan ? `<button class="chip link" data-overday="${d}">Plan one</button>` : ''}${r.bag ? `<button class="chip link" data-tpbags>Edit</button>` : ''}${r.go ? `<button class="chip link" data-act="go" data-v="${r.go}">Plan</button>` : ''}${tick(done.has(r.k) ? 'Ready' : 'Tick', done.has(r.k), `data-tpready="${r.k}" data-d="${d}"`)}</div>`).join('')}</div></section>`;
+}
+function tpBagsSheet() {
+  const b = tpBags(), sh = C.sheet({ title: 'Your bags', body: `<p class="lnone">What goes in each bag, one thing per line. The work bag shows on office days, the gym bag when a workout is planned.</p>
+    <div class="field"><label for="tpBagW">💼 Work bag</label><textarea id="tpBagW" class="finp" rows="4" data-tpbag="work">${esc([].concat(b.work || []).join('\n'))}</textarea></div>
+    <div class="field"><label for="tpBagG">🎒 Gym bag</label><textarea id="tpBagG" class="finp" rows="4" data-tpbag="gym">${esc([].concat(b.gym || []).join('\n'))}</textarea></div>`, foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-tpbagsave>Save</button>' });
+  sh.querySelector('[data-tpbagsave]').addEventListener('click', async () => { const v = {}; sh.querySelectorAll('[data-tpbag]').forEach(x => { v[x.dataset.tpbag] = x.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20); });
+    try { await C.savePrefs({ tpBags: v }); C.closeSheet(); C.toast('Bags saved'); C.render(); } catch { C.toast('Could not save. Try again.'); } });
+}
+
+/* ---- 10. done list ---- */
+function tpDoneList(t = today()) {
+  const out = [], seen = new Set(), add = (k, emo, label) => { if (seen.has(k)) return; seen.add(k); out.push({ emo, label }); };
+  const EMO = { meal: '🍽', sup: '💊', routine: '🔁', habit: '✨', bill: '🧾', shop: '🛒', skin: '🧴', mood: '💛', review: '📊', oil: '💧', nails: '💅', water: '💧' };
+  try { for (const x of dayPlan(t)) { if (!x.done || x.skipped) continue; const k = x.rec?.kind;
+    const emo = k === 'workouts' ? '🏋🏾‍♀️' : k === 'chores' ? '🧽' : k === 'tasks' ? '📝' : k === 'plants' ? '🪴' : k === 'appts' || k === 'calnote' ? '📅' : EMO[x.type] || '✓';
+    add(x.key, emo, x.type === 'meal' ? `${x.label}${x.sub ? ': ' + x.sub : ''}` : x.type === 'water' ? 'Water goal' : x.label); } } catch (e) { console.error(e); }
+  for (const w of recs('workouts').filter(w => w.date === t && w.done && w.type !== 'Rest')) add('rec:' + w.id, '🏋🏾‍♀️', w.name || w.type || 'Workout');
+  for (const c of recs('chores').filter(c => c.last === t)) add('rec:' + c.id, '🧽', c.name || 'Chore');
+  for (const h of recs('houselog').filter(h => h.date === t && !(h.chore && seen.has('rec:' + h.chore)))) add('hl:' + h.id, '🧽', titleOf(h));
+  for (const j of recs('journal').filter(j => j.date === t)) add('j:' + j.id, '📓', 'Journal');
+  for (const c of recs('checkin').filter(c => (c.date || (c.created ? iso(new Date(c.created)) : '')) === t)) add('ci:' + c.id, '💛', `${c.time || 'Check-in'} check-in`);
+  for (const p of recs('posts').filter(p => p.stage === 'Posted' && (p.posted || p.date) === t)) add('po:' + p.id, '📱', 'Posted: ' + (p.name || 'content'));
+  for (const m of recs('moments').filter(m => m.date === t)) add('mo:' + m.id, '✨', 'Saved a moment');
+  const f = (tpP().tpFocus || {})[t]; if (f?.m) add('focus', '🎯', `Focus: ${f.m} min${f.t?.length ? ' on ' + f.t.slice(0, 2).join(', ') : ''}`);
+  return out;
+}
+function tpDoneCard() {
+  if (tpHour() < 19) return ''; const l = tpDoneList(); if (!l.length) return '';
+  const n = l.length, kind = n >= 10 ? 'What a day. Rest well tonight.' : n >= 5 ? 'Lovely work. Be proud of today.' : n >= 2 ? 'Small steps count. Well done.' : 'One thing done is still a win.';
+  const show = l.slice(0, 12);
+  return `<section class="panel tblk tp-card tp-done" data-tblk="tpdone"><div class="lph3"><h3 class="mh">✅ Today you did ${plural(n, 'thing')}</h3></div><p class="tp-kind-line">${esc(kind)}</p>
+    <ul class="tp-donel">${show.map(x => `<li><span aria-hidden="true">${x.emo}</span>${esc(x.label)}</li>`).join('')}${l.length > show.length ? `<li class="more">+${l.length - show.length} more</li>` : ''}</ul></section>`;
+}
+
+/* ---- 11. focus block ---- */
+const tpFocusToday = () => (tpP().tpFocus || {})[today()]?.m || 0;
+function tpFocusBar() {
+  const m = tpFocusToday();
+  return `<div class="tp-focusbar" data-tblk="tpfocus"><span class="tp-fico" aria-hidden="true">🎯</span><div><b>Focus</b><small>${m ? `${m} min of focus today` : 'One task, 25 to 60 minutes, a short break after'}</small></div><button class="btn small primary" data-tpfocus>Focus</button></div>`;
+}
+const tpOpenTasks = () => recs('tasks').filter(k => !['Completed', 'Done', 'Dropped'].includes(k.status)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).slice(0, 12);
+function tpFocusSheet() {
+  const tasks = tpOpenTasks(), st = { id: tasks.find(k => k.date && k.date <= today())?.id || '', len: Number(pref0('tp:len')) || 25 };
+  const sh = C.sheet({ title: '🎯 Focus block', body: '<div data-tpfb></div>', foot: '<button class="btn" data-close>Cancel</button><div class="spacer"></div><button class="btn primary" data-tpfgo>Start</button>' });
+  const draw = () => { sh.querySelector('[data-tpfb]').innerHTML = `${tasks.length ? `<p class="dsub">Pick a task</p><div class="lwrap tp-ftasks">${tasks.map(k => `<button type="button" class="chip" data-tpft="${k.id}" aria-pressed="${st.id === k.id}">${esc(k.name || 'Task')}</button>`).join('')}</div>` : ''}
+    <div class="field"><label for="tpFq">${tasks.length ? 'Or type one' : 'What will you work on?'}</label><input id="tpFq" class="finp" data-tpfq placeholder="Write the report intro" value="${esc(st.txt || '')}"></div>
+    <p class="dsub">How long</p><div class="seg tp-seg" role="group" aria-label="Length">${[25, 45, 60].map(n => `<button type="button" data-tpfl="${n}" aria-pressed="${st.len === n}">${n} min</button>`).join('')}</div>
+    <p class="lnone">Then a 5 minute break. Your screen stays on while the timer runs.</p>`; };
+  draw();
+  sh.addEventListener('input', e => { if (e.target.matches('[data-tpfq]')) { st.txt = e.target.value; if (st.txt.trim()) { st.id = ''; sh.querySelectorAll('[data-tpft]').forEach(b => b.setAttribute('aria-pressed', 'false')); } } });
+  sh.addEventListener('click', e => {
+    const tk = e.target.closest('[data-tpft]'); if (tk) { st.id = st.id === tk.dataset.tpft ? '' : tk.dataset.tpft; st.txt = ''; return draw(); }
+    const ln = e.target.closest('[data-tpfl]'); if (ln) { st.len = +ln.dataset.tpfl; try { localStorage.setItem('tp:len', st.len); } catch {} return draw(); }
+    if (e.target.closest('[data-tpfgo]')) { const name = (st.txt || '').trim() || (st.id && titleOf(L.byId[st.id])) || 'Focus'; C.closeSheet(); tpFocusRun({ id: st.txt?.trim() ? '' : st.id, name, len: st.len }); }
+  });
+}
+const pref0 = k => { try { return localStorage.getItem(k); } catch { return null; } };
+let TPF = null;
+async function tpWake(on) { try { if (on) { if (!TPF?.lock && 'wakeLock' in navigator && document.visibilityState === 'visible') TPF.lock = await navigator.wakeLock.request('screen'); } else { await TPF?.lock?.release?.(); if (TPF) TPF.lock = null; } } catch { } }
+document.addEventListener('visibilitychange', () => { if (TPF && !TPF.paused && document.visibilityState === 'visible') tpWake(true); });
+async function tpFocusLog(mins) {
+  if (!TPF || mins < 1) return; const t = today(), all = tpPrune(tpP().tpFocus, 60), cur = all[t] || { m: 0, n: 0, t: [] };
+  all[t] = { m: cur.m + mins, n: (cur.n || 0) + 1, t: [...new Set([...(cur.t || []), TPF.name].filter(x => x && x !== 'Focus'))].slice(-5) };
+  try { await C.savePrefs({ tpFocus: all }); } catch { }
+}
+function tpFocusRun({ id, name, len }) {
+  document.querySelector('.tp-focus')?.remove();
+  TPF = { id, name, len, phase: 'focus', end: Date.now() + len * 6e4, left: len * 6e4, paused: false, logged: false };
+  const el = document.createElement('div'); el.className = 'tp-focus'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Focus timer'); document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const total = () => (TPF.phase === 'focus' ? TPF.len : 5) * 6e4, leftMs = () => TPF.paused ? TPF.left : Math.max(0, TPF.end - Date.now());
+  const fmt = ms => { const s = Math.ceil(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const draw = () => { const l = leftMs(), p = Math.round(100 * (1 - l / total())), brk = TPF.phase === 'break', over = TPF.phase === 'done';
+    el.innerHTML = `<div class="tp-fbox${brk ? ' brk' : ''}"><small class="tp-fphase">${over ? 'Well done' : brk ? 'Break · 5 min' : `Focus · ${TPF.len} min`}</small><h2>${esc(TPF.name)}</h2>
+      ${over ? `<p class="tp-fdone">🎉 ${TPF.len} minutes of focus. ${tpFocusToday()} min today.</p>` : `<div class="tp-fring" style="--p:${p}%"><b data-tpfleft>${fmt(l)}</b></div>`}
+      ${brk ? '<p class="lnone">Stand up, drink some water, look outside.</p>' : ''}
+      <div class="tp-fbtns">${over ? `${TPF.id && L.byId[TPF.id] && !taskDone(L.byId[TPF.id]) ? '<button class="btn primary" data-tpfx="taskdone">Mark task done</button>' : ''}<button class="btn" data-tpfx="again">Another block</button><button class="btn" data-tpfx="close">Close</button>`
+        : `<button class="btn primary" data-tpfx="pause">${TPF.paused ? 'Resume' : 'Pause'}</button>${brk ? '<button class="btn" data-tpfx="skip">Skip break</button>' : '<button class="btn" data-tpfx="stop">End now</button>'}`}</div></div>`; };
+  const finish = async () => { tpWake(false); clearInterval(TPF.iv); TPF.phase = 'done'; draw(); };
+  const step = async () => { if (!TPF || TPF.paused || TPF.phase === 'done') return; const l = leftMs();
+    if (l <= 0) { if (TPF.phase === 'focus') { if (!TPF.logged) { TPF.logged = true; await tpFocusLog(TPF.len); } navigator.vibrate?.([80, 60, 80]); TPF.phase = 'break'; TPF.end = Date.now() + 5 * 6e4; draw(); } else { navigator.vibrate?.([60]); finish(); } return; }
+    const b = el.querySelector('[data-tpfleft]'); if (b) b.textContent = fmt(l); const r = el.querySelector('.tp-fring'); if (r) r.style.setProperty('--p', Math.round(100 * (1 - l / total())) + '%'); };
+  TPF.iv = setInterval(step, 1000); tpWake(true); draw();
+  el.addEventListener('click', async e => { const b = e.target.closest('[data-tpfx]'); if (!b || !TPF) return; const a = b.dataset.tpfx;
+    if (a === 'pause') { if (TPF.paused) { TPF.paused = false; TPF.end = Date.now() + TPF.left; tpWake(true); } else { TPF.left = leftMs(); TPF.paused = true; tpWake(false); } draw(); }
+    else if (a === 'stop') { if (TPF.phase !== 'focus') return finish(); const m = Math.floor((TPF.len * 6e4 - leftMs()) / 6e4); if (m < 1) return close(); TPF.logged = true; await tpFocusLog(m); TPF.len = m; finish(); }
+    else if (a === 'skip') finish();
+    else if (a === 'taskdone') { const r = L.byId[TPF.id]; if (r) await save(r, { status: 'Completed' }); C.toast('✓ Task done'); close(); }
+    else if (a === 'again') { const nx = { id: TPF.id, name: TPF.name, len: Number(pref0('tp:len')) || TPF.len }; close(); tpFocusRun(nx); }
+    else if (a === 'close') close(); });
+  const close = () => { clearInterval(TPF?.iv); tpWake(false); TPF = null; el.remove(); document.body.style.overflow = ''; C.render(); };
+}
+
+/* ---- 9. quick add by typing ---- */
+const TP_WD = { maandag: 1, ma: 1, monday: 1, mon: 1, dinsdag: 2, di: 2, tuesday: 2, tue: 2, tues: 2, woensdag: 3, wo: 3, wednesday: 3, wed: 3, donderdag: 4, do: 4, thursday: 4, thu: 4, thur: 4, thurs: 4, vrijdag: 5, vr: 5, friday: 5, fri: 5, zaterdag: 6, za: 6, saturday: 6, sat: 6, zondag: 0, zo: 0, sunday: 0, sun: 0 };
+const TP_REL = { vandaag: 0, today: 0, vanavond: 0, tonight: 0, morgen: 1, tomorrow: 1, tmrw: 1, overmorgen: 2 };
+const TP_MON = { jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mrt: 3, maart: 3, mar: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, june: 6, jul: 7, juli: 7, july: 7, aug: 8, augustus: 8, august: 8, sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
+const TP_TYPE = [[/tandarts|dentist|mondhyg/i, 'Dentist'], [/huisarts|dokter|doctor|\barts\b|\bgp\b|ziekenhuis|hospital/i, 'Doctor'], [/kapper|hairdresser|\bhair\b|kapsalon/i, 'Hair'], [/nagel|nails?\b|manicure|pedicure/i, 'Nails'], [/fysio|physio/i, 'Physio'], [/massage/i, 'Massage'], [/therap|psycholo/i, 'Therapy'], [/beauty|facial|wax|schoonheid|lashes|wimpers|brows/i, 'Beauty']];
+function tpTime(w, nx) {
+  let m = /^(\d{1,2})(?:[:.](\d{2}))?(am|pm)$/.exec(w) || (/^(am|pm)$/.test(nx || '') && /^(\d{1,2})(?:[:.](\d{2}))?$/.test(w) ? [...(/^(\d{1,2})(?:[:.](\d{2}))?$/.exec(w)), nx] : null);
+  if (m) { let h = +m[1] % 12; if (m[3] === 'pm') h += 12; return { v: `${String(h).padStart(2, '0')}:${m[2] || '00'}`, used: m.length > 3 && !/(am|pm)$/.test(w) ? 2 : 1 }; }
+  m = /^(\d{1,2})[:.](\d{2})$/.exec(w) || /^(\d{1,2})u(?:ur)?(\d{2})?$/.exec(w); if (m && +m[1] < 24 && +(m[2] || 0) < 60) return { v: `${String(+m[1]).padStart(2, '0')}:${m[2] || '00'}`, used: 1 };
+  if (/^\d{1,2}$/.test(w) && /^(u|uur|h)$/.test(nx || '') && +w < 24) return { v: `${String(+w).padStart(2, '0')}:00`, used: 2 };
+  return null;
+}
+function tpParse(q) {
+  const s = String(q || '').trim(); if (s.length < 3) return null;
+  const g = /^(.+?)\s+(?:op|on|to)\s+(?:de\s+|mijn\s+|my\s+|the\s+)?(?:boodschappen\s*|grocery\s+|shopping\s+)?(?:lijst(?:je)?|list)$/i.exec(s);
+  if (g) return { kind: 'grocery', name: g[1].trim().replace(/^./, c => c.toUpperCase()) };
+  const raw = s.split(/\s+/), lw = raw.map(w => w.toLowerCase().replace(/[,;!?]+$/, '').replace(/\.$/, '')), t = today(), y = +t.slice(0, 4), used = new Set();
+  let date = '', time = '', place = '';
+  const ymd = (yy, mm, dd) => `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`, fwd = (mm, dd) => { let d = ymd(y, mm, dd); if (d < t) d = ymd(y + 1, mm, dd); return d; };
+  for (let i = 0; i < lw.length; i++) { const w = lw[i], nx = lw[i + 1];
+    if (!date && w in TP_REL) { date = addDays(t, TP_REL[w]); used.add(i); continue; }
+    if (!date && (w === 'volgende' || w === 'next') && nx in TP_WD) { used.add(i); continue; }
+    if (!date && w in TP_WD && !(w === 'do' && i === 0) && !(w === 'sun' && /^(and|en)$/.test(lw[i - 1] || ''))) { const now = fromISO(t).getDay(); let n = (TP_WD[w] - now + 7) % 7; if (!n || lw[i - 1] === 'next' || lw[i - 1] === 'volgende') n = n || 7; date = addDays(t, n); used.add(i); continue; }
+    let m = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/.exec(w);
+    if (!date && m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) { date = m[3] ? ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]) : fwd(+m[2], +m[1]); used.add(i); continue; }
+    if (!date && /^\d{1,2}$/.test(w) && nx in TP_MON && +w >= 1 && +w <= 31) { date = fwd(TP_MON[nx], +w); used.add(i); used.add(i + 1); i++; continue; }
+    if (!date && w in TP_MON && /^\d{1,2}$/.test(nx || '') && +nx >= 1 && +nx <= 31 && !/^(u|uur|h|am|pm)$/.test(lw[i + 2] || '')) { date = fwd(TP_MON[w], +nx); used.add(i); used.add(i + 1); i++; continue; }
+    if (!time) { const tm = tpTime(w, nx); if (tm) { time = tm.v; used.add(i); if (tm.used === 2) { used.add(i + 1); i++; } if (/^(om|at|@)$/.test(lw[i - (tm.used === 2 ? 2 : 1)] || '')) used.add(i - (tm.used === 2 ? 2 : 1)); continue; }
+      if (/^(om|at)$/.test(w) && /^\d{1,2}$/.test(nx || '') && +nx >= 1 && +nx <= 23 && !(lw[i + 2] in TP_MON)) { const h = +nx < 8 ? +nx + 12 : +nx; time = `${String(h).padStart(2, '0')}:00`; used.add(i); used.add(i + 1); i++; continue; } }
+  }
+  // where: the words after bij, at or @ up to the next date or time word
+  for (let i = 0; i < lw.length; i++) { const w = lw[i]; if (used.has(i)) continue;
+    if (/^(bij|at|@)$/.test(w) || (w.startsWith('@') && w.length > 1)) { const pl = []; if (w.length > 1 && w.startsWith('@')) pl.push(raw[i].slice(1)); used.add(i);
+      for (let j = i + 1; j < lw.length && !used.has(j); j++) { pl.push(raw[j]); used.add(j); } place = pl.join(' ').replace(/[,.]$/, ''); break; } }
+  const title = raw.filter((_, i) => !used.has(i)).join(' ').replace(/\s+(om|op|at|on)$/i, '').replace(/^(om|op|at|on)\s+/i, '').trim();
+  if (!title || (!date && !time)) return null;
+  if (!date) date = time && hmToMin(time) <= tpMin() ? addDays(t, 1) : t;
+  const type = (TP_TYPE.find(([re]) => re.test(title)) || [null, 'Other'])[1];
+  return { kind: 'appt', title: title.replace(/^./, c => c.toUpperCase()), date, time, place, type };
+}
+const tpPreview = p => p.kind === 'grocery' ? `🛒 ${p.name} on your grocery list` : `${APPT_EMO[p.type] || '📅'} ${p.title} · ${fromISO(p.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${p.time ? ' ' + p.time : ''}${p.place ? ' · 📍 ' + p.place : ''}`;
+async function tpAdd(p) {
+  if (p.kind === 'grocery') { const hit = recs('ingredients').find(i => norm(i.name) === norm(p.name)); if (hit) await save(hit, { list: true }); else await create('ingredients', { name: p.name, list: true }); C.toast(`🛒 ${p.name} is on your list`); return; }
+  await create('appts', { type: p.type, what: p.title, date: p.date, ...(p.time ? { time: p.time } : {}), ...(p.place ? { place: p.place, travelBy: 'Bike' } : {}) });
+  C.toast(`📅 ${p.title} on ${dayName(p.date)} ${shortDate(p.date)}${p.time ? ' at ' + p.time : ''}`);
+}
+// the search bar: a typed plan shows on top as "add this"
+function tpQuick(q) { const p = tpParse(q); return p ? { label: tpPreview(p), run: () => tpAdd(p) } : null; }
+// the + Add sheet: type it in one line
+const tpTypeBox = () => `<form class="tp-type" data-tptype autocomplete="off"><label for="tpTypeQ">⌨️ Type it</label><div class="tp-typerow"><input id="tpTypeQ" class="finp" data-tpq placeholder="tandarts di 9:30 · dinner with Lisa fri 19:00" enterkeyhint="done"><button class="btn primary" type="submit" disabled>Add</button></div><p class="tp-prev" data-tpprev aria-live="polite">Dutch or English: a day, a time and bij or at a place. “melk op lijst” goes on your grocery list.</p></form>`;
+document.addEventListener('input', e => { const i = e.target.closest?.('[data-tpq]'); if (!i || !C) return; const f = i.closest('form'), p = tpParse(i.value), pv = f.querySelector('[data-tpprev]');
+  f.querySelector('button[type="submit"]').disabled = !p; pv.textContent = p ? tpPreview(p) : i.value.trim() ? 'Add a day or a time, like “di 9:30” or “fri 19:00”.' : 'Dutch or English: a day, a time and bij or at a place.'; pv.classList.toggle('ok', !!p); });
+document.addEventListener('submit', async e => { if (!e.target.matches?.('[data-tptype]') || !C) return; e.preventDefault(); const p = tpParse(e.target.querySelector('[data-tpq]').value); if (!p) return;
+  try { await tpAdd(p); C.closeSheet(); C.render(); } catch (err) { failed(err); } });
+
+/* ---- Today hooks and taps ---- */
+{ const o = todayExtras; todayExtras = () => { const out = o();
+  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + tpFocusBar(); } catch (e) { console.error(e); }
+  try { const r = tpReadyCard(), d = tpDoneCard(); if (r || d) out.mind = r + d + (out.mind || ''); } catch (e) { console.error(e); }
+  try { if (tpHome()) { setTimeout(() => tpGeocode().catch(() => {}), 800); tpLeaveSync(); } } catch (e) { console.error(e); }
+  return out; }; }
+document.addEventListener('click', async e => {
+  if (!C) return; const t = e.target;
+  if (t.closest?.('[data-tpfocus]')) return tpFocusSheet();
+  if (t.closest?.('[data-tpmove]')) return tpMoveSheet();
+  if (t.closest?.('[data-tpbags]')) return tpBagsSheet();
+  if (t.closest?.('[data-tploadskip]')) { try { await C.savePrefs({ tpLoadSeen: { ...tpPrune(tpP().tpLoadSeen, 7), [today()]: 'skip' } }); C.toast('Kept as it is'); } catch { C.toast('Could not save. Try again.'); } return; }
+  const r = t.closest?.('[data-tpready]'); if (r) { const d = r.dataset.d, all = tpPrune(tpP().tpReady, 7), s = new Set(all[d] || []); s.has(r.dataset.tpready) ? s.delete(r.dataset.tpready) : s.add(r.dataset.tpready); all[d] = [...s];
+    try { await C.savePrefs({ tpReady: all }); const left = tpReadyRows().rows.filter(x => !s.has(x.k)).length; if (!left) C.toast('🌙 All set for tomorrow. Sleep well.'); C.render(); } catch { C.toast('Could not save. Try again.'); } }
+});
+
+/* ---------- Nails as nail tech, 8 to 12 (nx): inspiration to set, lamp and cure, hand care, allergy watch, supply restock ----------
+   Rules on her own lists, no AI. "Plan this set" only suggests a day (sug: true); restock buttons act only on her tap. */
+const NX_GEL = { Base: 60, 'Rubber base': 60, Top: 60, BIAB: 90, 'Builder gel': 90, Polygel: 90 };
+const NX_NOLEFT = new Set(['Drill', 'Lamp', 'Penseel', 'Dotting tool', 'Stofzuiger', 'Ander apparaat']);
+{ const fs = KINDS.nprods.fields, at = Math.max(0, fs.findIndex(f => f.k === 'score'));
+  fs.splice(at, 0, F('watt', 'Lamp power (watt)', 'num', { half: 1, when: D => D.cat === 'Lamp' }),
+    F('cure', 'Cure time in seconds (empty = by type and your lamp)', 'num', { half: 1, when: D => !D.cat || !!NX_GEL[D.cat] }),
+    F('hema', 'HEMA-free', 'select', { options: ['Yes', 'No', 'Not sure'], half: 1, when: D => !NX_NOLEFT.has(D.cat) }));
+  const s0 = KINDS.nprods.sub; KINDS.nprods.sub = r => { const n = nxReactsFor(r.id).length; return [s0(r), r.hema === 'Yes' ? 'HEMA-free' : '', n ? `⚠️ ${plural(n, 'reaction')}` : ''].filter(Boolean).join(' · '); }; }
+KINDS.nreact = {
+  one: 'reaction', many: 'Nail reactions', photo: 'photo', display: 'cards',
+  fields: [F('date', 'Date', 'date', { half: 1 }), F('set', 'After this set', 'rel', { to: 'naillog', half: 1 }),
+    F('signs', 'What you notice', 'multi', { options: ['Itch', 'Redness', 'Swelling', 'Blisters', 'Dry or peeling skin', 'Nail lifting', 'Pain'] }),
+    F('where', 'Where', 'multi', { options: ['Fingertips', 'Cuticles', 'Around the nails', 'Hands', 'Face or eyes', 'Elsewhere'] }),
+    F('prods', 'Products used in that set', 'rel', { to: 'nprods', multi: 1 }), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+  title: r => 'Reaction' + ([].concat(r.signs || []).length ? ': ' + [].concat(r.signs).join(', ').toLowerCase() : ''), sorts: [['-date', 'Newest']],
+  sub: r => [niceDate(r.date), [].concat(r.where || []).join(', '), relNames(r.prods).join(', ')].filter(Boolean).join(' · ')
+};
+KIND_EMO.nreact = '⚠️';
+PAGES['care/nails']?.adds?.push('nreact');
+
+/* 9. lamp and cure: her lamp's watt (a Lamp in her supplies, or Nails settings), defaults per type for a 48 W LED, scaled */
+const nxLamp = () => recs('nprods').find(p => p.cat === 'Lamp' && !p.finished && !p.wish);
+const nxWatt = () => num(nxLamp()?.watt) || num(nailPrefs().lampW) || 48;
+const nxR5 = s => Math.max(15, Math.round(s / 5) * 5);
+const nxCure = p => p ? num(p.cure) || (NX_GEL[p.cat] ? nxR5(NX_GEL[p.cat] * 48 / nxWatt()) : null) : null;
+const nxFmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+// a step that uses a gel: the longest cure of its products; otherwise the step name (base, colour, builder, top, cure)
+function nxStepCure(name, prods) {
+  const t = [].concat(prods || []).map(id => nxCure(L.byId[id])).filter(Boolean); if (t.length) return Math.max(...t);
+  const n = norm(name); if (!n || /remov|soak|file|drill|vijl|eraf|oil|olie|cuticle|nagelriem|wipe|clean|dehydr|primer|push|shape|vorm/.test(n)) return null;
+  if (/builder|biab|polygel|apex|capping/.test(n)) return nxR5(90 * 48 / nxWatt());
+  return /\b(cure|lamp|uithard\w*|colou?rs?|kleur\w*|gel polish|cat ?eye|chrome|base|top ?coat|top|gel)\b/.test(n) ? nxR5(60 * 48 / nxWatt()) : null;
+}
+// do-mode and the routine player: a cure button next to the step's own buttons, with the right time for her lamp
+function nxCureHook(box, stepAt, btnSel) {
+  if (!box || box.dataset.nxhook) return; box.dataset.nxhook = '1';
+  const T = { key: '', left: 0, total: 0, iv: null };
+  const stop = () => { clearInterval(T.iv); T.iv = null; };
+  const label = () => T.iv ? `💡 ${nxFmt(T.left)} · pause` : T.left && T.left < T.total ? `💡 ${nxFmt(T.left)} · go on` : `💡 Cure ${nxFmt(T.total)}`;
+  const inject = () => { const s = stepAt(); if (!s) return; const secs = nxStepCure(s.name, s.prods);
+    if (s.key !== T.key) { stop(); T.key = s.key; T.total = secs || 0; T.left = T.total; }
+    if (!secs || box.querySelector('[data-nxcure]')) return; const row = box.querySelector(btnSel); if (!row) return;
+    row.insertAdjacentHTML('afterbegin', `<button type="button" class="btn nx-cure" data-nxcure title="${esc(`${nxWatt()} W lamp`)}">${label()}</button>`); };
+  inject(); new MutationObserver(inject).observe(box, { childList: true });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-nxcure]'); if (!b) return; e.stopPropagation();
+    if (T.iv) { stop(); b.textContent = label(); return; } if (!T.left) T.left = T.total;
+    T.iv = setInterval(() => { if (!box.isConnected) return stop(); T.left = Math.max(0, T.left - 1); const x = box.querySelector('[data-nxcure]');
+      if (!T.left) { stop(); T.left = T.total; try { navigator.vibrate?.([80, 40, 80]); } catch {} C.toast('💡 Cured. On to the next layer.'); }
+      if (x) x.textContent = label(); }, 1000); b.textContent = label(); });
+}
+
+/* 11. allergy watch: reactions per product; a warning before a routine that uses one again, with a HEMA-free swap she owns */
+const nxReactsFor = id => recs('nreact').filter(x => [].concat(x.prods || []).includes(id)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const nxLive = p => p && !p.finished && !p.wish && !p.archived;
+const nxSwaps = p => recs('nprods').filter(q => q.id !== p.id && nxLive(q) && q.cat === p.cat && q.hema === 'Yes' && !nxReactsFor(q.id).length);
+const nxHits = ids => [...new Set([].concat(ids || []))].map(id => L.byId[id]).filter(p => p && nxReactsFor(p.id).length);
+const nxWarnLine = p => { const r = nxReactsFor(p.id)[0]; return `You had a reaction after ${titleOf(p)} on ${niceDate(r.date) || 'an earlier set'}`; };
+function nxWarnSheet(hits, start, swapIn) {
+  const pick = Object.fromEntries(hits.map(p => [p.id, nxSwaps(p)[0]?.id || '']));
+  const draw = () => hits.map(p => { const r = nxReactsFor(p.id)[0], alts = nxSwaps(p);
+    return `<div class="nx-warn"><b>⚠️ ${esc(nxWarnLine(p))}</b><small>${esc([[].concat(r.signs || []).join(', '), [].concat(r.where || []).join(', '), nxReactsFor(p.id).length > 1 ? plural(nxReactsFor(p.id).length, 'reaction') + ' in all' : ''].filter(Boolean).join(' · ') || 'Logged in your allergy watch')}</small>
+      ${alts.length ? `<p class="nx-k">Swap for a HEMA-free ${esc(p.cat || 'product')} you own</p>${tabsHTML(`data-nxpick="${p.id}" data-v`, pick[p.id], [...alts.map(a => [a.id, titleOf(a)]), ['', 'Keep this one']])}`
+        : `<p class="nx-k">No HEMA-free ${esc(p.cat || 'product')} in your supplies yet.</p><button type="button" class="chip small" data-nx="wishname" data-v="${esc(`HEMA-free ${p.cat || 'nail product'}`)}">+ Wishlist: HEMA-free ${esc(p.cat || 'product')}</button>`}</div>`; }).join('')
+    + '<p class="lnone">Skin reactions to gel often come from (HEMA) acrylates, mostly after gel touched the skin or was not cured long enough. Keep gel off your skin and cure every layer fully.</p>';
+  const sh = C.sheet({ title: 'Before you start', body: `<div data-nxwb>${draw()}</div>`, foot: `<button class="btn" data-nxw="any">Use anyway</button><div class="spacer"></div><button class="btn primary" data-nxw="swap">Swap and start</button>` });
+  const foot = () => { const b = sh.querySelector('[data-nxw="swap"]'); if (b) b.disabled = !Object.values(pick).some(Boolean); }; foot();
+  sh.addEventListener('click', async e => {
+    const pk = e.target.closest('[data-nxpick]'); if (pk) { pick[pk.dataset.nxpick] = pk.dataset.v; sh.querySelector('[data-nxwb]').innerHTML = draw(); foot(); return; }
+    const w = e.target.closest('[data-nxw]'); if (!w) return;
+    if (w.dataset.nxw === 'swap') { for (const [from, to] of Object.entries(pick)) if (to) await swapIn(from, to); C.toast('🔁 Swapped in your routine'); }
+    C.closeSheet(); start();
+  });
+}
+// swap a product in the steps of a nail routine (old style nroutines, or a routine with area Nails)
+async function nxSwapSteps(steps, from, to) { for (const s of steps) if ([].concat(s.prods || []).includes(from)) await save(s, { prods: [].concat(s.prods).map(x => x === from ? to : x) }); }
+{ const o = doMode; doMode = rid => { const rt = L.byId[rid];
+    const run = () => { o(rid); const box = [...document.querySelectorAll('[data-ndobody]')].pop(), st = rt ? routineSteps(L.byId[rid] || rt) : [];
+      nxCureHook(box, () => { const m = (box?.querySelector('.ndo .k')?.textContent || '').match(/step (\d+) of/), s = m && st[+m[1] - 1]; return s ? { key: s.id, name: s.name, prods: s.prods } : null; }, '.ndob'); };
+    try { if (rt && !rt.sug && routineSteps(rt).length) { const hits = nxHits(routineSteps(rt).flatMap(s => [].concat(s.prods || []))); if (hits.length) return nxWarnSheet(hits, run, (f, t) => nxSwapSteps(routineSteps(L.byId[rid]), f, t)); } } catch (e) { console.error(e); }
+    run(); }; }
+{ const o = rtnRun; rtnRun = (id, d, mode, pid) => { const r = L.byId[id];
+    if (r?.area !== 'Nails') return o(id, d, mode, pid);
+    const steps = () => { try { return rtnStepsFor(L.byId[id], d || today()); } catch { return []; } };
+    const prodsOf = s => { const x = stepRef(s); return x?.kind === 'nprods' ? [x.id] : x?.kind === 'nsteps' ? [].concat(x.prods || []) : []; };
+    const run = () => { o(id, d, mode, pid); if (mode === 'list') return; const box = [...document.querySelectorAll('[data-rr]')].pop(), st = steps();
+      nxCureHook(box, () => { const m = (box?.querySelector('.rrun .mxk')?.textContent || '').match(/step (\d+) of/), s = m && st[+m[1] - 1]; return s ? { key: s.id, name: stepName(s), prods: prodsOf(s) } : null; }, '.rbtns'); };
+    try { const hits = nxHits(steps().flatMap(prodsOf)); if (hits.length) return nxWarnSheet(hits, run, async (f, t) => { const x = L.byId[id]; if ([].concat(x.steps || []).some(s => s.ref === f)) await save(x, { steps: [].concat(x.steps).map(s => s.ref === f ? { ...s, ref: t } : s) }); await nxSwapSteps(steps().map(stepRef).filter(y => y?.kind === 'nsteps'), f, t); }); } catch (e) { console.error(e); }
+    run(); }; }
+// the products of her last set, to fill in a new reaction
+const nxLastSetProds = () => { const s = byDate('naillog')[0], rt = s?.routine && L.byId[s.routine]; return rt?.kind === 'nroutines' ? [...new Set(routineSteps(rt).flatMap(x => [].concat(x.prods || [])))] : []; };
+const nxReactPre = () => { const s = byDate('naillog')[0]; return { date: today(), ...(s ? { set: s.id } : {}), prods: nxLastSetProds() }; };
+function nxAllergyCard() {
+  const rs = byDate('nreact'), prods = [...new Set(rs.flatMap(r => [].concat(r.prods || [])))].map(id => L.byId[id]).filter(Boolean), free = recs('nprods').filter(p => nxLive(p) && p.hema === 'Yes').length, unk = recs('nprods').filter(p => nxLive(p) && !NX_NOLEFT.has(p.cat) && !p.hema && NX_GEL[p.cat]).length;
+  return `<section class="panel nx-card" data-tblk="nxallergy"><div class="lph3"><h3 class="mh">⚠️ Allergy watch</h3>${newBtn('nreact', '+ Log a reaction', nxReactPre())}</div>
+    ${prods.length ? '<div class="nx-rows">' + prods.map(p => { const l = nxReactsFor(p.id); return `<button type="button" class="nrow" data-act="open" data-id="${p.id}"><span class="nic">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '🧴'}</span><span><b>${esc(titleOf(p))}</b><small>${esc(`${plural(l.length, 'reaction')}, last on ${niceDate(l[0].date) || '?'} · ${p.hema === 'Yes' ? 'HEMA-free' : p.hema === 'No' ? 'has HEMA' : 'HEMA unknown'}`)}</small></span><em class="nlow">warns you</em></button>`; }).join('') + '</div>'
+      : `<p class="lnone">No reactions logged. Itch, redness or swelling after a set? Log it with the products you used, and the app warns you before you use them again.</p>`}
+    <p class="nx-k">${free ? `${plural(free, 'HEMA-free product')} in your supplies` : 'Mark your gels HEMA-free (yes, no or not sure) to get swap ideas'}${unk ? ` · ${unk} gel${unk > 1 ? 's' : ''} still unknown` : ''}</p></section>`;
+}
+
+/* 12. supply restock: under 25 % with no backup, marked low, or used up lately */
+const nxOnWish = p => recs('wishes').some(w => norm(w.name) === norm(titleOf(p)) && !['Bought', 'Dropped'].includes(w.status));
+const nxOnList = p => recs('ingredients').some(i => i.list && norm(i.name) === norm(titleOf(p)));
+function nxLow() {
+  const t = today(), all = recs('nprods').filter(p => !p.wish && !p.archived && !NX_NOLEFT.has(p.cat) && !(nailPrefs().nxSkip || []).includes(p.id));
+  return all.filter(p => { const l = num(p.left), bk = bkOf(p);
+    if (p.finished) { const d = p.outDate || p.finishedOn; return !!d && diffDays(d, t) <= 45 && !all.some(q => q.id !== p.id && !q.finished && norm(titleOf(q)) === norm(titleOf(p))); }
+    return bk === 0 && ((l != null && l < 25) || !!p.low); }).sort((a, b) => (a.finished ? -1 : num(a.left) ?? 50) - (b.finished ? -1 : num(b.left) ?? 50));
+}
+// the official packshot: a product with a shop link and no photo gets the photo of that page, once per session
+function nxShots(list) {
+  L.nxShot ||= new Set(); for (const p of list.filter(x => x.url && !x.photo && !L.nxShot.has(x.id)).slice(0, 3)) { L.nxShot.add(p.id);
+    C.callFn?.('offers', { action: 'linkinfo', url: p.url, kind: 'nprods' }).then(info => { const ph = info?.photo; if (ph && !L.byId[p.id]?.photo) return save(L.byId[p.id], { photo: ph }).then(() => C.render()); }).catch(() => {}); }
+}
+function nxRestockCard() {
+  const low = nxLow(); if (!low.length) return ''; nxShots(low);
+  const open = low.filter(p => !nxOnList(p) && !nxOnWish(p));
+  return `<section class="panel nx-card nx-low" data-tblk="nxlow"><div class="lph3"><h3 class="mh">🛒 Running low</h3><small class="muted">${plural(low.length, 'product')}</small></div>
+    <div class="nx-rows">${low.map(p => { const l = num(p.left), st = nxOnList(p) ? 'on your shopping list' : nxOnWish(p) ? 'on your wishlist' : '';
+      return `<div class="nrow nx-lrow"><button type="button" class="nx-lmain" data-act="open" data-id="${p.id}"><span class="nic">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '🧴'}</span><span><b>${esc(titleOf(p))}</b><small>${esc([p.cat, p.brand, p.finished ? 'used up' : l != null ? l + '% left' : 'running low', 'no backup'].filter(Boolean).join(' · '))}</small>${!p.finished && l != null ? `<span class="nleft"><i style="width:${l}%;background:#d9707c"></i></span>` : ''}</span></button>
+        <span class="nx-lacts">${st ? `<em class="nx-ok">✓ ${st}</em>` : `<button type="button" class="chip small" data-nx="wish" data-id="${p.id}">+ Wishlist</button><button type="button" class="chip small" data-nx="list" data-id="${p.id}">+ Shopping list</button>`}<button type="button" class="iconbtn small" data-nx="lowskip" data-id="${p.id}" aria-label="Not now">✕</button></span></div>`; }).join('')}</div>
+    ${open.length > 1 ? `<div class="lbar2"><button type="button" class="btn small primary" data-nx="alllist">All ${open.length} low ones to my list</button></div>` : ''}</section>`;
+}
+const nxWish = p => create('wishes', { name: titleOf(p), brand: p.brand || '', url: p.url || '', photo: p.photo || '', price: p.price || null, category: WISH_CATS.find(c => /beaut|nail/i.test(c)) || WISH_CATS[0], status: 'Wish' });
+
+/* 9. lamp cleaning, once a month, on Nails › Overview */
+function nxLampNudge() {
+  const P2 = nailPrefs(), t = today(); if (P2.lampClean === false || !(nxLamp() || num(P2.lampW))) return '';
+  if (P2.lampSnooze && P2.lampSnooze > t) return ''; const ago = P2.lampCleaned ? diffDays(P2.lampCleaned, t) : null; if (ago != null && ago < 30) return '';
+  return `<section class="panel nx-card nx-lampn" data-tblk="nxlamp"><div class="nx-lampi">🧽</div><div><b>Clean your lamp</b><small>${ago != null ? `Last time ${plural(ago, 'day')} ago. ` : ''}Wipe the reflector and the bottom with a lint-free wipe and a little cleaner (no acetone) and pick off gel spots. A clean lamp cures evenly.</small>
+    <div class="lwrap"><button type="button" class="btn small primary" data-nx="lampdone">✓ Cleaned</button><button type="button" class="btn small" data-nx="lamplater">Next week</button></div></div></section>`;
+}
+
+/* 10. hand care: cuticle oil morning and evening, hand cream, gloves for cleaning; only when she switches it on */
+const NX_HAND = { AM: [['oilAM', '💧', 'Cuticle oil'], ['creamAM', '🧴', 'Hand cream'], ['gloves', '🧤', 'Gloves for cleaning']], PM: [['oilPM', '💧', 'Cuticle oil'], ['creamPM', '🧴', 'Hand cream'], ['gloves', '🧤', 'Gloves for cleaning']] };
+const nxHandDone = (d, k) => [].concat((nailPrefs().handLog || {})[d] || []).includes(k) || (k === 'oilAM' || k === 'oilPM') && [].concat(dpState(d).done || []).includes(k === 'oilAM' ? 'oil:AM' : 'oil:PM');
+const nxHandStreak = () => { const ok = d => nxHandDone(d, 'oilAM') && nxHandDone(d, 'oilPM'); let d = today(), n = 0; if (!ok(d)) d = addDays(d, -1); while (ok(d) && n < 400) { n++; d = addDays(d, -1); } return n; };
+async function nxHandTick(k) {
+  const t = today(), log = { ...(nailPrefs().handLog || {}) }, s = new Set(log[t] || []), on = !nxHandDone(t, k); on ? s.add(k) : s.delete(k); log[t] = [...s];
+  for (const d of Object.keys(log)) if (d < addDays(t, -120)) delete log[d];
+  await nailSave({ handLog: log });
+  if (k === 'oilAM' || k === 'oilPM') { const dk = k === 'oilAM' ? 'oil:AM' : 'oil:PM', done = new Set(dpState(t).done || []); on ? done.add(dk) : done.delete(dk); await dpSave(t, { done: [...done] }); }
+  if (on && NX_HAND[k.endsWith('PM') ? 'PM' : 'AM'].every(([x]) => x === k || nxHandDone(t, x))) try { confetti(); } catch {}
+  C.render();
+}
+function nxHandCard() {
+  if (!nailPrefs().hand) return ''; const h = new Date().getHours(), t = today(), amOpen = NX_HAND.AM.some(([k]) => !nxHandDone(t, k));
+  const part = h < 12 || (h < 17 && amOpen) ? 'AM' : h >= 17 ? 'PM' : ''; if (!part) return '';
+  const n = nxHandStreak(), list = NX_HAND[part], done = list.filter(([k]) => nxHandDone(t, k)).length;
+  return `<section class="panel tblk nx-hand" data-tblk="nxhand"><div class="lph3"><h3 class="mh">🤲 Hand care · ${part === 'AM' ? 'morning' : 'evening'}</h3><small class="muted">${n ? `🔥 ${plural(n, 'day')} in a row` : 'start your streak today'}</small></div>
+    <div class="nx-ticks">${list.map(([k, e, l]) => { const on = nxHandDone(t, k); return `<button type="button" class="nx-tick" data-nx="hand" data-v="${k}" aria-pressed="${on}"><span class="nx-tb">${on ? '✓' : e}</span><b>${esc(l)}</b></button>`; }).join('')}</div>
+    <div class="nx-hbar"><i style="width:${Math.round(100 * done / list.length)}%"></i></div></section>`;
+}
+{ const o = todayExtras; todayExtras = () => { const out = o(); try { const s = nxHandCard(); if (s) out.routines = s + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
+
+/* Nails settings: lamp, cure times, lamp cleaning, hand care */
+function nxSettings() {
+  const draw = () => { const P2 = nailPrefs(), lamp = nxLamp(), w = nxWatt();
+    return `<div class="nx-set"><p class="nx-k">💡 Your lamp</p>${lamp ? `<button type="button" class="nrow" data-act="open" data-id="${lamp.id}"><span class="nic">💡</span><span><b>${esc(titleOf(lamp))}</b><small>${num(lamp.watt) ? lamp.watt + ' W' : 'Add the watt to your lamp for the right cure times'}</small></span></button>`
+      : `${tabsHTML('data-nxwatt', String(num(P2.lampW) || 48), [24, 36, 48, 54, 72, 80].map(n => [String(n), n + ' W']))}<div class="lwrap">${newBtn('nprods', '+ Add your lamp to your supplies', { cat: 'Lamp', watt: num(P2.lampW) || 48 })}</div>`}
+      <p class="nx-k">⏱ Cure times with ${w} W</p><div class="nx-cures">${[['Base', 'Base'], ['Colour', ''], ['Builder', 'Builder gel'], ['Top', 'Top']].map(([l, c]) => `<span><b>${nxFmt(c ? nxCure({ cat: c }) : nxR5(60 * 48 / w))}</b><small>${l}</small></span>`).join('')}</div>
+      <p class="lnone">Your own time on a product (field "Cure time") always wins. In do-mode the steps with a gel get a 💡 Cure button.</p>
+      <p class="nx-k">🧽 Clean your lamp</p>${tabsHTML('data-nxclean', P2.lampClean === false ? 'off' : 'on', [['on', 'Every month'], ['off', 'Off']])}
+      <p class="nx-k">🤲 Hand care</p>${tabsHTML('data-nxhandon', P2.hand ? 'on' : 'off', [['off', 'Off'], ['on', 'On']])}
+      <p class="lnone">On: a small card on Today in the morning and evening with cuticle oil, hand cream and gloves for cleaning, and your streak. Off: nothing is added.</p></div>`; };
+  const sh = C.sheet({ title: '💅 Nail settings', body: `<div data-nxsb>${draw()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' }), re = () => { sh.querySelector('[data-nxsb]').innerHTML = draw(); };
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-nxwatt], [data-nxclean], [data-nxhandon]'); if (!b) return;
+    if (b.dataset.nxwatt) await nailSave({ lampW: Number(b.dataset.nxwatt) });
+    if (b.dataset.nxclean) await nailSave({ lampClean: b.dataset.nxclean === 'on' });
+    if (b.dataset.nxhandon) await nailSave({ hand: b.dataset.nxhandon === 'on' });
+    re(); C.render(); });
+}
+
+/* 8. inspiration to set: what she has (colours, bits, tutorials), what she misses, and Plan this set */
+const NX_LOOKS = [
+  ['Chrome', /chrome|glazed|metallic|mirror/, { fin: ['Chrome'], need: [['Chrome-poeder', 'Chrome powder', /chrome/], ['Top', 'No-wipe top coat', /no.?wipe|top/]] }],
+  ['Aura', /aura|airbrush/, { need: [['Penseel', 'Sponge or soft brush', /spons|sponge|brush|penseel|airbrush/]] }],
+  ['French', /french/, { cols: ['white'], need: [['Penseel', 'Thin liner brush', /liner|brush|penseel/]] }],
+  ['Cat eye', /cat.?eye|magnet|velvet/, { fin: ['Cat eye'], finNeed: 'Cat eye gel', need: [['', 'Cat eye magnet', /magnet/]] }],
+  ['Glitter', /glitter|sparkl/, { fin: ['Glitter'], need: [['Glitter', 'Glitter', /glitter/, 'Glitter']] }],
+  ['Ombré', /ombr[eé]|baby.?boomer|fade/, { need: [['Penseel', 'Sponge or ombré brush', /spons|sponge|ombr|brush|penseel/]] }],
+  ['3D', /\b3d\b|charm|rhinestone|\bgems?\b/, { need: [['Charms', 'Charms or gems', /charm|gem|stone/], ['Builder gel', 'Builder gel to fix them', /builder|biab|glue/]] }],
+  ['Stickers', /sticker|decal/, { need: [['Stickers', 'Nail stickers', /sticker|decal/]] }],
+  ['Foil', /foil/, { need: [['Foils', 'Transfer foil', /foil/]] }],
+  ['Line art', /line.?art|swirl|abstract/, { need: [['Penseel', 'Thin liner brush', /liner|brush|penseel/]] }],
+  ['Stamping', /stamp/, { need: [['', 'Stamping plate and stamper', /stamp/]] }],
+  ['Matte', /\bmatte?\b/, { need: [['', 'Matte top coat', /matt/]] }],
+  ['Jelly', /jelly/, { fin: ['Jelly'] }], ['Neon', /neon/, { fin: ['Neon'] }], ['Glow', /glow in|glow/, { fin: ['Glow'] }], ['Thermal', /thermal/, { fin: ['Thermal'] }]];
+const NX_COLW = [['red', /\b(red|rood|rode|cherry|burgundy|bordeaux|wine|wijnrood)\b/], ['pink', /\b(pink|roze|blush|rose)\b/], ['nude', /\b(nude|beige|milky|milk|naturel|natural|skin|sheer)\b/], ['white', /\b(white|wit|witte)\b/],
+  ['black', /\b(black|zwart|zwarte)\b/], ['blue', /\b(blue|blauw|navy)\b/], ['green', /\b(green|groen|sage|olive)\b/], ['purple', /\b(purple|paars|lilac|lila|lavender)\b/], ['orange', /\b(orange|oranje|coral|koraal|terracotta)\b/],
+  ['yellow', /\b(yellow|geel|butter)\b/], ['brown', /\b(brown|bruin|mocha|chocolate|choco|caramel|espresso)\b/], ['gold', /\b(gold|goud)\b/], ['silver', /\b(silver|zilver)\b/]];
+function nxColIs(c, w) {
+  const nm = norm([c.name, c.notes].join(' ')), rx = NX_COLW.find(x => x[0] === w)?.[1]; if (rx && rx.test(nm)) return true;
+  const x = hexHsl(c.hex), fam = familyOf(c.hex); if (!x) return false;
+  if (w === 'white') return x.l > .88 && x.s < .5; if (w === 'black') return x.l < .14; if (w === 'nude') return x.l > .62 && x.l < .9 && x.s < .6 && (x.h < 45 || x.h > 330);
+  if (w === 'gold') return ['yellow', 'orange'].includes(fam) && ['Chrome', 'Shimmer', 'Glitter'].includes(c.finish); if (w === 'silver') return fam === 'neutral' && ['Chrome', 'Shimmer', 'Glitter'].includes(c.finish);
+  if ((w === 'pink' || w === 'red') && nxColIs(c, 'nude')) return false;
+  if (w === 'red') return fam === 'red' && x.l < .7; if (w === 'pink') return fam === 'pink' || (fam === 'red' && x.l >= .7); return fam === w;
+}
+const nxText = r => norm([r.name, r.summary, r.notes, r.what, r.design, [].concat(r.cats || []).join(' '), [].concat(r.subs || []).join(' '), r.kind === 'ntuts' ? r.steps : ''].filter(Boolean).join(' '));
+const nxIsArt = r => r.kind === 'ideas' ? r.area === 'Nails' : r.kind === 'ntuts' && ([].concat(r.cats || []).includes('Nail art') || [].concat(r.subs || []).some(s => NTUT_CATS[0][1].includes(s)));
+function nxRoutineFor(tx) {
+  const rs = recs('nroutines'), by = re => rs.find(r => re.test(norm(r.name)));
+  return (/acryl/.test(tx) && by(/acryl/)) || (/gel polish|gellak|gel lak/.test(tx) && by(/gel polish|gel lak|gellak|polish/)) || by(/fill|biab|builder/) || by(/gel/) || rs[0] || null;
+}
+function nxNeed(r) {
+  const tx = nxText(r), looks = NX_LOOKS.filter(([, re]) => re.test(tx)), words = NX_COLW.filter(([, re]) => re.test(tx)).map(x => x[0]);
+  for (const [, , o] of looks) for (const w of o.cols || []) if (!words.includes(w)) words.push(w);
+  const wall = recs('ncolors').filter(c => !c.wanted), hexes = (tx.match(/#[0-9a-f]{6}\b/g) || []), fins = looks.flatMap(([, , o]) => o.fin || []);
+  const cols = [], miss = [];
+  for (const w of words) { const l = wall.filter(c => nxColIs(c, w)); if (l.length) cols.push(...l.slice(0, 3).map(c => [c, w])); else miss.push([`A ${w} colour`, `${w[0].toUpperCase() + w.slice(1)} gel colour`]); }
+  for (const hx of hexes) { const l = wall.filter(c => hexOk(c.hex) && deltaE(c.hex, hx) < 18).sort((a, b) => deltaE(a.hex, hx) - deltaE(b.hex, hx)); if (l.length) cols.push([l[0], 'close match']); else miss.push([`A colour like ${hx}`, `Gel colour ${hx}`]); }
+  for (const f of fins) { const l = wall.filter(c => c.finish === f); cols.push(...l.slice(0, 2).map(c => [c, f.toLowerCase()])); }
+  const own = recs('nprods').filter(nxLive), seen = new Set();
+  for (const [, , o] of looks) {
+    if (o.finNeed && !wall.some(c => (o.fin || []).includes(c.finish))) miss.push([o.finNeed, o.finNeed]);
+    for (const [cat, label, rx, finAlt] of o.need || []) { if (seen.has(label)) continue; seen.add(label);
+      const has = own.some(p => (cat && p.cat === cat && (cat !== 'Top' || rx.test(norm(titleOf(p))) || label === 'No-wipe top coat')) || rx.test(norm([titleOf(p), p.brand].join(' ')))) || (finAlt && wall.some(c => c.finish === finAlt));
+      if (!has) miss.push([label, label]); } }
+  const uniq = [...new Map(cols.map(x => [x[0].id, x])).values()].slice(0, 8);
+  const tutKeys = looks.map(x => x[0]), tuts = recs('ntuts').filter(t => t.id !== r.id && ([].concat(t.subs || []).some(s => tutKeys.includes(s)) || looks.some(([, re]) => re.test(norm(titleOf(t)))))).slice(0, 4);
+  const rt = nxRoutineFor(tx), steps = rt ? routineSteps(rt) : [], bitIds = [...new Set(steps.map(s => s.bit).filter(Boolean))];
+  const bits = (bitIds.length ? bitIds.map(id => L.byId[id]).filter(Boolean) : recs('nbits').filter(b => [].concat(b.steps || []).includes('Prep'))).slice(0, 6);
+  const hits = rt ? nxHits(steps.flatMap(s => [].concat(s.prods || []))) : [];
+  return { looks: tutKeys, cols: uniq, miss: [...new Map(miss.map(m => [m[1], m])).values()], tuts, rt, bits, hits };
+}
+function nxNeedHTML(r) {
+  const N = nxNeed(r), plan = r.nxPlan && L.byId[r.nxPlan.id] ? r.nxPlan : null, pr = plan && L.byId[plan.id];
+  const wishOn = n => recs('wishes').some(w => norm(w.name) === norm(n) && !['Bought', 'Dropped'].includes(w.status));
+  return `<section class="nx-need" data-nxneed="${r.id}"><div class="lph3"><h3 class="mh">🎨 What you need</h3>${N.looks.length ? `<small class="muted">${esc(N.looks.join(' · '))}</small>` : ''}</div>
+    ${N.cols.length ? `<p class="nx-k">From your colour wall</p><div class="nx-cols">${N.cols.map(([c, why]) => `<button type="button" class="nx-col" data-act="open" data-id="${c.id}"><i style="background:${hexOk(c.hex) || '#ccc'}"></i><b>${esc(nCode(c) || titleOf(c))}</b><small>${esc(why)}</small></button>`).join('')}</div>` : ''}
+    ${N.bits.length ? `<p class="nx-k">Bits${N.rt ? ' for ' + esc(titleOf(N.rt)) : ''}</p><div class="lwrap">${N.bits.map(b => `<button type="button" class="chip" data-act="open" data-id="${b.id}">${bitGlyph(b)} ${esc(titleOf(b))}</button>`).join('')}</div>` : ''}
+    ${N.tuts.length ? `<p class="nx-k">Tutorials that fit</p><div class="nx-tuts">${N.tuts.map(t => `<button type="button" class="nrow" data-act="open" data-id="${t.id}"><span class="nic">🎬</span><span><b>${esc(titleOf(t))}</b><small>${esc([tutSource(t.url), t.status ? optEn(t.status) : ''].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>` : ''}
+    ${N.miss.length ? `<p class="nx-k">What you miss</p>${N.miss.map(([l, w]) => `<div class="nx-miss"><span>➕ ${esc(l)}</span>${wishOn(w) ? '<em class="nx-ok">✓ on your wishlist</em>' : `<button type="button" class="chip small" data-nx="wishname" data-v="${esc(w)}">+ Wishlist</button>`}</div>`).join('')}` : `<p class="nx-k">✓ You have everything for this look</p>`}
+    ${N.hits.map(p => `<p class="nx-warn"><b>⚠️ ${esc(nxWarnLine(p))}</b><small>This routine uses it. You can swap it when you start.</small></p>`).join('')}
+    <div class="lbar2">${plan ? `<span class="nx-ok">✨ Suggested for ${esc(dayName(plan.date))} ${esc(shortDate(plan.date))}${pr?.sug ? '. Accept it in your routines.' : ''}</span><button type="button" class="btn small" data-act="go" data-v="care/routines">Routines ›</button>`
+      : `<button type="button" class="btn small primary" data-nx="plan" data-id="${r.id}">📅 Plan this set</button><small class="muted">a suggestion, you accept or skip it</small>`}</div></section>`;
+}
+async function nxPlan(r) {
+  const tx = nxText(r), nr = nxRoutineFor(tx), rn = recs('rtn').filter(x => x.area === 'Nails'), t = today();
+  const rt = (nr && rn.find(x => norm(x.name) === norm(nr.name))) || rn.find(x => /fill|biab|gel/.test(norm(x.name))) || rn[0];
+  const last = lastNailSet(), due = last ? addDays(last.date, nailFillDays()) : null; let d = due && due > t ? due : addDays(t, 1);
+  for (let k = 0; k < 14 && rtnOn(d, true).some(o => o.r.area === 'Nails'); k++) d = addDays(d, 1);
+  const id = rt ? await create('rplan', { routine: rt.id, dates: [d], time: '', sug: true, inspo: r.id, created: Date.now() })
+    : await create('nroutines', { name: titleOf(r) + ' set', emoji: '💅', parts: (nr?.parts || NPARTS.map(p => p[0])), sug: true, fromInspo: r.id, plannedFor: d, notes: 'From your inspiration ' + titleOf(r) });
+  await save(L.byId[r.id], { nxPlan: { id, date: d } });
+  C.toast(`✨ Suggested for ${dayName(d)} ${shortDate(d)}. Nothing is planned until you accept it.`);
+}
+{ const o = viewRecord; viewRecord = r => { const out = o(r); try { if (r && nxIsArt(r)) { const v = [...document.querySelectorAll('.rview')].pop(); if (v) { const at = v.querySelector('.rvlist') || v.querySelector('.rvnotes'); const h = nxNeedHTML(r); at ? at.insertAdjacentHTML('beforebegin', h) : v.insertAdjacentHTML('beforeend', h); } } } catch (e) { console.error(e); } return out; }; }
+
+/* the Nails page: ⚙︎ settings, lamp nudge on Overview, Running low and Allergy watch on Products, a reaction button on Log */
+function nxPage(h) {
+  h.querySelectorAll('[data-nxin]').forEach(x => x.remove()); const T = L.nailT || 'ov';
+  const vh = h.querySelector(':scope > .viewhead'); if (vh) vh.insertAdjacentHTML('beforeend', '<button type="button" class="iconbtn nx-gear" data-nx="settings" data-nxin aria-label="Nail settings" title="Nail settings">⚙︎</button>');
+  if (T === 'ov') { const n = nxLampNudge(), hero = h.querySelector('.mixhero.nails'); if (n && hero) hero.insertAdjacentHTML('afterend', `<div data-nxin>${n}</div>`); }
+  if (T === 'things') { const tabs = h.querySelector(':scope > .ntabs'); const html = nxRestockCard() + nxAllergyCard(); if (tabs) tabs.insertAdjacentHTML('afterend', `<div class="nx-grid" data-nxin>${html}</div>`); }
+  if (T === 'log') { const lh = h.querySelector('.lplanhead'); if (lh) lh.insertAdjacentHTML('beforeend', `<span data-nxin>${newBtn('nreact', '⚠️ Reaction', nxReactPre())}</span>`); }
+  if (T === 'inspo') h.querySelectorAll('.lgrid .lcard[data-id]').forEach(c => { const r = L.byId[c.dataset.id]; if (r?.kind === 'ideas') { const N = nxNeed(r); c.querySelector('.lcb')?.insertAdjacentHTML('beforeend', `<span class="nx-mini" data-nxin>${N.cols.slice(0, 5).map(([x]) => `<i style="background:${hexOk(x.hex) || '#ccc'}"></i>`).join('')}${N.miss.length ? `<small>${plural(N.miss.length, 'thing')} to get</small>` : '<small>✓ all set</small>'}</span>`); } });
+}
+{ const o = nailsPage; nailsPage = h => { o(h); try { nxPage(h); } catch (e) { console.error(e); } }; }
+{ const r = PAGES['care/nails']?.render; if (r) PAGES['care/nails'].render = h => { r(h); try { nxPage(h); } catch (e) { console.error(e); } }; }
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-nx]'); if (!b || !C) return; const a = b.dataset.nx, p = b.dataset.id && L.byId[b.dataset.id];
+  try {
+    if (a === 'settings') return nxSettings();
+    if (a === 'hand') return nxHandTick(b.dataset.v);
+    if (a === 'lampdone') { await nailSave({ lampCleaned: today(), lampSnooze: '' }); C.toast('🧽 Lamp clean. See you next month.'); return C.render(); }
+    if (a === 'lamplater') { await nailSave({ lampSnooze: addDays(today(), 7) }); return C.render(); }
+    if (a === 'wish' && p) { await nxWish(p); C.toast('💝 On your wishlist'); return C.render(); }
+    if (a === 'list' && p) { await toList(titleOf(p)); return C.render(); }
+    if (a === 'lowskip' && p) { await nailSave({ nxSkip: [...(nailPrefs().nxSkip || []), p.id] }); return C.render(); }
+    if (a === 'alllist') { const l = nxLow().filter(x => !nxOnList(x) && !nxOnWish(x)); if (!l.length) return; await putMany(l.map(x => ({ id: C.uuid(), kind: 'ingredients', data: { name: titleOf(x), list: true, stock: false, category: 'Verzorging', created: Date.now() } })), null, `${plural(l.length, 'nail product')} on your list`); C.toast(`🛒 ${plural(l.length, 'product')} on your shopping list`); return C.render(); }
+    if (a === 'wishname') { const n = b.dataset.v; await create('wishes', { name: n, category: WISH_CATS.find(c => /beaut|nail/i.test(c)) || WISH_CATS[0], status: 'Wish' }); C.toast('💝 On your wishlist'); b.outerHTML = '<em class="nx-ok">✓ on your wishlist</em>'; return; }
+    if (a === 'plan' && p) { b.disabled = true; await nxPlan(p); const box = b.closest('[data-nxneed]'); if (box) box.outerHTML = nxNeedHTML(L.byId[p.id]); return; }
+  } catch (err) { failed(err); }
+});
+
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
@@ -18003,7 +19236,7 @@ return {
   add(view) {
     const cfg = PAGES[view]; if (!cfg || L.missing) return;
     if (cfg.render) {
-      C.sheet({ title: 'Add', body: `<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
+      C.sheet({ title: 'Add', body: `${tpTypeBox()}<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
       return;
     }
     const seg = curSeg(view);

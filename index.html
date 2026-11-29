@@ -1131,7 +1131,7 @@ const cpw = it => it.price > 0 ? it.price / Math.max(1, wearCount(it)) : null;
 const inCloset = it => (it.status || 'closet') === 'closet';
 // where a piece is right now; anything but "In de kast" is not at hand for outfits
 const WHERE_TAGS = ['In de kast', 'Opslag', 'Op zolder', 'Kleermaker', 'Stomerij', 'In de was', 'Uitgeleend', 'Bij mijn ouders', 'In de koffer'];
-const atHand = it => !it.where || it.where === 'In de kast';
+const atHand = it => !it.stored && (!it.where || it.where === 'In de kast');
 const isInbox = it => it.status === 'inbox';
 const inboxItems = () => S.items.filter(isInbox).sort((a, b) => (b.created || 0) - (a.created || 0));
 const outfitWears = o => Object.entries(S.days).filter(([d, v]) => d <= today() && v.outfit === o.id).length;
@@ -1755,7 +1755,7 @@ function fillRail(host) {
   const cs = host.querySelector('#clStats');
   if (cs) { if (S.view !== 'closet') cs.innerHTML = ''; else { const mine = S.items.filter(inCloset), t = today(), m0 = t.slice(0, 8) + '01', old = addDaysIso(t, -90);
     const worn = mine.filter(i => (S.lastWorn[i.id] || '') >= m0).length, idle = mine.filter(i => !S.lastWorn[i.id] || S.lastWorn[i.id] < old).length, c = mine.map(cpw).filter(v => v != null), avg = c.length ? c.reduce((a, b) => a + b, 0) / c.length : null;
-    cs.innerHTML = mine.length ? `<section class="panel clstats"><h3 class="mh">Closet stats</h3><div class="clsgrid"><div><b>${mine.length}</b><small>pieces</small></div><div><b>${worn}</b><small>worn this month</small></div><div><b>${idle}</b><small>not worn 90 days</small></div><div><b>${avg != null ? esc(eur(avg)) : '–'}</b><small>avg per wear</small></div></div></section>` : ''; } }
+    cs.innerHTML = mine.length ? `<section class="panel clstats"><h3 class="mh">Closet stats</h3><div class="clsgrid"><div><b>${mine.length}</b><small>pieces</small></div><div><b>${worn}</b><small>worn this month</small></div><div><b>${idle}</b><small>not worn 90 days</small></div><div><b>${avg != null ? esc(eur(avg)) : '–'}</b><small>avg per wear</small></div></div></section>` : ''; cs.innerHTML += csClosetPanel(); } }
   const view = S.view, f = FV();
   if (view === 'closet') {
     const tray = inboxItems();
@@ -2231,7 +2231,7 @@ function tripHTML(t, ui) {
     <div class="viewhead"><h1>${esc(t.name || t.dest?.name || 'Trip')}</h1><span class="sub">${tripRange(t)} · ${t.days} day${t.days > 1 ? 's' : ''}${(t.types || []).length ? ' · ' + esc(t.types.join(', ')) : ''}</span><div class="spacer"></div>
       <div class="tools" style="margin:0"><button class="btn small" data-tshare>Share list</button><button class="btn small" data-tedit>${I.pencil} Edit trip</button></div></div>
     ${wxTop}<div class="seg statseg" role="group" aria-label="Trip section">${tabs.map(([k, l]) => `<button data-ttab="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</div>
-    ${ui.tab === 'pack' ? tripPackHTML(t, ui, chk) + '<h3 class="tbag">Essentials</h3>' + tripExtrasHTML(t, ui) : ui.tab === 'plan' ? tripBuyHTML(t) : ui.tab === 'money' ? tripMoneyHTML(t) : tripPlanHTML(t, chk)}`;
+    ${ui.tab === 'pack' ? csPackHTML(t, ui) + tripPackHTML(t, ui, chk) + '<h3 class="tbag">Essentials</h3>' + tripExtrasHTML(t, ui) : ui.tab === 'plan' ? tripBuyHTML(t) : ui.tab === 'money' ? tripMoneyHTML(t) : tripPlanHTML(t, chk)}`;
 }
 const thumbFor = ids => { const ps = ids.filter(id => S.byId[id]?.photo); return ps.length === 1 ? pimg(S.byId[ps[0]].photo, '', 'class="single" loading="lazy"') : ps.length ? boardHTML(autoLayout(ps)) : ''; };
 function checksHTML(chk, where) {
@@ -2241,7 +2241,7 @@ function checksHTML(chk, where) {
 }
 function tripPlanHTML(t, chk) {
   const laundry = new Set((t.laundry || []).map(Number));
-  return `${checksHTML(chk, 'plan')}<div class="tdays">${tripDates(t).map((date, i) => {
+  return `${csPackLine(t)}${checksHTML(chk, 'plan')}<div class="tdays">${tripDates(t).map((date, i) => {
     const slots = tripDaySlots(t, i);
     return `<div class="tday"><div class="tdh"><b>${tripDayLabel(t, i)}</b>${wxBadge(tripWxDay(t, date))}<div class="spacer"></div><button class="chip small" data-laundry="${i}" aria-pressed="${laundry.has(i)}" title="Laundry day: pieces can be worn again after it">🧺 Laundry</button></div>
       <div class="tslots">${slots.map((s, si) => { const ids = slotPieces(s), o = s.outfit && S.outById[s.outfit]; return `<button class="tslot" data-slot="${i}:${si}"><span class="lbl">${esc(s.label || 'Outfit')}</span><div class="tthumb">${o ? boardHTML(o.pieces) : thumbFor(ids) || '<span class="muted">Tap to plan</span>'}</div><span class="tn">${o ? esc(o.name || 'Saved outfit') : ids.length ? `${ids.length} piece${ids.length > 1 ? 's' : ''}` : ''}</span></button>`; }).join('')}
@@ -2570,10 +2570,10 @@ function weatherPicks(t = today(), only = null) {
   const hi = w.hi, wet = (w.p ?? 0) >= 50, seasons = hi >= 22 ? ['Summer'] : hi >= 15 ? ['Spring', 'Summer', 'Autumn'] : hi >= 8 ? ['Autumn', 'Spring', 'Winter'] : ['Winter', 'Autumn'];
   const fits = it => it && inCloset(it) && atHand(it) && (!only || only.has(it.id)) && (!(it.seasons || []).length || it.seasons.some(x => seasons.includes(x)));
   const last = {}; for (const [d, v] of Object.entries(S.days)) if (v.outfit && d < t && (!last[v.outfit] || d > last[v.outfit])) last[v.outfit] = d;
-  const outfits = S.outfits.filter(o => (o.pieces || []).length && o.pieces.every(p => fits(S.byId[p.id]))).sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || ''));
+  const outfits = S.outfits.filter(o => (o.pieces || []).length && o.pieces.every(p => fits(S.byId[p.id]))).sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') || csPalShare(b) - csPalShare(a));
   const picks = outfits.map(o => ({ outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || 'Saved outfit' }));
   // pieces: per kind the one worn longest ago, cycling with "Another"
-  const pool = S.items.filter(i => fits(i) && i.photo), by = key => pool.filter(i => catKey(i.cat) === key).sort((a, b) => (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || ''));
+  const pool = S.items.filter(i => fits(i) && i.photo), by = key => pool.filter(i => catKey(i.cat) === key).sort((a, b) => csPalBonus(b) - csPalBonus(a) || (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || ''));
   const tops = [...by('tops'), ...by('knitwear')], bottoms = by('bottoms'), shoes = by('shoes'), outer = by('outerwear');
   for (let k = 0; k < 3 && tops.length && bottoms.length; k++) {
     const ids = [tops[k % tops.length], bottoms[k % bottoms.length], ...(shoes.length ? [shoes[k % shoes.length]] : []), ...((hi < 15 || wet) && outer.length ? [outer[k % outer.length]] : [])].map(i => i.id);
@@ -2705,7 +2705,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v285';
+const APP_VERSION = 'hangtag-v286';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2967,7 +2967,7 @@ function renderSettings(host) {
     const cat = listCatalog().filter(g => g.key === sec), items = cat.flatMap(g => g.items);
     if (items.length && !items.some(i => i.id === SET.list)) SET.list = items[0].id;
     const L = items.length ? fullList(SET.list) : { list: [], hidden: [] }, lh = new Set(L.hidden.map(norm));
-    const own = sec === 'closet' ? `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p>${TODO_CHECKS.map(([k, l]) => `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
+    const own = sec === 'closet' ? csSettingsPanel() + `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p>${TODO_CHECKS.map(([k, l]) => `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
         <div class="setbtns"><button class="btn small" data-editcats>Edit categories</button><button class="btn small" data-cexport>Download backup (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button><button class="btn small" data-cimport>Import from file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p></section>`
       : (window.LIFE?.settingsPanels?.(sec) || '') + (sec === 'money' ? spendPanel() : '');
     const io = sec === 'closet' ? '' : `<section class="panel setpanel"><h3>Import and backup</h3><p class="muted">Bring lists over from a file (Notion, Albo recipes) or keep a copy of everything.</p><div class="setbtns"><button class="btn small" data-act="import">Import a file</button><button class="btn small" data-act="export">Back up all lists</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div><p class="busy" data-fullmsg></p></section>`;
@@ -3272,11 +3272,11 @@ function wiggleDone() {
 const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['more', '➕ More parts (folded)']];
+const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['style', '👗 Your stylist: forgotten pieces, dress code, season swap'], ['more', '➕ More parts (folded)']];
 const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, hmday: true, more: true, learn: true, ltk: true };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'style', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -3344,7 +3344,7 @@ function renderOverview(host) {
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
     pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
-    admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
+    style: () => csTodayHTML(), admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
@@ -3623,11 +3623,13 @@ function statsSort(host) {
   const off = live.filter(i => (!(i.seasons || []).length || (i.seasons || []).includes(now)) && (!S.lastWorn[i.id] || S.lastWorn[i.id] < d182) && (!i.created || i.created < Date.now() - 30 * 864e5));
   const vinted = live.filter(i => i.sell === 'Vinted'), give = live.filter(i => i.sell === 'Weggeven'), cb = clothesBudget(), m = new Date().getMonth();
   const tile = i => `<button class="sorttile" data-item="${esc(i.id)}">${i.photo ? `<img src="${esc(photoURL(i.photo))}" alt="" loading="lazy">` : ''}<span>${esc(i.name || 'Piece')}${S.lastWorn[i.id] ? ' · ' + fromISO(S.lastWorn[i.id]).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : ' · never'}</span></button>`;
+  const sdl = csSellList();
   host.innerHTML = `<div class="ltools ckbar"><button class="btn small primary" data-closetcheck>✅ Check your closet</button></div><div class="panels">
+    <div class="panel"><h3>Sell or donate · ${sdl.length}</h3><p class="hint">Not worn in a year, or never worn after six months. One by one: keep, sell with a price hint, or donate.</p><p class="dline"><span>From sold</span><b>${eur0(csSoldEur())}</b></p>${sdl.length ? `<button type="button" class="btn small primary" data-cs="sell">Go through ${sdl.length}</button>` : '<p class="muted">Nothing has sat for a year. Nice.</p>'}</div>
     <div class="panel"><h3>Clothes money and one in, one out</h3><p class="hint">Since ${esc(fromISO(cb.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}: what you sold minus what you bought, and pieces out against pieces in.</p>
       <p class="dline"><span>Clothes money</span><b>${eur(Math.max(0, cb.money))}</b></p><p class="dline"><span>Room for new pieces</span><b>${Math.max(0, cb.room)}</b></p>
       <p class="muted">${cb.outN} out (${cb.soldN} sold), ${cb.inN} in. ${cb.room <= 0 || cb.money <= 0 ? 'Sell or give something away first before you buy something new.' : 'You may buy something new from your wishlist.'}</p></div>
-    ${(m === 3 || m === 9) ? `<div class="panel"><h3>Season swap</h3><div class="sortcheck">${['Wash and store last season\'s clothes', 'Bring out the new season', 'Try on what you\'re unsure about', 'Put what no longer fits on Vinted or give it away', 'Make a list of what is really missing'].map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}</div></div>` : ''}
+    ${csSwitch() ? `<div class="panel"><h3>Season switch</h3>${csSwitchCard(csSwitch())}</div>` : ''}${false && (m === 3 || m === 9) ? `<div class="panel"><h3>Season swap</h3><div class="sortcheck">${['Wash and store last season\'s clothes', 'Bring out the new season', 'Try on what you\'re unsure about', 'Put what no longer fits on Vinted or give it away', 'Make a list of what is really missing'].map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}</div></div>` : ''}
     <div class="panel wide"><h3>Hardly worn · ${off.length}</h3><p class="hint">Not worn in 6 months, only pieces for this season (${esc(now)}). Wear it this week, or let it go.</p>${off.length ? `<div class="sortgrid">${off.slice(0, 40).map(tile).join('')}</div>` : '<p class="muted">Everything gets worn. Nice.</p>'}</div>
     <div class="panel"><h3>Vinted list · ${vinted.length}</h3>${vinted.length ? `<div class="sortgrid">${vinted.map(tile).join('')}</div><p class="muted">Sold? Open the piece and tap Sold with the price. It counts as clothes money.</p>` : '<p class="muted">Open a piece and tap On Vinted list.</p>'}</div>
     <div class="panel"><h3>Give away · ${give.length}</h3>${give.length ? `<div class="sortgrid">${give.map(tile).join('')}</div>` : '<p class="muted">Open a piece and tap Give away.</p>'}</div>
@@ -3687,6 +3689,7 @@ function statsOverview(host) {
       <div class="panel"><h3>Colour palette</h3><p class="hint">Main colour of each piece.</p>
         ${colorList.length ? `<div class="colorstrip">${colorList.map(([c, n]) => `<div title="${esc(c)}: ${n}" style="flex:${n};background:${swatchBg(c)}"></div>`).join('')}</div>
           <div class="legend">${colorList.map(([c, n]) => `<span><i style="background:${swatchBg(c)}"></i>${esc(c)} <span class="mono muted">${Math.round(n / colorTotal * 100)}%</span></span>`).join('')}</div>` : `<p class="muted">Add colours to your pieces to see your palette.</p>`}</div>
+      ${csDnaPanel()}
       <div class="panel"><h3>Spending</h3><p class="hint">By purchase date, last 12 months: ${eur0(spend.total)}.</p>${spend.html}</div>
       <div class="panel wide"><h3>Account &amp; backup</h3><p class="hint">Signed in as ${esc(EMAIL)}. Photos and data live in your Supabase project.</p>
         <div id="storage" class="muted">Checking photo storage…</div>
@@ -4156,6 +4159,7 @@ function openItem(id) {
         ${wish && !isPassed(cur) ? window.LIFE?.wishPanel?.('closet', id) || '' : ''}
         ${wish && !isPassed(cur) ? window.LIFE?.closetMatch?.('closet', id) || '' : ''}
         ${wish && cur.why ? `<div class="note"><span class="lbl" style="display:block">Why I want it</span>${esc(cur.why)}</div>` : ''}
+        ${csItemHTML(cur)}
         <dl class="props">
           ${row('Category', cur.cat ? `<button class="chip link" data-go="cat" data-v="${esc(cur.cat)}">${esc(cur.cat)}</button>` : '—')}
           ${row('Type', cur.sub ? fchip('sub', cur.sub) : '')}
@@ -4572,11 +4576,11 @@ function pairScore(a, b) {
 }
 function goesWith(it) {
   const key = catKey(it.cat), order = PAIRS[key] || ['tops', 'bottoms', 'shoes'], season = seasonNow();
-  const pool = S.items.filter(i => i.id !== it.id && inCloset(i) && !i.sell);
+  const pool = S.items.filter(i => i.id !== it.id && inCloset(i) && !i.sell && !i.stored);
   const out = [];
   for (const k of order) {
     if (out.length >= 3) break;
-    const best = pool.filter(i => catKey(i.cat) === k && !out.includes(i)).map(i => [i, pairScore(it, i)]).filter(([, n]) => n != null && n >= 0)
+    const best = pool.filter(i => catKey(i.cat) === k && !out.includes(i)).map(i => [i, (n => n == null ? null : n + csPalBonus(i))(pairScore(it, i))]).filter(([, n]) => n != null && n >= 0)
       .sort((x, y) => y[1] - x[1] || ((y[0].seasons || []).includes(season) ? 1 : 0) - ((x[0].seasons || []).includes(season) ? 1 : 0))[0];
     if (best) out.push(best[0]);
   }
@@ -5038,7 +5042,7 @@ function openDay(date, opts = {}) {
   const future = date > today();
   const sh = sheet({
     title: fromISO(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
-    body: `${CITIES.some(c => wxDay(date, c.k)) ? `<div class="wxcities">${CITIES.map(c => { const w = wxDay(date, c.k); return w ? `<div><span class="lbl" style="display:block">${c.name}</span><span aria-hidden="true">${wmo(w.c)[1]}</span> ${esc(wmo(w.c)[2])} · <b>${w.hi}° / ${w.lo}°</b>${w.p != null ? ` · ${w.p}% rain` : ''}</div>` : ''; }).join('')}</div>` : ''}
+    body: `${csDayHTML(date)}${CITIES.some(c => wxDay(date, c.k)) ? `<div class="wxcities">${CITIES.map(c => { const w = wxDay(date, c.k); return w ? `<div><span class="lbl" style="display:block">${c.name}</span><span aria-hidden="true">${wmo(w.c)[1]}</span> ${esc(wmo(w.c)[2])} · <b>${w.hi}° / ${w.lo}°</b>${w.p != null ? ` · ${w.p}% rain` : ''}</div>` : ''; }).join('')}</div>` : ''}
       <div><span class="lbl">Your look</span><div class="daypics" id="dayPics"></div>
         <input type="file" id="lookFile" class="vh" accept="image/*" multiple>
         <p class="muted" style="font-size:12.5px;margin:6px 0 0">A mirror selfie or any photo of you wearing it. Up to 4 per day.</p></div>
@@ -5118,6 +5122,399 @@ function openDay(date, opts = {}) {
     }
   });
 }
+
+/* ---------- Closet as stylist (DESIGN: Closet as stylist, 29 Nov) ----------
+   Rules on her own closet, no AI. Everything here is a suggestion she taps or skips: nothing lands in a day,
+   a list or a status until she taps it. Her choices live in prefs.stylist (palette, fit notes, snoozes, kept pieces),
+   per piece: fixes (the care and repair to-do), stored (in storage for the other season), sell + sellHint. */
+const CS = { picks: {}, n: 0, recAt: 0, recs: [], sd: null };
+const csP = () => S.prefs.stylist || {};
+const csSave = patch => DB.savePrefs({ stylist: { ...csP(), ...patch } }).catch(err => saveErr(err, 'Could not save. Try again.'));
+const csPut = (id, patch) => { const cur = S.byId[id]; if (!cur) return Promise.resolve(); return DB.put('items', id, { ...noId(cur), ...patch, updated: Date.now() }).catch(err => saveErr(err, 'Could not save. Try again.')); };
+const csTm = () => addDaysIso(today(), 1);
+const csWday = d => d === today() ? 'today' : d === csTm() ? 'tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+const csUsable = it => it && inCloset(it) && atHand(it) && !it.sell && !isInbox(it) && !isWishAll(it);
+const csOwnedSince = it => it.bought || (it.created ? iso(new Date(it.created)) : '');
+const csPick = (d, pick, msg) => { if (CS.n % 400 === 399) CS.picks = {}; const k = 'p' + (++CS.n); CS.picks[k] = { d, pick, msg }; return k; };
+// the life lists (appointments, notes, posts), read at most once a second
+function csRecs() { if (Date.now() - CS.recAt > 1000) { CS.recs = window.LIFE?.records?.() || []; CS.recAt = Date.now(); } return CS.recs; }
+const csKind = k => csRecs().filter(r => r.kind === k).map(r => ({ id: r.id, ...r.data }));
+
+/* 1 · colour palette: her best colours; a piece is judged on its main colour */
+const csPal = () => [].concat(csP().palette || []);
+const csMain = it => (it.colors || []).find(c => c !== 'Multi') || '';
+function csPalOf(colors) { const pal = csPal(), main = (colors || []).find(c => c !== 'Multi'); if (!pal.length || !main) return null; return pal.includes(main); }
+const csPalBonus = it => csPalOf(it?.colors) ? 1 : 0;
+function csPalShare(o) { const ps = (o.pieces || []).map(p => S.byId[p.id]).filter(Boolean); return ps.length ? ps.filter(i => csPalOf(i.colors)).length / ps.length : 0; }
+const csPalNote = colors => { const v = csPalOf(colors); return v == null ? '' : v ? `<span class="csnote ok">🎨 ✓ your colours</span>` : `<span class="csnote">🎨 outside your palette</span>`; };
+
+/* 8 · fit notes: what suits her figure; a piece or wish whose name, type, fit or tags match gets a ✓ */
+const CS_FITS = [['High waist', /high[\s-]?(waist|wais?ted|rise)|hoge taille/i], ['Wide leg', /wide[\s-]?leg|palazzo|wijde pijp|flare/i], ['Straight', /\bstraight|recht/i], ['Wrap', /\bwrap|overslag/i],
+  ['A-line', /\ba[\s-]?line|a-lijn/i], ['Oversized', /oversi[sz]ed?|\bbaggy|\brelaxed/i], ['Cropped', /\bcrop/i], ['V-neck', /\bv[\s-]?(neck|hals)/i]];
+const csFitList = () => [].concat(csP().fit || []);
+const csText = it => [it.name, it.sub, it.model, ...(it.fits || []), ...(it.tags || []), ...(it.textures || []), it.notes, it.why].filter(Boolean).join(' ');
+function csFitHits(it) {
+  const txt = csText(it); if (!txt) return [];
+  return csFitList().filter(f => { const std = CS_FITS.find(x => x[0] === f); if (std) return std[1].test(txt); const w = String(f).trim(); return w && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s-]?'), 'i').test(txt); });
+}
+const csFitNote = it => { const h = csFitHits(it); return h.length ? `<span class="csnote ok">📐 ✓ fits you · ${esc(h.join(', ').toLowerCase())}</span>` : ''; };
+
+/* 10 · style DNA: the style of what she wears most, from her own tags or from rules on kind, colour and print */
+const CS_STYLES = [['minimal', 'Minimal', '#a4a7a4'], ['classic', 'Classic', '#34466e'], ['boho', 'Boho', '#b5804c'], ['sporty', 'Sporty', '#5f8fd6'], ['romantic', 'Romantic', '#e39bb2']];
+const CS_STYLE_RE = { sporty: /sneaker|hoodie|sweat|track|legging|jogger|sports?|running|\bcap\b|puffer|bomber/, classic: /blazer|trench|loafer|\bshirt\b|blouse|pencil|ballet|pump|turtleneck|\bcoat\b|trousers|pinstripe|tailored|cardigan|chelsea|polo|pleated/,
+  boho: /floral|paisley|crochet|fringe|maxi|poncho|embroider|suede|flowy|peasant|kimono|tie[\s-]?dye|leopard|smocked/, romantic: /lace|ruffle|satin|silk|slip dress|corset|off[\s-]?shoulder|\bbow\b|puff|polka|ruched|sheer|floral/ };
+function csStylesOf(it) {
+  const own = (it.tags || []).map(norm).filter(t => CS_STYLES.some(s => s[0] === t));
+  const sc = {}; const add = (k, n) => sc[k] = (sc[k] || 0) + n;
+  if (own.length) own.forEach(k => add(k, 1));
+  else {
+    const txt = norm([it.name, it.sub, ...(it.prints || []), ...(it.textures || []), ...(it.materials || []), ...(it.tags || [])].join(' ')), k = catKey(it.cat), cols = it.colors || [], occ = it.occasions || [];
+    if (k === 'activewear' || occ.includes('Activewear') || CS_STYLE_RE.sporty.test(txt)) add('sporty', 2);
+    if (occ.includes('Officewear') || occ.includes('Formal') || CS_STYLE_RE.classic.test(txt)) add('classic', 2);
+    if (cols.includes('Multi') || CS_STYLE_RE.boho.test(txt)) add('boho', 2);
+    if (cols.includes('Pink') || CS_STYLE_RE.romantic.test(txt)) add('romantic', 2);
+    const plain = !(it.prints || []).some(p => p !== 'Plain') && !(it.textures || []).some(t => ['Lace', 'Embroidered', 'Crochet', 'Sheer'].includes(t));
+    if (cols.length && cols.every(c => NEUTRALS.has(c)) && plain) add('minimal', Object.keys(sc).length ? 1 : 2);
+    if (!Object.keys(sc).length) add(plain ? 'minimal' : 'boho', 1);
+  }
+  const tot = Object.values(sc).reduce((a, b) => a + b, 0); for (const k in sc) sc[k] /= tot; return sc;
+}
+// her mix, weighted by wears: the 25 most worn pieces (or the whole closet while nothing is worn yet)
+function csDNA() {
+  const live = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)); if (live.length < 3) return null;
+  const worn = live.filter(i => wearCount(i) > 0).sort((a, b) => wearCount(b) - wearCount(a)).slice(0, 25), base = worn.length >= 3 ? worn : live, mix = {};
+  for (const it of base) { const w = worn.length >= 3 ? wearCount(it) : 1, s = csStylesOf(it); for (const k in s) mix[k] = (mix[k] || 0) + s[k] * w; }
+  const tot = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
+  return { list: CS_STYLES.map(([k, l, c]) => ({ k, l, c, p: (mix[k] || 0) / tot })).filter(x => x.p > 0.005).sort((a, b) => b.p - a.p), n: base.length, byWears: worn.length >= 3 };
+}
+const csDnaWords = d => d.list.slice(0, 2).map(x => x.l.toLowerCase()).join(' and ');
+function csDnaPanel() {
+  const d = csDNA(); if (!d) return '';
+  return `<div class="panel"><h3>Style DNA</h3><p class="hint">Your style mix from the ${d.byWears ? `${d.n} pieces you wear most` : `${d.n} pieces in your closet`}. Tag a piece minimal, classic, boho, sporty or romantic to steer it.</p>
+    <div class="csdna">${d.list.map(x => `<div title="${esc(x.l)} ${Math.round(x.p * 100)}%" style="flex:${x.p};background:${x.c}"></div>`).join('')}</div>
+    <div class="legend">${d.list.map(x => `<span><i style="background:${x.c}"></i>${esc(x.l)} <span class="mono muted">${Math.round(x.p * 100)}%</span></span>`).join('')}</div>
+    <p class="muted cshint">Mostly ${esc(csDnaWords(d))}. Wishes far outside this mix get a gentle note.</p></div>`;
+}
+function csStyleNote(it) {
+  const d = csDNA(); if (!d) return '';
+  const s = csStylesOf(it), main = Object.entries(s).sort((a, b) => b[1] - a[1])[0]; if (!main) return '';
+  const share = d.list.find(x => x.k === main[0])?.p || 0, label = CS_STYLES.find(x => x[0] === main[0])[1].toLowerCase();
+  if (share < 0.12) return `<span class="csnote warn">🧬 A bit outside your style: it reads ${esc(label)}, you mostly wear ${esc(csDnaWords(d))}. Sure it goes with what you own?</span>`;
+  if (share >= 0.3) return `<span class="csnote ok">🧬 ✓ your style · ${esc(label)}</span>`;
+  return '';
+}
+
+/* weather and season for a day: the forecast when there is one, else the calendar season */
+const csSeasonOf = d => SEASONS[[3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][fromISO(d).getMonth()]];
+function csCtx(d) {
+  const w = wxDay(d) || wxDay(d, 'alm'), season = csSeasonOf(d);
+  if (!w) return { d, season, seasons: [season], hi: null, wet: false, why: season };
+  const hi = w.hi; return { d, season, w, hi, wet: (w.p ?? 0) >= 50, seasons: hi >= 22 ? ['Summer'] : hi >= 15 ? ['Spring', 'Summer', 'Autumn'] : hi >= 8 ? ['Autumn', 'Spring', 'Winter'] : ['Winter', 'Autumn'], why: `${wmo(w.c)[1]} ${hi}°${(w.p ?? 0) >= 50 ? ' · rain' : ''}` };
+}
+const csFits = (it, c) => { const s = it.seasons || []; return !s.length || (s.includes(c.season) && s.some(x => c.seasons.includes(x))); };
+// a full outfit around one piece, with the pairing rules of the closet (pairScore), palette pieces first
+function csCompose(base, c, opt = {}) {
+  const k = catKey(base.cat), top = ['tops', 'knitwear'], need = k === 'dresses' ? [['shoes']] : k === 'bottoms' ? [top, ['shoes']] : top.includes(k) ? [['bottoms'], ['shoes']] : k === 'outerwear' ? [top, ['bottoms'], ['shoes']] : k === 'shoes' ? [top, ['bottoms']] : k === 'activewear' ? [['activewear'], ['shoes']] : [top, ['bottoms'], ['shoes']];
+  if (((c.hi != null && c.hi < 15) || c.wet) && k !== 'outerwear' && k !== 'activewear') need.push(['outerwear']);
+  const avoid = opt.avoid || new Set(), pool = S.items.filter(i => i.id !== base.id && csUsable(i) && csFits(i, c) && !avoid.has(i.id) && (!opt.occ || !(i.occasions || []).length || i.occasions.includes(opt.occ) || catKey(i.cat) === 'outerwear') && (!opt.dark || ['Black', 'Navy', 'Grey', 'Brown', 'Burgundy', 'Olive', 'White'].includes(csMain(i))));
+  const chosen = [base];
+  for (const keys of need) {
+    const opts = pool.filter(i => keys.includes(catKey(i.cat)) && !chosen.includes(i)).map(i => { let n = 0; for (const x of chosen) { const s = pairScore(x, i); if (s == null) return null; n += s; } return [i, n + csPalBonus(i) * 2 + (opt.occ && (i.occasions || []).includes(opt.occ) ? 3 : 0) - (opt.fresh ? 0 : Math.min(wearCount(i), 20) / 40)]; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
+    if (opts[0]) chosen.push(opts[0][0]); else if (!['shoes', 'outerwear'].includes(keys[0])) return null;
+  }
+  return chosen.length > 1 ? chosen.map(i => i.id) : null;
+}
+// put a pick on a day, only after a tap; the rest of the day (note, photos, place) stays as it was
+async function csPlan(d, pick, msg) {
+  const cur = S.days[d] || {};
+  try { await DB.put('days', d, { ...cur, outfit: pick.outfit || null, items: pick.outfit ? [] : [...pick.ids], note: cur.note || '', photos: cur.photos || [], place: cur.place || '' }); toast(msg || '👗 Planned', { label: 'Undo', run: () => undoRun(0) }); }
+  catch (err) { saveErr(err, 'Could not save. Try again.'); }
+}
+const csThumbs = ids => { const ps = ids.map(id => S.byId[id]).filter(Boolean); return `<div class="csthumbs n${Math.min(ps.length, 4)}">${ps.slice(0, 4).map(i => i.photo ? pimg(i.photo, i.name || '', 'loading="lazy"') : `<span>${esc((i.name || '?').slice(0, 1))}</span>`).join('')}</div>`; };
+const csNames = ids => ids.map(id => S.byId[id]?.name).filter(Boolean);
+
+/* 3 · wear what you forgot: a piece not worn in 90+ days that fits tomorrow, in a full outfit */
+function csForgotten(d = csTm()) {
+  if (S.days[d] && (S.days[d].outfit || dayItems(S.days[d]).length)) return null;
+  const c = csCtx(d), old = addDaysIso(today(), -90), sn = csP().snooze || {};
+  const main = ['tops', 'knitwear', 'bottoms', 'dresses', 'outerwear', 'shoes'];
+  const list = S.items.filter(i => csUsable(i) && main.includes(catKey(i.cat)) && csFits(i, c) && !(sn[i.id] && sn[i.id] >= today()) && (S.lastWorn[i.id] ? S.lastWorn[i.id] < old : (csOwnedSince(i) || today()) < old))
+    .sort((a, b) => (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || '') || csPalBonus(b) - csPalBonus(a));
+  for (const it of list) { const ids = csCompose(it, c, { fresh: true }); if (ids) return { it, ids, c, d, last: S.lastWorn[it.id] || '' }; }
+  return null;
+}
+function csForgottenCard(f, compact) {
+  if (!f) return ''; const k = csPick(f.d, { ids: f.ids, name: f.it.name }, `👗 ${f.it.name || 'It'} is planned for ${csWday(f.d)}`);
+  const since = f.last ? `not worn since ${fromISO(f.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'never worn yet';
+  return `<div class="cscard${compact ? ' compact' : ''}"><small>🕰️ Wear what you forgot · ${esc(f.c.why)}</small><div class="csrowin">${csThumbs(f.ids)}<div><b>${esc(f.it.name || 'A piece')}</b><span class="muted">${esc(since)} · with ${esc(csNames(f.ids.slice(1)).join(', '))}</span></div></div>
+    <div class="csbtns"><button type="button" class="btn small primary" data-cs="plan" data-v="${k}">Plan for ${esc(csWday(f.d))}</button><button type="button" class="btn small" data-cs="snooze" data-v="${esc(f.it.id)}">Not now</button><button type="button" class="chip link" data-cs="open" data-v="${esc(f.it.id)}">Open</button></div></div>`;
+}
+
+/* 4 · care and repair: a small to-do per piece, ticked off when done */
+const CS_FIX = [['button', '🧷', 'Button'], ['hem', '🪡', 'Hem'], ['cobbler', '👞', 'Cobbler'], ['dryclean', '✨', 'Dry clean'], ['stain', '💧', 'Stain'], ['other', '✏️', 'Other']];
+const csFixLabel = f => f.t || CS_FIX.find(x => x[0] === f.k)?.[2] || 'Fix';
+const csFixEmo = f => CS_FIX.find(x => x[0] === f.k)?.[1] || '✏️';
+const csFixes = it => Array.isArray(it.fixes) ? it.fixes : [];
+const csOpenFix = () => S.items.filter(i => inCloset(i) && csFixes(i).some(f => !f.done));
+function csFixBox(it) {
+  const l = csFixes(it), open = l.map((f, i) => [f, i]).filter(([f]) => !f.done), done = l.filter(f => f.done).length;
+  return `<div class="csfix"><span class="lbl">Care and repair</span>
+    ${open.length ? `<div class="csfixl">${open.map(([f, i]) => `<button type="button" class="csfixrow" data-cs="fixdone" data-v="${esc(it.id)}|${i}"><i aria-hidden="true"></i><span>${csFixEmo(f)} ${esc(csFixLabel(f))}</span><small>since ${esc(shortDate(f.at || today()))}</small></button>`).join('')}</div>` : ''}
+    ${done ? `<button type="button" class="chip link" data-cs="fixshow" data-v="${esc(it.id)}">${done} done ✓</button>` : ''}
+    <div class="chips">${CS_FIX.map(([k, e, l]) => `<button type="button" class="chip small" data-cs="fixadd" data-v="${esc(it.id)}|${k}">+ ${e} ${l}</button>`).join('')}</div>
+    <form class="csfixform" data-csfixform="${esc(it.id)}" hidden><input placeholder="What needs doing, e.g. zip stuck" aria-label="What needs doing"><button class="btn small" type="submit">Add</button></form></div>`;
+}
+// the season she starts wearing a piece again: a nudge around 1 March, June, September and December
+const CS_STARTS = [[2, 'Spring'], [5, 'Summer'], [8, 'Autumn'], [11, 'Winter']];
+function csSeasonWin(d = today()) {
+  const y = fromISO(d).getFullYear();
+  for (const yy of [y - 1, y, y + 1]) for (const [m, season] of CS_STARTS) { const st = iso(new Date(yy, m, 1)); if (d >= addDaysIso(st, -7) && d <= addDaysIso(st, 21)) return { season, start: st }; }
+  return null;
+}
+function csCareNudge() {
+  const w = csSeasonWin(); if (!w || (csP().careSeen || '') === w.start) return '';
+  const l = csOpenFix().filter(i => (i.seasons || []).includes(w.season));
+  if (!l.length) return '';
+  return `<div class="cscard"><small>🧵 Before ${esc(w.season.toLowerCase())} starts</small><b>${l.length === 1 ? `${esc(l[0].name || 'A piece')} needs care` : `${l.length} ${esc(w.season.toLowerCase())} pieces need care`}</b>
+    <div class="csfixl">${l.slice(0, 4).flatMap(i => csFixes(i).map((f, k) => [i, f, k]).filter(x => !x[1].done)).slice(0, 4).map(([i, f, k]) => `<button type="button" class="csfixrow" data-cs="fixdone" data-v="${esc(i.id)}|${k}"><i aria-hidden="true"></i><span>${esc(i.name || 'Piece')}: ${csFixEmo(f)} ${esc(csFixLabel(f))}</span></button>`).join('')}</div>
+    <div class="csbtns"><button type="button" class="btn small" data-cs="careseen" data-v="${w.start}">Not now</button></div></div>`;
+}
+
+/* 5 · sell or donate: not worn in a year (or never, after six months), one by one */
+function csSellList() {
+  const y = addDaysIso(today(), -365), h = addDaysIso(today(), -182), kept = csP().kept || {};
+  return S.items.filter(i => inCloset(i) && !i.sell && !isInbox(i) && !isWishAll(i) && !(kept[i.id] && kept[i.id] >= addDaysIso(today(), -180)) && (S.lastWorn[i.id] ? S.lastWorn[i.id] < y : (csOwnedSince(i) || today()) < (wearCount(i) ? y : h)))
+    .sort((a, b) => (S.lastWorn[a.id] || csOwnedSince(a) || '').localeCompare(S.lastWorn[b.id] || csOwnedSince(b) || ''));
+}
+function csPriceHint(it) {
+  if (!(it.price > 0)) return null;
+  const since = csOwnedSince(it), yrs = since ? (Date.now() - fromISO(since)) / 31557600000 : 1, pct = yrs < 1 ? 0.5 : yrs < 2 ? 0.4 : 0.3;
+  return { v: Math.max(1, Math.round(it.price * pct)), pct: Math.round(pct * 100), yrs };
+}
+const csSoldEur = () => S.items.filter(i => i.status === 'sold').reduce((n, i) => n + (Number(i.soldPrice) || 0), 0);
+function csSellSheet() {
+  CS.sd = { seen: new Set(), kept: 0, sell: 0, gone: 0 };
+  const sh = sheet({ title: 'Sell or donate', body: '<div id="csSell"></div>' });
+  const draw = () => {
+    const box = $('#csSell', sh); if (!box) return;
+    const l = csSellList().filter(i => !CS.sd.seen.has(i.id)), it = l[0], tally = `<p class="cstally"><span>👍 ${CS.sd.kept} kept</span><span>🏷️ ${CS.sd.sell} to sell</span><span>💝 ${CS.sd.gone} donated</span><span>💶 ${esc(eur0(csSoldEur()))} from sold</span></p>`;
+    if (!it) { box.innerHTML = `${tally}<div class="csdone">🎉<b>All done</b><p class="muted">No more pieces that sat for a year. Sold something? Open it and tap Sold with the price; it counts in your clothes money.</p></div>`; return; }
+    const ph = csPriceHint(it), last = S.lastWorn[it.id];
+    box.innerHTML = `${tally}<div class="cssell"><div class="stage">${it.photo ? pimg(it.photo, it.name) : PH}</div><div class="cssellr"><small class="muted">${l.length} to go</small><h3>${esc(it.name || 'Piece')}</h3>
+      <p class="muted">${esc([it.brand, it.cat, last ? `last worn ${niceDate(last)}` : 'never worn', `worn ${wearCount(it)}×`, it.price > 0 ? `paid ${eur0(it.price)}` : ''].filter(Boolean).join(' · '))}</p>
+      ${ph ? `<p class="note">🏷️ Price hint: ask about <b>${esc(eur0(ph.v))}</b> (${ph.pct}% of what you paid, ${ph.yrs < 1 ? 'under a year' : Math.floor(ph.yrs) + ' year' + (Math.floor(ph.yrs) > 1 ? 's' : '')} old)</p>` : ''}
+      <div class="csbtns"><button type="button" class="btn" data-cs="sdkeep" data-v="${esc(it.id)}">👍 Keep</button><button type="button" class="btn primary" data-cs="sdsell" data-v="${esc(it.id)}">🏷️ Sell</button><button type="button" class="btn" data-cs="sddonate" data-v="${esc(it.id)}">💝 Donate</button></div></div></div>`;
+  };
+  draw(); S.sheetRefresh = draw;
+}
+
+/* 6 · season switch: around the first of March, June, September and December */
+const CS_NEED = {
+  Winter: [['outerwear', /coat|puffer|parka|jas|wool/i, '🧥', 'a winter coat'], ['knitwear', null, '🧶', 'a warm jumper'], ['shoes', /boot|laars/i, '🥾', 'boots']],
+  Summer: [['dresses', null, '👗', 'a summer dress'], ['shoes', /sandal|slipper|espadrille|mule/i, '🩴', 'sandals'], ['bottoms', /short|skirt|rok/i, '🩳', 'shorts or a skirt']],
+  Spring: [['outerwear', /jacket|trench|blazer|denim/i, '🧥', 'a light jacket'], ['shoes', /sneaker|loafer|flat|ballet/i, '👟', 'light shoes']],
+  Autumn: [['outerwear', /jacket|trench|coat|leather/i, '🧥', 'an autumn jacket'], ['shoes', /boot|laars/i, '🥾', 'ankle boots'], ['knitwear', null, '🧶', 'knitwear']]
+};
+function csSwitch(d = today()) {
+  const w = csSeasonWin(d); if (!w || (csP().switchDone || '') === w.start) return null;
+  const live = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)), has = s => (i => (i.seasons || []).includes(s));
+  const out = live.filter(i => !i.stored && (i.seasons || []).length && !i.seasons.includes(w.season));
+  const back = live.filter(i => i.stored && (!(i.seasons || []).length || i.seasons.includes(w.season)));
+  const now = live.filter(i => !(i.seasons || []).length || has(w.season)(i)), missing = (CS_NEED[w.season] || []).filter(([k, re]) => !now.some(i => catKey(i.cat) === k && (i.seasons || []).includes(w.season) && (!re || re.test(csText(i))))).map(x => [x[2], x[3]]);
+  return { ...w, out, back, missing, stored: live.filter(i => i.stored) };
+}
+function csSwitchCard(sw, compact) {
+  if (!sw || (!sw.out.length && !sw.back.length && !sw.missing.length)) return '';
+  return `<div class="cscard${compact ? ' compact' : ''}"><small>🔄 Season switch · ${esc(niceDate(sw.start))}</small><b>Time to swap to ${esc(sw.season.toLowerCase())}</b>
+    <span class="muted">${esc([sw.out.length ? `${sw.out.length} into storage` : '', sw.back.length ? `${sw.back.length} come out` : '', sw.missing.length ? `missing: ${sw.missing.map(m => m[1]).join(', ')}` : ''].filter(Boolean).join(' · '))}</span>
+    <div class="csbtns"><button type="button" class="btn small primary" data-cs="switch">Swap now</button><button type="button" class="btn small" data-cs="switchdone" data-v="${sw.start}">Not now</button></div></div>`;
+}
+function csSwitchSheet() {
+  const first = csSwitch(); if (!first) return;
+  const sh = sheet({ title: 'Season switch', body: '<div id="csSw"></div>', foot: `<div class="spacer"></div><button type="button" class="btn primary" data-cs="switchdone" data-v="${first.start}" data-close>Done for this season</button>` });
+  const ids = { out: first.out.map(i => i.id), back: first.back.map(i => i.id) }; // the lists stay put while she ticks
+  const row = (it, on, k) => `<button type="button" class="csswrow" data-cs="${k}" data-v="${esc(it.id)}" aria-pressed="${on}"><i aria-hidden="true"></i>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="csph"></span>'}<span><b>${esc(it.name || 'Piece')}</b><small>${esc((it.seasons || []).join(', ') || 'All year')}</small></span></button>`;
+  const draw = () => {
+    const box = $('#csSw', sh); if (!box) return;
+    const out = ids.out.map(id => S.byId[id]).filter(Boolean), back = ids.back.map(id => S.byId[id]).filter(Boolean);
+    box.innerHTML = `<p class="muted">Tick what goes into storage and what comes out. Pieces in storage stay out of outfit suggestions until you take them out.</p>
+      <div class="csswcols"><section><h3 class="tbag">📦 Into storage · ${out.filter(i => i.stored).length}/${out.length}</h3>${out.length ? `<div class="csswl">${out.map(i => row(i, !!i.stored, 'store')).join('')}</div><button type="button" class="chip link" data-cs="storeall">Tick all</button>` : '<p class="muted">Nothing for storage.</p>'}</section>
+      <section><h3 class="tbag">👕 Comes out · ${back.filter(i => !i.stored).length}/${back.length}</h3>${back.length ? `<div class="csswl">${back.map(i => row(i, !i.stored, 'unstore')).join('')}</div>` : '<p class="muted">Nothing waiting in storage for this season.</p>'}
+      <h3 class="tbag">🧩 Missing for ${esc(first.season.toLowerCase())}</h3>${first.missing.length ? first.missing.map(([e, t]) => `<div class="gaprow"><span>${e}</span><div><div>Missing: ${esc(t)}</div><small>for ${esc(first.season.toLowerCase())}, marked with that season</small></div></div>`).join('') : '<p class="muted">You have the basics for this season ✓</p>'}</section></div>`;
+  };
+  CS.swIds = ids; draw(); S.sheetRefresh = draw;
+}
+
+/* 7 · dress for the occasion: appointments with a dress code word get three outfits from her closet */
+const CS_DRESS = [[/\b(meeting|presentation|presentatie|client|klant|interview|sollicitatie\w*|vergadering)\b/i, 'Officewear', 'smart for work'], [/\b(wedding|bruiloft|trouwerij|huwelijk)\b/i, 'Formal', 'dressed up'],
+  [/\b(funeral|uitvaart|begrafenis)\b/i, 'Formal', 'calm and dark', 1], [/\b(party|feest\w*|borrel|date)\b/i, 'Going out', 'going out'], [/\b(sport|gym|training|workout|yoga|pilates)\b/i, 'Activewear', 'sporty']];
+function csEvents(d) {
+  return [...csKind('appts').filter(a => !a.done).map(a => ({ id: a.id, date: a.date, t: a.what || a.type || 'Appointment', txt: [a.what, a.type, a.notes].join(' '), time: a.time })), ...csKind('calnote').map(a => ({ id: a.id, date: a.date, t: a.name || '', txt: [a.name, a.notes].join(' ') }))]
+    .filter(e => e.date === d).map(e => { const m = CS_DRESS.find(([re]) => re.test(e.txt)); return m ? { ...e, occ: m[1], code: m[2], dark: !!m[3] } : null; }).filter(Boolean);
+}
+function csOccasionPicks(ev) {
+  const c = csCtx(ev.date), out = [], seen = new Set(), add = p => { const key = [...p.ids].sort().join(','); if (seen.has(key) || out.length >= 3) return; seen.add(key); out.push(p); };
+  const ok = i => csUsable(i) && csFits(i, c) && (!ev.dark || ['Black', 'Navy', 'Grey', 'Brown', 'Burgundy', 'Olive', 'White'].includes(csMain(i)));
+  const occN = ids => ids.filter(id => (S.byId[id]?.occasions || []).includes(ev.occ)).length;
+  S.outfits.filter(o => (o.pieces || []).length && o.pieces.every(p => ok(S.byId[p.id])) && (o.occasion === ev.occ || occN(o.pieces.map(p => p.id)) * 2 >= o.pieces.length))
+    .sort((a, b) => (b.occasion === ev.occ) - (a.occasion === ev.occ) || occN(b.pieces.map(p => p.id)) - occN(a.pieces.map(p => p.id))).forEach(o => add({ outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || 'Saved outfit' }));
+  const bases = S.items.filter(i => ok(i) && (i.occasions || []).includes(ev.occ) && ['dresses', 'tops', 'knitwear', 'bottoms', 'activewear', 'outerwear'].includes(catKey(i.cat)))
+    .sort((a, b) => ['dresses', 'tops', 'knitwear', 'activewear', 'bottoms', 'outerwear'].indexOf(catKey(a.cat)) - ['dresses', 'tops', 'knitwear', 'activewear', 'bottoms', 'outerwear'].indexOf(catKey(b.cat)) || csPalBonus(b) - csPalBonus(a) || (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || ''));
+  for (const b of bases) { if (out.length >= 3) break; const ids = csCompose(b, c, { occ: ev.occ, dark: ev.dark }); if (ids) add({ ids, name: csNames(ids.slice(0, 2)).join(' + ') }); }
+  return { picks: out, c };
+}
+function csOccasionCard(ev) {
+  const planned = S.days[ev.date] && (S.days[ev.date].outfit || dayItems(S.days[ev.date]).length);
+  const head = `<small>📅 Dress for the occasion · ${esc(csWday(ev.date))}${ev.time ? ' ' + esc(ev.time) : ''}</small><b>${esc(ev.t)}: ${esc(ev.code)}</b>`;
+  if (planned) return `<div class="cscard ok">${head}<span class="muted">✓ You planned an outfit for this day.</span></div>`;
+  const { picks, c } = csOccasionPicks(ev);
+  if (!picks.length) return `<div class="cscard">${head}<span class="muted">Nothing in your closet is marked ${esc(ev.occ.toLowerCase())} for this weather yet. Add the occasion to a few pieces.</span></div>`;
+  return `<div class="cscard">${head}<span class="muted">${esc(c.why)} · three ideas from your closet, tap one to plan it</span>
+    <div class="ofpicks cspicks">${picks.map(p => `<button type="button" class="ofpick" data-cs="plan" data-v="${csPick(ev.date, p, `👗 Planned for ${ev.t}`)}" aria-label="Plan ${esc(p.name)}">${pickThumb(p)}<span>${esc(p.name)}</span></button>`).join('')}</div></div>`;
+}
+
+/* 9 · outfit repeat check: on a content day, the same look (or 3+ of the same pieces) posted in the last 21 days */
+const csLookIds = o => o && S.outById[o] ? asList(S.outById[o].pieces).map(pieceId).filter(Boolean) : [];
+function csRepeat(d, ids, outfit, skipId) {
+  const from = addDaysIso(d, -21), mine = new Set(ids);
+  for (const p of csKind('posts').filter(p => p.id !== skipId && p.date && p.date >= from && p.date < d && (p.look || p.outfitId)).sort((a, b) => b.date.localeCompare(a.date))) {
+    const lk = p.look || p.outfitId, other = csLookIds(lk), shared = other.filter(id => mine.has(id)).length;
+    if ((outfit && lk === outfit) || shared >= 3) return { post: p, same: outfit && lk === outfit, shared, other };
+  }
+  return null;
+}
+// a fresh look for that day: a saved outfit that fits the weather and shares fewer than 3 pieces with recent posts
+function csFresh(d, skip) {
+  const c = csCtx(d), from = addDaysIso(d, -21), posted = csKind('posts').filter(p => p.date && p.date >= from && p.date <= d && (p.look || p.outfitId)).map(p => csLookIds(p.look || p.outfitId)), skipS = new Set(skip);
+  const fresh = ids => posted.every(o => o.filter(id => ids.includes(id)).length < 3) && ids.filter(id => skipS.has(id)).length < 3;
+  const last = {}; for (const [k, v] of Object.entries(S.days)) if (v.outfit && (!last[v.outfit] || k > last[v.outfit])) last[v.outfit] = k;
+  const o = S.outfits.filter(o => (o.pieces || []).length && o.pieces.every(p => csUsable(S.byId[p.id]) && csFits(S.byId[p.id], c)) && fresh(o.pieces.map(p => p.id))).sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || ''))[0];
+  if (o) return { outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || 'Saved outfit' };
+  const base = S.items.filter(i => csUsable(i) && csFits(i, c) && !skipS.has(i.id) && ['tops', 'knitwear', 'dresses'].includes(catKey(i.cat))).sort((a, b) => (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || ''))[0];
+  const ids = base && csCompose(base, c, { avoid: skipS, fresh: true }); return ids && fresh(ids) ? { ids, name: csNames(ids.slice(0, 2)).join(' + ') } : null;
+}
+function csRepeatCard(d, ids, outfit, skipId) {
+  if (!ids.length) return '';
+  const r = csRepeat(d, ids, outfit, skipId); if (!r) return '';
+  const f = csFresh(d, ids), when = shortDate(r.post.date);
+  return `<div class="cscard warn"><small>🔁 Outfit repeat check</small><b>${r.same ? 'The same outfit' : `${r.shared} of the same pieces`} as “${esc(r.post.name || 'a post')}” on ${esc(when)}</b>
+    ${f ? `<div class="csrowin">${pickThumb(f)}<div><span class="muted">Fresh swap for your followers</span><b>${esc(f.name)}</b></div></div><div class="csbtns"><button type="button" class="btn small primary" data-cs="plan" data-v="${csPick(d, f, `👗 Fresh outfit planned for ${csWday(d)}`)}">Plan it for ${esc(csWday(d))}</button></div>` : '<span class="muted">Style it differently: another top, jacket or shoes.</span>'}</div>`;
+}
+const csContentDay = d => csKind('posts').some(p => p.date === d);
+function csDayRepeat(d) { if (!csContentDay(d)) return ''; const rec = S.days[d]; return rec ? csRepeatCard(d, dayItems(rec), rec.outfit, null) : ''; }
+
+/* 2 · will you wear it 30 times? For a clothing wish (closet wishes and Life wishes, through closetMatch in life.js) */
+function csWears30(m) {
+  const live = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)), same = live.filter(i => catKey(i.cat) === m.key);
+  let sim = same.filter(i => m.colors.length && (i.colors || []).some(c => m.colors.includes(c))), basis = `your ${m.colors.join(' and ').toLowerCase()} ${m.catName}`;
+  if (sim.length < 2) { sim = same; basis = `your ${m.catName}`; } if (!sim.length) { sim = live; basis = 'all your pieces'; }
+  if (!sim.length) return null;
+  const pm = i => { const s = csOwnedSince(i), mo = s ? Math.max(1, (Date.now() - fromISO(s)) / 2629746e3) : 6; return wearCount(i) / mo; };
+  const perMonth = sim.reduce((n, i) => n + pm(i), 0) / sim.length, factor = m.outfits === 0 ? 0.5 : m.outfits < 3 ? 0.8 : m.outfits >= 8 ? 1.2 : 1, year = Math.round(perMonth * 12 * factor);
+  const verdict = year >= 30 ? ['ok', '✓ Yes: about 30 wears within a year'] : year >= 15 ? ['', `Likely, in about ${Math.ceil(30 / Math.max(year, 1))} years. Buy it if you love it`] : ['warn', year ? `Doubtful: 30 wears would take ${Math.ceil(30 / year)} years` : 'Doubtful: similar pieces hardly get worn'];
+  return { year, perMonth, basis, verdict, outfits: m.outfits };
+}
+// the cards under a clothing wish: 30 wears, palette, fit and style; q = { id } for a closet wish, else the wish's words
+window.csWishCards = (m, q = {}) => {
+  try {
+    if (!m) return '';
+    const src = q.id ? S.byId[q.id] : null, it = src || { name: [q.name, q.type].filter(Boolean).join(' '), colors: m.colors, cat: catName(m.key) || m.catName, tags: q.tags || [], sub: q.type || '' };
+    const w = csWears30(m), notes = [csPalNote(it.colors), csFitNote(it), csStyleNote(it)].filter(Boolean).join('');
+    const card = w ? `<div class="wscard cs30 ${w.verdict[0]}"><small>🔁 Will you wear it 30 times?</small><b>About ${w.year} wears a year</b>
+      <div class="cs30f"><span><b>${w.outfits}</b><small>outfits with what you own</small></span><span><b>${w.perMonth >= 1 ? Math.round(w.perMonth * 10) / 10 : w.perMonth.toFixed(1)}×</b><small>a month for ${esc(w.basis)}</small></span></div>
+      <small class="csverdict">${esc(w.verdict[1])}</small></div>` : '';
+    return card + (notes ? `<div class="csnotes">${notes}</div>` : '');
+  } catch (e) { console.error(e); return ''; }
+};
+// on a life record's own view (life.js viewRecord): the occasion outfits on an appointment, the repeat check on a post
+window.csRecordCard = r => {
+  try {
+    if (!r || !r.date) return '';
+    if (r.kind === 'appts') return csEvents(r.date).filter(e => e.id === r.id).map(csOccasionCard).join('');
+    if (r.kind === 'posts' && (r.look || r.outfitId)) { const o = r.look || r.outfitId; return csRepeatCard(r.date, csLookIds(o), o, r.id); }
+  } catch (e) { console.error(e); }
+  return '';
+};
+
+/* 12 · packing from the travel outfits: every piece once, with how many outfits it makes */
+function csPackHTML(t, ui) {
+  const uses = new Map(); let n = 0;
+  tripDates(t).forEach((_, i) => tripDaySlots(t, i).forEach(s => { const ids = slotPieces(s).filter(id => S.byId[id]); if (!ids.length) return; n++; ids.forEach(id => uses.set(id, (uses.get(id) || 0) + 1)); }));
+  if (!n) return `<div class="note cspack0">👗 Plan outfits per day on the Outfits tab: the pieces land here as your packing list.</div>`;
+  const k = ui.home ? 'home' : 'packed', pack = new Map((t.pack || []).map(p => [p.id, p])), order = c => (['outerwear', 'dresses', 'tops', 'knitwear', 'bottoms', 'shoes', 'bags', 'accessories'].indexOf(catKey(c)) + 1) || 9;
+  const ids = [...uses.keys()].sort((a, b) => order(S.byId[a].cat) - order(S.byId[b].cat) || uses.get(b) - uses.get(a)), done = ids.filter(id => pack.get(id)?.[k]).length;
+  return `<section class="cspack"><div class="cspackh"><div><b>${ids.length} piece${ids.length > 1 ? 's' : ''} make${ids.length > 1 ? '' : 's'} ${n} outfit${n > 1 ? 's' : ''}</b><small class="muted">From your planned outfits · ${done} of ${ids.length} ${ui.home ? 'repacked' : 'packed'}</small></div>${done < ids.length ? `<button type="button" class="btn small" data-cs="packall">Tick all</button>` : '<span class="chip small on">All in ✓</span>'}</div>
+    <div class="csplist">${ids.map(id => { const it = S.byId[id], on = !!pack.get(id)?.[k]; return `<div class="prow"><button type="button" class="pcheck" data-cs="pack" data-v="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'Packed' : 'Not packed'}: ${esc(it.name || '')}">✓</button>
+      <button type="button" class="pth" data-cs="open" data-v="${esc(id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><div class="pname"><b>${esc(it.name || 'Piece')}</b><span>${esc(it.cat || '')} · in ${uses.get(id)} outfit${uses.get(id) > 1 ? 's' : ''}</span></div></div>`; }).join('')}</div></section>`;
+}
+const csPackLine = t => { const s = new Set(); let n = 0; tripDates(t).forEach((_, i) => tripDaySlots(t, i).forEach(x => { const ids = slotPieces(x).filter(id => S.byId[id]); if (ids.length) { n++; ids.forEach(id => s.add(id)); } })); return n ? `<p class="cspackline">🧳 <b>${s.size} piece${s.size > 1 ? 's' : ''} make${s.size > 1 ? '' : 's'} ${n} outfit${n > 1 ? 's' : ''}</b> <button type="button" class="chip link" data-ttab="pack">Pack them</button></p>` : ''; };
+
+/* where it all shows: Closet settings, the piece, the Closet page, Today and the diary day */
+function csSettingsPanel() {
+  const pal = new Set(csPal()), fit = csFitList(), own = fit.filter(f => !CS_FITS.some(x => x[0] === f));
+  return `<section class="panel setpanel" id="set-colours"><h3>Your colours</h3><p class="muted">Tap the colours that suit you best. Pieces and wishes show whether they fit, and outfit ideas pick them first.</p>
+    <span class="lbl">Your best colours · ${pal.size}</span><div class="cspal">${COLORS.map(([n]) => `<button type="button" class="csswatch" data-cs="pal" data-v="${esc(n)}" aria-pressed="${pal.has(n)}" aria-label="${esc(n)}"><i style="background:${swatchBg(n)}"></i><small>${esc(n)}</small></button>`).join('')}</div></section>
+    <section class="panel setpanel" id="set-fit"><h3>What fits you</h3><p class="muted">The cuts that suit your figure. Pieces and wishes that match get a ✓ fits you.</p><div class="chips csfitc">${[...CS_FITS.map(x => x[0]), ...own].map(f => `<button type="button" class="chip" data-cs="fit" data-v="${esc(f)}" aria-pressed="${fit.includes(f)}">${esc(f)}</button>`).join('')}</div>
+    <form class="setadd" data-csfitadd><input placeholder="Add your own, e.g. puff sleeves" aria-label="Add a fit note"><button class="btn small" type="submit">Add</button></form></section>`;
+}
+function csItemHTML(it) {
+  if (isWishAll(it)) return '';
+  const notes = [csPalNote(it.colors), csFitNote(it)].filter(Boolean).join('');
+  return `${it.stored ? `<div class="note csstored">📦 In storage for ${esc((it.seasons || []).join(', ') || 'now')}, out of outfit ideas. <button type="button" class="btn small" data-cs="unstore1" data-v="${esc(it.id)}">Take it out</button></div>` : ''}${notes ? `<div class="csnotes">${notes}</div>` : ''}${inCloset(it) ? csFixBox(it) : ''}`;
+}
+function csClosetPanel() {
+  const rows = [], f = csForgotten(), sw = csSwitch(), fix = csOpenFix(), sell = csSellList();
+  if (f) rows.push(csForgottenCard(f, true));
+  if (sw) rows.push(csSwitchCard(sw, true));
+  if (fix.length) rows.push(`<div class="cscard compact"><small>🧵 Care and repair · ${fix.length} piece${fix.length > 1 ? 's' : ''}</small><div class="csfixl">${fix.flatMap(i => csFixes(i).map((x, k) => [i, x, k]).filter(x => !x[1].done)).slice(0, 5).map(([i, x, k]) => `<button type="button" class="csfixrow" data-cs="fixdone" data-v="${esc(i.id)}|${k}"><i aria-hidden="true"></i><span>${esc(i.name || 'Piece')}: ${csFixEmo(x)} ${esc(csFixLabel(x))}</span></button>`).join('')}</div></div>`);
+  if (sell.length) rows.push(`<div class="cscard compact"><small>👋 Sell or donate</small><b>${sell.length} piece${sell.length > 1 ? 's' : ''} not worn in a year</b><div class="csbtns"><button type="button" class="btn small" data-cs="sell">Go through them</button></div></div>`);
+  return rows.length ? `<section class="panel csside"><h3 class="mh">👗 Your stylist</h3>${rows.join('')}</section>` : '';
+}
+function csTodayHTML() {
+  const t = today(), tm = csTm(), hr = new Date().getHours(), cards = [];
+  for (const ev of [...csEvents(t), ...(hr >= 18 ? csEvents(tm) : [])]) cards.push(csOccasionCard(ev));
+  cards.push(csDayRepeat(t));
+  cards.push(csForgottenCard(csForgotten(tm)));
+  cards.push(csSwitchCard(csSwitch()), csCareNudge());
+  const l = cards.filter(Boolean); if (!l.length) return '';
+  return `<section class="panel tblk csblk"><div class="lph3"><h3 class="mh">👗 Your stylist</h3><button class="chip link" data-overgo="closet">Closet</button></div><div class="csgrid">${l.join('')}</div></section>`;
+}
+function csDayHTML(d) {
+  const l = [...csEvents(d).map(csOccasionCard), csDayRepeat(d)].filter(Boolean);
+  return l.length ? `<div class="csday">${l.join('')}</div>` : '';
+}
+async function csAct(a, v, b) {
+  if (a === 'plan') { const p = CS.picks[v]; if (!p) return; closeSheet(); return csPlan(p.d, p.pick, p.msg); }
+  if (a === 'open') { closeSheet(); return setTimeout(() => openItem(v), 30); }
+  if (a === 'snooze') { await csSave({ snooze: { ...Object.fromEntries(Object.entries(csP().snooze || {}).filter(([, d]) => d >= today())), [v]: addDaysIso(today(), 14) } }); return toast('Okay, not for the next two weeks'); }
+  if (a === 'pal') { const l = new Set(csPal()); l.has(v) ? l.delete(v) : l.add(v); return csSave({ palette: COLORS.map(c => c[0]).filter(c => l.has(c)) }); }
+  if (a === 'fit') { const l = csFitList(); return csSave({ fit: l.includes(v) ? l.filter(x => x !== v) : [...l, v] }); }
+  const [id, x] = v.split('|'), it = S.byId[id];
+  if (a === 'fixadd') { if (x === 'other') { const f = document.querySelector(`[data-csfixform="${CSS.escape(id)}"]`); if (f) { f.hidden = false; f.querySelector('input').focus(); } return; } return csPut(id, { fixes: [...csFixes(it), { k: x, at: today() }] }).then(() => toast(`Added: ${CS_FIX.find(f => f[0] === x)[2]}`)); }
+  if (a === 'fixdone') { const l = csFixes(it).map((f, i) => i === +x ? { ...f, done: !f.done, doneAt: today() } : f); return csPut(id, { fixes: l }).then(() => toast(l[+x]?.done ? '✓ Done' : 'Back on the list')); }
+  if (a === 'fixshow') { const l = csFixes(it), sh = sheet({ title: 'Care and repair done', body: `<div class="csfixl">${l.map((f, i) => f.done ? `<button type="button" class="csfixrow on" data-cs="fixdone" data-v="${esc(id)}|${i}"><i aria-hidden="true"></i><span>${csFixEmo(f)} ${esc(csFixLabel(f))}</span><small>${esc(f.doneAt ? shortDate(f.doneAt) : '')}</small></button>` : '').join('')}</div><p class="muted">Tap one to put it back on the list.</p>` }); return sh; }
+  if (a === 'careseen') return csSave({ careSeen: v });
+  if (a === 'sell') return csSellSheet();
+  if (a === 'sdkeep') { CS.sd.seen.add(id); CS.sd.kept++; return csSave({ kept: { ...(csP().kept || {}), [id]: today() } }); }
+  if (a === 'sdsell') { CS.sd.seen.add(id); CS.sd.sell++; const ph = csPriceHint(it); return csPut(id, { sell: 'Vinted', ...(ph ? { sellHint: ph.v } : {}) }).then(() => toast(`🏷️ On your Vinted list${ph ? ` · ask about ${eur0(ph.v)}` : ''}`)); }
+  if (a === 'sddonate') { CS.sd.seen.add(id); CS.sd.gone++; return csPut(id, { status: 'donated', goneDate: today() }).then(() => toast('💝 Marked as donated')); }
+  if (a === 'switch') return csSwitchSheet();
+  if (a === 'switchdone') { if (v) await csSave({ switchDone: v }); return; }
+  if (a === 'store' || a === 'unstore') { const on = !it.stored; return csPut(id, on ? { stored: true, storedAt: today() } : { stored: false }); }
+  if (a === 'unstore1') return csPut(id, { stored: false }).then(() => toast('Back in your closet'));
+  if (a === 'storeall') { const ids = (CS.swIds?.out || []).filter(i => S.byId[i] && !S.byId[i].stored); await undoQuiet(async () => { for (const i of ids) await csPut(i, { stored: true, storedAt: today() }); }); return toast(`📦 ${ids.length} into storage`); }
+  if (a === 'pack' || a === 'packall') {
+    const tid = S.tripUI?.id; if (!tid) return; const home = S.tripUI.home, flag = home ? 'home' : 'packed';
+    return editTrip(tid, t => { const bag = (t.bags || [])[0] || 'Carry-on', all = new Set(); tripDates(t).forEach((_, i) => tripDaySlots(t, i).forEach(s => slotPieces(s).forEach(p => S.byId[p] && all.add(p))));
+      t.pack = t.pack || []; for (const pid of a === 'pack' ? [id] : [...all]) { let e = t.pack.find(p => p.id === pid); if (!e) { e = { id: pid, bag }; t.pack.push(e); } e[flag] = a === 'pack' ? !e[flag] : true; } });
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-cs]'); if (!b || !UID) return; csAct(b.dataset.cs, b.dataset.v || '', b).catch?.(err => console.error(err)); });
+document.addEventListener('submit', e => {
+  const f = e.target.closest?.('[data-csfixform], [data-csfitadd]'); if (!f) return; e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return;
+  if (f.matches('[data-csfitadd]')) { const l = csFitList(); if (!l.some(x => norm(x) === norm(v))) csSave({ fit: [...l, v] }); return; }
+  const id = f.dataset.csfixform; csPut(id, { fixes: [...csFixes(S.byId[id] || {}), { k: 'other', t: v, at: today() }] }).then(() => toast('Added to care and repair'));
+});
 
 /* ---------- boot ---------- */
 $('#addBtn').addEventListener('click', () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'trips' ? openTripEditor(null) : openEditor(null, S.view === 'wishlist' ? { wish: true } : {}));
