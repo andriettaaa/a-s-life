@@ -9367,7 +9367,7 @@ async function importFile(file) {
 /* a backup of every list. Share sheets often refuse a .json file type, so the file goes out as plain text with a .json
    name; when sharing is not possible it downloads, and when that fails too you get told instead of nothing happening */
 async function exportAll() {
-  const name = `jettas-closet-lists-${today()}.json`;
+  const name = `as-life-lists-${today()}.json`;
   const text = JSON.stringify({ app: 'Jetta’s Closet', exported: new Date().toISOString(), records: L.all.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })) }, null, 1);
   const file = new File([text], name, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
