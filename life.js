@@ -1910,7 +1910,7 @@ const PAGES = {
 
   'kitchen/meals': { title: 'Meal plan', segs: [{ key: 'week', label: 'Week', kind: 'meals', fill: weekFill, tools: false }, { key: 'month', label: 'Month', kind: 'meals', fill: monthFill, tools: false }, { kind: 'mealprep' }] },
   'kitchen/groceries': { title: 'Groceries', segs: [{ key: 'list', label: 'Shopping list', kind: 'ingredients', fill: groceryFill, tools: false }] },
-  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => foodTossTop() + `<div class="ltools ckbar">${checkBtn('pantry')}${checkBtn('household')}${checkBtn('freezer')}</div>` }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
+  'kitchen/pantry': { title: 'Pantry', segs: [{ kind: 'ingredients', top: () => foodTossTop() + checkBanner(['pantry', 'household', 'freezer'], 'pantry') }, { key: 'types', label: 'By type', kind: 'ingredients', fill: ingTypesFill, tools: false }, { key: 'freezer', label: 'Freezer', kind: 'ingredients', fill: freezerFill, tools: false }] },
   'kitchen/shops': { title: 'Shops', segs: [{ kind: 'shops', label: 'Your shops' }] },
   'plan/mind': { render: mindOverview, adds: ['journal', 'meditation', 'lgoals', 'habits'] },
   'plan/mindstats': { render: h => { mindAnalysis(h); anaAdd(h, mindExtra()); }, adds: ['journal', 'checkin'] },
@@ -1927,7 +1927,7 @@ const PAGES = {
   'body/clean': { render: cleanPage, adds: ['cleanlog'] },
   'social/income': { render: socialIncome, adds: ['ltk', 'deals'] },
   'care/bdeals': { title: 'Beauty deals', segs: [{ key: 'deals', label: 'This week', kind: 'bdeals', fill: bdealFill, tools: false }, { kind: 'bshops' }, { kind: 'bdeals', label: 'All deals' }] },
-  'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] },
+  'kitchen/gear': { title: 'Kitchen gear', segs: [{ kind: 'gear', top: () => checkBanner('things', 'things') }] },
   'care/today': { render: careToday, adds: ['mindful', 'lgoals', 'courses', 'hobbies', 'habits', 'routines', 'journal', 'sleep', 'beauty', 'supplements', 'appts', 'symptoms', 'meditation', 'ideas', 'gifts', 'documents'] },
   'care/beauty': { title: 'Products', segs: [{ kind: 'beauty', top: () => `<div class="ltools ckbar">${checkLeft() ? `<button type="button" class="btn small primary" data-pcheck>🧺 Check ${plural(checkLeft(), 'product')}</button>` : checkBtn('beauty', 'Check stock')}</div>${productIdeasHTML(null, 3)}` }, { kind: 'breviews' }] },
   'care/skin': { render: skinWeek, adds: ['beauty'] },
@@ -1937,7 +1937,7 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas' }] },
@@ -2005,7 +2005,7 @@ const PAGES = {
   'fit/plans': { title: 'Workout plans', segs: [{ kind: 'plans' }] },
   'fit/exercises': { title: 'Exercises', segs: [{ kind: 'exercises', top: () => exVidNote() }, { kind: 'sets' }] },
   'fit/body': { title: 'Body', segs: [{ kind: 'body', top: bodyTop }] },
-  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => `<div class="ltools ckbar">${checkBtn('things')}</div>` }] }
+  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => checkBanner('things', 'things') }] }
 };
 { const r = PAGES['money/year']?.render; if (r) PAGES['money/year'].render = h => { r(h); try { const w = wastePanel(); if (w) (h.querySelector('.panels') || h).insertAdjacentHTML('beforeend', w); } catch (e) { console.error(e); } }; }
 for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
@@ -8174,6 +8174,8 @@ const CHECKS = {
   freezer: { title: 'Check freezer', type: 'stock', count: 'portions', list: () => recs('ingredients').filter(r => r.location === 'Vriezer' && inPantry(r)).sort((a, b) => String(a.frozen || '9').localeCompare(String(b.frozen || '9')) || azCmp(titleOf(a), titleOf(b))), group: () => 'Vriezer' },
   beauty: { title: 'Check beauty', type: 'stock', list: () => [...recs('beauty').filter(STOCK_KEEP.beauty).sort((a, b) => azCmp(a.type || '', b.type || '') || azCmp(titleOf(a), titleOf(b))), ...recs('supplements').filter(STOCK_KEEP.supplements).sort((a, b) => azCmp(titleOf(a), titleOf(b)))], group: r => r.kind === 'supplements' ? 'Supplements' : r.type || 'Beauty' },
   things: { title: 'Check your things', type: 'own', list: () => [...recs('gear'), ...recs('fitgear')].filter(r => r.own && r.state !== 'Given away').sort((a, b) => (a.kind === 'gear' ? 0 : 1) - (b.kind === 'gear' ? 0 : 1) || azCmp(a.category || '', b.category || '') || azCmp(titleOf(a), titleOf(b))), group: r => r.kind === 'gear' ? 'Kitchen' : 'Fitness' },
+  supplements: { title: 'Check supplements', type: 'stock', list: () => recs('supplements').filter(STOCK_KEEP.supplements).sort((a, b) => azCmp(titleOf(a), titleOf(b))) },
+  nails: { title: 'Check nail supplies', type: 'stock', list: () => recs('nprods').filter(r => !r.finished && !r.wish).sort((a, b) => azCmp(a.cat || '', b.cat || '') || azCmp(titleOf(a), titleOf(b))), group: r => r.cat || 'Nails' },
   closet: { title: 'Check your closet', type: 'closet', list: () => C.closetCheckList?.() || [], group: r => r.cat || r.category || 'Closet' }
 };
 const checkCount = (cfg, r) => cfg.count && r.kind === 'ingredients' ? cfg.count : CK(r);
@@ -8220,6 +8222,14 @@ function checkRun(key) {
     else if (d.ck === 'go' || d.ck === 'give') { tally.go++; await savePatch(r, key === 'closet' ? { sell: d.ck === 'go' ? 'Vinted' : 'Weggeven', checked: today0 } : { state: 'Give away', checked: today0 }); next(); }
     else if (d.ck === 'broken') { tally.broken++; await savePatch(r, { state: 'Broken', repair: true, checked: today0 }); next(); }
   });
+}
+// a calm card on top of a list: how many still to check (never or more than 30 days ago) and the way to start
+const checkDue = key => { try { const d30 = addDays(today(), -30); return CHECKS[key].list().filter(r => !r.checked || String(r.checked) < d30).length; } catch { return 0; } };
+function checkBanner(keys, what) {
+  keys = [].concat(keys); const due = keys.map(k => [k, checkDue(k)]), total = due.reduce((n, [, c]) => n + c, 0);
+  if (!total) return `<div class="ckok">✅ All ${esc(what)} checked this month</div>`;
+  return `<section class="panel pcbanner ckbanner"><div class="lph3"><h3 class="mh">🧺 Check your ${esc(what)}</h3></div><p class="lnone">${plural(total, 'item')} to go: what is left, almost out or out. Card by card, stop whenever you like.</p>
+    <div class="ltools">${due.filter(([, c]) => c).map(([k, c], i) => `<button type="button" class="btn small ${i ? '' : 'primary'}" data-act="check" data-v="${k}">${esc(keys.length > 1 ? CHECKS[k].title.replace(/^Check /, '').replace(/^./, x => x.toUpperCase()) + ' · ' + c : 'Start the check')}</button>`).join('')}</div></section>`;
 }
 const checkBtn = (key, label) => `<button class="btn small primary" data-act="check" data-v="${key}">✅ ${esc(label || CHECKS[key].title)}</button>`;
 // the usual suspects first: basics, what you marked before, what you bought in the last two months
@@ -12642,7 +12652,7 @@ function nailsPage(host) {
   const T = L.nailT ||= 'ov', l = byDate('naillog'), ins = recs('ideas').filter(r => r.area === 'Nails');
   const lasted = l.map(nailDays).filter(x => x != null), mins = l.map(r => num(r.minutes)).filter(x => x != null);
   const card = r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>💅</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b><span>${esc(KINDS.naillog.sub(r))}</span>${[].concat(r.colors || []).length ? `<span class="nmini">${[].concat(r.colors).map(id => L.byId[id] ? `<i style="background:${hexOk(L.byId[id].hex) || '#ccc'}"></i>` : '').join('')}</span>` : ''}</div></button>`;
-  const body = T === 'ov' ? nailsOverview() : T === 'routines' ? routinesBody() : T === 'bits' ? bitsBody() : T === 'colors' ? colorsBody() : T === 'things' ? thingsBody() : T === 'tuts' ? tutsBody()
+  const body = T === 'ov' ? nailsOverview() : T === 'routines' ? routinesBody() : T === 'bits' ? bitsBody() : T === 'colors' ? colorsBody() : T === 'things' ? checkBanner('nails', 'nail supplies') + thingsBody() : T === 'tuts' ? tutsBody()
     : T === 'log' ? `<div class="tiles lt3"><div class="tile"><div class="k">💅 Sets</div><div class="v">${l.filter(r => ['Full set', 'Fill'].includes(r.what)).length}</div><div class="h">full sets and fills</div></div><div class="tile"><div class="k">⏳ Lasted</div><div class="v">${lasted.length ? Math.round(lasted.reduce((a, b) => a + b, 0) / lasted.length) : '–'}</div><div class="h">days on average</div></div><div class="tile"><div class="k">⏱ Time</div><div class="v">${mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : '–'}</div><div class="h">minutes on average</div></div></div>
       <div class="lplanhead">${newBtn('naillog', '+ Full set', { what: 'Full set' })}${newBtn('naillog', '+ Fill', { what: 'Fill' })}${newBtn('naillog', 'Off or broken', { what: 'Removed' })}</div>${l.length ? `<div class="lgrid">${l.map(card).join('')}</div>` : quiet('Log your sets, and you see how long they last and which colours work best.')}`
     : T === 'inspo' ? `<div class="lplanhead">${newBtn('ideas', '+ Inspiration', { area: 'Nails', what: 'Look' })}</div>${ins.length ? `<div class="lgrid">${ins.map(r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>✨</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b></div></button>`).join('')}</div>` : quiet('Save looks you want to try.')}`

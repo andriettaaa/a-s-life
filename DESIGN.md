@@ -393,3 +393,4 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - Her own "More": per kind of card she chooses per field Show, More or Hide and the order; both from an "Edit this form" button in the form and in each section's Settings. Back to standard any time.
 - Closet form: no "Material details" text field any more; the materials with their percentages say it all (29 Nov).
 - Use status per product (29 Nov): In my routine, Open now and then, Sealed for later, Not using, Toss. The product check offers these five; every product carries one label with a filter, in beauty and hair, nails, supplements, kitchen gear and home.
+- A "Check your ..." card with the number still to check (never or over 30 days ago) on Pantry (pantry, household, freezer), Supplements, Kitchen gear, Fitness gear and Nail supplies, like Check your products (29 Nov).

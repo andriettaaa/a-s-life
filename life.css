@@ -2874,3 +2874,5 @@ b.wonext { display: inline; }
 .nswatch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nswatch small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .nwait { margin: 0 0 10px; }
+.ckbanner { margin-bottom: 12px; } .ckbanner .ltools { margin-top: 8px; flex-wrap: wrap; }
+.ckok { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
