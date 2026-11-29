@@ -532,3 +532,17 @@ Rules and her own data, no AI; suggestions she taps or skips.
 10. **Done list:** in the evening what she did today, as a small win list.
 11. **Focus block:** a focus timer for one task with a short break after.
 12. **Month at a glance:** colour dots per day (appointments, workouts, period, bills, posts), tap a day for the list.
+
+## Nails as nail tech (29 Nov, with pictures)
+Rules and her own data, no AI; suggestions she taps or skips.
+1. **Nail health check:** after each set one tap per issue (lifting, chip, break, thin after removal, dry cuticles, per nail when she wants); tips when something repeats.
+2. **Set timeline:** "BIAB fill · day 16 of 21" with grow-out; the goal is **21 days**, but it often ends sooner, so the timeline shows how long sets really last (average). During a set she logs a **chip, break, lifting or something else** on the current set (which nail, date, photo optional); the set's review and average use it.
+3. **Season colours:** winter, spring, summer and autumn picks from her own colour wall.
+5. **Cost per set:** cost at home per set from products used and how long they last, against a salon price she sets; saved this year.
+6. **Practice tracker:** tries per technique with score and photos side by side.
+7. **Shape and length:** almond, square, coffin, oval and more, short to long, per set; which shape lasts longest.
+8. **Inspiration to set:** from a saved inspiration, what colours, bits and tutorials she has and what she misses, with Plan this set.
+9. **Lamp and cure:** her lamp (wattage), cure times per product, a timer in do-mode, a lamp-cleaning reminder.
+10. **Hand care:** cuticle oil twice a day and hand cream as a tiny routine with a streak.
+11. **Allergy watch:** reactions per product (and HEMA-free or not), a warning before using one again.
+12. **Supply restock:** low supplies to the wishlist or shopping list on tap.
