@@ -2889,7 +2889,7 @@ function renderSettings(host) {
     const io = sec === 'closet' ? '' : `<section class="panel setpanel"><h3>Import and backup</h3><p class="muted">Bring lists over from a file (Notion, Albo recipes) or keep a copy of everything.</p><div class="setbtns"><button class="btn small" data-act="import">Import a file</button><button class="btn small" data-act="export">Back up all lists</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div><p class="busy" data-fullmsg></p></section>`;
     host.innerHTML = `<div class="viewhead"><h1>${esc(secObj?.label || '')} settings</h1><span class="sub">Only for ${esc(secObj?.label || 'this section')}</span></div>
   <div class="panels setpanels">
-    ${own}
+    ${own}${sec === 'closet' ? window.LIFE?.formPanel?.('closet') || '' : ''}
     <section class="panel setpanel" id="set-tabs"><h3>Tabs</h3><p class="muted">Show, hide and order the tabs of ${esc(secObj?.label || 'this section')}. It opens on the first visible tab.</p>
       ${vs.map((v, i) => `<div class="setrow"><span class="seti">${icon(v[2])}</span><b>${esc(v[1])}</b>${v[3] && secObj?.groups?.[v[3]] ? `<span class="muted setgrp">in ${esc(secObj.groups[v[3]][0])}</span>` : ''}<div class="spacer"></div><label class="settog"><input type="checkbox" data-vshow="${esc(v[0])}" ${vh.includes(v[0]) ? '' : 'checked'}> Show</label>${mv('data-vmove', v[0], i, vs.length)}</div>`).join('')}</section>
     ${items.length ? `<section class="panel setpanel" id="set-lists"><h3>Choice lists</h3><p class="muted">The options you pick from. Rename one and everything that uses it follows.</p>
@@ -4165,6 +4165,23 @@ function closetWizard(opts = {}) {
   });
   draw();
 }
+// the closet form as she can arrange it (Edit this form): key, label, where it sits in the form, the standard place,
+// locked in front, and fields that come and go with it (gift from, lent to, sold for)
+const CLOSET_FORM = [['name', 'Name', '#f-name', 'show', 1], ['cat', 'Category', '#f-cat', 'show', 1], ['sub', 'Type', '#f-sub'], ['brand', 'Brand', '#f-brand'], ['model', 'Model or style', '#f-model'],
+  ['size', 'Size', '#f-size', 'show'], ['articleNo', 'Article number', '#f-art'], ['price', 'Price', '#f-price', 'show'], ['origPrice', 'Original price', '#f-orig'], ['date', 'Bought on or on wishlist since', '#f-bought, #f-since'],
+  ['pastWears', 'Worn before adding', '#f-past'], ['material', 'Material details', '#f-material'], ['why', 'Why do I want it', '#f-why'], ['colors', 'Colours', '#f-colors', 'show'], ['fits', 'Fit', '[data-addopt="fits"]'],
+  ['materials', 'Material', '[data-addopt="materials"]'], ['matPct', 'Material percentages', '#matpct'], ['textures', 'Texture', '[data-addopt="textures"]'], ['prints', 'Print', '[data-addopt="prints"]'],
+  ['acquired', 'New, secondhand or gift', '[data-addopt="acquired"]', 'more', 0, '#f-giftrow'], ['purchasePlace', 'Where bought', '[data-addopt="purchasePlace"]'], ['shop', 'Shop', '#f-shop'], ['condition', 'Condition', '[data-addopt="condition"]'],
+  ['occasions', 'Occasion', '[data-addopt="occasions"]'], ['seasons', 'Season', '[data-addopt="seasons"]', 'show'], ['tags', 'Tags', '[data-addopt="tags"]'], ['status', 'Status', '#f-status', 'more', 0, '#goneF, #soldF'],
+  ['where', 'Where is it', '#f-where', 'more', 0, '[data-loan]'], ['link', 'Shop link', '#f-link'], ['receipt', 'Proof of purchase', '#f-rcrow'], ['notes', 'Notes', '#f-notes'], ['care', 'Care', '.caregroups']];
+// a name that says what it is ("Baggy jeans", or a piece you have by that name) suggests the category and type
+function closetGuess(name, self, curCat, curSub) {
+  const n = norm(name); if (n.length < 3) return {};
+  const same = S.items.find(i => i.id !== self && norm(i.name) === n && i.cat);
+  let cat = same?.cat || '', sub = same?.sub || '', best = '';
+  if (!same) for (const c of S.cats) for (const t of [...(TYPES[c.key] || []), ...(c.words || [])]) { const w = norm(t), re = w.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'); if (w.length > best.length && new RegExp('(^|[^a-z])' + re + 's?($|[^a-z])').test(n)) { best = w; cat = c.name; sub = (TYPES[c.key] || []).includes(t) ? t : ''; } }
+  return { cat: cat && cat !== curCat && cats().includes(cat) ? cat : '', sub: sub && !curSub ? sub : '' };
+}
 function openEditor(id, opts = {}) {
   const base = id ? S.byId[id] : null;
   const it = base ? JSON.parse(JSON.stringify(base)) : { cat: FV().cat !== 'All' ? FV().cat : cats()[0], status: opts.wish ? 'wishlist' : 'closet', wishSince: opts.wish ? today() : '', ...(opts.preset || {}) };
@@ -4189,10 +4206,10 @@ function openEditor(id, opts = {}) {
       <div id="pchips" class="pchips"></div>
       <h3 style="font-size:17px">Details</h3>
       <div class="form">
-        <div class="field full"><label for="f-name">Name</label><input id="f-name" value="${esc(it.name)}" placeholder="e.g. Cream cable-knit jumper"></div>
+        <div class="field full"><label for="f-name">Name</label><input id="f-name" value="${esc(it.name)}" placeholder="e.g. Cream cable-knit jumper" autocomplete="off" data-sugf="closet:name"><div class="lguess" id="f-nameguess"></div></div>
         <div class="field"><label for="f-cat">Category</label><select id="f-cat">${catOptions(it.cat)}</select></div>
         <div class="field"><label for="f-sub">Type</label><input id="f-sub" value="${esc(it.sub)}" placeholder="e.g. Jumper, wide-leg jeans" autocomplete="off">${sugRow('sub', [])}</div>
-        <div class="field"><label for="f-brand">Brand</label><input id="f-brand" value="${esc(it.brand)}" autocomplete="off">${sugRow('brand', [])}</div>
+        <div class="field"><label for="f-brand">Brand</label><input id="f-brand" value="${esc(it.brand)}" autocomplete="off" data-sugf="closet:brand">${sugRow('brand', [])}</div>
         <div class="field"><label for="f-model">Model / style</label><input id="f-model" value="${esc(it.model)}" placeholder="e.g. Vomero 5, Samba OG" autocomplete="off">${sugRow('model', [])}</div>
         <div class="field"><label for="f-size">Size</label><input id="f-size" value="${esc(it.size)}" placeholder="e.g. M, 38, 27/30" autocomplete="off">${sugRow('size', [])}</div>
         <div class="field"><label for="f-art">Article number</label><input id="f-art" value="${esc(it.articleNo)}" placeholder="from the label or shop page" autocomplete="off" autocapitalize="characters"></div>
@@ -4212,7 +4229,7 @@ function openEditor(id, opts = {}) {
         <div class="field"><span class="lbl">New, secondhand or gift</span><div class="togglegroup">${optList('acquired', ACQUIRED, it.acquired).map(v => `<button type="button" class="chip" data-one="acquired" data-v="${esc(v)}" aria-pressed="${it.acquired === v}">${v === 'Gift' ? '🎁 ' : ''}${esc(v)}</button>`).join('')}${ownBtn('acquired', 'one:acquired')}</div></div>
         <div class="field" id="f-giftrow" ${it.acquired === 'Gift' ? '' : 'hidden'}><label for="f-giftfrom">Gift from</label><input id="f-giftfrom" value="${esc(it.giftFrom || '')}" placeholder="e.g. Mum, Sanne" autocomplete="off"></div>
         <div class="field"><span class="lbl">${wishMode ? 'Where to buy' : 'Where bought'}</span><div class="togglegroup">${optList('purchasePlace', PLACES, it.purchasePlace).map(v => `<button type="button" class="chip" data-one="purchasePlace" data-v="${esc(v)}" aria-pressed="${it.purchasePlace === v}">${esc(v)}</button>`).join('')}${ownBtn('purchasePlace', 'one:purchasePlace')}</div></div>
-        <div class="field full"><label for="f-shop">Shop or store name</label><input id="f-shop" value="${esc(it.shop)}" placeholder="e.g. Zara, Vinted, a vintage store" autocomplete="off">${sugRow('shop', [])}</div>
+        <div class="field full"><label for="f-shop">Shop or store name</label><input id="f-shop" value="${esc(it.shop)}" placeholder="e.g. Zara, Vinted, a vintage store" autocomplete="off" data-sugf="closet:shop">${sugRow('shop', [])}</div>
         ${wishMode ? '' : `<div class="field full"><span class="lbl">Condition</span><div class="togglegroup">${optList('condition', CONDITIONS, it.condition).map(c => `<button type="button" class="chip" data-cond="${esc(c)}" aria-pressed="${it.condition === c}">${esc(c)}</button>`).join('')}${ownBtn('condition', 'cond')}</div></div>`}
         <div class="field full"><span class="lbl">Occasion</span><div class="togglegroup">${optList('occasions', OCCASIONS, it.occasions).map(s => `<button type="button" class="chip" data-multi="occasions" data-v="${esc(s)}" aria-pressed="${it.occasions.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('occasions', 'multi:occasions')}</div></div>
         <div class="field full"><span class="lbl">Season</span><div class="togglegroup">${optList('seasons', SEASONS, it.seasons).map(s => `<button type="button" class="chip" data-multi="seasons" data-v="${esc(s)}" aria-pressed="${it.seasons.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('seasons', 'multi:seasons')}</div></div>
@@ -4249,10 +4266,25 @@ function openEditor(id, opts = {}) {
       const tiles = () => `<div class="ltiles cattiles">${cats().map(c => `<button type="button" class="ltile" data-cattile="${esc(c)}" aria-pressed="${sel.value === c}"><span>${CE[catKey(c)] || '🏷'}</span>${esc(c.replace(' & lounge', ''))}</button>`).join('')}</div>`;
       catF.classList.add('full'); sel.hidden = true; sel.insertAdjacentHTML('afterend', tiles());
       catF.addEventListener('click', e => { const b = e.target.closest('[data-cattile]'); if (!b) return; sel.value = b.dataset.cattile; sel.dispatchEvent(new Event('change', { bubbles: true })); $('.cattiles', catF).outerHTML = tiles(); }); }
-    if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span>Type, brand, material, fit, occasion, condition, where it is, care…</span></summary><div class="form"></div>';
-      for (const f of [...form.children]) if (!top.includes(f)) more.lastElementChild.append(f);
-      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Care'), careG = $('.caregroups', sh); if (careH) more.append(careH); if (careG) more.append(careG);
-      const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true; } }
+    if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span></span></summary><div class="form"></div>';
+      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Care'), careG = $('.caregroups', sh);
+      const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true;
+      more.insertAdjacentHTML('afterend', window.LIFE?.formEditBtn?.('closet') || '');
+      // her own closet form (Edit this form): her order, Show in front, More in the fold, Hide only while the field is empty
+      const has = els => els.some(el => [...el.querySelectorAll('input:not([type=file]), textarea')].some(x => x.value.trim()) || el.querySelector('[aria-pressed="true"]'));
+      const layout = () => {
+        const plan = window.LIFE?.formLayout?.('closet') || CLOSET_FORM.map(([k, , , std = 'more']) => ({ k, place: std })), labels = [];
+        for (const { k, place } of plan) {
+          const d = CLOSET_FORM.find(x => x[0] === k); if (!d) continue;
+          const els = (k === 'care' ? [careH, careG] : [$(d[2], sh)?.closest('.field'), ...(d[5] ? [...sh.querySelectorAll(d[5])].map(x => x.closest('.field')) : [])]).filter(Boolean);
+          if (!els.length) continue;
+          const hide = place === 'hide' && !has(els), box = place === 'show' ? form : more.lastElementChild;
+          for (const el of els) { box.append(el); if (k === 'care') el.style.gridColumn = '1 / -1'; if (hide && !el.dataset.fedh) { el.dataset.fedh = el.hidden ? '2' : '1'; el.hidden = true; } else if (!hide && el.dataset.fedh) { el.hidden = el.dataset.fedh === '2'; delete el.dataset.fedh; } }
+          if (place !== 'show' && !hide) labels.push(d[1]);
+        }
+        more.hidden = !labels.length; more.querySelector('summary span').textContent = labels.slice(0, 6).join(', ') + (labels.length > 6 ? '…' : '');
+      };
+      layout(); sh._fedDone = layout; } }
   // under the big photo: the colours as dots and the kind, seasons and occasions as chips, so you see the piece at a glance
   const drawPChips = () => { const box = $('#pchips', sh); if (!box) return; const sw = n => (COLORS.find(c => c[0] === n) || [n, '#ccc'])[1]; box.innerHTML = `${it.colors.map(n => `<span class="pdot" title="${esc(n)}" style="background:${sw(n) === 'multi' ? 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)' : sw(n)}"></span>`).join('')}${[$('#f-cat', sh)?.value || it.cat, ...it.seasons, ...it.occasions].filter(Boolean).map(x => `<span class="chip on">${esc(x)}</span>`).join('')}`; };
   const colorNames = () => { $('#f-colornames', sh).textContent = it.colors.length ? `Picked: ${it.colors.join(', ')}` : ''; };
@@ -4273,11 +4305,22 @@ function openEditor(id, opts = {}) {
     // all of them stay as buttons; only while you type a new one do they narrow down to what matches
     const all = known[key](), exact = all.some(v => norm(v) === t);
     const vals = all.filter(v => !t || exact || norm(v).includes(t)).sort((a, b) => norm(a).localeCompare(norm(b), undefined, { numeric: true })).slice(0, sugMax[key] || 24);
-    $(`[data-sugfor="${key}"]`, sh).innerHTML = vals.map(v => `<button type="button" class="chip" data-sug="${key}" data-v="${esc(v)}" aria-pressed="${norm(v) === t}">${esc(v)}</button>`).join('')
-      // brands and shops you never used: suggestions from a known list while you type
-      + (['brand', 'shop'].includes(key) && !exact ? window.LIFE?.knownChips?.(key, inp.value, all, 'data-sug') || '' : '');
+    const row = $(`[data-sugfor="${key}"]`, sh);
+    row.innerHTML = vals.map(v => `<button type="button" class="chip" data-sug="${key}" data-v="${esc(v)}" aria-pressed="${norm(v) === t}">${esc(v)}</button>`).join('');
+    // brands and shops: while you type, the words under the field (yours first, then known ones) take over from the buttons
+    row.hidden = ['brand', 'shop'].includes(key) && !!t && !exact;
   };
   for (const key of Object.keys(known)) { drawSug(key); $(`#f-${key}`, sh).addEventListener('input', () => drawSug(key)); }
+  // the name suggests the category and type as one chip; never filled in by itself
+  let guessNo = '', guessT = null;
+  const nameGuess = () => { const box = $('#f-nameguess', sh); if (!box) return; const name = $('#f-name', sh).value, g = norm(name) === guessNo ? {} : closetGuess(name, id, $('#f-cat', sh).value, $('#f-sub', sh).value);
+    const parts = [g.cat && `Category: ${g.cat}`, g.sub && `Type: ${g.sub}`].filter(Boolean);
+    box.innerHTML = parts.length ? `<button type="button" class="chip lguessb" data-cguess data-cat="${esc(g.cat || '')}" data-sub="${esc(g.sub || '')}">✨ ${esc(parts.join(' · '))}? <b>✓</b></button><button type="button" class="iconbtn small lguessx" data-cguessx aria-label="Not this">✕</button>` : ''; };
+  $('#f-name', sh).addEventListener('input', () => { clearTimeout(guessT); guessT = setTimeout(nameGuess, 250); });
+  sh.addEventListener('click', e => { const ok = e.target.closest('[data-cguess]'), no = e.target.closest('[data-cguessx]'); if (!ok && !no) return;
+    if (no) guessNo = norm($('#f-name', sh).value);
+    else { if (ok.dataset.cat) sh.querySelector(`[data-cattile="${CSS.escape(ok.dataset.cat)}"]`)?.click(); if (ok.dataset.sub) { $('#f-sub', sh).value = ok.dataset.sub; drawSug('sub'); } }
+    $('#f-nameguess', sh).innerHTML = ''; });
   $('#f-cat', sh).addEventListener('change', () => drawSug('sub'));
   sh.addEventListener('change', e => { if (e.target.id === 'f-rcfile') { const n = $('#f-rcname', sh); if (n) n.textContent = e.target.files[0] ? '📎 ' + e.target.files[0].name + ' · saved when you tap Save' : ''; } });
   $('#f-brand', sh).addEventListener('input', () => drawSug('model'));
@@ -4980,7 +5023,7 @@ async function start(session) {
   const lifeLoad = window.LIFE?.start({ sb, uid: () => UID, outfitPart, logoOf, view: () => S.view, outfits: () => S.outfits.map(o => ({ id: o.id, name: o.name || 'Outfit', board: boardHTML(o.pieces) })), go, render, sheet, closeSheet, toast, uuid, photoURL, uploadPhoto, deletePhoto, photoToJpeg, prefs: () => S.prefs, savePrefs: patch => DB.savePrefs(patch), undoPush, closetWish: () => S.items.filter(isWish).map(it => ({ id: it.id, name: it.name, brand: it.brand, price: it.price, photo: it.photo, rank: it.rank, waited: it.waited, since: it.wishSince || (it.created ? iso(new Date(it.created)) : ''), url: it.url, shop: it.shop, planBuy: it.planBuy || '' })),
     undoQuiet, sbWrite, sbWriteMany, obFlush, uploadFile,
     // what you typed before in the closet (shops, brands), offered as buttons in the rest of the app too
-    closetVals: k => valuesOf(k),
+    closetVals: k => valuesOf(k), closetForm: () => CLOSET_FORM.map(([k, label, , std = 'more', lock]) => ({ k, label, std, lock: !!lock })),
     // planned outfits for the master calendar, and moving one to another day
     // planned and worn days for the calendar; one odd day is skipped instead of hiding all of them
     closetDays: () => Object.entries(S.days || {}).flatMap(([date, r]) => { try { if (!r || !(r.outfit || dayItems(r).length || asList(r.photos).length)) return []; const n = dayItems(r).length; return [{ date: String(date).slice(0, 10), name: (r.outfit && S.outById?.[r.outfit]?.name) || (n ? n + (n === 1 ? ' piece' : ' pieces') : 'photo') }]; } catch (e) { console.error('closet day', date, e); return []; } }),
