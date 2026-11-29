@@ -4833,6 +4833,230 @@ function potsPanel() {
   }).join('');
   return MP('Pots', body + '<p class="lnone">Repeats saved up in a pot don’t take from safe to spend. Put money into a pot with a category that is “Not spending”; moving it back out is a transfer, not income.</p>', mLink('Repeats', 'money/repeats'), 'pots');
 }
+/* ---------- money coach: the Sunday money date, year costs in pots, the payday plan, the emergency fund, the month in money ----------
+   Rules on her own data, no AI. All of it only suggests: a pot, a plan or a fun amount counts once she taps it.
+   What she chose lives in prefs (fcoach); accepted pots are their own small records (fpots). */
+KINDS.fpots = {
+  one: 'pot', many: 'Year pots',
+  fields: [F('name', 'Name'), F('emoji', 'Emoji', 'text', { half: 1 }), F('yearly', 'Costs per year', 'money', { half: 1 }), F('monthly', 'Put aside per month', 'money', { half: 1 }), F('saved', 'Saved so far', 'money', { half: 1 }), F('notes', 'Notes', 'long')],
+  title: r => [r.emoji, r.name].filter(Boolean).join(' ') || 'Pot', sorts: [['name', 'A to Z']],
+  sub: r => [num(r.monthly) ? eur(num(r.monthly)) + ' a month' : '', num(r.yearly) ? eur(num(r.yearly)) + ' a year' : '', eur(num(r.saved) || 0) + ' saved'].filter(Boolean).join(' · ')
+};
+const fcP = () => C?.prefs?.().fcoach || {};
+const fcSave = patch => C.savePrefs({ fcoach: { ...fcP(), ...patch } }).catch(err => { console.error(err); C.toast('Could not save. Try again.'); });
+const fcE = v => moneyHidden() ? '€•••' : fEur0(Math.round(v));
+const fcUp5 = n => Math.ceil(n / 5) * 5, fcDown5 = n => Math.max(0, Math.floor(n / 5) * 5);
+const fcBills = () => recs('fbills').filter(b => b.active !== false && !b.paused && !(b.ends && b.ends < today()));
+const fcFixedMonth = () => fcBills().reduce((n, b) => n + fPerMonth(b), 0);
+/* 1 · money date: every Sunday from 09:00, ten minutes. Sort, look at next week's bills, pick this week's fun money */
+const FC_FUN = /fun|going out|eating out|restaurant|take ?away|drinks|\bbar\b|cinema|entertain|hobby|leuk|uit eten|uitgaan|shopping|clothes|kleding|treat|beauty/i;
+const fcFunCats = () => { const p = fcP().funCats, cats = recs('fcats').filter(c => !c.nospend); return p?.length ? cats.filter(c => p.includes(c.id)) : cats.filter(c => FC_FUN.test(c.name || '')); };
+const fcUnsorted = () => { const s = fStart(), t = today(); return recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0)); };
+const fcNextWeek = () => { const t = today(); return fOccs(addDays(t, 1), addDays(t, 7)).filter(o => !o.paid && !o.skipped); };
+// on Sunday the fun money is for the week that starts tomorrow
+const fcFunWeek = () => new Date().getDay() === 0 ? addDays(today(), 1) : weekMon(today());
+function fcFun() {
+  const st = fState(), ids = new Set(fcFunCats().map(c => c.id)), t = today(), mon = weekMon(t);
+  const free7 = st.noBal ? null : Math.max(0, st.perDay * 7);
+  const past = recs('ftx').filter(x => fEveryday(x) && ids.has(x.category) && x.date >= addDays(mon, -56) && x.date < mon);
+  const avg = fSum(past) / 8, base = avg > 0 ? avg : free7 != null ? free7 / 2 : 50;
+  const sug = fcDown5(free7 != null ? Math.min(base, free7) : base), set = fcP().fun, cur = set?.week === mon ? set : null;
+  const spent = fSum(recs('ftx').filter(x => fEveryday(x) && ids.has(x.category) && x.date >= mon && x.date <= t));
+  return { free7, sug, set, cur, spent, left: cur ? (num(cur.amount) || 0) - spent : null };
+}
+const fcDateDue = () => { const d = new Date(), wk = weekMon(today()), p = fcP(); return d.getDay() === 0 && d.getHours() >= 9 && p.dated !== wk && p.dateSkip !== wk && recs('faccounts').length > 0; };
+function fcDateCard(where) {
+  if (!fcDateDue()) return '';
+  const un = fcUnsorted().length, nw = fcNextWeek(), f = fcFun();
+  const fun = f.cur ? `🎉 ${fcE(Math.max(0, f.left))} of ${fcE(num(f.cur.amount) || 0)} fun left this week` : `🎉 about ${fcE(f.sug)} free for fun next week`;
+  const chips = [`🧾 ${un ? plural(un, 'purchase') + ' to sort' : 'all sorted'}`, `📅 ${nw.length ? `${plural(nw.length, 'bill')} next week · ${fcE(fSum(nw))}` : 'no bills next week'}`, fun];
+  return `<section class="panel ${where === 'today' ? 'tblk' : 'mpanel'} fccard fcdate"><div class="fchead"><span class="fcemo">💶</span><div><b>10 minutes with your money</b><small>Your Sunday money date: sort, look ahead, pick your fun money.</small></div></div>
+    <div class="fcchips">${chips.map(c => `<span class="fcchip">${esc(c)}</span>`).join('')}</div>
+    <div class="fcbtns"><button type="button" class="btn small primary" data-fc="datestart">Start</button><button type="button" class="btn small" data-fc="dateskip">Not this week</button></div></section>`;
+}
+function fcDateSheet() {
+  let step = 0; const f0 = fcFun(), cats = recs('fcats').filter(c => !c.nospend);
+  let fun = f0.set?.week === fcFunWeek() ? num(f0.set.amount) || 0 : f0.sug; const funIds = new Set(fcFunCats().map(c => c.id));
+  const opts = `<option value="">Category</option>${catsByUse().sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0)).map(c => `<option value="${c.id}">${esc(titleOf(c))}${c.nospend ? ' (not spending)' : ''}</option>`).join('')}`;
+  const STEPS = ['Sort', 'Next week', 'Fun money'];
+  const body = () => {
+    const dots = `<div class="fcsteps">${STEPS.map((l, i) => `<span class="${i === step ? 'on' : i < step ? 'done' : ''}">${i < step ? '✓' : i + 1} ${esc(l)}</span>`).join('')}</div>`;
+    if (step === 0) { const l = fcUnsorted(); return dots + (l.length ? `<p class="lnone">${plural(l.length, 'purchase')} this pay without a category. Pick one: purchases with the same name get it too.</p><div class="lrows">${l.slice(0, 30).map(x => `<div class="lrow funs"><span class="lmain"><b>${esc(x.name || 'Purchase')}</b><span>${esc(niceDate(x.date))} · ${eur(num(x.amount) || 0)}</span></span><select class="pill" data-fcsort="${x.id}" aria-label="Category for ${esc(x.name || 'purchase')}">${opts}</select></div>`).join('')}</div>` : '<p class="fcok">✓ Everything this pay has a category. Nice.</p>'); }
+    if (step === 1) { const l = fcNextWeek(), st = fState(); return dots + (l.length ? `<div class="lrows">${l.map(o => `<div class="lrow"><span class="lmain"><b>${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}</b><span>${esc(dayName(o.date))} ${esc(shortDate(o.date))} · ${esc(o.type)}${o.bill.auto ? ' · automatic' : ''}</span></span><span class="lside">${eur(o.amount)}</span></div>`).join('')}</div>
+      <p class="fcsum"><span>Together</span><b>${eur(fSum(l))}</b></p><p class="lnone">${st.noBal ? 'Check your balance to see if it all fits.' : st.until >= 0 ? 'Safe to spend already keeps these apart. ✓' : `Heads up: you are ${eur(-st.until)} short before payday. Move a little from savings or pause a purchase.`}</p>` : '<p class="fcok">✓ No bills next week. A calm week.</p>'); }
+    const f = fcFun(), max = Math.max(50, fcUp5(Math.min(f.free7 ?? Infinity, Math.max(150, 4 * f.sug))), fcUp5(fun));
+    return dots + `<p class="lnone">${f.free7 != null ? `After bills and your buffer, about <b>${eur(f.free7)}</b> is free for the next 7 days.` : 'Check your balance to see what is free.'} How much of it is for fun?</p>
+      <div class="fcfun"><b data-fcfunv>${eur(fun)}</b><input type="range" min="0" max="${max}" step="5" value="${fun}" data-fcfun aria-label="Fun money this week"><small class="muted">Suggested ${eur(f.sug)}, from what fun cost you the last 8 weeks.</small></div>
+      <p class="dsub">Counts as fun</p><div class="lwrap fcfuncats">${cats.map(c => `<button type="button" class="chip" data-fcfuncat="${c.id}" aria-pressed="${funIds.has(c.id)}">${esc(titleOf(c))}</button>`).join('') || '<span class="lnone">Add categories under Spending first.</span>'}</div>`;
+  };
+  const foot = () => `${step ? '<button class="btn" data-fcback>Back</button>' : ''}<div class="spacer"></div>${step < 2 ? '<button class="btn primary" data-fcnext>Next</button>' : '<button class="btn primary" data-fcdone>Done</button>'}`;
+  const sh = C.sheet({ title: '💶 Money date', body: '<div data-fcbody></div>', foot: '<div data-fcfoot class="fcfoot"></div>' });
+  const draw = () => { sh.querySelector('[data-fcbody]').innerHTML = body(); sh.querySelector('[data-fcfoot]').innerHTML = foot(); };
+  draw();
+  sh.addEventListener('input', e => { const r = e.target.closest('[data-fcfun]'); if (!r) return; fun = Number(r.value) || 0; sh.querySelector('[data-fcfunv]').textContent = eur(fun); });
+  sh.addEventListener('change', async e => {
+    const sel = e.target.closest('[data-fcsort]'); if (!sel || !sel.value) return;
+    const x = L.byId[sel.dataset.fcsort]; if (!x) return; const same = fcUnsorted().filter(y => norm(y.name) === norm(x.name));
+    try { await putMany(same.map(y => ({ id: y.id, kind: 'ftx', data: { ...dataOf(y), category: sel.value } })), null, `Sorted ${plural(same.length, 'purchase')} into ${relName(sel.value)}`); C.toast(`${plural(same.length, 'purchase')} in ${relName(sel.value)}`); draw(); }
+    catch (err) { console.error(err); C.toast('Could not save. Try again.'); }
+  });
+  sh.addEventListener('click', async e => {
+    const c = e.target.closest('[data-fcfuncat]'); if (c) { const id = c.dataset.fcfuncat; funIds.has(id) ? funIds.delete(id) : funIds.add(id); c.setAttribute('aria-pressed', funIds.has(id)); return; }
+    if (e.target.closest('[data-fcnext]')) { step++; draw(); return; }
+    if (e.target.closest('[data-fcback]')) { step--; draw(); return; }
+    const d = e.target.closest('[data-fcdone]'); if (d) { d.disabled = true; await fcSave({ dated: weekMon(today()), fun: { week: fcFunWeek(), amount: fun, set: today() }, funCats: [...funIds] }); C.closeSheet(); C.toast(`Money date done. ${eur(fun)} for fun this week 🎉`); }
+  });
+}
+/* 2 · year costs in pots: what comes once a year or every few months, and what holidays and gifts cost her the last 12 months,
+   each split per month. She accepts, edits or removes every proposal */
+const FC_POTCATS = [
+  ['travel', '✈️', 'Holiday', /holiday|travel|vakantie|reis|trip|flight|hotel/i, /\bklm\b|transavia|easyjet|ryanair|vueling|booking\.com|airbnb|hotel|corendon|\btui\b/i],
+  ['gifts', '🎁', 'Gifts and birthdays', /gift|cadeau|present|birthday|verjaardag/i, null],
+  ['xmas', '🎄', 'December', /christmas|kerst|sinterklaas|december/i, null]
+];
+function fcPotSugs() {
+  const t = today(), from = addMonths(t, -12), have = new Set(recs('fpots').map(p => p.src).filter(Boolean)), no = new Set(fcP().potNo || []), out = [];
+  for (const b of fcBills()) {
+    const step = b.cadence === 'Yearly' ? 12 : b.cadence === 'Every N months' ? Math.max(1, num(b.every) || 1) : 1;
+    if (step < 2 || b.pot) continue; // already saved up in a pot account
+    const nx = fNext(b);
+    out.push({ src: 'bill:' + b.id, emoji: b.emoji || (b.type === 'Insurance' ? '🛡️' : b.type === 'Subscription' ? '🔁' : '🧾'), name: b.name || 'Repeat', yearly: billAmount(b) * 12 / step, why: `${eur(billAmount(b))} ${fCadence(b)}${nx ? ', next ' + shortDate(nx) : ''}` });
+  }
+  const tx = recs('ftx').filter(x => fEveryday(x) && x.date >= from && x.date <= t);
+  for (const [k, e, n, catRe, nameRe] of FC_POTCATS) {
+    const ids = new Set(recs('fcats').filter(c => catRe.test(c.name || '')).map(c => c.id));
+    const sum = fSum(tx.filter(x => ids.has(x.category) || (nameRe && !x.category && nameRe.test(x.name || ''))));
+    if (sum >= 100) out.push({ src: 'cat:' + k, emoji: e, name: n, yearly: Math.ceil(sum / 10) * 10, why: `${eur(sum)} in the last 12 months` });
+  }
+  return out.filter(s => !have.has(s.src) && !no.has(s.src)).map(s => ({ ...s, monthly: fcUp5(s.yearly / 12) }));
+}
+function fcPotsPanel() {
+  const pots = recs('fpots').sort((a, b) => (num(b.monthly) || 0) - (num(a.monthly) || 0)), sugs = fcPotSugs();
+  if (!pots.length && !sugs.length) return '';
+  const card = p => { const y = num(p.yearly) || 12 * (num(p.monthly) || 0), s = num(p.saved) || 0, pct = y ? Math.min(100, Math.round(100 * s / y)) : 0;
+    return `<div class="fcpot"><button type="button" class="fcpoth" data-act="open" data-id="${p.id}"><span class="fcemo">${esc(p.emoji || '🫙')}</span><span><b>${esc(p.name || 'Pot')}</b><small>${eur(num(p.monthly) || 0)} a month · ${eur(y)} a year</small></span></button>
+      <span class="tbar"><i style="width:${pct}%"></i></span><small class="muted">${eur(s)} of ${eur(y)} saved${pct >= 100 ? ' · ready ✓' : ''}</small>
+      <button type="button" class="btn small" data-fc="potadd" data-id="${p.id}">+ ${eur(num(p.monthly) || 0)} put aside</button></div>`; };
+  const sug = s => `<div class="fcsug"><span class="fcemo">${esc(s.emoji)}</span><span class="lmain"><b>${esc(s.name)} · ${eur(s.monthly)}/mo</b><span>${esc(s.why)}</span></span>
+    <span class="fcbtns"><button type="button" class="btn small primary" data-fc="potok" data-v="${esc(s.src)}">Accept</button><button type="button" class="btn small" data-fc="potedit" data-v="${esc(s.src)}">Edit</button><button type="button" class="btn small fcx" data-fc="potno" data-v="${esc(s.src)}" aria-label="Remove ${esc(s.name)}" title="Not for me">✕</button></span></div>`;
+  return MP('🫙 Year costs in pots', `${pots.length ? `<p class="lnone">${eur(fSum(pots, 'monthly'))} a month keeps every big yearly cost calm.</p><div class="fcpots">${pots.map(card).join('')}</div>` : '<p class="lnone">Big costs that come once a year, split per month, so they never surprise you.</p>'}
+    ${sugs.length ? `<p class="dsub">Suggested from your repeats and purchases</p><div class="fcsugs">${sugs.map(sug).join('')}</div>` : ''}`, '<button class="chip link" data-fc="potnew">+ Pot</button>', 'fcpots');
+}
+/* 3 · payday plan: when the salary is in, what goes to the fixed costs and the pots, and what is left split between save and free */
+function fcPayIn() {
+  const t = today(), from = addDays(t, -4), inc = recs('fincome').filter(i => !i.transfer && i.confirmed !== false && (num(i.amount) || 0) > 0 && i.date && i.date <= t);
+  const pays = new Set(fPays(from, t)), other = i => ['Gift', 'Refund'].includes(i.type), big = Math.max(0, ...inc.filter(i => i.date >= addMonths(t, -3) && !other(i)).map(i => num(i.amount) || 0));
+  return inc.filter(i => i.date >= from && (i.type === 'Pay' || pays.has(i.date) || (!other(i) && (num(i.amount) || 0) >= 0.8 * big))).sort((a, b) => (num(b.amount) || 0) - (num(a.amount) || 0))[0] || null;
+}
+function fcPlanOf(inc) {
+  const amt = num(inc.amount) || 0, nx = fPays(addDays(inc.date, 1), addDays(inc.date, 45))[0], end = nx ? addDays(nx, -1) : addDays(inc.date, 30);
+  const fixed = fSum(fOccs(inc.date, end).filter(o => fMonthly(o.bill) && !o.skipped)), pots = fSum(recs('fpots'), 'monthly');
+  return { amt, end, fixed, pots, rest: amt - fixed - pots, weeks: Math.max(1, Math.round((diffDays(inc.date, end) + 1) / 7)) };
+}
+function fcPayCard() {
+  const inc = fcPayIn(); if (!inc) return '';
+  const p = fcP(), used = p.plans?.[inc.id]; if (p.planNo === inc.id) return '';
+  const pl = fcPlanOf(inc);
+  if (used) return `<section class="panel mpanel fccard fcpay"><div class="fchead"><span class="fcemo">💸</span><div><b>Payday plan</b><small>✓ This pay: ${eur(used.save)} to save and ${eur(used.free)} free, about ${eur(used.free / pl.weeks)} a week.</small></div><button type="button" class="btn small" data-fc="planredo" data-id="${inc.id}">Change</button></div></section>`;
+  const share = num(p.share) ?? 50, rest = Math.max(0, pl.rest), save = rest * share / 100, free = rest - save;
+  const parts = [['Fixed', pl.fixed, '#6b3f22'], ['Pots', pl.pots, '#7fae7a'], ['Save', save, '#4e8a6a'], ['Free', free, '#c98a5a']], tot = parts.reduce((n, x) => n + x[1], 0) || 1;
+  return `<section class="panel mpanel fccard fcpay" id="m-fcpay" data-fcplan="${inc.id}" data-rest="${rest}" data-weeks="${pl.weeks}" data-tot="${tot}"><div class="fchead"><span class="fcemo">💸</span><div><b>Salary in: ${eur(pl.amt)}</b><small>${esc(inc.name || 'Pay')} · ${esc(niceDate(inc.date))}. Give every euro a job.</small></div></div>
+    <div class="bcstack" data-fcstack>${parts.map(([l, v, c]) => `<i data-fcpart="${l}" style="width:${100 * v / tot}%;background:${c}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
+    <div class="fcplanrows"><p><span>🧾 Fixed costs until next payday</span><b>${eur(pl.fixed)}</b></p><p><span>🫙 Year pots</span><b>${eur(pl.pots)}</b></p><p class="fctot"><span>What is left</span><b class="${pl.rest < 0 ? 'mneg' : ''}">${fSigned(pl.rest)}</b></p></div>
+    ${pl.rest > 0 ? `<div class="fcslide"><span>🎯 Save</span><input type="range" min="0" max="100" step="5" value="${share}" data-fcshare aria-label="Share of what is left to save"><span>Free 🎉</span></div>
+    <div class="fcsplit"><p><small>Save</small><b data-fcsave>${eur(save)}</b></p><p><small>Free</small><b data-fcfree>${eur(free)}</b><small data-fcweek>${eur(free / pl.weeks)} a week</small></p></div>` : '<p class="lnone">Fixed costs and pots take all of this pay. Look at your pots or repeats for room.</p>'}
+    <div class="fcbtns"><button type="button" class="btn small primary" data-fc="planuse" data-id="${inc.id}">Use this plan</button><button type="button" class="btn small" data-fc="planno" data-id="${inc.id}">Not now</button></div></section>`;
+}
+/* 6 · emergency fund: how many months of fixed costs her buffer savings cover, the goal (3 months) and the way there */
+function fcEF() {
+  const p = fcP(), accs = fAccs().filter(a => !isOwe(a)), t = today();
+  let picked = p.efAccs?.length ? accs.filter(a => p.efAccs.includes(a.id)) : accs.filter(a => /buffer|emergency|nood|safety|rainy|reserve/i.test(a.name || ''));
+  if (!picked.length && !p.efAccs?.length) picked = accs.filter(a => a.type === 'Savings');
+  const bal = picked.reduce((n, a) => n + Math.max(0, fBalance(a) || 0), 0), fixed = fcFixedMonth(), goal = num(p.efGoal) || 3;
+  const target = goal * fixed, toGo = Math.max(0, target - bal);
+  const moved = fSum(recs('ftx').filter(x => fMoved(x) && x.date >= addDays(t, -56) && x.date <= t)) / 8;
+  const weekly = num(p.efWeekly) ?? (moved >= 5 ? fcDown5(moved) || 5 : toGo ? Math.max(10, fcUp5(toGo / 52)) : 0);
+  const weeks = weekly > 0 ? Math.ceil(toGo / weekly) : Infinity;
+  return { picked, bal, fixed, goal, target, months: fixed ? bal / fixed : 0, toGo, weekly, by: weeks === Infinity ? null : addDays(t, weeks * 7), fromMoved: num(p.efWeekly) == null && moved >= 5 };
+}
+function fcEFPanel() {
+  if (!recs('faccounts').length) return '';
+  const f = fcEF();
+  if (!f.fixed) return MP('🛟 Emergency fund', '<p class="lnone">Add your repeats (rent, insurance, subscriptions) and the app shows how many months of fixed costs your savings cover.</p>', mLink('Repeats', 'money/repeats'), 'fcef');
+  const pct = Math.min(100, Math.round(100 * f.months / f.goal));
+  return MP('🛟 Emergency fund', `<div class="fcef"><div class="fcefbig"><b>${moneyHidden() ? '•••' : f.months.toFixed(1)}</b><span>months of fixed costs covered</span></div>
+      <div class="fcefbar"><span class="tbar"><i style="width:${pct}%"></i></span><small class="muted">${eur(f.bal)} of ${eur(f.target)} · goal ${plural(f.goal, 'month')} of ${eur(f.fixed)} fixed costs</small></div></div>
+    <p class="fcefway">${f.toGo <= 0 ? `✓ You have ${plural(f.goal, 'month')} covered. A surprise bill can't knock you over.` : `${eur(f.toGo)} to go. At <b>${eur(f.weekly)} a week</b> you get there <b>${f.by ? 'on ' + esc(niceDate(f.by)) : 'someday'}</b>${f.fromMoved ? ', the pace you saved at lately' : ''}.`}</p>
+    <p class="lnone">Counts: ${f.picked.length ? esc(f.picked.map(a => a.name || 'Account').join(', ')) : 'no savings account yet'}.</p>`, '<button class="chip link" data-fc="efset">Change</button>', 'fcef');
+}
+function fcEFSheet() {
+  const f = fcEF(), accs = fAccs().filter(a => !isOwe(a)), ids = new Set(f.picked.map(a => a.id)); let goal = f.goal;
+  const sh = C.sheet({ title: '🛟 Emergency fund', body: `<p class="dsub">Goal</p><div class="seg fseg" role="group" aria-label="Goal in months">${[3, 4, 6].map(m => `<button type="button" data-fcgoal="${m}" aria-pressed="${goal === m}">${m} months</button>`).join('')}</div>
+    <div class="field"><label for="fcwk">Put aside per week</label><input id="fcwk" inputmode="decimal" data-fcwk value="${f.weekly ? f.weekly.toFixed(2) : ''}" placeholder="€ 0.00"></div>
+    <p class="dsub">Savings that count</p><div class="lwrap">${accs.map(a => `<button type="button" class="chip" data-fcacc="${a.id}" aria-pressed="${ids.has(a.id)}">${esc(a.name || 'Account')}</button>`).join('')}</div>`,
+    foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-fcefsave>Save</button>' });
+  sh.addEventListener('click', async e => {
+    const g = e.target.closest('[data-fcgoal]'); if (g) { goal = Number(g.dataset.fcgoal); sh.querySelectorAll('[data-fcgoal]').forEach(b => b.setAttribute('aria-pressed', b === g)); return; }
+    const a = e.target.closest('[data-fcacc]'); if (a) { const id = a.dataset.fcacc; ids.has(id) ? ids.delete(id) : ids.add(id); a.setAttribute('aria-pressed', ids.has(id)); return; }
+    if (e.target.closest('[data-fcefsave]')) { const w = num(String(sh.querySelector('[data-fcwk]').value).replace(/[\s€]/g, '')); await fcSave({ efGoal: goal, efWeekly: w, efAccs: [...ids] }); C.closeSheet(); C.toast('Saved'); }
+  });
+}
+/* 11 · month in money: on the 1st to the 3rd, last month in three numbers and one win. Kind, never a telling-off */
+function fcMonthData(m) {
+  const d = fMonthData(m), saved = fSum(recs('ftx').filter(x => fMonth(x.date) === m && fMoved(x))), left = d.in - d.out;
+  const prev = [1, 2, 3].map(i => fPrevMonth(m, i)), byCat = (mm, id) => fSum(recs('ftx').filter(x => fMonth(x.date) === mm && fEveryday(x) && x.category === id));
+  const ch = recs('fcats').filter(c => !c.nospend).map(c => { const now = byCat(m, c.id), avg = prev.reduce((n, mm) => n + byCat(mm, c.id), 0) / 3; return { c, now, avg, diff: now - avg }; }).filter(x => Math.abs(x.diff) >= 10 && x.avg > 0).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  const days = Array.from({ length: new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate() }, (_, i) => `${m}-${String(i + 1).padStart(2, '0')}`);
+  const noSpend = d.tx.length ? days.filter(x => !spentOn(x)).length : 0, down = ch.find(x => x.diff < 0);
+  const win = down ? `You spent ${eur(-down.diff)} less on ${titleOf(down.c)} than usual. That is a real change. 👏`
+    : saved > 0 ? `You put ${eur(saved)} aside. Future you says thank you. 💛`
+    : noSpend >= 4 ? `${noSpend} days without spending. That takes calm and a plan. 🌱`
+    : left > 0 ? `More came in than went out: ${eur(left)} to spare. 🌿`
+    : 'You kept an eye on your money all month. That habit is the one that matters most. 💛';
+  return { m, saved, left, top: ch[0] || null, noSpend, win, out: d.out };
+}
+const fcMonthDue = () => { const t = today(), m = fPrevMonth(fMonth(t)); return +t.slice(8, 10) <= 3 && fcP().monthSeen !== m && recs('faccounts').length > 0 && (recs('ftx').some(x => fMonth(x.date) === m) || recs('fincome').some(x => fMonth(x.date) === m)) ? m : null; };
+function fcMonthCard(where) {
+  const m = fcMonthDue(); if (!m) return '';
+  const d = fcMonthData(m);
+  const nums = [[d.saved > 0 ? '💰' : '🌿', d.saved > 0 ? 'Saved' : 'Left over', fcE(d.saved > 0 ? d.saved : Math.max(0, d.left))],
+    d.top ? [d.top.diff < 0 ? '📉' : '📈', `${titleOf(d.top.c)} vs usual`, `${d.top.diff < 0 ? '−' : '+'}${fcE(Math.abs(d.top.diff))}`] : ['🧾', 'Spent in total', fcE(d.out)],
+    ['🚫💸', 'No-spend days', String(d.noSpend)]];
+  return `<section class="panel ${where === 'today' ? 'tblk' : 'mpanel'} fccard fcmonth"><div class="fchead"><span class="fcemo">📅</span><div><b>${esc(fMonthName(m, { month: 'long' }))}</b><small>Your month in money</small></div></div>
+    <div class="fcnums">${nums.map(([e, l, v]) => `<div class="fcnum"><span>${e}</span><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>
+    <p class="fcwin"><b>Win:</b> ${esc(d.win)}</p>
+    <div class="fcbtns"><button type="button" class="btn small" data-act="go" data-v="money/reviews">See the month</button><button type="button" class="btn small" data-fc="monthseen" data-v="${m}">Got it</button></div></section>`;
+}
+/* where it all shows: Finance › Today (on top), Finance › Goals (on top) and Today */
+function fcFinanceCards() { const l = [fcDateCard('money'), fcMonthCard('money')].filter(Boolean); return (l.length ? `<div class="fcrow n${l.length}">${l.join('')}</div>` : '') + fcPayCard(); }
+function fcTodayCards() { const l = [fcDateCard('today'), fcMonthCard('today')].filter(Boolean); return l.length ? `<div class="fcrow fctoday n${l.length}">${l.join('')}</div>` : ''; }
+{ const pg = PAGES['money/today'], r = pg?.render; if (r) pg.render = h => { r(h); try { if (!recs('faccounts').length) return; const x = fcFinanceCards(); if (!x) return; const at = h.querySelector('.mtop'); at ? at.insertAdjacentHTML('beforebegin', x) : h.insertAdjacentHTML('beforeend', x); } catch (e) { console.error(e); } }; }
+{ const s = PAGES['money/plan']?.segs?.[0]; if (s) { const o = s.top; s.top = () => { let x = ''; try { x = fcEFPanel() + fcPotsPanel(); } catch (e) { console.error(e); } return x + (o ? o() : ''); }; } }
+// the payday slider: save and free move together, the bar follows
+document.addEventListener('input', e => {
+  const r = e.target.closest?.('[data-fcshare]'); if (!r) return; const card = r.closest('[data-fcplan]'), rest = Number(card.dataset.rest) || 0, wk = Number(card.dataset.weeks) || 4, tot = Number(card.dataset.tot) || 1, sv = rest * Number(r.value) / 100;
+  card.querySelector('[data-fcsave]').textContent = eur(sv); card.querySelector('[data-fcfree]').textContent = eur(rest - sv); card.querySelector('[data-fcweek]').textContent = `${eur((rest - sv) / wk)} a week`;
+  for (const i of card.querySelectorAll('[data-fcpart]')) { const v = i.dataset.fcpart === 'Save' ? sv : i.dataset.fcpart === 'Free' ? rest - sv : null; if (v == null) continue; i.style.width = 100 * v / tot + '%'; i.textContent = v / tot > .12 ? i.dataset.fcpart : ''; }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-fc]'); if (!b || !C) return; const a = b.dataset.fc, p = fcP();
+  try {
+    if (a === 'datestart') return fcDateSheet();
+    if (a === 'dateskip') return fcSave({ dateSkip: weekMon(today()) });
+    if (a === 'monthseen') return fcSave({ monthSeen: b.dataset.v });
+    if (a === 'efset') return fcEFSheet();
+    if (a === 'potnew') return openEditor('fpots', null, {});
+    if (a === 'potok' || a === 'potedit') { const s = fcPotSugs().find(x => x.src === b.dataset.v); if (!s) return; const d = { name: s.name, emoji: s.emoji, yearly: Math.round(s.yearly * 100) / 100, monthly: s.monthly, saved: 0, src: s.src };
+      if (a === 'potedit') return openEditor('fpots', null, d); await create('fpots', d); C.toast(`${s.emoji} ${s.name} pot added`); return; }
+    if (a === 'potno') return fcSave({ potNo: [...new Set([...(p.potNo || []), b.dataset.v])] });
+    if (a === 'potadd') { const r = L.byId[b.dataset.id]; if (!r) return; await put('fpots', r.id, { ...dataOf(r), saved: Math.round(((num(r.saved) || 0) + (num(r.monthly) || 0)) * 100) / 100 }); C.toast(`${eur(num(r.monthly) || 0)} in ${r.name || 'the pot'}`); return; }
+    if (a === 'planuse') { const inc = L.byId[b.dataset.id]; if (!inc) return; const pl = fcPlanOf(inc), share = Number(b.closest('[data-fcplan]')?.querySelector('[data-fcshare]')?.value ?? 50), rest = Math.max(0, pl.rest), save = Math.round(rest * share) / 100;
+      const plans = Object.fromEntries(Object.entries({ ...(p.plans || {}), [inc.id]: { date: inc.date, amount: pl.amt, fixed: pl.fixed, pots: pl.pots, save, free: Math.round((rest - save) * 100) / 100, share, at: today() } }).sort((x, y) => String(y[1].date).localeCompare(String(x[1].date))).slice(0, 12));
+      await fcSave({ plans, share }); C.toast('Plan saved for this pay'); return; }
+    if (a === 'planno') return fcSave({ planNo: b.dataset.id });
+    if (a === 'planredo') { const plans = { ...(p.plans || {}) }; delete plans[b.dataset.id]; return fcSave({ plans }); }
+  } catch (err) { console.error(err); C.toast('Could not save. Try again.'); }
+});
 /* ---------- small wins ----------
    A pool of small money steps; every day three come up (the same three all day), one you don't like can be swapped,
    and you tick them off yourself or the app sees them done. A record per day (fwins) keeps the picks and what you did. */
@@ -16391,6 +16615,8 @@ return {
   visionStrip: () => { try { return C ? visionStrip() : ''; } catch { return ''; } },
   dayNow: () => { try { return C ? dayPlanHTML(false, 'now') : ''; } catch (e) { console.error(e); return ''; } },
   moneyChip: () => { try { if (!C || !recs('faccounts').length) return ''; return moneyTile(); } catch (e) { console.error(e); return ''; } },
+  // the money coach on Today: the Sunday money date and the month in money
+  moneyCoach: () => { try { return C && L.status === 'ok' ? fcTodayCards() : ''; } catch (e) { console.error(e); return ''; } },
   dayStats: () => { try { return C ? dayStats() : null; } catch { return null; } },
   pinAffirm: () => { try { return C ? pnAffirmHTML() : ''; } catch { return ''; } },
   pinAffirmToday: () => { try { return C ? pnAffirmToday(L.pnShift || 0) : null; } catch { return null; } },
