@@ -12531,7 +12531,7 @@ function collCards() {
     <div class="lbar2"><button class="btn small primary" data-ncolladd="${c.id}">Add selected</button><button class="btn small" data-ncollskip="${c.id}">Skip</button></div></div>`; };
   return (found.length ? `<div class="ndrafts">${found.map(card).join('')}</div>` : '')
     + fail.map(c => `<div class="nwarn">🎨 <b>${esc(c.name || hostOf(c.url || ''))}</b>: no colours found${c.problem ? ' (' + esc(c.problem) + ')' : ''}. <button class="chip small" data-ncollskip="${c.id}">OK</button></div>`).join('')
-    + (wait.length ? `<p class="lnone">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
+    + (wait.length ? `<p class="lnone nwait">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
 }
 async function collAdd(id, box) {
   const c = L.byId[id]; if (!c) return; const pick = [...box.querySelectorAll('[data-ncsw]:checked')].map(i => c.found[+i.dataset.ncsw]).filter(Boolean);
@@ -12581,7 +12581,7 @@ function routineBuilder(rid) {
   sh.addEventListener('click', async e => {
     const p = e.target.closest('[data-nbp]'); if (p) { L.nbPart = p.dataset.nbp; return redraw(); }
     if (e.target.closest('[data-nbon]')) { const r = L.byId[rid]; await save(r, { parts: NPARTS.map(x => x[0]).filter(x => [].concat(r.parts || []).includes(x) || x === L.nbPart) }); return redraw(); }
-    const a = e.target.closest('[data-nbadd]'); if (a) { const st = stepsFor(L.byId[rid], L.nbPart); C.closeSheet(); return openEditor('nsteps', null, { part: L.nbPart, order: st.length + 1, ...(a.dataset.nbadd === 'only' ? { only: [rid] } : {}) }); }
+    const a = e.target.closest('[data-nbadd]'); if (a) { const st = stepsFor(L.byId[rid], L.nbPart); C.closeSheet(); return openEditor('nsteps', null, { part: L.nbPart, order: st.length + 1, ...(L.byId[rid]?.sug ? { only: [rid], sug: true } : a.dataset.nbadd === 'only' ? { only: [rid] } : {}) }); }
     const m = e.target.closest('[data-nbmv]'); if (m) { const st = stepsFor(L.byId[rid], L.nbPart), i = st.findIndex(s => s.id === m.dataset.nbmv), j = i + Number(m.dataset.d); if (j < 0 || j >= st.length) return;
       [st[i], st[j]] = [st[j], st[i]]; for (let k = 0; k < st.length; k++) if (num(st[k].order) !== k + 1) await save(st[k], { order: k + 1 }); return redraw(); }
     const run = e.target.closest('[data-nrun]'); if (run) { C.closeSheet(); doMode(run.dataset.nrun); }
