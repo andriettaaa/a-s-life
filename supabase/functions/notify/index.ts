@@ -546,6 +546,20 @@ async function spfNudge(uid: string, prefs: any, now: { day: string; mins: numbe
   if (!(await claim(uid, 'spf', now.day))) return 0;
   return send(uid, { title: '☀️ Reapply your SPF', body: `UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, url: './#care/skin', tag: 'spf' });
 }
+// Leave on time: the app keeps the leave times of today and tomorrow in prefs.tpLeave (from the place, how she goes and the
+// rain). A push 10 minutes before leaving, once per appointment. No read and no outside call: only her prefs.
+async function leaveNudge(uid: string, prefs: any, now: { day: string; mins: number }) {
+  if (prefs?.notify?.leave?.on === false) return 0;
+  const l = (Array.isArray(prefs?.tpLeave) ? prefs.tpLeave : []).filter((x: any) => x && x.id && x.day === now.day && /^\d{1,2}:\d{2}$/.test(String(x.at || '')));
+  let n = 0;
+  for (const x of l) {
+    const t0 = toMins(String(x.at)) - 10;
+    if (now.mins < t0 || now.mins >= t0 + 15) continue;
+    if (!(await claim(uid, 'leave:' + x.id, now.day))) continue;
+    n += await send(uid, { title: `Leave at ${x.at}`, body: `${String(x.title || 'Appointment').slice(0, 60)} at ${x.time || ''}. ${x.mins ? `About ${x.mins} min ${x.by || ''}`.trim() + '.' : ''}`.trim(), url: `./#plan/week?open=${x.id}`, tag: 'leave:' + x.id });
+  }
+  return n;
+}
 const BUNDLES: Record<string, string[]> = {
   morning: ['routines', 'bodycare', 'morning', 'content', 'reminders', 'shopday', 'eatbf', 'payday', 'skindiary', 'freezer', 'progress', 'period'],
   midday: ['sleepask', 'eatlunch', 'eatsnack', 'bills', 'keepup'],
@@ -564,6 +578,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const dt = dayTimes(prefs, now.day), wkend = ['sat', 'sun'].includes(now.wd);
   const h = Math.floor(now.mins / 60), firstHalf = now.mins % 60 < 30, live = !only && moment('now');
   if (live) { try { await spfNudge(uid, prefs, now, dt.wake); } catch (e) { console.error(e); } }
+  if (live) { try { await leaveNudge(uid, prefs, now); } catch (e) { console.error(e); } }
 
   // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind

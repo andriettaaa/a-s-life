@@ -3543,6 +3543,7 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
   html.sxprinting body { overflow: visible !important; background: #fff !important; }
   html.sxprinting #sxprint { display: block; }
   html.sxprinting #sxprint .sxinv { border: 0; padding: 0; max-width: none; border-radius: 0; font-size: 11pt; }
+}
 /* Social as content strategist (1 to 6): filming day, hook bank, media kit, rate check, trend timer, reply time */
 .scs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
 @media (min-width: 700px) { .scs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scs-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -3610,3 +3611,56 @@ span.asttag.hit, .lcard .meta span.asttag.hit { background: color-mix(in srgb, v
 .altsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
 span.utag.altfound, .lmain span.utag.altfound, .lcard .meta span.utag.altfound { --uc: var(--accent); }
 .lmain small.altfor { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
+/* ---------- Today as planner (tp): tomorrow ready, leave on time, day load, type it, done list, focus ---------- */
+.tp-card { margin-bottom: 10px; }
+.tp-card .lph3 { flex-wrap: wrap; gap: 4px 10px; }
+.tp-card .lrows { margin-top: 4px; }
+.tp-rrow { align-items: center; gap: 8px; }
+.tp-rrow .lmain { flex: 1 1 auto; min-width: 0; }
+.tp-rrow .lmain span { overflow-wrap: anywhere; white-space: normal; }
+.tp-rrow.on .lmain b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.tp-remo { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); font-size: 17px; }
+.tp-leave { display: flex; align-items: center; gap: 12px; }
+.tp-leave + .tp-leave { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tp-leave > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.tp-leave b { font-size: 15.5px; overflow-wrap: anywhere; }
+.tp-leave small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.tp-leaveemo { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.tp-leave.late .tp-leaveemo { background: color-mix(in srgb, #D9534F 22%, var(--surface)); }
+.tp-bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 8px 0 10px; }
+.tp-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.tp-load.full .tp-bar i { background: linear-gradient(90deg, var(--accent), #C9787E); }
+.tp-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-kind { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink); white-space: nowrap; }
+.tp-loadmove { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.tp-loadmove > span:first-child { flex: 1 1 220px; min-width: 0; }
+.tp-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.tp-seg { display: flex; width: 100%; margin: 4px 0 12px; }
+.tp-seg button { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; justify-items: center; padding: 7px 6px; }
+.tp-seg button small { font-weight: 500; font-size: 11px; opacity: .75; }
+.tp-kind-line { margin: 2px 0 8px; color: var(--muted); font-size: 13.5px; }
+.tp-donel { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-donel li { flex: 1 1 170px; display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.tp-donel li.more { justify-content: center; color: var(--muted); }
+.tp-focusbar { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); margin-top: 12px; }
+.tp-focusbar > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.tp-focusbar small { color: var(--muted); font-size: 12.5px; }
+.tp-fico { flex: none; font-size: 22px; }
+.tp-type { display: grid; gap: 6px; margin: 0 0 14px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.tp-type label { font-weight: 700; font-size: 14px; }
+.tp-typerow { display: flex; gap: 8px; }
+.tp-typerow input { flex: 1 1 auto; min-width: 0; }
+.tp-prev { margin: 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.tp-prev.ok { color: var(--ink); font-weight: 600; font-size: 14px; }
+.tp-focus { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px)); background: var(--bg); animation: fade .2s ease; }
+.tp-fbox { width: min(520px, 100%); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.tp-fbox h2 { margin: 0; font-size: clamp(22px, 5vw, 30px); overflow-wrap: anywhere; }
+.tp-fphase { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--muted); font-size: 12px; }
+.tp-fring { --p: 0%; width: min(72vw, 300px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--p), var(--surface-2) 0); position: relative; }
+.tp-fring::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: var(--bg); }
+.tp-fring b { position: relative; font-size: clamp(44px, 14vw, 72px); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tp-fbox.brk .tp-fring { background: conic-gradient(#62973E var(--p), var(--surface-2) 0); }
+.tp-fdone { font-size: 17px; margin: 10px 0; }
+.tp-fbtns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.tp-fbtns .btn { min-width: 130px; }
+.tp-ftasks { margin-bottom: 4px; }
