@@ -3271,3 +3271,43 @@ span.tastetag, .lcard .meta span.tastetag { display: inline-flex; align-items: c
 .msnav { position: absolute; top: 0; bottom: 0; width: 35%; background: none; border: 0; padding: 0; cursor: pointer; z-index: 0; } .msnav.prev { left: 0; } .msnav.next { right: 0; width: 65%; }
 @media (prefers-reduced-motion: reduce) { .mbsq i { transition: none; } .mslow i { animation: none; width: 100%; } }
 .mjtile:not(.txt) span { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 6px 26px; font-size: 12px; line-height: 1.3; color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(transparent, rgb(0 0 0 / .55)); }
+/* Admin as an assistant: expiry radar, warranty, admin year, trip countdown, Today nudges */
+.admgrid { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 14px; align-items: stretch; }
+.admgrid > .admcard { flex: 1 1 320px; min-width: 0; margin: 0; }
+.admcard { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.admcard .lph3 { margin-bottom: 0; }
+.admchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.admchip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.admchip b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admchip small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.admchip.warn { background: color-mix(in srgb, var(--danger, #c0504d) 9%, var(--surface)); border-color: color-mix(in srgb, var(--danger, #c0504d) 35%, var(--line)); }
+.admchip.warn small { color: color-mix(in srgb, var(--danger, #c0504d) 80%, var(--ink)); }
+.admwarn { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; background: color-mix(in srgb, var(--danger, #c0504d) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger, #c0504d) 30%, var(--line)); overflow-wrap: anywhere; }
+.admcard .admwarn { margin: 0; }
+.admbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.admsug { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.admsug > span:first-child { display: grid; gap: 1px; min-width: 0; flex: 1 1 180px; } .admsug small { color: var(--muted); font-size: 12px; }
+.admrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.admrow > div { flex: 1 1 180px; display: grid; gap: 2px; min-width: 0; } .admrow small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.admemo { font-size: 20px; flex: none; width: 28px; text-align: center; }
+.admlinks, .admq { margin: 0 0 12px; }
+.admlink { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.admlink:first-child { border-top: 0; } .admlink > span:first-child { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; } .admlink small { color: var(--muted); font-size: 12px; }
+.admyr { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
+.admyr:first-of-type { border-top: 0; } .admyr > span:last-child { display: grid; gap: 1px; min-width: 0; } .admyr small { color: var(--muted); font-size: 12px; }
+.admyr.now b::after { content: 'now'; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.admyr .admemo { font-size: 17px; width: 24px; }
+.admyadd { flex-wrap: wrap; } .admyadd input { flex: 1 1 160px; min-width: 0; }
+.admnudge { display: grid; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
+.admnudge:first-of-type { border-top: 0; }
+.admnudge p { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; } .admnudge p small { display: block; color: var(--muted); font-size: 12px; }
+.admlinkbtn { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.admtl { margin: 0 0 16px; }
+.admsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.admsteps li { display: grid; gap: 3px; align-content: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
+.admsteps li b { font-size: 13.5px; } .admsteps li small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.admsd { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.admsteps li.now { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.admsteps li.done { opacity: .72; } .admsteps li.done b { text-decoration: line-through; text-decoration-color: var(--muted); }
+.admsteps .admbtns { margin-top: 4px; }
+.admyrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 24px; } .admyrs .admyr:first-of-type { border-top: 1px solid var(--line); } .admyrs .admyr { border-top: 1px solid var(--line); }

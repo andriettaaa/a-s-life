@@ -8803,6 +8803,7 @@ function todayExtras() {
   try { const bx = bodToday(); if (bx) out.routines = bx + (out.routines || ''); } catch (e) { console.error(e); }
   try { const w = worryCard(); if (w) out.routines = w + (out.routines || ''); } catch (e) { console.error(e); }
   try { out.mind = mindToday(); } catch (e) { console.error(e); out.mind = ''; }
+  try { out.admin = admTodayHTML(); } catch (e) { console.error(e); out.admin = ''; }
   return out;
 }
 // Money in your top 4: what the big money card on top doesn't show, the next bills and what is in your pots
@@ -11366,6 +11367,7 @@ function tripsPage(host) {
   host.innerHTML = `<div style="margin-bottom:8px"><button class="btn small ghost" data-act="tripopen" data-v="">${svg(P.left)} All trips</button></div>
     <div class="viewhead"><h1>${esc(tripName(t))}</h1><span class="sub">${esc(shortDate(t.start))} to ${esc(shortDate(tripEnd(t)))} · ${esc(tripWhen(t))}</span></div>
     <div class="dbtns" style="margin-bottom:16px"><button class="btn small" data-act="tripedit">Dates and place</button><button class="btn small" data-act="tripdet">Travel and stay</button><button class="btn small" data-act="trippack">Outfits and packing</button></div>
+    ${tripEnd(t) >= today() ? admTripHTML(t) : ''}
     ${pnStripHTML('pnTravel', 'From your Pinterest board', pnTripMatch(t))}
     <div class="panels">
       ${panel('Travel and stay', det.length ? det.map(([k, v]) => `<p class="dline"><span>${k}</span><b>${esc(v)}</b></p>`).join('') : quiet('Add how you travel, where you stay and your booking numbers.'))}
@@ -11460,6 +11462,293 @@ document.addEventListener('submit', e => {
   if (kind === 'day') { const i = f.dataset.day, ag = JSON.parse(JSON.stringify(t.agenda || {})), [w, ...rest] = txt.split(/\s+(?:at|in|bij|@)\s+/i); ag[i] = [...(ag[i] || []), { id: tid(), t: w, where: rest.join(' '), time: ins.length > 1 ? ins[0].value : '' }]; tripSave(t, { agenda: ag }, 'Added to the day plan'); }
   f.reset();
 });
+/* ---------- Admin as an assistant: expiry radar, trip countdown, warranty vault, saved links, the Dutch admin year,
+   a Sunday quarter hour and the trial alarm ----------
+   Rules on her own data, no AI. Everything is a suggestion she taps: Done, Later, Keep or Let go. What she tapped is kept
+   in prefs.adminNudge (key → { done } or { later: date }), so every device follows and a new end date asks again. */
+const ADM = {};
+// fields that were missing: warranty on gear, fitness gear, devices and purchases; renews on repeats
+(() => {
+  const add = (kind, after, f) => { const fs = KINDS[kind]?.fields; if (!fs || fs.some(x => x.k === f.k)) return; const i = fs.findIndex(x => x.k === after); fs.splice(i >= 0 ? i + 1 : fs.length, 0, f); };
+  add('gear', 'bought', F('warranty', 'Warranty until', 'date', { half: 1, when: D => D.own }));
+  add('fitgear', 'bought', F('warranty', 'Warranty until', 'date', { half: 1, when: D => D.own }));
+  add('devices', 'bought', F('warranty', 'Warranty until', 'date', { half: 1 }));
+  add('ftx', 'returnBy', F('warranty', 'Warranty until (for a device or appliance)', 'date', { half: 1, when: D => !['meal', 'drink', 'none', 'habit'].includes(catFollow(D)) }));
+  add('fbills', 'trialEnds', F('renews', 'Renews or contract ends', 'date', { half: 1 }));
+})();
+const admSt = () => C?.prefs?.().adminNudge || {};
+const admOn = k => { const s = admSt()[k]; return !s || (!s.done && !(s.later && s.later > today())); };
+async function admSet(k, v) {
+  const t = today(), st = { ...admSt(), [k]: { ...v, at: t } };
+  for (const [x, s] of Object.entries(st)) if (s?.at && s.at < addDays(t, -400)) delete st[x];
+  try { await C.savePrefs({ adminNudge: st }); } catch { C.toast('Could not save. Try again.'); }
+}
+const admLeft = d => { const n = diffDays(today(), d); if (n < 0) return 'expired'; if (n === 0) return 'today'; if (n < 14) return plural(n, 'day'); if (n < 60) return plural(Math.round(n / 7), 'week'); const m = Math.round(n / 30.44); return m >= 24 ? plural(Math.round(m / 12), 'year') : plural(m, 'month'); };
+const isSunday = () => fromISO(today()).getDay() === 0;
+
+/* 1. expiry radar: documents, insurances and repeats with an end date */
+function admDocKind(r) {
+  const n = norm(r.name), types = [].concat(r.type || []);
+  if (/passport|paspoort/.test(n)) return { emo: '🛂', label: 'passport', id: 1, travel: 1 };
+  if (/\bid\b|id[ -]?card|id[ -]?kaart|identiteit|identity/.test(n)) return { emo: '🪪', label: 'ID card', id: 1, travel: 1 };
+  if (/rijbewijs|driv|licen[cs]e/.test(n)) return { emo: '🚗', label: 'driving licence', id: 1 };
+  if (/verblijf|residence|visa|visum/.test(n)) return { emo: '🪪', label: r.name, id: 1, travel: 1 };
+  if (types.includes('Identity')) return { emo: '🪪', label: r.name, id: 1 };
+  if (types.includes('Insurance')) return { emo: '🛡️', label: r.name };
+  if (types.includes('Contract')) return { emo: '📝', label: r.name };
+  return { emo: '📄', label: r.name };
+}
+function admRadar() {
+  const t = today(), out = [];
+  for (const d of recs('documents')) if (d.expires && !d.archived) { const k = admDocKind(d); out.push({ r: d, date: d.expires, name: d.name || 'Document', ...k, warn: k.id ? 182 : 91, ahead: k.id ? 122 : 91 }); }
+  for (const i of recs('insurance')) if (i.renews && i.status !== 'Stopped') out.push({ r: i, date: i.renews, name: i.name || 'Insurance', emo: '🛡️', label: i.name || 'insurance', warn: 91, ahead: 91, notice: i.notice });
+  for (const b of recs('fbills')) if (b.ends && b.active !== false) out.push({ r: b, date: b.ends, name: b.name || 'Contract', emo: b.emoji || '📝', label: b.name || 'contract', warn: 91, ahead: 91 });
+  return out.filter(x => x.date >= addDays(t, -60)).sort((a, b) => a.date.localeCompare(b.date));
+}
+const admTravelDocs = () => admRadar().filter(x => x.travel);
+// a trip with a passport or ID that runs out before, or within 6 months after, the last day
+const admTripDocWarn = tr => admTravelDocs().filter(x => x.date < addDays(tripEnd(tr), 182));
+function admRadarHTML() {
+  const l = admRadar(), trips = tripList().filter(tr => tripEnd(tr) >= today());
+  const warns = trips.flatMap(tr => admTripDocWarn(tr).map(x => ({ tr, x })));
+  const chip = x => { const w = diffDays(today(), x.date) <= x.warn; return `<button type="button" class="admchip${w ? ' warn' : ''}" data-act="open" data-id="${x.r.id}"><span>${esc(x.emo)}</span><b>${esc(x.name)}</b><small>${esc(admLeft(x.date))}${w ? ' ⚠️' : ''}</small></button>`; };
+  return `<section class="panel admcard admradar"><div class="lph3"><h3 class="mh">📡 Expiry radar</h3><button class="chip link" data-act="new" data-v="documents">+ Document</button></div>
+    ${warns.map(({ tr, x }) => `<p class="admwarn">✈️ <b>${esc(tripName(tr))}</b> (${esc(shortDate(tr.start))}): your ${esc(x.label)} runs out on ${esc(niceDate(x.date))}${x.date < tr.start ? ', before you leave' : ', within 6 months after your trip'}. Many countries ask for 6 months. Renew it first.</p>`).join('')}
+    ${l.length ? `<div class="admchips">${l.map(chip).join('')}</div><p class="lnone">⚠️ within 6 months for a passport or ID, 3 months for the rest. Add an end date to a document, an insurance or a repeat and it shows here.</p>` : quiet('Add when your passport, ID, licence, contracts and insurances end. The app tells you in time, also before a trip.')}</section>`;
+}
+
+/* 3. trip countdown: steps counted back from the first day, ticks kept on the trip */
+const ADM_STEPS = [
+  { id: 'id', off: -30, emo: '🛂', t: 'Check your passport or ID' },
+  { id: 'book', off: -14, emo: '🏨', t: 'Book your travel and stay' },
+  { id: 'pack', off: -7, emo: '🧳', t: 'Make your packing list' },
+  { id: 'outfits', off: -2, emo: '👗', t: 'Plan your outfits' },
+  { id: 'checkin', off: -1, emo: '🎫', t: 'Check in and put your tickets on your phone' }];
+function admSteps(tr) {
+  const tl = tr.tl || {}, tv = tr.travel || {}, warn = admTripDocWarn(tr), docs = admTravelDocs();
+  return ADM_STEPS.map(s => {
+    const due = addDays(tr.start, s.off), done = !!tl[s.id] || (s.id === 'book' && !!(tv.transport && tv.stay));
+    let note = '';
+    if (s.id === 'id') note = warn.length ? `⚠️ ${warn[0].label} runs out ${shortDate(warn[0].date)}` : docs.length ? `✓ ${docs[0].label} valid until ${shortDate(docs[0].date)}` : 'add it in Documents to check it';
+    if (s.id === 'book') note = tv.transport && tv.stay ? '✓ travel and stay are in' : [!tv.transport && 'no travel yet', !tv.stay && 'no stay yet'].filter(Boolean).join(' · ');
+    if (s.id === 'pack') { const pg = C.tripProgress?.(tr); note = pg?.total ? `packed ${pg.done} of ${pg.total}` : 'nothing on the list yet'; }
+    return { ...s, due, done, note };
+  });
+}
+function admTripHTML(tr) {
+  const steps = admSteps(tr), warn = admTripDocWarn(tr), t = today();
+  return `${warn.map(x => `<p class="admwarn">🛂 Your ${esc(x.label)} runs out on ${esc(niceDate(x.date))}${x.date < tr.start ? ', before you leave' : ', within 6 months after this trip'}. Many countries ask for 6 months. <button class="chip link" data-act="go" data-v="care/docs">Expiry radar</button></p>`).join('')}
+  <section class="panel admcard admtl"><div class="lph3"><h3 class="mh">⏳ Countdown</h3><small class="muted">${steps.filter(s => s.done).length} of ${steps.length} done</small></div>
+    <ol class="admsteps">${steps.map(s => `<li class="${s.done ? 'done' : s.due <= t ? 'now' : ''}"><span class="admsd">T−${-s.off} · ${esc(dayName(s.due))} ${esc(shortDate(s.due))}</span><b>${s.emo} ${esc(s.t)}</b><small>${esc(s.note)}</small>
+      <span class="admbtns">${tick(s.done ? 'Done' : 'To do', s.done, `data-adm="tltick" data-trip="${esc(tr.id)}" data-v="${s.id}"`)}<button class="chip link" data-adm="tlgo" data-trip="${esc(tr.id)}" data-v="${s.id}">Open</button></span></li>`).join('')}</ol></section>`;
+}
+function admTripGo(id, step) {
+  if (step === 'id') return C.go('care/docs');
+  if (step === 'pack') return C.tripPack(id);
+  if (step === 'outfits') return C.tripOutfits ? C.tripOutfits(id) : C.tripPack(id);
+  L.tripId = id; C.go('care/trips'); if (step === 'book' && C.view?.() === 'care/trips') setTimeout(() => tripAct('tripdet'), 300);
+}
+
+/* 4. warranty vault: from the home list, kitchen and fitness gear, devices, nail tools and purchases */
+const ADM_ELEC = /\b(dyson|philips|samsung|apple|iphone|ipad|macbook|imac|airpods|laptop|tablet|e-?reader|kindle|kobo|headphones?|koptelefoon|earbuds|oordopjes|speaker|sonos|bose|jbl|tv|televisie|monitor|printer|camera|gopro|playstation|ps5|xbox|nintendo|smartwatch|garmin|fitbit|stofzuiger|vacuum|blender|airfryer|mixer|kitchenaid|thermomix|nespresso|koffiemachine|coffee machine|espresso|waterkoker|kettle|toaster|magnetron|microwave|wasmachine|washing machine|droger|dryer|föhn|fohn|hair ?dryer|straightener|stijltang|krultang|curler|airwrap|oral-?b|tandenborstel|toothbrush|shaver|scheerapparaat|epilator|ghd|braun|bosch|siemens|miele|sony|lenovo|logitech|charger|oplader|powerbank|router|massage gun|treadmill|loopband|hometrainer|lamp|nail drill|uv lamp|led lamp)\b/i;
+const ADM_ELEC_SHOP = /coolblue|mediamarkt|media markt|\bbcc\b|apple store|expert\b/i;
+const ADM_WKIND = { inventory: 'Home', gear: 'Kitchen', fitgear: 'Fitness', devices: 'Device', nprods: 'Nails', ftx: 'Purchase' };
+function admWarranty() {
+  const t = today(), out = [], covered = new Set();
+  const push = (r, name, bought, elec) => { if (r.warranty) out.push({ r, name, until: r.warranty, bought }); else if (elec && bought && !r.noWarranty && addDays(bought, 730) >= t) out.push({ r, name, until: addDays(bought, 730), bought, sug: 1 }); };
+  const words = r => [r.name, r.brand, r.category, r.type, r.shop].filter(Boolean).join(' ');
+  for (const r of recs('inventory')) if (r.warranty || invStatus(r) === 'Gekocht') { covered.add(r.id); push(r, r.name || 'Product', r.bought, ['Elektronica', 'Apparaten'].includes(r.category) || ADM_ELEC.test(words(r))); }
+  for (const r of recs('gear')) if (r.own) { covered.add(r.id); push(r, r.name || 'Kitchen gear', r.bought, r.category === 'Keukenapparaten' || ADM_ELEC.test(words(r))); }
+  for (const r of recs('fitgear')) if (r.own) { covered.add(r.id); push(r, r.name || 'Fitness gear', r.bought, ['Tech', 'Cardio'].includes(r.category) || ADM_ELEC.test(words(r))); }
+  for (const r of recs('devices')) { covered.add(r.id); push(r, r.name || r.type || 'Device', r.bought, true); }
+  for (const r of recs('nprods')) if (r.warranty) push(r, r.name || 'Nail tool', r.bought);
+  for (const r of recs('ftx')) {
+    const its = [].concat(r.items || []); if (its.some(e => e.id && covered.has(e.id))) continue;
+    const what = its.map(e => e.n).filter(Boolean).join(', '), elec = (num(r.amount) || 0) >= 30 && (ADM_ELEC_SHOP.test(r.name || '') || ADM_ELEC.test(what + ' ' + (r.notes || '')));
+    push(r, what ? `${what}${r.name ? ' · ' + r.name : ''}` : r.name || 'Purchase', r.date, elec);
+  }
+  return out.sort((a, b) => a.until.localeCompare(b.until));
+}
+function admWarrantyHTML() {
+  const t = today(), l = admWarranty(), on = l.filter(x => !x.sug && x.until >= addDays(t, -30)), sug = l.filter(x => x.sug).slice(0, 4);
+  const row = x => `<div class="lrow"><button class="lmain" data-act="open" data-id="${x.r.id}"><b>${esc(x.name)}</b><span>${esc(ADM_WKIND[x.r.kind] || '')} · ${x.until < t ? 'warranty ended ' + esc(shortDate(x.until)) : `until ${esc(niceDate(x.until))} · ${esc(admLeft(x.until))}`}${x.r.receipt ? ' · receipt saved' : ''}</span></button></div>`;
+  return `<section class="panel admcard admwty"><div class="lph3"><h3 class="mh">🧾 Warranty</h3><small class="muted">${plural(on.filter(x => x.until >= t).length, 'item')}</small></div>
+    ${on.length ? `<div class="lrows">${on.map(row).join('')}</div>` : quiet('No warranty dates yet. Add one to a purchase, a device or something on your home list.')}
+    ${sug.length ? `<p class="dsub">Suggested: 2 years from the purchase date</p>${sug.map(x => `<div class="admsug"><span><b>${esc(x.name)}</b><small>bought ${esc(niceDate(x.bought))} · until ${esc(niceDate(x.until))}?</small></span><span class="admbtns"><button class="btn small" data-adm="wtyadd" data-id="${x.r.id}" data-v="${x.until}">Add</button><button class="chip link" data-adm="wtyno" data-id="${x.r.id}">No warranty</button></span></div>`).join('')}` : ''}
+    <p class="lnone">In the EU you have at least 2 years on electronics, and longer when it should last longer. Ask the shop.</p></section>`;
+}
+
+/* 6. read it or let it go: saved links older than a month, oldest first */
+const admLinkAge = r => r.doneAt || r.created || 0;
+const admOldLinks = () => recs('inbox').filter(r => r.status === 'Kept' && !r.readAt && admLinkAge(r) && admLinkAge(r) < Date.now() - 30 * 864e5 && !(r.keptAt && r.keptAt > addDays(today(), -60))).sort((a, b) => admLinkAge(a) - admLinkAge(b));
+function admLinksCard(where) {
+  const l = admOldLinks(); if (!l.length) return '';
+  return `<section class="panel admcard admlinks"><div class="admrow"><span class="admemo">🔗</span><div><b>${plural(l.length, 'saved link')} older than a month</b><small>Read it, keep it or let it go. Three at a time.</small></div><button class="btn small primary" data-adm="links" data-v="${where}">Go through ${Math.min(3, l.length)}</button></div></section>`;
+}
+function admLinksSheet() {
+  let l = admOldLinks().slice(0, 3); const left = new Set(l.map(r => r.id));
+  const body = () => { const now = l.filter(r => left.has(r.id)); return now.length ? `<div class="lrows">${now.map(r => `<div class="admlink"><span><b>${esc(r.title || hostOf(r.url) || r.text || 'Link')}</b><small>${esc([hostOf(r.url), r.why || r.note, 'saved ' + niceDate(iso(new Date(admLinkAge(r))))].filter(Boolean).join(' · '))}</small></span>
+    <span class="admbtns">${r.url ? `<a class="btn small primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-lk="read" data-id="${r.id}">Read now</a>` : `<button class="btn small primary" data-lk="read" data-id="${r.id}">Read now</button>`}<button class="btn small" data-lk="keep" data-id="${r.id}">Keep</button><button class="btn small" data-lk="go" data-id="${r.id}">Let go</button></span></div>`).join('')}</div>` : `<p class="lbig">All done 🎉</p><p class="lnone">${plural(admOldLinks().length, 'old link')} left for another Sunday.</p>`; };
+  const sh = C.sheet({ title: 'Read it or let it go', body: `<div data-lkbody>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-lk]'); if (!b) return; const r = L.byId[b.dataset.id]; if (!r) return;
+    const a = b.dataset.lk; left.delete(r.id); sh.querySelector('[data-lkbody]').innerHTML = body();
+    if (a === 'read') await save(r, { readAt: today() });
+    if (a === 'keep') await save(r, { keptAt: today() });
+    if (a === 'go') { const was = dataOf(r); await save(r, { status: 'Let go', letGoAt: today() }); C.toast('Let go', { label: 'Undo', run: () => put('inbox', r.id, was) }); }
+  });
+}
+
+/* 10. the Dutch admin year: fixed moments, plus the ones a repeat or insurance gives; switch any off or add your own */
+const admRe = (re, kinds = ['fbills', 'insurance']) => kinds.flatMap(recs).filter(r => r.active !== false && r.status !== 'Stopped' && re.test(norm(r.name + ' ' + (r.company || '') + ' ' + (r.type || ''))));
+const admDateOf = r => [r.renews, r.ends].filter(d => d && d >= today()).sort()[0] || '';
+function admYearItems() {
+  const t = today(), y = +t.slice(0, 4), md = (m, d, yy = y) => `${yy}-${m}-${d}`;
+  const next = (m, d) => md(m, d) >= t ? md(m, d) : md(m, d, y + 1);
+  const win = (m1, d1, m2, d2) => { const to = md(m2, d2) >= t ? md(m2, d2) : md(m2, d2, y + 1); return { due: to, from: to.slice(0, 4) + `-${m1}-${d1}` }; };
+  const L0 = [];
+  { const due = next('05', '01'); L0.push({ id: 'tax', emo: '🧾', name: 'Tax return', nl: 'aangifte inkomstenbelasting', due, from: addDays(due, -30), when: 'before 1 May', text: 'File your tax return (aangifte inkomstenbelasting) before 1 May. It opens on 1 March; filing before 1 April gets you an answer by 1 July.' }); }
+  { const due = next('12', '31'); L0.push({ id: 'health', emo: '🏥', name: 'Health insurance switch', nl: 'zorgverzekering', due, from: due.slice(0, 4) + '-11-12', when: 'before 1 January', text: 'The new health insurance premiums are out. Compare and switch before 1 January (zorgverzekering).' }); }
+  { const w = win('01', '01', '01', '31'); L0.push({ id: 'allow', emo: '💶', name: 'Allowances check', nl: 'toeslagen', ...w, when: 'in January', text: 'Check your allowances (toeslagen) for this year: income, rent and who lives with you. Change it at mijntoeslagen.nl.' }); }
+  { const w = win('01', '01', '01', '31'); L0.push({ id: 'risk', emo: '🩺', name: 'Own risk resets', nl: 'eigen risico', ...w, when: 'in January', text: 'Your own risk (eigen risico) starts again from zero on 1 January. Care you need costs you first, up to the amount of your policy.' }); }
+  const car = admRe(/\b(auto|car|fiets|bike|scooter|motor|e-bike)\b/).map(r => [r, admDateOf(r)]).filter(x => x[1]).sort((a, b) => a[1].localeCompare(b[1]))[0];
+  if (car) L0.push({ id: 'car', emo: '🚲', name: `${car[0].name} renewal`, due: car[1], from: addDays(car[1], -30), when: 'renews ' + shortDate(car[1]), text: `${car[0].name} renews on ${niceDate(car[1])}. Compare before it rolls over.`, rid: car[0].id });
+  const en = admRe(/energ|eneco|vattenfall|essent|greenchoice|budget ?energie|engie|vandebron|frank ?energie|tibber|gas|stroom/, ['fbills']).map(r => [r, admDateOf(r)])[0];
+  { const due = en?.[1] || next('10', '01'); L0.push({ id: 'energy', emo: '⚡', name: 'Energy contract check', due, from: addDays(due, -30), when: en?.[1] ? 'contract ends ' + shortDate(due) : 'before winter', text: en?.[1] ? `Your energy contract ends on ${niceDate(due)}. Compare fixed and variable rates before then.` : 'Check your energy contract before winter: compare rates and your monthly advance (voorschot).', rid: en?.[0]?.id }); }
+  // when your pay changes by more than 10%, the allowances need a new income
+  const pay = recs('fincome').filter(r => r.type === 'Pay' && num(r.amount) && r.date).sort((a, b) => b.date.localeCompare(a.date));
+  if (pay.length > 1 && daysAgo(pay[0].date) <= 45 && Math.abs(num(pay[0].amount) - num(pay[1].amount)) > num(pay[1].amount) * 0.1) L0.push({ id: 'allowinc', emo: '💶', name: 'Your pay changed', due: addDays(pay[0].date, 30), from: pay[0].date, when: 'since ' + shortDate(pay[0].date), key: 'yr:allowinc:' + pay[0].id, text: `Your pay went from ${eur(num(pay[1].amount))} to ${eur(num(pay[0].amount))}. Update your income for your allowances (toeslagen) so you don’t pay back later.`, auto: 1 });
+  const P0 = C?.prefs?.().adminYear || {}, off = new Set(P0.off || []);
+  for (const o of P0.own || []) if (o.md) { const [m, d] = o.md.split('-'); const due = next(m, d); L0.push({ id: o.id, emo: '📌', name: o.name, due, from: addDays(due, -(num(o.lead) ?? 30)), when: 'on ' + shortDate(due), text: `${o.name}: ${shortDate(due)}.`, own: 1 }); }
+  return L0.map(x => ({ ...x, key: x.key || `yr:${x.id}:${x.due}`, off: off.has(x.id) })).sort((a, b) => a.due.localeCompare(b.due));
+}
+function admYearHTML(mini) {
+  const t = today(), l = admYearItems().filter(x => !x.off), show = mini ? l.slice(0, 3) : l;
+  const rows = show.map(x => `<div class="admyr${x.from <= t ? ' now' : ''}"><span class="admemo">${x.emo}</span><span><b>${esc(x.name)}</b><small>${esc(x.when)} · ${esc(x.from <= t ? 'now' : admLeft(x.from) === 'today' ? 'today' : 'in ' + admLeft(x.from))}${x.nl ? ' · ' + esc(x.nl) : ''}</small></span></div>`).join('');
+  if (mini) return l.length ? `<p class="dsub">Admin year</p>${rows}` : '';
+  return `<section class="panel admcard admyear"><div class="lph3"><h3 class="mh">🇳🇱 Admin year</h3><button class="chip link" data-adm="yearedit">Edit</button></div>${rows ? `<div class="admyrs">${rows}</div>` : quiet("All moments are switched off.")}<p class="lnone">A nudge on Today a month before each one.</p></section>`;
+}
+function admYearSheet() {
+  const P0 = () => C.prefs().adminYear || {};
+  const body = () => { const p = P0(), off = new Set(p.off || []), l = admYearItems().filter(x => !x.auto);
+    return `<p class="muted">Switch off what is not for you. Your own moments come back every year.</p><div class="lrows">${l.map(x => `<div class="lrow"><span class="lmain"><b>${x.emo} ${esc(x.name)}</b><span>${esc(x.when)}</span></span>${x.own ? `<button class="iconbtn small" data-yx="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">${svg(P.x)}</button>` : tick(off.has(x.id) ? 'Off' : 'On', !off.has(x.id), `data-yon="${esc(x.id)}"`)}</div>`).join('')}</div>
+    <form class="lqadd admyadd" data-yadd><input placeholder="Your own, e.g. Renew parking permit" aria-label="Name"><input type="date" aria-label="Date"><button class="btn small" type="submit">Add</button></form>`; };
+  const sh = C.sheet({ title: 'Admin year', body: `<div data-ybody>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  const put2 = async patch => { await C.savePrefs({ adminYear: { ...P0(), ...patch } }); sh.querySelector('[data-ybody]').innerHTML = body(); };
+  sh.addEventListener('click', e => {
+    const on = e.target.closest('[data-yon]'); if (on) { const off = new Set(P0().off || []), k = on.dataset.yon; off.has(k) ? off.delete(k) : off.add(k); put2({ off: [...off] }); }
+    const x = e.target.closest('[data-yx]'); if (x) put2({ own: (P0().own || []).filter(o => o.id !== x.dataset.yx) });
+  });
+  sh.addEventListener('submit', e => { if (!e.target.closest('[data-yadd]')) return; e.preventDefault(); const [n, d] = e.target.querySelectorAll('input'); if (!n.value.trim() || !d.value) { C.toast('Add a name and a date.'); return; } put2({ own: [...(P0().own || []), { id: 'own' + tid(), name: n.value.trim(), md: d.value.slice(5), lead: 30 }] }); });
+}
+
+/* 12. trial and contract alarm */
+const ADM_TRIAL = /\b(trial|free month|proef|proefperiode|proefabonnement|gratis maand|maand gratis|eerste maand gratis|probeer)/i;
+function admTrialSugs() {
+  const t = today(), bills = recs('fbills').map(b => norm(b.name));
+  return recs('ftx').filter(x => !x.notTrial && x.date >= addDays(t, -45) && ADM_TRIAL.test([x.name, x.notes, ...[].concat(x.items || []).map(e => e.n)].join(' ')))
+    .map(x => ({ x, name: String(x.name || 'Subscription').replace(ADM_TRIAL, '').replace(/[-·:()]+\s*$/, '').trim() || 'Subscription' }))
+    .filter(s => !bills.some(n => n && (n.includes(norm(s.name).split(' ')[0]) || norm(s.name).includes(n))));
+}
+function admAlarms() {
+  const t = today(), out = [];
+  for (const b of recs('fbills')) if (b.active !== false) {
+    const after = `${eur(billAmount(b))} ${fCadence(b) === 'monthly' ? 'a month' : fCadence(b)} after`;
+    if (b.trialEnds && !b.trialKept && !b.cancel && b.trialEnds >= t && diffDays(t, b.trialEnds) <= 3) out.push({ key: `trial:${b.id}:${b.trialEnds}`, b, date: b.trialEnds, text: `⏰ Free trial ends ${diffDays(t, b.trialEnds) === 0 ? 'today' : `in ${plural(diffDays(t, b.trialEnds), 'day')}`}: ${b.name || 'subscription'}, ${after}. Keep or cancel?` });
+    if (b.renews && !b.cancel && b.renews >= t && diffDays(t, b.renews) <= 3) out.push({ key: `renew:${b.id}:${b.renews}`, b, date: b.renews, text: `🔁 ${b.name || 'Contract'} renews ${relDay(b.renews)}: ${eur(billAmount(b))} ${fCadence(b)}. Keep or cancel?` });
+  }
+  return out.filter(x => admOn(x.key));
+}
+
+/* Today: the nudges, a month (or 3 days) ahead, each with its own buttons */
+function admNudges() {
+  const t = today(), out = [];
+  for (const x of admRadar()) { const k = `exp:${x.r.id}:${x.date}`, n = diffDays(t, x.date); if (n <= x.ahead && n >= -30 && admOn(k)) out.push({ key: k, prio: n, html: x.id ? `${x.emo} Your ${esc(x.label)} ${n < 0 ? 'ran' : 'runs'} out on ${esc(niceDate(x.date))}. Renewing takes a few weeks.` : `${x.emo} ${esc(x.name)} ${n < 0 ? 'ended' : 'ends'} on ${esc(niceDate(x.date))}. Renew, compare or cancel in time.${x.notice ? ` Notice period: ${esc(x.notice)}.` : ''}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
+  for (const tr of tripList().filter(tr => tr.start >= t)) {
+    for (const x of admTripDocWarn(tr)) { const k = `tripdoc:${tr.id}:${x.r.id}:${x.date}`; if (admOn(k) && diffDays(t, tr.start) <= 120) out.push({ key: k, prio: -1, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))}: your ${esc(x.label)} runs out on ${esc(niceDate(x.date))}. Many countries ask for 6 months after you return.`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
+    for (const s of admSteps(tr).filter(s => !s.done && s.due <= t)) out.push({ key: `tl:${tr.id}:${s.id}`, prio: diffDays(t, tr.start) - 100, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))} · ${s.emo} ${esc(s.t)}<small>${esc(s.note)}</small>`, trip: tr.id, step: s.id });
+  }
+  for (const x of admWarranty().filter(x => !x.sug && x.until >= t && diffDays(t, x.until) <= 31)) { const k = `wty:${x.r.id}:${x.until}`; if (admOn(k)) out.push({ key: k, prio: diffDays(t, x.until), html: `🧾 ${esc(x.name)}: warranty until ${esc(shortDate(x.until))}. Anything broken?`, btns: [['Fine', 'done'], ['Something is broken', 'broken']], rid: x.r.id }); }
+  for (const x of admAlarms()) out.push({ key: x.key, prio: -2, html: esc(x.text), btns: [['Keep', 'keep'], ['Cancel', 'cancel'], ['Remind tomorrow', 'tomorrow']], rid: x.b.id });
+  for (const s of admTrialSugs().slice(0, 2)) { const k = `trialsug:${s.x.id}`; if (admOn(k)) out.push({ key: k, prio: 5, html: `🔍 Looks like a free trial: <b>${esc(s.name)}</b> (${esc(shortDate(s.x.date))}). Add it, so you hear before it turns paid.`, btns: [['Add as trial', 'addtrial'], ['Not a trial', 'nottrial']], rid: s.x.id, nm: s.name }); }
+  for (const x of admYearItems().filter(x => !x.off && x.from <= t && x.due >= t)) if (admOn(x.key)) out.push({ key: x.key, prio: diffDays(t, x.due) + 10, html: `${x.emo} ${esc(x.text)}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.rid });
+  return out.sort((a, b) => a.prio - b.prio);
+}
+
+/* 11. Sunday quarter hour: up to 3 small jobs, picked by rules */
+function admJobs() {
+  const t = today(), out = [];
+  const exp = admRadar().filter(x => diffDays(t, x.date) <= x.warn && diffDays(t, x.date) >= -30)[0];
+  if (exp) out.push({ id: 'exp:' + exp.r.id, emo: exp.emo, t: `${exp.id ? 'Plan renewing your ' + exp.label : 'Decide on ' + exp.name}: ${diffDays(t, exp.date) < 0 ? 'ended' : 'ends'} ${shortDate(exp.date)}`, open: exp.r.id });
+  const tr = recs('fbills').filter(b => b.active !== false && b.trialEnds && !b.trialKept && !b.cancel && b.trialEnds >= t && diffDays(t, b.trialEnds) <= 14).sort((a, b) => a.trialEnds.localeCompare(b.trialEnds))[0];
+  if (tr) out.push({ id: 'trial:' + tr.id, emo: '⏰', t: `Keep or cancel the ${tr.name} trial (ends ${shortDate(tr.trialEnds)})`, open: tr.id });
+  const rise = recs('fbills').filter(b => b.active !== false).map(b => { const p = recs('ftx').filter(r => r.bill && String(r.bill).split('@')[0] === b.id && num(r.amount)).sort((a, c) => (c.date || '').localeCompare(a.date || '')); return p.length > 1 && num(p[0].amount) > num(p[1].amount) * 1.02 && daysAgo(p[0].date) <= 60 ? { b, from: num(p[1].amount), to: num(p[0].amount) } : null; }).filter(Boolean)[0];
+  if (rise) out.push({ id: 'rise:' + rise.b.id, emo: '📈', t: `Check ${rise.b.name}: went up from ${eur(rise.from)} to ${eur(rise.to)}`, open: rise.b.id });
+  const unf = recs('documents').filter(d => !d.location);
+  if (unf.length) out.push({ id: 'file', emo: '🗂', t: `Note where ${plural(unf.length, 'document')} ${unf.length === 1 ? 'is' : 'are'} kept`, go: 'care/docs', open: unf.length === 1 ? unf[0].id : '' });
+  const lk = admOldLinks();
+  if (lk.length) out.push({ id: 'links', emo: '🔗', t: `Go through ${Math.min(3, lk.length)} of ${plural(lk.length, 'old saved link')}`, links: 1 });
+  const ws = admWarranty().filter(x => x.sug);
+  if (ws.length) out.push({ id: 'wty', emo: '🧾', t: `Add the warranty for ${ws.length === 1 ? ws[0].name : plural(ws.length, "purchase")}`, go: 'care/docs' });
+  return out.slice(0, 3);
+}
+const admSunKey = () => 'q15:' + today();
+function admQuarterHTML() {
+  const jobs = admJobs(), st = admSt()[admSunKey()] || {}, done = new Set(st.ticks || []); if (!jobs.length || st.done) return '';
+  const left = jobs.filter(j => !done.has(j.id));
+  return `<section class="panel admcard admq"><div class="admrow"><span class="admemo">🗂</span><div><b>Sunday 15 minutes</b><small>${left.length ? esc(left.map(j => j.t).join(' · ')) : 'All done for this week ✓'}</small></div><button class="btn small primary" data-adm="q15">${done.size ? `${done.size}/${jobs.length} · Go on` : 'Start'}</button></div></section>`;
+}
+function admQuarterSheet() {
+  const jobs = admJobs();
+  const body = () => { const done = new Set((admSt()[admSunKey()] || {}).ticks || []); return `<p class="muted">Three small jobs, about 5 minutes each. Tick what you did.</p><div class="lrows">${jobs.map(j => `<div class="lrow"><span class="lmain"><b>${j.emo} ${esc(j.t)}</b></span><button class="chip link" data-qo="${esc(j.id)}">Open</button>${tick(done.has(j.id) ? 'Done' : 'To do', done.has(j.id), `data-qt="${esc(j.id)}"`)}</div>`).join('')}</div>`; };
+  const sh = C.sheet({ title: '🗂 Sunday 15 minutes', body: `<div data-qbody>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
+  sh.addEventListener('click', async e => {
+    const tk = e.target.closest('[data-qt]'); if (tk) { const k = admSunKey(), cur = admSt()[k] || {}, s = new Set(cur.ticks || []); s.has(tk.dataset.qt) ? s.delete(tk.dataset.qt) : s.add(tk.dataset.qt); await admSet(k, { ticks: [...s] }); sh.querySelector('[data-qbody]').innerHTML = body(); if (s.size === jobs.length) C.toast('Your admin is done for the week 🎉'); return; }
+    const o = e.target.closest('[data-qo]'); if (!o) return; const j = jobs.find(x => x.id === o.dataset.qo); if (!j) return;
+    C.closeSheet(); if (j.links) admLinksSheet(); else if (j.open) openRecord(j.open); else if (j.go) C.go(j.go);
+  });
+}
+function admTodayHTML() {
+  const l = admNudges(), sun = isSunday(), q = sun ? admQuarterHTML() : '', lk = sun && admOn('links:' + today()) ? admLinksCard('today') : '';
+  if (!l.length && !q && !lk) return '';
+  const btn = (n, [lab, a]) => `<button class="btn small${a === 'done' || a === 'keep' || a === 'addtrial' ? ' primary' : ''}" data-adm="nudge" data-k="${esc(n.key)}" data-v="${a}"${n.rid ? ` data-id="${n.rid}"` : ''}${n.nm ? ` data-nm="${esc(n.nm)}"` : ''}>${esc(lab)}</button>`;
+  const row = n => `<div class="admnudge"><p>${n.open ? `<button type="button" class="admlinkbtn" data-act="open" data-id="${n.open}">${n.html}</button>` : n.html}</p><span class="admbtns">${n.trip ? `<button class="btn small primary" data-adm="tltick" data-trip="${esc(n.trip)}" data-v="${n.step}">Done</button><button class="btn small" data-adm="tlgo" data-trip="${esc(n.trip)}" data-v="${n.step}">Open</button>` : n.btns.map(b => btn(n, b)).join('')}</span></div>`;
+  const shown = L.admAll ? l : l.slice(0, 4);
+  return `${q}${lk}${l.length ? `<section class="panel tblk admtoday" data-tblk="admin"><div class="lph3"><h3 class="mh">Life admin</h3><button class="chip link" data-act="go" data-v="care/docs">Documents</button></div>${shown.map(row).join('')}${l.length > 4 ? `<button class="chip link admmore" data-adm="more">${L.admAll ? 'Show fewer' : `Show ${l.length - 4} more`}</button>` : ''}</section>` : ''}`;
+}
+async function admNudgeAct(b) {
+  const k = b.dataset.k, a = b.dataset.v, r = b.dataset.id ? L.byId[b.dataset.id] : null;
+  if (a === 'done') return admSet(k, { done: 1 });
+  if (a === 'later') { C.toast('Back in a week'); return admSet(k, { later: addDays(today(), 7) }); }
+  if (a === 'tomorrow') { C.toast('Back tomorrow'); return admSet(k, { later: addDays(today(), 1) }); }
+  if (a === 'broken') { await admSet(k, { done: 1 }); if (r) openEditor(r.kind, r.id); return; }
+  if (a === 'keep' && r) { await save(r, k.startsWith('trial:') ? { trialKept: today() } : { checked: today() }); C.toast(`Keeping ${r.name || 'it'}`); return admSet(k, { done: 1 }); }
+  if (a === 'cancel' && r) {
+    const by = [r.trialEnds, r.renews].filter(d => d && d >= today()).sort()[0] || today();
+    await save(r, { cancel: true, tags: [...new Set([...[].concat(r.tags || []), 'cancel soon'])] });
+    await create('tasks', { name: `Cancel ${r.name || 'subscription'}`, date: addDays(by, -1) < today() ? today() : addDays(by, -1), category: 'Finances', status: 'Not started' });
+    C.toast('Marked to cancel, and added to your to-dos'); return admSet(k, { done: 1 });
+  }
+  if (a === 'addtrial' && r) { await admSet(k, { done: 1 }); return openEditor('fbills', null, { type: 'Subscription', name: b.dataset.nm || r.name || '', cadence: 'Monthly', trialEnds: addDays(r.date || today(), 30), anchor: addDays(r.date || today(), 30) }); }
+  if (a === 'nottrial' && r) { await save(r, { notTrial: true }); return admSet(k, { done: 1 }); }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-adm]'); if (!b || !C) return; const a = b.dataset.adm;
+  try {
+    if (a === 'nudge') return await admNudgeAct(b);
+    if (a === 'links') { if (b.dataset.v === 'today') admSet('links:' + today(), { done: 1 }); return admLinksSheet(); }
+    if (a === 'more') { L.admAll = !L.admAll; return C.render(); }
+    if (a === 'q15') return admQuarterSheet();
+    if (a === 'yearedit') return admYearSheet();
+    if (a === 'tltick' || a === 'tlgo') { const tr = tripOf(b.dataset.trip); if (!tr) return; if (a === 'tlgo') return admTripGo(tr.id, b.dataset.v); const tl = { ...(tr.tl || {}) }; tl[b.dataset.v] ? delete tl[b.dataset.v] : (tl[b.dataset.v] = today()); return await tripSave(tr, { tl }, 'Ticked a trip step'); }
+    if (a === 'wtyadd' || a === 'wtyno') { const r = L.byId[b.dataset.id]; if (!r) return; await save(r, a === 'wtyadd' ? { warranty: b.dataset.v } : { noWarranty: true }); C.toast(a === 'wtyadd' ? `Warranty until ${niceDate(b.dataset.v)}` : 'No warranty noted'); return; }
+  } catch (err) { console.error(err); C.toast('Could not save. Try again.'); }
+});
+// the cards on Admin › Documents and Admin › Saved links
+const admDocsTop = () => `<div class="admgrid">${admRadarHTML()}${admWarrantyHTML()}${admYearHTML()}</div>`;
+if (PAGES['care/docs']?.segs?.[0]) PAGES['care/docs'].segs[0].top = admDocsTop;
+if (PAGES['care/saved']?.segs?.[0]?.fill) { const f0 = PAGES['care/saved'].segs[0].fill; PAGES['care/saved'].segs[0].fill = (fill, page) => { f0(fill, page); const c = admLinksCard('saved'); if (c) fill.insertAdjacentHTML('afterbegin', c); }; }
+Object.assign(ADM, { today: admTodayHTML, trip: admTripHTML, yearMini: () => admYearHTML(true) });
 /* ---------- settings that only one section has ---------- */
 const wishBudgetField = () => `<div class="fset"><div><b>Wishlist budget</b><span>What you allow yourself from your wishlists per ${fMode() === 'month' ? 'month' : 'paycheck'} (follows how you plan everyday spending). Purchases with the tag wishlist count against it.</span></div><input class="finp" type="text" inputmode="decimal" step="1" data-fset="wishBudget" value="${fset().wishBudget ?? ''}" placeholder="No budget"></div>`;
 // Apple Health comes in through iPhone Shortcuts that post to the offers function. The Shortcuts themselves are made
@@ -12898,7 +13187,7 @@ function lifeOverview(host) {
   ${innerWidth < 700 ? `<div class="lifeleft">${lifeYearHTML()}${lifeWeekHTML()}</div>` : ''}<div class="panels lifeareas">${innerWidth < 700 ? '' : `<div class="lifeleft wide0">${lifeYearHTML()}${lifeWeekHTML()}</div>`}
     ${panel('Mind', planTile(), ['plan/today', 'My year'])}
     ${panel('Body', bodyTile() || quiet('Nothing for today yet.'), ['body/today', 'Body'])}
-    ${panel('Life admin', `${nt ? `<p class="dline"><span>Next trip</span><b>${esc(tripName(nt))}</b></p>` : quiet('No trip planned.')}${gifts.length ? `<p class="dline"><span>Gift ideas</span><b>${gifts.length}</b></p>` : ''}`, ['care/trips', 'Trips'])}
+    ${panel('Life admin', `${nt ? `<p class="dline"><span>Next trip</span><b>${esc(tripName(nt))}</b></p>` : quiet('No trip planned.')}${gifts.length ? `<p class="dline"><span>Gift ideas</span><b>${gifts.length}</b></p>` : ''}${admYearHTML(true)}`, ['care/trips', 'Trips'])}
     ${panel('Wishlists', `${typeof wishTile === 'function' ? wishTile() : ''}${orders.length ? `<p class="dline"><span>On the way</span><b>${plural(orders.length, 'order', 'orders')}</b></p>` : ''}`, ['wish/today', 'Wishlists'])}
   </div>`;
 }
