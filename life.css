@@ -2975,3 +2975,29 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .secbar.mobtabs .mtico svg { width: 20px; height: 20px; }
 .secbar.mobtabs.many { gap: 2px; }
 .secbar.mobtabs.many button { font-size: 10.5px; padding: 7px 0; letter-spacing: -.01em; }
+/* Settings › Tabs as a tree you drag (⋮⋮); a group takes its pages along. Levels sit 0, 26 and 52px in. */
+.ttree { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; min-width: 0; }
+.ttree .tkids { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.tnode { min-width: 0; }
+.tnode:not(.open) > .tkids { display: none; }
+.tnode.l1, .tnode.l2 { margin-left: 26px; }
+.trow { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 8px 5px 2px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.tnode.l0 > .trow { background: var(--surface-2); border-radius: 10px; border-bottom: 0; }
+.tnode.ticked > .trow { box-shadow: inset 3px 0 0 var(--accent); }
+.thandle { flex: none; width: 26px; height: 34px; display: grid; place-items: center; color: var(--muted); font-size: 15px; letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 8px; }
+.thandle:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.tfold { flex: none; width: 22px; height: 30px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; cursor: pointer; display: grid; place-items: center; }
+button.tfold::before { content: '▸'; }
+.tnode.open > .trow > button.tfold::before { content: '▾'; }
+.trow .seti { flex: none; }
+.tlab { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tlab b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnode.open > .trow .thint { display: none; }
+.trow .settog { flex: none; }
+.ttick { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.tnode.tdrag > .trow { opacity: .45; }
+.tph { height: 0; border-top: 3px solid var(--accent); border-radius: 3px; margin: 2px 0; }
+.tghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; max-width: 70vw; padding: 7px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tdragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+@media (max-width: 480px) { .trow { gap: 4px; padding-right: 6px; } .trow .settog { font-size: 12px; } }
