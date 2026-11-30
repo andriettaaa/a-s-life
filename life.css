@@ -2045,6 +2045,18 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .retrow .lmain { flex: 1; min-width: 140px; display: grid; } .retrow small { color: var(--muted); }
 .buykinds { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin-bottom: 6px; } .buykinds .chip { flex: none; }
 .buykinds .chip[aria-pressed="true"], .buycl .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* eating out from a purchase: the Wat at je? sheet, the box on the purchase, the sort card */
+.eatbox { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); flex-wrap: wrap; }
+.eatbox .lmain { flex: 1 1 160px; min-width: 0; display: grid; } .eatbox .lmain span { color: var(--muted); font-size: 13px; }
+.eathead { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.eatsheet { display: grid; gap: 8px; min-width: 0; } .eatsheet > * { min-width: 0; max-width: 100%; } .eatsheet .dsub { margin-top: 8px; } .eatsheet .dbtns { margin: 0; } .eatsheet .finp[type="search"] { width: 100%; }
+.seg.eatseg { display: flex; width: 100%; } .seg.eatseg button { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
+.eatrow { width: 100%; cursor: pointer; font: inherit; color: inherit; padding-left: 12px; } .eatrow .lmain { flex: 1; min-width: 0; display: grid; } .eatrow .lmain span { color: var(--muted); font-size: 13px; }
+.eatrow .lside { flex: none; color: var(--muted); font-size: 13px; }
+.eatrow[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } .eatrow[aria-pressed="true"] .lside { color: var(--accent); font-weight: 700; }
+.eatkcal { display: flex; align-items: center; gap: 10px; margin-top: 4px; } .eatkcal label { flex: 1; font-size: 14px; } .eatkcal input { width: 110px; flex: none; }
+.flout { margin: 4px 0 8px; padding: 0 12px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; } .flout b { color: var(--ink); font-weight: 600; }
+.sortcard.eatcard { background: linear-gradient(135deg, #8a5a2b, #c98a4a); }
 .buyline { display: flex; gap: 6px; align-items: center; } .buyline .finp { flex: 1; min-width: 0; }
 .buybar { height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; margin-top: 8px; } .buybar i { display: block; height: 100%; background: var(--accent); }
 .buyrow { flex-wrap: wrap; } .buycl { flex-basis: 100%; display: grid; gap: 6px; padding-top: 6px; }

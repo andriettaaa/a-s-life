@@ -3,6 +3,8 @@
 // "account" is optional: the name of the account in the app; give each Wallet card its own automation with it.
 // It saves the purchase in Money › Spending with the category (and account) you gave that shop last time,
 // then sends a notification with what is left in that category, and warns at 80% and 100% of a budget.
+// At a food place (a category like Lunch or Eating out, a well-known food shop, or a place you logged a meal at before)
+// the notification asks "Wat at je bij ...?" and opens the app on that purchase with the Wat at je? sheet.
 // Secrets: SPEND_TOKEN, SPEND_USER_ID, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Turn off "Verify JWT" for this function.
 import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
 import webpush from 'npm:web-push@3.6.7';
@@ -23,6 +25,9 @@ const localDay = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz
 const num = (v: unknown) => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
 const eur = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(n);
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+// food places, kept the same as EAT_CAT and EAT_SHOP in life.js
+const EAT_CAT = /lunch|\beten\b|uit eten|eating out|restaurant|take.?away|afhaal|food on the go|ontbijt|breakfast|dinner|diner|coffee|koffie|caf[eé]/i;
+const EAT_SHOP = /\bcaf[eé]\b|bagel|lunch|bakker|restaurant|pizz|sushi|starbucks|mc ?donald|burger king|\bkfc\b|subway|anne ?& ?max|coffee company|thuisbezorgd|uber ?eats|deliveroo|la place|friteshuis|febo|domino|new york pizza|wagamama|doppio/i;
 
 // "€ 1.234,56", "12.50", "-€3,20" → 1234.56, 12.5, 3.2
 function parseAmount(v: unknown) {
@@ -56,7 +61,7 @@ Deno.serve(async req => {
 
     const { data: p } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
     const cfg = p?.data?.notify || {}, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), day = localDay(tz);
-    const { data: rows, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['ftx', 'fcats', 'fset', 'faccounts', 'frules']);
+    const { data: rows, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['ftx', 'fcats', 'fset', 'faccounts', 'frules', 'eatplaces']);
     if (error) throw error;
     const recs: Rec[] = (rows || []).map((r: any) => ({ ...(r.data || {}), id: r.id, kind: r.kind }));
     const tx = recs.filter(r => r.kind === 'ftx').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.created) || 0) - (Number(a.created) || 0));
@@ -100,8 +105,13 @@ Deno.serve(async req => {
         break;
       }
     }
+    // a food place: the same rules as the app (life.js eatPlaceOf), plus the places you logged a meal at before
+    const catName = String(cat?.name || ''), place = merchant.replace(/^(ccv|sumup|zettle|izettle|sq|bck|pay\.nl|mollie|adyen)\s*[*_.]+\s*/i, '').replace(/\s{2,}.*$/, '').trim() || merchant;
+    const ep = recs.find(r => r.kind === 'eatplaces' && (norm(r.key || r.name) === norm(place) || (Array.isArray(r.bank) && r.bank.includes(norm(data.name)))));
+    const food = !!ep?.n || (!!catName && EAT_CAT.test(catName) && !/boodschap|grocer|supermarkt/i.test(catName)) || EAT_SHOP.test(merchant);
     let got = 0;
     if (hush) {}
+    else if (cfg.applepay?.on !== false && food) got = await send(uid, { title: `🥪 Wat at je bij ${ep?.name || place}?`, body: [`${eur(amount)} at ${merchant}`, ep?.usual ? `Your usual: ${ep.usual}. Tap to add it to your food log, or pick something else.` : 'Tap to add it to your food log.', category ? left : '', warn].filter(Boolean).join('\n'), url: `./#money/spending?open=eat-${id}`, tag: 'spend-' + id });
     else if (cfg.applepay?.on !== false) got = await send(uid, { title: `${eur(amount)} at ${merchant}`, body: [category ? left : 'Saved. Tap to pick a category; next time it goes there by itself.', warn, cfg.sortNudge !== false ? '🛍 Tap to say what you bought.' : ''].filter(Boolean).join('\n'), url: `./#money/spending?open=${id}`, tag: 'spend-' + id });
     else if (warn) got = await send(uid, { title: 'Budget', body: [warn, left].join('\n'), url: `./#money/spending?open=${id}`, tag: 'budget' });
     // only now, after a device really got it, the warning counts as sent
