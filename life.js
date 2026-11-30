@@ -598,10 +598,17 @@ const KINDS = {
     one: 'meal', many: 'Meals', mainOnly: true,
     fields: [F('slot', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], keep: 1, seg: 1, main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }), F('plate', 'Your plate', 'plate', { main: 1 }),
       F('recipe', 'From your recipes', 'rectiles', { main: 1 }), F('ing', 'Or from your pantry (an apple, a banana…)', 'rel', { to: 'ingredients', multi: 1, main: 1 }), F('what', 'Or just write what you eat', 'text', { main: 1 }), F('away', 'Eating out', 'check', { half: 1, main: 1 }),
+      F('place', 'Where', 'text', { half: 1, main: 1, when: D => D.away }), F('paid', 'Paid', 'money', { half: 1, main: 1, when: D => D.away }), F('kcal', 'Calories', 'num', { half: 1, main: 1, when: D => D.away }),
       F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], keep: 1, seg: 1, main: 1 }),
       F('ate', 'Eaten', 'check', { half: 1 }), F('photo', 'Photo of what you ate', 'photo'), F('notes', 'Notes', 'long')],
     title: r => ((r.parts || []).length > 1 ? partsTitle(r.parts) : '') || relName(r.recipe) || relNames(r.ing).join(', ') || r.what || (r.away ? 'Not at home' : '') || r.slot || 'Meal',
-    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot, r.fromLeft ? 'leftover' : ''].filter(Boolean).join(' · ')
+    sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot, r.fromLeft ? 'leftover' : '', r.away && r.place ? 'at ' + r.place : ''].filter(Boolean).join(' · ')
+  },
+  // places you eat out: your usual there, and the menu the night round looks up (needsFill)
+  eatplaces: {
+    one: 'place to eat', many: 'Places to eat',
+    fields: [F('name', 'Place'), F('city', 'City', 'text', { half: 1 }), F('usual', 'Your usual', 'text', { half: 1 }), F('usualKcal', 'Calories of your usual', 'num', { half: 1 }), F('notes', 'Notes', 'long')],
+    sorts: [['-last', 'Last visit'], ['name', 'A to Z']], sub: r => [r.city, r.usual ? 'usually ' + r.usual : '', (r.menu || []).length ? plural(r.menu.length, 'dish', 'dishes') + ' on the menu' : ''].filter(Boolean).join(' · ')
   },
   mealprep: {
     one: 'meal prep', many: 'Meal prep', facet: 'status',
@@ -9197,6 +9204,7 @@ function openEditor(kind, id, preset = {}) {
   const D = r ? JSON.parse(JSON.stringify(dataOf(r))) : { created: Date.now(), ...preset };
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
+  if (kind === 'ftx' && r) D._id = r.id;
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
   useFormFix(kind, r, D);
@@ -9452,6 +9460,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'blowsheet') { const b = L.byId[d.id]; if (!b) return; sh.querySelector('[data-chk="low"]')?.click(); const on = !!D.low; const btn = sh.querySelector('[data-act="blowsheet"]'); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.innerHTML = on ? svg(P.check) + ' Running low' : 'Running low?'; } return save(b, { low: on }).then(() => C.toast(on ? 'On the running low list' : 'Taken off the running low list')); }
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
+    if (d.buyk === 'eatout') { D._eatGo = true; sh.querySelector('[data-save]')?.click(); return; }
     if (d.buyk) { D._buyk = d.buyk; redraw('items'); return; }
     if (d.followall !== undefined) { D._buyall = true; redraw('items'); return; }
     if (d.mealk) { if (d.mealk === 'ingredients') D._buyk = 'ingredients'; else if (d.mealk === 'other') D._buyall = true; else { D.meal = { ...(D.meal || {}), k: d.mealk, what: '', do: [] }; } redraw('items'); return; }
@@ -9510,6 +9519,7 @@ function openEditor(kind, id, preset = {}) {
         if (kind === 'ftx') await buysApply(r ? [].concat(r.items || []) : [], out);
         if (kind === 'ftx') await followApply(sid, out);
         C.closeSheet(); C.toast('Saved');
+        if (kind === 'ftx' && D._eatGo) setTimeout(() => eatSheet(sid), 60);
       } catch (err) { console.error(err); msg.textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
   });
@@ -9902,6 +9912,8 @@ document.addEventListener('click', e => { if (!C) return; if (e.target.closest?.
 // kinds that open straight in the editor (forms more than things to look at)
 const EDIT_FIRST = new Set(['ftx', 'fincome', 'nlog', 'checkin', 'journal', 'suplog', 'drinklog', 'cyclelog', 'skinlog', 'nsteps', 'fset', 'calnote', 'sleep', 'meals']);
 function openRecord(id) {
+  // a notification after a payment at a food place: #money/spending?open=eat-<purchase id> opens Wat at je?
+  if (/^eat-/.test(id || '')) { const t = L.byId[id.slice(4)]; if (!t) return false; eatSheet(t.id); return true; }
   const r = L.byId[id]; if (!r) return false;
   if (r.kind === 'recipes') openRecipe(r); else if (r.kind === 'ftx' && toSort(r)) sortGo(r.id, (r.items || []).length ? '' : guessKind(r)); else if (EDIT_FIRST.has(r.kind)) openEditor(r.kind, id); else viewRecord(r);
   return true;
@@ -10842,7 +10854,7 @@ function guessKind(tx) {
   return learned || SHOP_GUESS.find(([re]) => re.test(n))?.[1] || '';
 }
 // a purchase still to sort: an everyday purchase of the last three weeks with no products linked, not skipped
-const toSort = r => r.kind === 'ftx' && fEveryday(r) && !r.sorted && (!(r.items || []).length || r.items.some(e => !e.id)) && (num(r.amount) || 0) > 0 && r.date >= addDays(today(), -21) && r.date <= today() && !(r.category && L.byId[r.category]?.nospend);
+const toSort = r => r.kind === 'ftx' && fEveryday(r) && !r.sorted && (!(r.items || []).length || r.items.some(e => !e.id)) && (num(r.amount) || 0) > 0 && r.date >= addDays(today(), -21) && r.date <= today() && !(r.category && L.byId[r.category]?.nospend) && !eatLinked(r);
 const buySortList = () => recs('ftx').filter(toSort).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 // returns: every purchase with a return-by date, until she says returned or keep; a returned one waits for its refund
 const refundOf = r => recs('fincome').concat(recs('ftx').filter(x => (num(x.amount) || 0) < 0)).find(x => x.date >= (r.retOn || r.date) && Math.abs(Math.abs(num(x.amount) || 0) - (num(r.retAmount) || num(r.amount) || 0)) < 0.02 && norm(shopOfTx(x.name) || x.name || '').includes(norm(shopOfTx(r.name) || r.name || '').split(' ')[0]));
@@ -10851,16 +10863,23 @@ function sortCardHTML(where) {
   const l = buySortList(), rt = returnList().filter(r => r.returned || r.returnBy <= addDays(today(), 3));
   if (!l.length && !rt.length) return '';
   const x = l[0], k = x ? guessKind(x) : '', shop = x ? (shopOfTx(x.name) || x.name || 'Purchase') : '';
-  const card = x ? `<div class="sortcard"><small>🛍 ${plural(l.length, 'purchase')} to sort</small><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(dayName(x.date))} ${esc(niceDate(x.date))}${(x.items || []).length ? ` · 🧾 receipt read: ${plural(x.items.length, 'product')}, check them` : k ? ` · probably ${esc(buyLabel(k).toLowerCase())}` : ''}</span>
+  const card = x && !(x.items || []).length && eatPlaceOf(x) ? eatCardHTML(x, l) : x ? `<div class="sortcard"><small>🛍 ${plural(l.length, 'purchase')} to sort</small><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(dayName(x.date))} ${esc(niceDate(x.date))}${(x.items || []).length ? ` · 🧾 receipt read: ${plural(x.items.length, 'product')}, check them` : k ? ` · probably ${esc(buyLabel(k).toLowerCase())}` : ''}</span>
     <div class="sortbtns">${k ? `<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}" data-v="${k}">${BUY_EMO[k] || '＋'} Add to ${esc(buyLabel(k).toLowerCase())}</button>` : ''}<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}">${k ? 'Other list' : 'What did you buy?'}</button><button type="button" class="btn small sortskip" data-act="sortskip" data-id="${x.id}">Not a product</button>${l.length > 1 ? '<button type="button" class="btn small sortskip" data-act="sortall">⚡ Sort all at once</button>' : ''}${l.some(y => y.date < addDays(today(), -7)) ? `<button type="button" class="btn small sortskip" data-act="sortold">Skip ${plural(l.filter(y => y.date < addDays(today(), -7)).length, 'older one')}</button>` : ''}${ONLINE_SHOP.test(norm(shop)) && !recs('orders').some(o => o.tx === x.id) ? `<button type="button" class="btn small sortgo" data-act="ordtrack" data-id="${x.id}">📦 Track it</button>` : ''}</div></div>` : '';
   const rets = rt.slice(0, 3).map(r => { const ref = r.returned && refundOf(r); return `<div class="retrow"><span>↩️</span><span class="lmain"><b>${esc(relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name)}</b><small>${r.returned ? (ref ? 'Refund received ✓' : `Refund of ${eur(num(r.retAmount) || num(r.amount))} expected`) : `Return by ${esc(niceDate(r.returnBy))} · ${relDay(r.returnBy)}`}</small></span>${r.returned ? '' : `<button class="btn small primary" data-act="retdone" data-id="${r.id}">Returned</button><button class="btn small" data-act="retkeep" data-id="${r.id}">Keep it</button>`}</div>`; }).join('');
   return `<div class="sortwrap ${where}">${card}${rets ? `<div class="retlist">${rets}</div>` : ''}</div>`;
 }
+// a purchase at a food place asks what you ate: your usual in one tap, or the sheet
+function eatCardHTML(x, l) {
+  const place = eatPlaceName(x), u = eatUsual(x);
+  return `<div class="sortcard eatcard"><small>${EAT_EMO} ${plural(l.length, 'purchase')} to sort</small><b>Wat at je bij ${esc(place)}?</b><span>${esc(eur(num(x.amount)))} · ${esc(dayName(x.date))} ${esc(niceDate(x.date))}${u ? ` · usually ${esc(u.w)}` : ''}</span>
+    <div class="sortbtns">${u ? `<button type="button" class="btn small sortgo" data-act="eatusual" data-id="${x.id}">${EAT_EMO} ${esc(u.w)}${u.kcal != null ? ` · ${esc(kcalTxt(u.kcal))}` : ''}</button>` : ''}<button type="button" class="btn small sortgo" data-act="eatgo" data-id="${x.id}">${u ? 'Something else' : `${EAT_EMO} Pick what you ate`}</button><button type="button" class="btn small sortskip" data-act="sortgo" data-id="${x.id}">Products instead</button><button type="button" class="btn small sortskip" data-act="sortskip" data-id="${x.id}">Skip</button>${l.length > 1 ? '<button type="button" class="btn small sortskip" data-act="sortall">⚡ Sort all at once</button>' : ''}</div></div>`;
+}
 // all purchases to sort on one sheet: tap the list it belongs to (that opens it with the list chosen), or Not a product
 function sortAllSheet() {
-  const draw = () => { const l = buySortList(); return l.length ? `<div class="lrows">${l.map(x => { const k = guessKind(x), shop = shopOfTx(x.name) || x.name || 'Purchase'; return `<div class="lrow sortrow"><span class="lmain"><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(niceDate(x.date))}${k ? ' · probably ' + esc(buyLabel(k).toLowerCase()) : ''}</span></span>${k ? `<button type="button" class="chip" data-sallgo="${x.id}" data-v="${k}">${BUY_EMO[k]} ${esc(buyLabel(k))}</button>` : `<button type="button" class="chip" data-sallgo="${x.id}">What?</button>`}<button type="button" class="chip" data-sallskip="${x.id}" aria-label="Not a product">✕</button></div>`; }).join('')}</div>` : '<p class="lnone">✓ All sorted.</p>'; };
+  const draw = () => { const l = buySortList(); return l.length ? `<div class="lrows">${l.map(x => { const k = guessKind(x), shop = shopOfTx(x.name) || x.name || 'Purchase', eat = !(x.items || []).length && eatPlaceOf(x); return `<div class="lrow sortrow"><span class="lmain"><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(niceDate(x.date))}${eat ? ' · food on the go' : k ? ' · probably ' + esc(buyLabel(k).toLowerCase()) : ''}</span></span>${eat ? `<button type="button" class="chip" data-salleat="${x.id}">${EAT_EMO} Wat at je?</button>` : k ? `<button type="button" class="chip" data-sallgo="${x.id}" data-v="${k}">${BUY_EMO[k]} ${esc(buyLabel(k))}</button>` : `<button type="button" class="chip" data-sallgo="${x.id}">What?</button>`}<button type="button" class="chip" data-sallskip="${x.id}" aria-label="Not a product">✕</button></div>`; }).join('')}</div>` : '<p class="lnone">✓ All sorted.</p>'; };
   const sh = C.sheet({ title: `🛍 ${plural(buySortList().length, 'purchase')} to sort`, body: `<div data-sall>${draw()}</div>`, foot: '<button class="btn" data-sallold>Skip older than 7 days</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
   sh.addEventListener('click', async e => {
+    const ea = e.target.closest('[data-salleat]'); if (ea) { C.closeSheet(); setTimeout(() => eatSheet(ea.dataset.salleat), 30); return; }
     const g = e.target.closest('[data-sallgo]'); if (g) { C.closeSheet(); sortGo(g.dataset.sallgo, g.dataset.v || ''); return; }
     const k = e.target.closest('[data-sallskip]'); if (k) { const r = L.byId[k.dataset.sallskip]; if (r) { await save(r, { sorted: true }); sh.querySelector('[data-sall]').innerHTML = draw(); } return; }
     if (e.target.closest('[data-sallold]')) { const old = buySortList().filter(y => y.date < addDays(today(), -7)); L.batch = true; try { for (const y of old) await save(y, { sorted: true }); } finally { L.batch = false; } sh.querySelector('[data-sall]').innerHTML = draw(); C.toast(`Skipped ${plural(old.length, 'purchase')}`); }
@@ -10923,9 +10942,10 @@ function followHTML(D, fk) {
   // what you bought here before, so a usual buy is one tap
   const usual = {}; for (const x of recs('ftx')) if (x.id !== D.id && x.meal?.what && x.meal.k === m.k && norm(shopOfTx(x.name) || x.name || '') === shop) usual[x.meal.what] = (usual[x.meal.what] || 0) + 1;
   const us = Object.entries(usual).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, n]) => `<button type="button" class="chip" data-mealusual="${esc(w)}">⭐ ${esc(w)}${n > 1 ? ` <small>${n}×</small>` : ''}</button>`).join('');
-  const seg = `<div class="seg" role="group" aria-label="What was it">${[['meal', '🍽 A meal'], ['drink', '☕ A drink'], ['ingredients', '🛒 Groceries'], ['other', 'Other']].map(([k, l]) => `<button type="button" data-mealk="${k}" aria-pressed="${m.k === k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg" role="group" aria-label="What was it">${[['meal', `${EAT_EMO} ${EAT_LABEL}`], ['drink', '☕ A drink'], ['ingredients', '🛒 Groceries'], ['other', 'Other']].map(([k, l]) => `<button type="button" data-mealk="${k}" aria-pressed="${m.k === k}">${l}</button>`).join('')}</div>`;
   if (m.k === 'drink') return `${seg}<p class="dsub">What did you drink?</p><div class="lwrap">${DRINKS_GO.map(x => `<button type="button" class="chip" data-mealwhat="${x}" aria-pressed="${m.what === x}">${esc(x)}</button>`).join('')}${us}</div>
     <button type="button" class="chip lcheck" data-mealdo="drinks" aria-pressed="${m.do.includes('drinks')}">${m.do.includes('drinks') ? svg(P.check) : ''}💧 Count it in today’s drinks</button>`;
+  if (m.k === 'meal') return `${seg}${eatBoxHTML(D) || `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} Wat at je?</b><span>Your usual, earlier dishes or the menu, into your food log</span></span><button type="button" class="btn small primary" data-buyk="eatout">Wat at je?</button></div>`}${more}`;
   return `${seg}<p class="dsub">What did you eat?</p><input class="finp" data-mealin value="${esc(m.what || '')}" placeholder="A wrap and a smoothie" aria-label="What did you eat">${us ? `<div class="lwrap">${us}</div>` : ''}
     <div class="seg fseg2" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-mealslot="${s}" aria-pressed="${m.slot === s}">${s}</button>`).join('')}</div>
     <p class="dsub">What do you want to do with it?</p><div class="lwrap">${MEAL_DO.map(([k, l]) => `<button type="button" class="chip" data-mealdo="${k}" aria-pressed="${m.do.includes(k)}">${l}</button>`).join('')}</div>
@@ -10946,8 +10966,9 @@ async function followApply(id, out) {
 }
 // food on the go: what lunch and eating out cost this month, and what you buy most, with a way to make it at home
 function foodGoStats() {
-  const m0 = today().slice(0, 7), tx = recs('ftx').filter(x => (x.date || '').startsWith(m0) && (x.meal?.k === 'meal' || catFollow(x) === 'meal'));
+  const m0 = today().slice(0, 7), tx = recs('ftx').filter(x => (x.date || '').startsWith(m0) && (x.meal?.k === 'meal' || x.eatMeal || catFollow(x) === 'meal'));
   const sum = fSum(tx), n = tx.length, top = {}; for (const x of recs('ftx').filter(x => x.meal?.k === 'meal' && x.meal.what && x.date >= addDays(today(), -60))) top[norm(x.meal.what)] = { w: x.meal.what, n: (top[norm(x.meal.what)]?.n || 0) + 1 };
+  for (const m of recs('meals').filter(m => m.tx && m.away && m.what && !L.byId[m.tx]?.meal?.what && m.date >= addDays(today(), -60))) top[norm(m.what)] = { w: m.what, n: (top[norm(m.what)]?.n || 0) + 1 };
   return { sum, n, per: n ? sum / n : 0, often: Object.values(top).filter(x => x.n >= 3).sort((a, b) => b.n - a.n) };
 }
 function foodGoPanel(wrap = panel) {
@@ -10958,6 +10979,126 @@ function foodGoPanel(wrap = panel) {
       <span class="advbtns">${r ? `<button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Open</button>` : `<button type="button" class="btn small primary" data-gohome="${esc(o.w)}">Try at home</button>`}</span></div>`; }).join('')}`);
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-gohome]'); if (!b || !C) return; const w = b.dataset.gohome; create('recipes', { name: w, totry: true, notes: 'You often buy this. Make a batch on Sunday for 3 lunches: it keeps 3 days in the fridge.' }).then(() => C.toast('Added to recipes to try')).catch(() => C.toast('Could not save. Try again.')); });
+/* eating out from a purchase (DESIGN: Eating out from a purchase): a purchase at a food place asks what you ate,
+   with your usual there one tap away, earlier dishes, the place's menu when the night round found it, or your own words.
+   It becomes a meal in your food log (away, place, amount paid, calories when known), linked both ways (meal.tx, ftx.eatMeal). */
+const EAT_EMO = '🥪', EAT_LABEL = 'Eten buiten de deur';
+const EAT_CAT = /lunch|\beten\b|uit eten|eating out|restaurant|take.?away|afhaal|food on the go|ontbijt|breakfast|dinner|diner|coffee|koffie|caf[eé]/i, EAT_NOT = /boodschap|grocer|supermarkt/i;
+const EAT_SHOP = /\bcaf[eé]\b|bagel|lunch|bakker|restaurant|pizz|sushi|starbucks|mc ?donald|burger king|\bkfc\b|subway|anne ?& ?max|coffee company|thuisbezorgd|uber ?eats|deliveroo|la place|friteshuis|febo|domino|new york pizza|wagamama|doppio/i;
+// the place of a bank line: the line without the card terminal prefix when it reads as a name, else one of your shops in it
+const eatPlaceName = t => { const raw = String(t?.name || '').replace(/^(ccv|sumup|zettle|izettle|sq|bck|pay\.nl|mollie|adyen)\s*[*_.]+\s*/i, '').replace(/\s{2,}.*$/, '').trim(); return (raw && raw.length <= 32 && !/\d{3,}/.test(raw) ? raw : shopOfTx(t?.name) || raw) || 'this place'; };
+const eatKey = t => norm(eatPlaceName(t));
+const eatPlaceRec = t => { const k = eatKey(t), raw = norm(t?.name); return recs('eatplaces').find(p => norm(p.key || p.name) === k || [].concat(p.bank || []).includes(raw)); };
+const eatMealsAt = t => { const k = eatKey(t); return recs('meals').filter(m => m.away && m.what && (norm(m.place) === k || (m.tx && L.byId[m.tx] && eatKey(L.byId[m.tx]) === k))); };
+// a food place: a category like Lunch or Eating out, a well-known food shop, or a place you logged a meal at before
+function eatPlaceOf(t) {
+  if (!t || (t.kind && t.kind !== 'ftx')) return false;
+  const c = titleOf(L.byId[t.category] || {}) || '';
+  if (c && EAT_CAT.test(c) && !EAT_NOT.test(c)) return true;
+  if (EAT_SHOP.test(t.name || '')) return true;
+  return !!eatPlaceRec(t)?.n || eatMealsAt(t).length > 0;
+}
+const eatMealOf = t => (t?.eatMeal && L.byId[t.eatMeal]) || (t?.id ? recs('meals').find(m => m.tx === t.id) : null) || null;
+const eatLinked = t => !!eatMealOf(t);
+// the meal from the time of the purchase, else its category, else the time of day
+function eatSlotOf(t) {
+  const hm = /^(\d{1,2}):/.exec(t.time || ''); let h = hm ? +hm[1] : null;
+  if (h == null && t.created && iso(new Date(t.created)) === t.date) h = new Date(t.created).getHours();
+  if (h == null) { const c = titleOf(L.byId[t.category] || {}) || ''; if (/breakfast|ontbijt/i.test(c)) return 'Breakfast'; if (/lunch/i.test(c)) return 'Lunch'; if (/dinner|diner|uit eten/i.test(c)) return 'Dinner'; h = t.date === today() ? new Date().getHours() : 12; }
+  return h < 5 ? 'Snack' : h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack';
+}
+// what you had here before: your usual first, then the most frequent, then the most recent
+function eatBefore(t) {
+  const by = {}, pl = eatPlaceRec(t);
+  for (const m of eatMealsAt(t)) { const k = norm(m.what), o = by[k] || (by[k] = { w: m.what, n: 0, last: '', kcal: null }); o.n++; if ((m.date || '') >= o.last) { o.last = m.date || ''; if (num(m.kcal) != null) o.kcal = num(m.kcal); } }
+  if (pl?.usual && !by[norm(pl.usual)]) by[norm(pl.usual)] = { w: pl.usual, n: 0, last: '', kcal: num(pl.usualKcal) };
+  const u = norm(pl?.usual || '');
+  return Object.entries(by).sort(([a, x], [b, y]) => (b === u) - (a === u) || y.n - x.n || y.last.localeCompare(x.last)).map(([k, o]) => ({ ...o, usual: k === u }));
+}
+const eatUsual = t => { const b = eatBefore(t); return b.find(x => x.usual) || (b[0]?.n >= 2 ? b[0] : null); };
+const kcalTxt = k => num(k) != null ? `${Math.round(num(k))} kcal` : '';
+// earlier eating-out dishes anywhere, and your recipes, for the search
+function eatSearch(q) {
+  q = norm(q); if (q.length < 2) return [];
+  const seen = new Set(), out = [];
+  for (const m of recs('meals').filter(m => m.away && m.what && m.what !== 'Not at home').sort((a, b) => (b.date || '').localeCompare(a.date || ''))) { const k = norm(m.what); if (seen.has(k) || !k.includes(q)) continue; seen.add(k); out.push({ w: m.what, kcal: num(m.kcal), sub: m.place || 'eaten out' }); }
+  for (const r of recs('recipes').filter(r => !r.archived)) { const n = titleOf(r), k = norm(n); if (seen.has(k) || !k.includes(q)) continue; seen.add(k); let kc = null; try { const x = nutriOf(r); if (x.counted || x.own) kc = x.per.kcal; } catch {} out.push({ w: n, kcal: kc, sub: 'recipe' }); }
+  return out.sort((a, b) => (norm(a.w).startsWith(q) ? 0 : 1) - (norm(b.w).startsWith(q) ? 0 : 1)).slice(0, 8);
+}
+// the place remembers your usual (one tap next time) and the names it has on your bank lines
+async function eatRemember(t, what, kcal, slot) {
+  const pl = eatPlaceRec(t), raw = norm(t.name), bank = [...new Set([...[].concat(pl?.bank || []), raw].filter(Boolean))].slice(-10);
+  const d = { name: pl?.name || eatPlaceName(t), key: eatKey(t), bank, usual: what, usualSlot: slot, n: (num(pl?.n) || 0) + 1, last: t.date || today(), ...(kcal != null ? { usualKcal: kcal } : {}) };
+  if (pl) { const o = { ...dataOf(pl), ...d }; if (kcal == null) delete o.usualKcal; await put('eatplaces', pl.id, o); } else await create('eatplaces', d);
+}
+async function eatSave(t, { slot, what, kcal }) {
+  const cur = eatMealOf(t), data = { date: t.date || today(), slot, what, away: true, ate: true, place: eatPlaceName(t), paid: num(t.amount) || 0, tx: t.id, ...(kcal != null ? { kcal: Math.round(kcal) } : {}) };
+  let id = cur?.id;
+  if (cur) { const o = { ...dataOf(cur), ...data }; if (kcal == null) delete o.kcal; await put('meals', cur.id, o); } else id = await create('meals', data);
+  await save(L.byId[t.id] || t, { eatMeal: id });
+  await eatRemember(t, what, kcal, slot);
+  return id;
+}
+// one tap from the sort card: your usual at this place
+async function eatQuick(txId) {
+  const t = L.byId[txId], u = t && eatUsual(t); if (!u) return eatSheet(txId);
+  try { await eatSave(t, { slot: eatSlotOf(t), what: u.w, kcal: u.kcal }); C.toast(`${EAT_EMO} ${u.w} is in your food log`); } catch (e) { console.error(e); C.toast('Could not save. Try again.'); }
+  C.render();
+}
+// the night round looks up the public menu of the place (no AI in the app)
+async function eatMenuAsk(t) {
+  const pl = eatPlaceRec(t), city = pl?.city || C.prefs().place?.name || '', name = pl?.name || eatPlaceName(t);
+  const ask = { needsFill: true, fillMiss: ['menu'], fillAsked: today(), fillHow: `Find the public menu of the food place "${name}"${city ? ` in or near ${city}` : ''} (the bank line says "${t.name || name}"). Use the place's own site or a public menu page from 2016 or later. Save menu as a list [{n, kcal, p}]: n the dish name as on the menu, kcal the calories only when the menu or the place gives them (else leave kcal out, never guess), p the price in euros when listed. Fill city when you find it. When there is no public menu, leave menu empty.` };
+  if (pl) await put('eatplaces', pl.id, { ...dataOf(pl), ...ask }); else await create('eatplaces', { name, key: eatKey(t), bank: [norm(t.name)].filter(Boolean), ...(city ? { city } : {}), ...ask });
+}
+function eatSheet(txId) {
+  const t0 = L.byId[txId]; if (!t0) return;
+  const cur = eatMealOf(t0), u = eatUsual(t0);
+  const S = { slot: cur?.slot || eatSlotOf(t0), what: cur?.what || u?.w || '', kcal: cur ? num(cur.kcal) : u?.kcal ?? null, q: '' }; S.kcalPick = S.kcal != null;
+  const place = eatPlaceName(t0);
+  const row = (x, sub) => `<button type="button" class="lrow eatrow" data-eatpick="${esc(x.w)}" data-k="${x.kcal != null ? Math.round(x.kcal) : ''}" aria-pressed="${norm(S.what) === norm(x.w)}"><span class="lmain"><b>${esc(x.w)}</b><span>${esc(sub)}</span></span><span class="lside">${norm(S.what) === norm(x.w) ? '✓' : esc(kcalTxt(x.kcal))}</span></button>`;
+  const res = () => { const l = eatSearch(S.q); return l.length ? `<div class="lrows">${l.map(x => row(x, [x.sub, kcalTxt(x.kcal)].filter(Boolean).join(' · '))).join('')}</div>` : S.q.trim().length > 1 ? `<p class="lnone">“${esc(S.q.trim())}” goes in as you typed it.</p>` : ''; };
+  const msg = () => { const w = S.q.trim() || S.what; return w ? `${EAT_EMO} ${esc(S.slot)}: <b>${esc(w)}</b>` : 'Tap what you ate, or type it.'; };
+  const draw = () => {
+    const t = L.byId[txId] || t0, pl = eatPlaceRec(t), before = eatBefore(t), menu = [].concat(pl?.menu || []).filter(x => x && x.n);
+    return `<p class="eathead">${EAT_EMO} <b>${esc(place)}</b> · ${esc(eur(num(t.amount)))} · ${esc(dayName(t.date))} ${esc(niceDate(t.date))}</p>
+      <div class="seg fseg2 eatseg" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-eatslot="${s}" aria-pressed="${S.slot === s}">${s}</button>`).join('')}</div>
+      ${before.length ? `<p class="dsub">Before at ${esc(place)}</p><div class="lrows">${before.slice(0, 6).map(x => row(x, [x.usual ? '⭐ your usual' : '', x.n > 1 ? `${x.n}×` : x.n ? 'once' : '', x.last ? 'last ' + niceDate(x.last) : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+      ${menu.length ? `<p class="dsub">On the menu</p><div class="lrows">${menu.slice(0, 30).map(x => row({ w: x.n, kcal: num(x.kcal) }, [num(x.p) ? eur(num(x.p)) : '', kcalTxt(x.kcal)].filter(Boolean).join(' · ') || 'from the menu')).join('')}</div>`
+        : pl?.needsFill ? '<p class="lnone">🔎 The night round looks up the menu of this place. Its dishes show up here.</p>' : '<div class="dbtns"><button type="button" class="btn small" data-eatmenu>🔎 Look up the menu</button></div>'}
+      <p class="dsub">Type something else</p>
+      <input class="finp" type="search" data-eatq value="${esc(S.q)}" placeholder="A bagel with salmon, a poke bowl…" autocomplete="off" aria-label="What did you eat">
+      <div data-eatres>${res()}</div>
+      <div class="eatkcal"><label for="eat-kcal">Calories (if you know)</label><input id="eat-kcal" class="finp" type="number" inputmode="numeric" min="0" step="10" data-eatkcal value="${S.kcal != null ? Math.round(S.kcal) : ''}" placeholder="kcal"></div>
+      <p class="lnone" data-eatmsg>${msg()}</p>`;
+  };
+  const sh = C.sheet({ title: 'Wat at je?', body: `<div class="eatsheet" data-eatbody>${draw()}</div>`, foot: `${cur ? '<button class="btn" data-eatdel>Remove</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Not now</button><button class="btn primary" data-eatok>${cur ? 'Save' : 'Add to my food log'}</button>` });
+  const box = sh.closest('#scrim') || sh, body = sh.querySelector('[data-eatbody]'), redraw = () => { body.innerHTML = draw(); };
+  box.addEventListener('input', e => {
+    // calories that came with a picked dish go when you type another one; calories you typed stay
+    if (e.target.matches('[data-eatq]')) { S.q = e.target.value; if (S.q.trim() && S.kcalPick) { S.kcal = null; S.kcalPick = false; const k = body.querySelector('[data-eatkcal]'); if (k) k.value = ''; } body.querySelector('[data-eatres]').innerHTML = res(); body.querySelector('[data-eatmsg]').innerHTML = msg(); }
+    if (e.target.matches('[data-eatkcal]')) { S.kcal = e.target.value === '' ? null : num(e.target.value); S.kcalPick = false; }
+  });
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.eatslot) { S.slot = d.eatslot; redraw(); return; }
+    if (d.eatpick != null) { S.what = d.eatpick; S.q = ''; if (d.k !== '' || S.kcalPick) { S.kcal = d.k !== '' ? num(d.k) : null; S.kcalPick = d.k !== ''; } redraw(); return; }
+    if (b.hasAttribute('data-eatmenu')) { try { await eatMenuAsk(L.byId[txId] || t0); C.toast('🔎 The night round looks up the menu'); } catch { C.toast('Could not save. Try again.'); } redraw(); return; }
+    if (b.hasAttribute('data-eatdel')) { const m = eatMealOf(L.byId[txId] || t0); try { if (m) await del(m.id); const t = L.byId[txId]; if (t) { const o = dataOf(t); delete o.eatMeal; await put('ftx', t.id, o); } C.closeSheet(); C.toast('Removed from your food log'); C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
+    if (b.hasAttribute('data-eatok')) {
+      const what = (S.q.trim() || S.what || '').trim(); if (!what) { body.querySelector('[data-eatmsg]').textContent = 'Tap what you ate, or type it first.'; body.querySelector('[data-eatq]')?.focus(); return; }
+      b.disabled = true;
+      try { await eatSave(L.byId[txId] || t0, { slot: S.slot, what: what[0].toUpperCase() + what.slice(1), kcal: S.kcal }); C.closeSheet(); C.toast(`${EAT_EMO} ${cur ? 'Saved' : 'Added to your food log'}`); C.render(); }
+      catch (err) { console.error(err); b.disabled = false; body.querySelector('[data-eatmsg]').textContent = 'Could not save. Try again.'; }
+    }
+  });
+}
+// the purchase shows its meal (or the question) inside What you bought
+function eatBoxHTML(D) {
+  const id = D._id || D.id, m = id ? eatMealOf({ ...D, id }) : null;
+  if (m) return `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} ${esc(m.slot || 'Meal')}: ${esc(m.what || titleOf(m))}</b><span>In your food log${num(m.kcal) != null ? ' · ' + kcalTxt(m.kcal) : ''}</span></span><button type="button" class="btn small" data-buyk="eatout">Edit</button></div>`;
+  return eatPlaceOf(D) ? `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} Food on the go?</b><span>Wat at je bij ${esc(eatPlaceName(D))}?</span></span><button type="button" class="btn small primary" data-buyk="eatout">Wat at je?</button></div>` : '';
+}
 function buysEditor(D) {
   const LISTS = ['ingredients', 'closet', 'beauty', 'fitgear'], fk = D._buyall || D._buyk ? '' : catFollow(D);
   if (fk && !LISTS.includes(fk) && !(D.items || []).length) return `<div class="buys">${followHTML(D, fk)}</div>`;
@@ -10976,7 +11117,7 @@ function buysEditor(D) {
   const list = k === 'ingredients' ? recs('ingredients').filter(r => r.list && !have.has('ingredients:' + r.id)).slice(0, 14) : [];
   const pct = tot ? Math.min(100, 100 * sum / tot) : 0;
   return `<div class="buys">
-    <div class="buykinds" role="group" aria-label="Which list">${BUY_KINDS.filter(([x]) => x !== 'wishes').map(([x, l]) => `<button type="button" class="chip" data-buyk="${x}" aria-pressed="${k === x}">${BUY_EMO[x]} ${esc(l)}</button>`).join('')}</div>
+    ${eatBoxHTML(D)}<div class="buykinds" role="group" aria-label="Which list">${BUY_KINDS.filter(([x]) => x !== 'wishes').flatMap(([x, l]) => [`<button type="button" class="chip" data-buyk="${x}" aria-pressed="${k === x}">${BUY_EMO[x]} ${esc(l)}</button>`, ...(x === 'supplements' ? [`<button type="button" class="chip" data-buyk="eatout" aria-pressed="false">${EAT_EMO} ${esc(EAT_LABEL)}</button>`] : [])]).join('')}</div>
     ${us.length ? `<p class="dsub">Your usual here</p><div class="lwrap">${us.map(e => `<button type="button" class="chip" data-buyadd="${e.k}" data-id="${e.id}" data-v="${esc(e.n)}">${esc(foodEmoOr(e))} ${esc(e.n)}</button>`).join('')}</div>` : ''}
     ${list.length ? `<p class="dsub">On your shopping list</p><div class="lwrap">${list.map(r => `<button type="button" class="chip" data-buyadd="ingredients" data-id="${r.id}" data-v="${esc(titleOf(r))}">☐ ${esc(titleOf(r))}</button>`).join('')}</div>` : ''}
     ${rows ? `<div class="lrows">${rows}</div>` : '<p class="lnone">Tap what you bought, type it in one line, or add a receipt photo and the night round reads it.</p>'}
@@ -11495,6 +11636,8 @@ document.addEventListener('click', async e => {
     case 'fafford': fAfford(fState()); break;
     case 'fchip': case 'frepeat': { const x = L.byId[d.id]; if (x) fQuick(x); break; }
     case 'sortgo': sortGo(d.id, d.v); break;
+    case 'eatgo': case 'eatedit': eatSheet(d.id); break;
+    case 'eatusual': await eatQuick(d.id); break;
     case 'ordtrack': { const t = L.byId[d.id]; if (!t) break; const id = await orderFromDraft({ shop: shopOfTx(t.name) || t.name, name: `${shopOfTx(t.name) || t.name} order`, price: num(t.amount), ordered: t.date }, { tx: t.id }); C.render(); if (id) setTimeout(() => openRecord(id), 300); break; }
     case 'fixmode': L.fixMode = d.v; C.render(); break;
     case 'occpay': { const st = fState(), o = fOccs(addDays(st.start, -40), addDays(st.t, 60)).find(x => x.key === d.v); if (o && !o.paid) { await fPayOcc(o); C.render(); } break; }
@@ -16882,7 +17025,10 @@ const drinkOf = (d, k) => k === 'water' ? num(waterOn(d)?.glasses) || 0 : num(nl
 async function drinkSet(d, k, v) { if (k === 'water') { const w = waterOn(d); try { w ? await put('water', w.id, { ...dataOf(w), glasses: v }) : await create('water', { date: d, glasses: v }); } catch {} return; } await nlSet({ [k]: v, ...(k === 'soda' || k === 'juice' ? { nosoda: false } : {}) }, d); }
 function foodLog(host) {
   const t = L.flDay || today(), meals = recs('meals').filter(m => m.date === t), g = sodaGoal(), wg = Number(C.prefs().waterGoal) || 8;
-  const slot = s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(titleOf).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button><button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.map(x => pcheckHTML(x, { name: m.length > 1 })).join('')}${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
+  // a meal eaten out shows the place and what you paid: 🥪 Lunch: Bagel zalm · €9,50 at Lunch Bagels
+  const flOut = x => x.away && (x.place || num(x.paid)), flName = x => flOut(x) ? `${EAT_EMO} ${titleOf(x)}` : titleOf(x);
+  const flLine = x => `<p class="flout">${EAT_EMO} ${esc(x.slot || 'Meal')}: <b>${esc(titleOf(x))}</b>${num(x.paid) ? ' · ' + esc(eur(num(x.paid))) : ''}${x.place ? ' at ' + esc(x.place) : ''}${num(x.kcal) != null ? ' · ' + esc(kcalTxt(x.kcal)) : ''}</p>`;
+  const slot = s => { const m = meals.filter(x => inSlot(x, s)); return `<div class="lrow"><span class="lmain"><b>${esc(s)}</b><span>${esc(m.map(flName).join(', ') || 'nothing planned')}</span></span><span class="wpbtns">${m.map(x => `<button class="chip ${x.ate ? 'on' : ''}" data-flate="${x.id}">${x.ate ? 'Eaten ✓' : 'Eaten'}</button>${x.tx && L.byId[x.tx] ? `<button class="chip" data-act="eatedit" data-id="${x.tx}" aria-label="Edit what you ate">✏️</button>` : ''}<button class="chip" data-act="open" data-id="${x.id}">${x.photo ? '📷 ✓' : '📷'}</button>`).join('')}${m.length ? '' : `<button class="chip" data-flnew="${esc(s)}">+ What I ate</button>`}</span></div>${m.filter(flOut).map(flLine).join('')}${m.map(x => pcheckHTML(x, { name: m.length > 1 })).join('')}${m.filter(x => x.photo).map(x => `<img class="flphoto" referrerpolicy="no-referrer" src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}`; };
   const cnt = ([k, l, e]) => { const v = drinkOf(t, k); return `<div class="drink"><span>${e}</span><b>${esc(l)}</b><span class="drinkn"><button class="iconbtn small" data-drink="${k}" data-v="-1" aria-label="Less">${svg(P.minus)}</button><b>${v}</b><button class="iconbtn small" data-drink="${k}" data-v="1" aria-label="More">${svg(P.plus)}</button></span></div>`; };
   const sweet = drinkOf(t, 'soda') + drinkOf(t, 'juice');
   const last7 = dayList(7).map(d => [wdShort(d), drinkOf(d, 'soda') + drinkOf(d, 'juice')]);
