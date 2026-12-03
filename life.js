@@ -5363,7 +5363,7 @@ function fcMonthCard(where) {
   const nums = [[d.saved > 0 ? '💰' : '🌿', d.saved > 0 ? 'Saved' : 'Left over', fcE(d.saved > 0 ? d.saved : Math.max(0, d.left))],
     d.top ? [d.top.diff < 0 ? '📉' : '📈', `${titleOf(d.top.c)} vs usual`, `${d.top.diff < 0 ? '−' : '+'}${fcE(Math.abs(d.top.diff))}`] : ['🧾', 'Spent in total', fcE(d.out)],
     ['🚫💸', 'No-spend days', String(d.noSpend)]];
-  return `<section class="panel ${where === 'today' ? 'tblk' : 'mpanel'} fccard fcmonth"><div class="fchead"><span class="fcemo">📅</span><div><b>${esc(fMonthName(m, { month: 'long' }))}</b><small>Your month in money</small></div></div>
+  return `<section class="panel ${where === 'today' ? 'tblk' : 'mpanel'} fccard fcmcard"><div class="fchead"><span class="fcemo">📅</span><div><b>${esc(fMonthName(m, { month: 'long' }))}</b><small>Your month in money</small></div></div>
     <div class="fcnums">${nums.map(([e, l, v]) => `<div class="fcnum"><span>${e}</span><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>
     <p class="fcwin"><b>Win:</b> ${esc(d.win)}</p>
     <div class="fcbtns"><button type="button" class="btn small" data-act="go" data-v="money/reviews">See the month</button><button type="button" class="btn small" data-fc="monthseen" data-v="${m}">Got it</button></div></section>`;
