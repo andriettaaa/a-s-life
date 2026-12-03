@@ -13655,7 +13655,9 @@ function dayPlan(d = today()) {
   const taken = recs('suplog').filter(l => l.date === d), supAt = { AM: w + 35, Midday: lunchAt, PM: bed - 45 }, supSub = { AM: 'morning', Midday: 'lunch', PM: 'evening' };
   // one line per moment of the day; the sheet ticks them one by one
   const sups = recs('supplements').filter(x => !x.finished && inRoutineUse(x)), isTaken = (sp, tm) => taken.some(l => l.supplement === sp.id && (l.time || 'AM') === tm);
-  for (const tm of ['AM', 'Midday', 'PM']) {
+  // morning and evening supplements are a step in the routine (her choice, 3 Dec 2026); lunch keeps its own line
+  const supsAt = tm => sups.filter(sp => [].concat(sp.times?.length ? sp.times : ['AM']).includes(tm));
+  for (const tm of ['Midday']) {
     const list = sups.filter(sp => [].concat(sp.times?.length ? sp.times : ['AM']).includes(tm)); if (!list.length) continue;
     const n = list.filter(sp => isTaken(sp, tm)).length;
     add({ key: 'sup:' + tm, min: supAt[tm], label: 'Supplements ' + supSub[tm], sub: list.length === 1 ? list[0].name : `${n} of ${list.length}`, prog: n / list.length, moment: tm, done: n === list.length, type: 'sup', sups: list.map(sp => ({ sp, tm, on: isTaken(sp, tm) })),
@@ -13683,12 +13685,14 @@ function dayPlan(d = today()) {
     const extras = []; try { const ps = slotOn(d, eve); if (ps.length) extras.push({ key: 'skin:' + (eve ? 'PM' : 'AM'), name: `🧴 Skincare${ps.length > 1 ? ` (${ps.length})` : ''}`, go: 'care/skin' }); } catch {}
     if (oilOn) extras.push({ key: 'oil:' + (eve ? 'PM' : 'AM'), name: '💅 Cuticle oil' });
     for (const e of extras) e.done = ticked.has(e.key);
+    { const tm = eve ? 'PM' : 'AM', sl = supsAt(tm); if (sl.length) { const open = () => sl.filter(sp => !isTaken(sp, tm)); extras.push({ key: 'sup:' + tm, name: `💊 Supplements${sl.length > 1 ? ` (${sl.length})` : ''}`, done: !open().length,
+      toggle: async () => { const o = open(); for (const sp of o.length ? o : sl) await toggleSupp(sp.id, tm); } }); } }
     if (!steps.length && !extras.length) continue;
     const n = steps.filter(routineDone).length + extras.filter(e => e.done).length, all = steps.length + extras.length;
-    add({ key: 'routine:' + k, min, label, sub: `${n} of ${all}${extras.length ? ' · incl. ' + extras.map(e => e.key.startsWith('skin') ? 'skincare' : 'oil').join(', ') : ''}`, prog: n / all, done: n === all, type: 'routine', steps, extras, act: async () => {
-      const open = steps.filter(r => !routineDone(r)), openX = extras.filter(e => !e.done);
-      if (!open.length && !openX.length) { for (const r of steps) await toggleDay(r); if (extras.length) await dpSave(d, { done: [...ticked].filter(x => !extras.some(e => e.key === x)) }); return; }
-      for (const r of open) await toggleDay(r); if (openX.length) await dpSave(d, { done: [...new Set([...ticked, ...openX.map(e => e.key)])] }); } });
+    add({ key: 'routine:' + k, min, label, sub: `${n} of ${all}${extras.length ? ' · incl. ' + extras.map(e => e.key.startsWith('skin') ? 'skincare' : e.key.startsWith('sup') ? 'supplements' : 'oil').join(', ') : ''}`, prog: n / all, done: n === all, type: 'routine', steps, extras, act: async () => {
+      const open = steps.filter(r => !routineDone(r)), openX = extras.filter(e => !e.done), keyed = l => l.filter(e => !e.toggle);
+      if (!open.length && !openX.length) { for (const r of steps) await toggleDay(r); for (const e of extras.filter(e => e.toggle)) await e.toggle(); if (keyed(extras).length) await dpSave(d, { done: [...ticked].filter(x => !extras.some(e => e.key === x)) }); return; }
+      for (const r of open) await toggleDay(r); for (const e of openX.filter(e => e.toggle)) await e.toggle(); if (keyed(openX).length) await dpSave(d, { done: [...new Set([...ticked, ...keyed(openX).map(e => e.key)])] }); } });
   }
   // mood and energy, one tap in the evening; the week review on Sunday
   try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${nl.mood} · energy ${String(nl.energy).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
@@ -13897,6 +13901,7 @@ function dpSheet(key, mode = '') {
     else if (b.hasAttribute('data-dpother')) { C.closeSheet(); const m = recs('meals').find(m => m.date === d && m.slot === x.slot); m ? openEditor('meals', m.id) : openEditor('meals', null, { date: d, slot: x.slot }); if (!x.done) x.act?.(); }
     else if (b.dataset.dping) { const ing = L.byId[b.dataset.dping]; if (ing) { C.closeSheet(); mealFromPantry(x, ing); } }
     else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
+    else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
     else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
     else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
