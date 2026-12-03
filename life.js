@@ -4873,7 +4873,7 @@ const cardOwed = a => { const d = cardDebt(a); return d ? fDebtBal(d) : a?.type 
 // purchases this pay without a category: pick one per line; other unsorted lines with the same name get it too
 function fUnsorted() {
   const s = fStart(), t = today(), cats = catsByUse().sort((a, b) => (a.nospend ? 1 : 0) - (b.nospend ? 1 : 0));
-  const list = () => recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0));
+  const list = () => recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date >= ASK_FROM && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0));
   const opts = `<option value="">Category</option>${cats.map(c => `<option value="${c.id}">${esc(titleOf(c))}${c.nospend ? ' (not spending)' : ''}</option>`).join('')}`;
   const body = () => { const l = list(); return l.length ? `<p class="lnone">${plural(l.length, 'purchase')} this pay without a category. Pick one: other purchases with the same name get it too.</p><div class="lrows">${l.map(x => `<div class="lrow funs"><span class="lmain"><b>${esc(x.name || 'Purchase')}</b><span>${esc(niceDate(x.date))} · ${eur(num(x.amount) || 0)}</span></span><select class="pill" data-unscat="${x.id}" aria-label="Category for ${esc(x.name || 'purchase')}">${opts}</select></div>`).join('')}</div>` : quiet('Everything this pay has a category. 🎉'); };
   const sh = C.sheet({ title: 'Not sorted', body: '<div data-unsbody></div>', foot: '<div class="spacer"></div><button class="btn" data-close>Done</button>' });
@@ -5290,7 +5290,7 @@ const fcFixedMonth = () => fcBills().reduce((n, b) => n + fPerMonth(b), 0);
 /* 1 · money date: every Sunday from 09:00, ten minutes. Sort, look at next week's bills, pick this week's fun money */
 const FC_FUN = /fun|going out|eating out|restaurant|take ?away|drinks|\bbar\b|cinema|entertain|hobby|leuk|uit eten|uitgaan|shopping|clothes|kleding|treat|beauty/i;
 const fcFunCats = () => { const p = fcP().funCats, cats = recs('fcats').filter(c => !c.nospend); return p?.length ? cats.filter(c => p.includes(c.id)) : cats.filter(c => FC_FUN.test(c.name || '')); };
-const fcUnsorted = () => { const s = fStart(), t = today(); return recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0)); };
+const fcUnsorted = () => { const s = fStart(), t = today(); return recs('ftx').filter(x => fEveryday(x) && x.date >= s && x.date >= ASK_FROM && x.date <= t && (!x.category || !L.byId[x.category])).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.amount) || 0) - (num(a.amount) || 0)); };
 const fcNextWeek = () => { const t = today(); return fOccs(addDays(t, 1), addDays(t, 7)).filter(o => !o.paid && !o.skipped); };
 // on Sunday the fun money is for the week that starts tomorrow
 const fcFunWeek = () => new Date().getDay() === 0 ? addDays(today(), 1) : weekMon(today());
@@ -8773,7 +8773,7 @@ function hmValuables() {
   return out;
 }
 const HM_INV_ROOMS = ['Woonkamer', 'Slaapkamer', 'Keuken', 'Werkkamer', 'Badkamer', 'Entree', 'Balkon', 'Overig'];
-function hmInvSugs() { const skip = new Set(hmP().hmInvSkip || []), linked = new Set(recs('hinv').map(r => r.src).filter(Boolean)), from = addDays(today(), -365);
+function hmInvSugs() { const skip = new Set(hmP().hmInvSkip || []), linked = new Set(recs('hinv').map(r => r.src).filter(Boolean)), from = [addDays(today(), -365), ASK_FROM].sort()[1];
   return recs('ftx').filter(x => num(x.amount) >= 50 && (x.date || '') >= from && !x.bill && !x.debt && !skip.has(x.id) && !linked.has(x.id) && !/rent|huur|insur|verzeker|grocer|boodschap|supermarkt|albert heijn|\bah\b|jumbo|lidl|aldi|\bplus\b|dirk|tank|fuel|energie|zorg/i.test((x.name || '') + ' ' + relName(x.category))).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function hmInvCard() {
   const v = hmValuables(), tot = v.reduce((n, x) => n + x.value, 0), rooms = new Set(v.map(x => x.room)), sug = hmInvSugs().length;
@@ -10742,7 +10742,6 @@ function wpBody(step, wk) {
     const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8), tot = prev.reduce((n, t) => n + (num(t.amount) || 0), 0);
     const goals = recs('fgoals').filter(g => !g.done), pots = fAccs().filter(a => num(a.potGoal));
     const wishReady = recs('wishes').filter(r => WISHY.wishes(r) && r.since && (num(r.waitFrom) || Date.parse(r.since)) + (num(r.wait) || 0) * 36e5 <= Date.now()).sort((a, b) => (a.planBuy ? 0 : 1) - (b.planBuy ? 0 : 1) || (a.since || '').localeCompare(b.since || ''));
-    const open = recs('ftx').filter(t => t.date >= addDays(today(), -7) && !(t.items || []).length).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
     const bills = recs('fbills').filter(b => b.active !== false).map(b => ({ b, d: fNext(b) })).filter(x => wpIn(x.d, wk)).sort((a, b) => a.d.localeCompare(b.d) || String(a.b.name || "").localeCompare(String(b.b.name || "")));
     return `${panel('Your budget this week', st?.noBal ? `${quiet('Check your balance to see what is safe to spend this week.')}<button class="btn small" data-act="fcheck">Check my balance</button>` : st ? `<p class="lbig">${eur(Math.max(0, st.perDay * 7))}</p><p class="lnone">Safe to spend ${st.pay ? 'until payday' : 'for the next 30 days'} is ${eur(st.until)} over ${plural(st.days, 'day')}: about ${eur(st.perDay)} a day.</p>` : quiet('Set up your accounts in Finance to see this.'))}
       ${bills.length ? panel('Bills this week', `<div class="lrows">${bills.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.b.name)}</b><span>${esc(niceDate(x.d))}</span></span><span class="lside">${eur(num(x.b.amount))}</span></div>`).join('')}</div>`) : ''}
@@ -10750,7 +10749,7 @@ function wpBody(step, wk) {
       ${panel('Pots and goals', goals.length || pots.length ? `<div class="lrows">${goals.map(g => { const t = num(g.target) || 0, s = num(g.saved) || 0; return `<div class="lrow wpgoal"><span class="lmain"><b>${esc(titleOf(g))}</b><span>${eur(s)}${t ? ` of ${eur(t)} (${Math.round(100 * s / t)}%)` : ''}</span></span><input class="finp" inputmode="decimal" data-wpsave="${g.id}" placeholder="€ put aside"><button class="btn small" data-wpsavego="${g.id}">Add</button></div>`; }).join('')}${pots.map(a => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(a))}</b><span>${eur(fBalance(a) || 0)} of ${eur(num(a.potGoal))}</span></span></div>`).join('')}</div>` : quiet('No savings goals yet.'))}
       ${panel('Wishlist check', wishReady.length ? `<p class="lnone">The wait is over for these. Still want them?</p><div class="lrows">${wishReady.slice(0, 8).map(r => `<div class="lrow wprow"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([r.brand, num(r.price) ? eur(num(r.price)) : ''].filter(Boolean).join(' · '))}</span></span><span class="wpbtns"><button class="chip ${r.planBuy ? 'on' : ''}" data-wpwish="buy" data-id="${r.id}" aria-pressed="${!!r.planBuy}">${r.planBuy ? `Buying ${esc(wdShort(r.planBuy))} ✓` : 'Buy this week'}</button><button class="chip" data-wpwish="wait" data-id="${r.id}">Wait a week</button><button class="chip" data-wpwish="drop" data-id="${r.id}">Let go</button></span></div>`).join('')}</div>${wishReady.length > 8 ? `<p class="lnone">And ${wishReady.length - 8} more. You see them here once you choose for these.</p>` : ''}` : quiet('Nothing on your wishlist is done waiting.'))}
       ${panel('✅ Your money check', `<p class="lnone">A few minutes each week keeps your money calm.</p>${MONEY_CHECK.map((x, i) => `<label class="settog setrow"><input type="checkbox" data-wpmc="${i}" ${W.mcheck.includes(i) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}<p class="lnone">🚫💸 ${noSpend().month} no-spend days this month · 💪 ${eur(recs('impulse').filter(r => r.bought !== 'Bought' && wpIn(r.date, addDays(wk, -7))).reduce((n, r) => n + (num(r.price) || 0), 0))} not spent on impulses last week</p>`)}
-      ${open.length ? panel('Purchases to link', `<div class="lrows">${open.map(t => `<button class="lrow" data-act="open" data-id="${t.id}"><span class="lmain"><b>${esc(t.name)}</b><span>${esc(niceDate(t.date))}</span></span><span class="lside">${eur(num(t.amount))}</span></button>`).join('')}</div>`) : ''}`;
+      `;
   }
   if (k === 'move') {
     const c = WPCFG(), w = recs('workouts').filter(x => wpIn(x.date, wk)), lastW = recs('workouts').filter(x => wpIn(x.date, addDays(wk, -7)));
@@ -10959,7 +10958,9 @@ function guessKind(tx) {
   return learned || SHOP_GUESS.find(([re]) => re.test(n))?.[1] || '';
 }
 // a purchase still to sort: an everyday purchase of the last three weeks with no products linked, not skipped
-const toSort = r => r.kind === 'ftx' && fEveryday(r) && !r.sorted && (!(r.items || []).length || r.items.some(e => !e.id)) && (num(r.amount) || 0) > 0 && r.date >= addDays(today(), -21) && r.date <= today() && !(r.category && L.byId[r.category]?.nospend) && !eatLinked(r);
+// cards only ask about purchases from this day on (her choice, 3 Dec 2026): older ones are left alone
+const ASK_FROM = '2026-12-04';
+const toSort = r => r.kind === 'ftx' && r.date >= ASK_FROM && fEveryday(r) && !r.sorted && (!(r.items || []).length || r.items.some(e => !e.id)) && (num(r.amount) || 0) > 0 && r.date >= addDays(today(), -21) && r.date <= today() && !(r.category && L.byId[r.category]?.nospend) && !eatLinked(r);
 const buySortList = () => recs('ftx').filter(toSort).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 // returns: every purchase with a return-by date, until she says returned or keep; a returned one waits for its refund
 const refundOf = r => recs('fincome').concat(recs('ftx').filter(x => (num(x.amount) || 0) < 0)).find(x => x.date >= (r.retOn || r.date) && Math.abs(Math.abs(num(x.amount) || 0) - (num(r.retAmount) || num(r.amount) || 0)) < 0.02 && norm(shopOfTx(x.name) || x.name || '').includes(norm(shopOfTx(r.name) || r.name || '').split(' ')[0]));
