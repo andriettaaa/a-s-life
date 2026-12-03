@@ -1566,6 +1566,7 @@ h2 .tdside { font-size: .8em; color: var(--muted); }
 .dphb button.p { background: #fff; color: #1b1614; }
 .dpbar2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .dpq { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.dpwater .ring { background: conic-gradient(#5b9bd5 var(--p), color-mix(in srgb, var(--line) 90%, transparent) 0); }
 .dpq > span:last-child { display: grid; } .dpq small { color: var(--muted); font-size: 11.5px; } .dpq b { font-size: 14px; }
 .dptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .dpt { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: center; min-width: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
@@ -2402,7 +2403,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 @media (min-width: 700px) { .vstrip { height: 250px; } }
 @media (min-width: 1100px) { .vstrip { height: 280px; } }
 .vstrip img.vsbg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.1); opacity: .7; animation: none; }
-.vstrip img.vsimg { position: relative; width: 100%; height: 100%; object-fit: contain; }
+.vstrip img.vsimg { position: relative; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 /* slide toggles: the light segmented control, everywhere a choice is one of a few (rule from the owner, Nov 2026) */
 :root { --seg-track: color-mix(in srgb, var(--ink) 7%, var(--bg)); --seg-on: #fff; --seg-shadow: 0 1px 3px rgba(43,30,22,.16); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --seg-track: color-mix(in srgb, #000 30%, var(--surface)); --seg-on: var(--surface-2); --seg-shadow: 0 1px 3px rgba(0,0,0,.5); } }

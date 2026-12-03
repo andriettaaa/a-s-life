@@ -9589,6 +9589,8 @@ function openEditor(kind, id, preset = {}) {
       const msg = sh.querySelector('[data-msg]');
       const first = K.fields[0];
       K.beforeSave?.(D);
+      // typed in the product line but tapped Save, not Add: that text still counts as what she bought
+      if (kind === 'ftx' && String(D._buyq || '').trim()) buysLine(D);
       if (kind === 'fbills' && !String(D.name || '').trim()) { msg.textContent = 'Give it a name first.'; sh.querySelector('[data-k="name"]')?.focus(); return; }
       if (['text'].includes(first.type) && !String(D[first.k] || '').trim() && !K.title) { msg.textContent = `Give it a ${first.label.toLowerCase()} first.`; sh.querySelector(`[data-k="${first.k}"]`)?.focus(); return; }
       b.disabled = true;
@@ -13723,6 +13725,8 @@ function dpIcon(x) {
 }
 const dpProg = x => x.done ? 1 : x.prog || 0;
 const dpTile = (x, now) => `<button type="button" class="dpt ${x.done ? 'on' : ''} ${x.skipped ? 'skip' : ''} ${(x.late || (x.min != null && x.min < now - 30)) && !x.done && !x.skipped ? 'late' : ''}" data-dpt="${esc(x.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(x))}%"><b>${dpIcon(x)}</b></span><span class="dptl">${esc(x.label)}</span><small>${esc(x.skipped ? 'skipped' : x.min != null ? hm(x.min) : x.sub)}</small></button>`;
+// tapping the card itself goes to the task: these open their own form, the rest go to their page or their sheet
+const DP_OPENS = new Set(['mood', 'review']);
 function dayPlanHTML(head = true, mode = '') {
   if (!C) return '';
   const d = today(), now = nowMin(), items = dayPlan(d).filter(x => x.type !== 'water'), cur = dpPart(now);
@@ -13733,11 +13737,11 @@ function dayPlanHTML(head = true, mode = '') {
   const curOpen = open.filter(x => x.min != null && dpPart(x.min) === cur && x !== supNow), nu = curOpen[0];
   const loose = open.filter(x => x.min == null), name = { morning: 'morning', midday: 'afternoon', evening: 'evening' }[cur];
   const cheer = L.dpCheer && Date.now() - (L.dpCheerAt || 0) < 15000 ? L.dpCheer : '';
-  const tot = drinkTotals(d), g = drinkGoal(), cs = cleanStats();
+  const tot = drinkTotals(d), g = drinkGoal(), wg = (Number(C.prefs().waterGoal) || 8) * 250, cs = cleanStats();
   const doneLabel = x => ({ meal: 'Eaten', sup: 'Taken', routine: 'All done', bill: 'Paid' })[x.type] || 'Done';
   const hero = x => `<div class="dphero" data-dpheroopen="${esc(x.key)}" role="button" tabindex="0" aria-label="Open ${esc(x.label)}"><div class="dphk">${x.min != null && x.min > now + 20 ? 'Next · ' + hm(x.min) : 'Now' + (x.min != null ? ' · ' + hm(x.min) : '')}</div><div class="dpht"><span>${dpIcon(x)}</span>${esc(x.label)}</div>${x.sub && x.sub !== hm(x.min) ? `<div class="dphs">${esc(x.sub)}</div>` : ''}
     <div class="dphb"><button type="button" class="p" data-dphero="done" data-v="${esc(x.key)}">✓ ${doneLabel(x)}</button><button type="button" data-dphero="other" data-v="${esc(x.key)}">Something else</button><button type="button" data-dphero="later" data-v="${esc(x.key)}">Later</button></div></div>`;
-  const bar = `<div class="dpbar2"><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} of ${liters(g)} L</b><small>💧 ${liters(tot.water)} L water</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
+  const bar = `<div class="dpbar2"><button type="button" class="dpq dpwater" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.water / wg))}%"><b>💧</b></span><span><b>${liters(tot.water)} of ${liters(wg)} L</b><small>water</small></span></button><button type="button" class="dpq" data-act="drinkadd"><span class="ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%"><b>🥤</b></span><span><b>${liters(tot.all)} of ${liters(g)} L</b><small>all drinks</small></span></button>${supNow ? `<button type="button" class="dpq" data-dpt="${esc(supNow.key)}"><span class="ring" style="--p:${Math.round(100 * dpProg(supNow))}%"><b>💊</b></span><span><b>${esc(supNow.sub)}</b><small>${esc(supNow.label.replace('Supplements ', ''))}</small></span></button>` : ''}</div>`;
   const pane = ([k, ic, label]) => {
     const isNow = k === cur, inPart = x => x.min != null && dpPart(x.min) === k;
     const tiles = open.filter(x => inPart(x) && !(isNow && (x === nu || x === supNow)));
@@ -13807,7 +13811,7 @@ document.addEventListener('click', e => {
   if (!C) return;
   const tb = e.target.closest?.('[data-dptab]'); if (tb) return dpTabTo(tb.dataset.dptab);
   // tapping the Now card itself (not one of its buttons) opens it: a routine with its steps, a meal, the supplements
-  const ho = e.target.closest?.('[data-dpheroopen]'); if (ho && !e.target.closest('button')) { const x = L.dpMap?.[ho.dataset.dpheroopen]; if (x) return x.rec && !['routine', 'meal', 'sup'].includes(x.type) ? openRecord(x.rec.id) : dpSheet(x.key); return; }
+  const ho = e.target.closest?.('[data-dpheroopen]'); if (ho && !e.target.closest('button')) { const x = L.dpMap?.[ho.dataset.dpheroopen]; if (x) return x.rec && !['routine', 'meal', 'sup'].includes(x.type) ? openRecord(x.rec.id) : DP_OPENS.has(x.type) ? x.act() : x.go ? C.go(x.go) : dpSheet(x.key); return; }
   const h = e.target.closest?.('[data-dphero]'); if (h) { const x = L.dpMap?.[h.dataset.v]; if (!x) return; if (h.dataset.dphero === 'done') return x.type === 'meal' ? dpSheet(x.key) : dpQuick(x); return dpSheet(x.key, h.dataset.dphero); }
   const t = e.target.closest?.('[data-dpt]'); if (!t || t.closest('.sheet')) return;
   if (dpLong) { dpLong = false; return; }
@@ -14227,8 +14231,8 @@ function pnAffirmToday(shift = 0) {
 function visionStrip() {
   const l = (pnAcc()?.pnAffirm || []).filter(p => p.img); if (!l.length) return '';
   const slot = Math.floor(Date.now() / 6e5) + (L.vsShift || 0), i = ((slot % l.length) + l.length) % l.length, p = l[i];
-  // the whole picture, never cropped (text on a pin stays readable): portrait and landscape pins sit on a soft blur of themselves
-  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsbg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" aria-hidden="true"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
+  // the picture fills the whole card (her choice, 3 Dec 2026): the middle stays in view, a bit of top and bottom falls off
+  return `<button type="button" class="vstrip" data-vsnext aria-label="Next vision board picture"><img class="vsimg" src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`;
 }
 // only the strip itself is swapped, so Today never jumps or loses what you are typing
 const vsSwap = () => { const el = document.querySelector('.vstrip'); if (!el) return; const t = document.createElement('div'); t.innerHTML = visionStrip(); const n = t.firstElementChild; if (n && n.outerHTML !== el.outerHTML) el.replaceWith(n); };
