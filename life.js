@@ -4321,12 +4321,12 @@ async function planSug(data, why) {
 
 // Use first: what goes off in the next 3 days, with recipes that use it
 function useFirstTop() {
-  const t = today(), soon = recs('ingredients').filter(i => i.stock && i.expires && i.expires >= t && i.expires <= addDays(t, 3) && i.location !== 'Vriezer').sort((a, b) => a.expires.localeCompare(b.expires) || azCmp(titleOf(a), titleOf(b)));
+  const t = today(), soon = recs('ingredients').filter(i => i.stock && i.location !== 'Vriezer' && ((i.expires && i.expires >= t && i.expires <= addDays(t, 3)) || i.useFirst)).sort((a, b) => a.expires.localeCompare(b.expires) || azCmp(titleOf(a), titleOf(b)));
   if (!soon.length) return '';
   const ids = new Set(soon.map(i => i.id));
   const rs = recs('recipes').filter(r => !r.noSug).map(r => [r, recHave(r)]).map(([r, h]) => [r, h, h.soon.filter(id => ids.has(id))]).filter(([, , u]) => u.length)
     .sort((a, b) => b[2].length - a[2].length || b[1].share - a[1].share || azCmp(titleOf(a[0]), titleOf(b[0]))).slice(0, 3);
-  const when = i => { const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
+  const when = i => { if (!i.expires) return 'marked use first'; const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
   const rec = ([r, h, u]) => { const s = sugMealFor(r.id);
     return `<div class="ufrec"><button class="ufmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc('Uses ' + u.map(id => titleOf(L.byId[id]).toLowerCase()).join(', '))}</span><span>${esc([h.total ? `${h.have} of ${h.total} at home` : '', mins(totalTime(r))].filter(Boolean).join(' · '))}</span></button>${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-ufplan="${r.id}">Plan one</button>`}</div>`; };
   return `<section class="panel usefirst"><div class="lph3"><h3 class="mh">⏳ Use first</h3></div><p class="lnone">${plural(soon.length, 'thing')} to use in the next 3 days, and what you can make with ${soon.length === 1 ? 'it' : 'them'}.</p>
@@ -10269,7 +10269,7 @@ function checkRun(key) {
   const cfg = CHECKS[key]; if (!cfg) return;
   const ids = cfg.list().map(r => r.id); if (!ids.length) { C.toast('Nothing to check here yet.'); return; }
   const get = id => key === 'closet' ? (C.closetCheckList?.() || []).find(x => x.id === id) : L.byId[id];
-  let i = 0, ask = false; const tally = { enough: 0, low: 0, out: 0, list: 0, keep: 0, go: 0, broken: 0 };
+  let i = 0, ask = false; const nw = { place: '', added: [] }; const tally = { enough: 0, low: 0, out: 0, list: 0, keep: 0, go: 0, broken: 0 };
   const sh = C.sheet({ title: cfg.title, body: '<div data-ckbody></div>', foot: '<button class="btn" data-ckprev>‹ Back</button><div class="spacer"></div><button class="btn" data-ckskip>Skip ›</button><button class="btn" data-close>Stop</button>' });
   const pic = r => { const p = key === 'closet' ? r.photo : photoOf(r); return p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.remove()">` : `<span>${esc((titleOf(r)[0] || '?').toUpperCase())}</span>`; };
   const draw = () => {
@@ -10277,7 +10277,7 @@ function checkRun(key) {
     sh.querySelector('[data-ckprev]').disabled = i === 0; sh.querySelector('[data-ckskip]').hidden = i >= ids.length;
     if (i >= ids.length || !r) {
       const parts = cfg.type === 'stock' ? [['✅ Enough', tally.enough], ['⏳ Almost out', tally.low], ['❌ Out', tally.out], ['🛒 On your grocery list', tally.list]] : [['✅ Still in use', tally.keep], [key === 'closet' ? '👋 To let go' : '👋 Give away', tally.go], ['🔧 Broken', tally.broken]];
-      host.innerHTML = `<div class="ckdone"><p class="lbig">All checked 🎉</p><div class="lrows">${parts.filter(([, n]) => n).map(([l, n]) => `<div class="lrow"><span class="lmain"><b>${l}</b></span><span class="lside">${n}</span></div>`).join('') || quiet('Everything stays as it was.')}</div></div>`;
+      host.innerHTML = `<div class="ckdone"><p class="lbig">All checked 🎉</p><div class="lrows">${parts.filter(([, n]) => n).map(([l, n]) => `<div class="lrow"><span class="lmain"><b>${l}</b></span><span class="lside">${n}</span></div>`).join('') || quiet('Everything stays as it was.')}</div>${ckNewHTML(key, nw)}</div>`;
       return;
     }
     const cnt = cfg.type === 'stock' ? checkCount(cfg, r) : '', v = cnt ? num(r[cnt]) : null, out = cfg.type === 'stock' && isOut(r), low = cfg.type === 'stock' && !!r.low && !out;
@@ -10286,14 +10286,25 @@ function checkRun(key) {
       <div class="ckcard"><div class="ckpic">${pic(r)}</div><h3>${esc(titleOf(r))}</h3><p class="lnone">${esc(sub.filter(Boolean).join(' · '))}</p>
       ${cnt ? `<div class="ckstep" role="group" aria-label="How much is left"><button class="btn" data-ckn="-1" aria-label="Less">−</button><b data-ckv>${v ?? '–'}</b><button class="btn" data-ckn="1" aria-label="More">+</button><span class="lnone">${cnt === 'portions' ? 'portions' : cnt === 'left' ? 'left' : 'left'}</span></div>` : ''}
       ${ask ? `<p class="ckask">Put ${esc(titleOf(r))} on your grocery list?</p><div class="ckbtns"><button class="btn primary" data-ckask="yes">Yes, on the list</button><button class="btn" data-ckask="no">Not yet</button></div>`
-      : cfg.type === 'stock' ? `<div class="ckbtns"><button class="btn ${!out && !low ? 'on' : ''}" data-ck="enough">✅ Enough</button><button class="btn ${low ? 'on' : ''}" data-ck="low">⏳ Almost out</button><button class="btn ${out ? 'on' : ''}" data-ck="out">❌ Out</button></div>${r.kind === 'ingredients' ? `<button class="btn small ckalt" data-ck="list" ${r.list ? 'disabled' : ''}>${r.list ? '🛒 On your list' : '+ Grocery list'}</button>` : ''}`
+      : cfg.type === 'stock' ? `<div class="ckbtns"><button class="btn ${!out && !low ? 'on' : ''}" data-ck="enough">✅ Enough</button><button class="btn ${low ? 'on' : ''}" data-ck="low">⏳ Almost out</button><button class="btn ${out ? 'on' : ''}" data-ck="out">❌ Out</button></div>${r.kind === 'ingredients' ? `<button class="btn small ckalt" data-ck="list" ${r.list ? 'disabled' : ''}>${r.list ? '🛒 On your list' : '+ Grocery list'}</button>` : ''}${ckMore(r)}`
       : `<div class="ckbtns"><button class="btn" data-ck="keep">✅ Still use it</button><button class="btn" data-ck="go">${key === 'closet' ? '🛍 Vinted' : '👋 Give away'}</button>${key === 'closet' ? '<button class="btn" data-ck="give">🎁 Give away</button>' : ''}<button class="btn" data-ck="broken">🔧 Broken</button></div>`}</div>`;
   };
   const savePatch = (r, patch) => key === 'closet' ? C.closetPatch?.(r.id, patch) : save(r, patch);
   const next = () => { ask = false; i++; draw(); };
   draw();
+  sh.addEventListener('change', async e => { const inp = e.target.closest('[data-ckbb]'); if (!inp) return; const r = get(ids[i]); if (r) await savePatch(r, { expires: inp.value || null }); });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-cknew]')) { e.preventDefault(); sh.querySelector('[data-cknadd]')?.click(); } });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, r = get(ids[i]);
+    if (d.cknp != null) { nw.place = d.cknp; draw(); return; }
+    if (b.hasAttribute('data-cknadd')) { const v = sh.querySelector('[data-cknew]')?.value || ''; if (!v.trim()) return; b.disabled = true; try { nw.added.push(...await ckNewAdd(key, nw.place, v)); } catch (err) { failed(err); } draw(); sh.querySelector('[data-cknew]')?.focus(); return; }
+    if (b.hasAttribute('data-cklist')) { C.closeSheet(); C.go('kitchen/groceries'); return; }
+    if (d.ckx && r) { const t0 = today();
+      if (d.ckx === 'first') { await savePatch(r, { useFirst: !r.useFirst }); draw(); return; }
+      if (d.ckx === 'staple') { await savePatch(r, { staple: !r.staple }); draw(); return; }
+      if (d.ckx === 'freeze') { await savePatch(r, { location: 'Vriezer', frozen: t0, expires: addDays(t0, 90), useFirst: false, checked: t0 }); C.toast(`❄️ ${titleOf(r)} is in the freezer`); next(); return; }
+      if (d.ckx === 'toss') { await savePatch(r, r.kind === 'ingredients' ? { stock: false, low: false, useFirst: false, [CK(r)]: 0, ...(r.staple ? { list: true } : {}), checked: t0 } : { finished: true, finishedOn: t0, checked: t0 }); C.toast(`🗑️ ${titleOf(r)} tossed${r.kind === 'ingredients' && r.staple ? ': on your list again' : ''}`); next(); return; }
+    }
     if (b.hasAttribute('data-ckprev')) { ask = false; i = Math.max(0, i - 1); draw(); return; }
     if (b.hasAttribute('data-ckskip')) { next(); return; }
     if (!r) return;
@@ -10308,6 +10319,52 @@ function checkRun(key) {
     else if (d.ck === 'go' || d.ck === 'give') { tally.go++; await savePatch(r, key === 'closet' ? { sell: d.ck === 'go' ? 'Vinted' : 'Weggeven', checked: today0 } : { state: 'Give away', checked: today0 }); next(); }
     else if (d.ck === 'broken') { tally.broken++; await savePatch(r, { state: 'Broken', repair: true, checked: today0 }); next(); }
   });
+}
+// more on a check card (her design, 4 Dec 2026): best before, use first, to the freezer, always in stock, toss
+function ckMore(r) {
+  const ing = r.kind === 'ingredients';
+  return `<div class="ckmore">${ing ? `<label class="ckbb">📅 Best before <input type="date" class="finp" data-ckbb value="${esc(r.expires || '')}"></label>` : ''}<div class="lwrap">${ing ? `<button type="button" class="chip ${r.useFirst ? 'on' : ''}" data-ckx="first" aria-pressed="${!!r.useFirst}">⚡ Use first</button>${r.location !== 'Vriezer' ? '<button type="button" class="chip" data-ckx="freeze">❄️ To freezer</button>' : ''}<button type="button" class="chip ${r.staple ? 'on' : ''}" data-ckx="staple" aria-pressed="${!!r.staple}">⭐ Always in stock</button>` : ''}<button type="button" class="chip" data-ckx="toss">🗑️ Toss</button></div></div>`;
+}
+/* at the end of a check: anything new in here? Pick the place (or kind) and type it; it is added at once */
+const LOC_EN = { Koelkast: '🧊 Fridge', Voorraadkast: '🥫 Pantry cupboard', Keukenkast: '🍽️ Kitchen cupboard', Fruitmand: '🍎 Fruit bowl', Broodtrommel: '🍞 Bread bin', 'Kelder / Berging': '📦 Storage', Overig: 'Other', Vriezer: '❄️ Freezer' };
+function ckPlaces(key) {
+  const uniq = l => [...new Set(l.filter(Boolean))];
+  if (key === 'pantry') return LOC_ORDER.filter(l => l !== 'Vriezer').map(l => [l, LOC_EN[l] || l]);
+  if (key === 'freezer') return [['Vriezer', '❄️ Freezer']];
+  if (key === 'household') return HOUSE_CATS.map(c => [c, c === 'Huishouden' ? '🧽 Household' : '🧴 Toiletries']);
+  if (key === 'beauty') return [...uniq(recs('beauty').map(b => b.type)).slice(0, 8).map(t => [t, t]), ['__sup', '💊 Supplement']];
+  if (key === 'supplements') return [['', '💊 Supplement']];
+  if (key === 'nails') return uniq(recs('nprods').map(p => p.cat)).slice(0, 8).map(c => [c, c]);
+  if (key === 'things') return [['gear', '🍳 Kitchen gear'], ['fitgear', '🏋️ Train gear']];
+  if (key === 'closet') return ['Tops', 'Bottoms', 'Knitwear', 'Dresses', 'Outerwear', 'Shoes', 'Bags', 'Accessories'].map(c => [c, c]);
+  return [];
+}
+function ckNewHTML(key, nw) {
+  const pl = ckPlaces(key); if (!pl.length) return '';
+  if (!pl.some(p => p[0] === nw.place)) nw.place = pl[0][0];
+  const food = ['pantry', 'freezer', 'household'].includes(key), n = food ? recs('ingredients').filter(i => i.list).length : 0;
+  return `<div class="cknew"><p class="dsub">Anything new in here?</p>${pl.length > 1 ? `<div class="lwrap">${pl.map(([v, l]) => `<button type="button" class="chip" data-cknp="${esc(v)}" aria-pressed="${v === nw.place}">${esc(l)}</button>`).join('')}</div>` : ''}
+    <div class="lqadd"><input type="text" class="finp" data-cknew placeholder="Type: oat milk, 2 chickpeas…" autocomplete="off" enterkeyhint="done"><button type="button" class="btn primary" data-cknadd>+ Add</button></div>
+    ${nw.added.length ? `<div class="lrows">${nw.added.map(a => `<div class="lrow"><span class="lmain"><b>${esc(a)}</b></span><span class="lside">new</span></div>`).join('')}</div>` : ''}
+    ${food ? `<p class="dsub">Ready to shop?</p><button type="button" class="btn primary" data-cklist>🛒 Open my list${n ? ` (${n})` : ''}</button>` : ''}</div>`;
+}
+// "2 chickpeas, oat milk" → [[2, 'Chickpeas'], [1, 'Oat milk']]
+const ckParse = v => String(v).split(/,|\n|;/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(\d+)\s*[x×]?\s+(.+)$/); const [q, n] = m ? [+m[1], m[2]] : [1, x]; return [q, n[0].toUpperCase() + n.slice(1)]; });
+async function ckNewAdd(key, place, v) {
+  const out = [], t0 = today(); L.noFollow = true;
+  try {
+    for (const [q, name] of ckParse(v)) {
+      if (key === 'pantry' || key === 'freezer') await create('ingredients', { name, stock: true, location: place, amount: q, bought: t0, checked: t0, ...(place === 'Vriezer' ? { frozen: t0 } : {}) });
+      else if (key === 'household') await create('ingredients', { name, stock: true, category: place, amount: q, bought: t0, checked: t0 });
+      else if (key === 'supplements' || place === '__sup') await create('supplements', { name, checked: t0 });
+      else if (key === 'beauty') await create('beauty', { name, type: place, qty: Math.max(0, q - 1), checked: t0 });
+      else if (key === 'nails') await create('nprods', { name, cat: place, checked: t0 });
+      else if (key === 'things') await create(place === 'fitgear' ? 'fitgear' : 'gear', { name, own: true, checked: t0 });
+      else if (key === 'closet') await C.closetNew?.(C.uuid(), { name, cat: place, isNew: true, needsFill: true, fillHow: 'Added during a closet check: find the product photo, brand and colour online by its name.' });
+      out.push(`${q > 1 ? q + '× ' : ''}${name}`);
+    }
+  } finally { L.noFollow = false; }
+  return out;
 }
 // a calm card on top of a list: how many still to check (never or more than 30 days ago) and the way to start
 const checkDue = key => { try { const d30 = addDays(today(), -30); return CHECKS[key].list().filter(r => !r.checked || String(r.checked) < d30).length; } catch { return 0; } };
