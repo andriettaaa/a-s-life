@@ -13702,6 +13702,31 @@ function dayPlan(d = today()) {
     const ls = lastNailSet(), age = ls ? diffDays(ls.date, d) : null; if (age != null && age >= nailFillDays() && !['Removed'].includes(byDate('naillog')[0]?.what)) add({ key: 'nails:fill', min: null, label: 'Time for a fill', sub: `your set is ${age} days old`, done: ticked.has('nails:fill'), type: 'nails', go: 'care/nails', act: tick('nails:fill') }); } catch {}
   const wgoal = Number(C?.prefs?.().waterGoal) || 8, wn = waterOn(d)?.glasses || 0;
   add({ key: 'water', min: null, label: 'Water', sub: `${wn} of ${wgoal} glasses`, done: wn >= wgoal, type: 'water' });
+  // habits, chores, plants and lunch supplements become steps of the routine of their part of the day (her choice, 3 Dec 2026):
+  // habits by the words in their name, the rest in the afternoon. A moved or skipped one keeps its own line.
+  try {
+    const partOf = x => { if (x.type === 'habit') { const n = norm(x.label); return /ochtend|morning|ontbijt|breakfast|wake|opstaan/.test(n) ? 'Morning' : /avond|evening|night|nacht|bed|slapen/.test(n) ? 'Evening' : 'Afternoon'; }
+      if (['chores', 'plants'].includes(x.rec?.kind)) return 'Afternoon'; if (x.type === 'sup' && x.moment === 'Midday') return 'Afternoon'; return ''; };
+    const kindOf = x => x.type === 'habit' ? 'habits' : x.type === 'sup' ? 'supplements' : x.rec?.kind === 'plants' ? 'plants' : 'chores';
+    const EMO = { habits: '✨', supplements: '💊', plants: '🪴', chores: '🧽' }, CAT = k => k.startsWith('skin') ? 'skincare' : k.startsWith('oil') ? 'oil' : k.startsWith('sup') ? 'supplements' : '';
+    const pull = out.filter(x => partOf(x) && !x.moved && !x.skipped);
+    for (const part of ['Morning', 'Afternoon', 'Evening']) {
+      const l = pull.filter(x => partOf(x) === part); if (!l.length) continue;
+      let r = out.find(x => x.key === 'routine:' + part);
+      if (!r) { const extras = []; add({ key: 'routine:' + part, min: { Morning: w + 15, Afternoon: 14 * 60 + 30, Evening: bed - 40 }[part], label: part + ' routine', type: 'routine', steps: [], extras,
+        act: async () => { const o = extras.filter(e => !e.done); for (const e of o.length ? o : extras) await e.toggle?.(); } }); r = out[out.length - 1]; if (r.skipped) continue; }
+      r.extras ||= []; const names = new Set((r.steps || []).map(x => norm(x.name)));
+      for (const x of l) {
+        const i = out.indexOf(x); if (i >= 0) out.splice(i, 1);
+        if (x.type === 'habit' && names.has(norm(x.label))) continue;
+        const k = kindOf(x); r.extras.push({ key: x.key, name: `${EMO[k]} ${x.type === 'sup' ? 'Supplements' : x.label}`, done: !!x.done, cat: k,
+          toggle: async () => { if (x.act) await x.act(); else { const q = KINDS[x.rec?.kind]?.quick?.(x.rec); if (q) await q.act(); } } });
+      }
+      const n = (r.steps || []).filter(routineDone).length + r.extras.filter(e => e.done).length, all = (r.steps || []).length + r.extras.length;
+      const cats = [...new Set(r.extras.map(e => e.cat || CAT(e.key)).filter(Boolean))];
+      Object.assign(r, { sub: `${n} of ${all}${cats.length ? ' · incl. ' + cats.join(', ') : ''}`, prog: all ? n / all : 0, done: all > 0 && n === all });
+    }
+  } catch (e) { console.error(e); }
   return dedupeDay(out).sort((a, b) => (a.min ?? 1e4) - (b.min ?? 1e4) || norm(a.label).localeCompare(norm(b.label)));
 }
 /* one thing once: what a routine already holds gets no tile of its own, and two tiles that mean the same (Breakfast and Eat breakfast,
@@ -13733,7 +13758,7 @@ const dpRow = (x, now) => `<button type="button" class="dpi ${x.done ? 'on' : ''
 function dpIcon(x) {
   if (x.type === 'meal') return { Breakfast: '🍳', Lunch: '🥪', Snack: '🍎', Dinner: '🍲' }[x.slot] || '🍽';
   if (x.type === 'sup') return '💊';
-  if (x.type === 'routine') return x.key.endsWith('Morning') ? '🌅' : '🌙';
+  if (x.type === 'routine') return x.key.endsWith('Morning') ? '🌅' : x.key.endsWith('Afternoon') ? '🌤️' : '🌙';
   if (x.type === 'bill') return '💶';
   if (x.type === 'shop') return '🛒';
   if (x.type === 'skin') return '🧴';
