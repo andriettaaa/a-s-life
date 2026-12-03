@@ -582,3 +582,8 @@ Rules and her own data, no AI; suggestions she taps or skips.
 - **Today:** tapping the Now/Next card opens the task itself. The vision board picture fills the whole card. Drinks show two rings side by side: water and all drinks.
 - **Outfits from a video:** Claude reads her screen recording, matches the pieces to her own closet and sends the outfits as drafts. She checks them **one by one** (Keep, Edit, Remove) from a card on top of Outfits; drafts count nowhere until kept.
 - **Outfits need no name.** She finds outfits by piece, never by name: a card without a name shows its pieces.
+
+## Language per part (Dec 2026)
+- She chose per part: **English** for the menu and tabs, buttons and messages, clothing category and type, clothing names, season, Kitchen meals/categories/labels, Finance terms and categories, and push notifications.
+- **Dutch** only for clothing **materials** (Katoen, Wol, Bont, ...) and **care** (wash instructions, e.g. "Wassen op 30°, niet in de droger").
+- Stored values stay as they are (English keys); the app shows the Dutch label for materials and care. Her own names (pantry items in Dutch, recipes in their source language) stay as she wrote them.
