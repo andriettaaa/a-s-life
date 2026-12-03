@@ -3069,7 +3069,7 @@ function openReview(recipeId, date = today()) {
       ${one('reheat', 'Next day / reheated', ['Great', 'OK', 'Not good', 'Didn’t try'])}
       ${many('nextTime', 'Next time', REV_NEXT)}
       <div class="field full"><label for="rv-n">What I’d change</label><textarea id="rv-n" rows="3" placeholder="e.g. more garlic, less rice, use oat cream"></textarea></div>
-      <div class="field"><label for="rv-d">Eaten on</label><input id="rv-d" type="date" value="${esc(date)}"></div></div>`,
+      <div class="field"><label for="rv-d">Eaten on</label>${dateTileHTML({ id: 'rv-d', value: date })}</div></div>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rsave>Save review</button>`
   });
   sh.addEventListener('click', async e => {
@@ -3484,7 +3484,7 @@ function postEvents(from, to) {
 function batchDay() {
   const list = recs('posts').filter(p => p.stage !== 'Posted').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   if (!list.length) { C.toast('Plan a post first, then batch it'); return; }
-  const sh = C.sheet({ title: 'Plan a batch day', body: `<div class="form"><div class="field"><label for="bd-d">Day</label><input id="bd-d" type="date" value="${addDays(today(), 1)}"></div>
+  const sh = C.sheet({ title: 'Plan a batch day', body: `<div class="form"><div class="field"><label for="bd-d">Day</label>${dateTileHTML({ id: 'bd-d', value: addDays(today(), 1) })}</div>
     <div class="field"><label for="bd-s">What you do that day</label><select id="bd-s">${POST_STEPS.slice(0, 3).map(([k, l]) => `<option value="${k}" ${k === 'filmOn' ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
     <p class="dsub">Posts</p><div class="lrows" data-bdl>${list.map(p => `<label class="lrow lbatch"><input type="checkbox" value="${p.id}"><span class="lmain"><b>${esc(titleOf(p))}</b><span>${esc([p.stage, p.date && 'post ' + relDay(p.date)].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>`,
     foot: `<span class="busy" data-bdm></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-bdok>Plan</button>` });
@@ -4833,7 +4833,7 @@ function fState() {
 async function fPayOcc(o, auto = false, real = null) {
   const b = o.bill, on = auto ? o.date : today();
   // a repeat that varies asks what it really cost, with the expected amount filled in
-  if (b.varies && !auto && real == null) { const v = num(String(prompt(`What did ${b.name} cost this time?`, (Math.round(o.amount * 100) / 100).toFixed(2)) ?? '').replace(/[\s€]/g, '').replace(',', '.')); if (v == null) return; real = v; }
+  if (b.varies && !auto && real == null) { const v = await askAmount({ title: `What did ${b.name} cost this time?`, label: 'Amount paid', value: Math.round(o.amount * 100) / 100, ok: 'Mark as paid' }); if (v == null) return; real = v; }
   if (real != null) o = { ...o, amount: real };
   try {
     const pot = b.pot && b.pot !== b.account && L.byId[b.pot]?.kind === 'faccounts' ? b.pot : '';
@@ -7317,7 +7317,7 @@ function cookMode(r, f = 1) {
 function planRecipe(r) {
   const sh = C.sheet({
     title: 'Plan ' + (r.name || 'recipe'),
-    body: `<div class="form"><div class="field"><label for="pl-d">Day</label><input id="pl-d" type="date" value="${today()}"></div><div class="field"><label for="pl-s">Meal</label><select id="pl-s">${MEALS.map(s => `<option ${s === (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : 'Dinner') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`,
+    body: `<div class="form"><div class="field"><label for="pl-d">Day</label>${dateTileHTML({ id: 'pl-d', value: today() })}</div><div class="field"><label for="pl-s">Meal</label><select id="pl-s">${MEALS.map(s => `<option ${s === (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : 'Dinner') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`,
     foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to meal plan</button>`
   });
   sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#pl-d').value || today(); create('meals', { date: d, slot: sh.querySelector('#pl-s').value, recipe: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
@@ -8147,7 +8147,7 @@ function buyWish(kind, id) {
   const sh = C.sheet({
     title: 'Bought ' + w.name,
     body: `<div class="form"><div class="field"><label for="wb-p">Price paid</label><input id="wb-p" type="text" inputmode="decimal" step="any" value="${w.price || ''}"></div>
-      <div class="field"><label for="wb-d">Date</label><input id="wb-d" type="date" value="${today()}"></div>
+      <div class="field"><label for="wb-d">Date</label>${dateTileHTML({ id: 'wb-d', value: today() })}</div>
       <div class="field full"><label for="wb-a">Paid from</label><select id="wb-a">${accs.map(a => `<option value="${a.id}" ${a.id === main?.id ? 'selected' : ''}>${esc(a.name || 'Account')}</option>`).join('')}</select></div></div>
       <p class="lnone">This writes the purchase down in Finance with the tag wishlist (your sort rules pick the category) and moves the wish to bought. One step to undo.</p>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-wbuy>Save</button>`
@@ -8338,8 +8338,8 @@ function invMigrate() {
 async function invBuy(id, optId) {
   const r = L.byId[id]; if (!r) return;
   const o = optId && L.byId[optId], guess = num(o?.price) ?? num(r.price) ?? num(r.budget) ?? '';
-  const v = prompt(`What did you pay for ${r.name}${o ? ` (${o.name})` : ''}?`, guess); if (v === null) return;
-  const paid = num(String(v).replace(',', '.')), d = today();
+  const paid = await askAmount({ title: `What did you pay for ${r.name}${o ? ` (${o.name})` : ''}?`, label: 'Price paid', value: guess, ok: 'Bought' }); if (paid === undefined) return;
+  const d = today();
   const rows = [{ id: r.id, kind: 'inventory', data: { ...dataOf(r), status: 'Gekocht', bought: r.bought || d, ...(paid != null ? { price: paid } : {}), ...(o ? { chosen: o.id, shop: r.shop || o.shop, url: r.url || o.url, photo: r.photo || o.photo } : {}) } }];
   for (const x of invOpts(r.id)) if (!o || x.id !== o.id) rows.push({ id: x.id, kind: 'invopts', data: { ...dataOf(x), archived: true } });
   if (o) rows.push({ id: o.id, kind: 'invopts', data: { ...dataOf(o), chosenFor: true, archived: false } });
@@ -8996,6 +8996,97 @@ const CHIP_MAX = 12;
 // lists with a natural order keep it; everything else is A to Z (your own order from Settings always wins)
 const ORDERED = new Set(['good', 'cuisine', 'energy', 'mood', 'fill', 'meals', 'priority', 'status', 'unit', 'match', 'onDays', 'amDays', 'pmDays', 'step', 'again', 'angle', 'after', 'breakouts', 'redness', 'dryness', 'oiliness', 'stress', 'priority', 'prio', 'stage', 'status', 'cadence', 'freq', 'level', 'slot', 'funnel', 'effort', 'size', 'season', 'seasons', 'time', 'intake', 'when', 'day', 'days', 'nights', 'reheat', 'again', 'portion', 'mood', 'energy', 'quality']);
 const sortOpts = (kind, f, opts) => optCfg(kind, f.k).list || ORDERED.has(f.k) ? opts : [...opts].sort((a, b) => norm(a).localeCompare(norm(b)));
+/* ---------- visual fields ----------
+   Dates as a big tile with quick buttons and a month calendar, amounts as a big € field with quick amounts,
+   counts with − and +, times as Morning, Afternoon and Evening, colours as dots. Each keeps a real input that
+   carries the value (id, data-k and other attributes), so the save code around it keeps working. */
+const VF_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const vfDay = s => fromISO(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + (s.slice(0, 4) !== today().slice(0, 4) ? ' ' + s.slice(0, 4) : '');
+const vfRel = s => { const n = diffDays(today(), s), a = Math.abs(n); if (a < 14) return relDay(s); const t = a < 60 ? plural(Math.round(a / 7), 'week') : a < 548 ? plural(Math.round(a / 30.4), 'month') : plural(Math.round(a / 365), 'year'); return n > 0 ? 'in ' + t : t + ' ago'; };
+const vdInner = (v, ph) => VF_ISO.test(v || '') ? `<span class="vdcal" aria-hidden="true"><small>${fromISO(v).toLocaleDateString('en-GB', { month: 'short' })}</small><b>${+v.slice(8, 10)}</b></span><span class="vdtxt"><b>${esc(vfDay(v))}</b><small>${esc(vfRel(v))}</small></span><span class="vdchev" aria-hidden="true">▾</span>`
+  : `<span class="vdplus" aria-hidden="true">+</span><span class="vdtxt"><b>${esc(ph || 'Add a date')}</b></span>`;
+// one date tile; attrs go on the hidden input that holds the value (YYYY-MM-DD)
+function dateTileHTML({ id = '', k = '', value = '', attrs = '', ph = 'Add a date', label = '' } = {}) {
+  const v = VF_ISO.test(String(value || '').slice(0, 10)) ? String(value).slice(0, 10) : '';
+  return `<div class="vdate" data-vdate data-ph="${esc(ph)}"><input type="hidden"${id ? ` id="${esc(id)}"` : ''}${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" ${attrs}><button type="button" class="vdtile${v ? '' : ' empty'}" data-vdtog aria-expanded="false"${label ? ` aria-label="${esc(label)}"` : ''}>${vdInner(v, ph)}</button><div class="vdpop" hidden></div></div>`;
+}
+const vdIn = box => box.querySelector('input');
+const vdOk = (inp, d) => !((inp.getAttribute('min') && d < inp.getAttribute('min')) || (inp.getAttribute('max') && d > inp.getAttribute('max')));
+function vdDraw(box) {
+  if (!box) return; const inp = vdIn(box), v = inp.value, t = box.querySelector('.vdtile');
+  t.classList.toggle('empty', !VF_ISO.test(v)); t.innerHTML = vdInner(v, box.dataset.ph);
+  if (!box.querySelector('.vdpop').hidden) vdPop(box);
+}
+function vdPop(box) {
+  const inp = vdIn(box), v = inp.value, t = today(), m = box.dataset.vdm || (VF_ISO.test(v) ? v : t).slice(0, 7);
+  const first = fromISO(m + '-01'), lead = (first.getDay() + 6) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const q = [['Today', t], ['Tomorrow', addDays(t, 1)], ['In 3 days', addDays(t, 3)], ['In a week', addDays(t, 7)]].filter(([, d]) => vdOk(inp, d));
+  const cells = [...Array(lead).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'); return `<button type="button" class="${d === t ? 'tdy' : ''}" data-vdday="${d}" aria-pressed="${d === v}"${vdOk(inp, d) ? '' : ' disabled'} aria-label="${esc(vfDay(d))}">${i + 1}</button>`; })];
+  while (cells.length % 7) cells.push('<span></span>');
+  box.querySelector('.vdpop').innerHTML = `<div class="vdquick">${q.map(([l, d]) => `<button type="button" class="chip" data-vdday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}${v ? '<button type="button" class="chip ghost" data-vdday="">Clear</button>' : ''}</div>
+    <div class="vdmonth"><button type="button" class="iconbtn" data-vdm="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" class="iconbtn" data-vdm="1" aria-label="Next month">›</button></div>
+    <div class="vdgrid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<i>${x}</i>`).join('')}${cells.join('')}</div>`;
+}
+const vfFire = inp => { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+// code that sets .value on the hidden input (a default date, a reset) redraws the tile too
+const VF_VAL = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const vfWatch = (inp, draw) => { inp.setAttribute('data-vfh', ''); Object.defineProperty(inp, 'value', { configurable: true, get() { return VF_VAL.get.call(this); }, set(x) { VF_VAL.set.call(this, x); draw(); } }); draw(); };
+function vfHook() {
+  for (const inp of document.querySelectorAll('.vdate > input:not([data-vfh])')) vfWatch(inp, () => vdDraw(inp.closest('.vdate')));
+  for (const inp of document.querySelectorAll('.vtime > input:not([data-vfh])')) vfWatch(inp, () => vtSync(inp.closest('.vtime')));
+}
+if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) vfHook(); }).observe(document.documentElement, { childList: true, subtree: true });
+// amounts: a big field with the currency in front and quick amounts under it
+const vfCur = () => { const c = L.all.find(r => r.kind === 'fset')?.currency || 'EUR'; try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: c }).formatToParts(0).find(p => p.type === 'currency')?.value || '€'; } catch { return '€'; } };
+function moneyHTML({ id = '', k = '', value = '', attrs = '', chips = [5, 10, 20, 50], ph = '0,00' } = {}) {
+  const s = vfCur();
+  return `<div class="vmoney"><label class="vmbig"><span aria-hidden="true">${esc(s)}</span><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="${esc(ph)}" ${attrs}></label>${chips.length && !/\bdisabled\b/.test(attrs) ? `<div class="vmchips">${chips.map(n => `<button type="button" class="chip" data-vamt="${n}">${esc(s)}${n}</button>`).join('')}</div>` : ''}</div>`;
+}
+// counts: − and + around a big number you can still tap to type
+const COUNT_K = /^(qty|amount|portions|servings|left|count|pieces|pack|spare|uses|worn|glasses|coffee|tea|matcha|soda|juice|alcohol|fruit|wakeups|sets|reps|per|every|done|total|size)$/;
+function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '' } = {}) {
+  return `<div class="vcount" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button></div>`;
+}
+// times: morning, afternoon or evening first; an exact time only when you want one
+const VT = [['08:00', '☀️', 'Morning'], ['14:00', '🌤️', 'Afternoon'], ['20:00', '🌙', 'Evening']];
+function timeChipsHTML({ id = '', k = '', value = '', attrs = '' } = {}) {
+  const v = String(value || '').slice(0, 5), exact = !!v && !VT.some(x => x[0] === v);
+  return `<div class="vtime"><div class="lwrap vtchips">${VT.map(([t, e, l]) => `<button type="button" class="chip" data-vtset="${t}" aria-pressed="${v === t}">${e} ${l}</button>`).join('')}<button type="button" class="chip" data-vtexact aria-pressed="${exact}">🕐 ${exact ? esc(v) : 'Exact time'}</button></div><input${id ? ` id="${esc(id)}"` : ''} type="time"${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" ${attrs}${exact ? '' : ' hidden'}></div>`;
+}
+function vtSync(box) {
+  if (!box) return; const inp = box.querySelector('input'), v = inp.value.slice(0, 5), exact = !!v && !VT.some(x => x[0] === v);
+  box.querySelectorAll('[data-vtset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vtset === v));
+  const ex = box.querySelector('[data-vtexact]'); ex.setAttribute('aria-pressed', exact); ex.textContent = '🕐 ' + (exact ? v : 'Exact time'); if (exact) inp.hidden = false;
+}
+// colours: dots that fill the text field with the name; the field stays for any other colour
+const VF_COLORS = [['Black', '#1c1c1c'], ['White', '#f7f7f4'], ['Cream', '#efe6d2'], ['Beige', '#d9c7a7'], ['Brown', '#7b5236'], ['Grey', '#9a9c9a'], ['Navy', '#24324f'], ['Blue', '#4a78c2'], ['Green', '#4f7a4a'], ['Olive', '#7b7a3e'], ['Red', '#c23b33'], ['Burgundy', '#6e1f2c'], ['Pink', '#e9a3b8'], ['Yellow', '#e8c547']];
+const COLOR_K = /^colou?rs?$/i;
+const colorDotsHTML = (k, v) => `<div class="vcolors" data-vcolors="${esc(k)}" role="group" aria-label="Colours">${VF_COLORS.map(([n, h]) => `<button type="button" class="vcdot" data-vcol="${n}" aria-pressed="${norm(v) === norm(n)}"><i style="background:${h}"></i><small>${n}</small></button>`).join('')}</div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-vdtog], [data-vdday], [data-vdm], [data-vamt], [data-vcd], [data-vtset], [data-vtexact], [data-vcol]'); if (!b) return;
+  const box = b.closest('.vdate');
+  if (box && b.hasAttribute('data-vdtog')) { e.preventDefault(); const pop = box.querySelector('.vdpop'), open = pop.hidden; if (open) { delete box.dataset.vdm; vdPop(box); } pop.hidden = !open; b.setAttribute('aria-expanded', open); return; }
+  if (box && b.dataset.vdm) { e.preventDefault(); const v0 = vdIn(box).value, cur = fromISO((box.dataset.vdm || (VF_ISO.test(v0) ? v0 : today()).slice(0, 7)) + '-01'); cur.setMonth(cur.getMonth() + Number(b.dataset.vdm)); box.dataset.vdm = iso(cur).slice(0, 7); vdPop(box); return; }
+  if (box && b.hasAttribute('data-vdday')) { e.preventDefault(); const inp = vdIn(box); VF_VAL.set.call(inp, b.dataset.vdday); box.querySelector('.vdpop').hidden = true; box.querySelector('.vdtile').setAttribute('aria-expanded', 'false'); vdDraw(box); vfFire(inp); return; }
+  if (b.dataset.vamt) { const inp = b.closest('.vmoney')?.querySelector('input'); if (!inp || inp.disabled) return; inp.value = b.dataset.vamt; vfFire(inp); return; }
+  if (b.dataset.vcd) { const w = b.closest('.vcount'), inp = w?.querySelector('input'); if (!inp || inp.disabled) return; const st = Number(w.dataset.step) || 1, mn = Number(w.dataset.min) || 0, n = Math.max(mn, Math.round(((numIn(inp.value) || 0) + Number(b.dataset.vcd) * st) * 100) / 100); inp.value = String(n); vfFire(inp); return; }
+  const tb = b.closest('.vtime');
+  if (tb && b.dataset.vtset) { const inp = tb.querySelector('input'); inp.value = inp.value === b.dataset.vtset ? '' : b.dataset.vtset; inp.hidden = true; vtSync(tb); vfFire(inp); return; }
+  if (tb && b.hasAttribute('data-vtexact')) { const inp = tb.querySelector('input'); inp.hidden = !inp.hidden; if (!inp.hidden) { inp.focus(); try { inp.showPicker?.(); } catch { } } return; }
+  if (b.dataset.vcol) { const g = b.closest('[data-vcolors]'), inp = g?.parentElement.querySelector(`input[data-k="${g.dataset.vcolors}"]`); if (!inp) return; const on = b.getAttribute('aria-pressed') !== 'true'; inp.value = on ? b.dataset.vcol : ''; g.querySelectorAll('[data-vcol]').forEach(x => x.setAttribute('aria-pressed', on && x === b)); vfFire(inp); }
+});
+document.addEventListener('input', e => { const t = e.target; if (t?.closest?.('.vtime')) vtSync(t.closest('.vtime')); const g = t?.dataset?.k && t.parentElement?.querySelector?.(`[data-vcolors="${t.dataset.k}"]`); if (g) g.querySelectorAll('[data-vcol]').forEach(x => x.setAttribute('aria-pressed', norm(x.dataset.vcol) === norm(t.value))); });
+// asks an amount in a small sheet with the number keypad; undefined when cancelled, null when left empty
+function askAmount({ title, label = 'Amount', value = null, ok = 'Save', chips }) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    const sh = C.sheet({ title, body: `<div class="form"><div class="field full"><label for="vam-in">${esc(label)}</label>${moneyHTML({ id: 'vam-in', value: value == null || value === '' ? '' : String(value).replace('.', ','), ...(chips ? { chips } : {}) })}</div></div>`,
+      foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-vamok>${esc(ok)}</button>`, onClose: () => fin(undefined) });
+    const inp = sh.querySelector('#vam-in'), go = () => { fin(numIn(inp.value)); C.closeSheet(); };
+    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    sh.querySelector('[data-vamok]').onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  });
+}
 function fieldInner(kind, f, D) {
   const v = D[f.k], id = 'lf-' + f.k;
   const lab = `<label for="${id}">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${estNote(D, f.k)}</label>`;
@@ -9006,10 +9097,13 @@ function fieldInner(kind, f, D) {
     case 'buys': return span + buysEditor(D);
     case 'steplist': return span + stepsEditor(D);
     case 'num': case 'money': { const unk = f.type === 'money' && PRICE_K.test(f.k), off = unk && D.priceUnknown;
-      return lab + `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : v}"${off ? ' disabled placeholder="Don\'t know"' : ''}>`
+      const vs = v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : String(v);
+      return lab + (f.type === 'money' ? moneyHTML({ id, k: f.k, value: vs, attrs: off ? 'disabled' : '', ph: off ? "Don't know" : '0,00' })
+        : COUNT_K.test(f.k) || f.step ? countHTML({ id, k: f.k, value: vs, step: f.step || 1, min: f.min ?? 0, label: f.label })
+        : `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${esc(vs)}">`)
         + (unk && f.k !== 'origPrice' ? `<button type="button" class="chip lcheck punk" data-chk="priceUnknown" data-for="${f.k}" aria-pressed="${!!D.priceUnknown}">${D.priceUnknown ? svg(P.check) : ''}🤷 Don't know the price</button>` : ''); }
-    case 'date': return lab + `<input id="${id}" type="date" data-k="${f.k}" value="${esc(v || '')}">`;
-    case 'time': return lab + `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">`;
+    case 'date': return lab + dateTileHTML({ id, k: f.k, value: v, label: f.label });
+    case 'time': return lab + (kind === 'sleep' ? `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">` : timeChipsHTML({ id, k: f.k, value: v }));
     case 'sleepclock': return span + sleepClockHTML(D);
     case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
@@ -9083,7 +9177,7 @@ function fieldInner(kind, f, D) {
       return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
-    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
+    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}${COLOR_K.test(f.k) ? colorDotsHTML(f.k, v) : ''}`; }
   }
 }
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
@@ -10323,7 +10417,7 @@ function checkRun(key) {
 // more on a check card (her design, 4 Dec 2026): best before, use first, to the freezer, always in stock, toss
 function ckMore(r) {
   const ing = r.kind === 'ingredients';
-  return `<div class="ckmore">${ing ? `<label class="ckbb">📅 Best before <input type="date" class="finp" data-ckbb value="${esc(r.expires || '')}"></label>` : ''}<div class="lwrap">${ing ? `<button type="button" class="chip ${r.useFirst ? 'on' : ''}" data-ckx="first" aria-pressed="${!!r.useFirst}">⚡ Use first</button>${r.location !== 'Vriezer' ? '<button type="button" class="chip" data-ckx="freeze">❄️ To freezer</button>' : ''}<button type="button" class="chip ${r.staple ? 'on' : ''}" data-ckx="staple" aria-pressed="${!!r.staple}">⭐ Always in stock</button>` : ''}<button type="button" class="chip" data-ckx="toss">🗑️ Toss</button></div></div>`;
+  return `<div class="ckmore">${ing ? `<div class="ckbb">${dateTileHTML({ value: r.expires || '', attrs: 'data-ckbb', ph: '📅 Add a best-before date' })}</div>` : ''}<div class="lwrap">${ing ? `<button type="button" class="chip ${r.useFirst ? 'on' : ''}" data-ckx="first" aria-pressed="${!!r.useFirst}">⚡ Use first</button>${r.location !== 'Vriezer' ? '<button type="button" class="chip" data-ckx="freeze">❄️ To freezer</button>' : ''}<button type="button" class="chip ${r.staple ? 'on' : ''}" data-ckx="staple" aria-pressed="${!!r.staple}">⭐ Always in stock</button>` : ''}<button type="button" class="chip" data-ckx="toss">🗑️ Toss</button></div></div>`;
 }
 /* at the end of a check: anything new in here? Pick the place (or kind) and type it; it is added at once */
 const LOC_EN = { Koelkast: '🧊 Fridge', Voorraadkast: '🥫 Pantry cupboard', Keukenkast: '🍽️ Kitchen cupboard', Fruitmand: '🍎 Fruit bowl', Broodtrommel: '🍞 Bread bin', 'Kelder / Berging': '📦 Storage', Overig: 'Other', Vriezer: '❄️ Freezer' };
@@ -11058,8 +11152,8 @@ async function sortGo(id, k) {
 }
 async function retDone(id) {
   const r = L.byId[id]; if (!r) return;
-  const amt = prompt('How much do you get back? (€)', String(num(r.amount) || '').replace('.', ','));
-  if (amt === null) return;
+  const amt = await askAmount({ title: 'How much do you get back?', label: 'Refund', value: num(r.amount) || '', ok: 'Returned' });
+  if (amt === undefined) return;
   const items = [].concat(r.items || []);
   for (const e of items) { if (e.k === 'closet') await C.closetPatch?.(e.id, { status: 'returned' }); }
   await buysApply(items.filter(e => e.k !== 'closet'), { ...dataOf(r), items: [] });
@@ -12720,7 +12814,7 @@ function accHistory(id) {
 function moveMoney(pre = {}) {
   const accs = fAccs().filter(a => !isOwe(a)), fi = id => Math.max(0, accs.findIndex(a => a.id === id)), opt = sel => accs.map((a, i) => `<option value="${a.id}" ${i === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   if (accs.length < 2) { C.toast('Add at least two accounts first.'); return; }
-  const sh = C.sheet({ title: 'Move money', body: `<div class="field"><label>From</label><select class="pill" data-mv="from">${opt(pre.from ? fi(pre.from) : 0)}</select></div><div class="field"><label>To</label><select class="pill" data-mv="to">${opt(pre.to ? fi(pre.to) : 1)}</select></div><div class="field"><label>Amount</label><input type="text" inputmode="decimal" step="0.01" data-mv="amt" value="${pre.amt ?? ''}"></div><div class="field"><label>Date</label><input type="date" data-mv="date" value="${pre.date || today()}"></div><p class="lnone">Moves money between your own accounts. It never counts as spending.</p>`, foot: '<div class="spacer"></div><button class="btn primary" data-mvgo>Move</button>' });
+  const sh = C.sheet({ title: 'Move money', body: `<div class="field"><label>From</label><select class="pill" data-mv="from">${opt(pre.from ? fi(pre.from) : 0)}</select></div><div class="field"><label>To</label><select class="pill" data-mv="to">${opt(pre.to ? fi(pre.to) : 1)}</select></div><div class="field"><label>Amount</label>${moneyHTML({ value: pre.amt ?? '', attrs: 'data-mv="amt"' })}</div><div class="field"><label>Date</label>${dateTileHTML({ value: pre.date || today(), attrs: 'data-mv="date"' })}</div><p class="lnone">Moves money between your own accounts. It never counts as spending.</p>`, foot: '<div class="spacer"></div><button class="btn primary" data-mvgo>Move</button>' });
   sh.querySelector('[data-mvgo]').onclick = async () => {
     const v = k => sh.querySelector(`[data-mv="${k}"]`).value, amt = num(v('amt')), from = v('from'), to = v('to');
     if (!amt || amt <= 0 || from === to) { C.toast('Pick two different accounts and an amount.'); return; }
@@ -13149,7 +13243,7 @@ async function tripAct(act, v) {
     else { const idea = (t.ideas || []).find(x => x.id === id); if (!idea) return; ag[i] = [...day, { id: tid(), t: idea.t, where: idea.note || '' }]; }
     return tripSave(t, { agenda: ag }, act === 'tripagdel' ? 'Removed from the day plan' : 'Planned an idea', act === 'tripagdel');
   }
-  if (act === 'tripbudget') { const n = prompt('Budget for this trip (euro)', t.budget || ''); if (n == null) return; const val = num(String(n).replace(',', '.')); return tripSave(t, { budget: val > 0 ? val : null }, 'Changed the trip budget'); }
+  if (act === 'tripbudget') { const val = await askAmount({ title: 'Budget for this trip', label: 'Budget', value: t.budget || '', chips: [100, 250, 500, 1000] }); if (val === undefined) return; return tripSave(t, { budget: val > 0 ? val : null }, 'Changed the trip budget'); }
   if (act === 'tripcost') return openEditor('ftx', null, { trip: t.id, date: today(), name: '' });
   if (act === 'tripdet') {
     const tr = t.travel || {}, f = (k, l, ph) => `<div class="field full"><label for="tr-${k}">${l}</label><input id="tr-${k}" value="${esc(tr[k] || '')}" placeholder="${esc(ph)}"></div>`;
@@ -13962,7 +14056,7 @@ function dpSheet(key, mode = '') {
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
   const sh = C.sheet({ title: x.label, body: `<p class="lnone">${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
     <div class="dpbar">${x.type === 'water' ? '' : x.done ? '<button class="btn" data-dpundo>Not done after all</button>' : `<button class="btn primary" data-dpdone>✓ ${doneLabel}</button>`}${other}${x.skipped ? '<button class="btn" data-dpunskip>Do not skip</button>' : x.done ? '' : '<button class="btn" data-dpskip>Skipped</button>'}${x.done ? '' : '<button class="btn" data-dplater>Later ▾</button>'}</div>
-    <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><label class="lfield"><span>Pick a day</span><input class="finp" type="date" data-dppick min="${addDays(d, 1)}"></label></div>` });
+    <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><div class="lfield"><span>Pick a day</span>${dateTileHTML({ attrs: `data-dppick min="${addDays(d, 1)}"`, ph: 'Pick a day' })}</div></div>` });
   const close = msg => { C.closeSheet(); if (msg) C.toast(msg); C.render(); };
   if (mode === 'later') sh.querySelector('.dplater').hidden = false;
   if (mode === 'other') { const b = sh.querySelector('[data-dpother], [data-dpopen], [data-dpgo]'); if (b && x.type !== 'meal') setTimeout(() => b.click(), 0); }
@@ -14674,7 +14768,7 @@ function calSheet(id) {
   const e = L.calMap?.[id]; if (!e) return;
   const sh = C.sheet({ title: e.title, body: `<p class="lnone"><span class="caldot cal-${e.cat}"></span> ${esc(calCatName(e.cat))} · ${esc(calDayLabel(e.date))}${e.time ? ' · ' + esc(e.time.slice(0, 5)) : ''}${e.sub ? ' · ' + esc(e.sub) : ''}</p>
     <div class="lbar">${e.open || e.go ? '<button class="btn" data-calopen>Open</button>' : ''}${e.toggle ? `<button class="btn ${e.done ? '' : 'primary'}" data-caldone>${e.done ? 'Not done after all' : 'Tick off'}</button>` : ''}</div>
-    ${e.move ? `<label class="lfield"><span>Move to</span><input class="finp" type="date" data-calto value="${e.date}"></label><div class="lbar"><button class="btn small" data-calmove>Move</button></div>` : ''}` });
+    ${e.move ? `<div class="lfield"><span>Move to</span>${dateTileHTML({ value: e.date, attrs: 'data-calto' })}</div><div class="lbar"><button class="btn small" data-calmove>Move</button></div>` : ''}` });
   sh.addEventListener('click', async ev => {
     if (ev.target.closest('[data-calopen]')) { C.closeSheet(); if (e.open) openRecord(e.open); else C.go(e.go); }
     if (ev.target.closest('[data-caldone]')) { C.closeSheet(); try { await e.toggle(); } catch (err) { failed(err); } C.render(); }
@@ -16872,7 +16966,7 @@ function advPlan(id) {
   if (SUG_MORE_LBL[r.kind]) { if (/^https?:/.test(r.url || '')) { window.open(r.url, '_blank', 'noopener'); return; } C.closeSheet(); return openEditor(r.kind, id); }
   if (r.kind === 'recipes') return planRecipe(r);
   if (r.kind === 'rtn') return rtnPlan(id);
-  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label><input id="ap-d" type="date" value="${today()}"></div></div>`,
+  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label>${dateTileHTML({ id: 'ap-d', value: today() })}</div></div>`,
     foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to my workouts</button>` });
   sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#ap-d').value || today(); create('workouts', { name: titleOf(r), date: d, video: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
 }
@@ -18072,7 +18166,7 @@ function bodCheckupPanel() {
 function bodCheckupSheet(k, mode) {
   const c = bodCheckups().find(x => x.k === k); if (!c) return;
   let every = c.every, on = !c.off;
-  const body = () => `${mode === 'done' ? '<p class="muted">When was it?</p>' : BOD_CU_NOTE[k] ? `<p class="muted">${esc(BOD_CU_NOTE[k])}</p>` : ''}<div class="field"><label for="bodcuLast">Last ${esc(c.name.toLowerCase())}</label><input id="bodcuLast" type="date" data-bodculast value="${esc(mode === 'done' ? today() : c.last)}" max="${today()}"></div>
+  const body = () => `${mode === 'done' ? '<p class="muted">When was it?</p>' : BOD_CU_NOTE[k] ? `<p class="muted">${esc(BOD_CU_NOTE[k])}</p>` : ''}<div class="field"><label for="bodcuLast">Last ${esc(c.name.toLowerCase())}</label>${dateTileHTML({ id: 'bodcuLast', value: mode === 'done' ? today() : c.last, attrs: `data-bodculast max="${today()}"` })}</div>
     ${mode === 'done' ? '' : `<p class="dsub">Every</p><div class="seg" role="group">${c.opts.map(m => `<button type="button" data-bodcuev="${m}" aria-pressed="${m === every}">${m % 12 ? m + ' months' : plural(m / 12, 'year')}</button>`).join('')}</div>
     <p class="dsub">Reminder</p><div class="seg" role="group"><button type="button" data-bodcuon="1" aria-pressed="${on}">On</button><button type="button" data-bodcuon="0" aria-pressed="${!on}">Off</button></div>`}`;
   const sh = C.sheet({ title: `${c.emo} ${c.name}`, body: `<div data-bodcub>${body()}</div>`, foot: `<button class="btn" data-bodcuplan>Plan an appointment</button><div class="spacer"></div><button class="btn primary" data-bodcusave>Save</button>` });
@@ -19575,7 +19669,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
+  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,

@@ -674,13 +674,17 @@ const DEFAULT_CATS = [
 ];
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 const COLORS = [
-  ['Black', '#1c1c1c'], ['White', '#f7f7f4'], ['Grey', '#9a9c9a'], ['Beige', '#d9c7a7'], ['Brown', '#7b5236'],
+  ['Black', '#1c1c1c'], ['White', '#f7f7f4'], ['Cream', '#efe6d2'], ['Grey', '#9a9c9a'], ['Beige', '#d9c7a7'], ['Brown', '#7b5236'],
   ['Navy', '#24324f'], ['Denim', '#5577a0'], ['Blue', '#4a78c2'], ['Light blue', '#a9c8e8'], ['Green', '#4f7a4a'],
   ['Olive', '#7b7a3e'], ['Yellow', '#e8c547'], ['Orange', '#e0873a'], ['Red', '#c23b33'], ['Burgundy', '#6e1f2c'],
   ['Pink', '#e9a3b8'], ['Purple', '#7f5aa6'], ['Gold', '#c9a54a'], ['Silver', '#c0c4c8'], ['Multi', 'multi']
 ];
 const COLOR_HEX = Object.fromEntries(COLORS);
 const MULTI = 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)';
+// the visual fields from life.js (date tile, big amount, − and + counter); a plain input when life.js is missing
+const vDate = (id, v, attrs = '') => window.LIFE?.dateTileHTML ? window.LIFE.dateTileHTML({ id, value: v || '', attrs }) : `<input id="${id}" type="date" value="${esc(v || '')}" ${attrs}>`;
+const vMoney = (id, v, ph = '0,00', chips) => window.LIFE?.moneyHTML ? window.LIFE.moneyHTML({ id, value: v ?? '', ph, ...(chips ? { chips } : {}) }) : `<input id="${id}" inputmode="decimal" value="${esc(v ?? '')}" placeholder="${esc(ph)}">`;
+const vCount = (id, v, min = 0) => window.LIFE?.countHTML ? window.LIFE.countHTML({ id, value: v ?? '', min }) : `<input id="${id}" type="number" min="${min}" inputmode="numeric" value="${esc(v ?? '')}">`;
 const swatchBg = n => COLOR_HEX[n] === 'multi' ? MULTI : (COLOR_HEX[n] || S.prefs.custom?.colorHex?.[n] || '#999');
 // Where a piece lands on a fresh outfit board (left %, top %, width %)
 const SLOT = {
@@ -2416,11 +2420,11 @@ function openTripEditor(id, stay) {
     title: id ? 'Edit trip' : 'New trip',
     body: `<div class="form">
       <div class="field full"><label for="t-dest">Where are you going?</label><input id="t-dest" value="${esc(T.dest?.name || '')}" placeholder="City or place, e.g. Lisbon" autocomplete="off"><div class="geo" id="t-geo"></div><span class="muted" id="t-place" style="font-size:12.5px">${T.dest?.lat != null ? `📍 ${esc([T.dest.name, T.dest.region, T.dest.country].filter(Boolean).join(', '))}` : ''}</span></div>
-      <div class="field"><label for="t-start">First day</label><input id="t-start" type="date" value="${esc(T.start)}"></div>
-      <div class="field"><label for="t-days">Number of days</label><input id="t-days" type="number" min="1" max="60" inputmode="numeric" value="${T.days}"></div>
+      <div class="field"><label for="t-start">First day</label>${vDate('t-start', T.start)}</div>
+      <div class="field"><label for="t-days">Number of days</label>${vCount('t-days', T.days, 1)}</div>
       <div class="field full"><label for="t-name">Name (optional)</label><input id="t-name" value="${esc(T.name || '')}" placeholder="e.g. Girls' weekend Lisbon"></div>
       <div class="field full"><span class="lbl">Kind of trip · tap all that apply</span><div class="togglegroup">${optList('tripTypes', TRIP_TYPES, T.types).map(x => `<button type="button" class="chip" data-ttype="${esc(x)}" aria-pressed="${T.types.includes(x)}">${esc(x)}</button>`).join('')}${ownBtn('tripTypes', 'ttype')}</div></div>
-      <div class="field"><label for="t-budget">Budget (€)</label><input id="t-budget" inputmode="decimal" value="${T.budget != null ? String(T.budget).replace('.', ',') : ''}" placeholder="e.g. 600"></div><div class="field"><label for="t-spent">Spent so far (€)</label><input id="t-spent" inputmode="decimal" value="${T.spent != null ? String(T.spent).replace('.', ',') : ''}" placeholder="0"></div>
+      <div class="field"><label for="t-budget">Budget (€)</label>${vMoney('t-budget', T.budget != null ? String(T.budget).replace('.', ',') : '', 'e.g. 600', [100, 250, 500, 1000])}</div><div class="field"><label for="t-spent">Spent so far (€)</label>${vMoney('t-spent', T.spent != null ? String(T.spent).replace('.', ',') : '', '0')}</div>
       <div class="field full"><label for="t-bags">Bags</label><input id="t-bags" value="${esc((T.bags || []).join(', '))}" placeholder="Carry-on, Checked"><span class="muted" style="font-size:12.5px">Separate with commas. Pieces and essentials can be divided over these.</span></div>
       ${!id && others.length ? `<div class="field full"><label for="t-copy">Start from an earlier trip</label><select id="t-copy"><option value="">Start empty</option>${others.map(o => `<option value="${esc(o.id)}">${esc(o.name || o.dest?.name || 'Trip')} (${tripRange(o)})</option>`).join('')}</select><span class="muted" style="font-size:12.5px">Copies its packing list, essentials and bags (all unticked).</span></div>` : ''}
       <label class="field full" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="t-wears" ${T.countWears !== false ? 'checked' : ''} style="width:auto"> Count trip outfits as wears once the days have passed</label>
@@ -2814,7 +2818,7 @@ const GREET_ICON = {
 const FOLD_AT = 8;
 function foldChipRows(root) {
   for (const row of root.querySelectorAll('.lwrap, .togglegroup, .ltsugs, .brandsugs, .chips')) {
-    if (row.dataset.cfold || row.closest('.story, .secbar, nav')) continue;
+    if (row.dataset.cfold || row.closest('.story, .secbar, nav') || row.classList.contains('cdots')) continue;
     const chips = [...row.children].filter(c => c.matches('button.chip, .chip[data-v], button[data-tsug], button[data-opt], button[data-multi], button[data-relpick]'));
     if (chips.length <= FOLD_AT + 2) continue;
     row.dataset.cfold = '1'; let shown = 0;
@@ -4476,14 +4480,14 @@ function openEditor(id, opts = {}) {
         <div class="field"><label for="f-model">Model / style</label><input id="f-model" value="${esc(it.model)}" placeholder="e.g. Vomero 5, Samba OG" autocomplete="off">${sugRow('model', [])}</div>
         <div class="field"><label for="f-size">Size</label><input id="f-size" value="${esc(it.size)}" placeholder="e.g. M, 38, 27/30" autocomplete="off">${sugRow('size', [])}</div>
         <div class="field"><label for="f-art">Article number</label><input id="f-art" value="${esc(it.articleNo)}" placeholder="from the label or shop page" autocomplete="off" autocapitalize="characters"></div>
-        <div class="field"><label for="f-price">${wishMode ? 'Price now (€)' : 'Price paid (€)'}</label><input id="f-price" inputmode="decimal" value="${money2(it.price)}" placeholder="0,00"><label class="punkchk"><input type="checkbox" id="f-punk" ${it.priceUnknown ? 'checked' : ''}> 🤷 Don't know the price</label></div>
-        <div class="field"><label for="f-orig">Original price (€)</label><input id="f-orig" inputmode="decimal" value="${money2(it.origPrice)}" placeholder="before any sale"></div>
-        ${wishMode ? `<div class="field"><label for="f-since">On wishlist since</label><input id="f-since" type="date" value="${esc(it.wishSince)}"></div>`
-          : `<div class="field"><label for="f-bought">Bought on</label><input id="f-bought" type="date" value="${esc(it.bought)}"></div>
-             <div class="field"><label for="f-past">Worn before adding</label><input id="f-past" type="number" min="0" inputmode="numeric" value="${esc(it.pastWears || '')}" placeholder="0"></div>`}
+        <div class="field"><label for="f-price">${wishMode ? 'Price now (€)' : 'Price paid (€)'}</label>${vMoney('f-price', money2(it.price))}<label class="punkchk"><input type="checkbox" id="f-punk" ${it.priceUnknown ? 'checked' : ''}> 🤷 Don't know the price</label></div>
+        <div class="field"><label for="f-orig">Original price (€)</label>${vMoney('f-orig', money2(it.origPrice), 'before any sale', [])}</div>
+        ${wishMode ? `<div class="field"><label for="f-since">On wishlist since</label>${vDate('f-since', it.wishSince)}</div>`
+          : `<div class="field"><label for="f-bought">Bought on</label>${vDate('f-bought', it.bought)}</div>
+             <div class="field"><label for="f-past">Worn before adding</label>${vCount('f-past', it.pastWears || '')}</div>`}
         
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
-        <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
+        <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup cdots" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
         <div class="field full"><span class="lbl">Fit · tap all that apply</span><div class="togglegroup">${optList('fits', FITS, it.fits).map(s => `<button type="button" class="chip" data-multi="fits" data-v="${esc(s)}" aria-pressed="${it.fits.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('fits', 'multi:fits')}</div></div>
         <div class="field full"><span class="lbl">Materiaal · tik alles aan wat klopt</span><div class="togglegroup">${optList('materials', MATERIALS, it.materials).map(s => `<button type="button" class="chip" data-multi="materials" data-v="${esc(s)}" aria-pressed="${it.materials.includes(s)}">${matEmo(s)} ${esc(nlMC(s))}</button>`).join('')}${ownBtn('materials', 'multi:materials')}</div></div>
         <div class="field full" id="matpct">${matPctHTML(it)}</div>
@@ -4500,9 +4504,9 @@ function openEditor(id, opts = {}) {
         <div class="field" ${review || buying ? 'hidden' : ''}><label for="f-status">Status</label><select id="f-status"><option value="closet">In my closet</option><option value="wishlist">On my wishlist</option><option value="passed">Wishlist archive (no longer want it)</option><option value="sold">Sold</option><option value="donated">Donated</option></select></div>
         <div class="field full" ${wishMode ? 'hidden' : ''}><label for="f-where">Where is it</label><div class="chips wherechips">${[...new Set([...WHERE_TAGS, ...valuesOf('where')])].map(w => `<button type="button" class="chip" data-where="${esc(w)}" aria-pressed="${(it.where || 'In de kast') === w}">${esc(w)}</button>`).join('')}</div><input id="f-where" value="${esc(it.where || '')}" placeholder="Or type your own place" autocomplete="off"></div>
         <div class="field" data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'}><label for="f-loanto">Lent to</label><input id="f-loanto" value="${esc(it.loanTo || '')}" placeholder="Name" autocomplete="off">${sugRow('loanto', [])}</div>
-        <div class="field" data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'}><label for="f-loanon">Since</label><input id="f-loanon" type="date" value="${esc(it.whereSince || today())}"></div>
-        <div class="field" id="goneF" hidden><label for="f-gone">Sold or donated on</label><input id="f-gone" type="date" value="${esc(it.goneDate)}"></div>
-        <div class="field" id="soldF" hidden><label for="f-sold">Sold for (€)</label><input id="f-sold" inputmode="decimal" value="${money2(it.soldPrice)}" placeholder="optional"></div>
+        <div class="field" data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'}><label for="f-loanon">Since</label>${vDate('f-loanon', it.whereSince || today())}</div>
+        <div class="field" id="goneF" hidden><label for="f-gone">Sold or donated on</label>${vDate('f-gone', it.goneDate)}</div>
+        <div class="field" id="soldF" hidden><label for="f-sold">Sold for (€)</label>${vMoney('f-sold', money2(it.soldPrice), 'optional')}</div>
         <div class="field full"><label for="f-link">Shop link</label><input id="f-link" type="url" value="${esc(it.link)}" placeholder="https://"></div>
         ${wishMode ? '' : `<div class="field full" id="f-rcrow"><span class="lbl">Proof of purchase</span><div class="rcbox">${it.receipt && !/^https?:/.test(it.receipt) ? `<a class="btn small" href="${esc(photoURL(it.receipt))}" target="_blank" rel="noopener">📄 Open file</a> <button type="button" class="btn small ghost" data-rcx>Remove</button>` : ''}<label class="btn small">${it.receipt && !/^https?:/.test(it.receipt) ? 'Replace file' : 'Add PDF or photo'}<input type="file" id="f-rcfile" class="vh" accept="application/pdf,image/*"></label><span class="muted" id="f-rcname"></span></div>${it.receipt && !/^https?:/.test(it.receipt) ? '' : `<input id="f-receipt" type="url" value="${esc(it.receipt || '')}" placeholder="or paste a link to the receipt or order (https://…)" style="margin-top:8px">`}</div>`}
         <div class="field full"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="Fit, what it goes with">${esc(it.notes)}</textarea></div>
