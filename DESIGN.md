@@ -569,3 +569,10 @@ Rules and her own data, no AI; suggestions she taps or skips.
 
 ## Settings: backup, sync and updates together (Dec 2026)
 - **Backup, sync and the app update always sit together** in one panel "Backup, sync and updates" (standing choice, she asked twice): download backup, import, Sync now with devices, the version number and Check for an update. The Account panel only holds sign-in, the previews and sign out.
+
+## Clean-up round: helpers fill in the whole app (Dec 2026)
+- Helpers go through every part with links or known products (recipes, beauty, supplements, kitchen gear, home, wishes, workout videos, exercises, pantry) and fill in what they can find, calculate or estimate: time, servings, ingredients, steps, calories and macros per serving (calculated from the ingredients, marked as estimated), cuisine, brand, photo and so on.
+- **Empty fields are filled in right away.** A field that already has a value is never overwritten: a different value becomes a **suggestion** she accepts with one tap or declines ("Keep mine"). The same goes for photos: an official packshot next to her own photo is a suggestion, never a silent swap.
+- Suggestions are stored on the record as `sugg: [{k, v, was, why, src, at}]`; estimated fields are listed in `est`.
+- **Where she checks them: both** a card on Today ("X suggestions to check") and a tab "Suggestions" on each To do page (next to List, Table, One by one), with "Use all".
+- **Pantry:** a brand is optional. Helpers only fill it when it shows on her own photo; herbs, fruit, vegetables and other plain ingredients need no brand, and To do no longer asks for one there.
