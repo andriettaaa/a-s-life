@@ -3962,3 +3962,6 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .cbph summary { cursor: pointer; list-style: none; display: inline-flex; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; font-size: 13px; font-weight: 600; }
 .cbph summary::-webkit-details-marker { display: none; }
 .cbph[open] summary { margin-bottom: 8px; }
+
+/* "Don't know the price": a small chip under any price field */
+.chip.punk { margin-top: 6px; font-size: 12.5px; }

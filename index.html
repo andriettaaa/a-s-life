@@ -630,6 +630,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .setfold[open] > summary i { transform: rotate(90deg); }
 .fsetgrid > .setfold { margin-bottom: 10px; }
 .setfold > section.setpanel, .setfold > section.mpanel { border: 0; background: none; margin: 0; padding-top: 0; box-shadow: none; }
+
+.punkchk { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 </style>
 <link rel="stylesheet" href="life.css">
 </head>
@@ -2705,7 +2707,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v295';
+const APP_VERSION = 'hangtag-v296';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3404,7 +3406,7 @@ const TODO_CHECKS = [
   ['size', 'Size', it => !String(it.size || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['colors', 'Colour', it => !(it.colors || []).length],
   ['material', 'Material', it => !(it.materials || []).length],
-  ['price', 'Price paid', it => it.price == null || it.price === ''],
+  ['price', 'Price paid', it => (it.price == null || it.price === '') && !it.priceUnknown],
   ['bought', 'Bought on', it => !it.bought && !it.boughtUnknown],
   ['seasons', 'Season', it => !(it.seasons || []).length],
   ['occasions', 'Occasion', it => !(it.occasions || []).length],
@@ -4305,7 +4307,7 @@ function openEditor(id, opts = {}) {
         <div class="field"><label for="f-model">Model / style</label><input id="f-model" value="${esc(it.model)}" placeholder="e.g. Vomero 5, Samba OG" autocomplete="off">${sugRow('model', [])}</div>
         <div class="field"><label for="f-size">Size</label><input id="f-size" value="${esc(it.size)}" placeholder="e.g. M, 38, 27/30" autocomplete="off">${sugRow('size', [])}</div>
         <div class="field"><label for="f-art">Article number</label><input id="f-art" value="${esc(it.articleNo)}" placeholder="from the label or shop page" autocomplete="off" autocapitalize="characters"></div>
-        <div class="field"><label for="f-price">${wishMode ? 'Price now (€)' : 'Price paid (€)'}</label><input id="f-price" inputmode="decimal" value="${money2(it.price)}" placeholder="0,00"></div>
+        <div class="field"><label for="f-price">${wishMode ? 'Price now (€)' : 'Price paid (€)'}</label><input id="f-price" inputmode="decimal" value="${money2(it.price)}" placeholder="0,00"><label class="punkchk"><input type="checkbox" id="f-punk" ${it.priceUnknown ? 'checked' : ''}> 🤷 Don't know the price</label></div>
         <div class="field"><label for="f-orig">Original price (€)</label><input id="f-orig" inputmode="decimal" value="${money2(it.origPrice)}" placeholder="before any sale"></div>
         ${wishMode ? `<div class="field"><label for="f-since">On wishlist since</label><input id="f-since" type="date" value="${esc(it.wishSince)}"></div>`
           : `<div class="field"><label for="f-bought">Bought on</label><input id="f-bought" type="date" value="${esc(it.bought)}"></div>
@@ -4511,7 +4513,7 @@ function openEditor(id, opts = {}) {
       const doc = {
         name, cat: $('#f-cat', sh).value, sub: $('#f-sub', sh).value.trim(), brand: $('#f-brand', sh).value.trim(), model: $('#f-model', sh).value.trim(),
         ...(() => { const w = ($('#f-where', sh)?.value || '').trim(), was = it.where || ''; const where = w === 'In de kast' ? '' : w; return { where, whereSince: where ? (where === 'Uitgeleend' ? ($('#f-loanon', sh)?.value || today()) : where !== was ? today() : (it.whereSince || today())) : '', loanTo: where === 'Uitgeleend' ? ($('#f-loanto', sh)?.value || '').trim() : '' }; })(),
-        size: $('#f-size', sh).value.trim(), articleNo: $('#f-art', sh).value.trim(), price: num('#f-price'), origPrice: num('#f-orig'),
+        size: $('#f-size', sh).value.trim(), articleNo: $('#f-art', sh).value.trim(), price: num('#f-price'), priceUnknown: !!$('#f-punk', sh)?.checked, origPrice: num('#f-orig'),
         ...(() => { const b = $('#f-bought', sh)?.value ?? it.bought ?? ''; return b === (it.bought || '') ? {} : { boughtApprox: '', boughtUnknown: false }; })(), bought: $('#f-bought', sh)?.value ?? it.bought ?? '', pastWears: Math.max(0, parseInt($('#f-past', sh)?.value, 10) || 0),
         material: $('#f-material', sh)?.value.trim() ?? (it.material || ''), colors: it.colors, seasons: it.seasons, occasions: it.occasions,
         fits: it.fits, materials: it.materials, matPct: Object.fromEntries(matPctOf(it)), textures: it.textures, prints: it.prints, condition: it.condition || '', acquired: it.acquired || '', giftFrom: it.acquired === 'Gift' ? ($('#f-giftfrom', sh)?.value || '').trim() : '', purchasePlace: it.purchasePlace || '',
