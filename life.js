@@ -14426,9 +14426,13 @@ function calEvents(from, to, all) {
   // planned routines (accepted ones only)
   // routines: one item per part of the day (her choice, 3 Dec 2026: the calendar was too busy). Morning before 12:00,
   // evening from 17:00, the rest (and routines without a time) in the day; one routine alone keeps its own name.
+  // the afternoon routine: routines without a morning or evening time, chores and plants, one item per day (emitted after Home)
+  const aft = {}, aftAdd = (d, e) => (aft[d] ||= []).push(e);
   safe('Routines', () => { for (let d = from; d <= to; d = addDays(d, 1)) {
     const parts = {}; for (const o of rtnOn(d)) { const h = o.time ? Number(o.time.slice(0, 2)) : null, k = h == null ? 'day' : h < 12 ? 'morning' : h >= 17 ? 'evening' : 'day'; (parts[k] ||= []).push(o); }
     for (const [k, l] of Object.entries(parts)) {
+      if (k === 'day') { for (const o of l) aftAdd(d, { id: `rtn:${o.p.id}:${d}`, cat: rtnArea(o.r.area)[2], date: d, time: o.time, title: `${rtnEmo(o.r)} ${titleOf(o.r)}`, sub: `±${rtnMins(o.r)} min`, done: o.done, open: o.r.id,
+        toggle: async () => { const cur = L.byId[o.p.id]; if (!cur) return; const dn = [].concat(cur.done || []); await save(cur, { done: dn.includes(d) ? dn.filter(x => x !== d) : [...dn, d] }); } }); continue; }
       if (l.length === 1) { const o = l[0]; add({ id: `rtn:${o.p.id}:${d}`, cat: rtnArea(o.r.area)[2], date: d, time: o.time, title: `${rtnEmo(o.r)} ${titleOf(o.r)}`, sub: `±${rtnMins(o.r)} min`, done: o.done, open: o.r.id }); continue; }
       const mins = l.reduce((n, o) => n + (rtnMins(o.r) || 0), 0), all = l.every(o => o.done);
       add({ id: `rtn:${k}:${d}`, cat: rtnArea(l[0].r.area)[2], date: d, time: l.find(o => o.time)?.time || '', title: { morning: '☀️ Morning routine', evening: '🌙 Evening routine', day: '🔁 Routines' }[k],
@@ -14503,10 +14507,15 @@ function calEvents(from, to, all) {
   });
   // Home
   safe('Home', () => {
-  for (const c of recs('chores')) { const d = choreDue(c); if (inR(d, from, to)) add({ id: 'chore:' + c.id, cat: 'home', date: d, title: c.name || 'Chore', done: false, toggle: () => sv(c, { last: t }), move: nd => sv(c, { last: addDays(nd, -(FREQ[c.freq] || 7)) }), open: c.id }); }
+  for (const c of recs('chores')) { const d = choreDue(c); if (inR(d, from, to)) aftAdd(d, { id: 'chore:' + c.id, cat: 'home', date: d, title: c.name || 'Chore', done: false, toggle: () => sv(c, { last: t }), move: nd => sv(c, { last: addDays(nd, -(FREQ[c.freq] || 7)) }), open: c.id }); }
   });
   safe('Home', () => {
-  for (const p of recs('plants')) { const d = plantDue(p); if (d && inR(d < t ? t : d, from, to)) add({ id: 'plant:' + p.id, cat: 'home', date: d < t ? t : d, title: 'Water: ' + (p.name || 'plant'), toggle: () => sv(p, { last: t }), open: p.id }); }
+  for (const p of recs('plants')) { const d = plantDue(p); if (d && inR(d < t ? t : d, from, to)) aftAdd(d < t ? t : d, { id: 'plant:' + p.id, cat: 'home', date: d < t ? t : d, title: '🪴 Water: ' + (p.name || 'plant'), toggle: () => sv(p, { last: t }), open: p.id }); }
+  for (const [d, l] of Object.entries(aft)) {
+    if (l.length === 1) { add(l[0]); continue; }
+    add({ id: 'aft:' + d, cat: 'home', date: d, time: '14:30', title: '🌤️ Afternoon routine', sub: l.map(e => e.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')).join(' · '), done: l.every(e => e.done), go: 'overview',
+      toggle: async () => { for (const e of l.filter(e => !e.done)) await e.toggle?.(); } });
+  }
   });
   safe('Home', () => {
   for (const r of recs('repairs')) if (inR(r.date, from, to)) add({ id: 'rep:' + r.id, cat: 'home', date: r.date, title: r.name || 'Repair', open: r.id, move: d => sv(r, { date: d }) });
