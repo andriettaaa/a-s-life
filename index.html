@@ -1557,12 +1557,12 @@ const TYPES = {
 };
 const FITS = ['Slim', 'Regular', 'Relaxed', 'Oversized', 'Fitted', 'Cropped', 'Longline', 'High-waisted', 'Mid-rise', 'Low-rise', 'Wide-leg', 'Straight', 'Skinny', 'Flared', 'Bootcut', 'Barrel', 'Baggy'];
 // choice lists made visual: an emoji per material and a logo per shop or brand (the site's own icon; unknown names get a letter)
-const MAT_EMO = { cotton: '🌿', linen: '🌾', wool: '🐑', merino: '🐑', cashmere: '🐐', alpaca: '🦙', mohair: '🐐', silk: '🐛', satin: '✨', denim: '👖', leather: '🐄', 'faux leather': '🧪', suede: '🦌', polyester: '🧪', viscose: '🌳', lyocell: '🌳', nylon: '🧵', elastane: '🤸', acrylic: '🧶', modal: '🌳', bamboo: '🎋', fleece: '☁️', down: '🪶', rubber: '⚫' };
+const MAT_EMO = { cotton: '🌿', linen: '🌾', wool: '🐑', merino: '🐑', cashmere: '🐐', alpaca: '🦙', mohair: '🐐', silk: '🐛', satin: '✨', denim: '👖', leather: '🐄', 'faux leather': '🧪', suede: '🦌', polyester: '🧪', viscose: '🌳', lyocell: '🌳', nylon: '🧵', elastane: '🤸', acrylic: '🧶', modal: '🌳', bamboo: '🎋', fleece: '☁️', down: '🪶', rubber: '⚫', fur: '🦊', 'faux fur': '🧸', 'patent leather': '👞', 'eva foam': '🫧', raffia: '🌾', straw: '👒', acetate: '🕶️', metal: '⛓️', gold: '🥇', silver: '🥈' };
 const matEmo = m => MAT_EMO[String(m || '').toLowerCase()] || '🧵';
 const LOGO_DOMAINS = { zara: 'zara.com', 'h&m': 'hm.com', hm: 'hm.com', mango: 'mango.com', cos: 'cos.com', 'arket': 'arket.com', '& other stories': 'stories.com', 'other stories': 'stories.com', uniqlo: 'uniqlo.com', primark: 'primark.com', 'massimo dutti': 'massimodutti.com', 'pull&bear': 'pullandbear.com', bershka: 'bershka.com', stradivarius: 'stradivarius.com', 'weekday': 'weekday.com', asos: 'asos.com', zalando: 'zalando.nl', 'about you': 'aboutyou.nl', 'bol': 'bol.com', 'bol.com': 'bol.com', nike: 'nike.com', adidas: 'adidas.nl', 'new balance': 'newbalance.nl', vans: 'vans.nl', 'dr. martens': 'drmartens.com', 'levi\'s': 'levi.com', levis: 'levi.com', 'only': 'only.com', 'vero moda': 'veromoda.com', 'na-kd': 'na-kd.com', 'shein': 'shein.com', 'wehkamp': 'wehkamp.nl', 'de bijenkorf': 'debijenkorf.nl', bijenkorf: 'debijenkorf.nl', 'hema': 'hema.nl', 'action': 'action.com', 'ikea': 'ikea.com', 'vinted': 'vinted.nl', 'marktplaats': 'marktplaats.nl', 'sissy-boy': 'sissy-boy.com', 'the sting': 'thesting.com', 'costes': 'costesfashion.com', 'loavies': 'loavies.com', 'ganni': 'ganni.com', 'sandro': 'sandro-paris.com', 'maje': 'maje.com', 'tommy hilfiger': 'tommy.com', 'calvin klein': 'calvinklein.nl', 'lululemon': 'lululemon.com', 'gymshark': 'gymshark.com', 'rituals': 'rituals.com', 'kruidvat': 'kruidvat.nl', 'etos': 'etos.nl', 'douglas': 'douglas.nl', 'sephora': 'sephora.nl', 'ici paris xl': 'iciparisxl.nl', 'albert heijn': 'ah.nl', 'jumbo': 'jumbo.com', 'lidl': 'lidl.nl', 'aldi': 'aldi.nl', 'dirk': 'dirk.nl' };
 const logoOf = name => { const k = String(name || '').trim().toLowerCase(), own = (S.prefs.custom?.logos || {})[k], d = LOGO_DOMAINS[k] || (/\.[a-z]{2,}$/.test(k) ? k : '');
   return own ? `<img class="olog" src="${esc(own)}" alt="" loading="lazy">` : d ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
-const MATERIALS = ['Cotton', 'Linen', 'Wool', 'Merino', 'Cashmere', 'Alpaca', 'Mohair', 'Silk', 'Satin', 'Denim', 'Leather', 'Faux leather', 'Suede', 'Polyester', 'Viscose', 'Lyocell', 'Nylon', 'Acrylic', 'Elastane', 'Knit', 'Mesh', 'Velvet', 'Corduroy', 'Fleece', 'Down', 'Faux fur', 'Poplin'];
+const MATERIALS = ['Cotton', 'Linen', 'Wool', 'Merino', 'Cashmere', 'Alpaca', 'Mohair', 'Silk', 'Satin', 'Denim', 'Leather', 'Faux leather', 'Suede', 'Polyester', 'Viscose', 'Lyocell', 'Nylon', 'Acrylic', 'Elastane', 'Knit', 'Mesh', 'Velvet', 'Corduroy', 'Fleece', 'Down', 'Fur', 'Faux fur', 'Poplin', 'Patent leather', 'Rubber', 'EVA foam', 'Raffia', 'Straw', 'Acetate', 'Metal', 'Gold', 'Silver'];
 // how much of each material (60% cotton, 40% polyester), kept in matPct next to the materials list
 const matPctOf = it => (it.materials || []).filter(m => Number(it.matPct?.[m]) > 0).map(m => [m, Number(it.matPct[m])]);
 const matPctText = it => matPctOf(it).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n}% ${nlMC(m).toLowerCase()}`).join(', ');
@@ -3562,17 +3562,25 @@ const TD_SORTS = [['most', 'Most missing first'], ['almost', 'Almost done first'
 const TD_VIEWS = [['tiles', 'Tiles'], ['list', 'List'], ['table', 'Table'], ['one', 'One by one']];
 /* Suggestions on closet pieces (same as the other lists in life.js): a helper never overwrites a piece. A sharper photo
    (or another value) waits in sugg: [{ k, v, was, why, src, at }] until she uses it (the old photo stays in prevPhoto,
-   or in prevVals.photo when prevPhoto is taken) or keeps hers (remembered in suggNo, so it never comes back). */
+   or in prevVals.photo when prevPhoto is taken) or keeps hers (remembered in suggNo, so it never comes back).
+   A piece saved twice carries { k: 'remove', v: true, keep: otherId, why }: both pieces show side by side, and only
+   her tap removes this copy (the normal delete, with Undo); Keep both remembers it in suggNo. */
 const clSuggKey = s => s.k + ':' + JSON.stringify(s.v);
-const clSuggOf = it => { const no = new Set([].concat(it?.suggNo || [])); return [].concat(it?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(clSuggKey(s)) && JSON.stringify(it[s.k] ?? null) !== JSON.stringify(s.v)); };
+const clSuggOf = it => { const no = new Set([].concat(it?.suggNo || [])); return [].concat(it?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(clSuggKey(s)) && (s.k !== 'remove' || (s.keep && s.keep !== it.id && S.byId[s.keep])) && JSON.stringify(it[s.k] ?? null) !== JSON.stringify(s.v)); };
 const clSuggItems = () => S.items.filter(it => clSuggOf(it).length);
 const clSuggCount = () => { try { return clSuggItems().reduce((n, it) => n + clSuggOf(it).length, 0); } catch { return 0; } };
-const clSuggLabel = k => ({ photo: 'Photo', name: 'Name', brand: 'Brand', model: 'Model', size: 'Size', material: 'Material', shop: 'Shop', link: 'Link', sub: 'Type', cat: 'Category', colors: 'Colours' })[k] || (k[0].toUpperCase() + k.slice(1));
+const clSuggLabel = k => ({ remove: 'Duplicate', photo: 'Photo', name: 'Name', brand: 'Brand', model: 'Model', size: 'Size', material: 'Material', shop: 'Shop', link: 'Link', sub: 'Type', cat: 'Category', colors: 'Colours' })[k] || (k[0].toUpperCase() + k.slice(1));
 const clSuggText = v => Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? '' : String(v ?? '');
 const clSuggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test(src)) { let h = src; try { h = new URL(src).hostname.replace(/^www\./, ''); } catch {} return `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(h)}</a>`; } return src ? `<span>${esc(src)}</span>` : ''; };
 function clSuggCard(it, s, i) {
   const id = `${it.id}|${i}`, why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${clSuggSrc(s)}</p>` : '';
   const head = `<div class="sghead"><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="lmain" data-item="${esc(it.id)}"><b>${esc(it.name || 'Piece')}</b><span>${esc([it.brand, clSuggLabel(s.k)].filter(Boolean).join(' · '))}</span></button></div>`;
+  if (s.k === 'remove') {
+    const keep = S.byId[s.keep], pic = (p, cap, cls) => `<figure class="${cls}">${p?.photo ? pimg(p.photo, '', 'loading="lazy"') : '<span class="lemofill">👚</span>'}<figcaption>${cap}</figcaption></figure>`;
+    const nm = p => p ? `<b>${esc(p.name || 'Piece')}</b>${p.brand ? ` · ${esc(p.brand)}` : ''}` : '';
+    return `<div class="sgcard sgphoto sgdup clsugg">${head}<div class="sgpics">${pic(it, 'This copy', 'gone')}${keep ? pic(keep, 'Stays', 'new') : ''}</div>${keep ? `<p class="sgwhy sgdupnames"><button class="chip link" data-item="${esc(it.id)}">${nm(it)}</button> → <button class="chip link" data-item="${esc(keep.id)}">${nm(keep)}</button></p>` : ''}${why}
+    <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep both</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Remove this copy</button></div></div>`;
+  }
   if (s.k === 'photo') return `<div class="sgcard sgphoto clsugg">${head}<div class="sgpics"><figure>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="lemofill">👚</span>'}<figcaption>Yours now</figcaption></figure><figure class="new"><img referrerpolicy="no-referrer" src="${esc(photoURL(String(s.v)))}" alt="" loading="lazy"><figcaption>New photo</figcaption></figure></div>${why}
     <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Use new photo</button></div></div>`;
   const was = clSuggText(it[s.k] != null && it[s.k] !== '' ? it[s.k] : s.was), now = clSuggText(s.v);
@@ -3582,7 +3590,7 @@ function clSuggCard(it, s, i) {
 function clSuggListHTML() {
   const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0);
   if (!n) return `<div class="empty"><p>No suggestions to check. Nice.</p></div>`;
-  return `<div class="sgtop"><p class="muted">Helpers found sharper shop photos of these pieces. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
+  return `<div class="sgtop"><p class="muted">Helpers found sharper photos, better details or pieces saved twice. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
     <div class="sglist">${its.flatMap(it => clSuggOf(it).map((s, i) => clSuggCard(it, s, i))).join('')}</div>`;
 }
 // a new photo the way the closet takes any shop photo: fetched through the offers function, the background cut out
@@ -3602,6 +3610,7 @@ async function clSuggPhoto(url) {
 async function clSuggPatch(it, idx) {
   const open = clSuggOf(it), use = idx.map(i => open[i]).filter(Boolean), patch = {}, prev = { ...(it.prevVals || {}) };
   for (const s of use) {
+    if (s.k === 'remove') continue; // removed with clSuggSave's dels
     if (s.k === 'photo') {
       patch.photo = await clSuggPhoto(String(s.v));
       if (it.photo) { if (!it.prevPhoto) patch.prevPhoto = it.photo; else prev.photo = it.photo; }
@@ -3611,8 +3620,11 @@ async function clSuggPatch(it, idx) {
   return { ...patch, prevVals: prev, sugg: [].concat(it.sugg || []).filter(s => !use.includes(s)) };
 }
 // save the patches like tdBulk (one Undo for all), with a cleared field (null) taken off the piece
-async function clSuggSave(list, label) {
-  const befores = list.map(([id]) => [id, noId(S.byId[id])]), now = new Date().toISOString();
+async function clSuggSave(list, label, dels = []) {
+  dels = dels.filter(id => S.byId[id]).filter((id, i, a) => !a.slice(0, i).includes(S.byId[id].sugg?.find(x => x?.k === 'remove')?.keep)); list = list.filter(([id]) => !dels.includes(id));
+  const befores = [...list.map(([id]) => id), ...dels].map(id => [id, noId(S.byId[id])]), now = new Date().toISOString();
+  // a duplicate goes the way the closet deletes any piece (its own photo only goes once nothing uses it any more)
+  for (const id of dels) { const ph = S.byId[id]?.photo; await undoQuiet(() => DB.del('items', id)); deletePhoto(ph); }
   for (const [id, patch] of list) {
     const data = { ...noId(S.byId[id]), ...patch, updated: Date.now() }; for (const k of Object.keys(patch)) if (patch[k] === null) delete data[k];
     await sbWrite('items', 'up', { user_id: UID, id, data, updated_at: now }); const i = S.items.findIndex(x => x.id === id); if (i >= 0) S.items[i] = { ...data, id };
@@ -3697,16 +3709,23 @@ function renderTodo(host) {
       const [id, i] = (sgb.dataset.clsgok || sgb.dataset.clsgno).split('|'), it = S.byId[id], s = it && clSuggOf(it)[+i]; if (!s) return;
       sgb.closest('.sgcard')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (sgb.dataset.clsgok) sgb.textContent = 'Saving…';
       try {
-        if (sgb.dataset.clsgok) { await clSuggSave([[id, await clSuggPatch(it, [+i])]], `New photo for ${it.name || 'a piece'}`); toast(`✓ ${clSuggLabel(s.k)} updated. Undo is in the toast.`); }
-        else { await clSuggSave([[id, { sugg: [].concat(it.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(it.suggNo || []), clSuggKey(s)])] }]], `Kept the photo of ${it.name || 'a piece'}`); toast('Kept yours'); }
+        if (sgb.dataset.clsgok && s.k === 'remove') { await clSuggSave([], `Removed the copy of ${it.name || 'a piece'}`, [id]); toast('✓ Copy removed. Undo is in the toast.', { label: 'Undo', run: () => undoRun(0) }); }
+        else if (sgb.dataset.clsgok) { await clSuggSave([[id, await clSuggPatch(it, [+i])]], `${clSuggLabel(s.k)} for ${it.name || 'a piece'}`); toast(`✓ ${clSuggLabel(s.k)} updated. Undo is in the toast.`); }
+        else { await clSuggSave([[id, { sugg: [].concat(it.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(it.suggNo || []), clSuggKey(s)])] }]], s.k === 'remove' ? `Kept both copies of ${it.name || 'a piece'}` : `Kept the ${clSuggLabel(s.k).toLowerCase()} of ${it.name || 'a piece'}`); toast(s.k === 'remove' ? 'Kept both' : 'Kept yours'); }
       } catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
       return;
     }
     if (t.closest('[data-clsgall]')) {
       const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0); if (!n) return;
-      if (!confirm(`Use all ${n} suggestions? Your old photos are kept, so you can undo.`)) return;
+      const dup = its.filter(it => clSuggOf(it).some(s => s.k === 'remove')).map(it => it.id), rest = n - dup.length;
+      if (!confirm(dup.length && !rest ? `Remove all ${dup.length} copies?` : `Use all ${rest} ${rest === 1 ? 'suggestion' : 'suggestions'}? Your old photos and values are kept, so you can undo.`)) return;
+      // removing pieces always asks once more, with the number of pieces that go
+      const dels = dup.length && (!rest || confirm(`Also remove ${dup.length} ${dup.length === 1 ? 'piece that is' : 'pieces that are'} in your closet twice? The copy goes, the other one stays.`)) ? dup : [];
       const btn = t.closest('[data-clsgall]'); btn.disabled = true;
-      try { const list = []; let k = 0; for (const it of its) { btn.textContent = `Saving ${++k} of ${its.length}…`; list.push([it.id, await clSuggPatch(it, clSuggOf(it).map((_, j) => j))]); } await clSuggSave(list, `Used ${n} suggestions`); toast(`✓ Used ${n} suggestions. Undo is in the toast.`); }
+      try { const list = []; let k = 0; for (const it of its) { if (dels.includes(it.id)) continue; const idx = clSuggOf(it).map((s, j) => s.k === 'remove' ? -1 : j).filter(j => j >= 0); if (!idx.length) continue; btn.textContent = `Saving ${++k}…`; list.push([it.id, await clSuggPatch(it, idx)]); }
+        const m = list.reduce((a, [id]) => a + clSuggOf(S.byId[id]).filter(s => s.k !== 'remove').length, 0);
+        await clSuggSave(list, [m ? `Used ${m} suggestions` : '', dels.length ? `removed ${dels.length} ${dels.length === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean).join(', ').replace(/^r/, 'R'), dels);
+        toast(`✓ ${[m ? `Used ${m} suggestions` : '', dels.length ? `removed ${dels.length} ${dels.length === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean).join(', ').replace(/^r/, 'R')}. Undo is in the toast.`, { label: 'Undo', run: () => undoRun(0) }); }
       catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
       return;
     }
