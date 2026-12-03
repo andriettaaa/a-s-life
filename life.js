@@ -9595,6 +9595,9 @@ function openEditor(kind, id, preset = {}) {
       K.beforeSave?.(D);
       // typed in the product line but tapped Save, not Add: that text still counts as what she bought
       if (kind === 'ftx' && String(D._buyq || '').trim()) buysLine(D);
+      // opened from the sort card and saved without products: the purchase counts for the chosen list and leaves the sort card
+      if (kind === 'ftx' && r && L.sortOpen === r.id && !(D.items || []).length && D._buyk) { D.sorted = true; D.sortK = D._buyk; }
+      if (kind === 'ftx') L.sortOpen = null;
       if (kind === 'fbills' && !String(D.name || '').trim()) { msg.textContent = 'Give it a name first.'; sh.querySelector('[data-k="name"]')?.focus(); return; }
       if (['text'].includes(first.type) && !String(D[first.k] || '').trim() && !K.title) { msg.textContent = `Give it a ${first.label.toLowerCase()} first.`; sh.querySelector(`[data-k="${first.k}"]`)?.focus(); return; }
       b.disabled = true;
@@ -10962,7 +10965,9 @@ const buySortList = () => recs('ftx').filter(toSort).sort((a, b) => (b.date || '
 const refundOf = r => recs('fincome').concat(recs('ftx').filter(x => (num(x.amount) || 0) < 0)).find(x => x.date >= (r.retOn || r.date) && Math.abs(Math.abs(num(x.amount) || 0) - (num(r.retAmount) || num(r.amount) || 0)) < 0.02 && norm(shopOfTx(x.name) || x.name || '').includes(norm(shopOfTx(r.name) || r.name || '').split(' ')[0]));
 const returnList = () => recs('ftx').filter(r => r.returnBy && !r.kept && !(r.returned && (r.refunded || refundOf(r)))).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
 function sortCardHTML(where) {
-  const l = buySortList(), rt = returnList().filter(r => r.returned || r.returnBy <= addDays(today(), 3));
+  // adding products to a purchase is optional (her choice, 3 Dec 2026): the card no longer asks to sort them.
+  // Only food on the go still asks what she ate, for the food log; returns stay too.
+  const l = buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y)), rt = returnList().filter(r => r.returned || r.returnBy <= addDays(today(), 3));
   if (!l.length && !rt.length) return '';
   const x = l[0], k = x ? guessKind(x) : '', shop = x ? (shopOfTx(x.name) || x.name || 'Purchase') : '';
   const card = x && !(x.items || []).length && eatPlaceOf(x) ? eatCardHTML(x, l) : x ? `<div class="sortcard"><small>🛍 ${plural(l.length, 'purchase')} to sort</small><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(dayName(x.date))} ${esc(niceDate(x.date))}${(x.items || []).length ? ` · 🧾 receipt read: ${plural(x.items.length, 'product')}, check them` : k ? ` · probably ${esc(buyLabel(k).toLowerCase())}` : ''}</span>
@@ -10989,7 +10994,7 @@ function sortAllSheet() {
 }
 async function sortGo(id, k) {
   const r = L.byId[id]; if (!r) return;
-  openEditor('ftx', id); setTimeout(() => { const sh = document.querySelector('.sheet'); const box = sh?.querySelector('[data-f="items"]'); if (!box) return; box.scrollIntoView({ block: 'start' }); if (k) sh.querySelector(`[data-buyk="${k}"]`)?.click(); }, 80);
+  L.sortOpen = id; openEditor('ftx', id); setTimeout(() => { const sh = document.querySelector('.sheet'); const box = sh?.querySelector('[data-f="items"]'); if (!box) return; box.scrollIntoView({ block: 'start' }); if (k) sh.querySelector(`[data-buyk="${k}"]`)?.click(); }, 80);
 }
 async function retDone(id) {
   const r = L.byId[id]; if (!r) return;
@@ -11004,9 +11009,9 @@ async function retDone(id) {
 /* where the money goes, by list: product prices first, a purchase with one list counts whole */
 function spendByList(from, to) {
   const by = {}, most = {};
-  for (const x of recs('ftx').filter(x => x.date >= from && x.date <= to && (x.items || []).length && !x.returned)) {
-    const it = x.items, priced = it.reduce((n, e) => n + (num(e.p) || 0), 0), kinds = [...new Set(it.map(e => e.k))];
-    for (const e of it) { most[e.n] = (most[e.n] || 0) + (num(e.q) || 1); if (num(e.p)) by[e.k] = (by[e.k] || 0) + num(e.p); }
+  for (const x of recs('ftx').filter(x => x.date >= from && x.date <= to && ((x.items || []).length || x.sortK) && !x.returned)) {
+    const it = (x.items || []).length ? x.items : [{ k: x.sortK }], priced = it.reduce((n, e) => n + (num(e.p) || 0), 0), kinds = [...new Set(it.map(e => e.k))];
+    for (const e of it) { if (e.n) most[e.n] = (most[e.n] || 0) + (num(e.q) || 1); if (num(e.p)) by[e.k] = (by[e.k] || 0) + num(e.p); }
     const rest = (num(x.amount) || 0) - priced; if (rest > 0.01) { const per = rest / kinds.length; for (const k of kinds) by[k] = (by[k] || 0) + per; }
   }
   return { by, most: Object.entries(most).sort((a, b) => b[1] - a[1]).slice(0, 3) };
