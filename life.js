@@ -3224,8 +3224,10 @@ function recipeDeals(offers) {
 /* To do, in every section: records that still miss details. Per list the fields that matter, and when a record counts
    (finished, archived or done records never do). Tap a row to open it and fill it in. */
 const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
-const need = (k, label, when) => [k, label, r => (when ? when(r) : true) && empty(r[k])];
-const needPrice = when => ['price', 'Price', r => (when ? when(r) : true) && empty(r.price) && empty(r.origPrice)];
+// a price she marked as forgotten ("Don't know the price") is never asked for again
+const PRICE_K = /^(price|origPrice|paid|fee|cost)$/;
+const need = (k, label, when) => [k, label, r => (when ? when(r) : true) && empty(r[k]) && !(PRICE_K.test(k) && r.priceUnknown)];
+const needPrice = when => ['price', 'Price', r => (when ? when(r) : true) && empty(r.price) && empty(r.origPrice) && !r.priceUnknown];
 const RTODO = [
   ['photo', 'Photo', r => !r.photo], ['category', 'Category', r => !r.category], ['time', 'Time', r => !num(r.prep) && !num(r.cook)],
   // ingredients count from the list with amounts too (Albo recipes), not only from pantry links
@@ -8905,7 +8907,9 @@ function fieldInner(kind, f, D) {
     case 'ilines': return span + ilinesEditor(D);
     case 'buys': return span + buysEditor(D);
     case 'steplist': return span + stepsEditor(D);
-    case 'num': case 'money': return lab + `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : v}">`;
+    case 'num': case 'money': { const unk = f.type === 'money' && PRICE_K.test(f.k), off = unk && D.priceUnknown;
+      return lab + `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : v}"${off ? ' disabled placeholder="Don\'t know"' : ''}>`
+        + (unk && f.k !== 'origPrice' ? `<button type="button" class="chip lcheck punk" data-chk="priceUnknown" data-for="${f.k}" aria-pressed="${!!D.priceUnknown}">${D.priceUnknown ? svg(P.check) : ''}🤷 Don't know the price</button>` : ''); }
     case 'date': return lab + `<input id="${id}" type="date" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'time': return lab + `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'sleepclock': return span + sleepClockHTML(D);
@@ -9471,7 +9475,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.buysplit !== undefined) { const it = D.items || [], tot = num(D.amount) || 0, per = Math.floor(tot / it.length * 100) / 100; it.forEach((e, i) => { e.p = i === it.length - 1 ? Math.round((tot - per * (it.length - 1)) * 100) / 100 : per; }); redraw('items'); return; }
     if (d.buyt) { const e = (D.items || [])[+d.buyt]; if (e) { e.t = e.t === d.v ? '' : d.v; redraw('items'); } return; }
     if (d.opt) { const f = fdef(d.opt); if (f.type === 'multi') { const a = [].concat(D[d.opt] || []); const i = a.indexOf(d.v); i >= 0 ? a.splice(i, 1) : a.push(d.v); D[d.opt] = a; } else D[d.opt] = D[d.opt] === d.v ? '' : d.v; redraw(d.opt); }
-    else if (d.chk) { D[d.chk] = !D[d.chk]; redraw(d.chk); }
+    else if (d.chk) { D[d.chk] = !D[d.chk]; if (d.chk === 'priceUnknown') sh.querySelectorAll('[data-chk="priceUnknown"]').forEach(x => redraw(x.dataset.for)); else redraw(d.chk); }
     else if (d.rate) { const n = Number(d.v); D[d.rate] = D[d.rate] === n ? 0 : n; redraw(d.rate); }
     else if (d.rset) { const k = d.rset, cur = sc10(D[k]) || 0; let x = d.v === 'clear' ? 0 : /^[+-]/.test(d.v) ? Math.max(1, Math.min(10, Math.round(((cur || 5) + Number(d.v)) * 10) / 10)) : cur === Number(d.v) && Number(d.v) < 10 ? Number(d.v) + .5 : Number(d.v); D[k] = x ? x / 2 : 0; redraw(k); }
     else if (d.pct) { D[d.pct] = d.v === '' ? null : Number(d.v); D.fill = ''; redraw(d.pct); }
