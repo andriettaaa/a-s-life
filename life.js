@@ -8909,7 +8909,7 @@ function fieldInner(kind, f, D) {
     case 'steplist': return span + stepsEditor(D);
     case 'num': case 'money': { const unk = f.type === 'money' && PRICE_K.test(f.k), off = unk && D.priceUnknown;
       return lab + `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : v}"${off ? ' disabled placeholder="Don\'t know"' : ''}>`
-        + (unk ? `<button type="button" class="chip lcheck punk" data-chk="priceUnknown" data-for="${f.k}" aria-pressed="${!!D.priceUnknown}">${D.priceUnknown ? svg(P.check) : ''}🤷 Don't know the price</button>` : ''); }
+        + (unk && f.k !== 'origPrice' ? `<button type="button" class="chip lcheck punk" data-chk="priceUnknown" data-for="${f.k}" aria-pressed="${!!D.priceUnknown}">${D.priceUnknown ? svg(P.check) : ''}🤷 Don't know the price</button>` : ''); }
     case 'date': return lab + `<input id="${id}" type="date" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'time': return lab + `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">`;
     case 'sleepclock': return span + sleepClockHTML(D);
