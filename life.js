@@ -3450,16 +3450,20 @@ async function suggUseAll(sec) {
   try { await putMany(rs.map(r => ({ id: r.id, kind: r.kind, data: { ...dataOf(r), ...suggPatch(r, suggOf(r).map((_, i) => i)) } })), null, `Used ${plural(n, 'suggestion')}`); C.toast(`✓ Used ${plural(n, 'suggestion')}`); } catch (e) { failed(e); }
 }
 // the card on Today (and on a section's overview): how many to check, the first two, one tap to the Suggestions tab
+// closet pieces live in the closet's own table (index.html): Today counts their suggestions too, with a Closet button
+const closetSugg = () => (C.closetItems?.() || []).filter(i => suggOf(i).length);
 function suggCardToday(where, sec) {
-  const rs = suggRecs(sec); if (!rs.length) return '';
+  const rs = suggRecs(sec), cl = sec ? [] : closetSugg(); if (!rs.length && !cl.length) return '';
   const items = rs.flatMap(r => suggOf(r).map(s => ({ r, s }))), per = {};
   for (const { r } of items) { const k = sec || suggSec(r.kind); per[k] = (per[k] || 0) + 1; }
-  const secs = Object.entries(per).sort((a, b) => b[1] - a[1]), label = k => SECTIONS.find(x => x.key === k)?.label || k;
-  const prev = rs.slice(0, 2).map(r => `${titleOf(r)}: ${suggOf(r).map(s => suggLabel(suggField(r.kind, s.k)).toLowerCase()).join(', ')}`).join(' · ');
-  return `<div class="sortwrap suggwrap ${where}"><div class="sortcard suggcard"><small>✨ ${plural(items.length, 'suggestion')} to check</small><b>${esc(prev)}${rs.length > 2 ? ` <span class="muted">+${rs.length - 2} more</span>` : ''}</b><span>Found by helpers. Nothing changes until you say so.</span>
-    <div class="sortbtns"><button type="button" class="btn small sortgo" data-sggo="${secs[0][0]}">Check${secs.length > 1 ? ' ' + esc(label(secs[0][0])) : ''}</button>${secs.slice(1).map(([k, n]) => `<button type="button" class="btn small" data-sggo="${k}">${esc(label(k))} · ${n}</button>`).join('')}</div></div></div>`;
+  const cln = cl.reduce((n, i) => n + suggOf(i).length, 0); if (cln) per.closet = cln;
+  const secs = Object.entries(per).sort((a, b) => b[1] - a[1]), label = k => k === 'closet' ? 'Closet' : SECTIONS.find(x => x.key === k)?.label || k;
+  const prev = [...rs.map(r => `${titleOf(r)}: ${suggOf(r).map(s => suggLabel(suggField(r.kind, s.k)).toLowerCase()).join(', ')}`), ...cl.map(i => `${i.name || 'Piece'}: ${suggOf(i).map(s => s.k === 'photo' ? 'photo' : s.k).join(', ')}`)];
+  const more = prev.length - 2;
+  return `<div class="sortwrap suggwrap ${where}"><div class="sortcard suggcard"><small>✨ ${plural(items.length + cln, 'suggestion')} to check</small><b>${esc(prev.slice(0, 2).join(' · '))}${more > 0 ? ` <span class="muted">+${more} more</span>` : ''}</b><span>Found by helpers. Nothing changes until you say so.</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-sggo="${secs[0][0]}">Check${secs.length > 1 || secs[0][0] === 'closet' ? ' ' + esc(label(secs[0][0])) : ''}</button>${secs.slice(1).map(([k, n]) => `<button type="button" class="btn small" data-sggo="${k}">${esc(label(k))} · ${n}</button>`).join('')}</div></div></div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-sggo]'); if (!b || !C) return; const sec = b.dataset.sggo; L.suggGo = sec; if (L.todo?.[sec]) L.todo[sec].view = 'sugg'; C.go(sec + '/todo'); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-sggo]'); if (!b || !C) return; const sec = b.dataset.sggo; L.suggGo = sec; if (L.todo?.[sec]) L.todo[sec].view = 'sugg'; C.go(sec === 'closet' ? 'todo' : sec + '/todo'); });
 /* Planning: every step of every post on a calendar, a week or a month at a time */
 function postEvents(from, to) {
   const out = [];
@@ -19431,6 +19435,8 @@ return {
   todayExtras: () => { try { return C && L.status === 'ok' ? todayExtras() : {}; } catch (e) { console.error(e); return {}; } },
   suggCard: where => { try { return C && L.status === 'ok' ? suggCardToday(where) : ''; } catch (e) { console.error(e); return ''; } },
   suggCount: sec => { try { return C && L.status === 'ok' ? suggCount(sec) : 0; } catch { return 0; } },
+  // the closet's To do asks once whether the Today card sent her to its Suggestions tab
+  suggGoTake: sec => { if (L.suggGo !== sec) return false; L.suggGo = ''; return true; },
   sortCard: where => { try { return C && L.status === 'ok' ? sortCardHTML(where) : ''; } catch (e) { console.error(e); return ''; } },
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],

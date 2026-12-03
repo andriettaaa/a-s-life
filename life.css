@@ -3997,5 +3997,9 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sgpics img, .sgpics .lemofill { width: 100%; aspect-ratio: 1; max-height: 200px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; font-size: 40px; }
 .sgpics .new img { object-fit: contain; border-color: var(--accent); }
 .sgpics figcaption { font-size: 12.5px; color: var(--muted); text-align: center; }
+/* closet pieces are cut out: show the whole piece on the stage colour, not cropped */
+.clsugg .sgpics img { object-fit: contain; background: var(--stage, #fff); }
+.clsugg .sghead .tdthumb { flex: none; }
+@media (max-width: 560px) { .tdtools .seg .sglbl { display: none; } }
 .estnote { font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .tdtools .seg .n { font-size: 11px; opacity: .75; margin-left: 2px; }
