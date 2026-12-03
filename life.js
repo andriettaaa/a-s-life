@@ -3244,6 +3244,7 @@ const hasCooked = r => num(r.cooks) > 0 || !!r.lastCooked || recs('meals').some(
 const TODO = {
   kitchen: {
     recipes: { checks: RTODO },
+    // a brand is optional in the pantry: herbs, fruit and vegetables have none, so To do never asks for it
     ingredients: { checks: [need('category', 'Category'), need('location', 'Kept in'), need('photo', 'Photo')] },
     gear: { checks: [need('category', 'Category'), need('photo', 'Photo'), needPrice(r => !!r.own)] },
     shops: { checks: [need('type', 'Type'), need('website', 'Website')] }
@@ -3327,7 +3328,11 @@ function sectionTodo(host, sec) {
   const cfg = TODO[sec] || {};
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('ltodo:' + sec) || '{}'); } catch {}
   const T = (L.todo ||= {})[sec] ||= { kind: 'all', sort: 'most', view: 'list', group: 'kind', idx: 0, ...saved };
-  const keep = () => { try { localStorage.setItem('ltodo:' + sec, JSON.stringify({ sort: T.sort, view: T.view, group: T.group })); } catch {} };
+  const keep = () => { try { localStorage.setItem('ltodo:' + sec, JSON.stringify({ sort: T.sort, view: T.view === 'sugg' ? 'list' : T.view, group: T.group })); } catch {} };
+  // suggestions from the helpers have their own tab and count; they never add to what is still missing
+  const sgn = suggCount(sec);
+  if (L.suggGo === sec) { T.view = 'sugg'; L.suggGo = ''; }
+  if (T.view === 'sugg' && !sgn) T.view = 'list';
   const all = Object.entries(cfg).flatMap(([kind, c]) => recs(kind).filter(r => !c.when || c.when(r)).map(r => ({ r, kind, miss: c.checks.filter(x => x[2](r)) })).filter(x => x.miss.length));
   const kinds = Object.keys(cfg).map(k => [k, all.filter(x => x.kind === k).length]).filter(([, n]) => n);
   if (T.kind !== 'all' && !kinds.some(([k]) => k === T.kind)) T.kind = 'all';
@@ -3342,20 +3347,24 @@ function sectionTodo(host, sec) {
   else groups.push({ label: '', list: shown });
   const tdSide = (r, kind) => { try { const v = KINDS[kind].side?.(r); return v && !/^[\s€–-]*$/.test(String(v)) ? String(v) : ''; } catch { return ''; } };
   // the amount (or what else the list shows on the right) next to each thing, so a purchase shows what it cost
-  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
+  // a picture next to every thing to do: its own photo, else its emoji on a soft colour, so you see at a glance what it is
+  const tdPic = (r, big) => { const p = photoOf(r) || (typeof r.photo === 'string' ? r.photo : ''); return `<button class="tdpic${big ? ' big' : ''}" data-act="open" data-id="${r.id}" aria-label="Open">${p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'lemofill',textContent:'${esc(itemEmo(r))}'}))">` : phFill(r)}</button>`; };
+  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop">${tdPic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
   let body = '';
-  if (T.view === 'one') {
+  if (T.view === 'sugg') body = suggListHTML(sec, tdPic);
+  else if (!all.length) body = quiet('Nothing is missing here. Only the suggestions are left to check.');
+  else if (T.view === 'one') {
     if (T.idx >= shown.length) T.idx = 0;
     const x = shown[T.idx];
     if (x) { const K = KINDS[x.kind], fs = x.miss.map(m => K.fields.find(f => f.k === m[0])).filter(f => f && TABLE_TYPES.includes(f.type)), other = x.miss.filter(m => !fs.some(f => f.k === m[0]));
-      body = `<div class="tdone ltdone"><div class="tdonef"><p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.length ? `<p class="muted">Also: ${esc(other.map(m => m[1]).join(', '))}.</p>` : ''}<div class="setbtns"><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
+      body = `<div class="tdone ltdone"><div class="tdonef">${tdPic(x.r, true)}<p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.length ? `<p class="tdalso"><span class="muted">Still missing:</span> ${other.map(m => `<button class="chip" data-act="open" data-id="${x.r.id}">✏️ ${esc(m[1])}</button>`).join('')}</p>` : ''}<div class="setbtns"><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
   } else body = groups.map(g => `<section class="tdgroup">${g.label ? `<div class="tdgh"><h3>${esc(g.label)} <span class="muted">${g.list.length}</span></h3></div>` : ''}${T.view === 'table' ? tableHTML(g.list.map(x => x.r), KINDS[g.kind], [...new Set(g.list.flatMap(x => x.miss.map(m => m[0])))]) : `<div class="lrows">${g.list.slice(0, 300).map(row).join('')}</div>`}</section>`).join('');
-  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do</span></div>
-    ${all.length ? `<div class="tools tdtools"><div class="seg" role="group" aria-label="View">${[['list', 'List'], ['table', 'Table'], ['one', 'One by one']].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
-      ${T.view === 'list' ? `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${[['kind', 'List'], ['missing', 'Missing field'], ['none', 'No groups']].map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-      <label class="tdpick"><span>Sort</span><select class="pill" data-tdsort>${[['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']].map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${kinds.length > 1 ? `<div class="chips" role="group" aria-label="List"><button class="chip" data-tdkind="all" aria-pressed="${T.kind === 'all'}">Everything <span class="n">${all.length}</span></button>${kinds.map(([k, n]) => `<button class="chip" data-tdkind="${k}" aria-pressed="${T.kind === k}">${esc(KINDS[k].many)} <span class="n">${n}</span></button>`).join('')}</div>` : ''}
-    ${night.length || waiting ? `<div class="tdnight">${night.length ? `<button class="btn small" data-tdnight>🌙 Let Claude fill in ${plural(night.length, 'thing')} tonight</button>` : ''}<span class="muted">${waiting ? `${plural(waiting, 'thing')} waiting for tonight's round. ` : ''}${night.length ? 'Looks them up by brand and name, no link needed. You only add what only you know.' : ''}</span></div>` : ''}
+  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span></div>
+    ${all.length || sgn ? `<div class="tools tdtools"><div class="seg" role="group" aria-label="View">${[['list', 'List'], ['table', 'Table'], ['one', 'One by one'], ...(sgn ? [['sugg', `Suggestions <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
+      ${T.view === 'list' && all.length ? `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${[['kind', 'List'], ['missing', 'Missing field'], ['none', 'No groups']].map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${T.view === 'sugg' || !all.length ? '' : `<label class="tdpick"><span>Sort</span><select class="pill" data-tdsort>${[['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']].map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>
+    ${kinds.length > 1 && T.view !== 'sugg' ? `<div class="chips" role="group" aria-label="List"><button class="chip" data-tdkind="all" aria-pressed="${T.kind === 'all'}">Everything <span class="n">${all.length}</span></button>${kinds.map(([k, n]) => `<button class="chip" data-tdkind="${k}" aria-pressed="${T.kind === k}">${esc(KINDS[k].many)} <span class="n">${n}</span></button>`).join('')}</div>` : ''}
+    ${(night.length || waiting) && T.view !== 'sugg' ? `<div class="tdnight">${night.length ? `<button class="btn small" data-tdnight>🌙 Let Claude fill in ${plural(night.length, 'thing')} tonight</button>` : ''}<span class="muted">${waiting ? `${plural(waiting, 'thing')} waiting for tonight's round. ` : ''}${night.length ? 'Looks them up by brand and name, no link needed. You only add what only you know.' : ''}</span></div>` : ''}
     ${body}`
     : quiet(total ? 'Everything here has its details. Nice.' : 'Add things in this section; anything they still miss shows up here.')}`;
   if (!host.dataset.tdwired) {
@@ -3363,6 +3372,8 @@ function sectionTodo(host, sec) {
     host.addEventListener('click', async e => {
       const T2 = L.todo[sec], k = e.target.closest('[data-tdkind]'); if (k) { T2.kind = k.dataset.tdkind; T2.idx = 0; return sectionTodo(host, sec); }
       const v = e.target.closest('[data-tdview]'); if (v) { T2.view = v.dataset.tdview; T2.idx = 0; keep(); return sectionTodo(host, sec); }
+      const ok = e.target.closest('[data-sgok], [data-sgno]'); if (ok) { ok.disabled = true; const [id, i] = (ok.dataset.sgok || ok.dataset.sgno).split('|'); ok.dataset.sgok ? await suggUse(id, +i) : await suggKeep(id, +i); return sectionTodo(host, sec); }
+      if (e.target.closest('[data-sgall]')) { await suggUseAll(sec); return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdnext]')) { L.quiet = true; try { for (const el of host.querySelectorAll('.ltdone [data-lcell]')) await cellSave(el); } finally { L.quiet = false; } T2.idx++; return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdprev]')) { T2.idx = Math.max(0, T2.idx - 1); return sectionTodo(host, sec); }
       const nb = e.target.closest('[data-tdnight]'); if (nb) { nb.disabled = true; const cf = TODO[sec] || {}, list = Object.entries(cf).flatMap(([kind, c]) => recs(kind).filter(r => !c.when || c.when(r)).map(r => ({ r, kind, miss: c.checks.filter(x => x[2](r)) }))).filter(x => (T2.kind === 'all' || x.kind === T2.kind) && nightCan(x)); await nightFill(list); return sectionTodo(host, sec); }
@@ -3370,6 +3381,85 @@ function sectionTodo(host, sec) {
     host.addEventListener('change', e => { const T2 = L.todo[sec]; const so = e.target.closest('[data-tdsort]'); if (so) { T2.sort = so.value; keep(); sectionTodo(host, sec); } const gr = e.target.closest('[data-tdgroup]'); if (gr) { T2.group = gr.value; keep(); sectionTodo(host, sec); } });
   }
 }
+/* Suggestions from the clean-up round (DESIGN.md, Dec 2026): a helper never overwrites what she filled in. A different
+   value waits on the record in sugg: [{ k, v, was, why, src, at }] until she uses it (the old value stays in prevVals,
+   so it can go back) or keeps hers (remembered in suggNo, so the same suggestion never comes back). Estimated or
+   calculated fields are listed in est. Suggestions have their own count: they never add to what is still missing. */
+const SUGG_SECS = ['plan', 'kitchen', 'money', 'home', 'social'];
+// the To do page a list's suggestions show on: the live section that holds the list, else Life
+const suggSec = kind => SUGG_SECS.find(s => TODO[s]?.[kind] || (TODO_ADDS[s] || []).includes(kind)) || 'plan';
+const suggIn = (sec, kind) => SUGG_SECS.includes(sec) ? suggSec(kind) === sec : !!TODO[sec]?.[kind];
+const suggKey = s => s.k + ':' + JSON.stringify(s.v);
+const sameVal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// the suggestions still open on a record: not declined before, and not already the value it has
+const suggOf = r => { const no = new Set([].concat(r?.suggNo || [])); return [].concat(r?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(suggKey(s)) && !sameVal(r[s.k], s.v)); };
+const suggRecs = sec => L.all.filter(r => KINDS[r.kind] && suggOf(r).length && (!sec || suggIn(sec, r.kind)));
+const suggCount = sec => { try { return suggRecs(sec).reduce((n, r) => n + suggOf(r).length, 0); } catch { return 0; } };
+const suggField = (kind, k) => k === 'photo' ? { k, label: 'Photo', type: 'photo' } : (KINDS[kind]?.fields || []).find(f => f.k === k) || { k, label: k[0].toUpperCase() + k.slice(1), type: 'text' };
+const suggLabel = f => String(f.label).replace(/^Own (\w)/, (m, c) => c.toUpperCase());
+const estOf = (D, k) => [].concat(D?.est || []).includes(k);
+const estNote = (D, k) => estOf(D, k) ? ' <span class="estnote" title="Estimated or calculated">≈ estimated</span>' : '';
+// a value as she reads it: money, numbers and lists readable, a recipe's ingredients and steps as a count
+function suggVal(f, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
+  if (f.type === 'ilines' || f.k === 'ilines') return plural([].concat(v).filter(x => x && (typeof x === 'string' ? x.trim() : x.h == null)).length, 'ingredient');
+  if (f.type === 'steplist' || f.k === 'steps') return plural(Array.isArray(v) ? v.filter(Boolean).length : String(v).split('\n').filter(x => x.trim()).length, 'step');
+  let t = ''; try { t = factOf(f, v) || ''; } catch { t = ''; }
+  if (!t || /\[object/.test(t)) t = typeof v === 'object' ? (Array.isArray(v) ? v.map(x => typeof x === 'object' ? x?.n || x?.name || '' : x).filter(Boolean).join(', ') : '') : String(v);
+  return t.length > 140 ? t.slice(0, 137).trimEnd() + '…' : t;
+}
+const suggImg = p => /^https?:\/\//i.test(p) ? p : C.photoURL(p);
+const suggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test(src)) { let h = src; try { h = new URL(src).hostname.replace(/^www\./, ''); } catch {} return `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(h)}</a>`; } return src ? `<span>${/^estim/i.test(src) ? '≈ Estimated' : /^calc/i.test(src) ? 'Calculated' : esc(src)}</span>` : ''; };
+// one card per suggestion; a photo shows hers and the new one side by side
+function suggCardHTML(r, s, i, pic) {
+  const f = suggField(r.kind, s.k), K = KINDS[r.kind], id = `${r.id}|${i}`;
+  const head = `<div class="sghead">${pic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(K.many)} · ${esc(suggLabel(f))}</span></button></div>`;
+  const why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${suggSrc(s)}</p>` : '';
+  if (f.type === 'photo' || s.k === 'photo') {
+    const cur = photoOf(r) || (typeof r.photo === 'string' ? r.photo : '');
+    return `<div class="sgcard sgphoto">${head}<div class="sgpics"><figure>${cur ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(cur))}" alt="" loading="lazy">` : phFill(r)}<figcaption>Yours now</figcaption></figure><figure class="new"><img referrerpolicy="no-referrer" src="${esc(suggImg(String(s.v)))}" alt="" loading="lazy"><figcaption>New photo</figcaption></figure></div>${why}
+      <div class="sgbtns"><button type="button" class="btn small" data-sgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-sgok="${id}">✓ Use new photo</button></div></div>`;
+  }
+  const was = suggVal(f, r[s.k] != null && r[s.k] !== '' ? r[s.k] : s.was), now = suggVal(f, s.v);
+  return `<div class="sgcard">${head}<p class="sgvals">${was ? `<s class="sgwas">${esc(was)}</s>` : '<span class="sgwas empty">Empty</span>'}<span class="sgarrow" aria-hidden="true">→</span><b class="sgnew">${esc(now)}${estOf(r, s.k) || /^(estim|calc)/i.test(String(s.src || '')) ? ' <small>≈</small>' : ''}</b></p>${why}
+    <div class="sgbtns"><button type="button" class="btn small" data-sgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-sgok="${id}">✓ Use</button></div></div>`;
+}
+function suggListHTML(sec, pic) {
+  const rs = suggRecs(sec), n = rs.reduce((a, r) => a + suggOf(r).length, 0);
+  if (!n) return quiet('No suggestions to check. Nice.');
+  return `<div class="sgtop"><p class="muted">Helpers looked these up. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-sgall>✓ Use all ${n}</button>` : ''}</div>
+    <div class="sglist">${rs.flatMap(r => suggOf(r).map((s, i) => suggCardHTML(r, s, i, pic))).join('')}</div>`;
+}
+// the data for using some of a record's suggestions: new values in, old ones kept in prevVals, the rest stays open
+function suggPatch(r, idx) {
+  const open = suggOf(r), use = idx.map(i => open[i]).filter(Boolean), patch = {}, prev = { ...(r.prevVals || {}) };
+  for (const s of use) { prev[s.k] = r[s.k] !== undefined ? r[s.k] : (s.was ?? null); patch[s.k] = s.v; }
+  return { ...patch, prevVals: prev, sugg: [].concat(r.sugg || []).filter(s => !use.includes(s)) };
+}
+async function suggUse(id, i) {
+  const r = L.byId[id], s = r && suggOf(r)[i]; if (!s) return;
+  await save(r, suggPatch(r, [i])); C.toast(`✓ ${suggLabel(suggField(r.kind, s.k))} updated`);
+}
+async function suggKeep(id, i) {
+  const r = L.byId[id], s = r && suggOf(r)[i]; if (!s) return;
+  await save(r, { sugg: [].concat(r.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(r.suggNo || []), suggKey(s)])] }); C.toast('Kept yours');
+}
+async function suggUseAll(sec) {
+  const rs = suggRecs(sec), n = rs.reduce((a, r) => a + suggOf(r).length, 0); if (!n) return;
+  if (!confirm(`Use all ${plural(n, 'suggestion')}? Your old values are kept, so you can undo.`)) return;
+  try { await putMany(rs.map(r => ({ id: r.id, kind: r.kind, data: { ...dataOf(r), ...suggPatch(r, suggOf(r).map((_, i) => i)) } })), null, `Used ${plural(n, 'suggestion')}`); C.toast(`✓ Used ${plural(n, 'suggestion')}`); } catch (e) { failed(e); }
+}
+// the card on Today (and on a section's overview): how many to check, the first two, one tap to the Suggestions tab
+function suggCardToday(where, sec) {
+  const rs = suggRecs(sec); if (!rs.length) return '';
+  const items = rs.flatMap(r => suggOf(r).map(s => ({ r, s }))), per = {};
+  for (const { r } of items) { const k = sec || suggSec(r.kind); per[k] = (per[k] || 0) + 1; }
+  const secs = Object.entries(per).sort((a, b) => b[1] - a[1]), label = k => SECTIONS.find(x => x.key === k)?.label || k;
+  const prev = rs.slice(0, 2).map(r => `${titleOf(r)}: ${suggOf(r).map(s => suggLabel(suggField(r.kind, s.k)).toLowerCase()).join(', ')}`).join(' · ');
+  return `<div class="sortwrap suggwrap ${where}"><div class="sortcard suggcard"><small>✨ ${plural(items.length, 'suggestion')} to check</small><b>${esc(prev)}${rs.length > 2 ? ` <span class="muted">+${rs.length - 2} more</span>` : ''}</b><span>Found by helpers. Nothing changes until you say so.</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-sggo="${secs[0][0]}">Check${secs.length > 1 ? ' ' + esc(label(secs[0][0])) : ''}</button>${secs.slice(1).map(([k, n]) => `<button type="button" class="btn small" data-sggo="${k}">${esc(label(k))} · ${n}</button>`).join('')}</div></div></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-sggo]'); if (!b || !C) return; const sec = b.dataset.sggo; L.suggGo = sec; if (L.todo?.[sec]) L.todo[sec].view = 'sugg'; C.go(sec + '/todo'); });
 /* Planning: every step of every post on a calendar, a week or a month at a time */
 function postEvents(from, to) {
   const out = [];
@@ -8902,8 +8992,8 @@ const ORDERED = new Set(['good', 'cuisine', 'energy', 'mood', 'fill', 'meals', '
 const sortOpts = (kind, f, opts) => optCfg(kind, f.k).list || ORDERED.has(f.k) ? opts : [...opts].sort((a, b) => norm(a).localeCompare(norm(b)));
 function fieldInner(kind, f, D) {
   const v = D[f.k], id = 'lf-' + f.k;
-  const lab = `<label for="${id}">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</label>`;
-  const span = `<span class="lflabel">${esc(f.label)}</span>`;
+  const lab = `<label for="${id}">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${estNote(D, f.k)}</label>`;
+  const span = `<span class="lflabel">${esc(f.label)}${estNote(D, f.k)}</span>`;
   switch (f.type) {
     case 'long': return lab + `<div class="lvoice"><textarea id="${id}" data-k="${f.k}" rows="${f.rows || 4}">${esc(v || '')}</textarea>${VOICE ? `<button type="button" class="iconbtn lmic" data-mic="${f.k}" aria-label="Speak instead of typing" title="Speak instead of typing">🎙️</button>` : ''}</div>`;
     case 'ilines': return span + ilinesEditor(D);
@@ -9568,11 +9658,11 @@ function viewRecord(r) {
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
   const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
-    ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${esc(v)}</b><small>${esc(f.label)}</small></div>`).join('')}</div>` : ''}
+    ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${estOf(r, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(r, f.k)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}
-    ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}${estNote(r, f.k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     ${r.notes ? `<p class="rvnotes">${esc(r.notes)}</p>` : ''}
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
@@ -19322,6 +19412,11 @@ document.addEventListener('click', async e => {
   } catch (err) { failed(err); }
 });
 
+// the suggestions card also sits on top of each section's overview, for that section's suggestions only
+for (const sec of SUGG_SECS) {
+  const key = sec === 'plan' ? 'plan/overview' : sec + '/today', pg = PAGES[key], r0 = pg?.render; if (!r0) continue;
+  pg.render = (h, ...a) => { const out = r0(h, ...a); try { h.querySelector(':scope > .suggwrap')?.remove(); const c = suggCardToday('secview', sec); if (c) { const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', c) : h.insertAdjacentHTML('afterbegin', c); } } catch (e) { console.error(e); } return out; };
+}
 return {
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
@@ -19330,6 +19425,8 @@ return {
   listSpent: k => { try { return C && L.status === 'ok' ? listSpentLine(k) : ''; } catch { return ''; } },
   saveMoment: () => { if (C) momentSheet(); },
   todayExtras: () => { try { return C && L.status === 'ok' ? todayExtras() : {}; } catch (e) { console.error(e); return {}; } },
+  suggCard: where => { try { return C && L.status === 'ok' ? suggCardToday(where) : ''; } catch (e) { console.error(e); return ''; } },
+  suggCount: sec => { try { return C && L.status === 'ok' ? suggCount(sec) : 0; } catch { return 0; } },
   sortCard: where => { try { return C && L.status === 'ok' ? sortCardHTML(where) : ''; } catch (e) { console.error(e); return ''; } },
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
