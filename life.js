@@ -6597,7 +6597,7 @@ function groceryFill(fill) {
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
   const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
-  g.innerHTML = (items.length ? `<button class="btn primary stgo" data-storemode>🛒 I'm in the store</button>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
+  g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
     : quiet('Your list is empty. Add things above, or use “Add missing to list” on a recipe.'));
   sugs(fill, fill.querySelector('.lqadd input').value);
@@ -11024,16 +11024,128 @@ const buySortList = () => recs('ftx').filter(toSort).sort((a, b) => (b.date || '
 // returns: every purchase with a return-by date, until she says returned or keep; a returned one waits for its refund
 const refundOf = r => recs('fincome').concat(recs('ftx').filter(x => (num(x.amount) || 0) < 0)).find(x => x.date >= (r.retOn || r.date) && Math.abs(Math.abs(num(x.amount) || 0) - (num(r.retAmount) || num(r.amount) || 0)) < 0.02 && norm(shopOfTx(x.name) || x.name || '').includes(norm(shopOfTx(r.name) || r.name || '').split(' ')[0]));
 const returnList = () => recs('ftx').filter(r => r.returnBy && !r.kept && !(r.returned && (r.refunded || refundOf(r)))).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
+/* ---------- back from shopping (her design, 4 Dec 2026) ----------
+   1. what you got: everything on the list is ticked, untick what you did not get (it stays on the list), set how many, type extras
+   2. put it away: the place per product and a best-before date the app suggests for fresh food, then link the bank purchase.
+   Starts from the grocery list, a card on Today on the shop day and the day after, and a supermarket or drugstore payment. */
+const BB_DAYS = [[/spinazie|spinach|\bsla\b|salad|rucola|kruiden|herbs|basilicum|basil|koriander|coriander|peterselie|parsley|munt|mint|aardbei|strawberr|framboz|raspberr|blauwe bes|blueberr|bessen|berries|taugé|bean sprouts/, 4],
+  [/kip|chicken|gehakt|mince|vlees|meat|biefstuk|steak|vis\b|fish|zalm|salmon|kabeljauw|cod|garnal|shrimp|prawn|tonijn steak/, 2],
+  [/melk|milk|slagroom|room\b|cream|karnemelk|buttermilk/, 7], [/yoghurt|yogurt|kwark|skyr|kefir/, 10], [/\beieren\b|\bei\b|\beggs?\b/, 21],
+  [/kaas|cheese|feta|mozzarella|burrata|ricotta|halloumi/, 14], [/brood|bread|bagel|wrap|croissant|pita|naan/, 4], [/hummus|pesto|tzatziki|dip\b|salsa/, 7],
+  [/tomaat|tomato|komkommer|cucumber|paprika|bell pepper|courgette|zucchini|broccoli|bloemkool|cauliflower|champignon|mushroom|avocado|banaan|banana|mango|druif|grape|sperzie|green bean|prei|leek/, 6],
+  [/appel|apple|peer|pear|sinaas|orange|mandarijn|citroen|lemon|limoen|lime|wortel|carrot|\bui\b|onion|knoflook|garlic|aardappel|potato|zoete aardappel|sweet potato|kool|cabbage|biet|beet/, 14],
+  [/tofu|tempeh|sap\b|juice|smoothie/, 7], [/boter|butter/, 30]];
+const bbSuggest = (name, loc) => { if (loc === 'Vriezer') return addDays(today(), 90); const n = norm(name), hit = BB_DAYS.find(([re]) => re.test(n)); return hit ? addDays(today(), hit[1]) : ''; };
+const PUT_LOCS = ['Koelkast', 'Voorraadkast', 'Fruitmand', 'Vriezer', 'Keukenkast', 'Broodtrommel'];
+const putLocGuess = (name, r) => r?.location && r.location !== 'Overig' ? r.location : /brood|bread|bagel|croissant/.test(norm(name)) ? 'Broodtrommel' : /appel|apple|peer|pear|banaan|banana|sinaas|orange|mandarijn|mango|druif|grape|citroen|lemon|limoen|lime|avocado/.test(norm(name)) ? 'Fruitmand' : bbSuggest(name, '') && !/aardappel|potato|ui\b|onion|knoflook|garlic/.test(norm(name)) ? 'Koelkast' : 'Voorraadkast';
+// a payment at a supermarket or drugstore in the last two days that is not linked or answered yet
+const shopModeOf = tx => { const k = guessKind(tx); return k === 'ingredients' ? 'super' : ['beauty', 'supplements'].includes(k) ? 'drug' : ''; };
+const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x))
+  .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+function shopBackCard() {
+  const tx = shopTxOpen()[0];
+  if (tx) { const drug = shopModeOf(tx) === 'drug'; return `<div class="sortcard shopcard"><small>${drug ? '🧴 Drugstore' : '🛒 Groceries'}</small><b>${esc(shopOfTx(tx.name) || tx.name || 'Shop')} · ${esc(eur(num(tx.amount)))}</b><span>${esc(dayName(tx.date))} ${esc(niceDate(tx.date))} · was this your ${drug ? 'drugstore run' : 'groceries'}?</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-act="shopback" data-id="${tx.id}">Yes, put it away</button><button type="button" class="btn small sortskip" data-act="shopno" data-id="${tx.id}">No</button></div></div>`; }
+  const t0 = today(), n = recs('ingredients').filter(i => i.list).length; if (!n) return '';
+  let sd = ''; try { sd = shopDateIn(weekMon(t0)) || ''; } catch {}
+  const y = addDays(t0, -1); let sdy = ''; try { sdy = shopDateIn(weekMon(y)) || ''; } catch {}
+  if (sd !== t0 && sdy !== y) return '';
+  if ((dpState(t0).done || []).includes('shopback') || (sdy === y && (dpState(y).done || []).includes('shopback'))) return '';
+  return `<div class="sortcard shopcard"><small>🛍️ ${sd === t0 ? 'Shop day' : 'Yesterday was shop day'}</small><b>Did you do your groceries?</b><span>${plural(n, 'thing')} on your list</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-act="shopback">Yes, put it away</button><button type="button" class="btn small sortskip" data-act="shopnot">Not yet</button></div></div>`;
+}
+function shopBack({ tx = null, mode = '' } = {}) {
+  mode = mode || (tx ? shopModeOf(tx) : 'super') || 'super';
+  const drug = mode === 'drug';
+  const pool = drug ? [...recs('ingredients').filter(i => i.list && HOUSE_CATS.includes(i.category)), ...recs('beauty').filter(b => b.low && !b.finished && !b.wish), ...recs('supplements').filter(x => x.low && !x.finished && !x.wish)]
+    : recs('ingredients').filter(i => i.list);
+  const rows = pool.sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => ({ r, on: true, q: r.kind === 'ingredients' ? Math.max(1, num((L.buyN || {})[r.id]) || stepOf(r)) : 1 }));
+  const extras = []; let step = 0, txSel = tx ? tx.id : '';
+  const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
+  if (!txSel) txSel = cands()[0]?.id || '';
+  const sh = C.sheet({ title: drug ? '🧴 Back from the drugstore' : '🛍️ Back from shopping', body: '<div data-sbbody></div>', foot: '<button class="btn" data-sbback hidden>‹ Back</button><div class="spacer"></div><button class="btn primary" data-sbnext>Next ›</button>' });
+  const body = sh.querySelector('[data-sbbody]'), nextB = sh.querySelector('[data-sbnext]'), backB = sh.querySelector('[data-sbback]');
+  const bought = () => [...rows.filter(x => x.on), ...extras];
+  const food = x => (x.r ? x.r.kind === 'ingredients' : x.k === 'ingredients') && !(x.r && HOUSE_CATS.includes(x.r.category));
+  const nameOf = x => x.r ? titleOf(x.r) : x.n;
+  const stepper = (i, q, ex) => `<span class="sbstep"><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="-1" aria-label="One less">−</button><b>${q}</b><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="1" aria-label="One more">+</button></span>`;
+  const draw = () => {
+    backB.hidden = step === 0;
+    if (step === 0) {
+      body.innerHTML = `<p class="dsub">What did you get? Untick what you didn't</p>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.on ? '' : '<span>stays on your list</span>'}</span>${x.on ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
+        <p class="dsub">Anything extra?</p><div class="lqadd"><input type="text" class="finp" data-sbx placeholder="${drug ? 'Type: shampoo, 2 toothpaste…' : 'Type: chocolate, 2 yoghurt…'}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-sbxadd>+ Add</button></div>
+        ${extras.length ? `<div class="lrows">${extras.map((x, i) => `<div class="lrow sbrow"><span class="lmain"><b>${esc(x.n)}</b><span>extra</span></span>${stepper(i, x.q, 1)}<button type="button" class="iconbtn small" data-sbxdel="${i}" aria-label="Remove ${esc(x.n)}">✕</button></div>`).join('')}</div>` : ''}`;
+      nextB.textContent = 'Next ›'; nextB.disabled = !bought().length;
+    } else {
+      const put = bought().filter(food), cs = cands();
+      for (const x of put) { x.loc ||= putLocGuess(nameOf(x), x.r); if (x.bb == null) x.bb = bbSuggest(nameOf(x), x.loc); }
+      body.innerHTML = `${put.length ? `<p class="dsub">Put it away</p><div class="lrows">${put.map((x, i) => `<div class="sbput"><b>${esc(nameOf(x))}${x.q > 1 ? ` <span class="muted">×${x.q}</span>` : ''}</b>
+          <div class="lwrap">${PUT_LOCS.slice(0, 4).map(l => `<button type="button" class="chip" data-sbloc="${i}" data-v="${l}" aria-pressed="${x.loc === l}">${esc(LOC_EN[l] || l)}</button>`).join('')}</div>
+          <label class="ckbb">📅 Best before <input type="date" class="finp" data-sbbb="${i}" value="${esc(x.bb || '')}"></label></div>`).join('')}</div>` : ''}
+        <p class="dsub">Link the purchase</p>${cs.length ? `<div class="lwrap">${cs.map(t => `<button type="button" class="chip" data-sbtx="${t.id}" aria-pressed="${txSel === t.id}">🧾 ${esc(shopOfTx(t.name) || t.name)} · ${esc(eur(num(t.amount)))} · ${esc(shortDate(t.date))}</button>`).join('')}<button type="button" class="chip" data-sbtx="" aria-pressed="${!txSel}">Not now</button></div>` : quiet('No payment from the last two days yet. You can link it later from the purchase.')}`;
+      nextB.textContent = `✓ Done: ${plural(bought().length, 'thing')}`; nextB.disabled = false;
+    }
+  };
+  const addExtra = () => { const inp = sh.querySelector('[data-sbx]'); const v = inp?.value || ''; if (!v.trim()) return;
+    const pool2 = drug ? [...recs('beauty'), ...recs('supplements'), ...recs('ingredients').filter(i => HOUSE_CATS.includes(i.category))] : recs('ingredients');
+    for (const [q, n] of ckParse(v)) { const hit = pool2.find(r => norm(titleOf(r)) === norm(n)); const row = hit && rows.find(x => x.r.id === hit.id);
+      if (row) { row.on = true; row.q += q; } else if (hit) rows.push({ r: hit, on: true, q }); else extras.push({ n, q, k: drug ? 'beauty' : 'ingredients' }); }
+    draw(); sh.querySelector('[data-sbx]')?.focus(); };
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-sbx]')) { e.preventDefault(); addExtra(); } });
+  sh.addEventListener('change', e => { const i = e.target.closest('[data-sbbb]'); if (i) { const put = bought().filter(food); const x = put[+i.dataset.sbbb]; if (x) x.bb = i.value; } });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.sbon != null) { const x = rows[+d.sbon]; x.on = !x.on; draw(); return; }
+    if (d.sbq != null) { const x = (d.ex ? extras : rows)[+d.sbq]; x.q = Math.max(1, x.q + Number(d.d)); draw(); return; }
+    if (b.hasAttribute('data-sbxadd')) return addExtra();
+    if (d.sbxdel != null) { extras.splice(+d.sbxdel, 1); draw(); return; }
+    if (d.sbloc != null) { const x = bought().filter(food)[+d.sbloc]; if (x) { const was = bbSuggest(nameOf(x), x.loc); x.loc = d.v; if (!x.bb || x.bb === was) x.bb = bbSuggest(nameOf(x), x.loc); } draw(); return; }
+    if (d.sbtx != null) { txSel = d.sbtx; draw(); return; }
+    if (b.hasAttribute('data-sbback')) { step = 0; draw(); return; }
+    if (b.hasAttribute('data-sbnext')) {
+      if (step === 0) { if (!bought().length) return; if (!bought().some(food) && !cands().length) return shopBackSave(); step = 1; draw(); return; }
+      nextB.disabled = true; try { await shopBackSave(); } catch (err) { failed(err); nextB.disabled = false; }
+    }
+  });
+  async function shopBackSave() {
+    const t0 = today(), shop = txSel ? shopOfTx(L.byId[txSel]?.name) : '', linked = [];
+    L.batch = true; L.noFollow = true;
+    try {
+      for (const x of bought()) {
+        const loc = food(x) ? x.loc || '' : '', bb = food(x) ? x.bb || '' : '';
+        if (x.r) {
+          const r = L.byId[x.r.id] || x.r, d = dataOf(r);
+          if (r.kind === 'ingredients') { const have = cntOf(r) || 0, n = Math.round((have + x.q) * 100) / 100;
+            await put('ingredients', r.id, { ...d, stock: true, list: false, low: false, useFirst: false, [CK(r)]: n, bought: t0, checked: t0, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }); }
+          else if (r.kind === 'beauty') await put('beauty', r.id, { ...d, qty: Math.max(0, (num(d.qty) || 0) + x.q), low: false, wish: false, finished: false, bought: t0, checked: t0 });
+          else if (r.kind === 'supplements') await put('supplements', r.id, { ...d, ...(d.left != null ? { left: Math.max(0, (num(d.left) || 0) + x.q) } : {}), low: false, wish: false, bought: t0, checked: t0 });
+          linked.push({ k: r.kind, id: r.id, n: titleOf(r), q: x.q, pre: true });
+        } else {
+          const id = await create(x.k, x.k === 'ingredients' ? { name: x.n, stock: true, amount: x.q, bought: t0, checked: t0, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }
+            : { name: x.n, qty: Math.max(0, x.q - 1), bought: t0, checked: t0 });
+          linked.push({ k: x.k, id, n: x.n, q: x.q, pre: true });
+        }
+      }
+      if (txSel && L.byId[txSel]) { const t = L.byId[txSel]; await put('ftx', t.id, { ...dataOf(t), items: [...[].concat(t.items || []), ...linked], shopAsked: true }); }
+      if (tx && tx.id !== txSel && L.byId[tx.id]) await save(L.byId[tx.id], { shopAsked: true });
+      await dpSave(t0, { done: [...new Set([...(dpState(t0).done || []), 'shopback'])] });
+    } finally { L.batch = false; L.noFollow = false; }
+    try { setJustBought([]); } catch {}
+    C.closeSheet(); C.toast(`✓ ${plural(linked.length, 'thing')} put away${txSel ? ' and linked' : ''}`); C.render();
+  }
+  draw();
+}
 function sortCardHTML(where) {
   // adding products to a purchase is optional (her choice, 3 Dec 2026): the card no longer asks to sort them.
   // Only food on the go still asks what she ate, for the food log; returns stay too.
   const l = buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y)), rt = returnList().filter(r => r.returned || r.returnBy <= addDays(today(), 3));
-  if (!l.length && !rt.length) return '';
+  const shopCard = where === 'today' ? shopBackCard() : '';
+  if (!l.length && !rt.length) return shopCard ? `<div class="sortwrap ${where}">${shopCard}</div>` : '';
   const x = l[0], k = x ? guessKind(x) : '', shop = x ? (shopOfTx(x.name) || x.name || 'Purchase') : '';
   const card = x && !(x.items || []).length && eatPlaceOf(x) ? eatCardHTML(x, l) : x ? `<div class="sortcard"><small>🛍 ${plural(l.length, 'purchase')} to sort</small><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(dayName(x.date))} ${esc(niceDate(x.date))}${(x.items || []).length ? ` · 🧾 receipt read: ${plural(x.items.length, 'product')}, check them` : k ? ` · probably ${esc(buyLabel(k).toLowerCase())}` : ''}</span>
     <div class="sortbtns">${k ? `<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}" data-v="${k}">${BUY_EMO[k] || '＋'} Add to ${esc(buyLabel(k).toLowerCase())}</button>` : ''}<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}">${k ? 'Other list' : 'What did you buy?'}</button><button type="button" class="btn small sortskip" data-act="sortskip" data-id="${x.id}">Not a product</button>${l.length > 1 ? '<button type="button" class="btn small sortskip" data-act="sortall">⚡ Sort all at once</button>' : ''}${l.some(y => y.date < addDays(today(), -7)) ? `<button type="button" class="btn small sortskip" data-act="sortold">Skip ${plural(l.filter(y => y.date < addDays(today(), -7)).length, 'older one')}</button>` : ''}${ONLINE_SHOP.test(norm(shop)) && !recs('orders').some(o => o.tx === x.id) ? `<button type="button" class="btn small sortgo" data-act="ordtrack" data-id="${x.id}">📦 Track it</button>` : ''}</div></div>` : '';
   const rets = rt.slice(0, 3).map(r => { const ref = r.returned && refundOf(r); return `<div class="retrow"><span>↩️</span><span class="lmain"><b>${esc(relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name)}</b><small>${r.returned ? (ref ? 'Refund received ✓' : `Refund of ${eur(num(r.retAmount) || num(r.amount))} expected`) : `Return by ${esc(niceDate(r.returnBy))} · ${relDay(r.returnBy)}`}</small></span>${r.returned ? '' : `<button class="btn small primary" data-act="retdone" data-id="${r.id}">Returned</button><button class="btn small" data-act="retkeep" data-id="${r.id}">Keep it</button>`}</div>`; }).join('');
-  return `<div class="sortwrap ${where}">${card}${rets ? `<div class="retlist">${rets}</div>` : ''}</div>`;
+  return `<div class="sortwrap ${where}">${shopCard}${card}${rets ? `<div class="retlist">${rets}</div>` : ''}</div>`;
 }
 // a purchase at a food place asks what you ate: your usual in one tap, or the sheet
 function eatCardHTML(x, l) {
@@ -11811,6 +11923,9 @@ document.addEventListener('click', async e => {
     case 'musicok': await C.savePrefs({ musicNudgeOff: true }); C.render(); break;
     case 'sortold': { const old = buySortList().filter(y => y.date < addDays(today(), -7)); if (!old.length) break; L.batch = true; try { for (const y of old) await save(y, { sorted: true }); } finally { L.batch = false; } C.toast(`Skipped ${plural(old.length, 'purchase')} older than 7 days`); C.render(); break; }
     case 'sortall': sortAllSheet(); break;
+    case 'shopback': shopBack({ tx: d.id ? L.byId[d.id] : null }); break;
+    case 'shopno': { const r = L.byId[d.id]; if (r) { await save(r, { shopAsked: true }); C.render(); } break; }
+    case 'shopnot': { const t0 = today(); await dpSave(t0, { done: [...new Set([...(dpState(t0).done || []), 'shopback'])] }); C.render(); break; }
     case 'sortskip': { const r = L.byId[d.id]; if (r) { await save(r, { sorted: true }); C.toast('Okay, not a product'); C.render(); } break; }
     case 'retdone': await retDone(d.id); break;
     case 'retkeep': { const r = L.byId[d.id]; if (r) { await save(r, { kept: true }); C.toast('💛 Kept'); C.render(); } break; }
