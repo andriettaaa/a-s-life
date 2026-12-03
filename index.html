@@ -2708,7 +2708,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v302';
+const APP_VERSION = 'hangtag-v303';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3430,6 +3430,8 @@ const tdField = k => TD_FIELDS.find(f => f[0] === k);
 /* bank purchases at the shop or brand of a piece (from Money › bank CSV), as a suggestion for its price and date */
 const BANK_SKIP = new Set(['the', 'and', 'van', 'de', 'het', 'store', 'shop', 'online', 'nederland', 'b.v.', 'bv', 'amsterdam']);
 function bankFor(it, recs = window.LIFE?.records?.() || []) {
+  // she links pieces to bank purchases herself (3 Dec 2026): the closet no longer suggests purchases
+  return [];
   if (!it || (!tdEmpty(it, 'price') && it.bought && !it.boughtApprox)) return [];
   const words = [...new Set([it.shop, it.brand].flatMap(v => norm(v).split(/[^a-z0-9&]+/)).filter(w => w.length >= 3 && !BANK_SKIP.has(w)))];
   if (!words.length) return [];
@@ -4715,7 +4717,8 @@ function closetFollow(id) {
   const it = S.byId[id]; if (!it || !window.LIFE?.fuSheet) return;
   const key = catKey(it.cat), patch = p => DB.put('items', id, { ...noId(S.byId[id] || it), ...p, updated: Date.now() });
   // 1. bought? recent spends that could be it, the closest amount first
-  const spends = it.acquired === 'Gift' ? null : window.LIFE.closetSpends?.(id, it.price, [it.shop, it.brand]) || [];
+  // no bank purchases offered for a new piece: she links one herself when she wants (3 Dec 2026)
+  const spends = null;
   const bought = spends && {
     t: '💶 Did you buy it?', sub: spends.length ? 'Links the piece to the spend in Money' : 'No clothing spend in the last 3 weeks',
     chips: [...spends.map(x => [`✅ Yes: link ${eur(x.amount)} at ${x.shop} · ${shortDate(x.date)}`, async () => {
