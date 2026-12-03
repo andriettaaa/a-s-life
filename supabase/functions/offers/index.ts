@@ -1131,6 +1131,8 @@ Deno.serve(async req => {
       }
       return json({ ok: true, saved, failed });
     }
+    // fillsave options: "own": true lets her clean-up fill price, shop and bought on closet pieces (empty only);
+    // "keepUpdated": true leaves a closet piece's updated time alone, so "Not checked yet" stays until she checks it
     if (body.action === 'fillsave') {
       const KEEP = new Set(['id', 'kind', 'created', 'updated', 'needsFill', 'bought', 'rating', 'fav', 'left', 'opened', 'qty', 'finished', 'low', 'wish', 'status', 'archived', 'notes', 'own', 'given']);
       const PAID = new Set(['price', 'shop', 'store']), WANT = new Set(['wishes', 'fwait', 'gifts', 'offers', 'bdeals', 'deals', 'invopts', 'stays', 'fragsugs']);
@@ -1144,11 +1146,13 @@ Deno.serve(async req => {
         const d = { ...row.data }, f = it.fields && typeof it.fields === 'object' ? it.fields : {};
         const empty = (v: any) => v == null || v === '' || (Array.isArray(v) && !v.length);
         for (const [k, v] of Object.entries(f)) {
-          if (KEEP.has(k) || (PAID.has(k) && !WANT.has(row.kind)) || !empty(d[k]) || empty(v)) continue;
+          // her own closet clean-up ("own": true, asked by her): price paid, shop and bought date of a closet piece may be filled when empty
+          const ownOk = closet && body.own === true && ['price', 'shop', 'bought', 'boughtApprox'].includes(k);
+          if ((KEEP.has(k) && !ownOk) || (PAID.has(k) && !WANT.has(row.kind) && !ownOk) || !empty(d[k]) || empty(v)) continue;
           d[k] = k === 'photo' && typeof v === 'string' && /^https?:/.test(v) ? await keepPhoto(uid, v) : v;
         }
         if (it.done !== false) { delete d.needsFill; d.filledAt = new Date().toISOString().slice(0, 10); }
-        const { error: e2 } = closet ? await sb.from('items').upsert({ user_id: uid, id, data: { ...d, updated: Date.now() }, updated_at: new Date().toISOString() })
+        const { error: e2 } = closet ? await sb.from('items').upsert({ user_id: uid, id, data: body.keepUpdated === true ? d : { ...d, updated: Date.now() }, updated_at: new Date().toISOString() })
           : await sb.from('records').upsert({ user_id: uid, id, kind: row.kind, data: d, updated_at: new Date().toISOString() });
         if (e2) throw e2; saved++;
       }
