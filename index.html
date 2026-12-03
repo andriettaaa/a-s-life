@@ -1534,6 +1534,14 @@ const CARE = [
   ['clean', 'Dry cleaning', ['Dry clean', 'Dry clean only', 'No dry clean']]
 ];
 const careTags = it => CARE.map(([k]) => it.care?.[k]).filter(Boolean);
+// materials and care show in Dutch (her choice, Dec 2026); the stored values stay English so nothing has to move
+const NL_MC = { Cotton: 'Katoen', Linen: 'Linnen', Wool: 'Wol', Merino: 'Merinowol', Cashmere: 'Kasjmier', Alpaca: 'Alpaca', Mohair: 'Mohair', Silk: 'Zijde', Satin: 'Satijn', Denim: 'Denim', Leather: 'Leer', 'Faux leather': 'Imitatieleer', Suede: 'Suède', Polyester: 'Polyester', Viscose: 'Viscose', Lyocell: 'Lyocell', Nylon: 'Nylon', Acrylic: 'Acryl', Elastane: 'Elastaan', Knit: 'Gebreid', Mesh: 'Mesh', Velvet: 'Fluweel', Corduroy: 'Ribfluweel', Fleece: 'Fleece', Down: 'Dons', 'Faux fur': 'Imitatiebont', Fur: 'Bont', Poplin: 'Popeline', Metal: 'Metaal', Gold: 'Goud', Silver: 'Zilver', Acetate: 'Acetaat', Raffia: 'Raffia', Straw: 'Stro', Rubber: 'Rubber', 'EVA foam': 'EVA-schuim', 'Patent leather': 'Lakleer',
+  'Machine 30°': 'Wassen op 30°', 'Machine 40°': 'Wassen op 40°', 'Machine 60°': 'Wassen op 60°', 'Delicate cycle': 'Fijnwas', 'Hand wash': 'Handwas', 'Do not wash': 'Niet wassen',
+  'Tumble dry low': 'Droger, laag', 'Tumble dry': 'Droger', 'No tumble dry': 'Niet in de droger', 'Line dry': 'Aan de lijn drogen', 'Dry flat': 'Plat laten drogen',
+  'Iron low': 'Strijken laag', 'Iron medium': 'Strijken middel', 'Iron high': 'Strijken hoog', 'Steam only': 'Alleen stomen', 'Do not iron': 'Niet strijken',
+  'No bleach': 'Niet bleken', 'Bleach OK': 'Bleken mag', 'Dry clean': 'Chemisch reinigen', 'Dry clean only': 'Alleen chemisch reinigen', 'No dry clean': 'Niet chemisch reinigen',
+  Washing: 'Wassen', Drying: 'Drogen', Ironing: 'Strijken', Bleach: 'Bleken', 'Dry cleaning': 'Chemisch reinigen' };
+const nlMC = v => NL_MC[v] || v;
 // Ready-made options per category, so a piece is a tap away from its exact type
 const TYPES = {
   tops: ['T-shirt', 'Top', 'Tank top', 'Blouse', 'Shirt', 'Longsleeve', 'Bodysuit', 'Crop top', 'Polo', 'Corset top', 'Off-shoulder top'],
@@ -1549,15 +1557,15 @@ const TYPES = {
 };
 const FITS = ['Slim', 'Regular', 'Relaxed', 'Oversized', 'Fitted', 'Cropped', 'Longline', 'High-waisted', 'Mid-rise', 'Low-rise', 'Wide-leg', 'Straight', 'Skinny', 'Flared', 'Bootcut', 'Barrel', 'Baggy'];
 // choice lists made visual: an emoji per material and a logo per shop or brand (the site's own icon; unknown names get a letter)
-const MAT_EMO = { cotton: '🌿', linen: '🌾', wool: '🐑', merino: '🐑', cashmere: '🐐', alpaca: '🦙', mohair: '🐐', silk: '🐛', satin: '✨', denim: '👖', leather: '🐄', 'faux leather': '🧪', suede: '🦌', polyester: '🧪', viscose: '🌳', lyocell: '🌳', nylon: '🧵', elastane: '🤸', acrylic: '🧶', modal: '🌳', bamboo: '🎋', fleece: '☁️', down: '🪶', rubber: '⚫' };
+const MAT_EMO = { cotton: '🌿', linen: '🌾', wool: '🐑', merino: '🐑', cashmere: '🐐', alpaca: '🦙', mohair: '🐐', silk: '🐛', satin: '✨', denim: '👖', leather: '🐄', 'faux leather': '🧪', suede: '🦌', polyester: '🧪', viscose: '🌳', lyocell: '🌳', nylon: '🧵', elastane: '🤸', acrylic: '🧶', modal: '🌳', bamboo: '🎋', fleece: '☁️', down: '🪶', rubber: '⚫', fur: '🦊', 'faux fur': '🧸', 'patent leather': '👞', 'eva foam': '🫧', raffia: '🌾', straw: '👒', acetate: '🕶️', metal: '⛓️', gold: '🥇', silver: '🥈' };
 const matEmo = m => MAT_EMO[String(m || '').toLowerCase()] || '🧵';
 const LOGO_DOMAINS = { zara: 'zara.com', 'h&m': 'hm.com', hm: 'hm.com', mango: 'mango.com', cos: 'cos.com', 'arket': 'arket.com', '& other stories': 'stories.com', 'other stories': 'stories.com', uniqlo: 'uniqlo.com', primark: 'primark.com', 'massimo dutti': 'massimodutti.com', 'pull&bear': 'pullandbear.com', bershka: 'bershka.com', stradivarius: 'stradivarius.com', 'weekday': 'weekday.com', asos: 'asos.com', zalando: 'zalando.nl', 'about you': 'aboutyou.nl', 'bol': 'bol.com', 'bol.com': 'bol.com', nike: 'nike.com', adidas: 'adidas.nl', 'new balance': 'newbalance.nl', vans: 'vans.nl', 'dr. martens': 'drmartens.com', 'levi\'s': 'levi.com', levis: 'levi.com', 'only': 'only.com', 'vero moda': 'veromoda.com', 'na-kd': 'na-kd.com', 'shein': 'shein.com', 'wehkamp': 'wehkamp.nl', 'de bijenkorf': 'debijenkorf.nl', bijenkorf: 'debijenkorf.nl', 'hema': 'hema.nl', 'action': 'action.com', 'ikea': 'ikea.com', 'vinted': 'vinted.nl', 'marktplaats': 'marktplaats.nl', 'sissy-boy': 'sissy-boy.com', 'the sting': 'thesting.com', 'costes': 'costesfashion.com', 'loavies': 'loavies.com', 'ganni': 'ganni.com', 'sandro': 'sandro-paris.com', 'maje': 'maje.com', 'tommy hilfiger': 'tommy.com', 'calvin klein': 'calvinklein.nl', 'lululemon': 'lululemon.com', 'gymshark': 'gymshark.com', 'rituals': 'rituals.com', 'kruidvat': 'kruidvat.nl', 'etos': 'etos.nl', 'douglas': 'douglas.nl', 'sephora': 'sephora.nl', 'ici paris xl': 'iciparisxl.nl', 'albert heijn': 'ah.nl', 'jumbo': 'jumbo.com', 'lidl': 'lidl.nl', 'aldi': 'aldi.nl', 'dirk': 'dirk.nl' };
 const logoOf = name => { const k = String(name || '').trim().toLowerCase(), own = (S.prefs.custom?.logos || {})[k], d = LOGO_DOMAINS[k] || (/\.[a-z]{2,}$/.test(k) ? k : '');
   return own ? `<img class="olog" src="${esc(own)}" alt="" loading="lazy">` : d ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
-const MATERIALS = ['Cotton', 'Linen', 'Wool', 'Merino', 'Cashmere', 'Alpaca', 'Mohair', 'Silk', 'Satin', 'Denim', 'Leather', 'Faux leather', 'Suede', 'Polyester', 'Viscose', 'Lyocell', 'Nylon', 'Acrylic', 'Elastane', 'Knit', 'Mesh', 'Velvet', 'Corduroy', 'Fleece', 'Down', 'Faux fur', 'Poplin'];
+const MATERIALS = ['Cotton', 'Linen', 'Wool', 'Merino', 'Cashmere', 'Alpaca', 'Mohair', 'Silk', 'Satin', 'Denim', 'Leather', 'Faux leather', 'Suede', 'Polyester', 'Viscose', 'Lyocell', 'Nylon', 'Acrylic', 'Elastane', 'Knit', 'Mesh', 'Velvet', 'Corduroy', 'Fleece', 'Down', 'Fur', 'Faux fur', 'Poplin', 'Patent leather', 'Rubber', 'EVA foam', 'Raffia', 'Straw', 'Acetate', 'Metal', 'Gold', 'Silver'];
 // how much of each material (60% cotton, 40% polyester), kept in matPct next to the materials list
 const matPctOf = it => (it.materials || []).filter(m => Number(it.matPct?.[m]) > 0).map(m => [m, Number(it.matPct[m])]);
-const matPctText = it => matPctOf(it).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n}% ${m.toLowerCase()}`).join(', ');
+const matPctText = it => matPctOf(it).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n}% ${nlMC(m).toLowerCase()}`).join(', ');
 function matPctTotal(it) {
   const l = matPctOf(it), t = l.reduce((a, [, n]) => a + n, 0);
   if (!l.length) return 'Add the percentages from the label, or leave them empty.';
@@ -1628,8 +1636,8 @@ const FACETS = [
   { k: 'prints', label: 'Print', get: it => it.prints || [], az: true },
   { k: 'occasions', label: 'Occasion', get: it => it.occasions || [], az: true },
   { k: 'seasons', label: 'Season', get: it => it.seasons || [], order: SEASONS },
-  { k: 'care', label: 'Care', get: careTags, order: CARE.flatMap(c => c[2]) },
-  { k: 'materials', label: 'Material', get: it => it.materials || [], az: true },
+  { k: 'care', label: 'Verzorging', get: careTags, order: CARE.flatMap(c => c[2]) },
+  { k: 'materials', label: 'Materiaal', get: it => it.materials || [], az: true },
   { k: 'condition', label: 'Condition', get: it => one(it.condition), order: CONDITIONS },
   { k: 'acquired', label: 'New, secondhand or gift', get: it => one(it.acquired), az: true },
   { k: 'purchasePlace', label: 'Where bought', get: it => one(it.purchasePlace), az: true },
@@ -1685,7 +1693,7 @@ function goFilter(view, k, value) {
   closeSheet();
   if (S.view === view) { $('#main').innerHTML = ''; render(); window.scrollTo(0, 0); } else go(view);
 }
-const fchip = (k, v, label = v) => `<button class="chip link" data-go="${k}" data-v="${esc(v)}">${k === 'colors' ? `<i class="dot" style="background:${swatchBg(v)}"></i>` : ''}${esc(label)}</button>`;
+const fchip = (k, v, label = ['materials', 'care'].includes(k) ? nlMC(v) : v) => `<button class="chip link" data-go="${k}" data-v="${esc(v)}">${k === 'colors' ? `<i class="dot" style="background:${swatchBg(v)}"></i>` : ''}${esc(label)}</button>`;
 const closetView = () => pref.get('closetView', 'grid');
 function itemCard(it, extraCls = '') {
   const w = wearCount(it), c = cpw(it), inbox = isInbox(it), wish = isWishAll(it);
@@ -1790,7 +1798,7 @@ function fillRail(host) {
   // the other properties: each lists its values among the pieces the rest of the filters leave
   const avail = FACETS.map(fc => {
     const vals = new Map();
-    for (const it of base) if (matches(it, f, fc.k)) for (const v of fc.get(it)) { const k = norm(v); if (!k) continue; const e = vals.get(k) || { label: v, n: 0 }; e.n++; vals.set(k, e); }
+    for (const it of base) if (matches(it, f, fc.k)) for (const v of fc.get(it)) { const k = norm(v); if (!k) continue; const e = vals.get(k) || { label: ['materials', 'care'].includes(fc.k) ? nlMC(v) : v, n: 0 }; e.n++; vals.set(k, e); }
     for (const s of f.sel[fc.k] || []) if (!vals.has(s)) vals.set(s, { label: s, n: 0 });
     return { fc, vals };
   }).filter(a => a.vals.size);
@@ -2760,7 +2768,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v304';
+const APP_VERSION = 'hangtag-v305';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3460,12 +3468,12 @@ const TODO_CHECKS = [
   ['brand', 'Brand', it => !String(it.brand || '').trim()],
   ['size', 'Size', it => !String(it.size || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['colors', 'Colour', it => !(it.colors || []).length],
-  ['material', 'Material', it => !(it.materials || []).length],
+  ['material', 'Materiaal', it => !(it.materials || []).length],
   ['price', 'Price paid', it => (it.price == null || it.price === '') && !it.priceUnknown],
   ['bought', 'Bought on', it => !it.bought && !it.boughtUnknown],
   ['seasons', 'Season', it => !(it.seasons || []).length],
   ['occasions', 'Occasion', it => !(it.occasions || []).length],
-  ['care', 'Care', it => !careTags(it).length && !String(it.careNotes || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
+  ['care', 'Verzorging', it => !careTags(it).length && !String(it.careNotes || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['check', 'Double-check', it => /twijfelgeval|waarschijnlijk/i.test(it.notes || '')],
   ['new', 'Not checked yet', it => it.source === 'video' && (!it.updated || it.updated === it.created)]
 ];
@@ -3554,17 +3562,25 @@ const TD_SORTS = [['most', 'Most missing first'], ['almost', 'Almost done first'
 const TD_VIEWS = [['tiles', 'Tiles'], ['list', 'List'], ['table', 'Table'], ['one', 'One by one']];
 /* Suggestions on closet pieces (same as the other lists in life.js): a helper never overwrites a piece. A sharper photo
    (or another value) waits in sugg: [{ k, v, was, why, src, at }] until she uses it (the old photo stays in prevPhoto,
-   or in prevVals.photo when prevPhoto is taken) or keeps hers (remembered in suggNo, so it never comes back). */
+   or in prevVals.photo when prevPhoto is taken) or keeps hers (remembered in suggNo, so it never comes back).
+   A piece saved twice carries { k: 'remove', v: true, keep: otherId, why }: both pieces show side by side, and only
+   her tap removes this copy (the normal delete, with Undo); Keep both remembers it in suggNo. */
 const clSuggKey = s => s.k + ':' + JSON.stringify(s.v);
-const clSuggOf = it => { const no = new Set([].concat(it?.suggNo || [])); return [].concat(it?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(clSuggKey(s)) && JSON.stringify(it[s.k] ?? null) !== JSON.stringify(s.v)); };
+const clSuggOf = it => { const no = new Set([].concat(it?.suggNo || [])); return [].concat(it?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(clSuggKey(s)) && (s.k !== 'remove' || (s.keep && s.keep !== it.id && S.byId[s.keep])) && JSON.stringify(it[s.k] ?? null) !== JSON.stringify(s.v)); };
 const clSuggItems = () => S.items.filter(it => clSuggOf(it).length);
 const clSuggCount = () => { try { return clSuggItems().reduce((n, it) => n + clSuggOf(it).length, 0); } catch { return 0; } };
-const clSuggLabel = k => ({ photo: 'Photo', name: 'Name', brand: 'Brand', model: 'Model', size: 'Size', material: 'Material', shop: 'Shop', link: 'Link', sub: 'Type', cat: 'Category', colors: 'Colours' })[k] || (k[0].toUpperCase() + k.slice(1));
+const clSuggLabel = k => ({ remove: 'Duplicate', photo: 'Photo', name: 'Name', brand: 'Brand', model: 'Model', size: 'Size', material: 'Material', shop: 'Shop', link: 'Link', sub: 'Type', cat: 'Category', colors: 'Colours' })[k] || (k[0].toUpperCase() + k.slice(1));
 const clSuggText = v => Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? '' : String(v ?? '');
 const clSuggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test(src)) { let h = src; try { h = new URL(src).hostname.replace(/^www\./, ''); } catch {} return `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(h)}</a>`; } return src ? `<span>${esc(src)}</span>` : ''; };
 function clSuggCard(it, s, i) {
   const id = `${it.id}|${i}`, why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${clSuggSrc(s)}</p>` : '';
   const head = `<div class="sghead"><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="lmain" data-item="${esc(it.id)}"><b>${esc(it.name || 'Piece')}</b><span>${esc([it.brand, clSuggLabel(s.k)].filter(Boolean).join(' · '))}</span></button></div>`;
+  if (s.k === 'remove') {
+    const keep = S.byId[s.keep], pic = (p, cap, cls) => `<figure class="${cls}">${p?.photo ? pimg(p.photo, '', 'loading="lazy"') : '<span class="lemofill">👚</span>'}<figcaption>${cap}</figcaption></figure>`;
+    const nm = p => p ? `<b>${esc(p.name || 'Piece')}</b>${p.brand ? ` · ${esc(p.brand)}` : ''}` : '';
+    return `<div class="sgcard sgphoto sgdup clsugg">${head}<div class="sgpics">${pic(it, 'This copy', 'gone')}${keep ? pic(keep, 'Stays', 'new') : ''}</div>${keep ? `<p class="sgwhy sgdupnames"><button class="chip link" data-item="${esc(it.id)}">${nm(it)}</button> → <button class="chip link" data-item="${esc(keep.id)}">${nm(keep)}</button></p>` : ''}${why}
+    <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep both</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Remove this copy</button></div></div>`;
+  }
   if (s.k === 'photo') return `<div class="sgcard sgphoto clsugg">${head}<div class="sgpics"><figure>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="lemofill">👚</span>'}<figcaption>Yours now</figcaption></figure><figure class="new"><img referrerpolicy="no-referrer" src="${esc(photoURL(String(s.v)))}" alt="" loading="lazy"><figcaption>New photo</figcaption></figure></div>${why}
     <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Use new photo</button></div></div>`;
   const was = clSuggText(it[s.k] != null && it[s.k] !== '' ? it[s.k] : s.was), now = clSuggText(s.v);
@@ -3574,7 +3590,7 @@ function clSuggCard(it, s, i) {
 function clSuggListHTML() {
   const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0);
   if (!n) return `<div class="empty"><p>No suggestions to check. Nice.</p></div>`;
-  return `<div class="sgtop"><p class="muted">Helpers found sharper shop photos of these pieces. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
+  return `<div class="sgtop"><p class="muted">Helpers found sharper photos, better details or pieces saved twice. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
     <div class="sglist">${its.flatMap(it => clSuggOf(it).map((s, i) => clSuggCard(it, s, i))).join('')}</div>`;
 }
 // a new photo the way the closet takes any shop photo: fetched through the offers function, the background cut out
@@ -3594,6 +3610,7 @@ async function clSuggPhoto(url) {
 async function clSuggPatch(it, idx) {
   const open = clSuggOf(it), use = idx.map(i => open[i]).filter(Boolean), patch = {}, prev = { ...(it.prevVals || {}) };
   for (const s of use) {
+    if (s.k === 'remove') continue; // removed with clSuggSave's dels
     if (s.k === 'photo') {
       patch.photo = await clSuggPhoto(String(s.v));
       if (it.photo) { if (!it.prevPhoto) patch.prevPhoto = it.photo; else prev.photo = it.photo; }
@@ -3603,8 +3620,11 @@ async function clSuggPatch(it, idx) {
   return { ...patch, prevVals: prev, sugg: [].concat(it.sugg || []).filter(s => !use.includes(s)) };
 }
 // save the patches like tdBulk (one Undo for all), with a cleared field (null) taken off the piece
-async function clSuggSave(list, label) {
-  const befores = list.map(([id]) => [id, noId(S.byId[id])]), now = new Date().toISOString();
+async function clSuggSave(list, label, dels = []) {
+  dels = dels.filter(id => S.byId[id]).filter((id, i, a) => !a.slice(0, i).includes(S.byId[id].sugg?.find(x => x?.k === 'remove')?.keep)); list = list.filter(([id]) => !dels.includes(id));
+  const befores = [...list.map(([id]) => id), ...dels].map(id => [id, noId(S.byId[id])]), now = new Date().toISOString();
+  // a duplicate goes the way the closet deletes any piece (its own photo only goes once nothing uses it any more)
+  for (const id of dels) { const ph = S.byId[id]?.photo; await undoQuiet(() => DB.del('items', id)); deletePhoto(ph); }
   for (const [id, patch] of list) {
     const data = { ...noId(S.byId[id]), ...patch, updated: Date.now() }; for (const k of Object.keys(patch)) if (patch[k] === null) delete data[k];
     await sbWrite('items', 'up', { user_id: UID, id, data, updated_at: now }); const i = S.items.findIndex(x => x.id === id); if (i >= 0) S.items[i] = { ...data, id };
@@ -3689,16 +3709,23 @@ function renderTodo(host) {
       const [id, i] = (sgb.dataset.clsgok || sgb.dataset.clsgno).split('|'), it = S.byId[id], s = it && clSuggOf(it)[+i]; if (!s) return;
       sgb.closest('.sgcard')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (sgb.dataset.clsgok) sgb.textContent = 'Saving…';
       try {
-        if (sgb.dataset.clsgok) { await clSuggSave([[id, await clSuggPatch(it, [+i])]], `New photo for ${it.name || 'a piece'}`); toast(`✓ ${clSuggLabel(s.k)} updated. Undo is in the toast.`); }
-        else { await clSuggSave([[id, { sugg: [].concat(it.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(it.suggNo || []), clSuggKey(s)])] }]], `Kept the photo of ${it.name || 'a piece'}`); toast('Kept yours'); }
+        if (sgb.dataset.clsgok && s.k === 'remove') { await clSuggSave([], `Removed the copy of ${it.name || 'a piece'}`, [id]); toast('✓ Copy removed. Undo is in the toast.', { label: 'Undo', run: () => undoRun(0) }); }
+        else if (sgb.dataset.clsgok) { await clSuggSave([[id, await clSuggPatch(it, [+i])]], `${clSuggLabel(s.k)} for ${it.name || 'a piece'}`); toast(`✓ ${clSuggLabel(s.k)} updated. Undo is in the toast.`); }
+        else { await clSuggSave([[id, { sugg: [].concat(it.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(it.suggNo || []), clSuggKey(s)])] }]], s.k === 'remove' ? `Kept both copies of ${it.name || 'a piece'}` : `Kept the ${clSuggLabel(s.k).toLowerCase()} of ${it.name || 'a piece'}`); toast(s.k === 'remove' ? 'Kept both' : 'Kept yours'); }
       } catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
       return;
     }
     if (t.closest('[data-clsgall]')) {
       const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0); if (!n) return;
-      if (!confirm(`Use all ${n} suggestions? Your old photos are kept, so you can undo.`)) return;
+      const dup = its.filter(it => clSuggOf(it).some(s => s.k === 'remove')).map(it => it.id), rest = n - dup.length;
+      if (!confirm(dup.length && !rest ? `Remove all ${dup.length} copies?` : `Use all ${rest} ${rest === 1 ? 'suggestion' : 'suggestions'}? Your old photos and values are kept, so you can undo.`)) return;
+      // removing pieces always asks once more, with the number of pieces that go
+      const dels = dup.length && (!rest || confirm(`Also remove ${dup.length} ${dup.length === 1 ? 'piece that is' : 'pieces that are'} in your closet twice? The copy goes, the other one stays.`)) ? dup : [];
       const btn = t.closest('[data-clsgall]'); btn.disabled = true;
-      try { const list = []; let k = 0; for (const it of its) { btn.textContent = `Saving ${++k} of ${its.length}…`; list.push([it.id, await clSuggPatch(it, clSuggOf(it).map((_, j) => j))]); } await clSuggSave(list, `Used ${n} suggestions`); toast(`✓ Used ${n} suggestions. Undo is in the toast.`); }
+      try { const list = []; let k = 0; for (const it of its) { if (dels.includes(it.id)) continue; const idx = clSuggOf(it).map((s, j) => s.k === 'remove' ? -1 : j).filter(j => j >= 0); if (!idx.length) continue; btn.textContent = `Saving ${++k}…`; list.push([it.id, await clSuggPatch(it, idx)]); }
+        const m = list.reduce((a, [id]) => a + clSuggOf(S.byId[id]).filter(s => s.k !== 'remove').length, 0);
+        await clSuggSave(list, [m ? `Used ${m} suggestions` : '', dels.length ? `removed ${dels.length} ${dels.length === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean).join(', ').replace(/^r/, 'R'), dels);
+        toast(`✓ ${[m ? `Used ${m} suggestions` : '', dels.length ? `removed ${dels.length} ${dels.length === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean).join(', ').replace(/^r/, 'R')}. Undo is in the toast.`, { label: 'Undo', run: () => undoRun(0) }); }
       catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
       return;
     }
@@ -3880,7 +3907,7 @@ function statsBreakdown(host) {
   host.innerHTML = `<div class="panels">
     ${panel('Categories', 'Pieces in your closet. Tap a slice or name to see them.', donut(countBy(live, i => one(i.cat)), { k: 'cat', order: catOrder.length <= 7 ? catOrder : null }))}
     ${panel('Colours', multiHint, donut(countBy(live, i => i.colors || []), { k: 'colors', swatch: true, unit: 'colours', empty: 'Add colours to your pieces to see this.' }))}
-    ${panel('Materials', multiHint, donut(countBy(live, i => i.materials || []), { k: 'materials', unit: 'materials', empty: 'Tap materials on your pieces to see this.' }))}
+    ${panel('Materialen', multiHint, donut(countBy(live, i => (i.materials || []).map(nlMC)), { k: 'materials', unit: 'materials', empty: 'Tap materials on your pieces to see this.' }))}
     ${panel('Brands', 'Pieces in your closet per brand.', donut(countBy(live, i => one(i.brand)), { k: 'brand' }))}
     ${panel('Condition', 'How your pieces are holding up.', donut(countBy(live, i => one(i.condition)), { k: 'condition', order: CONDITIONS }))}
     ${panel('New or secondhand', 'How you got your pieces.', donut(countBy(live, i => one(i.acquired)), { k: 'acquired', order: ACQUIRED }))}
@@ -4317,7 +4344,7 @@ function openItem(id) {
           ${row(wish ? 'Where to buy' : 'Where bought', cur.purchasePlace ? fchip('purchasePlace', cur.purchasePlace) : '')}
           ${row('Occasion', list('occasions', cur.occasions))}
           ${row('Season', list('seasons', cur.seasons) || 'All year')}
-          ${row('Material', [list('materials', cur.materials), matPctText(cur) ? `<span class="muted">${esc(matPctText(cur))}</span>` : cur.material ? `<span class="muted">${esc(cur.material)}</span>` : ''].filter(Boolean).join(' '))}
+          ${row('Materiaal', [list('materials', cur.materials), matPctText(cur) ? `<span class="muted">${esc(matPctText(cur))}</span>` : cur.material ? `<span class="muted">${esc(cur.material)}</span>` : ''].filter(Boolean).join(' '))}
           ${row('Texture', list('textures', cur.textures))}
           ${row('Print', list('prints', cur.prints))}
           ${wish ? row('On list since', cur.wishSince ? niceDate(cur.wishSince) : '') : row('Bought', boughtText(cur))}
@@ -4327,7 +4354,7 @@ function openItem(id) {
           ${row('Shop', cur.shop ? fchip('shop', cur.shop) + (cur.link ? ` · <a href="${esc(cur.link)}" target="_blank" rel="noopener">view</a>` : '') : cur.link ? `<a href="${esc(cur.link)}" target="_blank" rel="noopener">View in shop</a>` : '')}
           ${row('Notes', cur.notes ? esc(cur.notes) : '')}
         </dl>
-        ${care.length || cur.careNotes ? `<div><span class="lbl" style="display:block;margin-bottom:6px">Care</span><div class="carelist">${care.map(v => fchip('care', v)).join(' ')}</div>${cur.careNotes ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">${esc(cur.careNotes)}</p>` : ''}</div>` : ''}
+        ${care.length || cur.careNotes ? `<div><span class="lbl" style="display:block;margin-bottom:6px">Verzorging</span><div class="carelist">${care.map(v => fchip('care', v)).join(' ')}</div>${cur.careNotes ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">${esc(cur.careNotes)}</p>` : ''}</div>` : ''}
         ${outfits.length ? `<div><span class="lbl" style="display:block;margin-bottom:6px">In ${outfits.length} outfit${outfits.length > 1 ? 's' : ''}</span><div class="outpick">${outfits.map(o => `<button data-goout="${esc(o.id)}">${boardHTML(o.pieces)}<span>${esc(o.name || 'Outfit')}</span></button>`).join('')}</div></div>` : ''}
         <div id="delConfirm"></div>
       </div></div>`;
@@ -4458,7 +4485,7 @@ function openEditor(id, opts = {}) {
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
         <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
         <div class="field full"><span class="lbl">Fit · tap all that apply</span><div class="togglegroup">${optList('fits', FITS, it.fits).map(s => `<button type="button" class="chip" data-multi="fits" data-v="${esc(s)}" aria-pressed="${it.fits.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('fits', 'multi:fits')}</div></div>
-        <div class="field full"><span class="lbl">Material · tap all that apply</span><div class="togglegroup">${optList('materials', MATERIALS, it.materials).map(s => `<button type="button" class="chip" data-multi="materials" data-v="${esc(s)}" aria-pressed="${it.materials.includes(s)}">${matEmo(s)} ${esc(s)}</button>`).join('')}${ownBtn('materials', 'multi:materials')}</div></div>
+        <div class="field full"><span class="lbl">Materiaal · tik alles aan wat klopt</span><div class="togglegroup">${optList('materials', MATERIALS, it.materials).map(s => `<button type="button" class="chip" data-multi="materials" data-v="${esc(s)}" aria-pressed="${it.materials.includes(s)}">${matEmo(s)} ${esc(nlMC(s))}</button>`).join('')}${ownBtn('materials', 'multi:materials')}</div></div>
         <div class="field full" id="matpct">${matPctHTML(it)}</div>
         <div class="field full"><span class="lbl">Texture · tap all that apply</span><div class="togglegroup">${optList('textures', TEXTURES, it.textures).map(s => `<button type="button" class="chip" data-multi="textures" data-v="${esc(s)}" aria-pressed="${it.textures.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('textures', 'multi:textures')}</div></div>
         <div class="field full"><span class="lbl">Print · tap all that apply</span><div class="togglegroup">${optList('prints', PRINTS, it.prints).map(s => `<button type="button" class="chip" data-multi="prints" data-v="${esc(s)}" aria-pressed="${it.prints.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('prints', 'multi:prints')}</div></div>
@@ -4480,9 +4507,9 @@ function openEditor(id, opts = {}) {
         ${wishMode ? '' : `<div class="field full" id="f-rcrow"><span class="lbl">Proof of purchase</span><div class="rcbox">${it.receipt && !/^https?:/.test(it.receipt) ? `<a class="btn small" href="${esc(photoURL(it.receipt))}" target="_blank" rel="noopener">📄 Open file</a> <button type="button" class="btn small ghost" data-rcx>Remove</button>` : ''}<label class="btn small">${it.receipt && !/^https?:/.test(it.receipt) ? 'Replace file' : 'Add PDF or photo'}<input type="file" id="f-rcfile" class="vh" accept="application/pdf,image/*"></label><span class="muted" id="f-rcname"></span></div>${it.receipt && !/^https?:/.test(it.receipt) ? '' : `<input id="f-receipt" type="url" value="${esc(it.receipt || '')}" placeholder="or paste a link to the receipt or order (https://…)" style="margin-top:8px">`}</div>`}
         <div class="field full"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="Fit, what it goes with">${esc(it.notes)}</textarea></div>
       </div>
-      <h3 style="font-size:17px">Care</h3>
-      <div class="caregroups">${CARE.map(([k, label, opts2]) => `<div><span class="lbl">${label}</span><div class="togglegroup">${optList('care.' + k, opts2, it.care[k]).map(o => `<button type="button" class="chip" data-care="${k}" data-v="${esc(o)}" aria-pressed="${it.care[k] === o}">${esc(o)}</button>`).join('')}${ownBtn('care.' + k, 'care:' + k)}</div></div>`).join('')}
-        <div class="field"><label for="f-carenotes">Care notes</label><textarea id="f-carenotes" placeholder="Anything from the label, e.g. wash inside out">${esc(it.careNotes)}</textarea></div></div>`,
+      <h3 style="font-size:17px">Verzorging</h3>
+      <div class="caregroups">${CARE.map(([k, label, opts2]) => `<div><span class="lbl">${nlMC(label)}</span><div class="togglegroup">${optList('care.' + k, opts2, it.care[k]).map(o => `<button type="button" class="chip" data-care="${k}" data-v="${esc(o)}" aria-pressed="${it.care[k] === o}">${esc(nlMC(o))}</button>`).join('')}${ownBtn('care.' + k, 'care:' + k)}</div></div>`).join('')}
+        <div class="field"><label for="f-carenotes">Verzorging, notities</label><textarea id="f-carenotes" placeholder="Anything from the label, e.g. wash inside out">${esc(it.careNotes)}</textarea></div></div>`,
     // the discard question sits in the always-visible footer: at the end of the long form nobody saw it
     foot: `${review ? '<div class="confirm" id="discardConfirm" hidden style="flex-basis:100%">Remove this piece from the tray? <button class="btn small danger" id="discardYes">Discard</button><button class="btn small" id="discardNo">Keep it</button></div>' : ''}<span class="busy" id="saveStatus"></span><div class="spacer"></div>${review ? '<button class="btn danger" id="discard">Discard</button><button class="btn" id="saveWish">Save to wishlist</button>' : '<button class="btn" data-close>Cancel</button>'}<button class="btn primary" id="saveItem">${review || buying || (!id && !wishMode) ? 'Add to closet' : !id ? 'Add to wishlist' : 'Save changes'}</button>`
   });
@@ -4503,7 +4530,7 @@ function openEditor(id, opts = {}) {
       catF.classList.add('full'); sel.hidden = true; sel.insertAdjacentHTML('afterend', tiles());
       catF.addEventListener('click', e => { const b = e.target.closest('[data-cattile]'); if (!b) return; sel.value = b.dataset.cattile; sel.dispatchEvent(new Event('change', { bubbles: true })); $('.cattiles', catF).outerHTML = tiles(); }); }
     if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span></span></summary><div class="form"></div>';
-      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Care'), careG = $('.caregroups', sh);
+      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => ['Care', 'Verzorging'].includes(h.textContent.trim())), careG = $('.caregroups', sh);
       const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true;
       more.insertAdjacentHTML('afterend', window.LIFE?.formEditBtn?.('closet') || '');
       // her own closet form (Edit this form): her order, Show in front, More in the fold, Hide only while the field is empty
