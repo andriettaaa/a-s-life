@@ -18,6 +18,7 @@
 // Photos from recipe sites are copied into your own photo storage, so they stay when the site changes. All of this is
 // for your own private use in your own app.
 // Closet pieces from a video: closetlist, closetadd and closetundo (see where they are handled below).
+// Outfits from a video, as drafts she checks in the app: outfitadd and outfitundo.
 // Nails for the nightly round: nailslist and nailssave (draft routines, bit shape guesses, colours from a collection).
 // Her own calendars: icsin (the app, signed in, sends up to 8 calendar links; the events of the next 60 days come back, nothing is stored).
 // Wishes with a price target: pricecheck (the app, signed in, sends up to 20 shop links; the price on each page comes back).
@@ -1534,6 +1535,41 @@ Deno.serve(async req => {
       const ids = data.map((r: any) => r.id), paths = data.map((r: any) => r.data.photo).filter((p: string) => p && !/^https?:/.test(p));
       for (let i = 0; i < ids.length; i += 200) { const { error: e } = await sb.from('items').delete().eq('user_id', uid).in('id', ids.slice(i, i + 200)); if (e) throw e; }
       if (paths.length) await sb.storage.from('photos').remove(paths);
+      return json({ ok: true, removed: ids.length });
+    }
+
+    // Outfits from a video, as drafts she checks one by one in the app (Closet › Outfits): nothing counts until she keeps it.
+    //   { "token": "...", "action": "outfitadd", "batch": "video-outfits-1", "outfits": [{ "pieces": ["<closet piece id>", ...], "notes": "...", "importKey": "..." }] }
+    //     → only ids of pieces in her closet are kept; an outfit with fewer than 2 known pieces is skipped; the same importKey twice updates the draft
+    //   { "token": "...", "action": "outfitundo", "batch": "video-outfits-1" }  → removes the drafts of that batch that she has not checked yet
+    if (body.action === 'outfitadd') {
+      const batch = str(body.batch, 60); if (!batch) return json({ error: 'batch is needed, e.g. "video-outfits-1"' }, 400);
+      const want = (Array.isArray(body.outfits) ? body.outfits : []).slice(0, 100);
+      const { data: items, error: e0 } = await sb.from('items').select('id').eq('user_id', uid).limit(5000);
+      if (e0) throw e0;
+      const known = new Set(items.map((r: any) => r.id));
+      const { data: have, error: e1 } = await sb.from('outfits').select('id,data').eq('user_id', uid).filter('data->>draft', 'eq', 'true');
+      if (e1) throw e1;
+      const byKey = new Map(have.filter((r: any) => r.data.importKey).map((r: any) => [r.data.importKey, r]));
+      let added = 0, updated = 0, skipped = 0; const ids: string[] = [];
+      for (const [i, w] of want.entries()) {
+        const pieceIds = [...new Set((Array.isArray(w?.pieces) ? w.pieces : []).map((x: unknown) => str(x, 60)).filter((x: string) => known.has(x)))].slice(0, 12);
+        if (pieceIds.length < 2) { skipped++; continue; }
+        const key = str(w?.importKey, 120), same: any = key ? byKey.get(key) : null, now = Date.now();
+        const data = clean({ draft: true, source: 'video', batch, importKey: key, pieceIds, notes: str(w?.notes, 500), order: i, created: same?.data.created || now, updated: now });
+        const id = same?.id || crypto.randomUUID();
+        const { error } = await sb.from('outfits').upsert({ user_id: uid, id, data, updated_at: new Date().toISOString() });
+        if (error) throw error;
+        same ? updated++ : added++; ids.push(id);
+      }
+      return json({ ok: true, added, updated, skipped, ids });
+    }
+    if (body.action === 'outfitundo') {
+      const batch = str(body.batch, 60); if (!batch) return json({ error: 'batch is needed' }, 400);
+      const { data, error } = await sb.from('outfits').select('id').eq('user_id', uid).filter('data->>draft', 'eq', 'true').filter('data->>batch', 'eq', batch);
+      if (error) throw error;
+      const ids = data.map((r: any) => r.id);
+      if (ids.length) { const { error: e } = await sb.from('outfits').delete().eq('user_id', uid).in('id', ids); if (e) throw e; }
       return json({ ok: true, removed: ids.length });
     }
 
