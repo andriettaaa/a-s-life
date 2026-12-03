@@ -2768,7 +2768,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v305';
+const APP_VERSION = 'hangtag-v306';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -4564,7 +4564,8 @@ function openEditor(id, opts = {}) {
   };
   const sugMax = { sub: 24, brand: 40, model: 18, size: 30, shop: 80, material: 16, loanto: 20 };
   const drawSug = key => {
-    const inp = $(`#f-${key}`, sh), t = norm(inp.value);
+    const inp = $(`#f-${key}`, sh); if (!inp) return; // a field that is not in this form (for example Material details) has no suggestions
+    const t = norm(inp.value);
     // all of them stay as buttons; only while you type a new one do they narrow down to what matches
     const all = known[key](), exact = all.some(v => norm(v) === t);
     const vals = all.filter(v => !t || exact || norm(v).includes(t)).sort((a, b) => norm(a).localeCompare(norm(b), undefined, { numeric: true })).slice(0, sugMax[key] || 24);
@@ -4573,7 +4574,7 @@ function openEditor(id, opts = {}) {
     // brands and shops: while you type, the words under the field (yours first, then known ones) take over from the buttons
     row.hidden = ['brand', 'shop'].includes(key) && !!t && !exact;
   };
-  for (const key of Object.keys(known)) { drawSug(key); $(`#f-${key}`, sh).addEventListener('input', () => drawSug(key)); }
+  for (const key of Object.keys(known)) { drawSug(key); $(`#f-${key}`, sh)?.addEventListener('input', () => drawSug(key)); }
   // the name suggests the category and type as one chip; never filled in by itself
   let guessNo = '', guessT = null;
   const nameGuess = () => { const box = $('#f-nameguess', sh); if (!box) return; const name = $('#f-name', sh).value, g = norm(name) === guessNo ? {} : closetGuess(name, id, $('#f-cat', sh).value, $('#f-sub', sh).value);
