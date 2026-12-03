@@ -13661,12 +13661,6 @@ function dayPlan(d = today()) {
     add({ key: 'sup:' + tm, min: supAt[tm], label: 'Supplements ' + supSub[tm], sub: list.length === 1 ? list[0].name : `${n} of ${list.length}`, prog: n / list.length, moment: tm, done: n === list.length, type: 'sup', sups: list.map(sp => ({ sp, tm, on: isTaken(sp, tm) })),
       act: async () => { const open = list.filter(sp => !isTaken(sp, tm)); for (const sp of open.length ? open : list) await toggleSupp(sp.id, tm); } });
   }
-  // routines: one line per routine, its steps in the sheet
-  for (const [k, min, label] of [['Morning', w + 15, 'Morning routine'], ['Evening', bed - 40, 'Evening routine']]) {
-    const steps = recs('routines').filter(r => r.routine === k && onDay(r, d)).sort((a, b) => routineRank(a.name, k) - routineRank(b.name, k) || norm(a.name).localeCompare(norm(b.name))); if (!steps.length) continue;
-    const n = steps.filter(routineDone).length;
-    add({ key: 'routine:' + k, min, label, sub: `${n} of ${steps.length}`, prog: n / steps.length, done: n === steps.length, type: 'routine', steps, act: async () => { const open = steps.filter(r => !routineDone(r)); for (const r of open.length ? open : steps) await toggleDay(r); } });
-  }
   // appointments and the planned workout have a time of their own
   for (const n of recs('calnote').filter(n => n.date === d && !n.allday && n.time)) add({ key: 'rec:' + n.id, min: hmToMin(n.time), label: (n.emoji ? n.emoji + ' ' : '') + (n.name || 'Agenda'), sub: n.where || 'agenda', done: !!n.done, type: 'rec', rec: n, move: nd => save(n, { date: nd }) });
   for (const a of recs('appts').filter(a => a.date === d)) add({ key: 'rec:' + a.id, min: hmToMin(a.time), label: a.what || a.type || 'Appointment', sub: a.where || a.location || 'appointment', done: !!a.done, type: 'rec', rec: a, move: nd => save(a, { date: nd }) });
@@ -13681,13 +13675,26 @@ function dayPlan(d = today()) {
   // your shopping day: one tick with the list (and your shop's card in the sheet); skincare morning and evening from your skin plan
   const ticked = new Set(st.done || []), tick = k => () => dpSave(d, { done: ticked.has(k) ? [...ticked].filter(x => x !== k) : [...ticked, k] });
   try { if (shopDateIn(weekMon(d)) === d) { const n = recs('ingredients').filter(i => i.list).length; add({ key: 'shop', min: null, label: 'Groceries', sub: n ? plural(n, 'thing', 'things') + ' on your list' : 'your list is empty', done: ticked.has('shop'), type: 'shop', go: 'kitchen/groceries', act: tick('shop') }); } } catch {}
-  try { for (const eve of [false, true]) { const ps = slotOn(d, eve); if (!ps.length) continue; const k = 'skin:' + (eve ? 'PM' : 'AM');
-    add({ key: k, min: eve ? bed - 50 : w + 20, label: eve ? 'Evening skincare' : 'Morning skincare', sub: ps.length === 1 ? titleOf(ps[0]) : plural(ps.length, 'step', 'steps'), done: ticked.has(k), type: 'skin', go: 'care/skin', act: tick(k) }); } } catch {}
+  // routines: one line per part of the day, its steps in the sheet. Skincare and cuticle oil are steps in it (her choice,
+  // 3 Dec 2026), so the day and the calendar stay calm; they keep their own done keys (skin:AM, oil:PM...).
+  let oilOn = false; try { oilOn = nailPrefs().oil !== false && (recs('naillog').length > 0 || recs('nprods').some(p => p.cat === 'Cuticle oil')); } catch {}
+  for (const [k, min, label, eve] of [['Morning', w + 15, 'Morning routine', false], ['Evening', bed - 40, 'Evening routine', true]]) {
+    const steps = recs('routines').filter(r => r.routine === k && onDay(r, d)).sort((a, b) => routineRank(a.name, k) - routineRank(b.name, k) || norm(a.name).localeCompare(norm(b.name)));
+    const extras = []; try { const ps = slotOn(d, eve); if (ps.length) extras.push({ key: 'skin:' + (eve ? 'PM' : 'AM'), name: `🧴 Skincare${ps.length > 1 ? ` (${ps.length})` : ''}`, go: 'care/skin' }); } catch {}
+    if (oilOn) extras.push({ key: 'oil:' + (eve ? 'PM' : 'AM'), name: '💅 Cuticle oil' });
+    for (const e of extras) e.done = ticked.has(e.key);
+    if (!steps.length && !extras.length) continue;
+    const n = steps.filter(routineDone).length + extras.filter(e => e.done).length, all = steps.length + extras.length;
+    add({ key: 'routine:' + k, min, label, sub: `${n} of ${all}${extras.length ? ' · incl. ' + extras.map(e => e.key.startsWith('skin') ? 'skincare' : 'oil').join(', ') : ''}`, prog: n / all, done: n === all, type: 'routine', steps, extras, act: async () => {
+      const open = steps.filter(r => !routineDone(r)), openX = extras.filter(e => !e.done);
+      if (!open.length && !openX.length) { for (const r of steps) await toggleDay(r); if (extras.length) await dpSave(d, { done: [...ticked].filter(x => !extras.some(e => e.key === x)) }); return; }
+      for (const r of open) await toggleDay(r); if (openX.length) await dpSave(d, { done: [...new Set([...ticked, ...openX.map(e => e.key)])] }); } });
+  }
   // mood and energy, one tap in the evening; the week review on Sunday
   try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${nl.mood} · energy ${String(nl.energy).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
     if (fromISO(d).getDay() === 0) add({ key: 'weekreview', min: 19 * 60, label: 'Week-review', sub: 'your week in numbers and one focus', done: !!(intentNow() && intentNow().week > weekMon(d)), type: 'review', act: () => weekReview() }); } catch {}
   // nails: cuticle oil morning and evening, and the fill when your set is old enough
-  try { if (nailPrefs().oil !== false && (recs('naillog').length || recs('nprods').some(p => p.cat === 'Cuticle oil'))) for (const [k, min] of [['oil:AM', w + 25], ['oil:PM', bed - 30]]) add({ key: k, min, label: 'Cuticle oil', sub: k === 'oil:AM' ? 'morning' : 'evening', done: ticked.has(k), type: 'oil', act: tick(k) });
+  try {
     const ls = lastNailSet(), age = ls ? diffDays(ls.date, d) : null; if (age != null && age >= nailFillDays() && !['Removed'].includes(byDate('naillog')[0]?.what)) add({ key: 'nails:fill', min: null, label: 'Time for a fill', sub: `your set is ${age} days old`, done: ticked.has('nails:fill'), type: 'nails', go: 'care/nails', act: tick('nails:fill') }); } catch {}
   const wgoal = Number(C?.prefs?.().waterGoal) || 8, wn = waterOn(d)?.glasses || 0;
   add({ key: 'water', min: null, label: 'Water', sub: `${wn} of ${wgoal} glasses`, done: wn >= wgoal, type: 'water' });
@@ -13863,7 +13870,7 @@ function dpSheet(key, mode = '') {
   const d = today(), now = nowMin(), doneLabel = { meal: 'Eaten', sup: 'All taken', routine: 'All done', bill: 'Paid' }[x.type] || 'Done';
   const hours = [...new Set([now + 60, ...[15, 17, 20, 21].map(h => h * 60)].map(m => Math.ceil(m / 30) * 30))].filter(m => m > now && m < 24 * 60).sort((a, b) => a - b).slice(0, 4);
   const other = x.type === 'meal' ? '<button class="btn" data-dpother>Ate something else</button>' : x.rec ? '<button class="btn" data-dpopen>Open</button>' : x.go ? '<button class="btn" data-dpgo>Open</button>' : '';
-  const steps = x.type === 'routine' ? `<div class="lwrap dpsteps">${x.steps.map(r => tick(r.name, routineDone(r), `data-dpstep="${r.id}"`)).join('')}</div>`
+  const steps = x.type === 'routine' ? `<div class="lwrap dpsteps">${x.steps.map(r => tick(r.name, routineDone(r), `data-dpstep="${r.id}"`)).join('')}${(x.extras || []).map(e => tick(e.name, e.done, `data-dpx="${e.key}"`)).join('')}</div>`
     : x.type === 'sup' ? `<div class="lwrap dpsteps">${x.sups.map(o => tick(o.sp.name || 'Supplement', o.on, `data-dpsup="${o.sp.id}" data-t="${o.tm}"`)).join('')}</div>` : '';
   const pantry = x.type === 'meal' && !x.done ? (() => { const l = pantryNow(); return l.length ? `<p class="dsub">From your stock</p><input class="finp dpfind" type="search" placeholder="Search your stock" aria-label="Search your stock" data-dpfind><div class="dpgrid" data-dpgrid>${l.slice(0, 40).map(r => `<button type="button" class="dkt" data-dping="${r.id}" data-n="${esc(norm(r.name))}"><b>${foodEmo(r.name)}</b>${esc(r.name)}${cntOf(r) != null ? `<small>${esc(unitShort(cntOf(r), unitOf(r)))}</small>` : ''}</button>`).join('')}</div>` : ''; })() : '';
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
@@ -13890,6 +13897,7 @@ function dpSheet(key, mode = '') {
     else if (b.hasAttribute('data-dpother')) { C.closeSheet(); const m = recs('meals').find(m => m.date === d && m.slot === x.slot); m ? openEditor('meals', m.id) : openEditor('meals', null, { date: d, slot: x.slot }); if (!x.done) x.act?.(); }
     else if (b.dataset.dping) { const ing = L.byId[b.dataset.dping]; if (ing) { C.closeSheet(); mealFromPantry(x, ing); } }
     else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
+    else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
     else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
   });
@@ -14386,7 +14394,17 @@ function calEvents(from, to, all) {
   const safe = (area, f) => { try { f(); } catch (err) { console.error('calendar', area, err); bad.add(area); } };
   const sv = (r, patch) => save(r, patch);
   // planned routines (accepted ones only)
-  safe('Routines', () => { for (let d = from; d <= to; d = addDays(d, 1)) for (const o of rtnOn(d)) add({ id: `rtn:${o.p.id}:${d}`, cat: rtnArea(o.r.area)[2], date: d, time: o.time, title: `${rtnEmo(o.r)} ${titleOf(o.r)}`, sub: `±${rtnMins(o.r)} min`, done: o.done, open: o.r.id }); });
+  // routines: one item per part of the day (her choice, 3 Dec 2026: the calendar was too busy). Morning before 12:00,
+  // evening from 17:00, the rest (and routines without a time) in the day; one routine alone keeps its own name.
+  safe('Routines', () => { for (let d = from; d <= to; d = addDays(d, 1)) {
+    const parts = {}; for (const o of rtnOn(d)) { const h = o.time ? Number(o.time.slice(0, 2)) : null, k = h == null ? 'day' : h < 12 ? 'morning' : h >= 17 ? 'evening' : 'day'; (parts[k] ||= []).push(o); }
+    for (const [k, l] of Object.entries(parts)) {
+      if (l.length === 1) { const o = l[0]; add({ id: `rtn:${o.p.id}:${d}`, cat: rtnArea(o.r.area)[2], date: d, time: o.time, title: `${rtnEmo(o.r)} ${titleOf(o.r)}`, sub: `±${rtnMins(o.r)} min`, done: o.done, open: o.r.id }); continue; }
+      const mins = l.reduce((n, o) => n + (rtnMins(o.r) || 0), 0), all = l.every(o => o.done);
+      add({ id: `rtn:${k}:${d}`, cat: rtnArea(l[0].r.area)[2], date: d, time: l.find(o => o.time)?.time || '', title: { morning: '☀️ Morning routine', evening: '🌙 Evening routine', day: '🔁 Routines' }[k],
+        sub: `${l.map(o => titleOf(o.r)).join(' · ')}${mins ? ` · ±${mins} min` : ''}`, done: all, go: 'care/routines',
+        toggle: async () => { for (const o of l) { const cur = L.byId[o.p.id]; if (!cur) continue; const dn = [].concat(cur.done || []); await save(cur, { done: all ? dn.filter(x => x !== d) : [...new Set([...dn, d])] }); } } });
+    } } });
   // Life
   safe('Life', () => {
   for (const n of recs('calnote')) if (inR(n.date, from, to)) add({ id: 'note:' + n.id, cat: 'life', date: n.date, time: n.allday ? '' : n.time, title: (n.emoji ? n.emoji + ' ' : '') + (n.name || 'Agenda'), sub: [n.time && n.end && !n.allday ? `${n.time} to ${n.end}` : '', n.where].filter(Boolean).join(' · '), move: d => sv(n, { date: d }), open: n.id });
