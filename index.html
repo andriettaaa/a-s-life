@@ -1185,7 +1185,7 @@ function mobTabs(sec, views, bar, sub, sub2) {
   // the section's own settings (⚙︎) and what still misses info (red number) stay reachable on a phone
   const gear = views.find(v => /\/settings$/.test(v[0]));
   let tdn = 0; try { tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0; } catch {}
-  const sgc = sec === 'closet' ? 0 : window.LIFE?.suggCount?.(sec) || 0;
+  const sgc = sec === 'closet' ? clSuggCount() : window.LIFE?.suggCount?.(sec) || 0;
   const tdv = sec === 'closet' ? 'todo' : sec + '/todo', hasTd = (tdn || sgc) && (sec === 'closet' || window.LIFE?.has?.(tdv));
   bar.style.gridTemplateColumns = `repeat(${def.length}, minmax(0, 1fr))${hasTd ? ' 30px' : ''}${gear ? ' 30px' : ''}`; bar.classList.toggle('many', def.length > 5);
   if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn ? tdn + ' to fill in' : sgc + ' suggestions to check'}"><span class="mtico">${lico('check')}</span><span class="mtn">${tdn || '✨'}</span></button>`);
@@ -1234,7 +1234,7 @@ function renderTabs() {
     const [label, path] = groups[t.g]; return `<button data-view="${grpTarget(t)}" data-grp="${t.g}" aria-current="${curGrp === t.g}">${icon(path)}<span>${label}</span></button>`;
   }).join('');
   // what still misses info: a red number at the end of the row instead of a To do tab
-  try { const tdv = sec === 'closet' ? 'todo' : sec + '/todo', tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0, sgc = sec === 'closet' ? 0 : window.LIFE?.suggCount?.(sec) || 0;
+  try { const tdv = sec === 'closet' ? 'todo' : sec + '/todo', tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0, sgc = sec === 'closet' ? clSuggCount() : window.LIFE?.suggCount?.(sec) || 0;
     if ((tdn || sgc) && (sec === 'closet' || window.LIFE?.has?.(tdv))) (bar.querySelector('.gearbtn') || bar).insertAdjacentHTML(bar.querySelector('.gearbtn') ? 'beforebegin' : 'beforeend', `<button data-view="${tdv}" class="todobadge" aria-current="${S.view === tdv}" aria-label="${tdn ? tdn + ' to fill in' : sgc + ' suggestions to check'}" title="${tdn ? 'Still to fill in' : 'Suggestions to check'}">✓<i>${tdn ? (tdn > 99 ? '99+' : tdn) : '✨'}</i></button>`); } catch {}
   const open = row.find(t => t.g && t.g === curGrp && t.vs.length > 1);
   // a group can hold sub-groups (Body › Health, Train, Beauty): they sit as one button in the second row, their pages in a third
@@ -3498,9 +3498,73 @@ async function tdBulk(list, label) {
 const TD_GROUPS = [['none', 'No groups'], ['brand', 'Brand'], ['model', 'Model'], ['cat', 'Category'], ['sub', 'Type'], ['missing', 'Missing field']];
 const TD_SORTS = [['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']];
 const TD_VIEWS = [['tiles', 'Tiles'], ['list', 'List'], ['table', 'Table'], ['one', 'One by one']];
+/* Suggestions on closet pieces (same as the other lists in life.js): a helper never overwrites a piece. A sharper photo
+   (or another value) waits in sugg: [{ k, v, was, why, src, at }] until she uses it (the old photo stays in prevPhoto,
+   or in prevVals.photo when prevPhoto is taken) or keeps hers (remembered in suggNo, so it never comes back). */
+const clSuggKey = s => s.k + ':' + JSON.stringify(s.v);
+const clSuggOf = it => { const no = new Set([].concat(it?.suggNo || [])); return [].concat(it?.sugg || []).filter(s => s && s.k && s.v != null && !no.has(clSuggKey(s)) && JSON.stringify(it[s.k] ?? null) !== JSON.stringify(s.v)); };
+const clSuggItems = () => S.items.filter(it => clSuggOf(it).length);
+const clSuggCount = () => { try { return clSuggItems().reduce((n, it) => n + clSuggOf(it).length, 0); } catch { return 0; } };
+const clSuggLabel = k => ({ photo: 'Photo', name: 'Name', brand: 'Brand', model: 'Model', size: 'Size', material: 'Material', shop: 'Shop', link: 'Link', sub: 'Type', cat: 'Category', colors: 'Colours' })[k] || (k[0].toUpperCase() + k.slice(1));
+const clSuggText = v => Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? '' : String(v ?? '');
+const clSuggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test(src)) { let h = src; try { h = new URL(src).hostname.replace(/^www\./, ''); } catch {} return `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(h)}</a>`; } return src ? `<span>${esc(src)}</span>` : ''; };
+function clSuggCard(it, s, i) {
+  const id = `${it.id}|${i}`, why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${clSuggSrc(s)}</p>` : '';
+  const head = `<div class="sghead"><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="lmain" data-item="${esc(it.id)}"><b>${esc(it.name || 'Piece')}</b><span>${esc([it.brand, clSuggLabel(s.k)].filter(Boolean).join(' · '))}</span></button></div>`;
+  if (s.k === 'photo') return `<div class="sgcard sgphoto clsugg">${head}<div class="sgpics"><figure>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="lemofill">👚</span>'}<figcaption>Yours now</figcaption></figure><figure class="new"><img referrerpolicy="no-referrer" src="${esc(photoURL(String(s.v)))}" alt="" loading="lazy"><figcaption>New photo</figcaption></figure></div>${why}
+    <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Use new photo</button></div></div>`;
+  const was = clSuggText(it[s.k] != null && it[s.k] !== '' ? it[s.k] : s.was), now = clSuggText(s.v);
+  return `<div class="sgcard clsugg">${head}<p class="sgvals">${was ? `<s class="sgwas">${esc(was)}</s>` : '<span class="sgwas empty">Empty</span>'}<span class="sgarrow" aria-hidden="true">→</span><b class="sgnew">${esc(now)}</b></p>${why}
+    <div class="sgbtns"><button type="button" class="btn small" data-clsgno="${id}">✕ Keep mine</button><button type="button" class="btn small primary" data-clsgok="${id}">✓ Use</button></div></div>`;
+}
+function clSuggListHTML() {
+  const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0);
+  if (!n) return `<div class="empty"><p>No suggestions to check. Nice.</p></div>`;
+  return `<div class="sgtop"><p class="muted">Helpers found sharper shop photos of these pieces. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
+    <div class="sglist">${its.flatMap(it => clSuggOf(it).map((s, i) => clSuggCard(it, s, i))).join('')}</div>`;
+}
+// a new photo the way the closet takes any shop photo: fetched through the offers function, the background cut out
+// (a photo that is already cut out stays as it is) and stored with her own photos; the web link stays if that fails
+async function clSuggPhoto(url) {
+  if (!/^https?:\/\//i.test(url)) return url;
+  try {
+    const j = await callFn('offers', { action: 'photourl', url });
+    const bin = atob(j.data), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    let blob = new Blob([buf], { type: j.type || 'image/jpeg' });
+    blob = await cutOut(blob).catch(() => blob);
+    return await uploadPhoto(blob);
+  } catch (err) { console.warn('photo suggestion kept as a link', err); return url; }
+}
+// the data for using some of a piece's suggestions: the old photo in prevPhoto (or prevVals.photo), any old
+// cut-out cleared, the rest stays open
+async function clSuggPatch(it, idx) {
+  const open = clSuggOf(it), use = idx.map(i => open[i]).filter(Boolean), patch = {}, prev = { ...(it.prevVals || {}) };
+  for (const s of use) {
+    if (s.k === 'photo') {
+      patch.photo = await clSuggPhoto(String(s.v));
+      if (it.photo) { if (!it.prevPhoto) patch.prevPhoto = it.photo; else prev.photo = it.photo; }
+      if ('cutout' in it) patch.cutout = null;
+    } else { prev[s.k] = it[s.k] !== undefined ? it[s.k] : (s.was ?? null); patch[s.k] = s.v; }
+  }
+  return { ...patch, prevVals: prev, sugg: [].concat(it.sugg || []).filter(s => !use.includes(s)) };
+}
+// save the patches like tdBulk (one Undo for all), with a cleared field (null) taken off the piece
+async function clSuggSave(list, label) {
+  const befores = list.map(([id]) => [id, noId(S.byId[id])]), now = new Date().toISOString();
+  for (const [id, patch] of list) {
+    const data = { ...noId(S.byId[id]), ...patch, updated: Date.now() }; for (const k of Object.keys(patch)) if (patch[k] === null) delete data[k];
+    await sbWrite('items', 'up', { user_id: UID, id, data, updated_at: now }); const i = S.items.findIndex(x => x.id === id); if (i >= 0) S.items[i] = { ...data, id };
+  }
+  undoPush(label, async () => { for (const [id, b] of befores) await DB.put('items', id, b); }, true);
+  cacheSave(); derive(); render();
+}
 function renderTodo(host) {
   const T = S.todo = S.todo || { field: pref.get('todoField', 'all'), sort: pref.get('todoSort', 'most'), group: pref.get('todoGroup', 'none'), view: pref.get('todoView', 'tiles'), sel: new Set(), idx: 0, onlyEmpty: pref.get('todoOnlyEmpty', true) };
   T.sel ||= new Set();
+  // suggestions from the helpers have their own tab and count; they never add to what is still missing
+  const sgn = clSuggCount();
+  if (window.LIFE?.suggGoTake?.('closet')) T.view = 'sugg';
+  if (T.view === 'sugg' && !sgn) T.view = pref.get('todoView', 'tiles');
   const pieces = S.items.filter(inCloset).map(it => ({ it, miss: todoMissing(it) })).filter(x => x.miss.length);
   const count = k => pieces.filter(x => x.miss.some(m => m[0] === k)).length;
   if (T.field !== 'all' && !count(T.field)) T.field = 'all';
@@ -3524,7 +3588,9 @@ function renderTodo(host) {
   const lists = ['brand', 'model', 'size', 'shop', 'sub'].map(k => `<datalist id="tdl-${k}">${valuesOf(k).slice(0, 80).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
   const groupHead = g => g.label ? `<div class="tdgh"><h3>${esc(g.label)} <span class="muted">${g.list.length}</span></h3><button class="chip link" data-tdselgroup="${esc(g.key)}">Select all</button>${g.list.some(x => x.miss.some(m => (TD_OF[m[0]] && tdEmpty(x.it, TD_OF[m[0]]) && tdSuggest(x.it, TD_OF[m[0]]) != null) || (m[0] === 'care' && tdSuggest(x.it, 'care')))) ? `<button class="chip link" data-tdsugall="${esc(g.key)}">Take all suggestions</button>` : ''}</div>` : '';
   let body = '';
-  if (T.view === 'one') {
+  if (T.view === 'sugg') body = clSuggListHTML();
+  else if (!pieces.length) body = `<div class="empty"><p>Every piece in your closet has all its details. Only the suggestions are left to check.</p></div>`;
+  else if (T.view === 'one') {
     const list = shown, n = list.length; if (T.idx >= n) T.idx = 0;
     const x = list[T.idx];
     body = x ? (() => { const it = x.it, ks = [...new Set(x.miss.map(m => TD_OF[m[0]]).filter(Boolean))], care = x.miss.some(m => m[0] === 'care');
@@ -3544,16 +3610,17 @@ function renderTodo(host) {
     body = groups.map(g => `<section class="tdgroup">${groupHead(g)}<div class="grid">${g.list.map(({ it, miss }) => `<div class="todocard">${chk(it.id)}${itemCard(it)}<p class="todomiss">${miss.map(m => `<span class="${m[0] === T.field ? 'on' : ''}">${m[1]}</span>`).join('')}</p></div>`).join('')}</div></section>`).join('');
   }
   const bulkFields = TD_FIELDS.filter(f => f[0] !== 'name');
-  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${pieces.length} to do</span></div>
-    ${pieces.length ? `<div class="tools tdtools">
-      <div class="seg" role="group" aria-label="View">${TD_VIEWS.map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
-      <label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${TD_GROUPS.map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  const sgv = T.view === 'sugg';
+  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${pieces.length} to do${sgn ? ` · ${sgn} ${sgn === 1 ? 'suggestion' : 'suggestions'}` : ''}</span></div>
+    ${pieces.length || sgn ? `<div class="tools tdtools">
+      <div class="seg" role="group" aria-label="View">${[...(pieces.length ? TD_VIEWS : []), ...(sgn ? [['sugg', `✨<span class="sglbl"> Suggestions</span> <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
+      ${sgv || !pieces.length ? '' : `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${TD_GROUPS.map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="tdpick"><span>Sort</span><select class="pill" id="todoSort">${TD_SORTS.map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      ${T.view === 'table' ? `<label class="settog tdonly"><input type="checkbox" data-tdonly ${T.onlyEmpty ? 'checked' : ''}> Only empty fields</label>` : ''}</div>
-    <div class="chips" role="group" aria-label="Missing field"><button class="chip" data-tfield="all" aria-pressed="${T.field === 'all'}">Everything <span class="n">${pieces.length}</span></button>${TODO_CHECKS.map(([k, l]) => { const n = count(k); return n ? `<button class="chip" data-tfield="${k}" aria-pressed="${T.field === k}">${l} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
+      ${T.view === 'table' ? `<label class="settog tdonly"><input type="checkbox" data-tdonly ${T.onlyEmpty ? 'checked' : ''}> Only empty fields</label>` : ''}`}</div>
+    ${sgv || !pieces.length ? body : `<div class="chips" role="group" aria-label="Missing field"><button class="chip" data-tfield="all" aria-pressed="${T.field === 'all'}">Everything <span class="n">${pieces.length}</span></button>${TODO_CHECKS.map(([k, l]) => { const n = count(k); return n ? `<button class="chip" data-tfield="${k}" aria-pressed="${T.field === k}">${l} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
     ${bankN ? `<p class="muted tdbankhint">🧾 ${bankN} ${bankN === 1 ? 'piece matches' : 'pieces match'} a purchase from your bank. ${T.bankOnly ? '<button class="chip link" data-tdbankgo="off">Show everything</button>' : '<button class="chip link" data-tdbankgo>Fill them in one by one</button>'}</p>` : ''}
     ${lists}${body}
-    <div class="tdbar" ${T.sel.size && T.view !== 'one' ? '' : 'hidden'}><b>${T.sel.size} selected</b><select class="pill" data-tdbk aria-label="Field">${bulkFields.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('')}<option value="care">Care (copy from same material)</option></select><input class="tdin" data-tdbv placeholder="Value for all" list="tdl-brand" aria-label="Value"><button class="btn small primary" data-tdapply>Apply</button><button class="btn small" data-tdsugsel>Take suggestions</button><button class="btn small" data-tdbpopen aria-expanded="${!!T.bpOpen}">📅 Month and year</button><button class="chip link" data-tdclear>Clear</button>${T.bpOpen ? boughtPick('sel', T.bpY) : ''}</div>`
+    <div class="tdbar" ${T.sel.size && T.view !== 'one' ? '' : 'hidden'}><b>${T.sel.size} selected</b><select class="pill" data-tdbk aria-label="Field">${bulkFields.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('')}<option value="care">Care (copy from same material)</option></select><input class="tdin" data-tdbv placeholder="Value for all" list="tdl-brand" aria-label="Value"><button class="btn small primary" data-tdapply>Apply</button><button class="btn small" data-tdsugsel>Take suggestions</button><button class="btn small" data-tdbpopen aria-expanded="${!!T.bpOpen}">📅 Month and year</button><button class="chip link" data-tdclear>Clear</button>${T.bpOpen ? boughtPick('sel', T.bpY) : ''}</div>`}`
     : `<div class="empty"><p>${total ? 'Every piece in your closet has all its details. Nice.' : 'Add pieces to your closet; anything they still miss shows up here.'}</p></div>`}`;
   const rerender = () => renderTodo(host);
   const saveCell = async el => { const id = el.dataset.tdin, k = el.dataset.k, it = S.byId[id]; if (!it) return; const v = tdParse(k, el.value); if (JSON.stringify(v ?? '') === JSON.stringify(it[k] ?? (tdField(k)[2] === 'list' ? [] : ''))) return; try { await tdSave(id, { [k]: v }); el.closest('td')?.classList.toggle('miss', tdEmpty(S.byId[id], k)); } catch (err) { saveErr(err, 'Could not save. Try again.'); } };
@@ -3562,7 +3629,25 @@ function renderTodo(host) {
     const t = e.target;
     const bg = t.closest('[data-tdbankgo]'); if (bg) { T.bankOnly = bg.dataset.tdbankgo !== 'off'; if (T.bankOnly) { T.field = 'all'; T.view = 'one'; } T.idx = 0; return rerender(); }
     const f = t.closest('[data-tfield]'); if (f) { T.bankOnly = false; T.field = f.dataset.tfield; T.idx = 0; pref.set('todoField', T.field); return rerender(); }
-    const v = t.closest('[data-tdview]'); if (v) { T.view = v.dataset.tdview; T.idx = 0; pref.set('todoView', T.view); return rerender(); }
+    const v = t.closest('[data-tdview]'); if (v) { T.view = v.dataset.tdview; T.idx = 0; if (T.view !== 'sugg') pref.set('todoView', T.view); return rerender(); }
+    const sgb = t.closest('[data-clsgok], [data-clsgno]');
+    if (sgb) {
+      const [id, i] = (sgb.dataset.clsgok || sgb.dataset.clsgno).split('|'), it = S.byId[id], s = it && clSuggOf(it)[+i]; if (!s) return;
+      sgb.closest('.sgcard')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (sgb.dataset.clsgok) sgb.textContent = 'Saving…';
+      try {
+        if (sgb.dataset.clsgok) { await clSuggSave([[id, await clSuggPatch(it, [+i])]], `New photo for ${it.name || 'a piece'}`); toast(`✓ ${clSuggLabel(s.k)} updated. Undo is in the toast.`); }
+        else { await clSuggSave([[id, { sugg: [].concat(it.sugg || []).filter(x => x !== s), suggNo: [...new Set([...[].concat(it.suggNo || []), clSuggKey(s)])] }]], `Kept the photo of ${it.name || 'a piece'}`); toast('Kept yours'); }
+      } catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
+      return;
+    }
+    if (t.closest('[data-clsgall]')) {
+      const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0); if (!n) return;
+      if (!confirm(`Use all ${n} suggestions? Your old photos are kept, so you can undo.`)) return;
+      const btn = t.closest('[data-clsgall]'); btn.disabled = true;
+      try { const list = []; let k = 0; for (const it of its) { btn.textContent = `Saving ${++k} of ${its.length}…`; list.push([it.id, await clSuggPatch(it, clSuggOf(it).map((_, j) => j))]); } await clSuggSave(list, `Used ${n} suggestions`); toast(`✓ Used ${n} suggestions. Undo is in the toast.`); }
+      catch (err) { saveErr(err, 'Could not save. Try again.'); return rerender(); }
+      return;
+    }
     const sg = t.closest('[data-tdsug]'); if (sg) { const id = sg.dataset.tdsug, k = sg.dataset.k, val = tdSuggest(S.byId[id], k); if (val == null) return; await tdSave(id, { [k]: val }, `Filled in ${tdField(k)?.[1] || 'care'}`); return rerender(); }
     const sga = t.closest('[data-tdsugall]'); if (sga) { const g = groups.find(x => x.key === sga.dataset.tdsugall); return takeSug(g ? g.list.map(x => x.it.id) : [], 'Took the suggestions for ' + (g?.label || 'this group')); }
     const sgr = t.closest('[data-tdselgroup]'); if (sgr) { const g = groups.find(x => x.key === sgr.dataset.tdselgroup); const ids = g ? g.list.map(x => x.it.id) : []; const all = ids.every(id => T.sel.has(id)); ids.forEach(id => all ? T.sel.delete(id) : T.sel.add(id)); return rerender(); }
@@ -5559,7 +5644,7 @@ async function start(session) {
     // a closet wish from the inbox; hands back null, so undo removes it again
     // linking a purchase in Finance to pieces: the pieces to pick from, a change to one, and a new one
     closetCats: () => cats(),
-    closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
+    closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, sugg: i.sugg || [], suggNo: i.suggNo || [], where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
     // Plan my week: the weather of a day, and the outfit planned on a day
     wxDay: d => { const w = wxDay(d); return w ? { ...w, icon: wmo(w.c)[1], word: wmo(w.c)[2] } : null; },
     // the UV index per hour of a day (24 values, local time), for the SPF card
