@@ -2707,7 +2707,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v296';
+const APP_VERSION = 'hangtag-v298';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -2926,7 +2926,7 @@ function foldSettings(host) {
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
-  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & sources', ['set-backup', 'set-undo', 'set-sources']]];
+  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & updates', ['set-backup', 'set-undo', 'set-sources']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
@@ -2954,12 +2954,14 @@ function renderSettings(host) {
     ${notiPanel()}
     ${ownPushPanel()}
     ${placePanel()}
-    <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}. Version ${APP_VERSION}.</p>
-      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
+    <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}.</p>
+      <div class="setbtns"><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
-    <section class="panel setpanel" id="set-backup"><h3>Backup and sync</h3><p class="muted">Your photos and data live in your own Supabase project and are the same on every device where you are signed in. Keep a copy of everything, or bring things over from your old app.</p>
+    <section class="panel setpanel" id="set-backup"><h3>Backup, sync and updates</h3><p class="muted">Your photos and data live in your own Supabase project and are the same on every device where you are signed in. Keep a copy of everything, or bring things over from your old app.</p>
       <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div>
-      ${syncPanel()}</section>
+      ${syncPanel()}
+      <p class="dsub" id="set-update">⬆️ App update</p><p class="muted">You use version <b>${APP_VERSION}</b>. The app updates itself; tap below when you want the newest version right now.</p>
+      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button></div></section>
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
       <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}

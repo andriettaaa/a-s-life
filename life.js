@@ -1714,6 +1714,8 @@ const inSeason = (m = monthNow()) => SEASONAL.filter(x => x[3].includes(m));
 const recipeWords = r => [r.name, ...[].concat(r.ilines || []).map(x => typeof x === 'string' ? x : x?.n || ''), ...[].concat(r.ingredients || []).map(id => L.byId[id]?.name || ''), String(r.instructions || '').split(/bereiding|method|steps/i)[0]].join(' \n ');
 const seasonHits = (r, m = monthNow()) => { const t = recipeWords(r); return inSeason(m).filter(x => x[2].test(t)); };
 // a recipe from photos or screenshots of cookbook pages: the photos go up now, the next run (every hour until 6 December, then at night) reads them and fills in the recipe
+// when the round that reads photos and links runs: every few minutes during the day until 6 December, after that at night
+const fillWhen = () => { const t = today(), h = new Date().getHours(); return t <= '2026-12-06' && h >= 7 ? 'in a few minutes' : 'tonight'; };
 const RECPAGE_HOW = g => { const n = g.length; return `This recipe comes from ${n === 1 ? 'a photo of a cookbook page' : `${n} photos of cookbook pages, in reading order`}: ${g.map(p => C.photoURL(p)).join(' , ')} . Download each with curl and look at it. Read ${n === 1 ? 'the page' : 'all pages together as ONE recipe'} and fill name, ilines, steps, servings, prep, cook, category, summary, notes (tips from the page, in the page's language) and page (the page numbers shown, like "134-135"); also book when the page shows the book title and book is empty. Keep the language of the page. Leave photo empty unless the page shows a photo of the dish.`; };
 async function recipeFromPages(files, one, book) {
   try {
@@ -1721,7 +1723,7 @@ async function recipeFromPages(files, one, book) {
     const paths = []; for (const f of files) paths.push(await C.uploadPhoto(f));
     const groups = one ? [paths] : paths.map(x => [x]);
     for (const g of groups) await create('recipes', { name: '', draftName: g.length > 1 ? `Recipe from ${g.length} pages` : 'Recipe from a photo', pagePhotos: g, pagePhoto: g[0], ...(book ? { book } : {}), needsFill: true, fillMiss: ['name', 'ilines', 'steps', 'servings', 'prep', 'category'], fillAsked: today(), fillHow: RECPAGE_HOW(g) });
-    C.toast(`📖 Saved. ${groups.length > 1 ? `${groups.length} recipes are` : 'The recipe is'} typed out within the hour.`); C.render();
+    C.toast(`📖 Saved. ${groups.length > 1 ? `${groups.length} recipes are` : 'The recipe is'} typed out ${fillWhen()}.`); C.render();
   } catch (err) { failed(err); }
 }
 function recipePagesSheet(files) {
@@ -6842,7 +6844,7 @@ function openRecipe(r) {
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
-        ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">🌙 The app is reading your pages. The recipe fills in within the hour.</p>` : ''}
+        ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
         ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
