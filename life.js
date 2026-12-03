@@ -93,6 +93,211 @@ const P = {
   hanger: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3.2M12 8.7 3.5 16a1.2 1.2 0 0 0 .8 2.1h15.4a1.2 1.2 0 0 0 .8-2.1Z"/>',
   star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6L12 16.6l-5 2.7.9-5.6-4-4 5.6-.8Z"/>'
 };
+/* ---------- line icons for UI emoji ----------
+   Buttons, chips, tabs, headings and card labels used emoji as symbols. Those now show as line icons in the app colour
+   (stroke currentColor, like the tab bar), so they look the same on every device and in dark mode, without an emoji font.
+   Shapes in the style of Lucide (ISC licence). Food, drinks and product emoji are content and stay as they are. */
+const IC = {
+  calendar: P.calendar, cart: P.cart, star: P.star, pill: P.pill, house: P.house, leaf: P.leaf, box: P.box, repeat: P.repeat,
+  sun: P.sun, moon: P.moon, drop: P.drop, camera: P.camera, pen: P.pen, search: P.search, gear: P.gear, target: P.target,
+  dumbbell: P.dumbbell, gift: P.gift, wrench: P.wrench, pot: P.pot, phone: P.phone, tag: P.tag, books: P.book, handshake: P.handshake,
+  heart: P.heart, jar: P.jar, link: P.link, trend: P.trend, plane: P.plane, card: P.card, run: P.run, flask: P.flask, broom: P.broom,
+  inbox: P.inbox, doc: P.doc, coins: P.coins, plus: P.plus, list: P.list, user: P.user,
+  checkc: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+  xc: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  hourglass: '<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v2.8a4 4 0 0 0 1.6 3.2L12 12l2.4-2.5A4 4 0 0 0 16 6.3V3.5M8 20.5v-2.8a4 4 0 0 1 1.6-3.2L12 12l2.4 2.5a4 4 0 0 1 1.6 3.2v2.8"/>',
+  zap: '<path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12Z"/>',
+  snow: '<path d="M12 2.5v19M3.8 7.3l16.4 9.4M3.8 16.7l16.4-9.4M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4.6 10.3l3.4-.8-.8-3.4M19.4 13.7l-3.4.8.8 3.4M4.6 13.7l3.4.8-.8 3.4M19.4 10.3l-3.4-.8.8-3.4"/>',
+  trash: '<path d="M4 6.5h16M9.5 6.5v-2h5v2M6 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h7a1.5 1.5 0 0 0 1.5-1.4l1-13M10 11v6M14 11v6"/>',
+  lotion: '<path d="M9 3.5h5M12 3.5v3M14 3.5l2 1M10 6.5h4V9h-4ZM8.5 9h7a1 1 0 0 1 1 1v9.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V10a1 1 0 0 1 1-1ZM7.5 13.5h9"/>',
+  polish: '<path d="M10 2.5h4v6h-4ZM7.5 8.5h9a1 1 0 0 1 1 1V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.5a1 1 0 0 1 1-1ZM9.5 13.5h5"/>',
+  spray: '<path d="M9 9h5l1 3v7.5a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 8 19.5V12ZM10 9V5.5h4.5l2 1.5M10 5.5H8M19 5.5h.01M19 9h.01M21 7.3h.01"/>',
+  plant: '<path d="M7 14h10l-1.3 6a1 1 0 0 1-1 .8H9.3a1 1 0 0 1-1-.8ZM12 14V9.5M12 9.5C12 6.5 10 4.5 6.5 4.5c0 3 2 5 5.5 5ZM12 10.5c0-2.6 1.8-4.5 5-4.5 0 2.7-1.8 4.5-5 4.5Z"/>',
+  sprout: '<path d="M12 20.5V11M12 11c0-3.5-2.5-6-7-6 0 3.5 2.5 6 7 6ZM12 13c0-3 2.2-5.5 6.5-5.5 0 3.1-2.2 5.5-6.5 5.5ZM7.5 20.5h9"/>',
+  sparkles: '<path d="M10 3.5c.5 3.6 2.4 5.5 6 6-3.6.5-5.5 2.4-6 6-.5-3.6-2.4-5.5-6-6 3.6-.5 5.5-2.4 6-6ZM18 14.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3ZM18.5 3v4M16.5 5h4"/>',
+  clapper: '<path d="M4 10h16v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19ZM4 10l-.6-2.7a1.5 1.5 0 0 1 1.1-1.8l12.7-2.9a1.5 1.5 0 0 1 1.8 1.1L19.6 6ZM8.3 5l2.3 3.6M13.2 3.9l2.3 3.6"/>',
+  dress: '<path d="M9.5 3h5M9.8 3l.4 4.5L7.5 11 5 20.5h14L16.5 11l-2.7-3.5.4-4.5M10.2 7.5h3.6"/>',
+  euro: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M15 9.8a3 3 0 1 0 0 4.4M9 11.2h4.5M9 12.8h4.5"/>',
+  receipt: '<path d="M5.5 3h13v18l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.1-1.4-2.2 1.4ZM9 8h6M9 11.5h6M9 15h4"/>',
+  cloudsun: '<path d="M12 2.5V4M5.6 5.1l1 1M3 11.5h1.5M18.4 5.1l-1 1M8.3 10.2A4 4 0 0 1 15.5 9"/><path d="M17 20.5H8.5a3.5 3.5 0 1 1 .9-6.9 4.5 4.5 0 0 1 8.6 1.4 2.8 2.8 0 0 1-1 5.5Z"/>',
+  sunrise: '<path d="M12 2.5v6M9 5.5l3-3 3 3M4.2 11.2l1.4 1.4M2.5 18h2M19.5 18h2M18.4 12.6l1.4-1.4M22 21.5H2M16 18a4 4 0 0 0-8 0"/>',
+  sunset: '<path d="M12 8.5v-6M9 5.5l3 3 3-3M4.2 11.2l1.4 1.4M2.5 18h2M19.5 18h2M18.4 12.6l1.4-1.4M22 21.5H2M16 18a4 4 0 0 0-8 0"/>',
+  cup: '<path d="M6 8.5h12l-1.6 11.2a1.5 1.5 0 0 1-1.5 1.3H9.1a1.5 1.5 0 0 1-1.5-1.3ZM5 8.5h14M12 8.5l1.5-6H16M6.6 13h10.8"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/>',
+  party: '<path d="M5.8 11.3 2.5 21.5l10.2-3.3ZM4 3h.01M22 8h.01M15 2h.01M22 20h.01M22 2l-2.2.7a2.9 2.9 0 0 0-1.9 3.3c.2.9-.5 1.7-1.4 1.7H16M11 2l.7 2.2a2.9 2.9 0 0 1-1.6 3.4M22 13l-.8-.3a2.9 2.9 0 0 0-3.1.9L17 15M11 13c1.9 1.9 2.8 4.2 2 5s-3.1-.1-5-2-2.8-4.2-2-5 3.1.1 5 2Z"/>',
+  basket: '<path d="M3 10h18l-1.7 8.6a2 2 0 0 1-2 1.4H6.7a2 2 0 0 1-2-1.4ZM7.5 10 11 4M16.5 10 13 4M9 13.5v3M12 13.5v3M15 13.5v3"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.5.4.7 1 .7 1.6V16h6v-.7c0-.6.3-1.2.7-1.6A6 6 0 0 0 12 3Z"/>',
+  pin: '<path d="M12 16.5v5M9 3h6M10 3v5.5L6.5 12v2.5h11V12L14 8.5V3"/>',
+  mappin: '<path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15ZM10 21h4"/>',
+  pan: '<circle cx="9.5" cy="13" r="6"/><circle cx="9.5" cy="13" r="2"/><path d="m14.8 10.3 6.7-3.3"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  undo: '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  alert: '<path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4.5M12 17h.01"/>',
+  play: '<path d="M7 4.5v15l12-7.5Z"/>',
+  utensils: '<path d="M4 2.5v7A2.5 2.5 0 0 0 6.5 12 2.5 2.5 0 0 0 9 9.5v-7M6.5 2.5v19M19 15V2.5a5 5 0 0 0-5 5v6a1.5 1.5 0 0 0 1.5 1.5H19v6.5"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="m12 13.5 3-3M10 2.5h4M12 2.5V6"/>',
+  alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.3 1.8M5 3 2.5 5.5M19 3l2.5 2.5M6.5 19 5 21M17.5 19l1.5 2"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bookopen: '<path d="M12 7v13.5M3 18.5V5a1 1 0 0 1 1-1h5a3 3 0 0 1 3 3 3 3 0 0 1 3-3h5a1 1 0 0 1 1 1v13.5a1 1 0 0 1-1 1h-6a2 2 0 0 0-2 1 2 2 0 0 0-2-1H4a1 1 0 0 1-1-1Z"/>',
+  notebook: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M3 7.5h2M3 12h2M3 16.5h2"/>',
+  chat: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L3.5 20.5l1.9-5.1A8 8 0 1 1 20.5 11.5Z"/>',
+  palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3c.6.7.2 2.2-1.5 2.2Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  note: '<path d="M12.5 3.5h-6A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6M8.5 8.5h3M8.5 12.5h2M17.6 3.4a2 2 0 0 1 2.9 2.9l-7 7-3.5 1 1-3.5Z"/>',
+  clipboard: '<rect x="8" y="2.5" width="8" height="4" rx="1"/><path d="M16 4.5h2A1.5 1.5 0 0 1 19.5 6v13.5A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 6 4.5h2M8.5 11.5h7M8.5 15.5h5"/>',
+  coffee: '<path d="M4 9h13v5.5a5.5 5.5 0 0 1-5.5 5.5h-2A5.5 5.5 0 0 1 4 14.5ZM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5v3M12 2.5v3"/>',
+  stetho: '<path d="M5 3.5H4a1 1 0 0 0-1 1v4a5 5 0 0 0 10 0v-4a1 1 0 0 0-1-1h-1M8 13.5v1a5.5 5.5 0 0 0 11 0v-2"/><circle cx="19" cy="10.5" r="2"/>',
+  flower: '<circle cx="12" cy="12" r="3"/><path d="M12 7.5a4.5 4.5 0 1 1 4.5 4.5M7.5 12H9m7.5 0a4.5 4.5 0 1 1-4.5 4.5m4.5-4.5H15m-3 4.5V15M12 7.5A4.5 4.5 0 1 0 7.5 12M7.5 12a4.5 4.5 0 1 0 4.5 4.5M12 7.5V9"/>',
+  folder: '<path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z"/>',
+  tooth: '<path d="M7.5 3.5c-2.5 0-4 2-4 4.5 0 2.5 1.2 4 1.8 6.5.6 2.6.8 6 2.7 6s1.8-4.5 4-4.5 2.1 4.5 4 4.5 2.1-3.4 2.7-6c.6-2.5 1.8-4 1.8-6.5 0-2.5-1.5-4.5-4-4.5-2 0-2.7 1-4.5 1s-2.5-1-4.5-1Z"/>',
+  brush: '<rect x="2.5" y="14" width="19" height="3.5" rx="1.75"/><path d="M13.5 14v-3.5M16 14v-3.5M18.5 14v-3.5M21 14v-3.5"/>',
+  chart: '<path d="M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6"/>',
+  trenddown: '<path d="M4 6l5.5 6 4-3.5L20 16"/><path d="M15 16h5v-5"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  shower: '<path d="M5 21V8.5A4.5 4.5 0 0 1 9.5 4h0A4.5 4.5 0 0 1 14 8.5M9.5 12h9l-1.5-3.5h-6ZM11 15.5v.01M14 15.5v.01M17 15.5v.01M12.5 18.5v.01M15.5 18.5v.01M14 21.5v.01"/>',
+  thumb: '<path d="M7 10v11.5M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 7a2 2 0 0 1-1.9 1.4H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 10h2.8a2 2 0 0 0 1.8-1.1L12 2.5a3.1 3.1 0 0 1 3 3.4Z"/>',
+  thumbdown: '<path transform="rotate(180 12 12)" d="M7 10v11.5M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 7a2 2 0 0 1-1.9 1.4H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 10h2.8a2 2 0 0 0 1.8-1.1L12 2.5a3.1 3.1 0 0 1 3 3.4Z"/>',
+  bag: '<path d="M5 7.5h14l-1 12.5a1.5 1.5 0 0 1-1.5 1.4h-9A1.5 1.5 0 0 1 6 20ZM9 10V6.5a3 3 0 0 1 6 0V10"/>',
+  steps: '<path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4"/>',
+  trophy: '<path d="M7 4.5h10v5a5 5 0 0 1-10 0ZM7 6.5H4.5a3 3 0 0 0 3 4M17 6.5h2.5a3 3 0 0 1-3 4M12 14.5v3M8.5 20.5h7M9.5 20.5l.5-3h4l.5 3"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
+  shield: '<path d="M12 21s7-3 7-9V5.5L12 3 5 5.5V12c0 6 7 9 7 9Z"/>',
+  bubbles: '<circle cx="8.5" cy="14.5" r="4.5"/><circle cx="16.5" cy="8" r="3"/><circle cx="17" cy="16.5" r="1.8"/><path d="M6.8 12.8a2 2 0 0 1 1.7-.8"/>',
+  buoy: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="m6 6 3.5 3.5M14.5 14.5 18 18M18 6l-3.5 3.5M9.5 14.5 6 18"/>',
+  flame: '<path d="M12 21.5A6.5 6.5 0 0 0 18.5 15c0-4-3-6-4-9.5-1.5 2-2 3.5-2.5 5.5-1.5-1-2-2.5-2-4-3 2-4.5 5-4.5 8a6.5 6.5 0 0 0 6.5 6.5Z"/>',
+  scissors: '<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.1 8 20 18.5M8.1 16 20 5.5"/>',
+  yoga: '<circle cx="12" cy="4.8" r="2"/><path d="M12 7.5v6M7 10.5l5 1.5 5-1.5M4.5 18.5c2 0 4.5-1.5 7.5-4.5 3 3 5.5 4.5 7.5 4.5M7 20.5h10"/>',
+  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2-6 2.5 2.5V21M11 15l1-6.5-3 1.5-1.5 3M12 8.5l2 3 3 1"/>',
+  bed: '<path d="M3 19.5V6M3 16h18v3.5M21 16v-3.5a2.5 2.5 0 0 0-2.5-2.5H11v6"/><circle cx="7" cy="11.5" r="1.5"/>',
+  battery: '<rect x="2.5" y="7.5" width="16" height="9" rx="2"/><path d="M21.5 11v2M6 10.5v3M9 10.5v3M12 10.5v3"/>',
+  batterylow: '<rect x="2.5" y="7.5" width="16" height="9" rx="2"/><path d="M21.5 11v2M6 10.5v3"/>',
+  plug: '<path d="M9 2.5v5M15 2.5v5M6.5 7.5h11V11a5.5 5.5 0 0 1-11 0ZM12 16.5v5"/>',
+  bath: '<path d="M3 12h18v2.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM6 12V5.5a2 2 0 0 1 3.6-1.2M7.5 19.5l-1 2M16.5 19.5l1 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  sofa: '<path d="M5 10V7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5V10M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17ZM5.5 18.5v2M18.5 18.5v2"/>',
+  lipstick: '<path d="M9 11.5h6V21H9ZM10 11.5V6l4-3v8.5M8 15h8"/>',
+  image: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20.5 15.5-4.5-4.5-10 9"/>',
+  wand: '<path d="m3.5 20.5 12-12M14 7l3 3M18 2.5v3M19.5 4h-3M21 9.5v2M22 10.5h-2M10 3v2M11 4H9"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  upload: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M4 14.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4.5"/>',
+  download: '<path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5M4 14.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4.5"/>',
+  skip: '<path d="M5 5v14l10-7ZM19 5v14"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  luggage: '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7M9.5 11v5M14.5 11v5M8 20v1.5M16 20v1.5"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5A1.5 1.5 0 0 1 10 3.5h4A1.5 1.5 0 0 1 15.5 5v2M3 12.5h18"/>',
+  door: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3.5 21h17M14.5 12.5h.01"/>',
+  laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+  grad: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14ZM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5v5"/>',
+  brain: '<path d="M12 5a3 3 0 0 0-5.6-1.5A3.5 3.5 0 0 0 4 9.5a3.5 3.5 0 0 0 .5 6A3.5 3.5 0 0 0 9 20a3 3 0 0 0 3-1.5ZM12 5a3 3 0 0 1 5.6-1.5A3.5 3.5 0 0 1 20 9.5a3.5 3.5 0 0 1-.5 6A3.5 3.5 0 0 1 15 20a3 3 0 0 1-3-1.5ZM12 5v13.5"/>',
+  headphones: '<path d="M3.5 17v-5a8.5 8.5 0 0 1 17 0v5"/><rect x="3.5" y="13.5" width="4" height="7" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="7" rx="1.5"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5M4.5 9.5h15M6 12v6M10 12v6M14 12v6M18 12v6M3.5 20.5h17"/>',
+  hospital: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 7.5v6M9 10.5h6M10 20.5v-3h4v3"/>',
+  car: '<path d="M5 16.5H3.5v-4l2-5a1.5 1.5 0 0 1 1.4-1h10.2a1.5 1.5 0 0 1 1.4 1l2 5v4H19M3.5 12.5h17M9 16.5h6"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>',
+  down: '<path d="M12 4.5v15M6 13.5l6 6 6-6"/>',
+  up: '<path d="M12 19.5v-15M6 10.5l6-6 6 6"/>',
+  upright: '<path d="M7 17 17 7M8 7h9v9"/>',
+  idcard: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.5 1.6-2.3 3-2.3s2.5.8 3 2.3M14.5 10h4M14.5 13.5h3"/>',
+  bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6.5l3 7M9 9.5l3.5 7h-7M14 6h2.5l-1 3.5"/>',
+  ruler: '<path d="M3.5 16.5 16.5 3.5l4 4-13 13ZM7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',
+  microscope: '<path d="M6 18h8M3 21.5h18M14 21.5a7 7 0 0 0 0-14h-1M9 14h2M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2ZM12 6V3.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5V6"/>',
+  clip: '<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
+  balance: '<path d="M12 3.5v17M7.5 20.5h9M4.5 7.5h15M7 7.5l-3 7a3 3 0 0 0 6 0ZM17 7.5l-3 7a3 3 0 0 0 6 0Z"/>',
+  wind: '<path d="M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.5 2.5 0 1 1-2.5 2.5M3 16.5h7"/>',
+  cloud: '<path d="M17.5 19H8a5 5 0 1 1 1.2-9.9A6 6 0 0 1 20.5 12a3.5 3.5 0 0 1-3 7Z"/>',
+  rain: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM8 18.5l-1 2.5M12 18.5l-1 2.5M16 18.5l-1 2.5"/>',
+  snowcloud: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM8 19h.01M12 19h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/>',
+  storm: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM13 15.5l-2 3h3l-2 3"/>',
+  umbrella: '<path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9ZM12 12v7a2 2 0 0 0 4 0"/>',
+  save: '<path d="M5 3.5h11l3.5 3.5v11.5A1.5 1.5 0 0 1 18 20H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5ZM7.5 3.5v4h7v-4M7.5 20v-6h9v6"/>',
+  dna: '<path d="M7 3c0 6 10 6 10 12 0 3-2 4.5-4 5.5M17 3c0 6-10 6-10 12 0 3 2 4.5 4 5.5M8 6.5h8M9 17.5h6"/>',
+  music: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  mic: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4"/>',
+  bookmark: '<path d="M6.5 3.5h11v17l-5.5-4-5.5 4Z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5C9.5 18 8.5 15 8.5 12s1-6 3.5-8.5Z"/>',
+  ticket: '<path d="M3 8.5v-2A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v2a3.5 3.5 0 0 0 0 7v2a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-2a3.5 3.5 0 0 0 0-7ZM14 5v2M14 11v2M14 17v2"/>',
+  truck: '<path d="M2.5 5.5h11v11h-11ZM13.5 9.5h4l3.5 3.5v3.5h-7.5"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  rocket: '<path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1ZM12 15l-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2ZM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>',
+  printer: '<path d="M6.5 9V3.5h11V9M6.5 17.5H5A1.5 1.5 0 0 1 3.5 16v-5A1.5 1.5 0 0 1 5 9.5h14a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1.5M6.5 14h11v7h-11Z"/>',
+  bandage: '<rect x="2" y="8" width="20" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10.5 10.5h.01M13.5 13.5h.01M13.5 10.5h.01M10.5 13.5h.01"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14M8.5 21l2-4M15.5 21l-2-4M8.5 14h.01M15.5 14h.01"/>',
+  thermo: '<path d="M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0Z"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 9.7-9.7M17 6l3 3M14.5 8.5l2 2"/>',
+  tv: '<rect x="2.5" y="7" width="19" height="13" rx="2"/><path d="m8 2.5 4 4.5 4-4.5"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 3.5 8 20.5M16 3.5l-2 17"/>',
+  store: '<path d="M3.5 9 5 4h14l1.5 5ZM3.5 9a2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0M5 12.5V20h14v-7.5M10 20v-4.5h4V20"/>',
+  hammer: '<path d="m15 12-8.4 8.4a2 2 0 0 1-2.9-2.9L12 9M17.6 15 22 10.6M20.9 11.7l-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.4l-2.3-2.2a6 6 0 0 0-4.2-1.7H9l.9.8a6.2 6.2 0 0 1 2.1 4.6V10l2 2h1.2a2.4 2.4 0 0 1 1.7.7l1.2 1.2"/>',
+  backpack: '<path d="M6 9a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5ZM9.5 5V3.5h5V5M9 21v-5.5h6V21M6 12h12"/>',
+  cake: '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M4 16s1-1 2.7-1 2.6 1.5 4.3 1.5 2.6-1.5 4.3-1.5S18 16 20 16M2.5 21h19M8 11V8M12 11V8M16 11V8M8 4.5h.01M12 4.5h.01M16 4.5h.01"/>',
+  video: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
+  waves: '<path d="M2.5 7c2 0 2-1.5 4.8-1.5S10 7 12 7s2-1.5 4.8-1.5S19.5 7 21.5 7M2.5 12c2 0 2-1.5 4.8-1.5S10 12 12 12s2-1.5 4.8-1.5 2.7 1.5 4.7 1.5M2.5 17c2 0 2-1.5 4.8-1.5S10 17 12 17s2-1.5 4.8-1.5 2.7 1.5 4.7 1.5"/>',
+  phoneoff: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M3 3l18 18"/>',
+  candle: '<path d="M9 21.5h6V11H9ZM12 11V9M12 3.5c1.3 1.4 2 2.4 2 3.3a2 2 0 0 1-4 0c0-.9.7-1.9 2-3.3Z"/>',
+  stretch: '<circle cx="12" cy="4.5" r="1.8"/><path d="m6 3.5 6 4.5 6-4.5M12 8v5.5M8 21l4-7.5 4 7.5"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.3 2.4-1.3 3.9h-4l-1.3-3.9ZM12 8V3.5M15.3 10.4l4.4-1.4M14 14.3l2.7 3.7M10 14.3 7.3 18M8.7 10.4 4.3 9"/>',
+  puzzle: '<path d="M19.4 7.3a1 1 0 0 0 .3.7l1.6 1.6c.5.5.7 1 .7 1.7s-.3 1.2-.7 1.7l-1.6 1.6a1 1 0 0 1-.9.3 1 1 0 0 1-.8-.6 2.5 2.5 0 1 0-3.2 3.2 1 1 0 0 1 .6.8 1 1 0 0 1-.3.9l-1.6 1.6c-.5.5-1 .7-1.7.7s-1.2-.3-1.7-.7l-1.6-1.6a1 1 0 0 0-.9-.3 1 1 0 0 0-.8.6 2.5 2.5 0 1 1-3.2-3.2 1 1 0 0 0 .6-.8 1 1 0 0 0-.3-.9l-1.6-1.6C2.3 13.2 2 12.7 2 12s.3-1.2.7-1.7l1.6-1.6a1 1 0 0 1 .9-.3 1 1 0 0 1 .8.6 2.5 2.5 0 1 0 3.2-3.2 1 1 0 0 1-.6-.8 1 1 0 0 1 .3-.9l1.6-1.6C10.8 2.3 11.3 2 12 2s1.2.3 1.7.7l1.6 1.6a1 1 0 0 0 .9.3 1 1 0 0 0 .8-.6 2.5 2.5 0 1 1 3.2 3.2 1 1 0 0 0-.6.8Z"/>',
+  zzz: '<path d="M4 9.5h5l-5 6h5M13 4.5h4l-4 5h4M15 15.5h5l-5 5h5"/>'
+};
+// which emoji becomes which icon. Variation selectors (FE0F) and skin tones are matched too.
+const EMO_IC = {
+  calendar: '📅 🗓 📆', cart: '🛒', checkc: '✅', xc: '❌ ❎', hourglass: '⏳ ⌛', zap: '⚡', snow: '❄ 🧊', star: '⭐ 🌟', trash: '🗑',
+  pill: '💊', lotion: '🧴', polish: '💅', house: '🏠 🏡', spray: '🧽 🧼', plant: '🪴', sprout: '🌱', leaf: '🌿 🍂 🍃', sparkles: '✨',
+  clapper: '🎬', dress: '👗', euro: '💶', receipt: '🧾', box: '📦 🧻', repeat: '🔁 🔄 ♻', sun: '☀ 🌞', cloudsun: '🌤 ⛅ 🌥 🌦', moon: '🌙 🌗 🌛',
+  sunrise: '🌅', sunset: '🌇 🌆', drop: '💧 🩸 💦', cup: '🥤', lock: '🔒 🔐', camera: '📷 📸', party: '🎉 🥳', pen: '✏ ✍ 🖊 🖋',
+  search: '🔍 🔎', gear: '⚙', target: '🎯', basket: '🧺', bulb: '💡', pin: '📌', mappin: '📍', bell: '🔔', dumbbell: '🏋 💪',
+  pan: '🍳', gift: '🎁', hand: '👋 ✋', wrench: '🔧 🔩 🛠', undo: '↩', alert: '⚠ 🚨', play: '▶', pot: '🍲', utensils: '🍽',
+  phone: '📱 📲', tag: '🏷', timer: '⏱', alarm: '⏰', clock: '🕘 🕰 🕒', bookopen: '📖', books: '📚', notebook: '📓 📔', handshake: '🤝',
+  heart: '❤ 💛 💚 💝 💞 💗 💖 🤍 🩷 🙏 🤲', user: '🙋 👤 🧑 👩', chat: '💬 🗨 💭', jar: '🫙', palette: '🎨', note: '📝', clipboard: '📋', coffee: '☕ 🍵', stetho: '🩺',
+  flower: '🌸 🌷 🌼 💐 🌺', folder: '🗂 📁 📂', tooth: '🦷', link: '🔗', brush: '🪥', chart: '📊 🗳', trend: '📈', trenddown: '📉',
+  plane: '✈', card: '💳', cash: '💸 💵', coins: '💰 🪙', ban: '⛔ 🚫 🚭', shower: '🚿', thumb: '👍', thumbdown: '👎', bag: '🛍',
+  steps: '👣', trophy: '🏆', flask: '🧪', compass: '🧭', shield: '🛡', bubbles: '🫧', buoy: '🛟', flame: '🔥', candle: '🕯',
+  scissors: '✂ 💇', yoga: '🧘 🧎', stretch: '🤸', ball: '⚽', puzzle: '🧩', run: '🏃', walk: '🚶', bed: '🛏 🏨', battery: '🔋', batterylow: '🪫', plug: '🔌', broom: '🧹',
+  bath: '🛁', eye: '👀 👁', plus: '➕', doc: '📄 📃', sofa: '🛋', lipstick: '💄', image: '🖼', wand: '🪄', mail: '✉ 📩 💌 📧',
+  inbox: '📥 📬 📨', upload: '📤', download: '⬇', up: '⬆', upright: '↗', skip: '⏭', pause: '⏸', luggage: '🧳', briefcase: '💼',
+  door: '🚪', laptop: '💻', grad: '🎓', brain: '🧠', headphones: '🎧', bank: '🏦 🏛', hospital: '🏥', car: '🚗', idcard: '🪪 🛂',
+  bike: '🚲 🚴', ruler: '📏 📐', microscope: '🔬', clip: '📎', balance: '⚖', wind: '🌬 💨', cloud: '☁ 🌫', rain: '🌧 ☔', snowcloud: '🌨',
+  storm: '⛈', save: '💾', dna: '🧬', music: '🎵 🎶', mic: '🎙', bookmark: '🔖', globe: '🌐', ticket: '🎫 🎟', truck: '🚚',
+  rocket: '🚀', printer: '🖨', bandage: '🩹', train: '🚆', thermo: '🌡', keyboard: '⌨', key: '🗝 🔑', tv: '📺', hash: '🔢', store: '🏪',
+  hammer: '🔨', backpack: '🎒', cake: '🎂', video: '🎥 📹', waves: '🌊', phoneoff: '📵', zzz: '💤', list: '☰'
+};
+const EMO2IC = new Map(); for (const [k, v] of Object.entries(EMO_IC)) for (const e of v.split(' ')) EMO2IC.set(e, k);
+const ICO_LABEL = { checkc: 'done', xc: 'no', alert: 'warning', euro: 'money', cash: 'money', polish: 'nails', lotion: 'beauty', spray: 'cleaning', bulb: 'idea', note: 'note', mappin: 'place', pin: 'pinned', thumb: 'like', thumbdown: 'dislike', party: 'celebrate' };
+// ic('calendar') or ic('📅'): an inline line icon, 1em, in the text colour
+const ic = (name, label) => { const k = IC[name] ? name : EMO2IC.get(String(name).replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, '')); if (!k) return esc(name);
+  return `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${G(IC[k])}</svg>`; };
+if (typeof window !== 'undefined') window.LIFE_ICONS = { IC, ic }; // index.html can use the same set
+// after every render: UI emoji in text become line icons. Product tiles, emoji pickers, fields and option lists keep theirs.
+const ICO_SKIP = 'script, style, textarea, input, select, option, svg, [contenteditable="true"], .noico, .lemo, .lemofill, .lticon, .ocph, .wmemo, .clogo, .emo';
+const ICO_RE = /(?:\p{Extended_Pictographic}|[☀-➿⬅-⭕⏩-⏺↔-↪])(?:️|[\u{1F3FB}-\u{1F3FF}]|‍(?:\p{Extended_Pictographic}|[♀♂])️?)*/gu;
+const icKey = m => EMO2IC.get(m.replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, ''));
+function icoTiles(el) { // a row of option tiles turns into icons only when every tile in it has one, so a row never mixes
+  const row = el.closest('.ltiles'); if (!row) return true;
+  if (row._ico == null) row._ico = [...row.querySelectorAll('.ltile > span')].every(s => { const t = s.textContent.trim(); return !t || [...t.matchAll(ICO_RE)].every(m => icKey(m[0])) && !t.replace(ICO_RE, '').trim(); });
+  return row._ico;
+}
+function icoText(n) {
+  const t = n.data; if (!t || !/[^\x00- ]/.test(t)) return; ICO_RE.lastIndex = 0; if (!ICO_RE.test(t)) return;
+  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return; if (el.closest('.ltile') && !icoTiles(el)) return;
+  ICO_RE.lastIndex = 0; let last = 0, hit = false; const frag = document.createDocumentFragment();
+  for (const m of t.matchAll(ICO_RE)) { const k = icKey(m[0]); if (!k) continue; hit = true;
+    if (m.index > last) frag.append(t.slice(last, m.index));
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'ico'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('focusable', 'false'); s.innerHTML = G(IC[k]);
+    // an icon on its own (no words next to it and no label on the button) still gets a name for screen readers
+    const alone = !t.replace(m[0], '').trim() && el.childNodes.length === 1 && !el.closest('[aria-label], [title]');
+    if (alone) { s.setAttribute('role', 'img'); s.setAttribute('aria-label', ICO_LABEL[k] || k); } else s.setAttribute('aria-hidden', 'true');
+    frag.append(s); last = m.index + m[0].length; }
+  if (!hit) return; if (last < t.length) frag.append(t.slice(last)); n.replaceWith(frag);
+}
+function icoScan(root) {
+  if (root.nodeType === 3) return icoText(root); if (root.nodeType !== 1 || root.closest?.(ICO_SKIP)) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; let n; while ((n = tw.nextNode())) if (/[^\x00- ]/.test(n.data)) list.push(n);
+  list.forEach(icoText);
+}
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const start = () => { icoScan(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') icoText(m.target); else for (const a of m.addedNodes) icoScan(a); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+}
 
 /* ---------- what each list holds ---------- */
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
