@@ -566,3 +566,6 @@ Rules and her own data, no AI; suggestions she taps or skips.
 - **It asks at every moment:** a notification right after an Apple Pay payment at a food place, on the sort card on Today, and from the purchase itself when she taps the choice.
 - **Filling in, all three:** the app remembers what she usually takes at that place and suggests it (one tap to confirm); she can always pick from earlier dishes or type something new; and the nightly round (or the watch round) looks up the menu of the place so she can pick a dish with calories. Everything stays editable afterwards.
 - The meal goes into her food log with meal type (Breakfast, Lunch, Dinner, Snack as a slide toggle), the amount paid and the place. Only what she confirms counts.
+
+## Settings: backup, sync and updates together (Dec 2026)
+- **Backup, sync and the app update always sit together** in one panel "Backup, sync and updates" (standing choice, she asked twice): download backup, import, Sync now with devices, the version number and Check for an update. The Account panel only holds sign-in, the previews and sign out.
