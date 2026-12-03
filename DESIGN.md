@@ -576,3 +576,9 @@ Rules and her own data, no AI; suggestions she taps or skips.
 - Suggestions are stored on the record as `sugg: [{k, v, was, why, src, at}]`; estimated fields are listed in `est`.
 - **Where she checks them: both** a card on Today ("X suggestions to check") and a tab "Suggestions" on each To do page (next to List, Table, One by one), with "Use all".
 - **Pantry:** a brand is optional. Helpers only fill it when it shows on her own photo; herbs, fruit, vegetables and other plain ingredients need no brand, and To do no longer asks for one there.
+
+## Purchases, drinks and outfits from a video (3 Dec 2026)
+- **Products on a purchase are optional.** No "purchases to sort" card; the closet never suggests bank purchases for a piece. Cards only ask about purchases from 4 Dec 2026 on (food on the go, purchases without a category, home inventory).
+- **Today:** tapping the Now/Next card opens the task itself. The vision board picture fills the whole card. Drinks show two rings side by side: water and all drinks.
+- **Outfits from a video:** Claude reads her screen recording, matches the pieces to her own closet and sends the outfits as drafts. She checks them **one by one** (Keep, Edit, Remove) from a card on top of Outfits; drafts count nowhere until kept.
+- **Outfits need no name.** She finds outfits by piece, never by name: a card without a name shows its pieces.

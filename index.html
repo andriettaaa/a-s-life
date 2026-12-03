@@ -240,6 +240,12 @@ dl.props dd .chip.link { margin-right: 6px; }
 .board .piece { position: absolute; display: block; height: auto; }
 .board img.piece, .board .piece img { width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; filter: drop-shadow(0 5px 8px rgba(0,0,0,.14)); }
 .board.mini { border-radius: 0; }
+/* outfits from a video, waiting to be checked */
+.draftban { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 0 0 14px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #6b3f22, #a8673d); }
+.draftban span { display: grid; gap: 2px; flex: 1; } .draftban b { font-size: 16px; } .draftban small { font-size: 13px; opacity: .9; }
+.draftban .btn { background: #fff; color: #2a1d14; border-color: transparent; flex: none; }
+.drboard { width: min(100%, 340px); margin: 6px auto 10px; }
+.drpieces { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .board .emptynote { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 20px; font-size: 14px; }
 .ocard .meta span.occ { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 
@@ -750,7 +756,7 @@ const CFG = window.HANGTAG_CONFIG || {};
 let sb = null, UID = null, EMAIL = '';
 const S = {
   view: 'closet', status: 'connecting',
-  items: [], outfits: [], days: {}, cats: DEFAULT_CATS.map(c => ({ ...c })), byId: {}, outById: {}, wears: {}, lastWorn: {},
+  items: [], outfits: [], drafts: [], days: {}, cats: DEFAULT_CATS.map(c => ({ ...c })), byId: {}, outById: {}, wears: {}, lastWorn: {},
   fv: null,
   prefs: {},
   calMonth: null, sheetRefresh: null
@@ -935,8 +941,8 @@ const sameBrand = (a, b) => String(a || '').trim().toLowerCase() === String(b ||
 const catOptions = cur => [...cats(), ...(cur && !cats().includes(cur) ? [cur] : [])].map(c => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('');
 
 /* ---------- data (Supabase) ---------- */
-function cacheSave() { pref.set('cache:' + UID, { items: S.items, outfits: S.outfits, days: S.days, cats: S.cats, prefs: S.prefs }); }
-function cacheLoad() { const c = pref.get('cache:' + UID, null); if (c) { S.items = c.items || []; S.outfits = c.outfits || []; S.days = c.days || {}; if (c.cats?.length) S.cats = c.cats; S.prefs = c.prefs || {}; } return !!c; }
+function cacheSave() { pref.set('cache:' + UID, { items: S.items, outfits: S.outfits, drafts: S.drafts, days: S.days, cats: S.cats, prefs: S.prefs }); }
+function cacheLoad() { const c = pref.get('cache:' + UID, null); if (c) { S.items = c.items || []; S.outfits = c.outfits || []; S.drafts = c.drafts || []; S.days = c.days || {}; if (c.cats?.length) S.cats = c.cats; S.prefs = c.prefs || {}; } return !!c; }
 async function loadAll() {
   const [a, b, c, pr] = await Promise.all([
     sb.from('items').select('id,data').limit(5000),
@@ -950,12 +956,19 @@ async function loadAll() {
   if (S.prefs.look) { pref.set('look', S.prefs.look); applyLook(S.prefs.look); }
   if (Array.isArray(S.prefs.categories) && S.prefs.categories.length) S.cats = S.prefs.categories;
   S.items = a.data.map(r => ({ ...r.data, id: r.id }));
-  S.outfits = b.data.map(r => ({ ...r.data, id: r.id }));
+  // outfits from a video wait as drafts until she keeps them: they stay out of every list, count and suggestion
+  const outs = b.data.map(r => ({ ...r.data, id: r.id }));
+  S.outfits = outs.filter(o => !o.draft); S.drafts = outs.filter(o => o.draft);
   S.days = Object.fromEntries(c.data.map(r => [r.day, r.data]));
   S.status = 'ok'; cacheSave(); derive(); render();
 }
 function applyLocal(table, id, data) {
   if (table === 'days') { if (data) S.days[id] = data; else delete S.days[id]; }
+  else if (table === 'outfits') {
+    S.drafts ||= [];
+    for (const arr of [S.outfits, S.drafts]) { const i = arr.findIndex(x => x.id === id); if (i >= 0) arr.splice(i, 1); }
+    if (data) (data.draft ? S.drafts : S.outfits).push({ ...data, id });
+  }
   else {
     const arr = S[table], i = arr.findIndex(x => x.id === id);
     if (data) { const v = { ...data, id }; i >= 0 ? (arr[i] = v) : arr.push(v); } else if (i >= 0) arr.splice(i, 1);
@@ -1024,14 +1037,14 @@ const DB = {
     cacheSave(); derive(); render(); // trips in prefs can change wear counts
   },
   async put(table, id, data) {
-    const before = table === 'days' ? S.days[id] : S[table]?.find(x => x.id === id);
+    const before = table === 'days' ? S.days[id] : S[table]?.find(x => x.id === id) || (table === 'outfits' ? S.drafts?.find(x => x.id === id) : null);
     undoPush(`${before ? 'Changed' : 'Added'} ${table === 'days' ? 'a day' : data.name || (table === 'items' ? 'a piece' : 'an outfit')}`, () => before ? DB.put(table, id, table === 'days' ? before : noId(before)) : DB.del(table, id));
     const row = table === 'days' ? { user_id: UID, day: id, data, updated_at: new Date().toISOString() } : { user_id: UID, id, data, updated_at: new Date().toISOString() };
     await sbWrite(table, 'up', row);
     applyLocal(table, id, data);
   },
   async del(table, id) {
-    const before = table === 'days' ? S.days[id] : S[table]?.find(x => x.id === id);
+    const before = table === 'days' ? S.days[id] : S[table]?.find(x => x.id === id) || (table === 'outfits' ? S.drafts?.find(x => x.id === id) : null);
     if (before) undoPush(`Deleted ${table === 'days' ? 'a day' : before.name || (table === 'items' ? 'a piece' : 'an outfit')}`, () => DB.put(table, id, table === 'days' ? before : noId(before)), true);
     await sbWrite(table, 'del', { id });
     applyLocal(table, id, null);
@@ -1908,19 +1921,57 @@ function weekClick(e) {
   if ((b = q('[data-wkidle]'))) { const d = Object.keys(S.days).includes(today()) ? iso(new Date(Date.now() + 864e5)) : today(); openDay(d); return true; }
   return false;
 }
+/* outfits from a video (sent by the offers function as drafts with pieceIds): she checks them one by one.
+   Keep lays the pieces out on a board and saves it as a normal outfit; Edit keeps it and opens the board; Remove deletes it.
+   No names: she finds outfits by piece, so a card shows the pieces instead. */
+const outfitPieceNames = o => (o.pieces || (o.pieceIds || []).map(id => ({ id }))).map(p => S.byId[p.id]?.name).filter(Boolean).slice(0, 4).join(' · ');
+const draftIds = o => (o.pieceIds || []).filter(id => S.byId[id]);
+function draftBanner() {
+  const n = (S.drafts || []).length; if (!n) return '';
+  return `<div class="draftban"><span><b>🎬 ${n} ${n === 1 ? 'outfit' : 'outfits'} from your video</b><small>Check them one by one: only the ones you keep go into your outfits.</small></span><button type="button" class="btn" data-draftgo>Check now</button></div>`;
+}
+async function draftKeep(o, open) {
+  const ids = draftIds(o); if (!ids.length) { await DB.del('outfits', o.id); return; }
+  const { draft, pieceIds, batch, ...rest } = noId(o);
+  await DB.put('outfits', o.id, { ...rest, pieces: autoLayout(ids), source: 'video', created: o.created || Date.now(), updated: Date.now() });
+  if (open) { closeSheet(); setTimeout(() => openBuilder(o.id), 80); }
+}
+function draftReview() {
+  const total = (S.drafts || []).length; if (!total) return;
+  const sh = sheet({ title: 'Outfits from your video', body: '<div data-drbody></div>', foot: '<button class="btn" data-dr="del">✕ Remove</button><button class="btn" data-dr="edit">✏️ Edit</button><div class="spacer"></div><button class="btn primary" data-dr="keep">✓ Keep</button>' });
+  let done = 0;
+  const cur = () => [...(S.drafts || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created || 0) - (b.created || 0))[0];
+  const draw = () => {
+    const o = cur(); if (!o) { closeSheet(); toast(`✓ All checked: ${done} kept`); return; }
+    const ids = draftIds(o), miss = (o.pieceIds || []).length - ids.length;
+    $('[data-drbody]', sh).innerHTML = `<p class="muted">Outfit ${total - S.drafts.length + 1} of ${total}</p>${boardHTML(autoLayout(ids), 'board drboard')}
+      <div class="drpieces">${ids.map(id => `<span class="chip">${esc(S.byId[id].name || 'Piece')}</span>`).join('')}</div>${miss > 0 ? `<p class="muted">${miss} ${miss === 1 ? 'piece was' : 'pieces were'} not found in your closet.</p>` : ''}${o.notes ? `<p class="muted">${esc(o.notes)}</p>` : ''}`;
+  };
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-dr]'); if (!b) return; const o = cur(); if (!o) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.dr === 'del') await DB.del('outfits', o.id);
+      else { await draftKeep(o, b.dataset.dr === 'edit'); done++; if (b.dataset.dr === 'edit') return; }
+    } catch (err) { saveErr(err, 'Could not save. Try again.'); } finally { b.disabled = false; }
+    draw();
+  });
+  draw();
+}
 function renderOutfits(host) {
   if (!host.dataset.built) {
     host.dataset.built = '1';
     host.innerHTML = `<div class="viewhead"><h1>Outfits</h1><span class="sub" id="outSub"></span><div class="spacer"></div>
       <div class="tools" style="margin:0"><button class="btn" data-shuffle>${I.shuffle} Shuffle an outfit</button><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div></div>
       <div class="seg outseg" role="group" aria-label="Outfits">${[['week', 'This week'], ['looks', 'Looks'], ['caps', 'Capsules'], ['board', 'Board']].map(([k, l]) => `<button type="button" data-outt="${k}" aria-pressed="${(S.outT || 'week') === k}">${l}</button>`).join('')}</div>
-      <div id="capsHost" hidden></div><div id="weekHost" hidden></div>
+      <div id="draftHost"></div><div id="capsHost" hidden></div><div id="weekHost" hidden></div>
       <div data-lookspane><div id="wxHost"></div>
       <div id="looksHost"></div>
       <div id="pnHost"></div>
       <div id="outGrid"></div></div>`;
     host.addEventListener('click', e => {
       const ot = e.target.closest('[data-outt]'); if (ot) { if (ot.dataset.outt === 'board') return openBuilder(); S.outT = ot.dataset.outt; host.querySelectorAll('[data-outt]').forEach(b => b.setAttribute('aria-pressed', b === ot)); return renderOutfits(host); }
+      if (e.target.closest('[data-draftgo]')) return draftReview();
       if (capsClick(e)) return;
       if (weekClick(e)) return;
       if (e.target.closest('[data-shuffle]')) return shuffleOutfit();
@@ -1931,6 +1982,7 @@ function renderOutfits(host) {
     });
   }
   $('#outSub', host).textContent = S.outfits.length ? `${S.outfits.length} saved` : '';
+  $('#draftHost', host).innerHTML = draftBanner();
   const tab = S.outT || 'week', capsOn = tab === 'caps', weekOn = tab === 'week'; $('#capsHost', host).hidden = !capsOn; $('#weekHost', host).hidden = !weekOn; host.querySelector('[data-lookspane]').hidden = capsOn || weekOn;
   if (capsOn) { $('#capsHost', host).innerHTML = capsHTML(); return; }
   if (weekOn) { $('#weekHost', host).innerHTML = weekOutfitsHTML(); return; }
@@ -1949,7 +2001,7 @@ function renderOutfits(host) {
   g.innerHTML = [...S.outfits].sort((a, b) => (b.created || 0) - (a.created || 0)).map(o => {
     const w = outfitWears(o), ph = outfitPhotos(o.id)[0];
     return `<button class="card ocard" data-outfit="${esc(o.id)}">${ph ? `<div class="photo">${pimg(ph.path, '', 'loading="lazy"')}${boardHTML(o.pieces)}</div>` : boardHTML(o.pieces)}
-      <div class="meta"><b>${esc(o.name || 'Untitled outfit')}</b><span>${o.occasion ? `<span class="occ">${esc(o.occasion)}</span> · ` : ''}${w ? `worn ${w}×` : 'not worn yet'}</span></div></button>`;
+      <div class="meta"><b>${esc(o.name || outfitPieceNames(o) || 'Outfit')}</b><span>${o.occasion ? `<span class="occ">${esc(o.occasion)}</span> · ` : ''}${w ? `worn ${w}×` : 'not worn yet'}</span></div></button>`;
   }).join('');
 }
 
@@ -2708,7 +2760,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v303';
+const APP_VERSION = 'hangtag-v304';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
