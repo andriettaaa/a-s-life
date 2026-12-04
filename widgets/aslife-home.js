@@ -10,6 +10,9 @@ const KEY = 'aslife_offers_token';
 const C = { bg: '#F3EEE8', card: '#FFFCF8', ink: '#2B1E16', muted: '#7A6656', brown: '#6B4226', brown2: '#A8673D', gold: '#E8B84A' };
 const col = h => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).replace('#', '') : '6B4226');
 const part = (args.widgetParameter || 'top').trim().toLowerCase();
+// the large widget's size on this iPhone, so tiles fill the width and blocks fill the height
+const SW = Device.screenSize().width, WW = SW >= 428 ? 364 : SW >= 390 ? 338 : SW >= 375 ? 329 : 292, WH = SW >= 428 ? 382 : SW >= 390 ? 354 : SW >= 375 ? 345 : 311;
+const IN = WW - 24, Q4 = Math.floor((IN - 15) / 4), Q3 = Math.floor((IN - 10) / 3);
 
 async function token() {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
@@ -51,11 +54,15 @@ if (d === 'shown') {}
 else if (!d) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, t ? 'Open the app once to fill this widget.' : 'Run this script in Scriptable once to add your token.', 12, C.muted, 'regular'); }
 else if (part === 'top') {
   const now = new Date(), min = now.getHours() * 60 + now.getMinutes(), open = (d.items || []).filter(x => !x.done);
-  const cur = open.find(x => x.min != null && x.min <= min + 15) || open[0], next = open.filter(x => x !== cur && (x.min == null || x.min > min - 30)).slice(0, 3);
+  const started = open.filter(x => x.min != null && x.min <= min + 15 && x.min >= min - 180), cur = started[started.length - 1] || open.find(x => x.min != null && x.min > min) || null;
+  const next = open.filter(x => x !== cur && x.min != null && x.min > (cur?.min ?? min)).slice(0, 4);
   const done = (d.items || []).filter(x => x.done).length, all = (d.items || []).length;
   // vision board with the greeting on it
-  const v = w.addStack(); v.size = new Size(0, 96); v.cornerRadius = 16; v.setPadding(10, 12, 10, 12); v.layoutVertically();
-  const vi = await img(d.vision); if (vi) v.backgroundImage = vi; else v.backgroundColor = col(C.brown);
+  const v = w.addStack(); v.size = new Size(IN, 110); v.cornerRadius = 16; v.setPadding(10, 12, 10, 12); v.layoutVertically();
+  const vi = await img(d.vision);
+  if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, 220); dc.opaque = true; const r0 = vi.size.width / vi.size.height, ww = IN * 2, hh = ww / r0; dc.drawImageInRect(vi, new Rect(0, (220 - hh) / 2, ww, hh));
+    for (let k = 0; k < 22; k++) { dc.setFillColor(new Color('000000', 0.03 * k / 1.4)); dc.fillRect(new Rect(0, 110 + k * 5, ww, 5)); }
+    dc.setFillColor(new Color('000000', 0.45)); dc.fillRect(new Rect(0, 220, ww, 0)); v.backgroundImage = dc.getImage(); } else v.backgroundColor = col(C.brown);
   v.addSpacer();
   const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
@@ -67,27 +74,27 @@ else if (part === 'top') {
   const nl = n.addStack(); nl.layoutVertically(); text(nl, cur ? `NOW${cur.min != null ? ' · ' + hm(cur.min) : ''}` : 'NOTHING OPEN', 9, '#FFFFFF', 'bold'); text(nl, cur ? cur.t : 'Enjoy your day', 15, '#FFFFFF', 'bold'); n.addSpacer();
   w.addSpacer(6);
   // up next
-  if (next.length) { const r = box(w, C.card, 12, 6); r.layoutVertically(); next.forEach((x, i) => { const row = r.addStack(); row.centerAlignContent(); text(row, x.t, 12, C.ink, 'regular'); row.addSpacer(); text(row, x.min != null ? hm(x.min) : 'today', 11, C.muted, 'regular'); if (i < next.length - 1) r.addSpacer(3); }); w.addSpacer(6); }
+  if (next.length) { const r = box(w, C.card, 12, 6); r.layoutVertically(); r.size = new Size(IN, 0); next.forEach((x, i) => { const row = r.addStack(); row.centerAlignContent(); text(row, x.t, 13, C.ink, 'regular'); row.addSpacer(); text(row, x.min != null ? hm(x.min) : 'today', 12, C.muted, 'regular'); if (i < next.length - 1) r.addSpacer(5); }); w.addSpacer(6); }
   w.addSpacer();
   // numbers
   const m = w.addStack(); const tiles = [[d.safe || '–', 'safe today', C.card], [d.drinks || '–', 'drinks', C.card], [d.cycle ? 'Day ' + d.cycle.day : '–', d.cycle?.phase || 'cycle', C.gold], [d.appt ? new Date(d.appt.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–', d.appt?.what || 'no plans', C.card]];
-  tiles.forEach(([b, s, bg], i) => { const c = box(m, bg, 11, 6); c.layoutVertically(); c.size = new Size(74, 0); text(c, b, 13, C.ink, 'bold'); text(c, s, 9, C.muted, 'regular'); if (i < 3) m.addSpacer(5); });
+  tiles.forEach(([b, s, bg], i) => { const c = box(m, bg, 11, 6); c.layoutVertically(); c.size = new Size(Q4, 44); text(c, b, 14, C.ink, 'bold'); text(c, s, 9, C.muted, 'regular'); if (i < 3) m.addSpacer(5); });
 } else {
   // tonight
-  if (d.dinner) { const r = box(w, C.card, 14, 0); r.centerAlignContent(); r.url = APP + '#kitchen/today'; const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(84, 60); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
+  if (d.dinner) { const r = box(w, C.card, 14, 0); r.centerAlignContent(); r.url = APP + '#kitchen/today'; const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(96, 66); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
   else { const r = box(w, C.card, 14, 10); r.url = APP + '#kitchen/today'; text(r, 'No dinner planned yet · tap to plan', 12, C.muted, 'regular'); r.addSpacer(); }
   w.addSpacer(7);
   // outfit
   const o = w.addStack(); o.url = APP + '#closet';
-  const ph = d.outfit?.photos || []; for (let i = 0; i < 4; i++) { const c = o.addStack(); c.backgroundColor = col(C.card); c.cornerRadius = 11; c.size = new Size(74, 74); c.centerAlignContent(); const p = await img(ph[i]); if (p) { const im = c.addImage(p); im.imageSize = new Size(64, 64); } if (i < 3) o.addSpacer(5); }
+  const ph = d.outfit?.photos || []; for (let i = 0; i < 4; i++) { const c = o.addStack(); c.backgroundColor = col(C.card); c.cornerRadius = 11; c.size = new Size(Q4, Q4); c.centerAlignContent(); const p = await img(ph[i]); if (p) { const im = c.addImage(p); im.imageSize = new Size(Q4 - 10, Q4 - 10); } if (i < 3) o.addSpacer(5); }
   w.addSpacer(7);
   // the 3 cards you used last
   const cards = (d.cards || []).filter(c => CARDS.some(n => n.toLowerCase() === String(c.name).toLowerCase())).slice(0, 3);
-  const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9); s.size = new Size(101, 0); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, '#FFFFFF', 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
+  const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9); s.size = new Size(Q3, 40); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, '#FFFFFF', 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
   w.addSpacer(7);
   // Wallet and quick buttons
-  const q = w.addStack(); const wl = box(q, C.brown, 12, 10); wl.size = new Size(104, 44); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, '#FFFFFF', 'bold'); q.addSpacer(5);
-  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(48, 44); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
+  const q = w.addStack(); const wl = box(q, C.brown, 12, 10); wl.size = new Size(IN - 4 * (Math.floor((IN - 4 * 4 - 5) / 6)) - 4 * 4 - 5, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, '#FFFFFF', 'bold'); q.addSpacer(5);
+  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(Math.floor((IN - 4 * 4 - 5) / 6), 46); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
 }
 if (config.runsInWidget) Script.setWidget(w); else await w.presentLarge();
 Script.complete();
