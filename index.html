@@ -703,7 +703,9 @@ const MULTI = 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)';
 // the visual fields from life.js (date tile, big amount, − and + counter); a plain input when life.js is missing
 const vDate = (id, v, attrs = '') => window.LIFE?.dateTileHTML ? window.LIFE.dateTileHTML({ id, value: v || '', attrs }) : `<input id="${id}" type="date" value="${esc(v || '')}" ${attrs}>`;
 const vMoney = (id, v, ph = '0,00', chips) => window.LIFE?.moneyHTML ? window.LIFE.moneyHTML({ id, value: v ?? '', ph, ...(chips ? { chips } : {}) }) : `<input id="${id}" inputmode="decimal" value="${esc(v ?? '')}" placeholder="${esc(ph)}">`;
-const vCount = (id, v, min = 0) => window.LIFE?.countHTML ? window.LIFE.countHTML({ id, value: v ?? '', min }) : `<input id="${id}" type="number" min="${min}" inputmode="numeric" value="${esc(v ?? '')}">`;
+const vCount = (id, v, min = 0, five = 0) => window.LIFE?.countHTML ? window.LIFE.countHTML({ id, value: v ?? '', min, five }) : `<input id="${id}" type="number" min="${min}" inputmode="numeric" value="${esc(v ?? '')}">`;
+// a date in a form as a calendar card (DESIGN.md › Form look, final); the label sits in the card
+const vDateCard = (id, v, label, quick = 'today') => window.LIFE?.fxDateHTML ? `<div class="field full fx-date">${window.LIFE.fxDateHTML({ id, value: v || '', label, quick })}</div>` : `<div class="field"><label for="${id}">${esc(label)}</label>${vDate(id, v)}</div>`;
 const swatchBg = n => COLOR_HEX[n] === 'multi' ? MULTI : (COLOR_HEX[n] || S.prefs.custom?.colorHex?.[n] || '#999');
 // Where a piece lands on a fresh outfit board (left %, top %, width %)
 const SLOT = {
@@ -4882,7 +4884,7 @@ function closetChoices(sh, it, { review, buying } = {}) {
     if (k === 'materials') return (it.materials || []).map(nlMC);
     return [].concat(it[k] || []);
   };
-  const refresh = () => { for (const d of defs) { const v = val(d.k).map(noEmo).filter(Boolean), m = d.s.sel ? d.s.meta(d.s.sel.value) : [d.icn, '', d.col];
+  const refresh = () => { for (const d of defs) { const v = val(d.k).map(noEmo).filter(Boolean), oi = v.length && !['colors', 'care'].includes(d.k) ? (CG_ICON[v[0]]?.[0] || window.LIFE?.optIc?.(v[0]) || '') : '', m = d.s.sel ? d.s.meta(d.s.sel.value) : [oi || d.icn, '', d.col];
     d.tile.innerHTML = `${pickIc(m[0], m[2])}<span class="cgt"><small>${esc(d.label)}</small><b class="cgv${v.length ? '' : ' none'}">${v.length ? esc(v[0]) + (v.length > 1 ? ` <em>+${v.length - 1}</em>` : '') : 'Add'}</b></span>`; } };
   let open = '', hidden = new Set(), lastW = 0;
   const place = () => {
@@ -4944,9 +4946,9 @@ function openEditor(id, opts = {}) {
         <div class="field"><label for="f-art">Article number</label><input id="f-art" value="${esc(it.articleNo)}" placeholder="from the label or shop page" autocomplete="off" autocapitalize="characters"></div>
         <div class="field"><label for="f-price">${wishMode ? 'Price now (€)' : 'Price paid (€)'}</label>${vMoney('f-price', money2(it.price))}<label class="punkchk"><input type="checkbox" id="f-punk" ${it.priceUnknown ? 'checked' : ''}> 🤷 Don't know the price</label></div>
         <div class="field"><label for="f-orig">Original price (€)</label>${vMoney('f-orig', money2(it.origPrice), 'before any sale', [])}</div>
-        ${wishMode ? `<div class="field"><label for="f-since">On wishlist since</label>${vDate('f-since', it.wishSince)}</div>`
-          : `<div class="field"><label for="f-bought">Bought on</label>${vDate('f-bought', it.bought)}</div>
-             <div class="field"><label for="f-past">Worn before adding</label>${vCount('f-past', it.pastWears || '')}</div>`}
+        ${wishMode ? vDateCard('f-since', it.wishSince, 'On wishlist since')
+          : `${vDateCard('f-bought', it.bought, 'Bought on')}
+             <div class="field full"><label class="fx-nl" for="f-past">Worn before adding</label>${vCount('f-past', it.pastWears || '', 0, 1)}</div>`}
         
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
         <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup cdots" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
@@ -4966,8 +4968,8 @@ function openEditor(id, opts = {}) {
         <div class="field" ${review || buying ? 'hidden' : ''}><label for="f-status">Status</label><select id="f-status"><option value="closet">In my closet</option><option value="wishlist">On my wishlist</option><option value="passed">Wishlist archive (no longer want it)</option><option value="sold">Sold</option><option value="donated">Donated</option></select></div>
         <div class="field full" ${wishMode ? 'hidden' : ''}><label for="f-where">Where is it</label><div class="chips wherechips">${[...new Set([...WHERE_TAGS, ...valuesOf('where')])].map(w => `<button type="button" class="chip" data-where="${esc(w)}" aria-pressed="${(it.where || 'In de kast') === w}">${esc(w)}</button>`).join('')}</div><input id="f-where" value="${esc(it.where || '')}" placeholder="Or type your own place" autocomplete="off"></div>
         <div class="field" data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'}><label for="f-loanto">Lent to</label><input id="f-loanto" value="${esc(it.loanTo || '')}" placeholder="Name" autocomplete="off">${sugRow('loanto', [])}</div>
-        <div class="field" data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'}><label for="f-loanon">Since</label>${vDate('f-loanon', it.whereSince || today())}</div>
-        <div class="field" id="goneF" hidden><label for="f-gone">Sold or donated on</label>${vDate('f-gone', it.goneDate)}</div>
+        ${vDateCard('f-loanon', it.whereSince || today(), 'Lent since').replace('<div class="field', `<div data-loan ${it.where === 'Uitgeleend' ? '' : 'hidden'} class="field`)}
+        ${vDateCard('f-gone', it.goneDate, 'Sold or donated on').replace('<div class="field', '<div id="goneF" hidden class="field')}
         <div class="field" id="soldF" hidden><label for="f-sold">Sold for (€)</label>${vMoney('f-sold', money2(it.soldPrice), 'optional')}</div>
         <div class="field full"><label for="f-link">Shop link</label><input id="f-link" type="url" value="${esc(it.link)}" placeholder="https://"></div>
         ${wishMode ? '' : `<div class="field full" id="f-rcrow"><span class="lbl">Proof of purchase</span><div class="rcbox">${it.receipt && !/^https?:/.test(it.receipt) ? `<a class="btn small" href="${esc(photoURL(it.receipt))}" target="_blank" rel="noopener">📄 Open file</a> <button type="button" class="btn small ghost" data-rcx>Remove</button>` : ''}<label class="btn small">${it.receipt && !/^https?:/.test(it.receipt) ? 'Replace file' : 'Add PDF or photo'}<input type="file" id="f-rcfile" class="vh" accept="application/pdf,image/*"></label><span class="muted" id="f-rcname"></span></div>${it.receipt && !/^https?:/.test(it.receipt) ? '' : `<input id="f-receipt" type="url" value="${esc(it.receipt || '')}" placeholder="or paste a link to the receipt or order (https://…)" style="margin-top:8px">`}</div>`}
@@ -5012,7 +5014,9 @@ function openEditor(id, opts = {}) {
         more.hidden = !labels.length; more.querySelector('summary span').textContent = labels.slice(0, 6).join(', ') + (labels.length > 6 ? '…' : '');
         choices.draw(hidden);
       };
-      layout(); sh._fedDone = layout; } }
+      window.LIFE?.fxCards?.(sh);
+      layout(); sh._fedDone = () => { layout(); window.LIFE?.fxLayout?.(sh); }; window.LIFE?.fxLayout?.(sh);
+      sh.addEventListener('change', () => setTimeout(() => window.LIFE?.fxLayout?.(sh))); } }
   // under the big photo: the colours as dots and the kind, seasons and occasions as chips, so you see the piece at a glance
   const drawPChips = () => { const box = $('#pchips', sh); if (!box) return; const sw = n => (COLORS.find(c => c[0] === n) || [n, '#ccc'])[1]; box.innerHTML = `${it.colors.map(n => `<span class="pdot" title="${esc(n)}" style="background:${sw(n) === 'multi' ? 'conic-gradient(#c23b33,#e8c547,#4f7a4a,#4a78c2,#7f5aa6,#c23b33)' : sw(n)}"></span>`).join('')}${[$('#f-cat', sh)?.value || it.cat, ...it.seasons, ...it.occasions].filter(Boolean).map(x => `<span class="chip on">${esc(x)}</span>`).join('')}`; };
   const colorNames = () => { $('#f-colornames', sh).textContent = it.colors.length ? `Picked: ${it.colors.join(', ')}` : ''; };
