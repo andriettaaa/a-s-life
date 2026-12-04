@@ -1746,8 +1746,8 @@ function itemCard(it, extraCls = '') {
     : [it.acquired === 'Gift' ? '🎁 gift' : '', it.brand, it.price > 0 ? eur(it.price) : '', c != null ? `${eur(c)} per wear` : ''].filter(Boolean).join(' · '); // the wear count sits on the 👗 badge
   // prices never sit on the hangtag; they live in the line under the name
   const tag = inbox ? `<div class="hangtag"><small>from</small>${esc((it.shop || 'link').slice(0, 14))}</div>` : '';
-  return `<button class="card ${inCloset(it) || inbox || wish ? '' : 'gone'} ${wish ? 'wish' : ''} ${extraCls}" data-item="${esc(it.id)}">
-    <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish ? `<span class="wearb">👗 ${w}×</span>${c != null ? `<span class="cpwb">${esc(eur(c))}</span>` : ''}` : ''}
+  return `<button class="card ${inCloset(it) || inbox || wish ? '' : 'gone'} ${wish ? 'wish' : ''} ${extraCls}" data-item="${esc(it.id)}" title="${esc(it.name || 'Untitled piece')}">
+    <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish && w ? `<span class="wearb">👗 ${w}×</span>${c != null ? `<span class="cpwb">${esc(eur(c))}</span>` : ''}` : ''}
     <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span ${inbox ? '' : 'class="wrap"'}>${esc(sub)}</span></div>
   </button>`;
 }
@@ -1966,11 +1966,14 @@ function closetNums() {
 }
 function closetTopHTML() {
   const n = closetNums();
-  return `<div class="viewhead cltoph"><h1>Closet</h1></div>
+  // what still misses info (red number, opens Quick fill) and the closet settings sit on the title row
+  let tdn = 0, sgc = 0; try { tdn = S.items.filter(inCloset).filter(it => todoMissing(it).length).length; sgc = clSuggCount(); } catch {}
+  const td = tdn || sgc ? `<button type="button" class="cltodo" data-clquick="${tdn ? 1 : ''}" aria-label="${tdn ? tdn + ' to fill in, Quick fill' : sgc + ' suggestions to check'}" title="${tdn ? 'Quick fill' : 'Suggestions to check'}">${lico('check')}<i>${tdn ? (tdn > 99 ? '99+' : tdn) : '✨'}</i></button>` : '';
+  return `<div class="viewhead cltoph"><h1>Closet</h1><span class="cltopx">${td}<button type="button" class="clgear" data-clgo="closet/settings" aria-label="Closet settings" title="Settings">${lico('gear')}</button></span></div>
     <div class="rd-nums clnums">
       <button type="button" class="rd-num" data-clnum="all"><b>${n.n}</b><small>pieces${n.bags ? ` · ${n.bags} bags` : ''}</small></button>
       <button type="button" class="rd-num" data-clnum="worn"><b>${n.worn}</b><small>worn this month</small></button>
-      <button type="button" class="rd-num" data-clnum="idle"><b>${n.idle ?? '–'}</b><small>${n.idle == null ? 'log what you wear' : 'waiting 90 days, wear one?'}</small></button>
+      <button type="button" class="rd-num cllog" data-clnum="log"><b>${lico('plus') || '+'}</b><small>Log an outfit</small></button>
     </div>
     <div class="seg cltabs" role="group" aria-label="Closet">${CL_TABS.map(([k, l]) => `<button type="button" data-cltab="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('')}</div>`;
 }
@@ -1980,13 +1983,19 @@ function closetTop(m, host) {
   if (!CL_TABS.some(x => x[0] === S.view)) { ct?.remove(); return; }
   if (!ct) { ct = document.createElement('div'); ct.id = 'clTop'; ct.className = 'cltop'; }
   if (ct.nextElementSibling !== host) host.before(ct);
+  S.clQuick = false;
   ct.innerHTML = closetTopHTML();
 }
 document.addEventListener('click', e => {
   const tb = e.target.closest('#clTop [data-cltab]'); if (tb) { if (tb.dataset.cltab !== S.view) go(tb.dataset.cltab); return; }
+  const cg = e.target.closest('#clTop [data-clgo]'); if (cg) return go(cg.dataset.clgo);
+  // the red number opens Quick fill: To do one by one, a card per piece
+  const cq = e.target.closest('#clTop [data-clquick]'); if (cq) { if (cq.dataset.clquick) { if (S.todo) Object.assign(S.todo, { idx: 0, qId: null, field: 'all', bankOnly: false }); S.clQuick = true; } return go('todo'); }
   const nb = e.target.closest('#clTop [data-clnum]'); if (!nb) return;
   const k = nb.dataset.clnum, f = S.fv.closet;
   if (k === 'worn') return go('stats');
+  // the third tile logs what she wears today (the same day sheet as the calendar)
+  if (k === 'log') return openDay(today());
   Object.assign(f, { cat: 'All', q: '', sel: {}, showGone: false }); if (k === 'idle' && hasWearLog()) { f.sort = 'idle'; toast('Longest not worn first'); }
   if (S.view === 'closet') { $('#main').innerHTML = ''; render(); window.scrollTo(0, 0); } else go('closet');
 });
@@ -3319,6 +3328,7 @@ function renderSettings(host) {
     const cp = t.closest('[data-copy]'); if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Copied'), () => toast('Select it and copy it by hand')); return; }
   });
   host.addEventListener('change', async e => {
+    if (e.target.matches('[data-tdreq]') && TD_ASK[e.target.dataset.tdreq]) return DB.savePrefs({ [TD_ASK[e.target.dataset.tdreq]]: e.target.checked }).catch(err => saveErr(err, 'Could not save. Try again.'));
     if (e.target.matches('[data-tdreq]')) { const sk = todoSkip(), k = e.target.dataset.tdreq; e.target.checked ? sk.delete(k) : sk.add(k); return DB.savePrefs({ closetTodoSkip: [...sk] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (e.target.matches('[data-devname]')) { const v = e.target.value.trim().slice(0, 40); const devs = { ...(S.prefs.devices || {}) }; devs[DEV_ID] = { ...(devs[DEV_ID] || {}), name: v || devGuess(), custom: !!v || undefined }; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     const t = e.target, ns = t.dataset.nshow, nb = t.dataset.nbot;
@@ -3738,8 +3748,9 @@ const TODO_CHECKS = [
   ['check', 'Double-check', it => /twijfelgeval|waarschijnlijk/i.test(it.notes || '')],
   ['new', 'Not checked yet', it => it.source === 'video' && (!it.updated || it.updated === it.created)]
 ];
-// what you paid is only asked when you turn it on in Quick fill (Dec 2026)
-const todoSkip = () => new Set([...(S.prefs.closetTodoSkip || []), ...(S.prefs.askPrice ? [] : ['price'])]);
+// what you paid and when you bought it are only asked when you turn them on in Quick fill (Dec 2026)
+const TD_ASK = { price: 'askPrice', bought: 'askBought' };
+const todoSkip = () => new Set([...(S.prefs.closetTodoSkip || []), ...Object.entries(TD_ASK).filter(([, p]) => !S.prefs[p]).map(([k]) => k)]);
 const todoMissing = it => { const sk = todoSkip(); return TODO_CHECKS.filter(c => !sk.has(c[0]) && c[2](it)); };
 /* the fields you can fill straight from To do: in the table, one by one, or for a selection at once */
 const TD_FIELDS = [
@@ -3801,7 +3812,30 @@ function tdSuggest(it, k) {
   if (k === 'model' && catKey(it.cat) === 'shoes') return null;
   return null;
 }
-const tdSugText = (k, v) => k === 'care' ? 'like your other pieces of this material' : Array.isArray(v) ? v.join(', ') : String(v);
+/* Quick fill: the missing fields as tap choices, from her own closet first. Size: the size she has most among her
+   other pieces of the same category, highlighted; it is only saved when she taps it. */
+const TD_MULTI = { colors: 'colors', seasons: 'seasons', occasions: 'occasions', material: 'materials' };
+const tdTop = (list, get, max) => { const m = new Map(); for (const i of list) for (const raw of [].concat(get(i) ?? [])) { const v = String(raw || '').trim(); if (!v) continue; const e = m.get(norm(v)) || { v, n: 0 }; e.n++; m.set(norm(v), e); } return [...m.values()].sort((a, b) => b.n - a.n || azSort(a.v, b.v)).slice(0, max).map(e => e.v); };
+const tdMine = it => S.items.filter(i => i.id !== it.id && inCloset(i) && !isInbox(i));
+const tdSizeSug = it => tdTop(tdMine(it).filter(i => i.cat === it.cat), i => i.size, 1)[0] || null;
+function tdChoices(it, k) {
+  const id = esc(it.id), mine = tdMine(it), cat = mine.filter(i => i.cat === it.cat), mk = TD_MULTI[k], on = mk ? [].concat(it[mk] || []).map(norm) : [];
+  const chip = (v, label = v, extra = '') => `<button type="button" class="chip" data-tdpick="${id}" data-k="${k}" data-v="${esc(v)}"${mk ? ` aria-pressed="${on.includes(norm(v))}"` : ''}>${extra}${esc(label)}</button>`;
+  let vals = [], lead = '';
+  if (k === 'size') {
+    const sug = tdSizeSug(it);
+    if (sug) lead = `<button type="button" class="chip sugg" data-tdpick="${id}" data-k="size" data-v="${esc(sug)}">${esc(sug)} <small>· like your other ${esc(String(it.cat || 'piece').toLowerCase())}${it.cat ? '' : 's'}</small></button>`;
+    vals = tdTop(cat, i => i.size, 8).filter(v => norm(v) !== norm(sug || ''));
+  } else if (k === 'sub') vals = tdTop(cat, i => i.sub, 8);
+  else if (k === 'brand') vals = tdTop(mine, i => i.brand, 8);
+  else if (k === 'model') vals = tdTop(mine.filter(i => catKey(i.cat) === 'shoes' && (!it.brand || norm(i.brand) === norm(it.brand))), i => i.model, 6);
+  else if (k === 'colors') return `<div class="chips tdchips">${COLORS.map(([c]) => chip(c, c, `<i class="dot" style="background:${swatchBg(c)}"></i>`)).join('')}</div>`;
+  else if (k === 'seasons') vals = SEASONS;
+  else if (k === 'occasions') vals = OCCASIONS;
+  else if (k === 'material') { vals = tdTop(cat.length ? cat : mine, i => i.materials, 10); for (const m of MATERIALS) if (vals.length < 10 && !vals.includes(m)) vals.push(m); return `<div class="chips tdchips">${vals.map(v => chip(v, nlMC(v))).join('')}</div>`; }
+  return lead || vals.length ? `<div class="chips tdchips">${lead}${vals.map(v => chip(v)).join('')}</div>` : '';
+}
+const tdSugText = (k, v) =>k === 'care' ? 'like your other pieces of this material' : Array.isArray(v) ? v.join(', ') : String(v);
 // save one piece without redrawing the page (so the table keeps your place); Undo still works
 async function tdSave(id, patch, label) {
   const it = S.byId[id]; if (!it) return;
@@ -3908,14 +3942,17 @@ function renderTodo(host) {
   const sgn = clSuggCount();
   if (window.LIFE?.suggGoTake?.('closet')) T.view = 'sugg';
   if (T.view === 'sugg' && !sgn) T.view = pref.get('todoView', 'tiles');
-  const pieces = S.items.filter(inCloset).map(it => ({ it, miss: todoMissing(it) })).filter(x => x.miss.length);
+  // Quick fill (the red number on the closet title row): the one by one cards, without the tools
+  const quick = !!S.clQuick;
+  if (quick && T.view !== 'one') { T.preQ = T.view; T.view = 'one'; } else if (!quick && T.preQ) { T.view = T.preQ; T.preQ = null; }
+  const pieces =S.items.filter(inCloset).map(it => ({ it, miss: todoMissing(it) })).filter(x => x.miss.length);
   const count = k => pieces.filter(x => x.miss.some(m => m[0] === k)).length;
   if (T.field !== 'all' && !count(T.field)) T.field = 'all';
   const bankRecs = window.LIFE?.records?.() || [], bankN = pieces.filter(x => x.miss.some(m => m[0] === 'price' || m[0] === 'bought') && bankFor(x.it, bankRecs).length).length;
   if (!bankN) T.bankOnly = false;
   const shown = pieces.filter(x => (T.field === 'all' || x.miss.some(m => m[0] === T.field)) && (!T.bankOnly || bankFor(x.it, bankRecs).length));
   const cmp = { most: (a, b) => b.miss.length - a.miss.length || (b.it.created || 0) - (a.it.created || 0), almost: (a, b) => a.miss.length - b.miss.length || (b.it.created || 0) - (a.it.created || 0), az: (a, b) => String(a.it.name || '').localeCompare(String(b.it.name || '')), new: (a, b) => (b.it.created || 0) - (a.it.created || 0), old: (a, b) => (a.it.created || 0) - (b.it.created || 0) };
-  shown.sort(cmp[T.sort] || cmp.most);
+  shown.sort(quick ? cmp.new : cmp[T.sort] || cmp.most); // Quick fill keeps one steady order, so a filled piece never jumps
   for (const id of [...T.sel]) if (!shown.some(x => x.it.id === id)) T.sel.delete(id);
   const total = S.items.filter(inCloset).length;
   // groups: per brand, model, category or type, or per missing field (a piece can sit in more than one of those)
@@ -3925,7 +3962,7 @@ function renderTodo(host) {
   else groups.push({ key: '', label: '', list: shown });
   const chk = id => `<label class="tdchk" title="Select"><input type="checkbox" data-tdsel="${esc(id)}" ${T.sel.has(id) ? 'checked' : ''} aria-label="Select"></label>`;
   const sugBtn = (it, k) => { const v = tdEmpty(it, k) || k === 'care' ? tdSuggest(it, k) : null; return v != null ? `<button type="button" class="chip tdsug" data-tdsug="${esc(it.id)}" data-k="${k}" title="Suggestion">↵ ${esc(tdSugText(k, v))}</button>` : ''; };
-  const input = (it, k) => { const f = tdField(k), v = tdVal(it, k), sug = tdEmpty(it, k) ? tdSuggest(it, k) : null, ph = sug != null ? tdSugText(k, sug) : f[1];
+  const input = (it, k, ph0) => { const f = tdField(k), v = tdVal(it, k), sug = tdEmpty(it, k) && !ph0 ? tdSuggest(it, k) : null, ph = ph0 || (sug != null ? tdSugText(k, sug) : f[1]);
     if (f[2] === 'cat') return `<select class="tdin" data-tdin="${esc(it.id)}" data-k="${k}" aria-label="${f[1]}"><option value="">—</option>${S.cats.map(c => `<option ${c.name === it.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
     return `<input class="tdin ${sug != null ? 'hassug' : ''}" data-tdin="${esc(it.id)}" data-k="${k}" ${f[2] === 'date' ? 'type="date"' : f[2] === 'money' ? 'inputmode="decimal"' : ''} value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${f[1]}" ${['brand', 'model', 'size', 'shop', 'sub'].includes(k) ? `list="tdl-${k}"` : ''}>`; };
   const lists = ['brand', 'model', 'size', 'shop', 'sub'].map(k => `<datalist id="tdl-${k}">${valuesOf(k).slice(0, 80).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
@@ -3934,12 +3971,16 @@ function renderTodo(host) {
   if (T.view === 'sugg') body = clSuggListHTML();
   else if (!pieces.length) body = `<div class="empty"><p>Every piece in your closet has all its details. Only the suggestions are left to check.</p></div>`;
   else if (T.view === 'one') {
-    const list = shown, n = list.length; if (T.idx >= n) T.idx = 0;
-    const x = list[T.idx];
-    body = x ? (() => { const it = x.it, ks = [...new Set(x.miss.map(m => TD_OF[m[0]]).filter(Boolean))], care = x.miss.some(m => m[0] === 'care');
-      return `<div class="tdone"><div class="tdonep">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="muted">No photo</span>'}</div><div class="tdonef"><p class="muted">${T.idx + 1} of ${n}</p><h2>${esc(it.name || 'Piece')}</h2><p class="muted">${esc([it.brand, it.model, it.sub || it.cat].filter(Boolean).join(' · '))}</p>
+    const list = shown; if (T.idx >= list.length) T.idx = 0;
+    // the card keeps its piece and its fields while you tap (a filled piece would otherwise jump to the next one)
+    const pin = T.qId && S.byId[T.qId] && inCloset(S.byId[T.qId]) ? S.byId[T.qId] : null, pinAt = pin ? list.findIndex(y => y.it.id === pin.id) : -1;
+    const x = pin ? { it: pin, miss: todoMissing(pin) } : list[T.idx], n = list.length + (pin && pinAt < 0 ? 1 : 0), at = pin && pinAt >= 0 ? pinAt : T.idx;
+    if (x && !pin) { T.qId = x.it.id; T.qKs = [...new Set(x.miss.map(m => TD_OF[m[0]]).filter(Boolean))]; }
+    T.qAt = at;
+    body = x ? (() => { const it = x.it, ks = T.qKs || [], care = x.miss.some(m => m[0] === 'care');
+      return `<div class="tdone${quick ? ' tdquick' : ''}"><div class="tdonep">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="muted">No photo</span>'}</div><div class="tdonef"><p class="muted">${at + 1} of ${n}</p><h2>${esc(it.name || 'Piece')}</h2><p class="muted">${esc([it.brand, it.model, it.sub || it.cat].filter(Boolean).join(' · '))}</p>
         ${(() => { const b = bankFor(it, bankRecs); return b.length ? `<div class="field"><label>From your bank</label><div class="bprow">${b.map(t => bankChip(it, t)).join('')}</div><p class="muted">Tap the purchase of this piece: it fills in the price and the date.</p></div>` : ''; })()}
-        ${ks.map(k => `<div class="field"><label>${tdField(k)[1]}</label>${input(it, k)}${sugBtn(it, k)}${k === 'bought' ? boughtPick(it.id, T.bpY) : ''}</div>`).join('')}
+        ${ks.map(k => { const ch = tdChoices(it, k); return `<div class="field"><label>${tdField(k)[1]}</label>${ch}${ch && TD_MULTI[k] ? '' : input(it, k, ch ? 'Other ' + tdField(k)[1].toLowerCase() : '')}${k === 'size' || TD_MULTI[k] ? '' : sugBtn(it, k)}${k === 'bought' ? boughtPick(it.id, T.bpY) : ''}</div>`; }).join('')}
         ${care ? `<div class="field"><label>Care</label>${sugBtn(it, 'care') || '<span class="muted">Set the care symbols in the editor.</span>'}</div>` : ''}
         ${x.miss.some(m => m[0] === 'photo' || m[0] === 'check' || m[0] === 'new') ? `<p class="muted">Also: ${esc(x.miss.filter(m => ['photo', 'check', 'new'].includes(m[0])).map(m => m[1]).join(', '))}. <button class="chip link" data-item="${esc(it.id)}">Open the editor</button></p>` : ''}
         <div class="setbtns"><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-item="${esc(it.id)}">Full editor</button></div></div></div>`; })() : '';
@@ -3954,7 +3995,11 @@ function renderTodo(host) {
   }
   const bulkFields = TD_FIELDS.filter(f => f[0] !== 'name');
   const sgv = T.view === 'sugg';
-  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${pieces.length} to do${sgn ? ` · ${sgn} ${sgn === 1 ? 'suggestion' : 'suggestions'}` : ''}</span></div>
+  const askChip = (k, on, off) => `<button type="button" class="chip" data-tdask="${k}" aria-pressed="${!!S.prefs[TD_ASK[k]]}">${S.prefs[TD_ASK[k]] ? on : off}</button>`;
+  const quickHTML = `<div class="viewhead tdqhead"><h1>Quick fill</h1><span class="sub">${pieces.length ? `${pieces.length} left · about ${Math.max(1, Math.round(pieces.length * 6 / 60))} min` : 'all done'}</span>
+    <span class="tdqtools">${askChip('price', 'Asks what you paid', 'Skips what you paid')}${askChip('bought', 'Asks when you bought it', 'Skips when you bought it')}<button type="button" class="chip link" data-tdview="tiles">All of To do</button></span></div>
+    ${pieces.length ? `${lists}${body}` : `<div class="empty"><p>Every piece in your closet has its details. Nice.</p></div>`}`;
+  host.innerHTML = quick ? quickHTML : `<div class="viewhead"><h1>To do</h1><span class="sub">${pieces.length} to do${sgn ? ` · ${sgn} ${sgn === 1 ? 'suggestion' : 'suggestions'}` : ''}</span></div>
     ${pieces.length || sgn ? `<div class="tools tdtools">
       <div class="seg" role="group" aria-label="View">${[...(pieces.length ? TD_VIEWS : []), ...(sgn ? [['sugg', `✨<span class="sglbl"> Suggestions</span> <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
       ${sgv || !pieces.length ? '' : `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${TD_GROUPS.map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -3970,9 +4015,19 @@ function renderTodo(host) {
   const takeSug = async (ids, label) => { const list = []; for (const id of ids) { const it = S.byId[id]; if (!it) continue; const patch = {}; for (const m of todoMissing(it)) { const k = TD_OF[m[0]]; if (k && tdEmpty(it, k)) { const v = tdSuggest(it, k); if (v != null) patch[k] = v; } if (m[0] === 'care') { const v = tdSuggest(it, 'care'); if (v) patch.care = v; } } if (Object.keys(patch).length) list.push([id, patch]); } if (!list.length) return toast('No suggestions for these pieces yet'); await tdBulk(list, label); toast(`Filled in ${list.length} ${list.length === 1 ? 'piece' : 'pieces'}. Undo is in the toast.`); };
   host.onclick = async e => {
     const t = e.target;
-    const bg = t.closest('[data-tdbankgo]'); if (bg) { T.bankOnly = bg.dataset.tdbankgo !== 'off'; if (T.bankOnly) { T.field = 'all'; T.view = 'one'; } T.idx = 0; return rerender(); }
-    const f = t.closest('[data-tfield]'); if (f) { T.bankOnly = false; T.field = f.dataset.tfield; T.idx = 0; pref.set('todoField', T.field); return rerender(); }
-    const v = t.closest('[data-tdview]'); if (v) { T.view = v.dataset.tdview; T.idx = 0; if (T.view !== 'sugg') pref.set('todoView', T.view); return rerender(); }
+    const bg = t.closest('[data-tdbankgo]'); if (bg) { T.bankOnly = bg.dataset.tdbankgo !== 'off'; if (T.bankOnly) { T.field = 'all'; T.view = 'one'; } T.idx = 0; T.qId = null; return rerender(); }
+    const f = t.closest('[data-tfield]'); if (f) { T.bankOnly = false; T.field = f.dataset.tfield; T.idx = 0; T.qId = null; pref.set('todoField', T.field); return rerender(); }
+    const v = t.closest('[data-tdview]'); if (v) { if (S.clQuick) { S.clQuick = false; T.view = T.preQ || pref.get('todoView', 'tiles'); T.preQ = null; } else T.view = v.dataset.tdview; T.idx = 0; T.qId = null; if (T.view !== 'sugg') pref.set('todoView', T.view); return rerender(); }
+    const ask = t.closest('[data-tdask]'); if (ask) { T.idx = 0; T.qId = null; return DB.savePrefs({ [TD_ASK[ask.dataset.tdask]]: !S.prefs[TD_ASK[ask.dataset.tdask]] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
+    // a tap choice in the one by one card: saved right away (Undo in the toast list), a list field toggles the value
+    const pk = t.closest('[data-tdpick]');
+    if (pk) {
+      const id = pk.dataset.tdpick, k = pk.dataset.k, v2 = pk.dataset.v, mk = TD_MULTI[k]; if (!S.byId[id]) return;
+      for (const el of host.querySelectorAll('.tdone [data-tdin]')) if (el.dataset.k !== k) await saveCell(el);
+      const cur = [].concat(S.byId[id][mk] || []), has = mk && cur.some(c => norm(c) === norm(v2));
+      try { await tdSave(id, mk ? { [mk]: has ? cur.filter(c => norm(c) !== norm(v2)) : [...cur, v2] } : { [k]: v2 }, `${tdField(k)?.[1] || k}: ${v2}`); } catch (err) { saveErr(err, 'Could not save. Try again.'); }
+      return rerender();
+    }
     const dst = t.closest('[data-cldupstay], [data-cldupph]');
     if (dst) { const key = dst.dataset.cldupstay || dst.dataset.cldupph, c = CL_DUP[key] ||= { stay: 'keep', photo: 'keep' };
       if (dst.dataset.cldupstay) { const was = c.stay; c.stay = dst.dataset.v; if (c.photo === was) c.photo = c.stay; } else c.photo = dst.dataset.v; return rerender(); }
@@ -4044,8 +4099,9 @@ function renderTodo(host) {
       const list = ids.map(id => [id, { [k]: f2[2] === 'list' ? [...new Set([...(S.byId[id]?.[k] || []), ...val])] : val }]);
       await tdBulk(list, `Set ${f2[1].toLowerCase()} for ${ids.length} pieces`); T.sel.clear(); return toast(`${f2[1]} set for ${ids.length} ${ids.length === 1 ? 'piece' : 'pieces'}. Undo is in the toast.`);
     }
-    if (t.closest('[data-tdnext]')) { for (const el of host.querySelectorAll('.tdone [data-tdin]')) await saveCell(el); T.idx++; return rerender(); }
-    if (t.closest('[data-tdprev]')) { T.idx = Math.max(0, T.idx - 1); return rerender(); }
+    // Next: past this piece in the list (a piece that is now complete left the list, so the next one already sits at its place)
+    if (t.closest('[data-tdnext]')) { for (const el of host.querySelectorAll('.tdone [data-tdin]')) await saveCell(el); const p = S.byId[T.qId], still = p && todoMissing(p).some(m => T.field === 'all' || m[0] === T.field); T.idx = (T.qAt || 0) + (still ? 1 : 0); T.qId = null; return rerender(); }
+    if (t.closest('[data-tdprev]')) { T.idx = Math.max(0, T.qAt - 1); T.qId = null; return rerender(); }
     if (t.closest('.tdchk')) return;
     const it = t.closest('[data-item]'); if (it) openEditor(it.dataset.item);
   };
