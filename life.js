@@ -4121,7 +4121,7 @@ function scReplyTimer(p) {
 function scCreateTop() { const h = scFilmCard() + scTrendCard(); return h ? `<div class="scs-grid">${h}</div>` : ''; }
 const scTodayCard = () => scReplyCard() || scTrendCard();
 { const s = PAGES['social/ideas']?.segs?.[0]; if (s && !s.top) s.top = scCreateTop; }
-{ const o = PAGES['social/today']?.render; if (o) PAGES['social/today'].render = h => { o(h); try { const c = scTodayCard(); if (c) h.querySelector('.viewhead')?.insertAdjacentHTML('afterend', `<div class="scs-grid">${c}</div>`); } catch (e) { console.error(e); } }; }
+{ const o = PAGES['social/today']?.render; if (o) PAGES['social/today'].render = h => { o(h); try { const c = scTodayCard(); if (c) (h.querySelector('[data-rdmore]') || h.querySelector('.viewhead'))?.insertAdjacentHTML('afterend', `<div class="scs-grid">${c}</div>`); } catch (e) { console.error(e); } }; }
 { const o = todayExtras; todayExtras = () => { const out = o(); try { const c = scTodayCard(); if (c) out.routines = `<div class="scs-grid">${c}</div>` + (out.routines || ''); } catch (e) { console.error(e); } return out; }; }
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('[data-scfd],[data-sctr],[data-scrp],[data-schook],[data-schsave],[data-scmk],[data-scfee]'); if (!b || !C) return; const d = b.dataset;
@@ -8874,21 +8874,80 @@ async function moveGoalSync() {
   try { g ? await save(g, { target: Math.round(toGo * 100) / 100, by }) : await create('fgoals', { name: 'Verhuizen', target: Math.round(toGo * 100) / 100, saved: 0, by }); C.toast(g ? 'Savings goal updated' : 'Savings goal Verhuizen is in Finance'); } catch { C.toast('Could not save. Please try again.'); }
 }
 document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-movemonth]') || !/^\d{4}-\d{2}$/.test(t.value)) return; C.savePrefs({ move: { ...(C.prefs().move || {}), month: t.value } }).catch(() => C.toast('Could not save.')); });
-// Home (H1/N1): the chore of now big, rooms as rings with how fresh they are
-function homeNowHTML(q15, mm) {
-  const c = q15[0]; if (!c) return `<section class="panel hnow empty"><small>Now</small><b>✨ All caught up</b><span>Nothing due. Enjoy your home.</span></section>`;
-  const steps = String(c.steps || '').split('\n').map(x => x.trim()).filter(Boolean);
-  return `<section class="panel hnow"><small>Now · ${mm} minutes</small><b>${esc(itemEmo(c))} ${esc(titleOf(c))}</b>${steps.length ? `<span>${esc(steps.slice(0, 5).join(' · '))}</span>` : q15.length > 1 ? `<span>then ${esc(q15.slice(1).map(titleOf).join(', '))}</span>` : ''}<div class="dbtns"><button class="btn small" data-chrun="${c.id}">⏱ Start</button><button class="btn small" data-act="open" data-id="${c.id}">Open</button></div></section>`;
-}
 // how fresh one chore keeps a room: 100% right after you did it, falling day by day to 0 when it is due (never done counts as 0)
 const choreFresh = (c, t = today()) => c.last ? Math.max(0, Math.min(1, 1 - diffDays(c.last, t) / (FREQ[c.freq] || 7))) : 0;
-function homeRoomsHTML() {
-  const t = today(), ch = recs('chores'), rooms = [...new Set(ch.flatMap(c => [].concat(c.space || [])).filter(Boolean))].slice(0, 8);
-  if (!rooms.length) return '';
-  const ROOM_EMO = [[/bath|badkamer|toilet|wc/i, '🛁'], [/kitchen|keuken/i, '🍳'], [/bed|slaap/i, '🛏'], [/living|woon|lounge/i, '🛋'], [/hall|gang|entree/i, '🚪'], [/laundry|was/i, '🧺'], [/office|werk|desk/i, '💻']];
-  return `<section class="panel hrooms"><h3 class="mh">Rooms</h3><div class="hrgrid">${rooms.map(rm => { const l = ch.filter(c => [].concat(c.space || []).includes(rm)), pct = l.length ? Math.round(100 * l.reduce((n, c) => n + choreFresh(c, t), 0) / l.length) : 100;
-    return `<button type="button" class="hroom" data-act="go" data-v="home/chores"><span class="ring" style="background:conic-gradient(#4e8a6a ${pct * 3.6}deg, var(--line) 0)"><i>${(ROOM_EMO.find(([re]) => re.test(rm)) || [0, '🏠'])[1]}</i></span><b>${esc(rm)}</b><small>${pct}% fresh</small></button>`; }).join('')}</div></section>`;
+// Home overview (redesign, DESIGN "Whole-app redesign"): three numbers, the chore of now (Done / Later / Skip), rooms with how-fresh rings,
+// "I have 5 / 15 / 30 min", this week's chores, rooms with photos and the moving list. Everything else stays below under "More for your home".
+const RDH_ROOM_IC = [[/bath|badkamer|toilet|wc/i, 'bath'], [/kitchen|keuken/i, 'pan'], [/bed|slaap/i, 'bed'], [/living|woon|lounge/i, 'sofa'], [/hall|gang|entree/i, 'door'], [/laundry|was/i, 'basket'], [/office|werk|desk/i, 'laptop'], [/balkon|balcony|garden|tuin/i, 'plant'], [/schoonmaak|clean/i, 'spray']];
+const rdhRoomIc = rm => svg(IC[(RDH_ROOM_IC.find(([re]) => re.test(rm || '')) || [0, 'house'])[1]] || P.house);
+const rdhOpen = (t = today()) => recs('chores').filter(c => c.last !== t && choreDue(c) <= t);
+const rdhNow = (t = today()) => rdhOpen(t).sort((a, b) => hmOver(b, t) - hmOver(a, t) || hmMinsOf(a) - hmMinsOf(b))[0] || null;
+const rdhAgo = d => { const n = diffDays(d, today()); return n >= 60 ? plural(Math.round(n / 30.4), 'month') : n >= 14 ? plural(Math.round(n / 7), 'week') : plural(n, 'day'); };
+const rdhDay = d => fromISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const rdhNum = (v, l, go) => `<button type="button" class="rd-num" data-act="go" data-v="${go}"><b>${v}</b><small>${esc(l)}</small></button>`;
+function rdhNums(t) {
+  const open = rdhOpen(t), wk = weekMon(t), days = diffDays(wk, t) + 1;
+  const logged = recs('houselog').filter(r => r.date >= wk && r.date <= t), seen = new Set(logged.map(r => r.chore).filter(Boolean));
+  const mins = logged.reduce((n, r) => n + (num(r.minutes) || 0), 0) + recs('chores').filter(c => c.last && c.last >= wk && c.last <= t && !seen.has(c.id)).reduce((n, c) => n + (num(c.lastMins) || hmMinsOf(c)), 0);
+  const waiting = open.filter(c => hmOver(c, t) >= 7).length;
+  return `<div class="rd-nums">${rdhNum(open.length, open.length === 1 ? 'chore today' : 'chores today', 'home/chores')}${rdhNum(`${Math.round(mins / days)} min`, 'a day this week', 'home/houselog')}${rdhNum(waiting, 'waiting a while', 'home/chores')}</div>`;
 }
+function rdhHero(t) {
+  const c = rdhNow(t);
+  if (!c) {
+    const nx = recs('chores').filter(x => x.last !== t).sort((a, b) => choreDue(a).localeCompare(choreDue(b)))[0];
+    return `<section class="rd-hero rdh-hero"><small>Now</small><h3>All caught up</h3><p>${nx ? `Next: ${esc(titleOf(nx))}, ${esc(relDay(choreDue(nx)))}.` : 'Add your chores with how often they need doing; the one for now shows up here.'}</p><div class="rd-btns"><button class="rd-btn" data-act="go" data-v="home/chores">${recs('chores').length ? 'All chores' : 'Add chores'}</button></div></section>`;
+  }
+  const steps = String(c.steps || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return `<section class="rd-hero rdh-hero"><small>Now · ${hmMinsOf(c)} min</small><button type="button" class="rd-t rdh-ttl" data-act="open" data-id="${c.id}">${esc(titleOf(c))}</button><p>${esc([c.freq, c.last ? 'last on ' + rdhDay(c.last) : 'not done yet'].filter(Boolean).join(' · '))}</p>${steps.length ? `<p class="rdh-steps">${esc(steps.slice(0, 5).join(' · '))}</p>` : ''}
+    <div class="rd-btns"><button class="rd-btn" data-rdh="done" data-id="${c.id}">Done</button><button class="rd-btn ghost" data-rdh="later" data-id="${c.id}">Later</button><button class="rd-btn ghost" data-rdh="skip" data-id="${c.id}">Skip</button><button class="rd-btn ghost rdh-timer" data-chrun="${c.id}" aria-label="Start with a timer">${svg(IC.timer)}</button></div></section>`;
+}
+function rdhRings(t) {
+  const ch = recs('chores'), rooms = [...new Set(ch.flatMap(c => [].concat(c.space || [])).filter(Boolean))].slice(0, 9);
+  if (!rooms.length) return '';
+  return `<div class="rd-lab"><span>Rooms · how fresh</span><button type="button" data-act="go" data-v="home/chores">Open ›</button></div><div class="rdh-rings">${rooms.map(rm => {
+    const l = ch.filter(c => [].concat(c.space || []).includes(rm)), pct = Math.round(100 * l.reduce((n, c) => n + choreFresh(c, t), 0) / l.length);
+    const col = pct >= 35 ? 'var(--rd-ok)' : pct >= 10 ? 'var(--rdh-amber)' : 'var(--rdh-rust)';
+    return `<button type="button" class="rdh-ring" data-act="go" data-v="home/chores"><span class="rdh-r" style="--p:${Math.max(3, pct)};--c:${col}"><i>${rdhRoomIc(rm)}</i></span><b>${esc(rm)}</b><small>${pct}% fresh</small></button>`; }).join('')}</div>`;
+}
+function rdhHave() {
+  if (!recs('chores').length) return '';
+  const b = hmBudget(), { due, out, m } = hmPick(b);
+  const line = !due.length ? '<span class="muted">Nothing due. Enjoy the free time.</span>'
+    : !out.length ? `<span class="muted">Nothing fits in ${b} min. The shortest is ${esc(titleOf(due.slice().sort((x, y) => hmMinsOf(x) - hmMinsOf(y))[0]))}.</span>`
+    : `<span class="rdh-pick">${esc(out.map(titleOf).join(' · '))}</span><button type="button" class="rdh-go" data-hmstart>${m} min ›</button>`;
+  return `<div class="rd-lab"><span>I have…</span></div><section class="rd-card rdh-have"><div class="seg rdh-seg" role="group" aria-label="Minutes">${[5, 15, 30].map(v => `<button type="button" data-hmmins="${v}" aria-pressed="${b === v}">${v} min</button>`).join('')}</div><div class="rdh-line">${line}</div></section>`;
+}
+function rdhWeek(t) {
+  const all = recs('chores');
+  if (!all.length) return `<div class="rd-lab"><span>This week</span></div><div class="rd-rows"><div class="rd-row"><span class="rd-ic">${svg(P.broom)}</span><span class="rd-m"><b>No chores yet</b><span>Add them with how often they need doing.</span></span><button class="rd-btn" data-act="new" data-v="chores">Add</button></div></div>`;
+  const end = addDays(weekMon(t), 6), l = all.filter(c => c.last !== t && choreDue(c) <= end).sort((a, b) => choreDue(a).localeCompare(choreDue(b)) || hmOver(b, t) - hmOver(a, t));
+  const row = (c, i) => {
+    const o = hmOver(c, t), due = choreDue(c), late = o >= 7;
+    const sub = late ? (c.last ? `${rdhAgo(c.last)} · been waiting` : 'never done · been waiting') : o > 0 ? `${plural(o, 'day')} late · ${(c.freq || '').toLowerCase()}` : `${due === t ? 'Today' : dayName(due)} · ${(c.freq || '').toLowerCase()}`;
+    return `<div class="rd-row"><span class="rd-ic rdh-t${late ? 3 : 1 + (i % 2)}">${rdhRoomIc([].concat(c.space || [])[0])}</span><button type="button" class="rd-m" data-act="open" data-id="${c.id}"><b>${esc(titleOf(c))}</b><span class="${late ? 'rdh-late' : ''}">${esc(sub.replace(/ · $/, ''))}</span></button><button type="button" class="rdh-tick" data-act="quick" data-id="${c.id}" aria-label="Done: ${esc(titleOf(c))}"></button></div>`;
+  };
+  return `<div class="rd-lab"><span>This week</span><button type="button" data-act="go" data-v="home/chores">All ${all.length} ›</button></div>${l.length ? `<div class="rd-rows rdh-week">${l.slice(0, 6).map(row).join('')}</div>` : `<div class="rd-rows"><div class="rd-row"><span class="rd-ic rdh-t1">${svg(P.check)}</span><span class="rd-m"><b>Nothing left this week</b><span>Your home is in good shape.</span></span></div></div>`}`;
+}
+function rdhRooms() {
+  const inv = recs('inventory');
+  const lab = `<div class="rd-lab"><span>Your rooms</span><button type="button" data-act="go" data-v="home/inventory">Moving list${inv.length ? ' ' + inv.length : ''} ›</button></div>`;
+  if (!inv.length) return lab + `<div class="rd-rows"><div class="rd-row"><span class="rd-ic">${svg(P.box)}</span><span class="rd-m"><b>Your moving list is empty</b><span>Start with a starter list per room.</span></span><button class="rd-btn" data-act="invstart">Start</button></div></div>`;
+  const rooms = [...new Set(inv.map(i => i.room || 'Overig'))].sort((a, b) => ROOMS.indexOf(a) - ROOMS.indexOf(b));
+  return lab + `<div class="rdh-rooms">${rooms.map(rm => {
+    const l = inv.filter(i => (i.room || 'Overig') === rm), want = l.filter(i => INV_WANT.includes(invStatus(i))), ph = (want.find(i => i.photo) || l.find(i => i.photo))?.photo;
+    return `<button type="button" class="rdh-room" data-act="go" data-v="home/inventory"><span class="rdh-rimg">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<i>${rdhRoomIc(rm)}</i></span><span class="rdh-rt"><b>${esc(rm)}</b><small>${want.length ? `${want.length} to get` : plural(l.length, 'thing')}</small></span></button>`; }).join('')}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-rdh]'); if (!b || !C) return;
+  const c = L.byId[b.dataset.id]; if (!c) return; const t = today(), k = b.dataset.rdh; b.disabled = true;
+  try {
+    if (k === 'done') { const prev = c.last || ''; L.noFollow = true; try { await create('houselog', { date: t, chore: c.id, name: titleOf(c), room: hmLogRoom(c), minutes: hmMinsOf(c) }); await save(L.byId[c.id] || c, { last: t, prevLast: prev }); } finally { L.noFollow = false; } C.toast(`✨ ${titleOf(c)} done`); }
+    if (k === 'later') { await save(c, { plan: addDays(t, 1) }); C.toast(`${titleOf(c)} moved to tomorrow`); }
+    if (k === 'skip') { const d = addDays(t, FREQ[c.freq] || 7); await save(c, { plan: d }); C.toast(`Skipped this time. Back on ${rdhDay(d)}`); }
+  } catch (err) { failed(err); }
+  C.render();
+});
 function homeToday(host) {
   const t = today();
   const chores = recs('chores').filter(c => choreDue(c) <= t).sort((a, b) => choreDue(a).localeCompare(choreDue(b)));
@@ -8901,10 +8960,12 @@ function homeToday(host) {
   const must = sortList(wish.filter(i => ['Must-have', 'Eerste week'].includes(i.priority)), KINDS.inventory, 'room');
   const wishCost = wish.reduce((s, i) => s + (num(i.budget ?? i.price) || 0), 0);
   const wty = recs('inventory').filter(i => i.warranty && i.warranty >= t && i.warranty <= addDays(t, 90)).sort((a, b) => a.warranty.localeCompare(b.warranty));
-  // a quarter of an hour a day: the due chores that fit in about 15 minutes
-  const q15 = []; let mm = 0; for (const c of chores) { const m = num(c.mins) || 10; if (mm + m <= 15 || !q15.length) { q15.push(c); mm += m; } }
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
-  host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>${hmHomeCards()}
+  const more = [hmGuestCard(), hmLaundryCard(), hmSeasonCard(), hmStockCard(), hmDeclutterCard(), hmInvCard()].join('');
+  host.innerHTML = `${head('Today')}<div class="rdh">${rdhNums(t)}
+  <div class="rdh-top"><div class="rdh-hero-a">${rdhHero(t)}</div><div class="rdh-rings-a">${rdhRings(t)}</div><div class="rdh-have-a">${rdhHave()}</div></div>
+  <div class="rdh-wk">${rdhWeek(t)}</div><div class="rdh-rm">${rdhRooms()}</div></div>
+  <div class="rd-lab rdh-morelab" data-rdmore><span>More for your home</span></div>${more ? `<div class="hmgrid">${more}</div>` : ''}
   <div class="panels kpanels hmpanels">
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
       return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? plural(inv.length, 'thing') : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
@@ -9221,26 +9282,83 @@ function lifeIdeas() {
   const have = new Set(recs('cideas').map(x => norm(x.name)));
   return out.filter(([, n]) => !have.has(norm(n))).slice(0, 6);
 }
-// Social (S2/O2): the post of today big, then the content week
-function socialTopHTML(upcoming) {
-  const t = today(), p = upcoming.find(x => x.date === t) || upcoming[0], wk = weekStart(0), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), posts = recs('posts');
-  const card = p ? `<section class="panel hnow"><small>${p.date === t ? 'Post today' : 'Next post · ' + esc(relDay(p.date))}${p.time ? ' · ' + esc(p.time) : ''}</small><b>📲 ${esc(titleOf(p))}${p.format ? ` <span class="muted">(${esc(p.format)})</span>` : ''}</b><span>${esc([p.stage, [].concat(p.platforms || []).join(' + ')].filter(Boolean).join(' · '))}</span><div class="dbtns"><button class="btn small" data-act="open" data-id="${p.id}">Open</button></div></section>` : `<section class="panel hnow empty"><small>Next post</small><b>Nothing planned</b><div class="dbtns"><button class="btn small" data-act="new" data-v="posts">Plan a post</button></div></section>`;
-  const cal = `<section class="panel scal"><div class="lph3"><h3 class="mh">Content this week</h3><button class="chip link" data-act="go" data-v="social/plan">Planning</button></div><div class="kwdays">${days.map(d => { const l = posts.filter(x => x.date === d); return `<button type="button" class="kwday ${d === t ? 'on' : ''}" data-act="go" data-v="social/plan"><b>${esc(dayName(d))}</b>${l.length ? l.slice(0, 2).map(x => `<span>${x.stage === 'Posted' ? '✓' : '📲'} ${esc(titleOf(x))}</span>`).join('') : '<span class="muted">·</span>'}</button>`; }).join('')}</div></section>`;
-  return `<div class="ktop">${card}${cal}</div>${socialPipeHTML()}`;
+// Social overview (redesign, DESIGN "Whole-app redesign"): three numbers, the next post as a big photo card, the pipeline above
+// the content of this week, ideas and the last posts. Everything else stays below under "More for your content".
+const rdsPosted = () => recs('posts').filter(p => p.stage === 'Posted' && p.date).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+// your best time: the half hour with the most views on average (at least 3 posts in it), from your posted posts
+function rdsBest() {
+  const l = recs('posts').filter(p => p.stage === 'Posted' && /^\d{1,2}:\d{2}/.test(p.time || '') && reach(p));
+  if (l.length < 3) return '';
+  const g = groupAvg(l, p => { const [h, m] = String(p.time).split(':').map(Number); return `${String(h).padStart(2, '0')}:${m < 30 ? '00' : '30'}`; });
+  return (g.find(x => x.n >= 3) || g[0])?.k || '';
 }
-// the pipeline: every stage as a card (to swipe on a phone), with the posts in it
-function socialPipeHTML() {
-  const ideas = postIdeas(), posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date || '') >= addDays(today(), -7));
-  const st = [['💡', 'Idea', ideas, 'social/ideas'], ...[['✍️', 'Scripting'], ['🎬', 'Filming'], ['✂️', 'Editing'], ['📅', 'Scheduled'], ['📲', 'Posted']].map(([e, s]) => [e, s, posts.filter(p => (p.stage || 'Planned') === s || (s === 'Scripting' && p.stage === 'Planned')), 'social/posts'])];
-  return `<section class="panel spipe"><div class="lph3"><h3 class="mh">Pipeline</h3><button class="chip link" data-act="go" data-v="social/posts">All posts</button></div><div class="spcards">${st.map(([e, s, l, go]) => `<button type="button" class="spcard" data-act="go" data-v="${go}"><b>${e} ${esc(s === 'Scripting' ? 'Script' : s === 'Filming' ? 'Film' : s === 'Editing' ? 'Edit' : s)}</b><span class="spn">${l.length}</span>${l.slice(0, 3).map(x => `<small>${esc(titleOf(x))}</small>`).join('')}</button>`).join('')}</div></section>`;
+function rdsNums() {
+  const posted = rdsPosted(), last = posted.filter(p => num(p.likes) != null).slice(0, 10), avg = last.length ? Math.round(last.reduce((n, p) => n + num(p.likes), 0) / last.length) : null, best = rdsBest();
+  return `<div class="rd-nums">${rdhNum(posted.length.toLocaleString('en-GB'), posted.length === 1 ? 'post' : 'posts', 'social/feed')}${rdhNum(avg == null ? '–' : avg.toLocaleString('en-GB'), `avg likes · last ${last.length || 10}`, 'social/insights')}${rdhNum(best || '–', 'your best time', 'social/insights')}</div>`;
 }
+function rdsNextOf(t = today()) {
+  const open = recs('posts').filter(p => p.stage !== 'Posted');
+  const dated = open.filter(p => p.date && p.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
+  const undated = dated ? null : open.filter(p => !p.date).sort((a, b) => (a.created || 0) - (b.created || 0))[0];
+  const idea = dated || undated ? null : postIdeas()[0];
+  return { p: dated || undated || idea || null, dated: !!dated, idea: !!idea };
+}
+function rdsHero(t) {
+  const { p, dated, idea } = rdsNextOf(t), best = rdsBest(), back = p?.photo || rdsPosted().find(x => x.photo)?.photo;
+  const img = back ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(back))}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  const small = !p ? 'Next post' : dated ? `Next · ${relDay(p.date)}${p.time ? ' · ' + p.time : ''}` : idea ? 'Next · from your ideas' : 'Next · not planned yet';
+  const main = !p ? '<button class="rd-btn" data-act="new" data-v="posts">Plan a post</button>'
+    : dated ? `<button class="rd-btn" data-act="open" data-id="${p.id}">Open</button>`
+    : idea ? `<button class="rd-btn" data-act="mkpost" data-id="${p.id}">Make it a post</button>`
+    : best ? `<button class="rd-btn" data-rdsplan="${p.id}">Plan for ${esc(best)}</button>` : `<button class="rd-btn" data-act="open" data-id="${p.id}">Plan it</button>`;
+  return `<section class="rds-hero${img ? '' : ' noimg'}">${img}<div class="rds-ov"><small>${esc(small)}</small>${p ? `<button type="button" class="rds-ttl" data-act="open" data-id="${p.id}">${esc(titleOf(p))}</button>` : '<b class="rds-ttl">Nothing planned</b>'}<div class="rd-btns">${main}<button class="rd-btn ghost" data-act="go" data-v="social/posts">Film list</button></div></div></section>`;
+}
+function rdsPipe(t) {
+  const ideas = postIdeas(), posts = recs('posts'), posted = rdsPosted();
+  const inSt = l => posts.filter(p => l.includes(p.stage || 'Planned'));
+  const script = inSt(['Idea', 'Planned', 'Scripting']), film = inSt(['Filming', 'Editing', 'Scheduled']);
+  const names = l => l.slice(0, 2).map(titleOf).join(', ');
+  const fd = posts.filter(p => p.stage !== 'Posted' && p.filmOn && p.filmOn >= t).sort((a, b) => a.filmOn.localeCompare(b.filmOn))[0];
+  const st = [['Idea', IC.bulb, ideas.length, names(ideas) || 'save an idea', 'social/ideas', 'var(--rdh-amber)'], ['Script', P.pen, script.length, names(script) || 'nothing to write', 'social/posts', 'var(--rds-rose)'],
+    ['Film', IC.video, film.length, fd ? `film day ${dayName(fd.filmOn)}` : names(film) || 'nothing to film', 'social/posts', 'var(--rds-violet)'], ['Posted', P.check, posted.length, posted[0] ? `last: ${relDay(posted[0].date)}` : 'nothing yet', 'social/feed', 'var(--rd-ok)']];
+  return `<div class="rd-lab"><span>Pipeline</span><button type="button" data-act="go" data-v="social/posts">Board ›</button></div><div class="rds-pipe">${st.map(([l, ic, n, sub, go, col]) => `<button type="button" class="rds-pc" data-act="go" data-v="${go}" style="--c:${col}"><span class="rds-ph">${svg(ic)}${l}</span><b>${n.toLocaleString('en-GB')}</b><i></i><small>${esc(sub)}</small></button>`).join('')}</div>`;
+}
+function rdsWeek(t) {
+  const wk = weekMon(t), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), posts = recs('posts');
+  return `<div class="rd-lab"><span>Content this week</span><button type="button" data-act="go" data-v="social/plan">Plan ›</button></div><div class="rds-week">${days.map(d => {
+    const l = posts.filter(p => p.date === d), p = l.find(x => x.photo) || l[0], film = posts.some(x => x.filmOn === d && x.stage !== 'Posted');
+    const tile = p ? `<button type="button" class="rds-s${p.photo ? ' f' : ''}" data-act="open" data-id="${p.id}" aria-label="${esc(titleOf(p))}">${p.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy" onerror="this.remove()">` : svg(P.phone)}</button>`
+      : `<button type="button" class="rds-s" data-act="go" data-v="social/plan" aria-label="Plan ${esc(dayName(d))}">${film ? svg(IC.clapper) : svg(P.plus)}</button>`;
+    const tag = p ? (p.stage === 'Posted' ? 'posted' : p.time || 'post') : film ? 'film day' : '';
+    return `<div class="rds-d${d === t ? ' on' : ''}"><small>${esc(dayName(d))}</small><b>${Number(d.slice(8))}</b>${tile}<em>${esc(tag)}</em></div>`; }).join('')}</div>`;
+}
+function rdsIdeas(skip) {
+  const l = postIdeas().filter(x => x.id !== skip), show = l.slice(0, 3);
+  const lab = `<div class="rd-lab"><span>Ideas · ${l.length}</span><button type="button" data-act="go" data-v="social/ideas">All ›</button></div>`;
+  if (!show.length) return lab + `<div class="rd-rows"><div class="rd-row"><span class="rd-ic rds-i0">${svg(IC.bulb)}</span><span class="rd-m"><b>No ideas saved</b><span>Save ideas so they are ready when you plan.</span></span><button class="rd-btn" data-act="new" data-v="cideas">Add</button></div></div>`;
+  const ICS = [IC.bulb, P.hanger, IC.scissors];
+  return lab + `<div class="rd-rows rds-ideas" style="--n:${show.length}">${show.map((x, i) => `<div class="rd-row"><span class="rd-ic rds-i${i}">${svg(ICS[i])}</span><button type="button" class="rd-m" data-act="open" data-id="${x.id}"><b>${esc(titleOf(x))}</b><span>${esc([x.format, [].concat(x.platforms || []).join(' + ')].filter(Boolean).join(' · ') || x.desc || 'idea')}</span></button></div>`).join('')}</div>`;
+}
+function rdsLast() {
+  const l = rdsPosted().filter(p => p.photo).slice(0, 6);
+  if (!l.length) return '';
+  return `<div class="rd-lab"><span>Your last posts</span><button type="button" data-act="go" data-v="social/feed">Instagram ›</button></div><div class="rds-grid">${l.map(p => `<button type="button" class="rds-g" data-act="open" data-id="${p.id}" aria-label="${esc(titleOf(p))}"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy" onerror="this.remove()">${num(p.likes) != null ? `<span>${svg(P.heart)}${esc(short(num(p.likes)))}</span>` : ''}</button>`).join('')}</div>`;
+}
+// Plan for your best time: today when that time is still ahead, else tomorrow. She taps it herself, so it is her choice.
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-rdsplan]'); if (!b || !C) return;
+  const p = L.byId[b.dataset.rdsplan], best = rdsBest(); if (!p || !best) return;
+  const n = new Date(), now = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, d = now < best ? today() : addDays(today(), 1);
+  b.disabled = true;
+  try { await save(p, { date: d, time: best }); C.toast(`Planned for ${relDay(d)} at ${best}. Change it in the post.`); } catch (err) { failed(err); }
+  C.render();
+});
 function socialToday(host) {
   const t = today(), posts = recs('posts');
   const wk = weekStart(0), end = addDays(wk, 6);
   const upcoming = posts.filter(p => p.stage !== 'Posted' && p.date && p.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 8);
   const late = posts.filter(p => p.stage !== 'Posted' && p.date && p.date < t);
   const week = posts.filter(p => p.date >= wk && p.date <= end), posted = week.filter(p => p.stage === 'Posted').length;
-  const ideas = recs('cideas').filter(i => !['Dropped', 'Planned'].includes(i.status));
   const steps = posts.filter(p => p.stage !== 'Posted').flatMap(p => POST_STEPS.slice(0, 3).filter(([k, , upto]) => p[k] && p[k] <= addDays(t, 6) && !stepDone(p, upto)).map(([k, label]) => ({ p, k, label, on: p[k] }))).sort((a, b) => a.on.localeCompare(b.on));
   const untried = recs('stips').filter(x => !x.tried).sort((a, b) => String(a.id).localeCompare(String(b.id)));
   const tod = untried.length ? untried[Math.floor(fromISO(t).getTime() / 864e5) % untried.length] : null;
@@ -9252,10 +9370,14 @@ function socialToday(host) {
   const due = tasksDue(), nextTasks = recs('tasks').filter(x => !taskDone(x) && x.date && x.date > t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const projs = recs('projects').filter(p => p.status !== 'Completed').sort((a, b) => (a.end || '9').localeCompare(b.end || '9'));
   const pbar = p => { const ts = projTasks(p), pct = ts.length ? Math.round(100 * ts.filter(taskDone).length / ts.length) : 0; return `<div class="lrow"><button class="lmain" data-act="open" data-id="${p.id}"><b>${esc(titleOf(p))}</b><span>${esc(KINDS.projects.sub(p))}</span><span class="lprog"><i style="width:${pct}%"></i></span></button><span class="lside">${pct}%</span></div>`; };
-  host.innerHTML = `${head('Today')}${socialTopHTML(upcoming)}
+  const nx = rdsNextOf(t);
+  host.innerHTML = `${head('Today')}<div class="rds">${rdsNums()}
+  <div class="rds-top"><div class="rds-hero-a">${rdsHero(t)}</div><div class="rds-side">${rdsPipe(t)}${rdsWeek(t)}</div></div>
+  <div class="rds-id">${rdsIdeas(nx.idea ? nx.p?.id : '')}</div><div class="rds-ls">${rdsLast()}</div></div>
+  <div class="rd-lab rds-morelab" data-rdmore><span>More for your content</span></div>
   <div class="tiles lt3"><div class="tile tlink"${goAttr('social/plan')}><div class="k">This week</div><div class="v">${week.length}</div><div class="h">${posted} posted</div></div>
     ${accs.slice(0, 2).map(a => `<div class="tile tlink"${goAttr('social/insights')}><div class="k">${esc(a.platform || 'Account')}</div><div class="v">${(num(a.followers) || 0).toLocaleString('en-GB')}</div><div class="h">followers${a.freq ? ' · ' + esc(a.freq) : ''}</div></div>`).join('') || '<div class="tile tlink" data-act="go" data-v="social/brand" role="link" tabindex="0"><div class="k">Followers</div><div class="v">–</div><div class="h">add your accounts under Brand</div></div>'}</div>
-  <div class="panels">
+  <div class="panels rds-panels">
     ${(() => { const ideas = lifeIdeas(); return ideas.length ? panel('Ideas from your life', `<p class="lnone">Suggestions based on what happens in your app. Nothing is shared until you choose it.</p><div class="lrows">${ideas.map(([t, n]) => `<div class="lrow"><span class="lmain"><b>${esc(n)}</b><span>${esc(t)}</span></span><button class="btn small" data-act="lifeidea" data-v="${esc(n)}">Save</button></div>`).join('')}</div>`) : ''; })()}
     ${panel('Tasks', due.length || nextTasks.length ? `${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : quiet('Nothing due today.')}${nextTasks.length ? `<p class="dsub">Next</p><div class="lrows">${nextTasks.map(row).join('')}</div>` : ''}` : `${quiet('No open tasks with a date.')}<button class="btn small" data-act="new" data-v="tasks">Add a task</button>`, ['social/tasks', 'All tasks'])}
     ${projs.length ? panel('Projects', `<div class="lrows">${projs.slice(0, 5).map(pbar).join('')}</div>`, ['social/projects', 'All projects']) : ''}
@@ -9265,7 +9387,6 @@ function socialToday(host) {
     ${late.length ? panel('Past their date', `<div class="lrows">${late.slice(0, 5).map(row).join('')}</div>`, ['social/posts', 'All posts']) : ''}
     ${panel('Goals', goals.length ? `<div class="lrows">${goals.slice(0, 5).map(bar).join('')}</div>` : quiet('Set a goal per platform and track how close you are.'), ['social/goals', 'All goals'])}
     ${panel('Collabs', deals.length ? `<div class="lrows">${deals.slice(0, 5).map(row).join('')}</div>` : quiet('No brand deals running.'), ['social/collabs', 'All collabs'])}
-    ${panel('Ideas', ideas.length ? `<p class="lbig">${plural(ideas.length, 'idea')}</p><div class="lrows">${ideas.slice(0, 4).map(row).join('')}</div>` : quiet('Save ideas here so they are ready when you plan.'), ['social/ideas', 'All ideas'])}
   </div>`;
 }
 
