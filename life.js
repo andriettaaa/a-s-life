@@ -21581,6 +21581,7 @@ function secCard(key) {
 return {
   secCard: key => { try { return C && L.status === 'ok' ? secCard(key) : null; } catch (e) { console.error(e); return null; } },
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
+  ic: k => (IC[k] || P[k]) ? G(IC[k] || P[k]) : '',
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
   sections: SECTIONS.map(s => ({ key: s.key, label: s.label, icon: G(s.icon), groups: Object.fromEntries(Object.entries(s.groups || {}).map(([g, [l, ic]]) => [g, [l, G(ic)]])), subs: Object.fromEntries(Object.entries(s.subs || {}).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([k, [l, ic]]) => [k, [l, G(ic)]]))])), views: s.views.map(v => [vkey(s, v), v[1], G(v[2]), v[3] || '', v[4] || '', v[5] || '', v[6] || 0]) })),
   todoCount: sec => C ? todoCount(sec) : 0,
