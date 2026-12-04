@@ -21535,7 +21535,7 @@ function secCard(key) {
   if (key === 'kitchen') {
     const ms = recs('meals').filter(m => m.date === t), dn = ms.find(m => inSlot(m, 'Dinner')) || ms[ms.length - 1];
     const rec = dn && L.byId[[].concat(dn.recipe || [])[0]], rs = recs('recipes');
-    return { sub: dn ? `${titleOf(rec || dn)} ${inSlot(dn, 'Dinner') ? 'tonight' : 'today'}` : rs.length ? plural(rs.length, 'recipe') : 'Recipes, meals and groceries', cover: scPic(rec) || scPic(dn) || scPics(scNew(rs), 1)[0] || '' };
+    return { sub: dn ? `${titleOf(rec || dn)} ${inSlot(dn, 'Dinner') ? 'tonight' : 'today'}` : rs.length ? plural(rs.length, 'recipe') : 'Recipes, meals and groceries', cover: scPic(rec) || scPic(dn) || scPics(scNew(rs), 1)[0] || '', pool: scPics([...rs].sort(() => Math.random() - .5), 12) };
   }
   if (key === 'care') {
     const rn = routineNow(), done = rn.list.filter(routineDone).length, prods = recs('beauty').filter(skinUsable);
@@ -21551,7 +21551,7 @@ function secCard(key) {
   }
   if (key === 'home') {
     const ch = recs('chores'), due = ch.filter(c => choreDue(c) <= t).length;
-    return { sub: due ? plural(due, 'chore') + ' today' : ch.length ? 'all chores done' : 'Chores, plants and moving', cover: scPics(scNew([...recs('moodboard'), ...recs('inventory'), ...recs('plants'), ...recs('valuables')]), 1)[0] || '' };
+    return { sub: due ? plural(due, 'chore') + ' today' : ch.length ? 'all chores done' : 'Chores, plants and moving', cover: scPics(scNew([...recs('moodboard'), ...recs('inventory'), ...recs('plants'), ...recs('valuables')]), 1)[0] || '', pool: scPics(scNew([...recs('moodboard'), ...recs('inventory'), ...recs('plants'), ...recs('valuables')]), 12) };
   }
   if (key === 'social') {
     const ps = recs('posts'), next = ps.filter(p => p.stage !== 'Posted' && p.date && p.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
@@ -21566,7 +21566,7 @@ function secCard(key) {
   }
   if (key === 'trips') {
     const nt = nextTrip(), st = recs('stays');
-    return { sub: nt ? `${tripName(nt)} · ${tripWhen(nt)}` : 'next: none planned', cover: (nt && (scPic(nt) || scPic(nt.dest))) || scPics(scNew(st), 1)[0] || '' };
+    return { sub: nt ? `${tripName(nt)} · ${tripWhen(nt)}` : 'next: none planned', cover: (nt && (scPic(nt) || scPic(nt.dest))) || scPics(scNew(st), 1)[0] || '', pool: scPics(scNew([...recs('trips'), ...st]), 12) };
   }
   if (key === 'mind') {
     const j = recs('journal').find(x => x.date === t);

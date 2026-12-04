@@ -152,3 +152,6 @@ body.side.folded nav.tabs .rdside span:not(.badge) { display: none; }
 .rds-tint.rds-soft .rds-tdeco { opacity: .16; }
 @media (min-width: 600px) { .rds-tint .rds-tph { width: 72px; height: 72px; } }
 .rds-tint.rds-soft .rds-t { text-shadow: 0 1px 8px rgba(40,24,14,.35); }
+.rd-photo .rds-covers { position: absolute; inset: 0; }
+.rd-photo .rds-covers img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s ease; }
+.rd-photo .rds-covers img.on { opacity: 1; }
