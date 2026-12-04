@@ -3004,6 +3004,42 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .duplist { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 8px; padding: 4px 6px; border-radius: 12px; background: var(--surface-2); }
 .dupone { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .dupone input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+/* the chooser: per group the copies side by side, tap the one that stays, take the photo of another copy */
+.dupbody > .lrows, .dupbody > .duplist { margin-top: 10px; }
+.dupgroups { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.dupc { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r, 16px); background: var(--surface); min-width: 0; }
+.dupchead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dupchead .lmain { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.dupchead .lmain b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dupchead .lmain span { font-size: 13px; color: var(--muted); }
+.dupchead .btn { flex: none; }
+.dupcopies { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; }
+.dupcopies.many { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.dupcopy { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border: 2px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); cursor: pointer; transition: border-color .2s, opacity .2s; }
+.dupcopy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dupcopy.stays { border-color: var(--ok, #2c7a4b); background: color-mix(in srgb, var(--ok, #2c7a4b) 7%, var(--bg)); }
+.dupcopy.goes { opacity: .72; }
+.dupcopy.goes .duppic { filter: grayscale(.55); }
+.dupcopy.both { cursor: default; }
+.duppic { display: block; aspect-ratio: 1; max-height: 220px; width: 100%; border-radius: 10px; overflow: hidden; background: var(--stage, #fff); border: 1px solid var(--line); }
+.duppic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.duppic .lemofill { width: 100%; height: 100%; display: grid; place-items: center; font-size: 40px; }
+.duptop { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.duptop small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dupbadge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 650; background: var(--seg-track); color: var(--muted); white-space: nowrap; }
+.stays .dupbadge, .both .dupbadge { background: var(--ok, #2c7a4b); color: #fff; }
+.dupname { font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.dupdet { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--ink); min-width: 0; }
+.dupdet span { overflow-wrap: anywhere; }
+.dupdet i { font-style: normal; color: var(--muted); }
+.dupdet em { font-style: normal; color: var(--muted); opacity: .8; }
+.dupfrom { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ok, #2c7a4b); }
+.dupc.skip .dupcopies { opacity: .85; }
+.dupph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.dupph > span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.dupph .seg { flex: 1 1 200px; display: flex; }
+.dupph .seg button { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dupmore { width: 100%; margin: -4px 0 12px; }
 
 /* Stats and reports: a link at the bottom of every Today, and one page with all of them */
 .statslink { display: flex; align-items: center; gap: 10px; width: 100%; margin: 16px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
