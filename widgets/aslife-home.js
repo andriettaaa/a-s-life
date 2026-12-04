@@ -1,11 +1,10 @@
-// version 12 (Dec 2026)
+// version 13 (Dec 2026): only to look at, nothing to tap
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
-// Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
+// Widget Parameter "bottom" = tonight's dinner and your outfit
 // The tall widget (or Parameter "full") shows both parts in one.
 // The first time you run it in Scriptable it asks for your OFFERS_TOKEN once and keeps it in the iPhone Keychain.
 
-const CARDS = ['Kruidvat', 'Etos', 'HEMA', 'Douglas', 'Action', 'de Bijenkorf']; // the cards to choose from, the 3 used last show
 const APP = 'https://andriettaaa.github.io/a-s-life/';
 const API = 'https://lrmfsuqbewrelpeozneg.supabase.co/functions/v1/offers';
 const KEY = 'aslife_offers_token';
@@ -25,7 +24,7 @@ const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/
 if (TALL) WH = Math.round(WW * 1.615) + 22; // measured on her screenshots
 const IN = WW - 24, Q4 = (IN - 15) / 4, Q3 = (IN - 10) / 3, QB = (IN - 17) / 6; // exact widths, so every row ends on the same line
 // height of the bottom part when both parts share one tall widget (the dinner row is lower without a dinner)
-const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 40 + 46 + 21;
+const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 7;
 
 async function token() {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
@@ -58,7 +57,7 @@ function text(st, s, size, color = C.ink, weight = 'semibold') { const t = st.ad
 function box(parent, bg, r = 14, pad = 8, a = SOFT) { const s = parent.addStack(); s.backgroundColor = col(bg, a); s.cornerRadius = r; s.setPadding(pad, 12, pad, 12); return s; }
 const ic = (n, size = 15, color = C.brown) => { const s = SFSymbol.named(n); s.applyFont(Font.systemFont(size)); return { img: s.image, color }; };
 
-const w = new ListWidget(); w.backgroundColor = col(C.bg); w.setPadding(12, 12, 12, 12); w.url = APP + '#overview';
+const w = new ListWidget(); w.backgroundColor = col(C.bg); w.setPadding(12, 12, 12, 12);
 let t = await token(), d = await snapshot(t);
 // a token that is not accepted: ask again when the script runs in the app
 if (d?.err === 'token' && !config.runsInWidget) { Keychain.remove(KEY); t = await token(); d = await snapshot(t); }
@@ -85,7 +84,7 @@ async function drawTop(w, WH) {
   const vi = await img(d.vision);
   if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, VH * 2); dc.opaque = false; const ww = IN * 2, sc = Math.max(ww / vi.size.width, VH * 2 / vi.size.height), iw = vi.size.width * sc, hh = vi.size.height * sc; dc.drawImageInRect(vi, new Rect((ww - iw) / 2, (VH * 2 - hh) / 2, iw, hh));
     // a normal image (not a background) also shows on Clear and Tinted home screens
-    const im = w.addImage(dc.getImage()); im.imageSize = new Size(IN, VH); im.cornerRadius = 16; im.url = APP + '#plan/mind'; }
+    const im = w.addImage(dc.getImage()); im.imageSize = new Size(IN, VH); im.cornerRadius = 16; }
   else { const v = box(w, C.card, 16, 10); v.size = new Size(IN, VH); }
   w.addSpacer(7);
   // now
@@ -101,22 +100,13 @@ async function drawTop(w, WH) {
 }
 async function drawBottom(w) {
   // tonight
-  if (d.dinner) { const r = box(w, C.card, 14, 0); r.setPadding(0, 0, 0, 12); r.size = new Size(IN, 66); r.centerAlignContent(); r.url = APP + '#kitchen/today'; const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(96, 66); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
-  else { const r = box(w, C.card, 14, 10); r.size = new Size(IN, 38); r.centerAlignContent(); r.url = APP + '#kitchen/today'; text(r, 'No dinner planned yet · tap to plan', 12, C.muted, 'regular'); r.addSpacer(); }
+  if (d.dinner) { const r = box(w, C.card, 14, 0); r.setPadding(0, 0, 0, 12); r.size = new Size(IN, 66); r.centerAlignContent(); const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(96, 66); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
+  else { const r = box(w, C.card, 14, 10); r.size = new Size(IN, 38); r.centerAlignContent(); text(r, 'No dinner planned yet', 12, C.muted, 'regular'); r.addSpacer(); }
   w.addSpacer(7);
   // outfit
-  const o = w.addStack(); o.url = APP + '#closet';
+  const o = w.addStack();
   const ph = d.outfit?.photos || []; for (let i = 0; i < 4; i++) { const c = o.addStack(); c.backgroundColor = col(C.card, SOFT); c.cornerRadius = 11; c.size = new Size(Q4, Q4); c.centerAlignContent(); const p = await img(ph[i]); if (p) { const im = c.addImage(p); im.imageSize = new Size(Q4 - 10, Q4 - 10); } if (i < 3) o.addSpacer(5); }
-  w.addSpacer(7);
-  // the 3 cards you used last
-  const cards = (d.cards || []).filter(c => CARDS.some(n => n.toLowerCase() === String(c.name).toLowerCase())).slice(0, 3);
-  const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9, 0.2); s.size = new Size(Q3, 40); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, /^#?(f|e)/i.test(c.color || '') ? C.ink : (c.color || C.brown), 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
-  w.addSpacer(7);
-  // Wallet and quick buttons
-  const q = w.addStack(); const wl = box(q, C.brown, 12, 10, TINT); wl.size = new Size(QB * 2, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, C.brown, 'bold'); q.addSpacer(5);
-  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(QB, 46); b.setPadding(6, 2, 6, 2); b.layoutVertically(); b.url = APP + '#' + a;
-    const r1 = b.addStack(); r1.addSpacer(); const x = ic(sym, 13); const im = r1.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); r1.addSpacer(); b.addSpacer(3);
-    const r2 = b.addStack(); r2.addSpacer(); text(r2, l, 9, C.brown, 'bold'); r2.addSpacer(); if (i < 3) q.addSpacer(4); });
+
 }
 if (config.runsInWidget) Script.setWidget(w); else if (TALL && w.presentExtraLarge) await w.presentExtraLarge(); else await w.presentLarge();
 Script.complete();
