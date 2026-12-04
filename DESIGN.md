@@ -652,3 +652,4 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - 16 Adding a link happens in the Inbox (and the + sheet). Saved links is the archive (tabs Kept and Resources). The Board drops "Add link".
 - 26 Board: no "Checks · N groups" tile (the Checks tab under Now is its home) and no "Outfit" quick button above the Outfit block.
 - **Closet cards (picture D, 4 Dec 2026):** each piece shows only how often it was worn, in the accent colour top left and level with the heart, plus a thin bar along the bottom that fills up to 30 wears. Cost per wear moved off the card; it stays in the piece itself.
+- **Settings › Account, sync & backup (4 Dec 2026):** Account (log in, sign out) moved into this tab. Sync and app update are ONE button "Sync and update": it syncs this device, then loads the newest version and reloads. The version shows next to it.

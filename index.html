@@ -918,8 +918,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const agoText = ms => { const m = Math.round((Date.now() - ms) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 function syncPanel() {
   const devs = Object.entries(S.prefs.devices || {}).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)), mine = S.prefs.devices?.[DEV_ID];
-  return `<p class="dsub" id="set-sync">🔄 Sync between devices</p><p class="muted">Your lists and settings are the same on every device where you are signed in. Display choices (tiles or list, hidden amounts, sorting) and today's ticks sync too. Tap Sync now when something looks different.</p>
-    <div class="setbtns"><button class="btn small primary" data-syncnow>Sync now</button></div><p class="busy" data-syncmsg>${mine?.last ? 'This device synced ' + agoText(mine.last) + '.' : 'This device has not synced yet.'}</p>
+  return `<p class="dsub" id="set-sync">🔄 Sync and update</p><p class="muted">Syncs your lists and settings with your other devices and loads the newest app. You use <b>${APP_VERSION}</b>.</p>
+    <div class="setbtns"><button class="btn small primary" data-syncnow>🔄 Sync and update</button></div><p class="busy" data-syncmsg>${mine?.last ? 'This device synced ' + agoText(mine.last) + '.' : 'This device has not synced yet.'}</p>
     ${devs.length ? `<div class="setdevs">${devs.map(([id, d]) => `<div class="setrow">${id === DEV_ID ? `<input class="setname" data-devname value="${esc(d.name || devGuess())}" aria-label="Name of this device">` : `<b>${esc(d.name || 'Device')}</b>`}<div class="spacer"></div><span class="muted">${id === DEV_ID ? 'this device · ' : ''}${d.last ? agoText(d.last) : ''}</span>${id === DEV_ID ? '' : `<button class="iconbtn small" data-devdel="${esc(id)}" aria-label="Remove ${esc(d.name || 'device')}">×</button>`}</div>`).join('')}</div>` : ''}`;
 }
 async function syncNow() {
@@ -930,7 +930,10 @@ async function syncNow() {
     if (!navigator.onLine) throw new Error('offline');
     try { await obFlush(); } catch {}
     await syncPush(); await loadAll(); await window.LIFE?.reload?.(); syncPull(S.prefs.shared); render();
-    toast('Synced: this device matches your other devices');
+    say('Synced. Loading the newest version…');
+    // then the app update, the same tap: fetch the newest version and reload
+    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch {}
+    setTimeout(() => location.reload(), 400);
   } catch (e) { console.error(e); say(navigator.onLine ? 'Syncing did not work. Try again in a moment.' : 'You are offline. Sync again when you are online.'); }
   finally { const b = document.querySelector('[data-syncnow]'); if (b) b.disabled = false; }
 }
@@ -3014,7 +3017,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v320';
+const APP_VERSION = 'hangtag-v321';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3232,8 +3235,8 @@ function foldSettings(host) {
     for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (q) d.open = hit; else d.open = SET_OPEN.has(d.dataset.fold); } });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
-  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & updates', ['set-backup', 'set-undo', 'set-sources']],
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
+  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
@@ -3281,13 +3284,12 @@ function renderSettings(host) {
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}.</p>
       <div class="setbtns"><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
-    <section class="panel setpanel" id="set-backup"><h3>Backup, sync and updates</h3><p class="muted">Your photos and data live in your own Supabase project and are the same on every device where you are signed in. Keep a copy of everything, or bring things over from your old app.</p>
+    <section class="panel setpanel" id="set-backup"><h3>Sync, update and backup</h3>
+      ${syncPanel()}
       <div id="storage" class="muted">Checking photo storage…</div>
       <p class="dsub">Back up</p><div class="setbtns"><button class="btn small" data-setexport>Closet and outfits (.json)</button><button class="btn small" data-act="export">All your lists (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div>
       <p class="dsub">Import</p><div class="setbtns"><button class="btn small" data-act="import">Lists from a file (Notion, Albo recipes)</button><button class="btn small" data-cimport>Closet from a backup file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p><p class="busy" data-fullmsg></p>
-      ${syncPanel()}
-      <p class="dsub" id="set-update">⬆️ App update</p><p class="muted">You use version <b>${APP_VERSION}</b>. The app updates itself; tap below when you want the newest version right now.</p>
-      <div class="setbtns"><button class="btn small" data-reload>Check for an update</button></div></section>
+</section>
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
       <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}
@@ -4447,7 +4449,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim'
 const SET_SPOTS = [
   ['set-sections', 'Bottom tabs and menu', 'Sections, menu order, hide sections, bottom bar, tabs'],
   ['set-noti', 'Notifications', 'Morning, evening, bills, payday, budget, push'],
-  ['set-account', 'Account', 'Update, sign out'], ['set-backup', 'Backup', 'Download a backup, import from your old app'],
+  ['set-account', 'Account', 'Log in, sign out'], ['set-backup', 'Sync, update and backup', 'Sync and update the app, download a backup, import from your old app'],
   ['set-place', 'Your city', 'City, town, weather, place'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
