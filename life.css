@@ -286,6 +286,8 @@ button.lrow.lmain, .lrow > .lmain:only-child { padding-left: 12px; }
 .myear { position: relative; display: flex; gap: 8px; height: 230px; align-items: stretch; }
 .mcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .mcol > span { height: 22px; font-size: 12px; text-align: center; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcol > span em { font-style: normal; } .mcol > span .mshort { display: none; }
+@media (max-width: 700px) { .mcol > span .mlong { display: none; } .mcol > span .mshort { display: inline; } }
 .mbox { height: 200px; display: flex; align-items: flex-end; justify-content: center; }
 .mstack { width: 100%; max-width: 56px; display: flex; flex-direction: column; border-radius: 8px 8px 4px 4px; overflow: hidden; min-height: 3px; }
 .mstack i { display: block; background: var(--c8); min-height: 0; } .mstack i.odd { background: var(--c7); }
@@ -424,7 +426,7 @@ header.top .brand { flex: none; white-space: nowrap; }
 .fcomemain b, .fcomemain span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mup > b { white-space: nowrap; }
 .mup .btn { flex: none; }
-@media (max-width: 560px) { .tiles.lt3 .tile { container-type: inline-size; } .tiles.lt3 .tile .v { font-size: clamp(13px, 17cqi, 26px); white-space: nowrap; letter-spacing: -0.03em; } .mup { gap: 8px; } .mup .mdate { width: 40px; } .mup .btn.small { padding: 6px 10px; font-size: 12.5px; } .fenvl { min-width: 0; font-size: 12px; } }
+@media (max-width: 560px) { .tiles.lt3 .tile { container-type: inline-size; } .tiles.lt3 .tile .v { font-size: clamp(13px, 17cqi, 26px); white-space: nowrap; letter-spacing: -0.03em; } .mup { gap: 8px; } .mup .mdate { width: 40px; } .mup .btn.small { padding: 6px 10px; font-size: 12.5px; } .fenvl { min-width: 0; font-size: 12px; } .tiles.lt3 .tile .v.vtxt { white-space: normal; font-size: clamp(17px, 13cqi, 24px); line-height: 1.15; } }
 .mpanel, .mlist, .mup { min-width: 0; } .fcomemain { flex: 1 1 0; }
 /* feed planner: an Instagram profile you can rearrange */
 .igphone { max-width: 520px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px 0 0; overflow: hidden; }
@@ -668,6 +670,10 @@ html.cooking, html.cooking body { overflow: hidden; }
 .mpoth { display: flex; justify-content: space-between; gap: 10px; }
 .mpoth span { font-variant-numeric: tabular-nums; }
 .mpot .btn { justify-self: start; }
+.mpot .dline { min-width: 0; } .mpot .dline > span { flex: 1 1 auto; min-width: 0; }
+.mpotamt { flex: 0 1 auto; min-width: 0; text-align: right; }
+.mpotamt span { white-space: nowrap; display: inline-block; }
+@media (max-width: 560px) { #m-net .tile { container-type: inline-size; } #m-net .tile .v { font-size: clamp(14px, 15cqi, 26px); white-space: nowrap; letter-spacing: -0.03em; } }
 .mlookline { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .igtile { position: relative; }
 .iglk { position: absolute; left: 4px; bottom: 4px; z-index: 2; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 5px; pointer-events: none; }
@@ -2193,6 +2199,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 /* tabs per device: iPhone four icon tabs + underlined pages; iPad portrait one icon row */
 .secbar.mobtabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 6px 0 2px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: visible; }
 .secbar.mobtabs[hidden] { display: none !important; }
+.secbar:empty, .secbar.mobtabs:empty { display: none !important; }
 .secbar.mobtabs button { display: grid; justify-items: center; gap: 2px; padding: 7px 2px; border: 0; border-radius: 14px; background: none; font-size: 11.5px; color: var(--muted); min-width: 0; }
 .secbar.mobtabs button .mtico { font-size: 19px; line-height: 1; }
 .secbar.mobtabs button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -4095,3 +4102,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .cdots [data-color][aria-pressed="true"] { font-weight: 800; }
 .cdots > :not([data-color]) { grid-column: 1 / -1; justify-self: start; }
 .field .punkchk { font-family: var(--body); text-transform: none; letter-spacing: normal; justify-content: flex-start; } .field .punkchk input { width: auto; }
+/* Spending: the numbered headings stay on one line, the side note drops below when there is no room */
+.fsplit2 .lph3 { flex-wrap: wrap; row-gap: 2px; } .fsplit2 .lph3 > h3.mh { white-space: nowrap; }
+/* Settings, Menu and bottom bar on a phone: icon and name on their own line, the toggles below, so names are never cut */
+@media (max-width: 560px) { #set-sections .setrow > b { flex: 1 1 calc(100% - 44px); } #set-sections .setrow .setmv { margin-left: auto; } }
