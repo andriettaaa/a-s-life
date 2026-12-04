@@ -6634,29 +6634,123 @@ function bodyCarePage(host) {
   });
 }
 // the overview of Care: your day on top, then a tile per part with what matters now
+/* Care overview (whole-app redesign, 4 Dec 2026): the cycle on top, the three routines of the day big with their steps
+   (the one of now outlined, a tap on a step ticks it, done steps struck through), the parts as photo cards with her own
+   products, a short "Also today" with the rest one tap away, and the products in use small at the bottom. */
+const CARE_IC = {
+  flower: '<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C10 7.5 10.4 4 12 3c1.6 1 2 4.5 0 6.8ZM12 14.2c2 2.3 1.6 5.8 0 6.8-1.6-1-2-4.5 0-6.8ZM9.8 12C7.5 14 4 13.6 3 12c1-1.6 4.5-2 6.8 0ZM14.2 12c2.3-2 5.8-1.6 6.8 0-1 1.6-4.5 2-6.8 0Z"/>',
+  sunset: '<path d="M12 3v2M4.9 5.9l1.4 1.4M2 13h2M20 13h2M19.1 5.9l-1.4 1.4"/><path d="M17 17a5 5 0 0 0-10 0"/><path d="M3 17h18M7 20.5h10"/>'
+};
+// the parts as photo cards: name, page, icon when there is no photo, which products, and the list filter or body tab to open on
+const CARE_PARTS = [
+  ['Skin', 'care/skin', P.drop, b => b.kind === 'beauty' && b.type === 'Face'],
+  ['Hair', 'care/hair', P.leaf, b => b.kind === 'beauty' && b.type === 'Hair'],
+  ['Makeup', 'care/beauty', P.star, b => b.kind === 'beauty' && b.type === 'Makeup', 'Makeup'],
+  ['Body', 'care/bodycare', P.heart, b => b.kind === 'beauty' && b.type === 'Body', '', 'Body'],
+  ['Perfume', 'care/perfume', P.flask, b => b.kind === 'beauty' && b.type === 'Fragrance'],
+  ['Supplements', 'care/supplements', P.pill, b => b.kind === 'supplements']];
+const careLive = () => recs('beauty').concat(recs('supplements')).filter(b => !b.finished && !b.wish && !b.archived);
+const carePic = b => photoOf(b) || b.photo || '';
+// a routine's steps as chips: its own steps, then what joined it (skincare, supplements, chores)
+const careSteps = x => [...(x.steps || []).map(r => ({ id: 's:' + r.id, name: r.name || 'Step', done: routineDone(r) })),
+  ...(x.extras || []).map(e => ({ id: 'x:' + e.key, name: String(e.name || 'Step').replace(/^[^\p{L}\d]+/u, ''), done: !!e.done }))];
+async function careStep(key, sid) {
+  const x = L.dpMap?.[key]; if (!x) return; const before = dayStats();
+  try {
+    if (sid.startsWith('s:')) { const r = L.byId[sid.slice(2)]; if (r) await toggleDay(r); }
+    else { const e = (x.extras || []).find(y => 'x:' + y.key === sid); if (!e) return;
+      if (e.toggle) await e.toggle(); else { const d = today(), on = new Set(dpState(d).done || []); on.has(e.key) ? on.delete(e.key) : on.add(e.key); await dpSave(d, { done: [...on] }); } }
+  } catch (err) { failed(err); return; }
+  C.render(); setTimeout(() => dpMilestone(before), 60);
+}
 function careOverview(host) {
-  const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
+  const t = today(), now = nowMin();
   let cy = null; try { cy = cycleStats(); } catch {}
   const sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
-  const line = [rt.length ? `${done} of ${rt.length} ${rt.length === 1 ? 'routine' : 'routines'} done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
   const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
-  const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
-  const nails = (() => { try { const ls = lastNailSet(); if (!ls) return 'no set logged'; const due = nailFillDays() - diffDays(ls.date, t); return due > 0 ? `fill in ${plural(due, 'day')}` : 'time for a fill'; } catch { return ''; } })();
-  const tb = recs('devices').find(v => /tooth|tand/i.test(`${v.type} ${v.name}`)), teeth = tb && headLeft(tb) != null ? (headLeft(tb) > 0 ? `head ${headAge(tb)} days old` : 'new head due') : br ? `brushed ${br}× today` : 'add your toothbrush';
-  const bodyLow = recs('beauty').filter(b => b.type === 'Body' && b.low && !b.finished), body = bodyLow.length ? `${titleOf(bodyLow[0])} low` : plural(recs('beauty').filter(b => b.type === 'Body' && !b.finished && !b.wish).length, 'product');
+  const hairN = (() => { try { return hairNow(); } catch { return null; } })(), hair = hairN ? (hairN.next <= t ? 'wash day today' : `wash day ${dayName(hairN.next)}`) : '';
+  const fillDue = (() => { try { const ls = lastNailSet(); return ls ? nailFillDays() - diffDays(ls.date, t) : null; } catch { return null; } })();
+  const nails = fillDue == null ? 'no set logged' : fillDue > 0 ? `fill in ${plural(fillDue, 'day')}` : 'time for a fill';
+  const br = brushOn(t).length, tb = recs('devices').find(v => /tooth|tand/i.test(`${v.type} ${v.name}`)), teeth = tb && headLeft(tb) != null ? (headLeft(tb) > 0 ? `head ${headAge(tb)} days old` : 'new head due') : br ? `brushed ${br}× today` : 'add your toothbrush';
+  const bodyLow = recs('beauty').filter(b => b.type === 'Body' && b.low && !b.finished), body = bodyLow.length ? `${titleOf(bodyLow[0])} low` : '';
   const sl = sleepOn(t) ?? sleepOn(addDays(t, -1)), appt = recs('appts').filter(a => a.date >= t && !a.done && ['Dentist', 'Doctor', 'Physio', 'Therapy'].includes(a.type)).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const prods = recs('beauty').filter(b => !b.finished && !b.wish), lowN = prods.filter(b => b.low).length;
-  const tiles = [['🧴', 'Skin', sk ? `${eve ? 'evening' : 'morning'} ${plural(sk, 'step')}` : 'no routine today', 'care/skin'], ['💇🏾‍♀️', 'Hair', hair, 'care/hair'], ['💅', 'Nails', nails, 'care/nails'],
-    ['🦷', 'Teeth', teeth, 'care/bodycare', 'Teeth'], ['🚿', 'Body', body, 'care/bodycare', 'Body'], ['🩸', 'Cycle', cy?.day ? `day ${cy.day} · ${(phaseOnDate(today()) || '').toLowerCase()}` : 'log your period', 'care/cycle'],
-    ['😴', 'Sleep', sl != null ? `${hoursHM(sl)} last night` : 'no night yet', 'care/sleep'], ['🩺', 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : lowSup ? 'supplement running low' : 'nothing planned', 'care/health'],
-    ['🌸', 'Perfume', plural(prods.filter(b => b.type === 'Fragrance').length, 'scent'), 'care/perfume'], ['🧺', 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
-  const left = checkLeft();
-  host.innerHTML = `<div class="viewhead"><h1>Care</h1><span class="sub">Skin, hair, nails, teeth, body and health</span></div>
-    <section class="mixhero care"><p class="mxk">Today</p><h2>${esc(line[0] || 'A calm day')}</h2><p class="mxs">${esc(line.slice(1).join(' · '))}</p>${rt.length ? '<div class="mxb"><button class="btn" data-act="go" data-v="care/routines">Your routines</button></div>' : ''}</section>
-    <div class="caretiles">${tiles.map(([e, n, s, go, bt]) => `<button type="button" class="caretile" data-carego="${go}" ${bt ? `data-bc="${bt}"` : ''}><span>${e}</span><b>${n}</b><small>${esc(s)}</small></button>`).join('')}</div>
-    <div class="panels careafter">${left ? `<section class="panel pcbanner"><div class="lph3"><h3 class="mh">🧺 Check your products</h3></div><p class="lnone">${plural(left, 'product')} to go: in your routine, now and then, sealed, not using or toss. Card by card, stop whenever you like.</p><button type="button" class="btn primary" data-pcheck>Start the check</button></section>` : ''}${productIdeasHTML(null, 4)}${wastePanel()}</div>`;
+  const prods = recs('beauty').filter(b => !b.finished && !b.wish), lowN = prods.filter(b => b.low).length, left = checkLeft();
+  const skinCyc = recs('rtn').find(r => r.area === 'Skin' && r.cycle), night = skinCyc ? (() => { try { return cycNight(skinCyc, t); } catch { return 0; } })() : 0, nightL = (CYC_NIGHTS.find(x => x[0] === night) || [])[1] || '';
+  // the cycle card
+  const ph = cy?.last ? phaseOnDate(t) : null, [phL, phTip] = ph ? PHASES(ph) : ['', ''];
+  const cyc = cy?.last ? `<button type="button" class="rdc-cyc" data-ph="${esc(cy.open ? 'Period' : ph || '')}" data-carego="care/cycle"><span class="rdc-ci">${svg(CARE_IC.flower)}</span><span class="rdc-ct"><b>${esc(cy.open ? `Day ${cy.day} · Period` : cy.late ? `Period ${plural(cy.late, 'day')} late` : `Day ${cy.day}${phL ? ' · ' + phL.replace(/ phase$/, '') : ''}`)}</b><small>${esc(phTip || (cy.next ? `Next period ${relDay(cy.next)}` : 'Your cycle'))}</small></span>${svg(P.right)}</button>`
+    : `<button type="button" class="rdc-cyc empty" data-carego="care/cycle"><span class="rdc-ci">${svg(CARE_IC.flower)}</span><span class="rdc-ct"><b>Track your cycle</b><small>Log your period and the app shows your phase and what helps</small></span>${svg(P.right)}</button>`;
+  // the three routines of the day, from the same day plan as Today
+  let items = []; try { items = dayPlan(t); } catch (e) { console.error(e); }
+  L.dpMap = { ...(L.dpMap || {}), ...Object.fromEntries(items.map(x => [x.key, x])) };
+  const ORDER = ['Morning', 'Afternoon', 'Evening'], rts = ORDER.map(k => items.find(x => x.key === 'routine:' + k)).filter(Boolean);
+  const partK = { morning: 'Morning', midday: 'Afternoon', evening: 'Evening' }[dpPart(now)], pi = ORDER.indexOf(partK);
+  const cur = rts.find(x => x.key === 'routine:' + partK && !x.done && !x.skipped) || rts.find(x => ORDER.indexOf(x.key.split(':')[1]) > pi && !x.done && !x.skipped);
+  const rtCard = x => {
+    const k = x.key.split(':')[1], st = careSteps(x), n = st.filter(s => s.done).length, isNow = x === cur, max = isNow ? 8 : 5, p = x.done ? 100 : Math.round(100 * (st.length ? n / st.length : 0));
+    const sub = [x.min != null ? hm(x.min) : '', x.skipped ? 'skipped' : x.done ? `${n} of ${st.length} done` : n ? `${n} of ${st.length}` : plural(st.length, 'step'), k === 'Evening' && night && nightL ? `night ${night} of 4: ${nightL.toLowerCase()}` : ''].filter(Boolean).join(' · ');
+    const go = x.done ? `Done ${svg(P.check)}` : x.skipped ? 'Open' : n ? 'Finish' : 'Start';
+    return `<div class="rdc-rt ${isNow ? 'now' : ''} ${x.done ? 'done' : ''}" data-crt="${esc(x.key)}" role="button" tabindex="0" aria-label="Open ${esc(x.label)}">
+      <div class="rdc-rh"><span class="rdc-ring" style="--p:${p}%;--rc:${x.done ? 'var(--rd-ok)' : 'var(--accent)'}">${svg(k === 'Morning' ? P.sun : k === 'Afternoon' ? CARE_IC.sunset : P.moon)}</span><span class="rdc-t"><b>${esc(x.label)}</b><small>${esc(sub)}</small></span><button type="button" class="rdc-go ${isNow && !n ? 'p' : ''}" data-crgo="${esc(x.key)}">${go}</button></div>
+      ${st.length ? `<div class="rdc-steps">${st.slice(0, max).map(s => `<button type="button" class="rdc-st ${s.done ? 'on' : ''}" data-crs="${esc(x.key)}" data-s="${esc(s.id)}" aria-pressed="${s.done}">${esc(s.name)}</button>`).join('')}${st.length > max ? `<button type="button" class="rdc-st more" data-crgo="${esc(x.key)}" aria-label="All ${st.length} steps">+${st.length - max}</button>` : ''}</div>` : ''}</div>`;
+  };
+  const routines = rts.length ? `<div class="rdc-rts">${rts.map(rtCard).join('')}</div>`
+    : `<div class="rd-card rdc-none"><span>${svg(P.repeat)}</span><p><b>No routines today</b><small>Build a morning and evening routine from your own products and steps.</small></p><button type="button" class="rd-btn" data-carego="care/routines">Plan</button></div>`;
+  // the parts as photo cards with her own products
+  const live = careLive(), partSub = {
+    Skin: n => [night && nightL ? `night ${night} of 4` : sk ? `${eve ? 'evening' : 'morning'} ${plural(sk, 'step')}` : 'no routine today', n],
+    Hair: n => [hair, n], Makeup: n => [plural(n, 'product')], Body: n => [body || plural(n, 'product')], Perfume: n => [plural(n, 'scent')],
+    Supplements: () => [`${sups.length} in use`, lowSup ? `${titleOf(lowSup.s)} low` : ''] };
+  const part = ([name, go, ic, pred, facet, bc]) => {
+    const l = live.filter(pred).sort((a, b) => (inRoutineUse(b) - inRoutineUse(a)) || (!!b.staple - !!a.staple) || (!!carePic(b) - !!carePic(a))), pics = l.filter(carePic).slice(0, 2);
+    return `<button type="button" class="rdc-part" data-carego="${go}" ${facet ? `data-facet="${facet}"` : ''} ${bc ? `data-bc="${bc}"` : ''}><span class="rdc-ims ${pics.length === 1 ? 'one' : pics.length ? '' : 'none'}">${pics.map(b => `<img src="${esc(C.photoURL(carePic(b)))}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="const p=this.parentNode;this.remove();const n=p.querySelectorAll('img').length;p.classList.toggle('one',n===1);p.classList.toggle('none',!n)">`).join('')}${svg(ic)}</span>
+      <span class="rdc-pt"><b>${esc(name)}<i aria-hidden="true">›</i></b><small>${esc(l.length ? partSub[name](l.length).filter(v => v !== '' && v != null).join(' · ') : 'add your products')}</small></span></button>`;
+  };
+  const moreParts = [[P.sparkle, 'Nails', nails, 'care/nails'], [P.check, 'Teeth', teeth, 'care/bodycare', 'Teeth'], [P.moon, 'Sleep', sl != null ? `${hoursHM(sl)} last night` : 'no night yet', 'care/sleep'],
+    [P.pulse, 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : 'nothing planned', 'care/health'], [CARE_IC.flower, 'Cycle', cy?.day ? `day ${cy.day}` : 'log your period', 'care/cycle'], [P.box, 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
+  // Also today: two lines, the rest behind one tap
+  const also = [];
+  if (appt && diffDays(t, appt.date) <= 14) also.push({ ic: P.calendar, b: titleOf(appt), s: `${relDay(appt.date)}${appt.time ? ' ' + appt.time : ''}`, go: 'care/health' });
+  if (lowSup) also.push({ ic: P.pill, b: `${titleOf(lowSup.s)} · ${plural(lowSup.d, 'day')} left`, s: 'Time to buy it again?', go: 'care/supplements' });
+  if (fillDue != null && fillDue <= 0) also.push({ ic: P.sparkle, b: 'Time for a fill', s: 'Your nail set is ready for one', go: 'care/nails' });
+  if (tb && headLeft(tb) != null && headLeft(tb) <= 0) also.push({ ic: P.repeat, b: 'New brush head due', s: titleOf(tb), go: 'care/bodycare', bc: 'Teeth' });
+  if (hairN && hairN.next <= t && (recs('hairlog').length || recs('beauty').some(b => b.type === 'Hair' && !b.wish))) also.push({ ic: P.drop, b: 'Wash day today', s: 'Your hair routine', go: 'care/hair' });
+  if (left) also.push({ ic: P.box, b: 'Check your products', s: `${plural(left, 'product')} to go, card by card`, btn: '<button type="button" class="rd-btn rdc-sm" data-pcheck>Start</button>' });
+  const ideas = productIdeasHTML(null, 4), nIdeas = (L.pIdeas || []).length; let nudge = ''; try { nudge = photoNudge(); } catch {}
+  const waste = wastePanel(), restRows = also.slice(2), moreN = restRows.length + nIdeas + (nudge ? 1 : 0);
+  const moreNames = [...restRows.map(o => o.b), ...(L.pIdeas || []).map(o => o.title), nudge ? 'monthly photo' : ''].filter(Boolean);
+  const row = o => `<div class="rd-row"><span class="rd-ic">${svg(o.ic)}</span><button type="button" class="rd-m" ${o.go ? `data-carego="${o.go}"` : ''} ${o.bc ? `data-bc="${o.bc}"` : ''}><b>${esc(o.b)}</b><span>${esc(o.s)}</span></button>${o.btn || (o.go ? '<span class="rdc-chev" aria-hidden="true">›</span>' : '')}</div>`;
+  const open = !!L.careMore && (moreN || waste);
+  const moreBtn = moreN || waste ? `<button type="button" class="rdc-moreb" data-caremore aria-expanded="${open}"><span>${open ? 'Show less' : moreN ? `${moreN} more today: ${esc(moreNames.slice(0, 3).join(', '))}` : 'More: what you threw away'}</span><i aria-hidden="true">${open ? '‹' : '›'}</i></button>` : '';
+  const alsoBox = also.length || moreBtn ? `<div class="rd-rows rdc-also">${also.slice(0, 2).map(row).join('')}${open ? restRows.map(row).join('') : ''}${moreBtn}</div>` : `<p class="rdc-calm">Nothing else today. A calm day.</p>`;
+  // products in use, small
+  const inUse = live.filter(inRoutineUse).sort((a, b) => (!!b.low - !!a.low) || (!!carePic(b) - !!carePic(a)) || (!!b.staple - !!a.staple));
+  const thumbs = inUse.slice(0, 40).map(b => `<button type="button" class="rdc-th ${b.low ? 'low' : ''} ${carePic(b) ? '' : 'ini'}" data-act="open" data-id="${b.id}" title="${esc(titleOf(b))}" aria-label="${esc(titleOf(b))}${b.low ? ', running low' : ''}">${carePic(b) ? `<img src="${esc(C.photoURL(carePic(b)))}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.classList.add('ini');this.replaceWith(this.dataset.i)" data-i="${esc((titleOf(b)[0] || '?').toUpperCase())}">` : esc((titleOf(b)[0] || '?').toUpperCase())}</button>`).join('');
+  host.innerHTML = `<div class="rdc">
+    <div class="viewhead rdc-head"><h1>Care</h1><div class="spacer"></div>${lowN ? `<button type="button" class="rdc-pill" data-carelow>${svg(P.box)} ${lowN} running low</button>` : ''}</div>
+    ${cyc}
+    <div class="rd-lab">Your routines today<button type="button" data-carego="care/routines">Plan ›</button></div>
+    ${routines}
+    <div class="rd-lab">Your parts<button type="button" data-careall aria-expanded="${!!L.careAllParts}">${L.careAllParts ? 'Less ‹' : 'All ›'}</button></div>
+    <div class="rdc-parts">${CARE_PARTS.map(part).join('')}</div>
+    ${L.careAllParts ? `<div class="rd-tiles rdc-mparts">${moreParts.map(([ic, n, s, go, bc]) => `<button type="button" class="rd-tile" data-carego="${go}" ${bc ? `data-bc="${bc}"` : ''}>${svg(ic)}<b>${n}</b><small>${esc(s)}</small></button>`).join('')}</div>` : ''}
+    <div class="rd-lab">Also today</div>
+    ${alsoBox}
+    <div class="panels careafter rdc-after" ${open ? '' : 'hidden'}>${ideas}${waste}</div>
+    ${inUse.length ? `<div class="rd-lab">In use · ${inUse.length}<button type="button" data-carego="care/beauty">All ›</button></div><div class="rdc-use">${thumbs}</div>` : ''}
+  </div>`;
   if (host.dataset.cow) return; host.dataset.cow = '1';
-  host.addEventListener('click', e => { const b = e.target.closest('[data-carego]'); if (!b) return; if (b.dataset.bc) L.bcT = b.dataset.bc; C.go(b.dataset.carego); });
+  host.addEventListener('click', e => {
+    const q1 = s => e.target.closest(s); let b;
+    if ((b = q1('[data-crs]'))) return careStep(b.dataset.crs, b.dataset.s);
+    if ((b = q1('[data-crgo]'))) return dpSheet(b.dataset.crgo);
+    if (q1('[data-caremore]')) { L.careMore = !L.careMore; return C.render(); }
+    if (q1('[data-careall]')) { L.careAllParts = !L.careAllParts; return C.render(); }
+    if (q1('[data-carelow]')) { uiOf('care/beauty').facet = ''; return C.go('care/beauty'); }
+    if ((b = q1('[data-carego]'))) { if (b.dataset.bc) L.bcT = b.dataset.bc; if (b.dataset.carego === 'care/beauty') uiOf('care/beauty').facet = b.dataset.facet || ''; return C.go(b.dataset.carego); }
+    if ((b = q1('[data-crt]')) && !q1('button')) return dpSheet(b.dataset.crt);
+  });
+  host.addEventListener('keydown', e => { const b = e.target.closest?.('[data-crt]'); if (b && e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dpSheet(b.dataset.crt); } });
 }
 /* ---------- staples, skin cycling, what you use, and waste ----------
    A staple (📌) is a step that is always in a routine; the product it uses gets staple: true (holy grail in Products),
