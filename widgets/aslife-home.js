@@ -1,4 +1,4 @@
-// version 8 (Dec 2026)
+// version 9 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
@@ -19,7 +19,7 @@ const SW = Device.screenSize().width; let WW = SW >= 428 ? 364 : SW >= 390 ? 338
 let WH = SW >= 428 ? 382 : SW >= 390 ? 354 : SW >= 375 ? 345 : 311;
 // the tall widget (the extra size next to Large): everything in one, top and bottom
 const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/i.test(FAM) || part === 'full';
-if (TALL) WH = Math.round(WW * 1.6);
+if (TALL) WH = Math.round(WW * 1.6) + 34; // measured on her iPhone: the tall widget is a bit higher than 1.6× its width
 const IN = WW - 24, Q4 = Math.floor((IN - 15) / 4), Q3 = Math.floor((IN - 10) / 3);
 // height of the bottom part when both parts share one tall widget (the dinner row is lower without a dinner)
 const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 40 + 46 + 21;
