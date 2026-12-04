@@ -11918,32 +11918,11 @@ const recipeDupNote = () => { let n = 0; try { n = recipeDups().reduce((a, g) =>
 function rDups() {
   if (notFresh()) return;
   const gs = recipeDups(); if (!gs.length) { C.toast('No duplicate recipes.'); return; }
-  const n = gs.reduce((a, g) => a + g.gone.length, 0);
-  const sh = C.sheet({ title: 'Duplicate recipes', body: `<p class="lnone">Each recipe stays once: the copy with your own rating, notes and meal plans. It gets what the other copy had and it lacked. You can undo this right after.</p><div class="lrows">${gs.map(g => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(g.keep))}</b><span>${esc(g.gone.map(titleOf).filter(t => t !== titleOf(g.keep)).join(', ') || 'same name')}</span></span><span class="lside">${g.gone.length + 1}×</span></div>`).join('')}</div>`,
-    foot: '<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Clean up ' + n + '</button>' });
-  sh.querySelector('[data-go]').onclick = async e => {
-    e.target.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Cleaning up…';
-    const map = new Map(), fillIn = new Map();
-    for (const g of gs) for (const r of g.gone) { map.set(r.id, g.keep.id); (fillIn.get(g.keep.id) || fillIn.set(g.keep.id, []).get(g.keep.id)).push(r); }
-    const changes = [];
-    for (const r of L.all) {
-      if (map.has(r.id)) continue;
-      let d = relink(dataOf(r), map);
-      for (const o of fillIn.get(r.id) || []) for (const [k, v] of Object.entries(dataOf(o))) if (isEmptyVal(d[k]) && !isEmptyVal(v)) d = { ...d, [k]: v };
-      if (r.kind === 'recipes' && fillIn.has(r.id)) d = { ...d, cooks: (num(d.cooks) || 0) + fillIn.get(r.id).reduce((a, o) => a + (num(o.cooks) || 0), 0) || undefined };
-      if (JSON.stringify(d) !== JSON.stringify(dataOf(r))) changes.push({ id: r.id, kind: r.kind, data: JSON.parse(JSON.stringify(d)) });
-    }
-    const old = [...[...map.keys()].map(id => L.byId[id]), ...changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
-    const ids = [...map.keys()], now = new Date().toISOString();
-    try {
-      for (let i = 0; i < changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
-      for (let i = 0; i < ids.length; i += 200) { const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
-    } catch (err) { console.error(err); msg.textContent = ''; C.toast('Could not clean up. Reload and try again.'); e.target.disabled = false; return; }
-    const gone = new Set(ids), ch = new Map(changes.map(c => [c.id, c]));
-    L.all = L.all.filter(r => !gone.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
-    index(); cacheSave(); C.closeSheet(); C.render();
-    C.undoPush?.(`Removed ${plural(ids.length, 'duplicate recipe')}`, () => putMany(old, null, 'restore'), true);
-  };
+  dupChooser({ title: 'Duplicate recipes', intro: 'Each recipe stays once. The app picked the copy with your own rating, notes and meal plans: tap another copy to keep that one instead. The copy that stays gets what the other had and it lacked. You can undo this right after.',
+    groups: gs.map(g => ({ keep: g.keep.id, list: [g.keep, ...g.gone] })), refs: refCounts(),
+    // cooked counts add up: the copy that stays was cooked as often as all copies together
+    merge: (d, r, others) => ({ ...d, cooks: (num(r.cooks) || 0) + others.reduce((a, o) => a + (num(o.cooks) || 0), 0) || undefined }),
+    undoLabel: n => `Removed ${plural(n, 'duplicate recipe')}` });
 }
 /* a file can ask to fill in only (mode "fill", like the Albo recipes): a recipe with the same name as one you
    already have keeps everything you filled in yourself and only gets what is still empty */
@@ -13036,47 +13015,174 @@ async function findDups() {
   // safety net: nothing that stays may still point at a copy that goes; then something is off, and nothing is removed
   const goneIds = new Set(gone.map(r => r.id)), ch = new Map(changes.map(c => [c.id, c.data]));
   for (const r of L.all) if (!goneIds.has(r.id) && refsAny(ch.get(r.id) || dataOf(r), goneIds)) throw new Error('duplicates: a record that stays still points at ' + r.kind + ' ' + r.id);
-  return { gone, changes };
+  return { gone, changes, map };
 }
 async function fDups() {
   if (notFresh()) return;
-  const sh = C.sheet({ title: 'Find duplicates', body: '<p class="lnone" data-dupbody>Looking through your money…</p>', foot: '<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-go disabled>Remove</button>' });
+  const sh = C.sheet({ title: 'Find duplicates', body: '<p class="lnone" data-dupbody>Looking through your money…</p>', foot: '<div class="spacer"></div><button class="btn" data-close>Close</button>' });
   let res;
   try { res = await findDups(); } catch (e) { console.error(e); sh.querySelector('[data-dupbody]').textContent = 'Could not look through your money. Check your connection and try again.'; return; }
-  const body = sh.querySelector('[data-dupbody]'), go = sh.querySelector('[data-go]');
-  if (!res.gone.length) { body.textContent = 'No duplicates found. Everything is here once.'; go.remove(); return; }
-  const per = FIN_KINDS.map(k => [k, res.gone.filter(r => r.kind === k).length]).filter(([, n]) => n);
-  body.outerHTML = `<p class="lnone">These are second copies of things that are already here. The first copy stays, with everything that points to it.</p>
-    <div class="lrows">${per.map(([k, n]) => `<div class="lrow"><span class="lmain"><b>${esc(KINDS[k].many)}</b></span><span class="lside">${n}</span></div>`).join('')}</div>
-    <p class="dsub">For example</p><div class="lrows">${res.gone.filter(r => r.kind === 'ftx' || r.kind === 'fincome').slice(0, 5).map(r => `<div class="lrow"><span class="lmain"><b>${esc(r.name || KINDS[r.kind].one)}</b><span>${esc(niceDate(r.date))}</span></span><span class="lside">${eur(num(r.amount) || 0)}</span></div>`).join('') || quiet('Only lists and settings.')}</div>
-    <p class="lnone">You can undo this right after.</p>`;
-  go.disabled = false; go.textContent = `Remove ${res.gone.length}`;
-  go.onclick = async () => {
-    go.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Removing…';
-    const old = [...res.gone, ...res.changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
-    const ids = res.gone.map(r => r.id), now = new Date().toISOString();
-    try {
-      for (let i = 0; i < res.changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(res.changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
-      for (let i = 0; i < ids.length; i += 200) { msg.textContent = `Removing ${Math.min(ids.length, i + 200)} of ${ids.length}…`; const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
-    } catch (e) { console.error(e); msg.textContent = ''; C.toast('Could not remove them all. Reload and try again.'); go.disabled = false; return; }
-    const gone = new Set(ids), ch = new Map(res.changes.map(c => [c.id, c]));
-    L.all = L.all.filter(r => !gone.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
-    index(); cacheSave(); C.closeSheet(); C.render();
-    C.undoPush?.(`Removed ${plural(ids.length, 'duplicate')}`, () => putMany(old, null, 'restore'), true);
-  };
+  if (!res.gone.length) { sh.querySelector('[data-dupbody]').textContent = 'No duplicates found. Everything is here once.'; return; }
+  // money has no photos: per group only the choice of which copy stays
+  dupChooser({ title: 'Find duplicates', photos: false, groups: dupGroups(res.map), refs: refCounts(),
+    intro: 'These are copies of things that are already here. The copy that most things point to stays, and everything follows it: tap another copy to keep that one instead. Purchases that came in with the same import stay, because two coffees on the same day are real. You can undo this right after.',
+    undoLabel: n => `Removed ${plural(n, 'duplicate')}` });
 }
 
+/* ---------- choosing which copy stays: one chooser for every "saved twice" flow ----------
+   Every group shows its copies side by side, with the details that differ. The app suggests the copy that stays;
+   a tap on another copy makes that one stay. When copies have different photos, "Photo from" lets her take the
+   photo of another copy: the copy that stays gets it (its own photo waits in prevPhoto). Empty fields of the copy
+   that stays are still filled from the others, links to copies that go point at the one that stays, and it all
+   happens in one step she can undo. Photo files are never removed here, so the photo the keeper now uses stays. */
+const DUPD_LONG = new Set(['notes', 'note', 'desc', 'description', 'text', 'steps', 'ingredients', 'method', 'body', 'instructions', 'tips', 'review']);
+const DUPD_SKIP = new Set(['photo', 'prevPhoto', 'photos', 'name', 'title', 'emoji', 'updated', 'order', 'ord', 'seen', 'checked', 'used', 'lastUsed', 'needsFill', 'fillAsked', 'fillMiss', 'fillHow', 'sugg', 'suggNo', 'prevVals', 'seq', 'uid']);
+const DUPD_FIRST = ['brand', 'size', 'shop', 'store', 'price', 'amount', 'date', 'account', 'category', 'cat', 'type', 'source', 'link', 'url', 'rating', 'cooks', 'count', 'notes', 'note', 'description', 'refs', 'created'];
+const dupLabel = k => ({ url: 'Link', link: 'Link', cooks: 'Cooked', refs: 'Used in', created: 'Saved', cat: 'Category', bankRef: 'Bank line', iban: 'IBAN', inci: 'Ingredients' })[k] || (k[0].toUpperCase() + k.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+function dupVal(k, v, refs, r) {
+  if (k === 'refs') { const n = refs?.[r.id] || 0; return n ? plural(n, 'place') : 'no place'; }
+  if (isEmptyVal(v)) return '';
+  if (k === 'created') { const t = num(v); return t ? niceDate(new Date(t).toISOString().slice(0, 10)) : ''; }
+  if (k === 'bankRef') return 'yes';
+  if (DUPD_LONG.has(k)) return Array.isArray(v) ? plural(v.length, 'line') : plural(String(v).length, 'character');
+  if (k === 'link' || k === 'url' || k === 'src') { const m = String(v).match(/^([a-z]+):\/\/(?:www\.)?([^/?#]+)/i); return !m ? String(v).slice(0, 30) : /^https?$/i.test(m[1]) ? m[2] : m[1][0].toUpperCase() + m[1].slice(1); }
+  if ((k === 'amount' || k === 'price') && num(v) != null) return eur(num(v));
+  if (typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v)) return niceDate(v.slice(0, 10));
+  if (typeof v === 'string' && L.byId[v]) return titleOf(L.byId[v]);
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (Array.isArray(v)) return v.map(x => typeof x === 'string' && L.byId[x] ? titleOf(L.byId[x]) : x && typeof x === 'object' ? '' : String(x)).filter(Boolean).join(', ').slice(0, 40) || plural(v.length, 'item');
+  if (typeof v === 'object') return '';
+  return String(v).slice(0, 40);
+}
+// the 2 or 3 details that tell the copies apart (brand, size, price, date, notes length, source, ...)
+function dupKeys(list, refs) {
+  const keys = new Set(refs ? ['refs'] : []); for (const r of list) for (const k of Object.keys(dataOf(r))) if (!DUPD_SKIP.has(k)) keys.add(k);
+  const rank = k => { const i = DUPD_FIRST.indexOf(k); return i < 0 ? DUPD_FIRST.length - 2 : i; };
+  return [...keys].filter(k => new Set(list.map(r => dupVal(k, r[k], refs, r))).size > 1).sort((a, b) => rank(a) - rank(b)).slice(0, 3);
+}
+const dupPhotoOf = r => r && typeof r.photo === 'string' ? r.photo : '';
+const dupPhotos = g => [...new Set(g.list.map(dupPhotoOf).filter(Boolean))];
+// her names for the copies: their own short titles when those differ, else Left and Right (or Copy 1, 2, 3)
+function dupNames(list) {
+  const t = list.map(r => titleOf(r).trim());
+  if (new Set(t.map(norm)).size === t.length && t.every(x => x.length <= 16)) return t;
+  return list.length === 2 ? ['Left', 'Right'] : list.map((_, i) => `Copy ${i + 1}`);
+}
+// a duplicate finder hands its result as gone → stays; this turns it into groups, one per copy that stays (chains followed)
+function dupGroups(map) {
+  const root = id => { const seen = new Set(); while (map.has(id) && !seen.has(id)) { seen.add(id); id = map.get(id); } return id; };
+  const out = new Map(); for (const id of map.keys()) { const k = root(id); if (!L.byId[k] || !L.byId[id]) continue; if (!out.has(k)) out.set(k, [L.byId[k]]); out.get(k).push(L.byId[id]); }
+  return [...out.entries()].map(([keep, list]) => ({ keep, list }));
+}
+/* the plan for her choices: which copies go and what changes in the ones that stay.
+   state[i] = { keep, photo, skip } per group; merge(d, keeper, others) adds a flow's own merge (like cooked counts) */
+function dupPlan(groups, state, { merge, extraGone = [] } = {}) {
+  const map = new Map(), fillIn = new Map(), photoFor = new Map();
+  groups.forEach((g, i) => { const st = state[i]; if (st.skip) return; const keep = L.byId[st.keep]; if (!keep) return;
+    const others = g.list.filter(r => r.id !== st.keep && L.byId[r.id]); for (const r of others) map.set(r.id, st.keep); fillIn.set(st.keep, others);
+    if (st.photo && st.photo !== dupPhotoOf(keep)) photoFor.set(st.keep, st.photo); });
+  // a copy that stays in one group can go in another: follow the chain to the copy that really stays
+  for (const k of [...map.keys()]) { let id = map.get(k); const seen = new Set([k]); while (map.has(id) && !seen.has(id)) { seen.add(id); id = map.get(id); } map.set(k, id); }
+  const extraIds = new Set(extraGone.map(r => r.id)), changes = [];
+  for (const r of L.all) {
+    if (map.has(r.id) || extraIds.has(r.id)) continue;
+    let d = relink(dataOf(r), map);
+    if (photoFor.has(r.id)) d = { ...d, photo: photoFor.get(r.id), ...(d.photo ? { prevPhoto: d.photo } : {}) };
+    for (const o of fillIn.get(r.id) || []) for (const [k, v] of Object.entries(relink(dataOf(o), map))) if (isEmptyVal(d[k]) && !isEmptyVal(v)) d = { ...d, [k]: v };
+    if (merge && fillIn.has(r.id)) d = merge(d, r, fillIn.get(r.id));
+    if (JSON.stringify(d) !== JSON.stringify(dataOf(r))) changes.push({ id: r.id, kind: r.kind, data: JSON.parse(JSON.stringify(d)) });
+  }
+  const gone = [...[...map.keys()].map(id => L.byId[id]), ...extraGone].filter(Boolean);
+  // safety net: nothing that stays may still point at a copy that goes
+  const goneIds = new Set(gone.map(r => r.id)), mapIds = new Set(map.keys()), ch = new Map(changes.map(c => [c.id, c.data]));
+  for (const r of L.all) if (!goneIds.has(r.id) && refsAny(ch.get(r.id) || dataOf(r), mapIds)) throw new Error('duplicates: ' + r.kind + ' ' + r.id + ' still points at a copy');
+  return { gone, changes };
+}
+// saves the plan in one go; gives back the old records, so one Undo brings every copy and every old value back
+async function dupCommit({ gone, changes }, msg) {
+  const old = [...gone, ...changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
+  const ids = gone.map(r => r.id), now = new Date().toISOString();
+  for (let i = 0; i < changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
+  for (let i = 0; i < ids.length; i += 200) { if (msg) msg.textContent = `Removing ${Math.min(ids.length, i + 200)} of ${ids.length}…`; const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
+  const goneS = new Set(ids), ch = new Map(changes.map(c => [c.id, c]));
+  L.all = L.all.filter(r => !goneS.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
+  index(); cacheSave(); DUPC = { n: -1, at: -1 };
+  return old;
+}
+/* the chooser sheet. groups: [{ list, keep }]. photos: false for money (only the choice of which stays).
+   extra: { html(), count(), gone(), click(e, redraw), change(e) } for a part of the sheet that is no duplicate group
+   (broken imports, the link to money) */
+function dupChooser({ title, intro, groups, photos = true, refs = null, merge, extra, undoLabel, toastLabel, goText }) {
+  groups.forEach(g => { const k = g.list.find(r => r.id === g.keep) || g.list[0]; g.keep = k.id; g.list = [k, ...g.list.filter(r => r.id !== k.id)]; g.names = dupNames(g.list); g.keys = dupKeys(g.list, refs); });
+  const state = groups.map(g => ({ keep: g.keep, photo: dupPhotoOf(g.list[0]) || dupPhotos(g)[0] || '', photoSet: false, skip: false }));
+  const kindOf = g => g.list[0].kind, kinds = [...new Set(groups.map(kindOf))];
+  const PAGE = 12, shown = new Map(kinds.map(k => [k, PAGE])), open = new Set(groups.length <= 10 ? kinds : kinds.slice(0, 1));
+  const goneN = () => groups.reduce((n, g, i) => n + (state[i].skip ? 0 : g.list.length - 1), 0) + (extra?.count?.() || 0);
+  const copyHTML = (g, gi, r, ci) => {
+    const st = state[gi], stays = !st.skip && st.keep === r.id, ph = photos ? (stays && st.photo ? st.photo : dupPhotoOf(r)) : '';
+    const from = stays && st.photo && st.photo !== dupPhotoOf(r) ? g.names[g.list.findIndex(x => dupPhotoOf(x) === st.photo)] : '';
+    const pic = photos && (ph || hasPhotos(KINDS[r.kind] || { fields: [] })) ? `<span class="duppic">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : phFill(r)}</span>` : '';
+    const badge = st.skip || stays ? `<span class="dupbadge">${ic('checkc')} Stays</span>` : `<span class="dupbadge">${ic('xc')} Goes</span>`;
+    const tag = g.names[ci] === titleOf(r).trim() ? `Copy ${ci + 1}` : g.names[ci];
+    return `<button type="button" class="dupcopy ${st.skip ? 'both' : stays ? 'stays' : 'goes'}" data-dupkeep="${gi}|${esc(r.id)}" aria-pressed="${stays}"${st.skip ? ' disabled' : ''}>
+      ${pic}<span class="duptop">${badge}<small>${esc(tag)}</small></span><b class="dupname">${esc(titleOf(r))}</b>
+      <span class="dupdet">${g.keys.length ? g.keys.map(k => { const v = dupVal(k, r[k], refs, r); return `<span><i>${esc(dupLabel(k))}</i> ${v ? esc(v) : '<em>empty</em>'}</span>`; }).join('') : '<span><i>Details</i> the same</span>'}</span>
+      ${from ? `<span class="dupfrom">${ic('camera')} Photo from ${esc(from)}</span>` : ''}</button>`;
+  };
+  const groupHTML = (g, gi) => {
+    const st = state[gi], phs = photos ? dupPhotos(g) : [], n = g.list.length;
+    const phSeg = !st.skip && phs.length > 1 ? `<div class="dupph"><span>Photo from</span><div class="seg" role="group" aria-label="Photo from">${g.list.map((r, ci) => dupPhotoOf(r) && g.list.findIndex(x => dupPhotoOf(x) === dupPhotoOf(r)) === ci ? `<button type="button" data-dupphoto="${gi}|${ci}" aria-pressed="${st.photo === dupPhotoOf(r)}">${esc(g.names[ci])}</button>` : '').join('')}</div></div>` : '';
+    return `<div class="dupc${st.skip ? ' skip' : ''}" data-dupg="${gi}">
+      <div class="dupchead"><span class="lmain"><b>${esc(titleOf(L.byId[st.keep] || g.list[0]))}</b><span>${st.skip ? `${n === 2 ? 'Both' : `All ${n}`} stay` : `${n} copies · tap the one that stays`}</span></span><button type="button" class="btn small" data-dupskip="${gi}">${st.skip ? `${ic('broom')} Clean up` : n > 2 ? `Keep all ${n}` : 'Keep both'}</button></div>
+      <div class="dupcopies${n > 3 ? ' many' : ''}" style="--n:${Math.min(n, 3)}">${g.list.map((r, ci) => copyHTML(g, gi, r, ci)).join('')}</div>${phSeg}</div>`;
+  };
+  const secHTML = k => {
+    const idx = groups.map((g, i) => kindOf(g) === k ? i : -1).filter(i => i >= 0), on = open.has(k) || kinds.length === 1, lim = shown.get(k);
+    const head = kinds.length > 1 ? `<div class="lrow dupg"><button type="button" class="lmain dupgo" data-dupopen="${esc(k)}" aria-expanded="${on}"><b>${esc(KINDS[k]?.many || k)}</b><span>${esc([...new Set(idx.map(i => titleOf(groups[i].list[0])))].slice(0, 3).join(', '))}</span></button><span class="lside">${plural(idx.length, 'group')} ${on ? '▴' : '▾'}</span></div>` : '';
+    return head + (on ? `<div class="dupgroups">${idx.slice(0, lim).map(i => groupHTML(groups[i], i)).join('')}</div>${idx.length > lim ? `<button type="button" class="btn small dupmore" data-dupmore="${esc(k)}">Show ${Math.min(PAGE * 2, idx.length - lim)} more of ${idx.length - lim}</button>` : ''}` : '');
+  };
+  const bodyHTML = () => `<p class="lnone">${intro}</p>${kinds.map(secHTML).join('')}${extra?.html?.() || ''}`;
+  const goLabel = () => { const n = goneN(); return goText ? goText(n) : n ? `Use all · remove ${n}` : 'Use all'; };
+  const sh = C.sheet({ title, body: `<div data-dupbody class="dupbody">${bodyHTML()}</div>`,
+    foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Close</button><button class="btn primary" data-go>${goLabel()}</button>` });
+  const go = sh.querySelector('[data-go]'), redraw = () => { sh.querySelector('[data-dupbody]').innerHTML = bodyHTML(); go.textContent = goLabel(); go.disabled = !goneN(); };
+  go.disabled = !goneN();
+  sh.addEventListener('click', e => {
+    if (extra?.click?.(e, redraw)) return;
+    let b;
+    if ((b = e.target.closest('[data-dupkeep]'))) { const [gi, id] = b.dataset.dupkeep.split('|'), st = state[+gi]; if (st.skip || st.keep === id) return;
+      // the photo follows the copy that stays, unless she already took the photo of another copy on purpose
+      st.keep = id; if (!st.photoSet) st.photo = dupPhotoOf(L.byId[id]) || st.photo; return redraw(); }
+    if ((b = e.target.closest('[data-dupphoto]'))) { const [gi, ci] = b.dataset.dupphoto.split('|').map(Number); state[gi].photo = dupPhotoOf(groups[gi].list[ci]); state[gi].photoSet = true; return redraw(); }
+    if ((b = e.target.closest('[data-dupskip]'))) { const st = state[+b.dataset.dupskip]; st.skip = !st.skip; return redraw(); }
+    if ((b = e.target.closest('[data-dupmore]'))) { const k = b.dataset.dupmore; shown.set(k, shown.get(k) + PAGE * 2); return redraw(); }
+    if ((b = e.target.closest('[data-dupopen]'))) { const k = b.dataset.dupopen; open.has(k) ? open.delete(k) : open.add(k); return redraw(); }
+  });
+  sh.addEventListener('change', e => { if (extra?.change?.(e)) redraw(); });
+  go.onclick = async () => {
+    if (!goneN()) return;
+    go.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Removing…';
+    let plan; try { plan = dupPlan(groups, state, { merge, extraGone: extra?.gone?.() || [] }); } catch (err) { console.error(err); msg.textContent = ''; C.toast('Could not clean up. Reload and try again.'); go.disabled = false; return; }
+    let old; try { old = await dupCommit(plan, msg); } catch (err) { console.error(err); msg.textContent = ''; C.toast('Could not remove them all. Reload and try again.'); go.disabled = false; return; }
+    const n = plan.gone.length; C.closeSheet(); C.render(); if (toastLabel) C.toast(toastLabel(n));
+    C.undoPush?.(undoLabel(n), () => putMany(old, null, 'restore'), true);
+  };
+  return sh;
+}
 /* ---------- duplicates everywhere: the same thing twice (from two devices, a double tap or an import) ----------
    Two records of the same kind count as the same when everything she filled in is equal, after links to copies
    that go are pointed at the copy that stays. Money has its own, smarter check (fDups) and is counted next to it.
    Logs that can truly happen twice (a glass of water, a pill) are left alone. */
 const ALLDUP_SKIP = new Set([...FIN_KINDS, 'drinklog', 'suplog', 'water', 'brushlog', 'cleanlog', 'restips', 'resarea']);
+// a named thing (a product, a piece, a recipe) with only another photo is still the same thing: she picks which photo stays.
+// Photos of a diary or log without a name stay apart, those are different moments.
+const ALLDUP_PIC = new Set(['photo', 'prevPhoto']);
 const ALLDUP_IGN = new Set(['created', 'updated', 'used', 'lastUsed', 'checked', 'seen', 'order', 'needsFill', 'fillAsked', 'fillMiss', 'fillHow']);
 function findAllDups() {
   const map = new Map();
   // nested parts (like the steps of a routine) get their own ids each time: those do not make a copy different
   const strip = v => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => k !== 'id' && k !== 'uid').map(k => [k, strip(v[k])])) : v;
-  const sig = r => { const d = relink(dataOf(r), map), o = {}; for (const k of Object.keys(d).sort()) if (!ALLDUP_IGN.has(k) && d[k] !== '' && d[k] != null && !(Array.isArray(d[k]) && !d[k].length)) o[k] = strip(d[k]); return r.kind + '|' + JSON.stringify(o); };
+  const sig = r => { const d = relink(dataOf(r), map), o = {}, pic = d.name || d.title ? ALLDUP_PIC : new Set(); for (const k of Object.keys(d).sort()) if (!ALLDUP_IGN.has(k) && !pic.has(k) && d[k] !== '' && d[k] != null && !(Array.isArray(d[k]) && !d[k].length)) o[k] = strip(d[k]); return r.kind + '|' + JSON.stringify(o); };
   // routines the app converted more than once (on two devices at the same time): same name and kind of routine, keep the most complete one
   const conv = new Map(); for (const r of recs('rtn')) if (r.from === 'converted') { const k = norm(r.name) + '|' + (r.area || ''); conv.has(k) ? conv.get(k).push(r) : conv.set(k, [r]); }
   for (const l of conv.values()) if (l.length > 1) { const keep = [...l].sort((a, b) => [].concat(b.steps || []).length - [].concat(a.steps || []).length || (num(b.updated) || 0) - (num(a.updated) || 0) || (num(a.created) || 0) - (num(b.created) || 0))[0]; for (const r of l) if (r.id !== keep.id) map.set(r.id, keep.id); }
@@ -13098,7 +13204,7 @@ function findAllDups() {
   for (const r of brokenImports()) if (!gone.includes(r)) gone.push(r);
   const goneIds = new Set(gone.map(r => r.id)), ch = new Map(changes.map(c => [c.id, c.data]));
   for (const r of L.all) if (!goneIds.has(r.id) && refsAny(ch.get(r.id) || dataOf(r), goneIds)) throw new Error('duplicates: ' + r.kind + ' ' + r.id + ' still points at a copy');
-  return { gone, changes };
+  return { gone, changes, map };
 }
 const brokenImports = () => recs('workouts').filter(r => /health|iphone/i.test(r.source || '') && /^\s*[\d.,]*\s*$/.test(String(r.name ?? '')) && !r.plan && !r.video);
 let DUPC = { n: -1, at: -1 };
@@ -13107,41 +13213,20 @@ async function allDups() {
   if (notFresh()) return;
   let res; try { res = findAllDups(); } catch (e) { console.error(e); C.toast('Could not look for duplicates. Try again.'); return; }
   let money = 0; try { money = fDupCount(); } catch { }
-  const broken = new Set(brokenImports().map(r => r.id)), grp = r => broken.has(r.id) ? 'broken' : r.kind;
-  const per = [...new Set(res.gone.map(grp))].map(k => [k, res.gone.filter(r => grp(r) === k)]);
-  // everything is ticked; untick what should stay. Open a group to see each one (broken imports are open at once)
-  const pick = new Set(res.gone.map(r => r.id)), open = new Set(per.some(([k]) => k === 'broken') ? ['broken'] : []);
-  const what = r => r.kind === 'workouts' ? [r.name ? `“${r.name}”` : '', r.date ? niceDate(r.date) : '', r.minutes != null && r.minutes !== '' ? `${r.minutes} min` : '', r.type, r.source].filter(Boolean).join(' · ')
-    : [titleOf(r), (() => { try { return KINDS[r.kind]?.sub?.(r) || ''; } catch { return ''; } })()].filter(Boolean).join(' · ');
-  const groupHTML = ([k, l]) => { const on = l.filter(r => pick.has(r.id)).length;
-    return `<div class="lrow dupg"><button type="button" class="lmain dupgo" data-dupopen="${k}" aria-expanded="${open.has(k)}"><b>${k === 'broken' ? 'Broken Apple Health workouts' : esc(KINDS[k]?.many || k)}</b><span>${k === 'broken' ? 'Only a number as name, sent wrongly by the Shortcut. Tap one to keep it.' : esc([...new Set(l.map(titleOf))].slice(0, 3).join(', '))}</span></button><span class="lside">${on === l.length ? l.length : `${on} of ${l.length}`} ${open.has(k) ? '▴' : '▾'}</span></div>
-      ${open.has(k) ? `<div class="duplist">${l.map(r => `<label class="dupone"><input type="checkbox" data-duppick="${r.id}" ${pick.has(r.id) ? 'checked' : ''}><span>${esc(what(r))}</span></label>`).join('')}</div>` : ''}`; };
-  const bodyHTML = () => res.gone.length || money ? `<p class="lnone">These are second copies of things that are already here, or imports that came in broken. Ticked ones go; the first copy stays, with everything that points to it. You can undo it right after.</p>
-    <div class="lrows">${per.map(groupHTML).join('')}
-    ${money ? `<div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div>` : ''}</div>` : '<p class="lnone">No duplicates. Everything is here once. ✨</p>';
-  const sh = C.sheet({ title: '🧹 Clean up duplicates', body: `<div data-dupbody>${bodyHTML()}</div>`,
-    foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Close</button>${res.gone.length ? `<button class="btn primary" data-go>Remove ${res.gone.length}</button>` : ''}` });
-  const go = sh.querySelector('[data-go]'), redraw = () => { sh.querySelector('[data-dupbody]').innerHTML = bodyHTML(); if (go) { go.textContent = `Remove ${pick.size}`; go.disabled = !pick.size; } };
-  sh.addEventListener('click', e => {
-    if (e.target.closest('[data-dupmoney]')) { C.closeSheet(); fDups(); return; }
-    const o = e.target.closest('[data-dupopen]'); if (o) { const k = o.dataset.dupopen; open.has(k) ? open.delete(k) : open.add(k); redraw(); }
-  });
-  sh.addEventListener('change', e => { const c = e.target.closest('[data-duppick]'); if (!c) return; c.checked ? pick.add(c.dataset.duppick) : pick.delete(c.dataset.duppick); redraw(); });
-  if (!go) return;
-  go.onclick = async () => {
-    const goneL = res.gone.filter(r => pick.has(r.id)); if (!goneL.length) return;
-    go.disabled = true; const msg = sh.querySelector('[data-msg]'); msg.textContent = 'Removing…';
-    const old = [...goneL, ...res.changes.map(c => L.byId[c.id])].map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) }));
-    const ids = goneL.map(r => r.id), now = new Date().toISOString();
-    try {
-      for (let i = 0; i < res.changes.length; i += 400) { const { error } = await C.sb.from('records').upsert(res.changes.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); if (error) throw error; }
-      for (let i = 0; i < ids.length; i += 200) { const { error } = await C.sb.from('records').delete().in('id', ids.slice(i, i + 200)); if (error) throw error; }
-    } catch (e) { console.error(e); msg.textContent = ''; C.toast('Could not remove them all. Reload and try again.'); go.disabled = false; return; }
-    const gone = new Set(ids), ch = new Map(res.changes.map(c => [c.id, c]));
-    L.all = L.all.filter(r => !gone.has(r.id)).map(r => ch.has(r.id) ? { ...ch.get(r.id).data, id: r.id, kind: r.kind } : r);
-    index(); cacheSave(); DUPC = { n: -1, at: -1 }; C.closeSheet(); C.render(); C.toast(`🧹 Removed ${plural(ids.length, 'item')}`);
-    C.undoPush?.(`Removed ${plural(ids.length, 'item')}`, () => putMany(old, null, 'restore'), true);
-  };
+  const groups = dupGroups(res.map), broken = res.gone.filter(r => !res.map.has(r.id)), pick = new Set(broken.map(r => r.id));
+  if (!groups.length && !broken.length && !money) { C.sheet({ title: '🧹 Clean up duplicates', body: '<p class="lnone">No duplicates. Everything is here once. ✨</p>', foot: '<div class="spacer"></div><button class="btn" data-close>Close</button>' }); return; }
+  const what = r => [r.name ? `“${r.name}”` : '', r.date ? niceDate(r.date) : '', r.minutes != null && r.minutes !== '' ? `${r.minutes} min` : '', r.type, r.source].filter(Boolean).join(' · ');
+  // broken imports are no copies of something: they keep their own list, all ticked; untick one to keep it
+  const extra = {
+    html: () => (broken.length ? `<div class="lrows"><div class="lrow dupg"><span class="lmain"><b>Broken Apple Health workouts</b><span>Only a number as name, sent wrongly by the Shortcut. Untick one to keep it.</span></span><span class="lside">${pick.size} of ${broken.length}</span></div></div>
+      <div class="duplist">${broken.map(r => `<label class="dupone"><input type="checkbox" data-duppick="${r.id}" ${pick.has(r.id) ? 'checked' : ''}><span>${esc(what(r))}</span></label>`).join('')}</div>` : '')
+      + (money ? `<div class="lrows"><div class="lrow"><span class="lmain"><b>Money</b><span>Purchases, repeats and more</span></span><button type="button" class="btn small" data-dupmoney>Check ${money}</button></div></div>` : ''),
+    count: () => pick.size, gone: () => broken.filter(r => pick.has(r.id)),
+    click: e => { if (!e.target.closest('[data-dupmoney]')) return false; C.closeSheet(); fDups(); return true; },
+    change: e => { const c = e.target.closest('[data-duppick]'); if (!c) return false; c.checked ? pick.add(c.dataset.duppick) : pick.delete(c.dataset.duppick); return true; } };
+  dupChooser({ title: '🧹 Clean up duplicates', groups, refs: refCounts(), extra,
+    intro: groups.length ? 'These things are saved more than once. The app picked the copy that stays: tap another copy to keep that one instead, or take its photo. The copy that stays gets what the others had and it lacked, and everything that pointed to a copy follows it. You can undo this right after.' : 'Nothing is saved twice outside Money.',
+    undoLabel: n => `Removed ${plural(n, 'item')}`, toastLabel: n => `🧹 Removed ${plural(n, 'item')}` });
 }
 // start over: removes every money record (accounts, plan, purchases, money in, repeats, settings), in one step you can undo
 function fClear() {
@@ -17216,8 +17301,12 @@ function nailsPage(host) {
     if (q('[data-nguide]')) return bitGuideSheet();
     if ((b = q('[data-nguideadd]'))) return addFromGuide(b.dataset.nguideadd);
     if (q('[data-nbitset]')) return bitSetSheet();
-    if ((b = q('[data-nmerge]'))) { const ids = b.dataset.nmerge.split(','), [keep, ...rest] = ids.map(id => L.byId[id]).filter(Boolean); if (!keep) return;
-      await save(keep, { count: [keep, ...rest].reduce((n, r) => n + Math.max(1, num(r.count) || 1), 0), uses: [keep, ...rest].reduce((n, r) => n + (num(r.uses) || 0), 0) }); for (const r of rest) await del(r.id); C.toast('🔩 Merged'); return redo(); }
+    if ((b = q('[data-nmerge]'))) { const list = b.dataset.nmerge.split(',').map(id => L.byId[id]).filter(Boolean); if (list.length < 2) return;
+      // she picks the card that stays (and whose photo); it gets the count and uses of all of them
+      const tot = (l, k, min) => l.reduce((n, r) => n + Math.max(min, num(r[k]) || min), 0);
+      return dupChooser({ title: 'Merge bits', intro: 'These cards look like the same bit. One card stays and gets the count and uses of all of them: tap another card to keep that one instead. You can undo this right after.',
+        groups: [{ keep: list[0].id, list }], merge: (d, r, others) => ({ ...d, count: tot([r, ...others], 'count', 1), uses: tot([r, ...others], 'uses', 0) }),
+        undoLabel: () => 'Merged bits', toastLabel: () => '🔩 Merged', goText: () => 'Merge' }); }
     if (q('[data-nsetnew]')) return setNewSheet();
     if ((b = q('[data-nsetfill]'))) return setFillSheet(b.dataset.nsetfill);
     if ((b = q('[data-nstick]'))) return stickerSheet(b.dataset.nstick);
