@@ -4106,3 +4106,10 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .fsplit2 .lph3 { flex-wrap: wrap; row-gap: 2px; } .fsplit2 .lph3 > h3.mh { white-space: nowrap; }
 /* Settings, Menu and bottom bar on a phone: icon and name on their own line, the toggles below, so names are never cut */
 @media (max-width: 560px) { #set-sections .setrow > b { flex: 1 1 calc(100% - 44px); } #set-sections .setrow .setmv { margin-left: auto; } }
+/* duplicates: she taps the copy that stays and picks whose photo it gets (4 Dec 2026) */
+.sgdupsel .sgdupcopy { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 4px; align-content: start; padding: 8px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); min-width: 0; }
+.sgdupsel .sgdupcopy img, .sgdupsel .sgdupcopy .lemofill { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; background: #fff; border: 0; }
+.sgdupsel .sgdupcopy b { font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; } .sgdupsel .sgdupcopy small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.sgdupsel .sgdupcopy.stay { border-color: var(--accent); } .sgdupsel .sgdupcopy.go { opacity: .62; }
+.sgdupcap { font-size: 12px; font-weight: 700; } .sgdupcopy.stay .sgdupcap { color: var(--accent); } .sgdupcopy.go .sgdupcap { color: var(--muted); }
+.sgdupph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; } .sgdupph > span { font-size: 13px; color: var(--muted); } .sgdupph .seg { flex: 1; min-width: 180px; }
