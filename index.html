@@ -652,7 +652,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .settiles .tileic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, transparent); transform: none !important; flex: none !important; }
 .settiles .tileic svg { width: 22px; height: 22px; }
 .settiles > .setfold > summary b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.settiles > .setfold > summary small { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settiles > .setfold > summary small { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .settiles > .setfold.setfirst { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
 .settiles > .setfold[open] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .setopen { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 6px 2px; min-width: 0; }
@@ -666,6 +666,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .nvpb[aria-pressed="true"] { background: var(--seg-on, var(--surface)); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .nvlist, .nvgrp, .nvkids { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .nvkids { padding-left: 28px; box-sizing: border-box; width: 100%; }
+.navparts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
+@media (min-width: 700px) { .navparts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.navparts button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-width: 0; }
+.navparts button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navparts button svg { width: 22px; height: 22px; color: var(--accent); }
+.navparts button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.nvkid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.nvkids .nvkids { padding-left: 20px; gap: 6px; }
+.nvd3 > .nvrow, .nvd4 > .nvrow { padding: 5px 8px; border-radius: 12px; }
+.nvd3 > .nvrow .nvic, .nvd4 > .nvrow .nvic { width: 32px; height: 32px; border-radius: 9px; } .nvd3 > .nvrow .nvic svg, .nvd4 > .nvrow .nvic svg { width: 17px; height: 17px; }
+.nvd3 > .nvrow .nvname, .nvd4 > .nvrow .nvname { font-size: 15px; }
+.nvd4 > .nvrow { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .nvrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0; }
 .nvgrip { all: unset; cursor: grab; touch-action: none; color: var(--muted); padding: 8px 4px; display: grid; }
 .nvgrip svg { width: 12px; height: 18px; }
@@ -800,6 +812,29 @@ const secSettings = sec => [sec + '/settings', 'Settings', GEAR];
 // your own order counts once you saved it in the tree (v2); older saved orders belong to the old menu
 // your own names and icons for a part's groups and pages (Settings › Navigation), per part in nav.views[part].names / .icons by node key (g:, s:, m:, v:)
 const navOwn = (sec, k, label, ic) => { const c = NAV().views?.[sec] || {}, nm = String(c.names?.[k] || '').trim(); return [nm || label, ICONS()[c.icons?.[k]] || ic]; };
+// her own names also head the page and the browser tab: the page's own name, else the name of the merge, sub-group, group or part it
+// belongs to when the page's title is that node's standard name (Care › Overview is headed "Care"); the default h1 stays otherwise
+const BASE_TITLE = document.title;
+function ownTitleOf(view, cur) {
+  const sec = secOf(view), so = SECTIONS.find(x => x.key === sec); if (!so) return '';
+  const c = NAV().views?.[sec] || {}, nm = k => String(c.names?.[k] || '').trim(), t = norm(String(cur || '').replace(/^\p{Extended_Pictographic}️?\s*/u, ''));
+  const v = (sec === 'closet' ? VIEWS : so.views || []).find(x => x[0] === view);
+  if (v && nm('v:' + view)) return nm('v:' + view);
+  // a page titled like its own menu item keeps that title (Recipes stays Recipes when its group gets another name)
+  if (v && norm(v[1]) === t) return '';
+  const M = window.LIFE?.merges || {}, chain = [];
+  if (v) { if (v[5] && M[v[5]]) chain.push(['m:' + v[5], M[v[5]][0]]); if (v[3] && v[4] && so.subs?.[v[3]]?.[v[4]]) chain.push(['s:' + v[4], so.subs[v[3]][v[4]][0]]); if (v[3] && so.groups?.[v[3]]) chain.push(['g:' + v[3], so.groups[v[3]][0]]); chain.unshift(['v:' + view, v[1]]); }
+  for (const [k, base] of chain) if (nm(k) && norm(base) === t) return nm(k);
+  if (so.base && so.label !== so.base && norm(so.base) === t) return so.label;
+  return '';
+}
+function ownTitle(host) {
+  if (!host) return; const h1 = host.querySelector('.viewhead h1') || host.querySelector('h1'), cur = h1?.textContent.trim() || '', own = h1 ? ownTitleOf(S.view, cur) : '';
+  if (h1 && own && own !== cur) { const tn = [...h1.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!h1.children.length) h1.textContent = own; else if (tn) tn.textContent = own; }
+  const page = (own || cur).replace(/^\p{Extended_Pictographic}️?\s*/u, '').trim(), app = String(S.prefs.appName || '').trim() || ((CFG.own || window.ASLIFE_DEMO) ? 'My Life' : BASE_TITLE);
+  const want = page && !['overview', 'sections'].includes(S.view) ? page + ' · ' + app : app; if (document.title !== want) document.title = want;
+}
+let OWN_T = 0; new MutationObserver(() => { if (OWN_T) return; OWN_T = requestAnimationFrame(() => { OWN_T = 0; try { ownTitle(document.getElementById('viewHost')); } catch {} }); }).observe(document.documentElement, { childList: true, subtree: true });
 const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0])
   .map(v => { const c = NAV().views?.[sec]; if (!c?.names?.['v:' + v[0]] && !c?.icons?.['v:' + v[0]]) return v; const o = [...v]; [o[1], o[2]] = navOwn(sec, 'v:' + v[0], v[1], v[2]); return o; });
 const isSecSettings = v => /\/settings$/.test(String(v)) && SECTIONS.some(s => s.key === secOf(v) && !['overview', 'settings'].includes(s.key));
@@ -1333,8 +1368,8 @@ function renderTabs() {
   if (!mobTabs(sec, views, bar, sub, sub2)) {
   bar.className = 'secbar'; sub.className = 'subbar'; sub2.className = 'subbar sub2';
   bar.innerHTML = row.map(t => {
-    if (!t.g || t.vs.length === 1) { const [k, label, path] = t.v || t.vs[0]; if (/\/settings$/.test(k)) return `<button data-view="${k}" class="gearbtn" aria-current="${S.view === k}" aria-label="Settings" title="Settings">${icon(path)}</button>`; return `<button data-view="${k}" aria-current="${S.view === k}">${icon(path)}<span>${label}</span>${k === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`; }
-    const [label, path] = navOwn(sec, 'g:' + t.g, ...groups[t.g]); return `<button data-view="${grpTarget(t)}" data-grp="${t.g}" aria-current="${curGrp === t.g}">${icon(path)}<span>${label}</span></button>`;
+    if (!t.g || t.vs.length === 1) { const [k, label, path] = t.v || t.vs[0]; if (/\/settings$/.test(k)) return `<button data-view="${k}" class="gearbtn" aria-current="${S.view === k}" aria-label="Settings" title="Settings">${icon(path)}</button>`; return `<button data-view="${k}" aria-current="${S.view === k}">${icon(path)}<span>${esc(label)}</span>${k === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`; }
+    const [label, path] = navOwn(sec, 'g:' + t.g, ...groups[t.g]); return `<button data-view="${grpTarget(t)}" data-grp="${t.g}" aria-current="${curGrp === t.g}">${icon(path)}<span>${esc(label)}</span></button>`;
   }).join('');
   // what still misses info: a red number at the end of the row instead of a To do tab
   try { const tdv = sec === 'closet' ? 'todo' : sec + '/todo', tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0, sgc = sec === 'closet' ? clSuggCount() : window.LIFE?.suggCount?.(sec) || 0;
@@ -1347,10 +1382,10 @@ function renderTabs() {
   const row2 = [];
   if (open) for (const v of open.vs) { const sg = subs[v[4]] ? v[4] : ''; if (!sg) row2.push({ v }); else if (!row2.some(t => t.sg === sg)) row2.push({ sg, vs: open.vs.filter(x => x[4] === sg) }); }
   sub.hidden = !open;
-  sub.innerHTML = row2.map(t => t.sg ? `<button data-view="${subTarget(curGrp, t.sg, t.vs)}" aria-current="${curSub === t.sg}">${subs[t.sg][0]}</button>` : `<button data-view="${t.v[0]}" aria-current="${S.view === t.v[0]}">${t.v[1]}</button>`).join('');
+  sub.innerHTML = row2.map(t => t.sg ? `<button data-view="${subTarget(curGrp, t.sg, t.vs)}" aria-current="${curSub === t.sg}">${esc(navOwn(sec, 's:' + t.sg, ...subs[t.sg])[0])}</button>` : `<button data-view="${t.v[0]}" aria-current="${S.view === t.v[0]}">${esc(t.v[1])}</button>`).join('');
   const openSub = row2.find(t => t.sg && t.sg === curSub);
   sub2.hidden = !openSub;
-  sub2.innerHTML = openSub ? openSub.vs.map(([k, label]) => `<button data-view="${k}" aria-current="${S.view === k}">${label}</button>`).join('') : '';
+  sub2.innerHTML = openSub ? openSub.vs.map(([k, label]) => `<button data-view="${k}" aria-current="${S.view === k}">${esc(label)}</button>`).join('') : '';
   }
   // open side bar: the pages sit right under the section; folded: they run along the top of the page
   if (document.body.classList.contains('side') && sw) { if (document.body.classList.contains('folded')) { if (!bar.hidden) $('#main').before(sw); } else {
@@ -3062,7 +3097,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v326';
+const APP_VERSION = 'hangtag-v327';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3280,7 +3315,7 @@ function foldSettings(host) {
     let first = true; for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || (d.textContent + ' ' + (d._panel?.textContent || '')).toLowerCase().includes(q); d.hidden = !hit; if (q) { d.open = hit && first; if (hit) first = false; } else d.open = SET_OPEN.has(d.dataset.fold); } tileLayout(host); });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
   ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
@@ -3299,7 +3334,7 @@ function tileSettings(host) {
     const p = d.querySelector(':scope > section'); d._panel = p; tiles.appendChild(d); if (p?.classList.contains('setfirst')) d.classList.add('setfirst');
     const sm = d.querySelector(':scope > summary'), t = sm.querySelector('b')?.textContent.trim() || '', sml = sm.querySelector('small');
     const bb = sm.querySelector('b'); if (bb) bb.textContent = t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
-    let hint = p?.dataset.hint || (sml?.textContent || '').split(/\.\s|\.$|:\s|;|\(|\s[-–]\s/)[0].trim(); if (hint.length > 42) hint = hint.slice(0, 42).replace(/\s+\S*$/, '') + '…';
+    let hint = p?.dataset.hint || (sml?.textContent || '').split(/\.\s|\.$|:\s|;|\(|\s[-–]\s/)[0].trim(); if (hint.length > 72) hint = hint.slice(0, 72).replace(/\s+\S*$/, '') + '…';
     if (sml) sml.textContent = hint; else if (hint) sm.querySelector('span')?.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`);
     const k = p?.dataset.tic || (TILE_IC.find(([re]) => re.test(t)) || [0, spare[i % spare.length]])[1], col = TILE_COL[[...t].reduce((n, c) => n + c.charCodeAt(0), 0) % TILE_COL.length];
     sm.insertAdjacentHTML('afterbegin', `<i class="seticon tileic" style="--tc:${col}">${icon(all[k] || all.sparkle || GEAR)}</i>`);
@@ -3327,13 +3362,17 @@ const NV_GRIP = '<svg viewBox="0 0 12 18" aria-hidden="true"><g fill="currentCol
 const NV_EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const NV_EYEOFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const NV_ICONS = ['sun', 'calendar', 'pot', 'cart', 'jar', 'box', 'list', 'book', 'pen', 'heart', 'drop', 'leaf', 'moon', 'pulse', 'run', 'wallet', 'coins', 'trend', 'house', 'broom', 'sparkle', 'phone', 'gift', 'hanger', 'star', 'target', 'link', 'repeat'];
-const nvNodes = sec => { const tr = navTree(sec, true), m = new Map(); tr.top.forEach(n => { m.set(n.k, n); tr.kids(n).forEach(c => { if (!m.has(c.k)) m.set(c.k, c); }); }); return { tr, m }; };
+// up to four levels: groups, then their pages, sub-groups and merges, then the pages under those (Life › Body › Care › Face & body), then a merge's pages
+const NV_DEPTH = 4;
+const nvNodes = sec => { const tr = navTree(sec, true), m = new Map(), walk = (n, d) => { if (!m.has(n.k)) m.set(n.k, n); if (d < NV_DEPTH) tr.kids(n).forEach(c => walk(c, d + 1)); }; tr.top.forEach(n => walk(n, 1)); return { tr, m }; };
 function navEditorHTML(sec) {
   let tr, pv; try { tr = navTree(sec, true); pv = navTree(sec).top; } catch (e) { console.error(e); return ''; }
   const hid = new Set(NAV().views?.[sec]?.hidden || []), off = n => n.vs.every(v => hid.has(v[0]));
   const row = n => { const ic = n.ic || n.vs[0]?.[2] || GEAR, o = off(n); return `<div class="nvrow${o ? ' off' : ''}"><button type="button" class="nvgrip" aria-label="Drag ${esc(n.label)}">${NV_GRIP}</button><button type="button" class="nvic" data-nvic aria-label="Icon for ${esc(n.label)}">${icon(ic)}</button><input class="nvname" data-nvname value="${esc(n.label)}" aria-label="Name for ${esc(n.label)}" autocomplete="off"><button type="button" class="nveye" data-nveye aria-pressed="${!o}" aria-label="${o ? 'Show' : 'Hide'} ${esc(n.label)}">${o ? NV_EYEOFF : NV_EYE}</button></div>`; };
+  // each level one step further in; a level only shows when it holds more than one item (one page is the item itself)
+  const item = (n, d) => { const ks = d < NV_DEPTH ? tr.kids(n) : []; return `<div class="${d === 1 ? 'nvgrp' : 'nvkid nvd' + d}" data-nk="${esc(n.k)}">${row(n)}${ks.length > 1 ? `<div class="nvkids">${ks.map(c => item(c, d + 1)).join('')}</div>` : ''}</div>`; };
   return `<div class="naved" data-navsec="${esc(sec)}">${pv.length ? `<div class="nvprev" aria-label="Preview">${pv.slice(0, 6).map((n, i) => `<span class="nvpb" aria-pressed="${i === 0}">${icon(n.ic || n.vs[0]?.[2] || GEAR)}<span>${esc(n.label)}</span></span>`).join('')}</div>` : ''}
-    <div class="nvlist">${tr.top.map(n => { const ks = tr.kids(n); return `<div class="nvgrp" data-nk="${esc(n.k)}">${row(n)}${ks.length > 1 ? `<div class="nvkids">${ks.map(c => `<div class="nvkid" data-nk="${esc(c.k)}">${row(c)}</div>`).join('')}</div>` : ''}</div>`; }).join('')}</div></div>`;
+    <div class="nvlist">${tr.top.map(n => item(n, 1)).join('')}</div></div>`;
 }
 const nvSave = (sec, fn) => { const views = { ...(NAV().views || {}) }, c = { ...(views[sec] || {}) }; fn(c); views[sec] = c; return DB.savePrefs({ nav: { ...NAV(), views } }).then(() => render()).catch(err => saveErr(err, 'Could not save. Try again.')); };
 const nvItem = el => el.closest('.nvkid') || el.closest('.nvgrp');
@@ -3355,9 +3394,19 @@ document.addEventListener('pointermove', e => { if (!NVD || e.pointerId !== NVD.
   if ((ref && NVD.it.nextElementSibling !== ref) || (!ref && NVD.box.lastElementChild !== NVD.it)) { NVD.box.insertBefore(NVD.it, ref); NVD.moved = true; } }, { passive: false });
 const nvEnd = e => { if (!NVD || e.pointerId !== NVD.pid) return; const d = NVD; NVD = null; d.it.classList.remove('nvdrag'); document.body.classList.remove('nvdragging'); if (!d.moved || e.type === 'pointercancel') return;
   const sec = d.ed.dataset.navsec, { m } = nvNodes(sec), order = [];
-  for (const g of d.ed.querySelectorAll('.nvgrp')) { const ks = [...g.querySelectorAll('.nvkid')].map(x => x.dataset.nk); for (const k of (ks.length ? ks : [g.dataset.nk])) m.get(k)?.vs.forEach(v => { if (!order.includes(v[0])) order.push(v[0]); }); }
+  // the pages in the order the list now shows, level by level (a node without its own list keeps its pages' order)
+  const leaves = el => { const kb = el.querySelector(':scope > .nvkids'); return kb ? [...kb.children].flatMap(leaves) : (m.get(el.dataset.nk)?.vs || []).map(v => v[0]); };
+  for (const g of d.ed.querySelectorAll('.nvlist > .nvgrp')) for (const k of leaves(g)) if (!order.includes(k)) order.push(k);
   const rest = viewsAll(sec).map(v => v[0]).filter(k => !order.includes(k)); nvSave(sec, c => { c.order = [...order, ...rest]; c.v2 = true; }).then(() => toast('Order saved')); };
 document.addEventListener('pointerup', nvEnd); document.addEventListener('pointercancel', nvEnd);
+// global Settings › Navigation: pick a part, then the same editor as in that part's own settings
+const navParts = () => navAll().filter(s => s.key === 'closet' || (s.views?.length && !s.to));
+const navAllPanel = () => { const ps = navParts(); if (!ps.length) return ''; const cur = ps.some(s => s.key === SET.navsec) ? SET.navsec : ps[0].key;
+  return `<section class="panel setpanel setfirst" id="set-navall" data-hint="Pick a part, then its groups and pages" data-tic="grid"><h3>Navigation</h3><p class="muted">Pick a part. Drag by the grip, tap a name to rename, tap an icon to pick another, the eye hides or shows.</p>
+    <div class="navparts" role="group" aria-label="Part">${ps.map(s => `<button type="button" data-navpart="${esc(s.key)}" aria-pressed="${s.key === cur}">${icon(s.icon)}<span>${esc(s.label)}</span></button>`).join('')}</div>
+    <div data-navedbox>${navEditorHTML(cur)}</div></section>`; };
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-navpart]'); if (!b) return; SET.navsec = b.dataset.navpart; const box = b.closest('section')?.querySelector('[data-navedbox]'); if (!box) return;
+  box.innerHTML = navEditorHTML(SET.navsec); b.parentElement.querySelectorAll('[data-navpart]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 function renderSettings(host) {
   queueMicrotask(() => { foldSettings(host); tileSettings(host); });
   const master = S.view === 'settings', sec = master ? null : secOf(S.view), secObj = SECTIONS.find(x => x.key === sec);
@@ -3384,6 +3433,7 @@ function renderSettings(host) {
   if (master) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
+    ${navAllPanel()}
     <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu and hide what you don't use. Board and + always sit in the bottom bar; you pick the other three.</p><div class="setbtns"><button class="btn small" type="button" data-rdeditbar>Edit the bottom bar</button></div>
       ${all.map((s, i) => `<div class="setrow"><span class="seti">${icon(s.icon)}</span><b>${esc(s.label)}</b><div class="spacer"></div>
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
@@ -6288,7 +6338,7 @@ $('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() 
 $('#meBtn')?.addEventListener('click', () => go('me'));
 // what the shell (rd-shell.js) needs from here
 window.ASL = { S, go, render, uploadPhoto, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
-  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, devTodaySheet, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
+  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, devTodaySheet, deviceName, secOf, navHidden: () => NAV().hidden || [], navName: (sec, k, label) => navOwn(sec, k, label, '')[0], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
   closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
     const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));
     return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), pool: [...withPh].sort(() => Math.random() - .5).slice(0, 12).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };

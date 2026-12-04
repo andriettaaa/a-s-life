@@ -142,3 +142,17 @@
 .fx-icpick button[aria-pressed="true"] { border: 2px solid var(--accent); padding: 5px 0; }
 .fxdate { isolation: isolate; } /* its chips and date input stay under the sheet footer */
 .sheet .sf { z-index: 5; } /* the footer stays above the cards that scroll under it */
+/* her own yes/no tiles: a small pencil to rename, re-icon or delete; the list sits in the Add your own panel */
+.fx-cell[data-fxown] { position: relative; }
+.fx-ownedbtn { position: absolute; top: 5px; left: 5px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); cursor: pointer; }
+.fx-ownedbtn svg { width: 14px; height: 14px; }
+.fx-ownedit { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); min-width: 0; }
+.fx-ownh { margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.fx-ownrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
+.fx-ownrow .finp { min-width: 0; width: 100%; box-sizing: border-box; }
+.fx-ownic { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.fx-ownic[aria-expanded="true"] { border: 2px solid var(--accent); }
+.fx-owndel { display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fx-owndel svg { width: 16px; height: 16px; }
+.fx-owndel.sure { border-color: #c0392b; color: #fff; background: #c0392b; }
+@media (max-width: 380px) { .fx-owndel span { display: none; } }

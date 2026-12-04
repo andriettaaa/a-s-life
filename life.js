@@ -2364,7 +2364,10 @@ function mergeChips(host, view) {
   host.querySelector(':scope > .mergechips')?.remove();
   const sec = sectionOf(view); if (!sec) return; const v = sec.views.find(x => vkey(sec, x) === view), m = v?.[5]; if (!m) return;
   try { localStorage.setItem('merge:' + m, view); } catch {}
-  const sibs = sec.views.filter(x => x[5] === m && !x[6]); if (sibs.length < 2) return;
+  // her own names, icons, order and hidden pages from Settings › Navigation (nav.views[part], keyed v:page)
+  const nv = C?.prefs?.()?.nav?.views?.[sec.key] || {}, hid = nv.hidden || [], ord = nv.v2 ? nv.order || [] : [], own = (x, i) => { const k = 'v:' + vkey(sec, x); return i ? P[nv.icons?.[k]] || x[2] : String(nv.names?.[k] || '').trim() || x[1]; };
+  const pos = x => { const i = ord.indexOf(vkey(sec, x)); return i < 0 ? 1e4 + sec.views.indexOf(x) : i; };
+  const sibs = sec.views.filter(x => x[5] === m && !x[6] && (!hid.includes(vkey(sec, x)) || vkey(sec, x) === view)).sort((a, b) => pos(a) - pos(b)).map(x => [x[0], own(x, 0), own(x, 1), x[3], x[4], x[5]]); if (sibs.length < 2) return;
   // on phone and iPad the header rows already hold these pages, unless the merge sits inside a sub-group (Care › Health: Cycle, Sleep…)
   host.insertAdjacentHTML('afterbegin', `<div class="mergechips${sibs[0][4] ? '' : ' inhdr'}" role="tablist">${sibs.map(x => `<button type="button" role="tab" data-mgo="${vkey(sec, x)}" aria-selected="${vkey(sec, x) === view}">${svg(x[2])}<span>${esc(x[1])}</span></button>`).join('')}</div>`);
 }
@@ -10636,12 +10639,15 @@ function fxPanel(kind, f, D) {
 // her own yes/no per kind (prefs.ownFlags[kind] = [{ k, label, icon }]); a record keeps the ones that are on in ownFlags
 const FX_OWN_IC = ['star', 'heart', 'house', 'leaf', 'flame', 'snow', 'sparkles', 'gift', 'tag', 'checkc', 'bell', 'pin'];
 const fxOwnDefs = kind => [].concat(C?.prefs?.().ownFlags?.[kind] || []).filter(x => x?.k && x.label);
-const fxOwnTile = (x, D) => { const on = [].concat(D.ownFlags || []).includes(x.k); return `<button type="button" class="fx-tile fx-yn" data-ownflag="${esc(x.k)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(icOf(x.icon) ? x.icon : 'star', fxCol(x.k))}<b>${esc(x.label)}</b></button>`; };
+const fxOwnTile = (x, D) => { const on = [].concat(D.ownFlags || []).includes(x.k); return `<button type="button" class="fx-tile fx-yn" data-ownflag="${esc(x.k)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(icOf(x.icon) ? x.icon : 'star', fxCol(x.k))}<b>${esc(x.label)}</b></button><button type="button" class="fx-ownedbtn" data-fxownedit="${esc(x.k)}" aria-label="Change ${esc(x.label)}">${svg(IC.pen || P.pen)}</button>`; };
 const fxOwnCells = (kind, D) => fxOwnDefs(kind).map(x => `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`).join('')
   + `<div class="fx-cell" data-fxownadd><button type="button" class="fx-tile fx-yn fx-addown" data-fxt="__own" aria-expanded="false">${fxPic('plus', 'var(--accent)')}<em>Add your own</em><b>yes/no</b></button></div>`;
-const fxOwnPanel = () => `<div class="fx-ownform"><input class="finp" data-fxownname placeholder="Name it, e.g. Homemade" aria-label="Name of your own yes/no" autocomplete="off" enterkeyhint="done">
+// her own yes/no tiles to change: rename, another icon, delete (the definition goes; records that still carry the key simply don't show it)
+const fxOwnRow = x => `<div class="fx-ownrow" data-fxownk="${esc(x.k)}"><button type="button" class="fx-ownic" data-fxownedic aria-expanded="false" aria-label="Icon for ${esc(x.label)}">${fxPic(icOf(x.icon) ? x.icon : 'star', fxCol(x.k))}</button><input class="finp" data-fxownren value="${esc(x.label)}" aria-label="Name for ${esc(x.label)}" autocomplete="off" enterkeyhint="done"><button type="button" class="fx-owndel" data-fxowndel aria-label="Delete ${esc(x.label)}">${svg(IC.trash)}<span>Delete</span></button></div>`;
+const fxOwnList = kind => { const l = fxOwnDefs(kind); return l.length ? `<div class="fx-ownedit" data-fxownlist><p class="fx-ownh">Your own yes/no</p>${l.map(fxOwnRow).join('')}</div>` : ''; };
+const fxOwnPanel = (kind, edit) => `<div class="fx-ownform${edit ? ' fx-editing' : ''}"><input class="finp" data-fxownname placeholder="Name it, e.g. Homemade" aria-label="Name of your own yes/no" autocomplete="off" enterkeyhint="done">
   <div class="fx-icpick" role="group" aria-label="Icon">${FX_OWN_IC.map((n, i) => `<button type="button" data-fxownic="${n}" aria-pressed="${!i}" aria-label="${n}">${fxPic(n, fxCol(n))}</button>`).join('')}</div>
-  <div class="fx-pfoot"><button type="button" class="btn small" data-fxdone>Cancel</button><button type="button" class="btn small primary" data-fxownsave>Add</button></div></div>`;
+  <div class="fx-pfoot"><button type="button" class="btn small" data-fxdone>${edit ? 'Done' : 'Cancel'}</button><button type="button" class="btn small primary" data-fxownsave>Add</button></div>${fxOwnList(kind)}</div>`;
 // what one field shows inside its place in the form
 function fxInner(kind, f, D) {
   const t = fxKind(f);
@@ -10684,9 +10690,17 @@ function fxLayout(sh) {
 function fxSetup(sh, kind, D, fdef, redraw) {
   const tileOf = k => sh.querySelector(`[data-fxt="${k}"]`);
   const close = () => { sh.querySelectorAll('.fx-panel').forEach(p => p.remove()); sh.querySelectorAll('[data-fxt][aria-expanded="true"]').forEach(t => { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); }); };
-  const open = k => { close(); const t = tileOf(k); if (!t) return; const p = document.createElement('div'); p.className = 'fx-panel'; p.dataset.fxp = k;
-    p.innerHTML = k === '__own' ? fxOwnPanel() : fxPanel(kind, fdef(k), D); t.closest('.fx-grid').append(p); t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); fxLayout(sh); fillSigned(p);
-    setTimeout(() => p.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); if (k === '__own') setTimeout(() => p.querySelector('input')?.focus(), 60); };
+  const open = (k, edit) => { close(); const t = tileOf(k); if (!t) return; const p = document.createElement('div'); p.className = 'fx-panel'; p.dataset.fxp = k;
+    p.innerHTML = k === '__own' ? fxOwnPanel(kind, edit) : fxPanel(kind, fdef(k), D); t.closest('.fx-grid').append(p); t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); fxLayout(sh); fillSigned(p);
+    setTimeout(() => p.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); if (k === '__own') setTimeout(() => { const r = edit && p.querySelector(`[data-fxownk="${CSS.escape(edit)}"] input`); if (r) { r.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); r.focus({ preventScroll: true }); } else if (!edit) p.querySelector('input')?.focus(); }, 60); };
+  // her own yes/no: save the list, then redraw its tile and the list in the panel
+  const ownSave = async list => { try { await C.savePrefs({ ownFlags: { ...(C.prefs().ownFlags || {}), [kind]: list } }); return true; } catch { C.toast('Could not save. Try again.'); return false; } };
+  const ownRedraw = k => { const x = fxOwnDefs(kind).find(y => y.k === k), c = sh.querySelector(`[data-fxown="${CSS.escape(k)}"]`); if (c) { if (x) c.innerHTML = fxOwnTile(x, D); else c.remove(); }
+    const l = sh.querySelector('[data-fxownlist]'); if (l) l.outerHTML = fxOwnList(kind); else sh.querySelector('.fx-ownform')?.insertAdjacentHTML('beforeend', fxOwnList(kind)); fxLayout(sh); };
+  const ownRename = async inp => { const k = inp.closest('[data-fxownk]')?.dataset.fxownk, list = fxOwnDefs(kind), x = list.find(y => y.k === k), label = noEmo(inp.value).slice(0, 40); if (!x) return;
+    if (!label || label === x.label) { inp.value = x.label; return; } if (list.some(y => y.k !== k && norm(y.label) === norm(label))) { C.toast('You already have that one'); inp.value = x.label; return; }
+    if (await ownSave(list.map(y => y.k === k ? { ...y, label } : y))) { ownRedraw(k); C.toast('Renamed'); } };
+  sh.addEventListener('change', e => { if (e.target.matches?.('[data-fxownren]')) ownRename(e.target); });
   const after = k => { const p = sh.querySelector(`.fx-panel[data-fxp="${k}"]`); if (p) { p.innerHTML = fxPanel(kind, fdef(k), D); fillSigned(p); const t = tileOf(k); if (t) { t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); } } fxLayout(sh); };
   sh.addEventListener('click', async e => {
     const t = e.target.closest('[data-fxt]'); if (t) { const k = t.dataset.fxt; if (t.getAttribute('aria-expanded') === 'true') close(); else open(k); return; }
@@ -10694,8 +10708,18 @@ function fxSetup(sh, kind, D, fdef, redraw) {
     // one choice closes its panel on a pick (after the editor stored it)
     const o = e.target.closest('.fx-panel [data-opt]'); if (o && fdef(o.dataset.opt)?.type === 'select') setTimeout(close);
     const of = e.target.closest('[data-ownflag]'); if (of) { const a = new Set([].concat(D.ownFlags || [])); a.has(of.dataset.ownflag) ? a.delete(of.dataset.ownflag) : a.add(of.dataset.ownflag); D.ownFlags = [...a];
-      const x = fxOwnDefs(kind).find(y => y.k === of.dataset.ownflag); if (x) of.outerHTML = fxOwnTile(x, D); return; }
+      const x = fxOwnDefs(kind).find(y => y.k === of.dataset.ownflag), cell = of.closest('[data-fxown]'); if (x && cell) cell.innerHTML = fxOwnTile(x, D); return; }
     const ic = e.target.closest('[data-fxownic]'); if (ic) { ic.parentElement.querySelectorAll('[data-fxownic]').forEach(b => b.setAttribute('aria-pressed', b === ic)); return; }
+    const oe = e.target.closest('[data-fxownedit]'); if (oe) { open('__own', oe.dataset.fxownedit); return; }
+    const ei = e.target.closest('[data-fxownedic]'); if (ei) { const r = ei.closest('[data-fxownk]'), nx = r.nextElementSibling, x = fxOwnDefs(kind).find(y => y.k === r.dataset.fxownk); sh.querySelectorAll('.fx-ownicp').forEach(q => q.remove()); sh.querySelectorAll('[data-fxownedic]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+      if (nx?.classList.contains('fx-ownicp') || !x) return; ei.setAttribute('aria-expanded', 'true');
+      r.insertAdjacentHTML('afterend', `<div class="fx-icpick fx-ownicp" role="group" aria-label="Icon for ${esc(x.label)}">${FX_OWN_IC.map(n => `<button type="button" data-fxownsetic="${n}" aria-pressed="${n === x.icon}" aria-label="${n}">${fxPic(n, fxCol(n))}</button>`).join('')}</div>`); return; }
+    const si = e.target.closest('[data-fxownsetic]'); if (si) { const r = si.closest('.fx-ownicp')?.previousElementSibling, k = r?.dataset.fxownk, list = fxOwnDefs(kind); if (!k) return;
+      if (await ownSave(list.map(y => y.k === k ? { ...y, icon: si.dataset.fxownsetic } : y))) { ownRedraw(k); C.toast('Icon saved'); } return; }
+    const od = e.target.closest('[data-fxowndel]'); if (od) { const k = od.closest('[data-fxownk]')?.dataset.fxownk; if (!k) return;
+      // a second tap deletes: the first one asks
+      if (!od.classList.contains('sure')) { od.classList.add('sure'); od.querySelector('span').textContent = 'Delete?'; setTimeout(() => { if (od.isConnected) { od.classList.remove('sure'); od.querySelector('span').textContent = 'Delete'; } }, 3500); return; }
+      if (await ownSave(fxOwnDefs(kind).filter(y => y.k !== k))) { D.ownFlags = [].concat(D.ownFlags || []).filter(y => y !== k); ownRedraw(k); C.toast('Deleted'); } return; }
     if (e.target.closest('[data-fxownsave]')) {
       const p = e.target.closest('.fx-panel'), label = noEmo(p.querySelector('[data-fxownname]').value).slice(0, 40); if (!label) { p.querySelector('[data-fxownname]').focus(); return; }
       const icon = p.querySelector('[data-fxownic][aria-pressed="true"]')?.dataset.fxownic || 'star', list = fxOwnDefs(kind);
@@ -10706,7 +10730,7 @@ function fxSetup(sh, kind, D, fdef, redraw) {
       close(); const g = sh.querySelector('[data-fxownadd]'); if (g && !sh.querySelector(`[data-fxown="${x.k}"]`)) g.insertAdjacentHTML('beforebegin', `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`); fxLayout(sh); return;
     }
   });
-  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-fxownname]')) { e.preventDefault(); e.target.closest('.fx-panel')?.querySelector('[data-fxownsave]')?.click(); } });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-fxownren]')) { e.preventDefault(); e.target.blur(); return; } if (e.key === 'Enter' && e.target.matches?.('[data-fxownname]')) { e.preventDefault(); e.target.closest('.fx-panel')?.querySelector('[data-fxownsave]')?.click(); } });
   // the words and quick amounts under a card only show while you are in it
   sh.addEventListener('focusin', e => { const c = e.target.closest?.('.fx-card'); if (c) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
   sh.addEventListener('focusout', e => { const c = e.target.closest?.('.fx-card'); if (c) c._fxT = setTimeout(() => { if (!c.contains(document.activeElement)) c.classList.remove('fx-focus'); }, 400); });
