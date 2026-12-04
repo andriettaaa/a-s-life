@@ -1,0 +1,108 @@
+/* Whole-app redesign, Closet (DESIGN.md "Whole-app redesign" › Closet and Outfits): the shared top (three numbers + Pieces / Outfits / Wishes / Trips),
+   Pieces with a folding Filters panel, and Outfits with This week on top. Tokens only, so dark mode and the accent follow. */
+:root { --ocol-bg: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ocol-bg: var(--stage); } }
+:root[data-theme="dark"] { --ocol-bg: var(--stage); }
+
+/* top: title, three numbers, the slide toggle */
+.cltop { display: grid; gap: 10px; margin-bottom: 14px; min-width: 0; }
+.cltop .cltoph { margin-bottom: 0; }
+.cltop .clnums .rd-num { cursor: pointer; font: inherit; align-content: start; }
+.cltop .clnums .rd-num small { line-height: 1.3; }
+.seg.cltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
+.seg.cltabs button { border-radius: 11px; padding: 9px 4px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#clTop + #viewHost[data-view="wishlist"] .viewhead h1, #clTop + #viewHost[data-view="trips"] .viewhead h1 { font-size: 22px; }
+#clTop + #viewHost[data-view="wishlist"] > .viewhead, #clTop + #viewHost[data-view="trips"] > .viewhead { margin-bottom: 10px; }
+
+/* search + Filters button (Pieces and All outfits) */
+.clbar { display: flex; gap: 8px; align-items: center; min-width: 0; margin-bottom: 10px; }
+.clbar .search { flex: 1 1 auto; }
+.clbar .search input { padding-top: 10px; padding-bottom: 10px; }
+.clfbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 9px 14px; font: inherit; font-weight: 650; font-size: 14px; cursor: pointer; }
+.clfbtn svg { width: 16px; height: 16px; flex: none; }
+.clfbtn[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.clfbtn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.clfbtn .clfn { font-style: normal; background: var(--accent); color: var(--accent-ink, #fff); border-radius: 9px; font-size: 11px; font-weight: 700; min-width: 18px; padding: 1px 5px; text-align: center; }
+.clfbtn.on .clfn { background: color-mix(in srgb, var(--accent) 70%, #C98A55); color: #fff; }
+@media (max-width: 499px) { .clfbtn.add span { display: none; } .clfbtn.add { padding: 9px 11px; } }
+
+/* the fold: sort, view and filter by; calm, one card */
+.clfold { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 4px 14px 12px; display: grid; gap: 0 18px; margin-bottom: 12px; min-width: 0; }
+.clfold[hidden] { display: none; }
+.clfold .clfcol { min-width: 0; }
+.clfold .rd-lab { margin: 12px 0 8px; }
+.clfold .chips { flex-wrap: wrap; overflow: visible; margin-bottom: 6px; padding-bottom: 0; }
+.clfold .chips:empty { display: none; }
+.clfold .seg { display: flex; width: 100%; } .clfold .seg button { flex: 1 1 0; min-width: 0; }
+.clfold .rowlbl { display: none; }
+.clfold .clfoot { display: flex; align-items: center; gap: 8px; margin-top: 10px; grid-column: 1 / -1; }
+.clfold .clfoot .spacer { flex: 1; }
+@media (min-width: 760px) { .clfold { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .clfold .clfcol.wide { grid-column: 1 / -1; } }
+
+/* Pieces: the category chips stay, an active filter shows as a chip in front of them */
+.clwrap.closet.rdc { display: block; }
+.rdc .cltools { margin: 0; }
+.rdc .clchips { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 12px; }
+@media (min-width: 700px) { .rdc .clchips { flex-wrap: wrap; overflow: visible; } }
+.rdc .clchips .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.rdc .clchips .chip .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.rdc .clchips [data-editcats] { order: 99; }
+@media (min-width: 1100px) { .clwrap.closet.rdc #railGrid.grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+@media (min-width: 1500px) { .clwrap.closet.rdc #railGrid.grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
+
+/* Outfits */
+.ohead { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 4px 0 10px; flex-wrap: wrap; }
+.ohead .spacer { flex: 1; }
+.oh2 { font-family: var(--display); font-size: 21px; line-height: 1.2; margin: 0; }
+.oh2 span { color: var(--muted); font-weight: 600; }
+.obtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 7px 12px; font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.obtn svg { width: 16px; height: 16px; flex: none; }
+.obtn.p { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.obtn.ic { padding: 7px 9px; }
+.obtn:disabled { opacity: .6; }
+.olink { border: 0; background: none; padding: 4px 2px; color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.owk { margin-bottom: 6px; min-width: 0; }
+.owk .seg.wkcap { margin-bottom: 10px; }
+.owkrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(152px, 1fr); gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; min-width: 0; }
+.owkrow::-webkit-scrollbar { display: none; }
+.owd { scroll-snap-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 9px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.owd.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.owdh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; }
+.owdh span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.owhy { color: var(--muted); font-size: 12px; line-height: 1.3; margin-top: -3px; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.owd.on .owhy { color: var(--accent); font-weight: 650; }
+.owth { border: 0; background: none; padding: 0; width: 100%; cursor: pointer; display: block; }
+.owb { display: flex; gap: 6px; }
+.owb .obtn.p { flex: 1; }
+.owb .obtn:only-child { flex: 1; }
+
+/* a collage of the pieces, on a white tile like a product page */
+.ocol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; aspect-ratio: 1; width: 100%; background: var(--ocol-bg); border-radius: 13px; padding: 7px; box-sizing: border-box; overflow: hidden; }
+.ocol img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.ocol.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.ocol.n2 { grid-template-rows: 1fr; }
+.ocol.n3 img:first-child { grid-row: span 2; }
+.ocol.none { display: grid; place-items: center; grid-template-columns: 1fr; color: var(--muted); }
+.ocol.none svg { width: 34px; height: 34px; }
+
+.clstylist:empty { display: none; }
+.clstylist { margin: 14px 0 4px; }
+.clstylist .csside { margin: 0; }
+@media (min-width: 760px) { .clstylist .csside { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: stretch; } .clstylist .csside > h3 { grid-column: 1 / -1; margin: 0; } .clstylist .csside > .cscard { margin: 0; } }
+
+.oall { margin-top: 18px; min-width: 0; }
+.ogrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .ogrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; } }
+@media (min-width: 1500px) { .ogrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.ocard2 { padding: 8px; gap: 7px; border: 1px solid var(--line); box-shadow: none; cursor: pointer; }
+.ocard2 .meta { display: grid; gap: 2px; padding: 0 3px 2px; min-width: 0; }
+.ocard2 .meta b { font-size: 13px; line-height: 1.3; font-weight: 650; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ocard2 .meta > span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.osubh { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; flex-wrap: wrap; }
+.osubh .btn svg { width: 15px; height: 15px; }
+.rdc .clchips .chip.on .dot { box-shadow: 0 0 0 1.5px var(--bg); }
+.clstatsnav .statslink svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+/* the Pieces / Outfits / Wishes / Trips toggle replaces the closet's phone tabs; the gear and the "still to fill in" count stay, small, on the right */
+body:has(#clTop) #secBar.mobtabs { display: flex !important; justify-content: flex-end; border: 0; background: none; padding: 0; margin: 4px 0 0; box-shadow: none; }
+body:has(#clTop) #secBar.mobtabs > button[data-view]:not([data-view$="settings"]):not([data-view$="todo"]) { display: none; }
+body:has(#clTop) #subBar.mobsub { display: none !important; }

@@ -1,0 +1,117 @@
+/* Wishes (DESIGN.md › Whole-app redesign › Wishes): clothing wishes in Closet › Wishes, the other wishes apart under Sections › Wishes.
+   Tokens only, so light, dark and the accent follow. */
+:root { --wo-heart: #c25a7c; --wo-drop: #4f8f35; --wo-waited: color-mix(in srgb, var(--tag, #E8C9A0) 75%, var(--surface)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --wo-heart: #e48aa6; --wo-drop: #8fcf6a; --wo-waited: color-mix(in srgb, var(--accent) 35%, var(--surface)); } }
+:root[data-theme="dark"] { --wo-heart: #e48aa6; --wo-drop: #8fcf6a; --wo-waited: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+
+/* the other list as one card: a few photos, the count, Open */
+.woswap { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
+.woswap:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.wothumbs { display: flex; flex: none; }
+.wothumbs:empty { display: none; }
+.wothumbs img { width: 40px; height: 48px; object-fit: cover; border-radius: 10px; border: 2px solid var(--surface); background: var(--stage); }
+.wothumbs img + img { margin-left: -14px; }
+.wosw { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.wosw b { font-size: 16px; font-weight: 700; }
+.wosw small { font-size: 13px; color: var(--muted); line-height: 1.3; }
+.woswap .woopen { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; }
+@media (max-width: 420px) { .wothumbs img:nth-child(3) { display: none; } }
+
+/* Closet › Wishes */
+.wishtop { display: grid; gap: 10px; margin: 0 0 12px; }
+.wishtop:empty { display: none; }
+.wishtop .swpanel { margin: 0; }
+.wishtop .wosale { justify-self: start; }
+.wfold { display: none; align-items: center; gap: 6px; flex: none; }
+.wfold svg { width: 18px; height: 18px; }
+.wfold .n { font-style: normal; min-width: 18px; height: 18px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 11px; display: grid; place-items: center; padding: 0 5px; }
+.wfold[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+.wfold[aria-expanded="true"] .n { background: var(--bg); color: var(--ink); }
+@media (max-width: 1099px) {
+  .clwrap.wishlist .cltools .tools { flex-wrap: wrap; }
+  .clwrap.wishlist .cltools .tools .search { flex: 1 1 0; min-width: 0; }
+  .clwrap.wishlist .wfold { display: inline-flex; }
+  .clwrap.wishlist:not(.fopen) #sort, .clwrap.wishlist:not(.fopen) [data-selmode], .clwrap.wishlist:not(.fopen) #facetTabs, .clwrap.wishlist:not(.fopen) #facetVals { display: none; }
+  .clwrap.wishlist .cltools .tools .search { order: 0; flex: 1 1 150px; } .clwrap.wishlist .wfold { order: 1; } .clwrap.wishlist #sort { order: 2; flex: 1 1 auto; } .clwrap.wishlist [data-selmode] { order: 3; }
+}
+
+/* a wish card: photo big, heart, name on two lines, shop and price, then the price drop and the wait */
+.card.wcl .meta { gap: 3px; }
+.card.wcl .meta b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+.card.wcl .cfav, .wofav { color: var(--wo-heart); }
+.card.wcl .meta .wosub { white-space: nowrap; font-size: 11.5px; }
+.wobadge { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--wo-drop); color: #fff; }
+.wobadge.whit { background: var(--accent); }
+.woplan { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--ink); }
+.woplan svg { width: 12px; height: 12px; }
+.card .meta .woline, .woline { font-size: 12px; font-weight: 700; color: var(--wo-drop); }
+.woline.whit { color: var(--accent); }
+.card .meta .wotag, .wotag { justify-self: start; display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; background: var(--wo-waited); color: var(--ink); white-space: nowrap; }
+.wotag.out { background: var(--surface-2); color: var(--muted); }
+.wosm { font-size: 12px; color: var(--muted); }
+@media (max-width: 699px) { .card.wcl .meta { padding: 8px 8px 10px; } .card.wcl .meta b { font-size: 12.5px; } .card.wcl .meta span { font-size: 11.5px; } .card.wcl .cfav { width: 24px; height: 24px; font-size: 13px; top: 6px; right: 6px; } .wobadge { left: 6px; top: 6px; font-size: 10.5px; padding: 2px 6px; } .card .meta .wotag { font-size: 9.5px; padding: 2px 6px; } }
+
+/* Sections › Wishes: the other wishes */
+.wopage { display: grid; gap: 12px; min-width: 0; }
+.wopage > * { min-width: 0; }
+.wopage .rd-lab { margin: 8px 0 -4px; }
+.wopage .swpanel { margin: 0; }
+.wonums .rd-num { cursor: default; }
+.wonums button.rd-num { cursor: pointer; font: inherit; }
+.wonums button.rd-num b { color: var(--wo-drop); }
+.wotools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.wosearch { flex: 1 1 240px; min-width: 0; position: relative; display: block; }
+.wosearch input { width: 100%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 10px 14px 10px 38px; font: inherit; }
+.wosearch svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); fill: none; stroke: currentColor; }
+.wosort { flex: 0 1 auto; }
+@media (max-width: 699px) { .wosort { flex: 1 1 100%; display: flex; } .wosort button { flex: 1; padding: 7px 8px; } }
+.wochips { margin: -2px 0; }
+.wochips .chip .n { opacity: .6; font-weight: 600; margin-left: 2px; }
+.wogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; min-width: 0; }
+@media (min-width: 700px) and (max-width: 1099px) { .wogrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
+@media (max-width: 699px) { .wogrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+.wocard { position: relative; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r, 18px); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.wocard[hidden] { display: none; }
+.wocard.gone { opacity: .6; }
+.wophoto { position: relative; display: block; aspect-ratio: 4 / 5; border: 0; padding: 0; background: #fff; cursor: pointer; overflow: hidden; }
+.wophoto .lemofill { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; }
+.wophoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8px; box-sizing: border-box; background: #fff; }
+.wofav { position: absolute; top: 8px; right: 8px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 88%, transparent); cursor: pointer; padding: 0; }
+.wofav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.wofav[aria-pressed="true"] svg { fill: currentColor; }
+.wometa { display: grid; gap: 3px; padding: 10px 12px 12px; border: 0; background: none; text-align: left; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; align-content: start; flex: 1; }
+.wometa b { font-size: 14px; font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wometa > span:not(.wotag):not(.wowait) { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wometa > span.woline { color: var(--wo-drop); font-weight: 700; }
+.wometa > span.woline.whit { color: var(--accent); }
+.wowait { display: block; height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.wowait i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+@media (max-width: 699px) { .wometa { padding: 8px 8px 10px; } .wometa b { font-size: 12.5px; } .wometa > span:not(.wotag):not(.wowait) { font-size: 11.5px; } .wofav { width: 26px; height: 26px; top: 6px; right: 6px; } .wofav svg { width: 15px; height: 15px; } .wotag { font-size: 9.5px; padding: 2px 6px; } }
+.woadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.woadd .btn { display: inline-flex; align-items: center; gap: 6px; }
+.woadd .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.woempty { padding: 22px 18px; display: grid; justify-items: center; text-align: center; gap: 8px; }
+.woemic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--stage); color: var(--wo-heart); }
+.woemic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+/* the ways around: two big, three small on a phone; one row of five on wider screens */
+.wolinks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.wolinks .wolink { grid-column: span 2; min-height: 92px; cursor: pointer; font: inherit; }
+.wolinks .wolink:nth-child(-n+2) { grid-column: span 3; }
+@media (min-width: 700px) { .wolinks { grid-template-columns: repeat(5, minmax(0, 1fr)); } .wolinks .wolink, .wolinks .wolink:nth-child(-n+2) { grid-column: auto; } }
+.woic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--stage); color: var(--accent); }
+.woic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wogroups .rd-row { width: 100%; border-left: 0; border-right: 0; border-top: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.wogroups .rd-row:last-child { border-bottom: 0; }
+.wogroups .rd-ic svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+@media (min-width: 900px) { .wogroups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .wogroups .rd-row { border-bottom: 1px solid var(--line); } .wogroups .rd-row:nth-child(odd) { border-right: 1px solid var(--line); } .wogroups .rd-row:nth-last-child(-n+2):nth-child(odd), .wogroups .rd-row:last-child { border-bottom: 0; } .wogroups .rd-row:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; } }
+
+/* the Wishes quick button: Clothes or Other wishes */
+.wochooser { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wochoose { display: grid; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font: inherit; min-width: 0; }
+.wochph { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 6px; height: 118px; overflow: hidden; margin-bottom: 6px; }
+.wochph img { width: 100%; height: 100%; min-height: 0; display: block; object-fit: contain; background: #fff; border-radius: 10px; min-width: 0; }
+.wochph .woemic { grid-column: 1 / -1; justify-self: center; align-self: center; }
+.wochoose b { font-size: 16px; }
+.wochoose small { font-size: 13px; color: var(--muted); }
+@media (min-width: 760px) { .wishtop { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } .wishtop .wosale { grid-column: 1 / -1; } .wishtop .woswap, .wishtop .swpanel { height: 100%; box-sizing: border-box; } .wishtop .swpanel .aswcard { height: 100%; } }
+.wopage .wishtop { margin: 0; }

@@ -20,6 +20,7 @@
 <script src="config.js"></script>
 <script src="known.js"></script>
 <script src="life.js"></script>
+<script src="rd-shell.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script>if (window.ASLIFE_DEMO) document.write('<script src="demo.js"><\/script>');</script>
 <style>
@@ -644,6 +645,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .punkchk { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 </style>
 <link rel="stylesheet" href="life.css">
+<link rel="stylesheet" href="rd.css">
+<link rel="stylesheet" href="rd-board.css">
+<link rel="stylesheet" href="rd-care.css">
+<link rel="stylesheet" href="rd-closet.css">
+<link rel="stylesheet" href="rd-home-social.css">
+<link rel="stylesheet" href="rd-kitchen.css">
+<link rel="stylesheet" href="rd-mind-admin-trips.css">
+<link rel="stylesheet" href="rd-money.css">
+<link rel="stylesheet" href="rd-plan-inbox.css">
+<link rel="stylesheet" href="rd-shell.css">
+<link rel="stylesheet" href="rd-wishes.css">
 </head>
 <body>
 <header class="top">
@@ -653,6 +665,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     <div class="spacer"></div>
     <button class="iconbtn dupbtn" id="dupBtn" hidden aria-label="Clean up duplicates" title="Clean up duplicates">🧹<b></b></button>
     <button class="iconbtn findbtn" id="findBtn" hidden aria-label="Search everything" title="Search everything (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="mebtn" id="meBtn" type="button" hidden aria-label="Me" title="Me"><span class="meinit"></span><span class="melabel">Me</span></button>
     <button class="btn primary" id="addBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="addlabel">Add piece</span></button>
   </div>
   <div class="wrap secwrap"><nav class="secbar" id="secBar" aria-label="Areas" hidden></nav><nav class="subbar" id="subBar" aria-label="Pages" hidden></nav><nav class="subbar sub2" id="sub2Bar" aria-label="More pages" hidden></nav></div>
@@ -751,11 +764,15 @@ const viewsShown = sec => { const h = NAV().views?.[sec]?.hidden || [], M = wind
   return [...(vs.length ? vs : viewsAll(sec).slice(0, 1)), secSettings(sec)]; };
 // the area a page belongs to: the one whose tabs hold it (Plan and Body borrow pages from older areas), else its prefix
 const OLD_AREAS = { care: 'plan', fit: 'plan', body: 'plan', wish: 'plan' };
-const secOf = v => { if (v === 'overview' || v === 'settings') return v; v = String(v); if (!v.includes('/')) return 'closet'; const own = SECTIONS.find(s => s.views?.some(x => x[0] === v)); if (own) return own.key; const pre = v.split('/')[0]; return SECTIONS.some(s => s.key === pre) ? pre : OLD_AREAS[pre] || pre; };
+const secOf = v => { if (SHELL_VIEWS.includes(v)) return v; if (v === 'overview' || v === 'settings') return v; v = String(v); if (!v.includes('/')) return 'closet'; const own = SECTIONS.find(s => s.views?.some(x => x[0] === v)); if (own) return own.key; const pre = v.split('/')[0]; return SECTIONS.some(s => s.key === pre) ? pre : OLD_AREAS[pre] || pre; };
 const isLife = v => !!window.LIFE?.has(v);
-const okView = v => v === 'overview' || v === 'settings' || VIEWS.some(x => x[0] === v) || isLife(v) || isSecSettings(v);
-const tabsFor = v => ['overview', 'settings'].includes(secOf(v)) ? [] : viewsShown(secOf(v));
-const openSection = k => { if (k === 'overview' || k === 'settings') return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k === 'plan' ? 'plan/overview' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
+// the redesign's shell pages (rd-shell.js): Sections and Me
+const SHELL_VIEWS = ['sections', 'me'];
+// old links by section name (#kitchen, #money, #care…) still open that part
+const SEC_LINKS = { board: 'overview', today: 'overview', agenda: 'plan/week', plan: 'plan/week', inbox: 'wish/inbox', life: 'plan/overview', kitchen: 'kitchen/today', money: 'money/today', finance: 'money/today', home: 'home/today', social: 'social/today', care: 'care/overview', body: 'body/today', mind: 'plan/mind', admin: 'plan/plans', wishes: 'wish/master', wish: 'wish/master' };
+const okView = v => v === 'overview' || v === 'settings' || SHELL_VIEWS.includes(v) || VIEWS.some(x => x[0] === v) || isLife(v) || isSecSettings(v);
+const tabsFor = v => ['overview', 'settings', ...SHELL_VIEWS].includes(secOf(v)) ? [] : viewsShown(secOf(v));
+const openSection = k => { if (k === 'overview' || k === 'settings' || SHELL_VIEWS.includes(k)) return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k === 'plan' ? 'plan/overview' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
 const HANGER = '<svg class="hanger" viewBox="0 0 64 40" aria-hidden="true"><path d="M28 7a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3V15L5 31.5c-2.2 1.4-1.2 4.5 1.4 4.5h51.2c2.6 0 3.6-3.1 1.4-4.5L32 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PH = HANGER.replace('class="hanger"', 'class="ph"');
 
@@ -1243,8 +1260,14 @@ function renderTabs() {
   const top = navSections().filter(s => s.key !== 'settings'), bottom = NAV().bottom?.length ? top.filter(s => NAV().bottom.includes(s.key)) : top.slice(0, BOTTOM_DEFAULT);
   const menuBtn = list => `<button data-menu aria-label="More" ${sec === 'settings' || !list.some(s => s.key === sec) ? 'aria-current="page"' : ''}>${icon(BURGER)}<span>More</span></button>`;
   // iPad and laptop have room for every section: Settings sits in the bar itself instead of behind More (hidden sections come back via Settings › Menu)
+  if (window.RDSHELL) {
+    // the redesign (DESIGN.md › Bottom bar): Board, two of her own picks, + and one more on phone and iPad; on the side bar the same four places on top, then every part
+    $('#tabsTop').innerHTML = RDSHELL.sideTop() + top.filter(s => !['overview', 'agenda'].includes(s.key)).map(btn).join('') + btn(SECTIONS.find(x => x.key === 'settings'));
+    $('#tabsBottom').innerHTML = RDSHELL.bar(); $('#tabsBottom').classList.add('rdbar'); $('#tabsBottom').style.gridTemplateColumns = '';
+  } else {
   $('#tabsTop').innerHTML = top.map(btn).join('') + btn(SECTIONS.find(x => x.key === 'settings')); $('#tabsBottom').innerHTML = bottom.map(btn).join('') + menuBtn(bottom);
   $('#tabsBottom').style.gridTemplateColumns = `repeat(${bottom.length + 1}, minmax(58px, 1fr))`;
+  }
   const bar = $('#secBar'), sub = $('#subBar');
   bar.hidden = !views.length;
   // tabs that share a group sit behind one button; the open group shows its own pages in a second row
@@ -1282,8 +1305,11 @@ function renderTabs() {
     const g2 = sub.querySelector('[aria-current="true"]'); if (g2 && !sub2.hidden) g2.after(sub2);
   } }
   for (const b of [bar, sub, sub2]) { const c = b.querySelector('[aria-current="true"]'); if (c && (c.offsetLeft < b.scrollLeft || c.offsetLeft + c.offsetWidth > b.scrollLeft + b.clientWidth)) b.scrollLeft = c.offsetLeft - 16; }
+  // with the shell, + opens the add sheet (what you can add here comes first in it); on phone and iPad the + sits in the bottom bar
+  if (window.RDSHELL) { $('#addBtn').hidden = !document.body.classList.contains('side'); $('#addBtn .addlabel').textContent = 'Add'; } else {
   $('#addBtn').hidden = sec === 'overview' || sec === 'settings' || isSecSettings(S.view);
   $('#addBtn .addlabel').textContent = sec === 'closet' ? 'Add piece' : sec === 'overview' ? 'Add' : window.LIFE.addLabel(S.view);
+  }
 }
 // a link like #money/spending?open=<id> (from a notification) opens the page and then that one record
 const splitOpen = h => { const m = /^(.*?)\?open=([\w-]+)$/.exec(h || ''); return m ? [m[1], m[2]] : [h, '']; };
@@ -1294,16 +1320,18 @@ function openPending() {
   const tries = (n) => { if (PENDING_OPEN !== id) return; if (id.startsWith('new-')) { if (window.LIFE?.newForToday?.(id.slice(4))) { PENDING_OPEN = ''; return; } } if (S.items.some(i => i.id === id)) { PENDING_OPEN = ''; return openItem(id); } if (window.LIFE?.openRecord?.(id)) { PENDING_OPEN = ''; return; } if (n > 0) setTimeout(() => tries(n - 1), 500); else PENDING_OPEN = ''; };
   tries(40);
 }
-const MOVED = { 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
+// short, stable routes: #plan opens the Plan page (the week board), #inbox the Inbox
+const MOVED = { plan: 'plan/week', inbox: 'wish/inbox', 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
 function go(v) {
   v = MOVED[v] || v; // pages that moved
+  if (!okView(v) && SEC_LINKS[v]) v = SEC_LINKS[v];
   if (!okView(v)) v = 'overview';
   S.view = v; pref.set('view', v); pref.set('view:' + secOf(v), v);
   try { history.replaceState(null, '', '#' + v); } catch {}
   $('#main').innerHTML = ''; render(); window.scrollTo(0, 0);
 }
 // a typed or pasted #page link opens that page without a reload
-window.addEventListener('hashchange', () => { const [v, oid] = splitOpen((location.hash || '').slice(1)), q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
+window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = MOVED[v0] || (!okView(v0) && SEC_LINKS[v0] ? SEC_LINKS[v0] : v0), q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
 // only the tab buttons: the view container carries data-view too
 document.addEventListener('click', e => { const b = e.target.closest('nav [data-view]'); if (b) go(b.dataset.view); });
 // the ☰ menu: what isn't in the bar you're looking at (hidden sections, or on a phone what's not in the bottom bar), then Settings
@@ -1327,6 +1355,7 @@ function render() {
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
   $('#addBtn').hidden = $('#findBtn').hidden = !signedIn;
+  { const me = $('#meBtn'); if (me) { me.hidden = !signedIn || !window.RDSHELL; if (signedIn && window.RDSHELL) { me.querySelector('.meinit').textContent = RDSHELL.initial(); me.setAttribute('aria-current', S.view === 'me' ? 'page' : 'false'); } } }
   { const n = signedIn ? (window.LIFE?.dupCount?.() || 0) : 0, b = $('#dupBtn'); if (b) { b.hidden = !n; b.querySelector('b').textContent = n > 99 ? '99+' : n; } }
   if (!signedIn) return;
   renderTabs();
@@ -1339,8 +1368,10 @@ function render() {
   if (!host || host.dataset.view !== S.view) {
     host?.remove(); host = document.createElement('div'); host.id = 'viewHost'; host.dataset.view = S.view; m.appendChild(host);
   }
+  closetTop(m, host);
   if (isSecSettings(S.view)) renderSettings(host);
   else if (isLife(S.view)) window.LIFE.render(host, S.view);
+  else if (SHELL_VIEWS.includes(S.view)) window.RDSHELL?.page(host, S.view);
   else ({ overview: renderOverview, settings: renderSettings, closet: renderRail, wishlist: renderRail, outfits: renderOutfits, calendar: renderCalendar, trips: renderTrips, stats: renderStats, todo: renderTodo })[S.view](host);
   if (S.view === 'settings' || isSecSettings(S.view)) setTimeout(() => decorateSettings(host), 0);
   S.sheetRefresh?.();
@@ -1708,6 +1739,7 @@ function goFilter(view, k, value) {
 const fchip = (k, v, label = ['materials', 'care'].includes(k) ? nlMC(v) : v) => `<button class="chip link" data-go="${k}" data-v="${esc(v)}">${k === 'colors' ? `<i class="dot" style="background:${swatchBg(v)}"></i>` : ''}${esc(label)}</button>`;
 const closetView = () => pref.get('closetView', 'grid');
 function itemCard(it, extraCls = '') {
+  if (isWishAll(it) && !isInbox(it)) return wishCard(it, extraCls);
   const w = wearCount(it), c = cpw(it), inbox = isInbox(it), wish = isWishAll(it);
   const sub = inbox ? [it.brand || it.shop, it.price ? eur(it.price) : ''].filter(Boolean).join(' · ')
     : wish ? [it.brand, it.price > 0 ? eur(it.price) + (saving(it) ? ` (was ${eur0(it.origPrice)})` : '') : '', daysOn(it) != null ? `${daysOn(it)} days on list` : '', isWish(it) ? window.LIFE?.wishLine?.('closet', it.id, it.price, it.planBuy) || '' : ''].filter(Boolean).join(' · ')
@@ -1718,6 +1750,24 @@ function itemCard(it, extraCls = '') {
     <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish ? `<span class="wearb">👗 ${w}×</span>${c != null ? `<span class="cpwb">${esc(eur(c))}</span>` : ''}` : ''}
     <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span ${inbox ? '' : 'class="wrap"'}>${esc(sub)}</span></div>
   </button>`;
+}
+/* a clothing wish (DESIGN.md › Whole-app redesign › Wishes): the shop photo big with the heart, name, shop and price,
+   the price drop when there is one, and how long you waited; the closet line (how many like it, new outfits) stays */
+const FOLD_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function wishCard(it, extraCls = '') {
+  const d = daysOn(it), sv = saving(it), pct = sv ? Math.max(1, Math.round(100 * sv / it.origPrice)) : 0, pass = isPassed(it);
+  const line = isWish(it) ? window.LIFE?.wishLine?.('closet', it.id, it.price, it.planBuy) || '' : '';
+  const tag = pass ? '<span class="wotag out">Let go</span>' : d != null && d >= 7 ? `<span class="wotag">waited ${d} days</span>` : d != null ? '<small class="wosm">new</small>' : '';
+  return `<button class="card wish wcl ${extraCls}" data-item="${esc(it.id)}">
+    <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>${pct ? `<span class="wobadge wdn">−${pct}%</span>` : ''}${it.planBuy && !pass ? `<span class="woplan">${esc(shortDate(it.planBuy))}</span>` : ''}</div>
+    <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span>${esc([it.shop || it.brand, it.price > 0 ? eur(it.price) : ''].filter(Boolean).join(' · '))}</span>${pct ? `<span class="woline wdn">was ${esc(eur0(it.origPrice))}</span>` : ''}${line ? `<span class="wosub">${esc(line)}</span>` : ''}${tag}</div>
+  </button>`;
+}
+// on top of the clothing wishes: still want it?, the other wishes (tech, home ...) one tap away, and what is on sale now
+function wishTop(host) {
+  const el = host.querySelector('#wishTop'); if (!el) return;
+  const ot = window.LIFE?.otherWishes?.() || [], sale = S.items.filter(isWish).filter(i => saving(i) > 0), f = FV();
+  el.innerHTML = `${window.LIFE?.stillWant?.() || ''}<button type="button" class="woswap" data-wgo="wish/other"><span class="wothumbs">${ot.filter(w => w.photo).slice(0, 3).map(w => `<img src="${esc(photoURL(w.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</span><span class="wosw"><b>Other wishes · ${ot.length}</b><small>Tech, home and more are under Sections › Wishes</small></span><span class="rd-btn woopen">Open</span></button>${sale.length && !f.showGone ? `<button type="button" class="chip wosale" data-wsale aria-pressed="${f.sort === 'sale'}">${sale.length} on sale · save ${esc(eur0(sale.reduce((n, i) => n + saving(i), 0)))}</button>` : ''}`;
 }
 const toggleSet = (set, v) => set.has(v) ? set.delete(v) : set.add(v);
 async function bulkItems(host, what) {
@@ -1742,14 +1792,28 @@ function renderRail(host) {
   const view = S.view, f = FV();
   if (!host.dataset.built) {
     host.dataset.built = '1';
-    host.innerHTML = `
+    // Pieces (DESIGN.md › Closet): search and a Filters button; sort, view and filter by fold away, the category chips stay
+    if (view === 'closet') host.innerHTML = `<div id="trayHost"></div>${window.LIFE?.listSpent?.('closet') || ''}
+      <div class="clwrap closet rdc"><div class="cltools"><div class="clbar">
+        <div class="search">${I.search}<input id="q" type="search" placeholder="Search pieces" aria-label="Search name, brand, size, article no., tag"></div>
+        <button type="button" class="clfbtn" data-clfold aria-expanded="${!!S.clFold}">${CLI.filter}<span>Filters</span><i class="clfn" hidden></i>${I.down}</button></div>
+        <div class="clfold" id="clFold" ${S.clFold ? '' : 'hidden'}>
+          <div class="clfcol"><span class="rd-lab">Sort</span><div class="chips" id="clSort"></div></div>
+          <div class="clfcol"><span class="rd-lab">View</span><div class="seg cview" role="group" aria-label="View">${[['grid', 'Photo grid'], ['shelves', 'Shelves'], ['rail', 'Rail']].map(([k, l]) => `<button type="button" data-cview="${k}" aria-pressed="${closetView() === k}">${l}</button>`).join('')}</div></div>
+          <div class="clfcol wide"><span class="rd-lab">Filter by</span><div class="chips facets" id="facetTabs" role="group" aria-label="Filter by"></div><div class="chips" id="facetVals" role="group"></div></div>
+          <div class="clfoot"><button type="button" class="btn" data-selmode>Select</button><span class="spacer"></span><button type="button" class="btn" data-clearall>Clear</button></div>
+        </div></div>
+        <div class="chips clchips" id="catChips" role="group" aria-label="Category"></div><div id="activeF" hidden></div><span id="railSub" hidden></span>
+        <div id="railGrid"></div></div>
+      <nav class="clstatsnav"><button type="button" class="statslink" data-view="stats">${lico('trend')}<b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>`;
+    else host.innerHTML = `
       ${view === 'closet' ? '<div id="trayHost"></div>' : ''}
-      <div class="viewhead"><h1>${view === 'wishlist' ? 'Wishes' : 'Closet'}</h1><span class="sub" id="railSub"></span></div>${view === 'wishlist' ? '' : window.LIFE?.listSpent?.('closet') || ''}
+      <div class="viewhead"><h1>${view === 'wishlist' ? 'Wishes' : 'Closet'}</h1><span class="sub" id="railSub"></span></div>${view === 'wishlist' ? '<div id="wishTop" class="wishtop"></div>' : window.LIFE?.listSpent?.('closet') || ''}
       <div class="clwrap ${view}"><aside class="clside">${view === 'closet' ? '<div class="story ofhost" id="ofHost"></div><p class="wxline" id="wxLine" hidden></p>' : ''}<div id="clStats"></div></aside>
       <div class="cltools"><div class="tools">
         <div class="search">${I.search}<input id="q" type="search" placeholder="Search name, brand, size, article no., tag" aria-label="Search"></div>
         <select class="pill" id="sort" aria-label="Sort">${SORTS[view].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
-        <button class="btn" data-selmode>Select</button>
+        <button class="btn" data-selmode>Select</button>${view === 'wishlist' ? `<button type="button" class="btn wfold" data-wfold aria-expanded="false">${FOLD_IC}<span>Filters</span><i class="n" hidden></i></button>` : ''}
       </div>
       ${view === 'closet' ? `<div class="seg cview" role="group" aria-label="View">${[['grid', 'Photo grid'], ['shelves', 'Shelves'], ['rail', 'Rail']].map(([k, l]) => `<button type="button" data-cview="${k}" aria-pressed="${closetView() === k}">${l}</button>`).join('')}</div>` : ''}</div>
       <aside class="clfilters"><div class="chips" id="catChips" role="group" aria-label="Category"></div>
@@ -1759,12 +1823,17 @@ function renderRail(host) {
       <div id="railGrid"></div></div>${view === 'closet' ? '<nav class="clstatsnav"><button type="button" class="statslink" data-view="stats"><span>📊</span><b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>' : ''}`;
     const q = $('#q', host); q.value = f.q;
     q.addEventListener('input', () => { f.q = q.value; fillRail(host); });
-    const so = $('#sort', host); so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
-    so.addEventListener('change', () => { f.sort = so.value; pref.set('sort:' + view, so.value); fillRail(host); });
+    const so = $('#sort', host); if (so) { so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
+    so.addEventListener('change', () => { f.sort = so.value; pref.set('sort:' + view, so.value); fillRail(host); }); }
     host.addEventListener('click', async e => {
       const t = e.target;
+      if (t.closest('[data-clfold]')) { S.clFold = !S.clFold; $('#clFold', host).hidden = !S.clFold; t.closest('[data-clfold]').setAttribute('aria-expanded', S.clFold); return; }
+      const csb = t.closest('[data-clsort]'); if (csb) { f.sort = csb.dataset.clsort; pref.set('sort:' + view, f.sort); return fillRail(host); }
       const hf = t.closest('[data-cfav]'); if (hf) { e.stopPropagation(); e.preventDefault(); const x = S.byId[hf.dataset.cfav]; if (!x) return; const on = !x.fav; hf.textContent = on ? '♥' : '♡'; hf.setAttribute('aria-pressed', on); await DB.put('items', x.id, { ...noId(x), fav: on, updated: Date.now() }); return; }
       if (t.closest('[data-selmode]') || t.closest('[data-rseldone]')) { S.rsel = S.rsel ? null : new Set(); return fillRail(host); }
+      if (t.closest('[data-wfold]')) { const w = host.querySelector('.clwrap'), on = !w.classList.contains('fopen'); w.classList.toggle('fopen', on); t.closest('[data-wfold]').setAttribute('aria-expanded', on); return; }
+      const wg = t.closest('[data-wgo]'); if (wg) return go(wg.dataset.wgo);
+      if (t.closest('[data-wsale]')) { f.sort = f.sort === 'sale' ? 'new' : 'sale'; so.value = f.sort; pref.set('sort:' + view, f.sort); return fillRail(host); }
       const cvb = t.closest('[data-cview]'); if (cvb) { pref.set('closetView', cvb.dataset.cview); host.querySelectorAll('[data-cview]').forEach(b => b.setAttribute('aria-pressed', b === cvb)); return fillRail(host); }
       if (S.rsel) {
         const si = t.closest('[data-item]'); if (si) { toggleSet(S.rsel, si.dataset.item); return fillRail(host); }
@@ -1831,7 +1900,19 @@ function fillRail(host) {
   const live = view === 'wishlist' ? base : S.items.filter(inCloset);
   const total = live.reduce((a, i) => a + (Number(i.price) || 0), 0);
   const ofh = $('#ofHost', host); if (ofh) { ofh.innerHTML = outfitBlock(); if (!ofh.dataset.wired) { ofh.dataset.wired = '1'; ofh.addEventListener('click', e => { if (ofClick(e)) return; const d = e.target.closest('[data-overday]'); if (d) openDay(d.dataset.overday); }); } }
+  // Pieces: the active filters as chips in front of the categories (Black ×), the rest folds away behind Filters
+  if (view === 'closet') {
+    $('#activeF', host).hidden = true;
+    const cc = $('#catChips', host), ed = $('[data-editcats]', cc);
+    cc.insertAdjacentHTML('afterbegin', active.map(a => `<button class="chip on" data-unf="${a.fc.k}" data-fval="${esc(a.v)}" aria-label="Remove filter ${esc(a.label)}">${a.fc.k === 'colors' ? `<i class="dot" style="background:${swatchBg(a.label)}"></i>` : ''}${esc(a.label)} ×</button>`).join('') + (f.showGone ? '<button class="chip on" data-gone>Sold &amp; donated ×</button>' : ''));
+    if (ed) cc.appendChild(ed);
+    const so = $('#clSort', host); if (so) so.innerHTML = SORTS.closet.map(([k, l]) => `<button type="button" class="chip" data-clsort="${k}" aria-pressed="${f.sort === k}">${l}</button>`).join('');
+    const n = active.length + (f.showGone ? 1 : 0), fb = $('[data-clfold]', host); if (fb) { fb.classList.toggle('on', !!n); const i = fb.querySelector('.clfn'); i.hidden = !n; i.textContent = n; }
+    $('#q', host).placeholder = live.length ? `Search ${live.length} pieces` : 'Search pieces';
+  }
   $('#railSub', host).textContent = view === 'wishlist' && f.showGone ? `${base.length} archived · no longer wanted` : live.length ? (view === 'wishlist' ? `${live.length} pieces${total > 0 ? ` · ${eur0(total)} in total` : ''}` : `${live.length} pieces${total > 0 ? ` · ${eur0(total)} on the rail` : ''}`) : '';
+  if (view === 'wishlist') { wishTop(host); const qi = $('#q', host); if (qi) qi.placeholder = f.showGone ? 'Search the archive' : !base.length ? 'Search wishes' : `Search ${base.length} ${base.length === 1 ? 'wish' : 'wishes'}`;
+    const nb = host.querySelector('[data-wfold] .n'), nf = active.length + (f.sort !== 'new' ? 1 : 0) + (f.showGone ? 1 : 0); if (nb) { nb.hidden = !nf; nb.textContent = nf; } }
   const grid = $('#railGrid', host);
   if (S.status === 'connecting' && !S.items.length) { grid.className = ''; grid.innerHTML = `<p class="busy">Loading…</p>`; return; }
   if (!base.length && view === 'wishlist' && f.showGone) { f.showGone = false; return fillRail(host); }
@@ -1869,6 +1950,150 @@ function emptyWishlist() {
   return `<div class="empty">${HANGER}<h2>Nothing on your wishlist yet</h2>
     <p>Add pieces you're thinking about. When you buy one, tap "I bought it" and it moves into your closet with its photo and details.</p>
     <button class="btn primary" data-add>${I.plus} Add to wishlist</button></div>`;
+}
+
+/* ---------- closet top (DESIGN.md › Whole-app redesign › Closet) ----------
+   Pieces, Outfits, Wishes and Trips share one top: three numbers and a slide toggle. The clothing wishes are the wishlist view. */
+const CL_TABS = [['closet', 'Pieces'], ['outfits', 'Outfits'], ['wishlist', 'Wishes'], ['trips', 'Trips']];
+const CLI = {
+  refresh: icon('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  filter: icon('<path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
+};
+function closetNums() {
+  const mine = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)), t = today(), m0 = t.slice(0, 8) + '01', old = addDaysIso(t, -90);
+  const bags = mine.filter(i => catKey(i.cat) === 'bags').length, log = hasWearLog();
+  return { n: mine.length, bags, worn: mine.filter(i => (S.lastWorn[i.id] || '') >= m0).length, idle: log ? mine.filter(i => S.lastWorn[i.id] ? S.lastWorn[i.id] < old : !(csOwnedSince(i) >= old)).length : null };
+}
+function closetTopHTML() {
+  const n = closetNums();
+  return `<div class="viewhead cltoph"><h1>Closet</h1></div>
+    <div class="rd-nums clnums">
+      <button type="button" class="rd-num" data-clnum="all"><b>${n.n}</b><small>pieces${n.bags ? ` · ${n.bags} bags` : ''}</small></button>
+      <button type="button" class="rd-num" data-clnum="worn"><b>${n.worn}</b><small>worn this month</small></button>
+      <button type="button" class="rd-num" data-clnum="idle"><b>${n.idle ?? '–'}</b><small>${n.idle == null ? 'log what you wear' : 'waiting 90 days, wear one?'}</small></button>
+    </div>
+    <div class="seg cltabs" role="group" aria-label="Closet">${CL_TABS.map(([k, l]) => `<button type="button" data-cltab="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('')}</div>`;
+}
+// the top sits right above the page itself, so every closet page keeps its own render
+function closetTop(m, host) {
+  let ct = $('#clTop');
+  if (!CL_TABS.some(x => x[0] === S.view)) { ct?.remove(); return; }
+  if (!ct) { ct = document.createElement('div'); ct.id = 'clTop'; ct.className = 'cltop'; }
+  if (ct.nextElementSibling !== host) host.before(ct);
+  ct.innerHTML = closetTopHTML();
+}
+document.addEventListener('click', e => {
+  const tb = e.target.closest('#clTop [data-cltab]'); if (tb) { if (tb.dataset.cltab !== S.view) go(tb.dataset.cltab); return; }
+  const nb = e.target.closest('#clTop [data-clnum]'); if (!nb) return;
+  const k = nb.dataset.clnum, f = S.fv.closet;
+  if (k === 'worn') return go('stats');
+  Object.assign(f, { cat: 'All', q: '', sel: {}, showGone: false }); if (k === 'idle' && hasWearLog()) { f.sort = 'idle'; toast('Longest not worn first'); }
+  if (S.view === 'closet') { $('#main').innerHTML = ''; render(); window.scrollTo(0, 0); } else go('closet');
+});
+
+/* ---------- outfit ideas for the week (rules, no AI) ----------
+   Per day: an outfit for her agenda first (dress code from appointments), then her own saved outfits that fit the weather
+   (worn longest ago first) taking turns with a full outfit around a piece she has not worn for 60+ days. A piece or outfit
+   is used once a week where it can be. They stay suggestions: only Wear puts one on the day. */
+function clDayIdeas(d, i, only) {
+  const c = csCtx(d), t = today(), out = [], seen = new Set();
+  const okP = it => csUsable(it) && csFits(it, c) && (!only || only.has(it.id));
+  const wx = c.wet ? 'rain' : c.hi != null && c.hi < 8 ? 'cold' : c.hi != null && c.hi >= 22 ? 'warm day' : '';
+  const add = (p, why) => {
+    const ids = (p.ids || []).filter(id => S.byId[id]); if (ids.length < 2) return;
+    const key = p.outfit || [...ids].sort().join(','); if (seen.has(key)) return; seen.add(key);
+    const layers = (c.wet || (c.hi != null && c.hi < 12)) && ids.some(id => catKey(S.byId[id].cat) === 'outerwear');
+    out.push({ ...p, ids, key, why: [why, wx && (layers ? (c.wet ? 'rain, warm layers' : 'warm layers') : wx)].filter(Boolean).slice(0, 2).join(' · ') });
+  };
+  const ev = csEvents(d)[0];
+  if (ev) for (const p of csOccasionPicks(ev).picks) if (!only || p.ids.every(id => only.has(id))) add(p, String(ev.t || '').toLowerCase().slice(0, 22));
+  const free = !ev && [0, 6].includes(fromISO(d).getDay()) && !csKind('appts').some(a => !a.done && a.date === d);
+  const last = {}; for (const [k, v] of Object.entries(S.days)) if (v.outfit && k < d && (!last[v.outfit] || k > last[v.outfit])) last[v.outfit] = k;
+  const own = S.outfits.filter(o => (o.pieces || []).length >= 2 && o.pieces.every(p => okP(S.byId[p.id])))
+    .sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') || csPalShare(b) - csPalShare(a)).slice(0, 12)
+    .map(o => ({ p: { outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || outfitPieceNames(o) }, why: !last[o.id] ? (o.source === 'video' ? 'new from your video' : 'your outfit, not worn yet') : last[o.id] < addDaysIso(t, -30) ? `your outfit · last ${shortDate(last[o.id])}` : 'your favourites' }));
+  const old = addDaysIso(t, -60), main = ['tops', 'knitwear', 'bottoms', 'dresses', 'outerwear'];
+  const bases = !hasWearLog() ? [] : S.items.filter(it => okP(it) && it.photo && main.includes(catKey(it.cat)) && (S.lastWorn[it.id] ? S.lastWorn[it.id] < old : !(csOwnedSince(it) >= old)))
+    .sort((a, b) => (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || '') || csPalBonus(b) - csPalBonus(a)).slice(0, 10);
+  const idle = [];
+  for (const b of bases) { const ids = csCompose(b, c, { fresh: true }); if (!ids || (only && !ids.every(id => only.has(id)))) continue; const lw = S.lastWorn[b.id]; idle.push({ p: { ids, name: csNames(ids.slice(0, 2)).join(' + ') }, why: lw ? `not worn ${Math.round((fromISO(t) - fromISO(lw)) / 864e5)} days` : 'never worn yet' }); }
+  const a = i % 2 ? idle : own, b = i % 2 ? own : idle;
+  for (let k = 0; k < Math.max(a.length, b.length); k++) { if (a[k]) add(a[k].p, a[k].why); if (b[k]) add(b[k].p, b[k].why); }
+  // nothing yet (a new closet, no wear log): a full outfit around what was worn longest ago
+  if (out.length < 3) for (const it of S.items.filter(x => okP(x) && ['tops', 'knitwear', 'dresses'].includes(catKey(x.cat))).sort((x, y) => (S.lastWorn[x.id] || '').localeCompare(S.lastWorn[y.id] || '')).slice(0, 6)) { const ids = csCompose(it, c, {}); if (ids) add({ ids, name: csNames(ids.slice(0, 2)).join(' + ') }, 'from your closet'); }
+  if (free) out.forEach(p => { p.why = 'free day · ' + p.why.split(' · ')[0]; });
+  return { c, list: out };
+}
+const CL_MAIN = new Set(['tops', 'knitwear', 'bottoms', 'dresses', 'outerwear']);
+function clWeek() {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDaysIso(t, i));
+  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap), only = cap ? new Set(cap.ids) : null;
+  const shift = S.weekShift ||= {}, seed = S.wkSeed || 0, usedK = new Set(), usedP = new Set();
+  return days.map((d, i) => {
+    const rec = S.days[d];
+    if (rec && (rec.outfit || dayItems(rec).length)) { const o = rec.outfit && S.outById[rec.outfit]; return { d, i, planned: true, ids: o ? o.pieces.map(p => p.id) : dayItems(rec), c: csCtx(d) }; }
+    const { c, list } = clDayIdeas(d, i, only);
+    const fresh = list.filter(p => !usedK.has(p.key) && p.ids.filter(id => usedP.has(id) && CL_MAIN.has(catKey(S.byId[id]?.cat))).length <= 1);
+    const pool = fresh.length ? fresh : list, pick = pool.length ? pool[((shift[d] || 0) + seed) % pool.length] : null;
+    if (pick) { usedK.add(pick.key); pick.ids.forEach(id => usedP.add(id)); }
+    return { d, i, c, pick, n: pool.length };
+  });
+}
+const clCol = ids => { const ps = ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ps.length ? `<span class="ocol n${ps.length}">${ps.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</span>` : `<span class="ocol none">${HANGER}</span>`; };
+function clWeekHTML() {
+  const wk = clWeek(); S.wkShown = {};
+  const lbl = x => x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : fromISO(x.d).toLocaleDateString('en-GB', { weekday: 'short' });
+  const deg = c => c.w ? `<span title="${esc(wmo(c.w.c)[2] || '')}">${c.hi}°</span>` : '';
+  return wk.map(x => {
+    if (x.planned) return `<div class="owd on"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${x.d <= today() && x.i === 0 ? 'wearing this ✓' : 'planned ✓'}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="Open ${esc(lbl(x))}">${clCol(x.ids)}</button><div class="owb"><button type="button" class="obtn" data-overday="${x.d}">Change</button></div></div>`;
+    if (!x.pick) return `<div class="owd"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${x.c.w ? 'no idea fits yet' : 'no weather yet'}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="Pick yourself"><span class="ocol none">${I.plus}</span></button><div class="owb"><button type="button" class="obtn" data-overday="${x.d}">Pick myself</button></div></div>`;
+    S.wkShown[x.d] = x.pick;
+    return `<div class="owd"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${esc(x.pick.why || x.c.why || '')}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="${esc(x.pick.name || 'Outfit idea')}">${clCol(x.pick.ids)}</button>
+      <div class="owb"><button type="button" class="obtn p" data-wkwear="${x.d}">Wear</button>${x.n > 1 ? `<button type="button" class="obtn ic" data-wkre="${x.d}" aria-label="Another idea for ${esc(lbl(x))}" title="Another idea">${CLI.refresh}</button>` : ''}</div></div>`;
+  }).join('');
+}
+function clWeekClick(e) {
+  const q = s => e.target.closest(s); let b;
+  if (q('[data-wkideas]')) { S.wkSeed = (S.wkSeed || 0) + 1; render(); return true; }
+  if ((b = q('[data-wkre]'))) { const sh = S.weekShift ||= {}; sh[b.dataset.wkre] = (sh[b.dataset.wkre] || 0) + 1; render(); return true; }
+  if ((b = q('[data-wkwear]'))) { const d = b.dataset.wkwear, p = S.wkShown?.[d]; if (!p) return true; b.disabled = true; csPlan(d, p, d === today() ? '👗 Wearing it today' : `👗 Planned for ${csWday(d)}`); return true; }
+  if ((b = q('[data-wkcap]'))) { S.weekCap = b.dataset.wkcap || null; render(); return true; }
+  if ((b = q('[data-overday]'))) { openDay(b.dataset.overday); return true; }
+  return false;
+}
+/* all outfits: found by piece, never by name; sort and filters fold away like on Pieces */
+const OUT_SORTS = [['new', 'Newest first'], ['worn', 'Most worn'], ['idle', 'Longest not worn']];
+const outLast = () => { const l = {}; for (const [d, v] of Object.entries(S.days)) if (v.outfit && d <= today() && (!l[v.outfit] || d > l[v.outfit])) l[v.outfit] = d; return l; };
+function outList() {
+  const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }, q = norm(f.q), last = outLast();
+  const txt = o => [o.name, o.occasion, ...(o.pieces || []).flatMap(p => { const i = S.byId[p.id]; return i ? [i.name, i.brand, i.cat, i.sub, ...(i.colors || [])] : []; })].join(' ').toLowerCase();
+  const l = S.outfits.filter(o => (!q || q.split(/\s+/).every(w => txt(o).includes(w))) && (f.show === 'all' || (f.show === 'worn' ? !!last[o.id] : !last[o.id])) && (!f.occ || o.occasion === f.occ));
+  const w = new Map(l.map(o => [o.id, outfitWears(o)]));
+  return l.sort(f.sort === 'worn' ? (a, b) => w.get(b.id) - w.get(a.id) : f.sort === 'idle' ? (a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') : (a, b) => (b.created || 0) - (a.created || 0));
+}
+function outCard(o, last) {
+  const w = outfitWears(o), lw = last[o.id];
+  const line = w ? `worn ${w}×${lw ? ' · last ' + shortDate(lw) : ''}` : o.source === 'video' ? 'new · from your video' : 'not worn yet';
+  return `<button class="card ocard2" data-outfit="${esc(o.id)}">${clCol((o.pieces || []).map(p => p.id))}<span class="meta"><b>${esc(o.name || outfitPieceNames(o) || 'Outfit')}</b><span>${o.occasion ? esc(o.occasion) + ' · ' : ''}${esc(line)}</span></span></button>`;
+}
+function fillOutGrid(host) {
+  const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }, g = $('#outGrid', host); if (!g) return;
+  const n = (f.show !== 'all') + !!f.occ, fb = $('[data-ofold] .clfn', host); if (fb) { fb.hidden = !n; fb.textContent = n; }
+  $('[data-ofold]', host)?.classList.toggle('on', !!n);
+  const fold = $('#oFold', host);
+  if (fold) { const occs = [...new Set(S.outfits.map(o => o.occasion).filter(Boolean))].sort(azSort);
+    fold.innerHTML = `<div class="clfcol"><span class="rd-lab">Sort</span><div class="chips">${OUT_SORTS.map(([k, l]) => `<button type="button" class="chip" data-osort="${k}" aria-pressed="${f.sort === k}">${l}</button>`).join('')}</div></div>
+      <div class="clfcol"><span class="rd-lab">Show</span><div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['worn', 'Worn'], ['never', 'Not worn yet']].map(([k, l]) => `<button type="button" data-oshow="${k}" aria-pressed="${f.show === k}">${l}</button>`).join('')}</div></div>
+      ${occs.length ? `<div class="clfcol wide"><span class="rd-lab">Occasion</span><div class="chips">${occs.map(o => `<button type="button" class="chip" data-oocc="${esc(o)}" aria-pressed="${f.occ === o}">${esc(o)}</button>`).join('')}</div></div>` : ''}
+      <div class="clfoot"><button type="button" class="btn" data-addlook>${I.camera} Add a look</button><span class="spacer"></span><button type="button" class="btn" data-oclear>Clear</button></div>`; }
+  if (!S.outfits.length) { g.className = ''; g.innerHTML = `<div class="empty">${HANGER}<h2>No outfits yet</h2><p>Drag pieces from your closet onto a board, resize and layer them, then save the look. Shuffle picks a combination for ${seasonNow().toLowerCase()} for you.</p><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div>`; return; }
+  const l = outList(), last = outLast();
+  $('#outN', host).textContent = '· ' + l.length;
+  g.className = l.length ? 'ogrid' : '';
+  g.innerHTML = l.length ? l.map(o => outCard(o, last)).join('') : `<p class="muted">No outfit with that piece. <button type="button" class="chip ghost" data-oclear>Clear</button></p>`;
 }
 
 /* ---------- outfits ---------- */
@@ -1918,29 +2143,7 @@ function capsClick(e) {
     const ids = [...(pick('tops').length ? pick('tops') : pick('knitwear')), ...pick('bottoms'), ...pick('shoes'), ...pick('outerwear')]; openBuilder(null, autoLayout(ids), c.name + ' look'); return true; }
   return false;
 }
-/* outfits for the week: 7 days with the weather, a planned outfit or a suggestion, pieces you haven't worn in 60 days first,
-   and optionally only from one capsule */
-function weekOutfitsHTML() {
-  const t = today(), days = Array.from({ length: 7 }, (_, i) => iso(new Date(fromISO(t).getFullYear(), fromISO(t).getMonth(), fromISO(t).getDate() + i)));
-  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap), only = cap ? new Set(cap.ids) : null, shift = S.weekShift ||= {};
-  const old = iso(new Date(Date.now() - 60 * 864e5)), idle = S.items.filter(i => inCloset(i) && i.photo && (!S.lastWorn[i.id] || S.lastWorn[i.id] < old) && (!only || only.has(i.id))).slice(0, 14);
-  const card = (d, i) => { const rec = S.days[d], w = wxDay(d) || wxDay(d, 'alm'), lbl = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
-    if (rec && (rec.outfit || dayItems(rec).length)) { const o = rec.outfit && S.outById[rec.outfit]; return `<div class="wkday planned"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div><button type="button" class="wkth" data-overday="${d}">${o ? boardHTML(o.pieces) : pickThumb({ ids: dayItems(rec).filter(id => S.byId[id]) })}</button><span class="wkn">✓ ${esc(dayName(d) || 'Planned')}</span><div class="ofbtns"><button type="button" class="chip small" data-overday="${d}">Change</button></div></div>`; }
-    const p = weatherPick(d, (shift[d] || 0) + i, only);
-    return `<div class="wkday"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div>${p ? `<button type="button" class="wkth" data-overday="${d}">${pickThumb(p)}</button><span class="wkn">${esc(p.name)}</span><div class="ofbtns"><button type="button" class="chip small primary" data-wkplan="${d}">Plan</button>${p.count > 1 ? `<button type="button" class="chip small" data-wknext="${d}">Another</button>` : ''}</div>` : `<button type="button" class="wkth empty" data-overday="${d}">${I.plus}</button><span class="wkn muted">${w ? 'Pick yourself' : 'No weather yet'}</span>`}</div>`; };
-  return `${caps.length ? `<div class="seg wkcap" role="group" aria-label="Capsule"><button type="button" data-wkcap="" aria-pressed="${!cap}">Whole closet</button>${caps.slice(0, 3).map(c => `<button type="button" data-wkcap="${esc(c.id)}" aria-pressed="${cap?.id === c.id}">${esc(c.name || 'Capsule')}</button>`).join('')}</div>` : ''}
-    <div class="wkgrid">${days.map(card).join('')}</div>
-    ${idle.length ? `<section class="wkidle"><div class="viewhead" style="margin:14px 0 8px"><h2 style="font-size:18px">Not worn in 60 days</h2><span class="sub">plan one of these in this week</span></div><div class="row">${idle.map(i => `<button type="button" class="look" data-wkidle="${esc(i.id)}" title="${esc(i.name)}">${pimg(i.photo, i.name, 'loading="lazy"')}<span>${esc(i.name || '')}</span></button>`).join('')}</div></section>` : ''}`;
-}
-function weekClick(e) {
-  const q = s => e.target.closest(s); let b;
-  if ((b = q('[data-wkcap]'))) { S.weekCap = b.dataset.wkcap || null; render(); return true; }
-  if ((b = q('[data-wknext]'))) { const sh = S.weekShift ||= {}; sh[b.dataset.wknext] = (sh[b.dataset.wknext] || 0) + 1; render(); return true; }
-  if ((b = q('[data-wkplan]'))) { const d = b.dataset.wkplan, i = Math.round((fromISO(d) - fromISO(today())) / 864e5), cap = capsAll().find(c => c.id === S.weekCap), p = weatherPick(d, ((S.weekShift || {})[d] || 0) + i, cap ? new Set(cap.ids) : null); if (p) wearPick(d, p, '👗 Planned'); return true; }
-  if ((b = q('#weekHost [data-overday]'))) { openDay(b.dataset.overday); return true; }
-  if ((b = q('[data-wkidle]'))) { const d = Object.keys(S.days).includes(today()) ? iso(new Date(Date.now() + 864e5)) : today(); openDay(d); return true; }
-  return false;
-}
+
 /* outfits from a video (sent by the offers function as drafts with pieceIds): she checks them one by one.
    Keep lays the pieces out on a board and saves it as a normal outfit; Edit keeps it and opens the board; Remove deletes it.
    No names: she finds outfits by piece, so a card shows the pieces instead. */
@@ -1978,53 +2181,62 @@ function draftReview() {
   });
   draw();
 }
+// Outfits (DESIGN.md › Whole-app redesign › Outfits): this week on top, then all outfits searchable by piece.
+// Your looks and Capsules open as their own pane from the All outfits header; Board is New outfit.
 function renderOutfits(host) {
   if (!host.dataset.built) {
     host.dataset.built = '1';
-    host.innerHTML = `<div class="viewhead"><h1>Outfits</h1><span class="sub" id="outSub"></span><div class="spacer"></div>
-      <div class="tools" style="margin:0"><button class="btn" data-shuffle>${I.shuffle} Shuffle an outfit</button><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div></div>
-      <div class="seg outseg" role="group" aria-label="Outfits">${[['week', 'This week'], ['looks', 'Looks'], ['caps', 'Capsules'], ['board', 'Board']].map(([k, l]) => `<button type="button" data-outt="${k}" aria-pressed="${(S.outT || 'week') === k}">${l}</button>`).join('')}</div>
-      <div id="draftHost"></div><div id="capsHost" hidden></div><div id="weekHost" hidden></div>
-      <div data-lookspane><div id="wxHost"></div>
-      <div id="looksHost"></div>
-      <div id="pnHost"></div>
-      <div id="outGrid"></div></div>`;
+    host.innerHTML = `<div id="draftHost"></div><div id="outPane"></div>`;
     host.addEventListener('click', e => {
-      const ot = e.target.closest('[data-outt]'); if (ot) { if (ot.dataset.outt === 'board') return openBuilder(); S.outT = ot.dataset.outt; host.querySelectorAll('[data-outt]').forEach(b => b.setAttribute('aria-pressed', b === ot)); return renderOutfits(host); }
+      const ot = e.target.closest('[data-outt]'); if (ot) { S.outT = ot.dataset.outt; host.dataset.pane = ''; window.scrollTo(0, 0); return renderOutfits(host); }
       if (e.target.closest('[data-draftgo]')) return draftReview();
       if (capsClick(e)) return;
-      if (weekClick(e)) return;
+      if (clWeekClick(e)) return;
+      if (e.target.closest('[data-ofold]')) { S.oFold = !S.oFold; $('[data-ofold]', host).setAttribute('aria-expanded', S.oFold); $('#oFold', host).hidden = !S.oFold; return; }
+      const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }; let b;
+      if ((b = e.target.closest('[data-osort]'))) { f.sort = b.dataset.osort; return fillOutGrid(host); }
+      if ((b = e.target.closest('[data-oshow]'))) { f.show = b.dataset.oshow; return fillOutGrid(host); }
+      if ((b = e.target.closest('[data-oocc]'))) { f.occ = f.occ === b.dataset.oocc ? '' : b.dataset.oocc; return fillOutGrid(host); }
+      if (e.target.closest('[data-oclear]')) { Object.assign(f, { q: '', show: 'all', occ: '' }); const q = $('#oq', host); if (q) q.value = ''; return fillOutGrid(host); }
       if (e.target.closest('[data-shuffle]')) return shuffleOutfit();
       if (e.target.closest('[data-newoutfit]')) return openBuilder();
       if (e.target.closest('[data-addlook]')) return openDay(today(), { addPhoto: true });
       const d = e.target.closest('[data-day]'); if (d) return openDay(d.dataset.day);
       const o = e.target.closest('[data-outfit]'); if (o) openOutfit(o.dataset.outfit);
     });
+    host.addEventListener('input', e => { if (e.target.id !== 'oq') return; (S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }).q = e.target.value; fillOutGrid(host); });
   }
-  $('#outSub', host).textContent = S.outfits.length ? `${S.outfits.length} saved` : '';
   $('#draftHost', host).innerHTML = draftBanner();
-  const tab = S.outT || 'week', capsOn = tab === 'caps', weekOn = tab === 'week'; $('#capsHost', host).hidden = !capsOn; $('#weekHost', host).hidden = !weekOn; host.querySelector('[data-lookspane]').hidden = capsOn || weekOn;
-  if (capsOn) { $('#capsHost', host).innerHTML = capsHTML(); return; }
-  if (weekOn) { $('#weekHost', host).innerHTML = weekOutfitsHTML(); return; }
-  $('#wxHost', host).innerHTML = wxStrip();
-  const looks = lookPhotos().slice(0, 24);
-  $('#looksHost', host).innerHTML = `<div class="looks"><div class="viewhead" style="margin-bottom:8px"><h2 style="font-size:20px">Your looks</h2><span class="sub">${looks.length ? `${lookPhotos().length} photos of you wearing it` : 'a mirror selfie or any photo of you in an outfit'}</span></div>
-    <div class="row"><button class="look add" data-addlook>${I.camera}<span>Add a look</span></button>${looks.map(l => `<button class="look" data-day="${l.date}">${pimg(l.path, 'Your look', 'loading="lazy"')}<span>${shortDate(l.date)}${l.outfit && S.outById[l.outfit] ? ' · ' + esc(S.outById[l.outfit].name) : ''}</span></button>`).join('')}</div></div>`;
-  const pnH = $('#pnHost', host); if (pnH) pnH.innerHTML = window.LIFE?.pnStrip?.('pnCloset', 'Outfit inspiration from Pinterest') || '';
-  const g = $('#outGrid', host);
-  if (!S.outfits.length) {
-    g.className = '';
-    g.innerHTML = `<div class="empty">${HANGER}<h2>No outfits yet</h2><p>Drag pieces from your closet onto a board, resize and layer them, then save the look. Shuffle picks a combination for ${seasonNow().toLowerCase()} for you.</p></div>`;
-    return;
+  const pane = ['looks', 'caps'].includes(S.outT) ? S.outT : 'main', P = $('#outPane', host);
+  const back = t => `<div class="osubh"><button type="button" class="btn small ghost" data-outt="main">${I.left} All outfits</button><h2 class="oh2">${t}</h2></div>`;
+  if (pane === 'caps') { P.innerHTML = back('Capsules') + capsHTML(); host.dataset.pane = pane; return; }
+  if (pane === 'looks') {
+    const looks = lookPhotos().slice(0, 48);
+    P.innerHTML = back('Your looks') + `<div id="wxHost">${wxStrip()}</div><div class="looks"><p class="muted">${looks.length ? `${lookPhotos().length} photos of you wearing it` : 'A mirror selfie or any photo of you in an outfit'}</p>
+      <div class="row"><button class="look add" data-addlook>${I.camera}<span>Add a look</span></button>${looks.map(l => `<button class="look" data-day="${l.date}">${pimg(l.path, 'Your look', 'loading="lazy"')}<span>${shortDate(l.date)}${l.outfit && S.outById[l.outfit]?.name ? ' · ' + esc(S.outById[l.outfit].name) : ''}</span></button>`).join('')}</div></div>
+      <div id="pnHost">${window.LIFE?.pnStrip?.('pnCloset', 'Outfit inspiration from Pinterest') || ''}</div>`;
+    host.dataset.pane = pane; return;
   }
-  g.className = 'grid';
-  g.innerHTML = [...S.outfits].sort((a, b) => (b.created || 0) - (a.created || 0)).map(o => {
-    const w = outfitWears(o), ph = outfitPhotos(o.id)[0];
-    return `<button class="card ocard" data-outfit="${esc(o.id)}">${ph ? `<div class="photo">${pimg(ph.path, '', 'loading="lazy"')}${boardHTML(o.pieces)}</div>` : boardHTML(o.pieces)}
-      <div class="meta"><b>${esc(o.name || outfitPieceNames(o) || 'Outfit')}</b><span>${o.occasion ? `<span class="occ">${esc(o.occasion)}</span> · ` : ''}${w ? `worn ${w}×` : 'not worn yet'}</span></div></button>`;
-  }).join('');
+  if (host.dataset.pane !== 'main') {
+    host.dataset.pane = 'main';
+    const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' };
+    P.innerHTML = `<section class="owk"><div class="ohead"><h2 class="oh2">This week</h2><span class="spacer"></span><button type="button" class="obtn" data-wkideas>${CLI.refresh} New ideas</button><button type="button" class="obtn p" data-shuffle>${I.shuffle} Shuffle</button></div>
+        <div id="wkCap"></div><div class="owkrow" id="weekHost"></div></section>
+      <div id="clStylist" class="clstylist"></div>
+      <section class="oall"><div class="ohead"><h2 class="oh2">All outfits <span id="outN"></span></h2><span class="spacer"></span><button type="button" class="olink" data-outt="looks">Looks ›</button><button type="button" class="olink" data-outt="caps">Capsules ›</button></div>
+        <div class="clbar"><div class="search">${I.search}<input id="oq" type="search" placeholder="Search by piece" aria-label="Search outfits by piece"></div>
+          <button type="button" class="clfbtn" data-ofold aria-expanded="${!!S.oFold}">${CLI.filter}<span>Filters</span><i class="clfn" hidden></i>${I.down}</button>
+          <button type="button" class="clfbtn add" data-newoutfit aria-label="New outfit" title="New outfit">${I.plus}<span>New</span></button></div>
+        <div class="clfold" id="oFold" ${S.oFold ? '' : 'hidden'}></div>
+        <div id="outGrid"></div></section>`;
+    $('#oq', host).value = f.q;
+  }
+  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap);
+  $('#wkCap', host).innerHTML = caps.length ? `<div class="seg wkcap" role="group" aria-label="Capsule"><button type="button" data-wkcap="" aria-pressed="${!cap}">Whole closet</button>${caps.slice(0, 3).map(c => `<button type="button" data-wkcap="${esc(c.id)}" aria-pressed="${cap?.id === c.id}">${esc(c.name || 'Capsule')}</button>`).join('')}</div>` : '';
+  $('#weekHost', host).innerHTML = S.items.some(i => inCloset(i) && !isInbox(i)) ? clWeekHTML() : '<p class="muted owempty">Add a few pieces and an idea for every day of the week shows up here.</p>';
+  $('#clStylist', host).innerHTML = csClosetPanel();
+  fillOutGrid(host);
 }
-
 /* ---------- weather (Open-Meteo: free, no key) ---------- */
 // the standard pair (Almere and Amsterdam), or the one city picked in Settings › You (prefs.place {name, lat, lon})
 const BASE_CITIES = [{ k: 'alm', name: 'Almere', lat: 52.37, lon: 5.22 }, { k: 'ams', name: 'Amsterdam', lat: 52.37, lon: 4.90 }];
@@ -2780,7 +2992,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v313';
+const APP_VERSION = 'hangtag-v314';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3012,10 +3224,10 @@ function renderSettings(host) {
   if (master) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
-    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu, hide what you don't use and pick what sits in the bar at the bottom of your phone (tick <b>Bottom bar</b>, up to five reads best). Hidden sections stay in the ☰ menu.</p>
+    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu and hide what you don't use. Board and + always sit in the bottom bar; you pick the other three.</p><div class="setbtns"><button class="btn small" type="button" data-rdeditbar>Edit the bottom bar</button></div>
       ${all.map((s, i) => `<div class="setrow"><span class="seti">${icon(s.icon)}</span><b>${esc(s.label)}</b><div class="spacer"></div>
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
-        <label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}
+        ${window.RDSHELL ? '' : `<label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>`}${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}
       <button class="chip link" data-nreset>Back to the standard menu</button>
       <p class="muted">Tabs and choice lists now live in each section, under its own Settings tab.</p></section>
     <section class="panel setpanel" id="set-names"><h3>Names and icons</h3><p class="muted">Give every section your own name and tap an icon to pick another. The menu, page titles and Settings use it on all your devices. Leave it empty for the standard name.</p>
@@ -3324,8 +3536,8 @@ function wiggleStart() {
 }
 function wiggleDone() {
   const st = document.querySelector('.story'); if (!wig) return; wig = null; document.querySelector('.wigbar')?.remove();
-  if (st) { const order = [...st.querySelectorAll('.sblk')].map(b => b.dataset.blk), d = devT(), rest = devOrder().filter(k => !order.includes(k)); d.order = [...order, ...rest]; try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} }
-  render(); toast('✓ Today is now set like this on this ' + deviceName());
+  if (st) { const order = [...st.querySelectorAll('.sblk')].map(b => b.dataset.blk), d = devT(), rest = devOrder().filter(k => !order.includes(k)); d.order = [...order, ...rest]; try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} }
+  render(); toast('✓ Your board is now set like this on this ' + deviceName());
 }
 (() => {
   let hold = null, drag = null;
@@ -3343,18 +3555,22 @@ function wiggleDone() {
   document.addEventListener('pointercancel', () => { stop(); if (drag) { drag.b.classList.remove('dragging'); drag = null; } });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-wigdone]')) return wiggleDone();
-    const x = e.target.closest('[data-wigx]'); if (x) { const d = devT(), k = x.dataset.wigx; d.vis = { ...(d.vis || {}), [k]: false }; try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} x.closest('.sblk').remove(); toast('Hidden. You can bring it back in Settings › Today.'); }
+    const x = e.target.closest('[data-wigx]'); if (x) { const d = devT(), k = x.dataset.wigx; d.vis = { ...(d.vis || {}), [k]: false }; try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} x.closest('.sblk').remove(); toast('Hidden. You can bring it back in Settings › Today.'); }
   });
   document.addEventListener('dptab', () => {}); window.addEventListener('hashchange', () => { if (wig) { wig = null; document.querySelector('.wigbar')?.remove(); } });
 })();
-const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
+// the Board (4 Dec 2026 redesign) keeps its own order per device: the old Today order does not carry over, the affirmation sizes do
+const devT = () => { try { const b = localStorage.getItem('dev:board'); if (b) return JSON.parse(b) || {}; const o = JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; return { ...(o.affSize ? { affSize: o.affSize } : {}), ...(o.affCount ? { affCount: o.affCount } : {}) }; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['style', '👗 Your stylist: forgotten pieces, dress code, season swap'], ['more', '➕ More parts (folded)']];
-const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, hmday: true, more: true, learn: true, ltk: true };
+const TODAY_BLOCKS = [['greet', '👋 Greeting and day ring'], ['bdview', '🗓 Day, Week, Month'], ['bdweek', '📆 Week strip'], ['bdchips', '🌦 Weather, safe today, cycle day'], ['vision', '🖼 Vision board'], ['now', '⭐ Now: the big card'], ['bdlist', '📋 Up next, Later today, Checks'], ['outfit', '👗 Outfit'], ['bdmoney', '🍽 Meals and safe to spend'], ['minis', '💧 Drinks, cycle, appointment, checks'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, spending, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['style', '👗 Your stylist: forgotten pieces, dress code, season swap'], ['more', '➕ More parts (folded)']];
+// the Board shows these out of the box; the older Today blocks stay one tap away in Edit board
+const TODAY_DEF = { greet: true, bdview: true, bdweek: true, bdchips: true, vision: true, now: true, bdlist: true, pins: true, outfit: true, bdmoney: true, minis: true, routines: false, chips: false, day: false, affbig: false, wx: false, find: false, quick: false, nums: false, agenda: false, bills: false, orders: false, goal: false, meals: false, top: false, keepup: false, hmday: false, more: false, learn: false, ltk: false, mind: false, admin: false, style: false };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'style', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'bdview', 'bdweek', 'bdchips', 'vision', 'now', 'bdlist', 'pins', 'outfit', 'bdmoney', 'minis', 'chips', 'day', 'style', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+// blocks across the full width on top of the Board; the rest flows in one column, two on wide screens
+const BD_HEAD = new Set(['greet', 'bdview', 'bdweek', 'bdchips']);
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -3368,14 +3584,14 @@ function devTodaySheet() {
       <p class="dsub">Affirmation cards: size</p><div class="seg" role="group" aria-label="Affirmation size">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => on('affSize', v, d.affSize || 'm', l)).join('')}</div>
       <p class="dsub">Number of cards</p><div class="seg" role="group" aria-label="Number of cards">${[1, 2, 3].map(v => on('affCount', v, d.affCount || 1, String(v))).join('')}</div>
       <p><button type="button" class="chip link" data-devreset>Back to default</button></p>`; };
-  const sh = sheet({ title: 'Today on this ' + name, body: `<div data-devbody>${body()}</div>` });
-  const put = d => { try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
+  const sh = sheet({ title: 'Your board on this ' + name, body: `<div data-devbody>${body()}</div>` });
+  const put = d => { try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
   sh.addEventListener('click', e => {
     const b = e.target.closest('[data-dev]'), k = e.target.closest('[data-devblock]'), mv = e.target.closest('[data-devmv]'), d = devT(), hide = new Set(d.hide || []);
     if (b) put({ ...d, [b.dataset.dev]: b.dataset.dev === 'affCount' ? Number(b.dataset.v) : b.dataset.v });
     if (k) { hide.has(k.dataset.devblock) ? hide.delete(k.dataset.devblock) : hide.add(k.dataset.devblock); put({ ...d, hide: [...hide] }); }
     if (mv) { const o = devOrder(), i = o.indexOf(mv.dataset.devmv), j = i + Number(mv.dataset.d); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; put({ ...d, order: o }); }
-    if (e.target.closest('[data-devreset]')) { try { localStorage.removeItem('dev:today'); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); }
+    if (e.target.closest('[data-devreset]')) { try { localStorage.removeItem('dev:board'); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); }
   });
   sh.addEventListener('change', e => { const c = e.target.closest('[data-devvis]'); if (!c) return; const d = devT(), hide = new Set(d.hide || []); hide.delete(c.dataset.devvis === 'affbig' ? 'aff' : c.dataset.devvis); put({ ...d, hide: [...hide], vis: { ...(d.vis || {}), [c.dataset.devvis]: c.checked } }); });
 }
@@ -3404,6 +3620,29 @@ function affirmSheet() {
     if (e.target.closest('[data-act="pnnext"]')) setTimeout(() => { const x = $('[data-affbody]', sh); if (x) x.innerHTML = window.LIFE?.pinAffirm?.() || affirmBlock(true); }, 80);
   });
 }
+// Wishes on the Board: clothes live in the closet, the other wishes (tech, home) apart
+function wishChoice() {
+  const sh = sheet({ title: 'Wishes', body: `<div class="bd-wch"><button type="button" class="bd-wcb" data-wc="wishlist">${lico('hanger')}<b>Clothes</b><small>Wishes for your closet</small></button><button type="button" class="bd-wcb" data-wc="wish/other">${lico('heart')}<b>Other wishes</b><small>Tech, home and the rest</small></button></div>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-wc]'); if (b) { closeSheet(); go(b.dataset.wc); } });
+}
+// the outfit widget: today's look when you picked one, else three ideas for the weather. An idea is only worn when you tap it.
+function boardOutfit() {
+  const t = today(), hr = new Date().getHours(), rec = S.days[t], tm = addDaysIso(t, 1);
+  const wx = wxDay(t) || wxDay(t, 'alm'), city = (CITIES.find(c => c.k === wxMain()) || {}).name || '';
+  const head = (l, more) => `<div class="bd-h">${lico('hanger')} ${esc(l)}${more || ''}</div>`;
+  if (rec && (dayItems(rec).length || rec.outfit || rec.photos?.length)) {
+    const o = rec.outfit && S.outById[rec.outfit], ids = dayItems(rec).filter(id => S.byId[id]), look = rec.photos?.[0];
+    const thumb = look ? pimg(look, 'Your look today') : o ? boardHTML(o.pieces) : pickThumb({ ids });
+    const name = o ? o.name || 'Outfit' : ids.slice(0, 2).map(id => S.byId[id].name).filter(Boolean).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
+    let tmr = ''; if (hr >= 18) { const tr = S.days[tm], tp = !tr && weatherPick(tm, S.wxTmN || 0); if (tp) tmr = `<div class="bd-ofrow"><button type="button" class="bd-ofth" data-overday="${tm}">${pickThumb(tp)}</button><div><b>Tomorrow: ${esc(tp.name)}</b><small>${esc(tp.why)} · an idea</small><div class="bd-ofb"><button type="button" class="chip small primary" data-oftm>Lay out</button>${tp.count > 1 ? '<button type="button" class="chip small" data-oftmnext>Another</button>' : ''}</div></div></div>`; }
+    return `<section class="rd-card bd-outfit">${head('Today' + (wx ? ` · ${wx.hi}°` : ''), `<button type="button" class="bd-lk" data-overday="${t}">Swap</button>`)}<button type="button" class="bd-oflook" data-overday="${t}">${thumb}<span><b>${esc(name || 'Your outfit')}</b><small>Worn today${look ? ' · with photo' : ''}</small></span></button>${tmr}</section>`;
+  }
+  const day = hr >= 18 ? tm : t, r = weatherPicks(day);
+  if (!r) return S.items.length ? `<section class="rd-card bd-outfit">${head('Outfit')}<p class="bd-empty">${wxDay(day) || wxDay(day, 'alm') ? 'Add photos to a few pieces and ideas for the weather show here.' : 'Ideas for the weather show here once the forecast is in.'}</p><button type="button" class="bd-lk" data-overday="${day}">Pick myself</button></section>` : '';
+  const n = day === t ? S.wxPickN || 0 : S.wxTmN || 0, three = [0, 1, 2].map(i => r.picks[(n + i) % r.picks.length]).filter((x, i, a) => a.indexOf(x) === i);
+  return `<section class="rd-card bd-outfit">${head(`${day === t ? 'Outfit' : 'Tomorrow'} · ${r.w.hi}°${(r.w.p ?? 0) >= 50 ? ' rain' : ''}${city ? ', ' + city : ''}`, `<button type="button" class="bd-lk" ${day === t ? 'data-ofmore' : 'data-oftmnext'}>Other ideas</button>`)}
+    <div class="bd-ofs n${three.length}">${three.map((p, i) => `<button type="button" class="bd-of" ${day === t ? `data-ofwear="${(n + i) % r.picks.length}"` : 'data-oftm'} aria-label="Wear ${esc(p.name)}">${pickThumb(p)}<span>${esc(p.name)}</span></button>`).join('')}</div><p class="bd-hint">Ideas for the weather. Tap one to wear it.</p></section>`;
+}
 function renderOverview(host) {
   const t = new Date(), G = greeting(t);
   const hidden = dashHidden(), cards = devOff('tiles') ? [] : dashCards().filter(s => !hidden.has(s.key));
@@ -3412,37 +3651,35 @@ function renderOverview(host) {
   const aff = S.prefs.affirm?.off && !pin ? '' : pin ? (pin.text || 'Affirmation') : affirmToday(S.affShift || 0);
   let XC = null; const X = () => XC || (XC = window.LIFE?.todayExtras?.() || {});
   const BLK = {
-    greet: () => `<div class="sthead ${G.part}"><div><h1>${esc(G.hello)}<span class="gicon" aria-hidden="true">${GREET_ICON[G.part] || GREET_ICON.morning}</span></h1><p class="greetline">${esc(G.line)}</p><span class="sub">${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${wx ? ` · <button type="button" class="gwx" data-overday="${today()}">${wmo(wx.c)[1]} ${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}</span>${st?.cheer ? `<p class="stcheer">✨ ${esc(st.cheer)}</p>` : ''}</div>${st ? `<span class="ring string ${st.cheer ? 'pop' : ''}" style="--p:${st.pct}%" title="${st.done} of ${st.total} done"><b>${st.pct}%</b></span>` : ''}</div>`,
+    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="ring bd-dayring ${st.cheer ? 'pop' : ''}" style="--p:${Math.round(100 * st.done / st.total)}%" title="${st.done} of ${st.total} done today"><b>${st.done}/${st.total}</b></span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
+    bdview: () => `<div class="seg bd-seg bd-view" role="group" aria-label="Day, week or month"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="week">Week</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="month">Month</button></div>`,
+    bdweek: () => window.LIFE?.board?.('week') || '',
+    bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : '') + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
+    vision: () => { const v = window.LIFE?.visionStrip?.() || ''; return v ? `<div class="bd-vision">${v}</div>` : ''; },
+    now: () => window.LIFE?.board?.('now') || '',
+    bdlist: () => window.LIFE?.board?.('list') || '',
+    outfit: () => boardOutfit(),
+    bdmoney: () => { const m = window.LIFE?.board?.('meals') || '', f = window.LIFE?.board?.('safe') || ''; return m || f ? `<div class="bd-pair${m && f ? '' : ' one'}">${m}${f}</div>` : ''; },
+    minis: () => window.LIFE?.board?.('minis') || '',
     chips: () => `${(() => { const c = (window.LIFE?.cycleChip?.() || '') + (window.LIFE?.moneyChip?.() || ''); return c ? `<div class="stcards">${c}</div>` : ''; })()}${window.LIFE?.sortCard?.('today') || ''}${window.LIFE?.suggCard?.('today') || ''}${window.LIFE?.moneyCoach?.() || ''}<div class="stchips">${false ? `<button type="button" class="stchip" data-overday="${today()}"><span>${wmo(wx.c)[1]}</span>${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}${aff && !(pin?.img && window.LIFE?.visionStrip?.()) ? `<button type="button" class="stchip aff" data-affsheet>${pin?.img ? `<img src="${esc(pin.img)}" referrerpolicy="no-referrer" alt="">` : '<span>✨</span>'}<em>${esc(aff)}</em></button>` : ''}${intent ? `<span class="stchip"><span>🎯</span><em>${esc(intent)}</em></span>` : ''}${window.LIFE?.cardChips?.() || ''}</div>`,
     day: () => window.LIFE?.dayStory?.() || window.LIFE?.todayTop?.() || '',
     affbig: () => affirmBlock() + (window.LIFE?.pinAffirm?.() || ''),
     wx: () => wxStrip(),
     find: () => `<button class="findbar" data-find>${I.search}<span>Search recipes, notes, pages, settings…</span></button>`,
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
-    pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
+    pins: () => `<div class="bd-quick">${[['Wishes', 'heart', 'data-bdwish'], ['Spending', 'wallet', 'data-quick="spend"'], ['Add link', 'link', 'data-addlink'], ['Outfit', 'hanger', 'data-quick="outfit"']].map(([l, ic, at]) => `<button type="button" class="bd-qb" ${at}>${lico(ic)}<span>${l}</span></button>`).join('')}</div>`,
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
     style: () => csTodayHTML(), admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
   };
-  const wrapB = k => { try { const h = BLK[k]?.() || ''; return h ? `<div class="sblk" data-blk="${k}">${h}</div>` : ''; } catch (err) { console.error(err); return ''; } };
-  // laptop: your day on the left, a side column on the right; iPad and iPhone: one column with the side blocks in pairs
-  const SIDE = new Set(['wx', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals']), blocks = devOrder().filter(k => k !== 'greet' && devVis(k));
+  // the Board: greeting, Day/Week/Month, week strip and chips across the top; the rest in your order, in one column
+  // on a phone and in two balanced columns on wide screens (CSS columns keep the order, so Arrange keeps working)
   const blkHTML = k => { try { const h = BLK[k]?.() || ''; return h ? `<div class="sblk" data-blk="${k}">${h}</div>` : ''; } catch (err) { console.error(err); return ''; } };
-  const sideHTML = blocks.filter(k => SIDE.has(k)).map(blkHTML).join('');
-  host.innerHTML = `<div class="story tlayout${sideHTML ? ' hasside' : ''}"><div class="tmain">${devVis('greet') ? wrapB('greet') : ''}${window.LIFE?.visionStrip?.() || ''}${devVis('day') ? window.LIFE?.dayNow?.() || '' : ''}${blocks.filter(k => !SIDE.has(k)).map(blkHTML).join('')}</div>${sideHTML ? `<div class="tside">${sideHTML}</div>` : ''}</div>
-    <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
-  // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
-  const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
-    const gap = () => main.offsetHeight - side.offsetHeight;
-    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = gap(); if (d < 160) break; const nx = el.nextSibling; side.insertBefore(el, at); if (-gap() > d) { main.insertBefore(el, nx); continue; } at = el; }
-    // the side column is narrower, so the top picks grow there: when it now runs long, hand cards back to the main column one by one
-    const tt = side.querySelector(':scope > .sblk[data-blk="top"] .ttop'); if (!tt || -gap() < 120) return;
-    const w = document.createElement('div'); w.className = 'tsplit ttop'; main.append(w); const nm = () => { tt.className = `ttop n${tt.children.length}`; w.className = `tsplit ttop n${w.children.length}`; };
-    for (const c of [...tt.children]) { if (tt.children.length < 2) break; const before = Math.abs(gap()); w.append(c); nm(); if (Math.abs(gap()) >= before) { tt.prepend(c); nm(); break; } }
-    if (!w.children.length) w.remove(); };
-  requestAnimationFrame(balance);
+  const blocks = devOrder().filter(k => devVis(k)), head = blocks.filter(k => BD_HEAD.has(k)), rest = blocks.filter(k => !BD_HEAD.has(k));
+  host.innerHTML = `<div class="story bd"><div class="bd-top">${head.map(blkHTML).join('')}</div><div class="bd-flow">${rest.map(blkHTML).join('')}</div></div>
+    <div class="ltools dashfoot"><button class="btn small" data-devtoday>Edit board on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
     host.addEventListener('click', e => {
@@ -3451,6 +3688,7 @@ function renderOverview(host) {
       if (e.target.closest('[data-wigstart]')) return wiggleStart();
       if (e.target.closest('[data-affsheet]')) return affirmSheet();
       if (e.target.closest('[data-addlink]')) return window.LIFE?.addLink?.();
+      if (e.target.closest('[data-bdwish]')) return wishChoice();
       if (e.target.closest('[data-toppick]')) return topPickSheet();
       const d = e.target.closest('[data-overday], .wxday[data-day]'); if (d) return openDay(d.dataset.overday || d.dataset.day);
       const g = e.target.closest('[data-overgo]'); if (g) go(g.dataset.overgo);
@@ -5720,9 +5958,19 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- boot ---------- */
-$('#addBtn').addEventListener('click', () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'trips' ? openTripEditor(null) : openEditor(null, S.view === 'wishlist' ? { wish: true } : {}));
+const addHere = () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'trips' ? openTripEditor(null) : openEditor(null, S.view === 'wishlist' ? { wish: true } : {});
+// what + adds on the page you're on ('' on pages without their own add)
+const addHereLabel = () => { const sec = secOf(S.view); if (['overview', 'settings', ...SHELL_VIEWS].includes(sec) || isSecSettings(S.view)) return ''; if (sec === 'closet') return S.view === 'wishlist' ? 'Add a closet wish' : S.view === 'trips' ? 'Add a trip' : 'Add a closet piece'; const l = window.LIFE?.addLabel?.(S.view) || ''; if (l && l !== 'Add') return l; const t = $('#viewHost .viewhead h1')?.textContent.trim(); return t ? 'Add to ' + t : 'Add here'; };
+$('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() : addHere());
+$('#meBtn')?.addEventListener('click', () => go('me'));
+// what the shell (rd-shell.js) needs from here
+window.ASL = { S, go, render, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
+  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
+  closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
+    const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));
+    return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };
 S.fv = { closet: newFilter(pref.get('sort:closet', pref.get('sort', 'new'))), wishlist: newFilter(pref.get('sort:wishlist', 'new')) };
-const [h00, oid0] = splitOpen((location.hash || '').slice(1)), h0 = h00, h = MOVED[h0] || h0; PENDING_OPEN = oid0;
+const [h00, oid0] = splitOpen((location.hash || '').slice(1)), h0 = h00, h1 = MOVED[h0] || h0, h = !okView(h1) && SEC_LINKS[h1] ? SEC_LINKS[h1] : h1; PENDING_OPEN = oid0;
 // the app opens on the overview; a link with #page still opens that page
 S.view = okView(h) ? h : 'overview';
 
@@ -5751,6 +5999,8 @@ async function start(session) {
     // trips are shared with Life › Trips: one trip, planned there and packed here
     trips: () => trips(), saveTrip: t => saveTrip(t), tripDates: t => tripDates(t), tripProgress: t => tripProgress(t),
     tripEdit: id => openTripEditor(id || null, true), tripPack: id => { S.tripUI = { ...(S.tripUI || {}), id, tab: 'pack', home: false }; go('trips'); }, tripOutfits: id => { S.tripUI = { ...(S.tripUI || {}), id, tab: 'outfits', home: false }; go('trips'); },
+    // the pieces planned on one day of a trip (Life › Trips shows them as the outfits for the trip)
+    tripDayPieces: (t, i) => tripDayPieces(t, i),
     // a closet wish bought through Finance: into the closet at the price paid; hands back what it was, for undo
     closetBuy: async (id, { price, bought, tx }) => { const before = noId(S.byId[id]), { planBuy, ...rest } = before; await DB.put('items', id, { ...rest, status: 'closet', price, bought, tx, updated: Date.now() }); return before; },
     closetRestore: (id, data) => data ? DB.put('items', id, data) : DB.del('items', id),

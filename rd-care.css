@@ -1,0 +1,87 @@
+/* Care overview (DESIGN.md "Whole-app redesign, her choices"): cycle card, the three routines of the day, parts as photo cards,
+   Also today and the products in use. Tokens only; the cycle gradient and the white packshot strip are the photo-like exceptions. */
+.rdc { display: grid; min-width: 0; }
+.rdc > .rd-lab:first-of-type { margin-top: 16px; }
+.rdc-head { align-items: center; }
+.rdc .rd-lab > button { border: 0; background: none; box-shadow: none; padding: 0; min-height: 0; color: var(--accent); font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-left: auto; cursor: pointer; }
+.rdc-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 12px; font-weight: 600; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.rdc-pill svg { width: 16px; height: 16px; }
+
+/* the cycle */
+.rdc-cyc { --c1: var(--rd-hero-a); --c2: var(--rd-hero-b); display: flex; align-items: center; gap: 12px; width: 100%; border: 0; text-align: left; border-radius: 18px; padding: 12px 14px; color: #fff; cursor: pointer; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: var(--shadow); min-width: 0; }
+.rdc-cyc[data-ph="Period"] { --c1: #B4626C; --c2: #934556; }
+.rdc-cyc[data-ph="Follicular"] { --c1: #7E9F68; --c2: #5E8552; }
+.rdc-cyc[data-ph="Ovulation"] { --c1: #D6A23F; --c2: #C08434; }
+.rdc-cyc[data-ph="Luteal"] { --c1: #9C7A9A; --c2: #79597C; }
+.rdc-cyc .rdc-ci { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.22); display: grid; place-items: center; flex: none; }
+.rdc-cyc svg { width: 20px; height: 20px; flex: none; }
+.rdc-ct { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rdc-ct b { font-size: 17px; font-weight: 700; }
+.rdc-ct small { font-size: 13.5px; opacity: .93; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rdc-cyc.empty { background: var(--surface); color: var(--ink); border: 1px dashed var(--line); box-shadow: none; }
+.rdc-cyc.empty .rdc-ci { background: var(--stage); color: var(--accent); }
+.rdc-cyc.empty small { color: var(--muted); opacity: 1; }
+
+/* the three routines */
+.rdc-rts { display: grid; gap: 10px; }
+@media (min-width: 1000px) { .rdc-rts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rdc-rt { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: grid; gap: 10px; align-content: start; cursor: pointer; min-width: 0; }
+.rdc-rt.now { border: 2px solid var(--accent); padding: 11px 13px; }
+.rdc-rh { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rdc-ring { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative; color: var(--accent); background: conic-gradient(var(--rc) var(--p), var(--line) 0); }
+.rdc-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); }
+.rdc-ring svg { position: relative; width: 20px; height: 20px; }
+.rdc-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rdc-t b { font-family: var(--display); font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.rdc-t small { font-size: 13px; color: var(--muted); }
+.rdc-go { border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 700; font-size: 14px; background: var(--surface-2); color: var(--ink); cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.rdc-go svg { width: 15px; height: 15px; }
+.rdc-go.p { background: var(--accent); color: #fff; }
+.rdc-steps { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.rdc-st { border: 0; border-radius: 10px; padding: 6px 10px; font-size: 13px; background: var(--surface-2); color: var(--ink); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdc-st.on { background: color-mix(in srgb, var(--rd-ok) 16%, var(--surface)); color: color-mix(in srgb, var(--rd-ok) 55%, var(--ink)); text-decoration: line-through; }
+.rdc-st.more { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-weight: 600; }
+.rdc-none { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.rdc-none > span { width: 44px; height: 44px; border-radius: 14px; background: var(--stage); color: var(--accent); display: grid; place-items: center; flex: none; }
+.rdc-none > span svg { width: 20px; height: 20px; }
+.rdc-none p { margin: 0; flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rdc-none small { color: var(--muted); font-size: 13px; }
+.rdc-none .rd-btn { background: var(--accent); color: #fff; }
+
+/* the parts as photo cards */
+.rdc-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .rdc-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .rdc-parts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rdc-part { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; padding: 0; text-align: left; color: inherit; cursor: pointer; min-width: 0; }
+.rdc-ims { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #fff; height: 112px; }
+.rdc-ims.one { grid-template-columns: 1fr; }
+.rdc-ims img { width: 100%; height: 112px; object-fit: contain; padding: 8px; box-sizing: border-box; min-width: 0; }
+.rdc-ims.none { background: var(--stage); grid-template-columns: 1fr; place-items: center; color: var(--muted); }
+.rdc-ims > svg { display: none; }
+.rdc-ims.none > svg { display: block; width: 30px; height: 30px; }
+.rdc-pt { padding: 9px 12px 11px; display: grid; gap: 1px; min-width: 0; }
+.rdc-pt b { font-size: 15.5px; display: flex; justify-content: space-between; gap: 6px; }
+.rdc-pt b i { font-style: normal; color: var(--muted); }
+.rdc-pt small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdc-mparts { margin-top: 10px; }
+.rdc-mparts .rd-tile { min-height: 92px; cursor: pointer; }
+.rdc-mparts .rd-tile svg { width: 20px; height: 20px; color: var(--accent); }
+
+/* also today */
+.rdc-also .rd-ic { color: var(--accent); }
+.rdc-chev { color: var(--muted); font-size: 20px; padding: 0 4px; flex: none; }
+.rdc-sm { padding: 7px 13px; background: var(--surface-2); }
+.rdc-moreb { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 12px 14px; font-weight: 700; font-size: 14px; color: var(--accent); text-align: left; cursor: pointer; min-width: 0; }
+.rdc-moreb span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdc-moreb i { font-style: normal; font-size: 18px; }
+.rdc-after { margin-top: 10px; }
+.rdc-after[hidden] { display: none; }
+.rdc-calm { margin: 0; color: var(--muted); font-size: 14px; }
+
+/* products in use, small */
+.rdc-use { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; min-width: 0; }
+.rdc-use::-webkit-scrollbar { display: none; }
+.rdc-th { flex: 1 0 54px; width: 54px; height: 54px; border-radius: 14px; background: #fff; border: 1px solid var(--line); padding: 4px; overflow: hidden; position: relative; cursor: pointer; display: grid; place-items: center; }
+.rdc-th img { width: 100%; height: 100%; object-fit: contain; }
+.rdc-th.ini { background: var(--stage); color: var(--muted); font-weight: 700; }
+.rdc-th.low::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #C0563F; box-shadow: 0 0 0 2px #fff; }

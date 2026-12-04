@@ -1,0 +1,114 @@
+/* Whole-app redesign: Home and Social overviews (DESIGN.md "Whole-app redesign, her choices"). Tokens only, so dark mode follows. */
+:root { --rdh-amber: #E0A93E; --rdh-rust: #B45A2A; --rds-rose: #C97A86; --rds-violet: #6E6FD0;
+  --rdh-t1: color-mix(in srgb, var(--rd-ok) 16%, var(--surface)); --rdh-t2: color-mix(in srgb, var(--rds-violet) 14%, var(--surface)); --rdh-t3: color-mix(in srgb, var(--rdh-rust) 16%, var(--surface)); }
+.rdh, .rds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
+.rdh .rd-nums, .rds .rd-nums { margin-bottom: 4px; }
+.rd-num { cursor: pointer; font: inherit; }
+
+/* Home: the chore of now */
+.rdh-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; grid-template-areas: "hero" "rings" "have"; }
+.rdh-hero-a { grid-area: hero; display: grid; margin-top: 12px; } .rdh-rings-a { grid-area: rings; min-width: 0; } .rdh-have-a { grid-area: have; min-width: 0; }
+.rdh-hero { align-content: start; }
+.rdh-hero .rdh-ttl { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.rdh-hero .rdh-steps { font-size: 13px; opacity: .85; }
+.rdh-hero .rd-btns { margin-top: 4px; }
+.rdh-timer { display: grid; place-items: center; padding: 9px 11px; } .rdh-timer svg { width: 18px; height: 18px; }
+/* rooms as how-fresh rings: tiles grow so a row is always full */
+.rdh-rings { display: flex; flex-wrap: wrap; gap: 8px; align-content: stretch; }
+.rdh-ring { flex: 1 1 calc(33.333% - 8px); min-width: 98px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 12px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; color: inherit; cursor: pointer; font: inherit; }
+.rdh-ring b { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdh-ring small { font-size: 12px; color: var(--muted); }
+.rdh-r { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--line) 0); }
+.rdh-r i { width: 42px; height: 42px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--accent); }
+.rdh-r svg { width: 19px; height: 19px; }
+/* I have 5 / 15 / 30 min */
+.rdh-have { padding: 10px 12px; display: grid; gap: 10px; }
+.rdh-seg { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; padding: 3px; }
+.rdh-seg button { border: 0; background: none; border-radius: 10px; padding: 7px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.rdh-seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.rdh-line { display: flex; align-items: center; gap: 10px; font-size: 14px; min-width: 0; }
+.rdh-pick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdh-go { margin-left: auto; flex: none; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+/* this week */
+.rdh-t1 { background: var(--rdh-t1) !important; } .rdh-t2 { background: var(--rdh-t2) !important; } .rdh-t3 { background: var(--rdh-t3) !important; }
+.rd-row .rd-ic.rdh-t1, .rd-row .rd-ic.rdh-t2, .rd-row .rd-ic.rdh-t3 { color: var(--accent); }
+.rd-row .rd-m span.rdh-late { color: var(--rdh-rust); }
+.rd-m { cursor: pointer; font: inherit; }
+.rdh-tick { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 2px solid var(--line); background: none; cursor: pointer; padding: 0; }
+.rdh-tick:hover { border-color: var(--rd-ok); }
+/* rooms with photos: a swipe row on a phone, a full row of stretching cards on wider screens */
+.rdh-rooms { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.rdh-rooms::-webkit-scrollbar { display: none; }
+.rdh-room { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; padding: 0; text-align: left; color: inherit; cursor: pointer; font: inherit; display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.rdh-rimg { position: relative; height: 92px; background: var(--stage); display: grid; place-items: center; color: var(--accent); }
+.rdh-rimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.rdh-rimg i svg { width: 24px; height: 24px; }
+.rdh-rt { padding: 7px 10px 9px; display: grid; gap: 1px; }
+.rdh-rt b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdh-rt small { font-size: 12px; color: var(--muted); }
+.rdh-morelab, .rds-morelab { margin-top: 22px; }
+
+/* Social: the next post as a big photo card */
+.rds-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
+.rds-hero-a { display: grid; margin-top: 12px; }
+.rds-hero { position: relative; border-radius: 20px; overflow: hidden; min-height: 230px; background: linear-gradient(135deg, var(--rd-hero-a), var(--rd-hero-b)); color: #fff; display: grid; box-shadow: var(--shadow); }
+.rds-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rds-ov { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 16px; background: linear-gradient(180deg, rgba(0,0,0,0) 25%, rgba(20,12,6,.82)); }
+.rds-hero.noimg .rds-ov { background: none; }
+.rds-ov small { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .88; font-weight: 600; }
+.rds-ttl { font-family: var(--display); font-size: 22px; line-height: 1.22; color: #fff; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-weight: 700; }
+.rds-ov .rd-btns { margin-top: 4px; }
+.rds-ov .rd-btn.ghost { background: rgba(255,255,255,.22); backdrop-filter: blur(6px); }
+/* pipeline */
+.rds-pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rds-pc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 9px; display: grid; gap: 3px; align-content: start; text-align: left; color: inherit; cursor: pointer; font: inherit; min-width: 0; }
+.rds-ph { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; } .rds-ph svg { width: 14px; height: 14px; flex: none; }
+.rds-pc b { font-family: var(--display); font-size: 22px; line-height: 1.1; }
+.rds-pc i { height: 4px; border-radius: 2px; background: var(--c); }
+.rds-pc small { font-size: 11px; color: var(--muted); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* content this week */
+.rds-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.rds-d { display: grid; justify-items: center; gap: 1px; text-align: center; min-width: 0; }
+.rds-d > small { font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+.rds-d > b { font-size: 15px; }
+.rds-d.on > b { color: var(--accent); }
+.rds-s { margin-top: 4px; width: 100%; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: var(--surface); border: 1.5px dashed var(--line); display: grid; place-items: center; color: var(--muted); cursor: pointer; padding: 0; position: relative; }
+.rds-s.f { border: 0; }
+.rds-s img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rds-s svg { width: 16px; height: 16px; }
+.rds-d em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--accent); min-height: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* ideas */
+.rds-i0 { background: color-mix(in srgb, var(--rds-rose) 18%, var(--surface)) !important; } .rds-i1, .rds-i2 { background: color-mix(in srgb, var(--rdh-amber) 16%, var(--surface)) !important; }
+.rds-ideas .rd-ic { color: var(--accent); }
+.rds-ideas .rd-m b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* last posts */
+.rds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.rds-g { position: relative; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; border: 0; padding: 0; background: var(--stage); cursor: pointer; }
+.rds-g img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rds-g span { position: absolute; left: 7px; bottom: 6px; display: flex; align-items: center; gap: 3px; color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.rds-g span svg { width: 13px; height: 13px; fill: #fff; stroke: #fff; }
+
+/* wider screens: two balanced columns of the same blocks */
+@media (min-width: 800px) {
+  .rdh-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "hero rings" "have rings"; column-gap: 16px; }
+  .rdh-hero-a { margin-top: 12px; }
+  .rdh-hero { height: 100%; align-content: end; }
+  .rdh-rings-a { display: flex; flex-direction: column; } .rdh-rings { flex: 1; } .rdh-ring { min-width: 120px; }
+  .rdh-week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rdh-week .rd-row { border-bottom: 1px solid var(--line); }
+  .rdh-week .rd-row:nth-child(odd) { border-right: 1px solid var(--line); }
+  .rdh-week .rd-row:nth-last-child(-n+2):nth-child(odd), .rdh-week .rd-row:last-child { border-bottom: 0; }
+  .rdh-week .rd-row:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+  .rdh-rooms { display: flex; flex-wrap: wrap; overflow: visible; } .rdh-room { flex: 1 1 150px; }
+  .rdh-rimg { height: 120px; }
+  .rds-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
+  .rds-hero-a { margin-top: 12px; } .rds-hero { height: 100%; min-height: 300px; }
+  .rds-ov { padding: 20px; } .rds-ttl { font-size: 26px; }
+  .rds-ideas { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+  .rds-ideas .rd-row { border-bottom: 0; border-right: 1px solid var(--line); }
+  .rds-ideas .rd-row:last-child { border-right: 0; }
+  .rds-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+}
+@media (min-width: 1200px) { .rdh-top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.rdh-hero small, .rds-ov small { color: #fff; }
+@media (min-width: 1500px) { .panels.rds-panels:not(:has(> :only-child)) { columns: 2; } }
