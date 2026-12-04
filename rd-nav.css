@@ -1,0 +1,28 @@
+/* Page slider (DESIGN.md › Page slider, 4 Dec 2026): the pages of a section as one slide toggle, at most four pages and More.
+   More opens the other pages as chips right under it. Also the in-page rows between pages that share one tab. */
+.pnavbar { display: block; margin: 8px 0 0; padding: 0; border: 0; background: none; overflow: visible; }
+.pnavbar[hidden], .pnav-more[hidden] { display: none !important; }
+header.top .secwrap:has(> .pnavbar:not([hidden])) { padding-bottom: 10px; }
+.seg.pnav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; gap: 0; padding: 3px; border-radius: 14px; overflow: visible; }
+.seg.pnav > button { position: relative; min-width: 0; border: 0; background: none; border-radius: 11px; padding: 9px 4px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: center; cursor: pointer; }
+.seg.pnav > button[aria-pressed="true"] { color: var(--ink); background: var(--seg-on); box-shadow: var(--seg-shadow); }
+.seg.pnav > button.pnmore[aria-expanded="true"]:not([aria-pressed="true"]) { color: var(--ink); background: color-mix(in srgb, var(--seg-on) 50%, transparent); }
+.seg.pnav > button.pnmore { overflow: visible; }
+.seg.pnav .pnbadge { position: absolute; top: -5px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--danger, #c9503c); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 17px; box-shadow: 0 0 0 2px var(--bg); }
+.seg.pnav.tight > button { font-size: 12.5px; padding-inline: 2px; letter-spacing: -.01em; }
+.pnav-more { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 2px; }
+.pnav-more > button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 7px 12px; font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; }
+.pnav-more > button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pnav-more > button svg { width: 15px; height: 15px; }
+.pnav-more > button.pnx { color: var(--muted); }
+.pnav-more > button.pnx i { font-style: normal; background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 6px; font-size: 11px; font-weight: 800; line-height: 17px; }
+/* the closet's own toggle leads there: only its to-do count and settings, small, on the right */
+.pnav-x { display: flex; justify-content: flex-end; gap: 4px; }
+.pnav-x button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); padding: 4px 6px; border-radius: 10px; font: inherit; cursor: pointer; }
+.pnav-x button svg { width: 19px; height: 19px; }
+.pnav-x button i { font-style: normal; background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 6px; font-size: 11px; font-weight: 800; line-height: 17px; }
+/* in-page: pages that share one tab (Skin: Routine, Month, Journal) */
+.mergechips.pnavin { display: block; width: auto; margin: 0 0 12px; padding: 0; background: none; border-radius: 0; overflow: visible; }
+.mergechips.pnavin .seg.pnav > button { display: block; border-radius: 11px; padding: 9px 4px; }
+/* on phone and iPad the slider above already holds these pages one by one */
+body:not(.side) .mergechips.pflat { display: none; }

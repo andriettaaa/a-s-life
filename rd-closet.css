@@ -102,7 +102,3 @@
 .osubh .btn svg { width: 15px; height: 15px; }
 .rdc .clchips .chip.on .dot { box-shadow: 0 0 0 1.5px var(--bg); }
 .clstatsnav .statslink svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
-/* the Pieces / Outfits / Wishes / Trips toggle replaces the closet's phone tabs; the gear and the "still to fill in" count stay, small, on the right */
-body:has(#clTop) #secBar.mobtabs { display: flex !important; justify-content: flex-end; border: 0; background: none; padding: 0; margin: 4px 0 0; box-shadow: none; }
-body:has(#clTop) #secBar.mobtabs > button[data-view]:not([data-view$="settings"]):not([data-view$="todo"]) { display: none; }
-body:has(#clTop) #subBar.mobsub { display: none !important; }
