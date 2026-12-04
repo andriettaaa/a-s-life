@@ -746,7 +746,7 @@ const APPT_EMO = { Dentist: '🦷', Doctor: '🩺', Hair: '💇🏾‍♀️', N
 const NAIL_SHAPE = { Almond: '🥚', Oval: '⬭', Square: '⬜', Squoval: '▢', Coffin: '⚰️', Stiletto: '🔺', Round: '⚪' };
 const TASK_EMO = { Finances: '💶', Fitness: '🏋️', Growth: '🌱', Household: '🏠', Nutrition: '🥗', Planning: '🗓', Productivity: '⚡', 'Self-Care': '🛁' };
 const BODY_KINDS = { Teeth: [['Toothpaste', '🦷'], ['Toothbrush', '🪥'], ['Brush heads', '🔁'], ['Floss', '🧵'], ['Mouthwash', '🫧'], ['Tongue scraper', '👅']], Body: [['Shower gel', '🚿'], ['Deodorant', '🧴'], ['Body lotion', '🧴'], ['Body scrub', '🧽'], ['Razor', '🪒'], ['Foot care', '🦶'], ['Hand cream', '🤲']] };
-const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', Body: '🛁', Teeth: '🦷', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
+const BEAUTY_EMO = { Face: '🧴', Hair: '💇🏾‍♀️', 'Styling hair': '🧶', Body: '🛁', Teeth: '🦷', Makeup: '💄', Fragrance: '🌸', Nails: '💅', Other: '✨' };
 const WO_EMO = { Strength: '🏋️', Pilates: '🧘', Run: '🏃', Walk: '🚶', HIIT: '🔥', Yoga: '🧎', Cycling: '🚴', Stretching: '🤸', Sport: '⚽', Cardio: '❤️', Other: '✨' };
 const REC_EMO = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '🍎', Dessert: '🍰', 'Side Dish': '🥗', Appetizer: '🥟', Soup: '🍲', Baking: '🥐', Drink: '🥤', 'Sauce & Condiment': '🫙' };
 const WISH_EMO = { Clothing: '👗', Beauty: '💄', Home: '🏠', Kitchen: '🍳', Tech: '💻', Books: '📚', Fitness: '🏋️', Hobby: '🎨', Travel: '✈️', Other: '✨' };
@@ -908,23 +908,31 @@ const KINDS = {
     one: 'product', many: 'Beauty', facet: 'type', mainOnly: true,
     beforeSave: D => { if (D.ampm && !(D.amDays || []).length && !(D.pmDays || []).length) { if (D.ampm !== 'PM') D.amDays = [...WEEKDAYS]; if (D.ampm !== 'AM') D.pmDays = [...WEEKDAYS]; } if (D.openQ === 'Today' && !D.opened) D.opened = today(); if (D.openQ === 'Sealed') D.opened = ''; },
     fields: [F('url', 'Scan the barcode or paste a link', 'url', { paste: 1, scan: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }), F('brand', 'Brand', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
-      F('type', 'What is it', 'select', { options: ['Face', 'Hair', 'Body', 'Teeth', 'Makeup', 'Fragrance', 'Nails', 'Other'], keep: 1, tiles: o => BEAUTY_EMO[o] || '✨', show: o => o === 'Fragrance' ? 'Scent' : o, main: 1 }),
+      F('type', 'What is it', 'select', { options: ['Face', 'Hair', 'Styling hair', 'Body', 'Teeth', 'Makeup', 'Fragrance', 'Nails', 'Other'], keep: 1, tiles: o => BEAUTY_EMO[o] || '✨', show: o => o === 'Fragrance' ? 'Scent' : o, main: 1 }),
       F('bodyKind', 'Kind', 'select', { options: [...BODY_KINDS.Teeth, ...BODY_KINDS.Body].map(x => x[0]), tiles: o => [...BODY_KINDS.Teeth, ...BODY_KINDS.Body].find(x => x[0] === o)?.[1] || '✨', keep: 1, main: 1, when: D => ['Teeth', 'Body'].includes(D.type) }),
-      F('ampm', 'When', 'select', { options: ['AM', 'PM', 'Both'], keep: 1, seg: 1, main: 1, when: D => D.type !== 'Fragrance' }), F('openQ', 'Opened', 'select', { options: ['Sealed', 'Today', 'Earlier'], keep: 1, seg: 1, main: 1 }), F('opened', 'Opened on', 'date', { half: 1, main: 1, when: D => D.openQ === 'Earlier' }),
+      F('ampm', 'When', 'select', { options: ['AM', 'PM', 'Both'], keep: 1, seg: 1, main: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('openQ', 'Opened', 'select', { options: ['Sealed', 'Today', 'Earlier'], keep: 1, seg: 1, main: 1 }), F('opened', 'Opened on', 'date', { half: 1, main: 1, when: D => D.openQ === 'Earlier' }),
       F('variant', 'Variant or shade', 'text', { half: 1 }), F('size', 'Size', 'text', { half: 1 }),
+      // hair to make a style with (Dec 2026): what it is, the hair, pattern, length, colour and the styles it is for; every list takes your own options too
+      F('hairKind', 'Kind of hair', 'select', { options: ['Braiding hair', 'Bulk', 'Bundles', 'Wig', 'Crochet', 'Clip-ins', 'Ponytail'], keep: 1, main: 1, when: D => D.type === 'Styling hair' }),
+      F('fiber', 'Hair', 'select', { options: ['Human', 'Synthetic', 'Blend'], keep: 1, seg: 1, main: 1, when: D => D.type === 'Styling hair' }),
+      F('pattern', 'Pattern', 'select', { options: ['Afro kinky', 'Kinky straight', 'Yaki', 'Body wave', 'Deep wave', 'Water wave', 'French curl', 'Curly', 'Straight'], keep: 1, main: 1, when: D => D.type === 'Styling hair' }),
+      F('hairLen', 'Length', 'select', { options: ['10"', '12"', '14"', '16"', '18"', '20"', '22"', '24"', '26"', '28"', '30"'], keep: 1, main: 1, half: 1, when: D => D.type === 'Styling hair' }),
+      F('hairCol', 'Colour', 'select', { options: ['1', '1B', '2', '4', '27', '30', '33', '350', '613', 'Ombre'], keep: 1, main: 1, half: 1, when: D => D.type === 'Styling hair' }),
+      F('forStyles', 'For which styles', 'multi', { options: ['Knotless braids', 'Box braids', 'Boho braids', 'Twists', 'Locs', 'Butterfly locs', 'Crochet', 'Bun', 'Ponytail', 'Wig install'], main: 1, when: D => D.type === 'Styling hair' }),
+      F('perStyle', 'Packs for one style', 'num', { half: 1, main: 1, when: D => D.type === 'Styling hair' }),
       F('about', 'What it does', 'long', { rows: 3 }),
-      F('concern', 'Concern', 'multi', { when: D => D.type !== 'Fragrance', options: ['Hydration', 'Dryness', 'Cleansing', 'Dullness', 'Textural Irregularities', 'Signs of Congestion', 'Dark Circles', 'Uneven Skin Tone', 'Signs of Aging', 'Redness', 'Puffiness', 'Heat Protection', 'Styling Product', 'Hair Growth', 'Fragrance'] }),
+      F('concern', 'Concern', 'multi', { when: D => !['Fragrance', 'Styling hair'].includes(D.type), options: ['Hydration', 'Dryness', 'Cleansing', 'Dullness', 'Textural Irregularities', 'Signs of Congestion', 'Dark Circles', 'Uneven Skin Tone', 'Signs of Aging', 'Redness', 'Puffiness', 'Heat Protection', 'Styling Product', 'Hair Growth', 'Fragrance'] }),
       F('family', 'Scent family', 'multi', { options: FRAG_FAMILIES, when: D => D.type === 'Fragrance' }), F('scent', 'Scent notes', 'multi', { options: FRAG_NOTES, when: D => D.type === 'Fragrance' }),
       F('season', 'Season', 'multi', { options: ['Spring', 'Summer', 'Autumn', 'Winter'], when: D => D.type === 'Fragrance', half: 1 }), F('occasion', 'When I wear it', 'multi', { options: ['Every day', 'Office', 'Evening', 'Date', 'Special'], when: D => D.type === 'Fragrance', half: 1 }),
-      F('texture', 'Texture', 'select', { when: D => D.type !== 'Fragrance', options: ['Creamy', 'Gel-like', 'Serum', 'Oily', 'Watery', 'Spray', 'Balm', 'Foam', 'Wipes', 'Wax'] }),
-      F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => D.type !== 'Fragrance' }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => D.type !== 'Fragrance' }),
-      F('how', 'How to use', 'text', { when: D => D.type !== 'Fragrance' }), F('startOn', 'Start using on', 'date', { half: 1, when: D => D.type !== 'Fragrance' }),
-      F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => D.type !== 'Fragrance' }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => D.type !== 'Fragrance' }),
+      F('texture', 'Texture', 'select', { when: D => !['Fragrance', 'Styling hair'].includes(D.type), options: ['Creamy', 'Gel-like', 'Serum', 'Oily', 'Watery', 'Spray', 'Balm', 'Foam', 'Wipes', 'Wax'] }),
+      F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      F('how', 'How to use', 'text', { when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('startOn', 'Start using on', 'date', { half: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('left', 'Open: how much is left', 'pct'), F('qty', 'Unopened in stock', 'backups', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('pao', 'Good for after opening (months)', 'num', { half: 1 }), F('lasts', 'A bottle lasts (months)', 'num', { half: 1 }), F('staple', '📌 Staple (holy grail)', 'check', { half: 1 }), F('use', 'Do you use it', 'select', { options: ['Using', 'Not using', 'Later', 'Use up'], half: 1 }),
       F('expiry', 'Use before', 'date', { half: 1 }), F('rating', 'Rating', 'rating', { half: 1 }),
       F('fav', 'Favourite', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('finished', 'Finished', 'check', { half: 1 }), F('wish', 'On my wishlist', 'check', { half: 1 }),
-      F('acid', 'Counts as an acid', 'check', { half: 1, when: D => D.type !== 'Fragrance' }),
+      F('acid', 'Counts as an acid', 'check', { half: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['brand', 'Brand'], ['-rating', 'Best rated'], ['expiry', 'Use first'], ['-bought', 'Newest']],
     filters: [['all', 'All'], ['own', 'I have'], ['want', 'Wishlist']],
@@ -2475,6 +2483,7 @@ async function load() {
   L.all = rows.map(r => ({ ...r.data, ...(r.data?.kind && r.data.kind !== r.kind && r.data.what == null ? { what: r.data.kind } : {}), id: r.id, kind: r.kind })); index(); cacheSave(); C.render();
   movePostIdeas();
   comboMigrate().catch(console.error);
+  stylingHairFix().catch(console.error);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
   setTimeout(() => priceWeekly().catch(() => {}), 6000);
@@ -3643,7 +3652,8 @@ const TODO = {
   },
   care: {
     // everything a product page can tell, plus what only you know for what you have at home: how many, when bought
-    beauty: { when: r => !r.finished && !r.archived, checks: [need('brand', 'Brand'), need('type', 'Type'), need('photo', 'Photo'), need('size', 'Size'), needPrice(), need('url', 'Link'), need('about', 'What it does'),
+    beauty: { when: r => !r.finished && !r.archived, checks: [need('brand', 'Brand'), need('type', 'Type'), need('photo', 'Photo'), need('size', 'Size', r => r.type !== 'Styling hair'), needPrice(), need('url', 'Link'), need('about', 'What it does', r => r.type !== 'Styling hair'),
+      need('hairKind', 'Kind of hair', r => r.type === 'Styling hair'), need('pattern', 'Pattern', r => r.type === 'Styling hair'),
       need('variant', 'Shade', r => r.type === 'Makeup'),
       need('inci', 'Ingredients', r => ['Face', 'Body', 'Hair'].includes(r.type)), need('texture', 'Texture', r => ['Face', 'Body', 'Hair'].includes(r.type)), need('concern', 'Concern', r => ['Face', 'Body', 'Hair'].includes(r.type)),
       need('step', 'Step in your routine', r => r.type === 'Face'), need('family', 'Scent family', r => r.type === 'Fragrance'), ['scent', 'Scent notes', r => r.type === 'Fragrance' && !scentOf(r).length],
@@ -17925,18 +17935,40 @@ function hairTopHTML(N) {
   const last = lens.length > 1 ? lens[lens.length - 1] : null;
   return spark && last ? `<section class="panel hlen"><div class="lph3"><h3 class="mh">Length</h3><small class="muted">${esc(String(num(last.length)))} cm now</small></div>${spark}</section>` : '';
 }
+/* hair to make a style with is not a care product (Dec 2026): bulk, braiding hair, bundles and wigs listed as Hair move to Styling hair once,
+   with what the name already says (kind, human hair, pattern, length) */
+const SH_RE = /\b(bulk|braiding hair|kanekalon|x-?pression|bundles?|wig|crochet hair|human hair|synthetic hair|afro kinky|kinky straight|marley hair|passion twist hair)\b/i;
+async function stylingHairFix() {
+  for (const r of recs('beauty').filter(b => b.type === 'Hair' && !b.shChecked && SH_RE.test([b.name, b.variant, b.brand, b.notes].join(' ')))) {
+    const t = [r.name, r.variant, r.notes].join(' '), p = { type: 'Styling hair', shChecked: true };
+    const kind = /bulk/i.test(t) ? 'Bulk' : /bundle/i.test(t) ? 'Bundles' : /wig/i.test(t) ? 'Wig' : /crochet/i.test(t) ? 'Crochet' : /braid|kanekalon|x-?pression/i.test(t) ? 'Braiding hair' : '';
+    const pat = /afro kinky/i.test(t) ? 'Afro kinky' : /kinky straight/i.test(t) ? 'Kinky straight' : /body wave/i.test(t) ? 'Body wave' : /deep wave/i.test(t) ? 'Deep wave' : /yaki/i.test(t) ? 'Yaki' : '';
+    const len = (t.match(/\b(1\d|2\d|30)\s*("|”|inch)/) || [])[1];
+    if (kind && !r.hairKind) p.hairKind = kind; if (pat && !r.pattern) p.pattern = pat; if (len && !r.hairLen) p.hairLen = len + '"';
+    if (!r.fiber) { if (/human/i.test(t)) p.fiber = 'Human'; else if (/synthetic|kanekalon|x-?pression/i.test(t)) p.fiber = 'Synthetic'; }
+    try { await save(r, p); } catch (e) { console.error(e); }
+  }
+}
+// the Styling hair panel on the Hair page: packs at home against the packs one style needs
+function stylingHairHTML() {
+  const l = recs('beauty').filter(b => b.type === 'Styling hair' && !b.finished && !b.archived); if (!l.length) return '';
+  return panel('Styling hair', `<div class="lrows">${l.map(b => { const have = num(b.qty) || 0, need = num(b.perStyle) || 0, short = Math.max(0, need - have);
+    return `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(titleOf(b))}</b><span>${esc([b.hairKind, b.fiber, b.pattern, b.hairLen, b.hairCol].filter(Boolean).join(' · '))}</span><span>${have ? plural(have, 'pack') + ' at home' : 'none at home'}${need ? ` · ${need} for one style` : ''}${[].concat(b.forStyles || []).length ? ' · ' + esc([].concat(b.forStyles).join(', ')) : ''}</span></button>${short ? `<button class="lquick${b.low ? ' on' : ''}" data-shlow="${b.id}">${b.low ? 'On your list' : `${short} more to buy`}</button>` : ''}</div>`; }).join('')}</div>`);
+}
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-shlow]'); if (!b || !C) return; const r = L.byId[b.dataset.shlow]; if (!r) return; await save(r, { low: !r.low }); C.toast(r.low ? 'Off your list' : 'On your list'); C.render(); });
+
 function hairPage(host) {
   const H = L.hairT ||= 'routine', N = hairNow(), t = today();
   let body = '';
   if (H === 'routine') {
-    const prods = recs('beauty').filter(b => b.type === 'Hair' && !b.wish && !b.finished && !b.archived);
+    const prods = recs('beauty').filter(b => b.type === 'Hair' && !b.wish && !b.finished && !b.archived), shair = stylingHairHTML();
     const sd = N.style ? daysAgo(N.style.date) : null;
     body = `<div class="tiles lt3"><div class="tile"><div class="k">🚿 Next wash day</div><div class="v">${N.next <= t ? 'Today' : esc(shortDate(N.next))}</div><div class="h">${N.lastWash ? 'last one ' + esc(niceDate(N.lastWash.date)) : 'log your first wash day'}</div></div>
       <div class="tile"><div class="k">💇🏾‍♀️ Style</div><div class="v">${N.style ? (() => { const l = stylesOf(N.style); return l.length ? esc(l[0]) + (l.length > 1 ? ` <small title="${esc(styleTxt(N.style))}">+${l.length - 1}</small>` : '') : 'In'; })() : 'Out'}</div><div class="h">${N.style ? `${sd} days in${isProtective(N.style) ? `, out by ${esc(shortDate(addDays(N.style.date, 42)))}` : ''}` : 'no protective style in'}</div></div>
       <div class="tile"><div class="k">📏 Length</div><div class="v">${(() => { const x = N.l.filter(r => num(r.length)).pop(); return x ? x.length + ' cm' : '–'; })()}</div><div class="h">stretched, measured monthly</div></div></div>
       ${sd != null && isProtective(N.style) && sd >= 42 ? `<div class="panel fitdue"><b>Time to take your style out</b><p class="lnone">It has been in for ${sd} days. After 6 weeks new growth starts to mat.</p>${newBtn('hairlog', 'Style out', { type: 'Style out', style: stylesOf(N.style) })}</div>` : ''}
       <div class="lplanhead">${newBtn('hairlog', '🚿 Wash day', { type: 'Wash day' })}${newBtn('hairlog', '💧 Refresh', { type: 'Refresh' })}${newBtn('hairlog', '🫒 Scalp oil', { type: 'Scalp oil' })}${newBtn('hairlog', '🌙 Night routine', { type: 'Night routine' })}${newBtn('hairlog', '💇🏾‍♀️ Style in', { type: 'Style in' })}</div>
-      <div class="panels">${bodHeatCard()}${areaRoutines('Hair')}
+      <div class="panels">${bodHeatCard()}${areaRoutines('Hair')}${shair}
       ${panel('Your hair products', prods.length ? `${useFilterHTML(prods, L.hairUse, 'data-hairuse')}<div class="lrows">${prods.filter(b => !L.hairUse || useOf(b) === L.hairUse).map(b => `<button class="lrow" data-act="open" data-id="${b.id}"><span class="lmain"><b>${esc(titleOf(b))}</b>${useTag(b)}<span>${esc([b.brand, b.variant].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : quiet('Add your hair products in Products with type Hair.'))}
       ${panel('Wash day rhythm', `<div class="fset"><div><b>Wash day every</b><span>The app counts from your last wash day.</span></div><select class="pill" data-hairevery>${[7, 10, 14, 21].map(n => `<option value="${n}" ${N.every === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></div>`)}</div>`;
   } else if (H === 'diary') {
