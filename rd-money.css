@@ -120,3 +120,4 @@
 .mlinkline > span:nth-child(2) { flex: 1; min-width: 0; }
 .mlinkline .mwl-go { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .mpotsum .mlinkline { margin: 4px 0 0; }
+.mnlrow .mnlgo { cursor: pointer; }
