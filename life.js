@@ -3724,12 +3724,16 @@ const NIGHTFILL = {
   gear: ['category', 'photo'],
   fitgear: ['category', 'photo'],
   exercises: ['muscles', 'equipment', 'how'],
-  plants: ['light', 'every', 'photo']
+  plants: ['light', 'every', 'photo'],
+  // recipes: amounts from the recipe's own source wait as a suggestion she accepts (ilinesSrc), never in her ilines
+  recipes: ['amounts']
 };
-const nightMiss = x => (NIGHTFILL[x.kind] || []).filter(k => x.miss.some(m => m[0] === k));
+// a To do check the round answers in other fields: missing amounts become a suggestion with the source's amounts and times
+const NIGHTFILL_AS = { amounts: ['ilinesSrc', 'srcPrep', 'srcCook', 'srcServings'] };
+const nightMiss = x => (NIGHTFILL[x.kind] || []).filter(k => x.miss.some(m => m[0] === k) && !(k === 'amounts' && srcHas(x.r))).flatMap(k => NIGHTFILL_AS[k] || [k]);
 const nightCan = x => !x.r.needsFill && String(x.r.name || '').trim() && nightMiss(x).length > 0;
 // the nightly round reads this in the record itself: what to look up and how, since there is no link to open
-const nightHow = x => `No link: look this up online by its ${x.r.brand ? 'brand and ' : ''}name with WebSearch (the brand's own site, INCIdecoder, Douglas, Kruidvat, Bol, Albert Heijn, or a plant or exercise guide). Fill in only these empty fields, and only when you are sure it is the same thing: ${nightMiss(x).join(', ')}. For select and multi fields use only the options of KINDS.${x.kind} in life.js. Never fill price, amounts or anything only the user knows. Send done true also when you found nothing.`;
+const nightHow = x => x.kind === 'recipes' ? `Open the recipe's source (link, video, book page or Albo extract) and read the amounts for its ingredients. Save them as ilinesSrc: the full ingredient list [{q, u, n, note}] in the source's language and order, q the amount as written, u one of ${RUNITS.filter(Boolean).join(', ')} (tbsp is el, tsp is tl, cup is kopje, clove is teentje) or empty, n the ingredient, {h} for a part heading. Also srcPrep and srcCook (minutes) and srcServings when the source shows them. Only what the source really shows, never guess; leave ilinesSrc empty when it shows no amounts. Never change ilines: she accepts the amounts in the app. Send done true also when you found nothing.` : `No link: look this up online by its ${x.r.brand ? 'brand and ' : ''}name with WebSearch (the brand's own site, INCIdecoder, Douglas, Kruidvat, Bol, Albert Heijn, or a plant or exercise guide). Fill in only these empty fields, and only when you are sure it is the same thing: ${nightMiss(x).join(', ')}. For select and multi fields use only the options of KINDS.${x.kind} in life.js. Never fill price, amounts or anything only the user knows. Send done true also when you found nothing.`;
 async function nightFill(list) {
   const rows = list.map(x => ({ id: x.r.id, kind: x.kind, data: { ...dataOf(x.r), needsFill: true, fillMiss: nightMiss(x), fillAsked: today(), fillHow: nightHow(x) } }));
   if (!rows.length) return;
@@ -3772,7 +3776,7 @@ function sectionTodo(host, sec) {
     if (x) { const K = KINDS[x.kind], fs = x.miss.map(m => K.fields.find(f => f.k === m[0])).filter(f => f && TABLE_TYPES.includes(f.type)), other = x.miss.filter(m => !fs.some(f => f.k === m[0]));
       body = `<div class="tdone ltdone"><div class="tdonef">${tdPic(x.r, true)}<p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.some(m => m[0] === 'days') ? (() => { const g = dayGuess(x.r); return `<div class="field"><label>When do you use it?</label><div class="chips tdday">${[['am', 'Morning'], ['pm', 'Evening'], ['both', 'Both'], ['ok', 'Now and then']].map(([k, l]) => `<button class="chip${g === k ? ' sugg' : ''}" data-tdday="${k}" data-id="${x.r.id}">${l}${g === k ? ' <small>suggested</small>' : ''}</button>`).join('')}</div></div>`; })() : ''}${other.filter(m => m[0] !== 'days').length ? `<p class="tdalso"><span class="muted">Still missing:</span> ${other.filter(m => m[0] !== 'days').map(m => `<button class="chip" data-act="open" data-id="${x.r.id}">${esc(m[1])}</button>`).join('')}</p>` : ''}<div class="setbtns"><button class="btn small" data-tdok="${x.r.id}" title="Stop asking for what is still missing here">Fine as is</button><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
   } else body = groups.map(g => `<section class="tdgroup">${g.label ? `<div class="tdgh"><h3>${esc(g.label)} <span class="muted">${g.list.length}</span></h3></div>` : ''}${T.view === 'table' ? tableHTML(g.list.map(x => x.r), KINDS[g.kind], [...new Set(g.list.flatMap(x => x.miss.map(m => m[0])))]) : `<div class="lrows">${g.list.slice(0, 300).map(row).join('')}</div>`}</section>`).join('');
-  host.innerHTML = quick ? `<div class="viewhead"><h1>Quick fill</h1><span class="sub">${all.length ? `${all.length} left · about ${Math.max(1, Math.round(all.length * 6 / 60))} min` : 'all done'}</span><button class="chip" data-tdprice aria-pressed="${tdAskPrice()}">${tdAskPrice() ? 'Asks what you paid' : 'Skips what you paid'}</button></div>${all.length ? '' : quiet('Everything has its details. Nice.')}${body}` : `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span>${all.length ? '<button class="btn small" data-act="go" data-v="plan/quickfill">Quick fill</button>' : ''}</div>
+  host.innerHTML = quick ? `<div class="viewhead"><h1>Quick fill</h1><span class="sub">${all.length ? `${all.length} left · about ${Math.max(1, Math.round(all.length * 6 / 60))} min` : 'all done'}</span><button class="chip" data-tdprice aria-pressed="${tdAskPrice()}">${tdAskPrice() ? 'Asks what you paid' : 'Skips what you paid'}</button></div>${srcQuick()}${all.length ? '' : quiet('Everything has its details. Nice.')}${body}` : `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span>${all.length ? '<button class="btn small" data-act="go" data-v="plan/quickfill">Quick fill</button>' : ''}</div>
     ${all.length || sgn ? `<div class="tools tdtools"><div class="seg" role="group" aria-label="View">${[['list', 'List'], ['table', 'Table'], ['one', 'One by one'], ...(sgn ? [['sugg', `Suggestions <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
       ${T.view === 'list' && all.length ? `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${[['kind', 'List'], ['missing', 'Missing field'], ['none', 'No groups']].map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${T.view === 'sugg' || !all.length ? '' : `<label class="tdpick"><span>Sort</span><select class="pill" data-tdsort>${[['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']].map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>
@@ -7682,6 +7686,7 @@ function openRecipe(r) {
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
+        ${srcCard(r)}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
         ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
@@ -7700,6 +7705,49 @@ function openRecipe(r) {
   if (m) m.onclick = async () => { C.closeSheet(); await altListAdd(missing).catch(() => {}); C.toast(`${plural(missing.length, 'thing')} added to your list`); };
 }
 
+/* ---------- amounts found in the source (Dec 2026) ----------
+   The nightly round can not change her ingredient lines, so amounts it finds in the recipe's source wait in
+   ilinesSrc (with srcPrep, srcCook and srcServings) as a suggestion. Nothing changes until she taps Use them;
+   Keep mine clears the suggestion and stops To do from asking for amounts again. */
+const srcLines = r => [].concat(r?.ilinesSrc || []).filter(x => x && (x.h != null ? String(x.h).trim() : String(x.n || '').trim()));
+const srcHas = r => r?.kind === 'recipes' && srcLines(r).some(x => x.h == null && String(x.q ?? '').trim());
+const srcExtra = r => [['srcPrep', 'prep', v => 'prep ' + mins(v)], ['srcCook', 'cook', v => 'cook ' + mins(v)], ['srcServings', 'servings', v => plural(v, 'serving')]].filter(([s, k]) => num(r[s]) > 0 && !num(r[k])).map(([s, k, f]) => [s, k, f(num(r[s]))]);
+const srcAmt = x => [String(x.q ?? '').trim(), x.u || ''].filter(Boolean).join(' ');
+function srcCard(r, quick) {
+  if (!srcHas(r)) return '';
+  const ex = srcExtra(r), lines = srcLines(r);
+  return `<div class="srcam" data-srcam="${r.id}"><section class="rd-hero srcamhero"><small>Amounts found in the source</small>${quick ? `<button type="button" class="rd-t srcamttl" data-act="open" data-id="${r.id}">${esc(titleOf(r))}</button><p>Use these amounts?</p>` : '<h3>Use these amounts?</h3>'}<div class="rd-btns"><button type="button" class="rd-btn" data-srcuse="${r.id}">Use them</button><button type="button" class="rd-btn ghost" data-srckeep="${r.id}">Keep mine</button></div></section>
+    <p class="rd-lab srcamlab">Ingredients</p><ul class="srcamlist">${lines.map(x => x.h != null ? `<li class="srcamh">${esc(String(x.h).trim())}</li>` : `<li><span>${esc(String(x.n).trim())}${x.note ? `<small>, ${esc(String(x.note).trim())}</small>` : ''}</span>${srcAmt(x) ? `<em>${esc(srcAmt(x))}</em>` : ''}</li>`).join('')}</ul>
+    <p class="srcamnote">${ex.length ? `Also: ${esc(ex.map(e => e[2]).join(' · '))}. ` : ''}Nothing changes until you tap Use them.</p></div>`;
+}
+// Quick fill: one recipe at a time whose source showed the amounts
+const srcQuick = () => { const l = recs('recipes').filter(srcHas); return l.length ? `${l.length > 1 ? `<p class="rd-lab">${plural(l.length, 'recipe')} with amounts from the source</p>` : ''}${srcCard(l[0], true)}` : ''; };
+// a unit the editor knows (tbsp becomes el); an unknown one (oz) stays with the amount
+const srcUnit = u => { u = String(u || '').trim(); if (!u || RUNITS.includes(u)) return u; const p = ilineParse('1 ' + u + ' x').u; return p && RUNITS.includes(p) ? p : null; };
+async function srcUse(r) {
+  const old = [].concat(r.ilines || []).filter(x => x && x.h == null && x.n), used = new Set();
+  // the line she had for the same ingredient keeps its pantry link, swaps and note
+  const match = n => { const k = norm(n); let j = old.findIndex((o, i) => !used.has(i) && norm(o.n) === k); if (j < 0) j = old.findIndex((o, i) => !used.has(i) && (k.includes(norm(o.n)) || norm(o.n).includes(k))); if (j < 0) return null; used.add(j); return old[j]; };
+  const il = srcLines(r).map(x => { if (x.h != null) return { h: String(x.h).trim() }; const y = { q: String(x.q ?? '').trim(), u: srcUnit(x.u), n: String(x.n).trim(), note: String(x.note || '').trim() }; if (y.u == null) { y.q = [y.q, String(x.u).trim()].filter(Boolean).join(' '); y.u = ''; } const o = match(y.n), hit = o?.ing ? null : pantryHit(y.n);
+    if (o?.ing) y.ing = o.ing; else if (hit) y.ing = hit.id; if (o?.alts) { y.alts = o.alts; if (o.altn) y.altn = o.altn; } if (!y.note && o?.note) y.note = o.note; for (const k of Object.keys(y)) if (y[k] === '') delete y[k]; return y; });
+  const d = { ...dataOf(r), ilines: il };
+  for (const [s, k] of srcExtra(r)) d[k] = num(r[s]);
+  for (const k of ['ilinesSrc', 'srcPrep', 'srcCook', 'srcServings']) delete d[k];
+  try { await put(r.kind, r.id, d); C.toast('Amounts added'); } catch { C.toast('Could not save. Try again.'); }
+}
+async function srcKeep(r) {
+  const d = { ...dataOf(r), tdOk: [...new Set([...[].concat(r.tdOk || []), 'amounts'])] };
+  for (const k of ['ilinesSrc', 'srcPrep', 'srcCook', 'srcServings']) delete d[k];
+  try { await put(r.kind, r.id, d); C.toast('Kept your amounts'); } catch { C.toast('Could not save. Try again.'); }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-srcuse], [data-srckeep]'); if (!b || !C) return;
+  e.stopPropagation(); const id = b.dataset.srcuse || b.dataset.srckeep, r = L.byId[id]; if (!r) return;
+  b.closest('.srcam')?.querySelectorAll('button').forEach(x => x.disabled = true);
+  await (b.dataset.srcuse ? srcUse(r) : srcKeep(r));
+  const inSheet = b.closest('.lrecipe'); if (inSheet) { C.closeSheet(); openRecipe(L.byId[id] || r); return; }
+  const host = b.closest('[data-tdwired]'); if (host) sectionTodo(host, 'quick'); else b.closest('.srcam')?.remove();
+}, true);
 /* ---------- recipe text: ingredient lines and steps, portions, cook mode ----------
    Recipes keep "Ingrediënten:" lines and "Bereiding:" steps in their instructions (that is how imports and the
    weekly fill write them). Amounts scale with the number of servings; cook mode shows one step per screen. */

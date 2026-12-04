@@ -103,3 +103,17 @@
   .kx-hov h3 { font-size: 30px; }
   .kx-hov { padding: 90px 20px 20px; }
 }
+
+/* Amounts found in the source: a suggestion card in the recipe and in Quick fill (Dec 2026) */
+.srcam { display: grid; gap: 0; margin: 4px 0 14px; min-width: 0; }
+.srcam .rd-hero .rd-btns { margin-top: 2px; }
+.srcam .srcamttl { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-weight: 700; }
+.srcam .srcamlab { margin: 14px 0 6px; }
+.srcamlist { list-style: none; margin: 0; padding: 4px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.srcamlist li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; break-inside: avoid; }
+.srcamlist li:last-child { border-bottom: 0; }
+.srcamlist li small { color: var(--muted); }
+.srcamlist em { font-style: normal; font-weight: 700; color: var(--rd-ok); white-space: nowrap; }
+.srcamlist .srcamh { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-top: 10px; break-after: avoid; }
+.srcamnote { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
+@media (min-width: 820px) { .srcamlist { columns: 2; column-gap: 28px; } }
