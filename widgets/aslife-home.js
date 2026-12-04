@@ -1,4 +1,4 @@
-// version 6 (Dec 2026)
+// version 7 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
@@ -10,14 +10,16 @@ const APP = 'https://andriettaaa.github.io/a-s-life/';
 const API = 'https://lrmfsuqbewrelpeozneg.supabase.co/functions/v1/offers';
 const KEY = 'aslife_offers_token';
 const C = { bg: '#F3EEE8', card: '#FFFCF8', ink: '#2B1E16', muted: '#7A6656', brown: '#6B4226', brown2: '#A8673D', gold: '#E8B84A' };
-const col = h => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).replace('#', '') : '6B4226');
+const col = (h, a = 1) => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).replace('#', '') : '6B4226', a);
+// Clear and Tinted home screens keep only how see-through things are: so every block is soft (see-through) and all text is solid, then it reads in every mode
+const SOFT = 0.5, TINT = 0.16;
 const part = (args.widgetParameter || 'top').trim().toLowerCase();
 // the large widget's size on this iPhone, so tiles fill the width and blocks fill the height
 const SW = Device.screenSize().width; let WW = SW >= 428 ? 364 : SW >= 390 ? 338 : SW >= 375 ? 329 : 292;
 let WH = SW >= 428 ? 382 : SW >= 390 ? 354 : SW >= 375 ? 345 : 311;
 // the tall widget (the extra size next to Large): everything in one, top and bottom
 const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/i.test(FAM) || part === 'full';
-if (TALL) WH = Math.round(WW * 1.55);
+if (TALL) WH = Math.round(WW * 1.6);
 const IN = WW - 24, Q4 = Math.floor((IN - 15) / 4), Q3 = Math.floor((IN - 10) / 3);
 const BOTH = 66 + Q4 + 40 + 46 + 21; // height of the bottom part when both parts share one tall widget
 
@@ -49,7 +51,7 @@ async function img(url) {
 }
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function text(st, s, size, color = C.ink, weight = 'semibold') { const t = st.addText(String(s)); t.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'regular' ? Font.systemFont(size) : Font.semiboldSystemFont(size); t.textColor = col(color); t.lineLimit = 1; return t; }
-function box(parent, bg, r = 14, pad = 8) { const s = parent.addStack(); s.backgroundColor = col(bg); s.cornerRadius = r; s.setPadding(pad, pad + 2, pad, pad + 2); return s; }
+function box(parent, bg, r = 14, pad = 8, a = SOFT) { const s = parent.addStack(); s.backgroundColor = col(bg, a); s.cornerRadius = r; s.setPadding(pad, pad + 2, pad, pad + 2); return s; }
 const ic = (n, size = 15, color = C.brown) => { const s = SFSymbol.named(n); s.applyFont(Font.systemFont(size)); return { img: s.image, color }; };
 
 const w = new ListWidget(); w.backgroundColor = col(C.bg); w.setPadding(12, 12, 12, 12); w.url = APP + '#overview';
@@ -60,39 +62,37 @@ if (d?.err) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, d.
 if (d === 'shown') {}
 else if (!d) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, t ? 'Open the app once to fill this widget.' : 'Run this script in Scriptable once to add your token.', 12, C.muted, 'regular'); }
 else {
-  if (TALL) { await drawTop(w, WH - BOTH - 8); w.addSpacer(8); await drawBottom(w); }
-  else if (part === 'bottom') await drawBottom(w);
-  else await drawTop(w, WH);
+  const safe = async f => { try { await f(); } catch (e) { text(w, 'Could not draw this part: ' + (e.message || e), 11, C.muted, 'regular').lineLimit = 3; } };
+  if (TALL) { await safe(() => drawTop(w, WH - BOTH - 8)); w.addSpacer(8); await safe(() => drawBottom(w)); }
+  else if (part === 'bottom') await safe(() => drawBottom(w));
+  else await safe(() => drawTop(w, WH));
 }
 async function drawTop(w, WH) {
   const now = new Date(), min = now.getHours() * 60 + now.getMinutes(), open = (d.items || []).filter(x => !x.done);
   const started = open.filter(x => x.min != null && x.min <= min + 15 && x.min >= min - 180), cur = started[started.length - 1] || open.find(x => x.min != null && x.min > min) || null;
   const next = open.filter(x => x !== cur && x.min != null && x.min > (cur?.min ?? min)).slice(0, 4);
   const done = (d.items || []).filter(x => x.done).length, all = (d.items || []).length;
-  // vision board with the greeting on it
-  // the vision board takes all height the rest leaves, so the widget is always full
-  const rowsH = next.length ? next.length * 17 + (next.length - 1) * 5 + 12 : 0, VH = Math.max(90, WH - 24 - 46 - rowsH - 44 - 7 - 6 - (next.length ? 6 : 0) - 6);
-  const v = w.addStack(); v.size = new Size(IN, VH); v.cornerRadius = 16; v.setPadding(10, 12, 10, 12); v.layoutVertically();
-  const vi = await img(d.vision);
-  if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, VH * 2); dc.opaque = true; const ww = IN * 2, sc = Math.max(ww / vi.size.width, VH * 2 / vi.size.height), iw = vi.size.width * sc, hh = vi.size.height * sc; dc.drawImageInRect(vi, new Rect((ww - iw) / 2, (VH * 2 - hh) / 2, iw, hh));
-    for (let k = 0; k < 90; k++) { dc.setFillColor(new Color('000000', 0.006)); dc.fillRect(new Rect(0, VH * 0.8 + k * (VH * 1.2 / 90), ww, VH * 2)); }
-    v.backgroundImage = dc.getImage(); } else v.backgroundColor = col(C.brown);
-  v.addSpacer();
+  // greeting on top, then the vision board, which takes the height the rest leaves
   const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
-  const gr = v.addStack(); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, '#FFFFFF', 'bold'); text(gl, hello, 17, '#FFFFFF', 'bold'); gr.addSpacer(); text(gr, `${done}/${all}`, 12, '#FFFFFF', 'bold');
+  const gr = w.addStack(); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, C.muted, 'bold'); text(gl, hello, 17, C.ink, 'bold'); gr.addSpacer(); text(gr, `${done}/${all}`, 12, C.brown, 'bold');
+  w.addSpacer(6);
+  const rowsH = next.length ? next.length * 17 + (next.length - 1) * 5 + 12 : 0, VH = Math.max(70, WH - 24 - 36 - 6 - 46 - rowsH - 44 - 7 - 6 - (next.length ? 6 : 0) - 6);
+  const vi = await img(d.vision);
+  if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, VH * 2); dc.opaque = false; const ww = IN * 2, sc = Math.max(ww / vi.size.width, VH * 2 / vi.size.height), iw = vi.size.width * sc, hh = vi.size.height * sc; dc.drawImageInRect(vi, new Rect((ww - iw) / 2, (VH * 2 - hh) / 2, iw, hh));
+    const v = w.addStack(); v.size = new Size(IN, VH); v.cornerRadius = 16; v.backgroundImage = dc.getImage(); v.url = APP + '#plan/mind'; }
+  else { const v = box(w, C.card, 16, 10); v.size = new Size(IN, VH); }
   w.addSpacer(7);
   // now
-  const n = w.addStack(); n.cornerRadius = 14; n.setPadding(8, 12, 8, 12); n.centerAlignContent();
-  const g = new LinearGradient(); g.colors = [col(C.brown), col(C.brown2)]; g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); n.backgroundGradient = g;
-  const nl = n.addStack(); nl.layoutVertically(); text(nl, cur ? `NOW${cur.min != null ? ' · ' + hm(cur.min) : ''}` : 'NOTHING OPEN', 9, '#FFFFFF', 'bold'); text(nl, cur ? cur.t : 'Enjoy your day', 15, '#FFFFFF', 'bold'); n.addSpacer();
+  const n = box(w, C.brown, 14, 8, TINT); n.size = new Size(IN, 46); n.centerAlignContent();
+  const nl = n.addStack(); nl.layoutVertically(); text(nl, cur ? `NOW${cur.min != null ? ' · ' + hm(cur.min) : ''}` : 'NOTHING OPEN', 9, C.brown, 'bold'); text(nl, cur ? cur.t : 'Enjoy your day', 15, C.ink, 'bold'); n.addSpacer();
   w.addSpacer(6);
   // up next
   if (next.length) { const r = box(w, C.card, 12, 6); r.layoutVertically(); r.size = new Size(IN, 0); next.forEach((x, i) => { const row = r.addStack(); row.centerAlignContent(); text(row, x.t, 13, C.ink, 'regular'); row.addSpacer(); text(row, x.min != null ? hm(x.min) : 'today', 12, C.muted, 'regular'); if (i < next.length - 1) r.addSpacer(5); }); w.addSpacer(6); }
   w.addSpacer();
   // numbers
-  const m = w.addStack(); const tiles = [[d.safe || '–', 'safe today', C.card], [d.drinks || '–', 'drinks', C.card], [d.cycle ? 'Day ' + d.cycle.day : '–', d.cycle?.phase || 'cycle', C.gold], [d.appt ? new Date(d.appt.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–', d.appt?.what || 'no plans', C.card]];
-  tiles.forEach(([b, s, bg], i) => { const c = box(m, bg, 11, 6); c.layoutVertically(); c.size = new Size(Q4, 44); text(c, b, 14, C.ink, 'bold'); text(c, s, 9, C.muted, 'regular'); if (i < 3) m.addSpacer(5); });
+  const m = w.addStack(); const tiles = [[d.safe || '–', 'safe today', C.card], [d.drinks || '–', 'drinks', C.card], [d.cycle ? 'Day ' + d.cycle.day : '–', d.cycle?.phase || 'cycle', C.gold, 0.45], [d.appt ? new Date(d.appt.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–', d.appt?.what || 'no plans', C.card]];
+  tiles.forEach(([b, s, bg, a], i) => { const c = box(m, bg, 11, 6, a ?? SOFT); c.layoutVertically(); c.size = new Size(Q4, 44); text(c, b, 14, C.ink, 'bold'); text(c, s, 9, C.muted, 'regular'); if (i < 3) m.addSpacer(5); });
 }
 async function drawBottom(w) {
   // tonight
@@ -101,14 +101,14 @@ async function drawBottom(w) {
   w.addSpacer(7);
   // outfit
   const o = w.addStack(); o.url = APP + '#closet';
-  const ph = d.outfit?.photos || []; for (let i = 0; i < 4; i++) { const c = o.addStack(); c.backgroundColor = col(C.card); c.cornerRadius = 11; c.size = new Size(Q4, Q4); c.centerAlignContent(); const p = await img(ph[i]); if (p) { const im = c.addImage(p); im.imageSize = new Size(Q4 - 10, Q4 - 10); } if (i < 3) o.addSpacer(5); }
+  const ph = d.outfit?.photos || []; for (let i = 0; i < 4; i++) { const c = o.addStack(); c.backgroundColor = col(C.card, SOFT); c.cornerRadius = 11; c.size = new Size(Q4, Q4); c.centerAlignContent(); const p = await img(ph[i]); if (p) { const im = c.addImage(p); im.imageSize = new Size(Q4 - 10, Q4 - 10); } if (i < 3) o.addSpacer(5); }
   w.addSpacer(7);
   // the 3 cards you used last
   const cards = (d.cards || []).filter(c => CARDS.some(n => n.toLowerCase() === String(c.name).toLowerCase())).slice(0, 3);
-  const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9); s.size = new Size(Q3, 40); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, '#FFFFFF', 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
+  const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9, 0.2); s.size = new Size(Q3, 40); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, /^#?(f|e)/i.test(c.color || '') ? C.ink : (c.color || C.brown), 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
   w.addSpacer(7);
   // Wallet and quick buttons
-  const q = w.addStack(); const wl = box(q, C.brown, 12, 10); wl.size = new Size(IN - 4 * (Math.floor((IN - 4 * 4 - 5) / 6)) - 4 * 4 - 5, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, '#FFFFFF', 'bold'); q.addSpacer(5);
+  const q = w.addStack(); const wl = box(q, C.brown, 12, 10, TINT); wl.size = new Size(IN - 4 * (Math.floor((IN - 4 * 4 - 5) / 6)) - 4 * 4 - 5, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, C.brown, 'bold'); q.addSpacer(5);
   [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(Math.floor((IN - 4 * 4 - 5) / 6), 46); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
 }
 if (config.runsInWidget) Script.setWidget(w); else if (TALL && w.presentExtraLarge) await w.presentExtraLarge(); else await w.presentLarge();
