@@ -659,7 +659,7 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 
 ## Forms everywhere (4 Dec 2026, walkthrough)
 - **Every form in the app works like the Closet form:** text fields first (as they are), then CHOICES as a grid of three per row. Each choice field (single or multi) is one tile: a coloured line icon, the field name small, the choice ("Autumn +1", "Add" when empty). A tap opens the options right below that row: short lists as icon tiles, long lists as chips with Add your own; one pick closes a single choice, multi choices close with Done.
-- **Yes/no questions** (In stock, Running low, On grocery list, ...) are tap tiles in the same grid, each with its own line icon; on = accent border, tint and a check. "Add your own" makes her own yes/no tile for that kind of item (for example Homemade), also with an icon.
+- **Yes/no questions** (In stock, Running low, On grocery list, ...) are tap tiles in the same grid, each with its own line icon (icons on every tap tile); on = accent border, tint and a check. "Add your own" makes her own yes/no tile for that kind of item (for example Homemade), also with an icon.
 - **Numbers (counts) everywhere:** minus, the number, plus, and a +5 button. Money and dates stay as they are.
 - **Kitchen:**
   - Pantry: Variety (what you buy: krieltjes, kruimig, ...) and a new Ways to make (gekookt, gebakken, geroosterd, puree, schijfjes, partjes, frites, wedges, rösti, gratin, stamppot, airfryer, ovenschotel, salade, ...) are both multi choice with Add your own; lists per type.
@@ -668,3 +668,11 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
   - Swap with: per pantry item what can replace it; the app suggests it when the item is out.
   - Recipe labels: Freezer friendly, Prep ahead, One pot, Batch cooking, Lunchbox (filterable).
   - Cost per portion on recipes, from pantry prices.
+- **New fields per part (4 Dec 2026), all as tiles in the grid:**
+  - Care products: Key ingredients (multi: niacinamide, retinol, vitamine C, AHA, BHA, ceramides, hyaluronzuur, peptides, SPF, ...; the app warns when two clash in one routine), Finish (matte, dewy, satin, natural), Free from (parfumvrij, alcoholvrij, vegan, cruelty-free).
+  - Social posts: Content type (GRWM, OOTD, recipe, haul, vlog, tutorial, ...), Goal (inspire, educate, entertain, sell), Outfit from Closet (link the pieces she wears), Mood (cosy, clean girl, bold, soft, funny).
+  - Train workouts: Where (thuis, gym, buiten, studio), Warm-up and cool-down (warm-up, stretch, foam roll as tap tiles), Cycle fit (rustig, kracht, cardio, mobiliteit; the app suggests what fits her phase).
+  - Wishes: Priority (need, want, dream), Wait for (sale, verjaardag, Sinterklaas, Kerst, Black Friday), Price alert (a nudge when the price drops below her amount), Variant (size and colour).
+  - Mind check-in: What helped, Social battery (leeg, laag, oké, vol), Self-care done (tap tiles), Weather felt.
+  - Admin documents: Remind me (1 week, 1 month, 3 months before it expires), Digital copy (photo, PDF, in the cloud), Contact (who to call).
+  - Money and Home: no new fields.
