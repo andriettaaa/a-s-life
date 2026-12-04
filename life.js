@@ -93,6 +93,211 @@ const P = {
   hanger: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3.2M12 8.7 3.5 16a1.2 1.2 0 0 0 .8 2.1h15.4a1.2 1.2 0 0 0 .8-2.1Z"/>',
   star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6L12 16.6l-5 2.7.9-5.6-4-4 5.6-.8Z"/>'
 };
+/* ---------- line icons for UI emoji ----------
+   Buttons, chips, tabs, headings and card labels used emoji as symbols. Those now show as line icons in the app colour
+   (stroke currentColor, like the tab bar), so they look the same on every device and in dark mode, without an emoji font.
+   Shapes in the style of Lucide (ISC licence). Food, drinks and product emoji are content and stay as they are. */
+const IC = {
+  calendar: P.calendar, cart: P.cart, star: P.star, pill: P.pill, house: P.house, leaf: P.leaf, box: P.box, repeat: P.repeat,
+  sun: P.sun, moon: P.moon, drop: P.drop, camera: P.camera, pen: P.pen, search: P.search, gear: P.gear, target: P.target,
+  dumbbell: P.dumbbell, gift: P.gift, wrench: P.wrench, pot: P.pot, phone: P.phone, tag: P.tag, books: P.book, handshake: P.handshake,
+  heart: P.heart, jar: P.jar, link: P.link, trend: P.trend, plane: P.plane, card: P.card, run: P.run, flask: P.flask, broom: P.broom,
+  inbox: P.inbox, doc: P.doc, coins: P.coins, plus: P.plus, list: P.list, user: P.user,
+  checkc: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+  xc: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  hourglass: '<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v2.8a4 4 0 0 0 1.6 3.2L12 12l2.4-2.5A4 4 0 0 0 16 6.3V3.5M8 20.5v-2.8a4 4 0 0 1 1.6-3.2L12 12l2.4 2.5a4 4 0 0 1 1.6 3.2v2.8"/>',
+  zap: '<path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12Z"/>',
+  snow: '<path d="M12 2.5v19M3.8 7.3l16.4 9.4M3.8 16.7l16.4-9.4M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4.6 10.3l3.4-.8-.8-3.4M19.4 13.7l-3.4.8.8 3.4M4.6 13.7l3.4.8-.8 3.4M19.4 10.3l-3.4-.8.8-3.4"/>',
+  trash: '<path d="M4 6.5h16M9.5 6.5v-2h5v2M6 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h7a1.5 1.5 0 0 0 1.5-1.4l1-13M10 11v6M14 11v6"/>',
+  lotion: '<path d="M9 3.5h5M12 3.5v3M14 3.5l2 1M10 6.5h4V9h-4ZM8.5 9h7a1 1 0 0 1 1 1v9.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V10a1 1 0 0 1 1-1ZM7.5 13.5h9"/>',
+  polish: '<path d="M10 2.5h4v6h-4ZM7.5 8.5h9a1 1 0 0 1 1 1V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.5a1 1 0 0 1 1-1ZM9.5 13.5h5"/>',
+  spray: '<path d="M9 9h5l1 3v7.5a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 8 19.5V12ZM10 9V5.5h4.5l2 1.5M10 5.5H8M19 5.5h.01M19 9h.01M21 7.3h.01"/>',
+  plant: '<path d="M7 14h10l-1.3 6a1 1 0 0 1-1 .8H9.3a1 1 0 0 1-1-.8ZM12 14V9.5M12 9.5C12 6.5 10 4.5 6.5 4.5c0 3 2 5 5.5 5ZM12 10.5c0-2.6 1.8-4.5 5-4.5 0 2.7-1.8 4.5-5 4.5Z"/>',
+  sprout: '<path d="M12 20.5V11M12 11c0-3.5-2.5-6-7-6 0 3.5 2.5 6 7 6ZM12 13c0-3 2.2-5.5 6.5-5.5 0 3.1-2.2 5.5-6.5 5.5ZM7.5 20.5h9"/>',
+  sparkles: '<path d="M10 3.5c.5 3.6 2.4 5.5 6 6-3.6.5-5.5 2.4-6 6-.5-3.6-2.4-5.5-6-6 3.6-.5 5.5-2.4 6-6ZM18 14.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3ZM18.5 3v4M16.5 5h4"/>',
+  clapper: '<path d="M4 10h16v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19ZM4 10l-.6-2.7a1.5 1.5 0 0 1 1.1-1.8l12.7-2.9a1.5 1.5 0 0 1 1.8 1.1L19.6 6ZM8.3 5l2.3 3.6M13.2 3.9l2.3 3.6"/>',
+  dress: '<path d="M9.5 3h5M9.8 3l.4 4.5L7.5 11 5 20.5h14L16.5 11l-2.7-3.5.4-4.5M10.2 7.5h3.6"/>',
+  euro: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M15 9.8a3 3 0 1 0 0 4.4M9 11.2h4.5M9 12.8h4.5"/>',
+  receipt: '<path d="M5.5 3h13v18l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.1-1.4-2.2 1.4ZM9 8h6M9 11.5h6M9 15h4"/>',
+  cloudsun: '<path d="M12 2.5V4M5.6 5.1l1 1M3 11.5h1.5M18.4 5.1l-1 1M8.3 10.2A4 4 0 0 1 15.5 9"/><path d="M17 20.5H8.5a3.5 3.5 0 1 1 .9-6.9 4.5 4.5 0 0 1 8.6 1.4 2.8 2.8 0 0 1-1 5.5Z"/>',
+  sunrise: '<path d="M12 2.5v6M9 5.5l3-3 3 3M4.2 11.2l1.4 1.4M2.5 18h2M19.5 18h2M18.4 12.6l1.4-1.4M22 21.5H2M16 18a4 4 0 0 0-8 0"/>',
+  sunset: '<path d="M12 8.5v-6M9 5.5l3 3 3-3M4.2 11.2l1.4 1.4M2.5 18h2M19.5 18h2M18.4 12.6l1.4-1.4M22 21.5H2M16 18a4 4 0 0 0-8 0"/>',
+  cup: '<path d="M6 8.5h12l-1.6 11.2a1.5 1.5 0 0 1-1.5 1.3H9.1a1.5 1.5 0 0 1-1.5-1.3ZM5 8.5h14M12 8.5l1.5-6H16M6.6 13h10.8"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/>',
+  party: '<path d="M5.8 11.3 2.5 21.5l10.2-3.3ZM4 3h.01M22 8h.01M15 2h.01M22 20h.01M22 2l-2.2.7a2.9 2.9 0 0 0-1.9 3.3c.2.9-.5 1.7-1.4 1.7H16M11 2l.7 2.2a2.9 2.9 0 0 1-1.6 3.4M22 13l-.8-.3a2.9 2.9 0 0 0-3.1.9L17 15M11 13c1.9 1.9 2.8 4.2 2 5s-3.1-.1-5-2-2.8-4.2-2-5 3.1.1 5 2Z"/>',
+  basket: '<path d="M3 10h18l-1.7 8.6a2 2 0 0 1-2 1.4H6.7a2 2 0 0 1-2-1.4ZM7.5 10 11 4M16.5 10 13 4M9 13.5v3M12 13.5v3M15 13.5v3"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.5.4.7 1 .7 1.6V16h6v-.7c0-.6.3-1.2.7-1.6A6 6 0 0 0 12 3Z"/>',
+  pin: '<path d="M12 16.5v5M9 3h6M10 3v5.5L6.5 12v2.5h11V12L14 8.5V3"/>',
+  mappin: '<path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15ZM10 21h4"/>',
+  pan: '<circle cx="9.5" cy="13" r="6"/><circle cx="9.5" cy="13" r="2"/><path d="m14.8 10.3 6.7-3.3"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  undo: '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  alert: '<path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4.5M12 17h.01"/>',
+  play: '<path d="M7 4.5v15l12-7.5Z"/>',
+  utensils: '<path d="M4 2.5v7A2.5 2.5 0 0 0 6.5 12 2.5 2.5 0 0 0 9 9.5v-7M6.5 2.5v19M19 15V2.5a5 5 0 0 0-5 5v6a1.5 1.5 0 0 0 1.5 1.5H19v6.5"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="m12 13.5 3-3M10 2.5h4M12 2.5V6"/>',
+  alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.3 1.8M5 3 2.5 5.5M19 3l2.5 2.5M6.5 19 5 21M17.5 19l1.5 2"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bookopen: '<path d="M12 7v13.5M3 18.5V5a1 1 0 0 1 1-1h5a3 3 0 0 1 3 3 3 3 0 0 1 3-3h5a1 1 0 0 1 1 1v13.5a1 1 0 0 1-1 1h-6a2 2 0 0 0-2 1 2 2 0 0 0-2-1H4a1 1 0 0 1-1-1Z"/>',
+  notebook: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M3 7.5h2M3 12h2M3 16.5h2"/>',
+  chat: '<path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L3.5 20.5l1.9-5.1A8 8 0 1 1 20.5 11.5Z"/>',
+  palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3c.6.7.2 2.2-1.5 2.2Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  note: '<path d="M12.5 3.5h-6A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6M8.5 8.5h3M8.5 12.5h2M17.6 3.4a2 2 0 0 1 2.9 2.9l-7 7-3.5 1 1-3.5Z"/>',
+  clipboard: '<rect x="8" y="2.5" width="8" height="4" rx="1"/><path d="M16 4.5h2A1.5 1.5 0 0 1 19.5 6v13.5A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 6 4.5h2M8.5 11.5h7M8.5 15.5h5"/>',
+  coffee: '<path d="M4 9h13v5.5a5.5 5.5 0 0 1-5.5 5.5h-2A5.5 5.5 0 0 1 4 14.5ZM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5v3M12 2.5v3"/>',
+  stetho: '<path d="M5 3.5H4a1 1 0 0 0-1 1v4a5 5 0 0 0 10 0v-4a1 1 0 0 0-1-1h-1M8 13.5v1a5.5 5.5 0 0 0 11 0v-2"/><circle cx="19" cy="10.5" r="2"/>',
+  flower: '<circle cx="12" cy="12" r="3"/><path d="M12 7.5a4.5 4.5 0 1 1 4.5 4.5M7.5 12H9m7.5 0a4.5 4.5 0 1 1-4.5 4.5m4.5-4.5H15m-3 4.5V15M12 7.5A4.5 4.5 0 1 0 7.5 12M7.5 12a4.5 4.5 0 1 0 4.5 4.5M12 7.5V9"/>',
+  folder: '<path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z"/>',
+  tooth: '<path d="M7.5 3.5c-2.5 0-4 2-4 4.5 0 2.5 1.2 4 1.8 6.5.6 2.6.8 6 2.7 6s1.8-4.5 4-4.5 2.1 4.5 4 4.5 2.1-3.4 2.7-6c.6-2.5 1.8-4 1.8-6.5 0-2.5-1.5-4.5-4-4.5-2 0-2.7 1-4.5 1s-2.5-1-4.5-1Z"/>',
+  brush: '<rect x="2.5" y="14" width="19" height="3.5" rx="1.75"/><path d="M13.5 14v-3.5M16 14v-3.5M18.5 14v-3.5M21 14v-3.5"/>',
+  chart: '<path d="M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6"/>',
+  trenddown: '<path d="M4 6l5.5 6 4-3.5L20 16"/><path d="M15 16h5v-5"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  shower: '<path d="M5 21V8.5A4.5 4.5 0 0 1 9.5 4h0A4.5 4.5 0 0 1 14 8.5M9.5 12h9l-1.5-3.5h-6ZM11 15.5v.01M14 15.5v.01M17 15.5v.01M12.5 18.5v.01M15.5 18.5v.01M14 21.5v.01"/>',
+  thumb: '<path d="M7 10v11.5M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 7a2 2 0 0 1-1.9 1.4H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 10h2.8a2 2 0 0 0 1.8-1.1L12 2.5a3.1 3.1 0 0 1 3 3.4Z"/>',
+  thumbdown: '<path transform="rotate(180 12 12)" d="M7 10v11.5M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 7a2 2 0 0 1-1.9 1.4H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 10h2.8a2 2 0 0 0 1.8-1.1L12 2.5a3.1 3.1 0 0 1 3 3.4Z"/>',
+  bag: '<path d="M5 7.5h14l-1 12.5a1.5 1.5 0 0 1-1.5 1.4h-9A1.5 1.5 0 0 1 6 20ZM9 10V6.5a3 3 0 0 1 6 0V10"/>',
+  steps: '<path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0ZM20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4"/>',
+  trophy: '<path d="M7 4.5h10v5a5 5 0 0 1-10 0ZM7 6.5H4.5a3 3 0 0 0 3 4M17 6.5h2.5a3 3 0 0 1-3 4M12 14.5v3M8.5 20.5h7M9.5 20.5l.5-3h4l.5 3"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
+  shield: '<path d="M12 21s7-3 7-9V5.5L12 3 5 5.5V12c0 6 7 9 7 9Z"/>',
+  bubbles: '<circle cx="8.5" cy="14.5" r="4.5"/><circle cx="16.5" cy="8" r="3"/><circle cx="17" cy="16.5" r="1.8"/><path d="M6.8 12.8a2 2 0 0 1 1.7-.8"/>',
+  buoy: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="m6 6 3.5 3.5M14.5 14.5 18 18M18 6l-3.5 3.5M9.5 14.5 6 18"/>',
+  flame: '<path d="M12 21.5A6.5 6.5 0 0 0 18.5 15c0-4-3-6-4-9.5-1.5 2-2 3.5-2.5 5.5-1.5-1-2-2.5-2-4-3 2-4.5 5-4.5 8a6.5 6.5 0 0 0 6.5 6.5Z"/>',
+  scissors: '<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.1 8 20 18.5M8.1 16 20 5.5"/>',
+  yoga: '<circle cx="12" cy="4.8" r="2"/><path d="M12 7.5v6M7 10.5l5 1.5 5-1.5M4.5 18.5c2 0 4.5-1.5 7.5-4.5 3 3 5.5 4.5 7.5 4.5M7 20.5h10"/>',
+  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2-6 2.5 2.5V21M11 15l1-6.5-3 1.5-1.5 3M12 8.5l2 3 3 1"/>',
+  bed: '<path d="M3 19.5V6M3 16h18v3.5M21 16v-3.5a2.5 2.5 0 0 0-2.5-2.5H11v6"/><circle cx="7" cy="11.5" r="1.5"/>',
+  battery: '<rect x="2.5" y="7.5" width="16" height="9" rx="2"/><path d="M21.5 11v2M6 10.5v3M9 10.5v3M12 10.5v3"/>',
+  batterylow: '<rect x="2.5" y="7.5" width="16" height="9" rx="2"/><path d="M21.5 11v2M6 10.5v3"/>',
+  plug: '<path d="M9 2.5v5M15 2.5v5M6.5 7.5h11V11a5.5 5.5 0 0 1-11 0ZM12 16.5v5"/>',
+  bath: '<path d="M3 12h18v2.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM6 12V5.5a2 2 0 0 1 3.6-1.2M7.5 19.5l-1 2M16.5 19.5l1 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  sofa: '<path d="M5 10V7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5V10M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17ZM5.5 18.5v2M18.5 18.5v2"/>',
+  lipstick: '<path d="M9 11.5h6V21H9ZM10 11.5V6l4-3v8.5M8 15h8"/>',
+  image: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20.5 15.5-4.5-4.5-10 9"/>',
+  wand: '<path d="m3.5 20.5 12-12M14 7l3 3M18 2.5v3M19.5 4h-3M21 9.5v2M22 10.5h-2M10 3v2M11 4H9"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  upload: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M4 14.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4.5"/>',
+  download: '<path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5M4 14.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4.5"/>',
+  skip: '<path d="M5 5v14l10-7ZM19 5v14"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  luggage: '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7M9.5 11v5M14.5 11v5M8 20v1.5M16 20v1.5"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5A1.5 1.5 0 0 1 10 3.5h4A1.5 1.5 0 0 1 15.5 5v2M3 12.5h18"/>',
+  door: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3.5 21h17M14.5 12.5h.01"/>',
+  laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+  grad: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14ZM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5v5"/>',
+  brain: '<path d="M12 5a3 3 0 0 0-5.6-1.5A3.5 3.5 0 0 0 4 9.5a3.5 3.5 0 0 0 .5 6A3.5 3.5 0 0 0 9 20a3 3 0 0 0 3-1.5ZM12 5a3 3 0 0 1 5.6-1.5A3.5 3.5 0 0 1 20 9.5a3.5 3.5 0 0 1-.5 6A3.5 3.5 0 0 1 15 20a3 3 0 0 1-3-1.5ZM12 5v13.5"/>',
+  headphones: '<path d="M3.5 17v-5a8.5 8.5 0 0 1 17 0v5"/><rect x="3.5" y="13.5" width="4" height="7" rx="1.5"/><rect x="16.5" y="13.5" width="4" height="7" rx="1.5"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5M4.5 9.5h15M6 12v6M10 12v6M14 12v6M18 12v6M3.5 20.5h17"/>',
+  hospital: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 7.5v6M9 10.5h6M10 20.5v-3h4v3"/>',
+  car: '<path d="M5 16.5H3.5v-4l2-5a1.5 1.5 0 0 1 1.4-1h10.2a1.5 1.5 0 0 1 1.4 1l2 5v4H19M3.5 12.5h17M9 16.5h6"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>',
+  down: '<path d="M12 4.5v15M6 13.5l6 6 6-6"/>',
+  up: '<path d="M12 19.5v-15M6 10.5l6-6 6 6"/>',
+  upright: '<path d="M7 17 17 7M8 7h9v9"/>',
+  idcard: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.5 1.6-2.3 3-2.3s2.5.8 3 2.3M14.5 10h4M14.5 13.5h3"/>',
+  bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6.5l3 7M9 9.5l3.5 7h-7M14 6h2.5l-1 3.5"/>',
+  ruler: '<path d="M3.5 16.5 16.5 3.5l4 4-13 13ZM7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',
+  microscope: '<path d="M6 18h8M3 21.5h18M14 21.5a7 7 0 0 0 0-14h-1M9 14h2M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2ZM12 6V3.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5V6"/>',
+  clip: '<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
+  balance: '<path d="M12 3.5v17M7.5 20.5h9M4.5 7.5h15M7 7.5l-3 7a3 3 0 0 0 6 0ZM17 7.5l-3 7a3 3 0 0 0 6 0Z"/>',
+  wind: '<path d="M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.5 2.5 0 1 1-2.5 2.5M3 16.5h7"/>',
+  cloud: '<path d="M17.5 19H8a5 5 0 1 1 1.2-9.9A6 6 0 0 1 20.5 12a3.5 3.5 0 0 1-3 7Z"/>',
+  rain: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM8 18.5l-1 2.5M12 18.5l-1 2.5M16 18.5l-1 2.5"/>',
+  snowcloud: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM8 19h.01M12 19h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/>',
+  storm: '<path d="M17.5 15.5H8a4.5 4.5 0 1 1 1.1-8.9A5.5 5.5 0 0 1 19.5 9a3.3 3.3 0 0 1-2 6.5ZM13 15.5l-2 3h3l-2 3"/>',
+  umbrella: '<path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9ZM12 12v7a2 2 0 0 0 4 0"/>',
+  save: '<path d="M5 3.5h11l3.5 3.5v11.5A1.5 1.5 0 0 1 18 20H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5ZM7.5 3.5v4h7v-4M7.5 20v-6h9v6"/>',
+  dna: '<path d="M7 3c0 6 10 6 10 12 0 3-2 4.5-4 5.5M17 3c0 6-10 6-10 12 0 3 2 4.5 4 5.5M8 6.5h8M9 17.5h6"/>',
+  music: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  mic: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4"/>',
+  bookmark: '<path d="M6.5 3.5h11v17l-5.5-4-5.5 4Z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5C9.5 18 8.5 15 8.5 12s1-6 3.5-8.5Z"/>',
+  ticket: '<path d="M3 8.5v-2A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v2a3.5 3.5 0 0 0 0 7v2a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-2a3.5 3.5 0 0 0 0-7ZM14 5v2M14 11v2M14 17v2"/>',
+  truck: '<path d="M2.5 5.5h11v11h-11ZM13.5 9.5h4l3.5 3.5v3.5h-7.5"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  rocket: '<path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1ZM12 15l-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2ZM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>',
+  printer: '<path d="M6.5 9V3.5h11V9M6.5 17.5H5A1.5 1.5 0 0 1 3.5 16v-5A1.5 1.5 0 0 1 5 9.5h14a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1.5M6.5 14h11v7h-11Z"/>',
+  bandage: '<rect x="2" y="8" width="20" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10.5 10.5h.01M13.5 13.5h.01M13.5 10.5h.01M10.5 13.5h.01"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14M8.5 21l2-4M15.5 21l-2-4M8.5 14h.01M15.5 14h.01"/>',
+  thermo: '<path d="M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0Z"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 9.7-9.7M17 6l3 3M14.5 8.5l2 2"/>',
+  tv: '<rect x="2.5" y="7" width="19" height="13" rx="2"/><path d="m8 2.5 4 4.5 4-4.5"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 3.5 8 20.5M16 3.5l-2 17"/>',
+  store: '<path d="M3.5 9 5 4h14l1.5 5ZM3.5 9a2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0M5 12.5V20h14v-7.5M10 20v-4.5h4V20"/>',
+  hammer: '<path d="m15 12-8.4 8.4a2 2 0 0 1-2.9-2.9L12 9M17.6 15 22 10.6M20.9 11.7l-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.4l-2.3-2.2a6 6 0 0 0-4.2-1.7H9l.9.8a6.2 6.2 0 0 1 2.1 4.6V10l2 2h1.2a2.4 2.4 0 0 1 1.7.7l1.2 1.2"/>',
+  backpack: '<path d="M6 9a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5ZM9.5 5V3.5h5V5M9 21v-5.5h6V21M6 12h12"/>',
+  cake: '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M4 16s1-1 2.7-1 2.6 1.5 4.3 1.5 2.6-1.5 4.3-1.5S18 16 20 16M2.5 21h19M8 11V8M12 11V8M16 11V8M8 4.5h.01M12 4.5h.01M16 4.5h.01"/>',
+  video: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
+  waves: '<path d="M2.5 7c2 0 2-1.5 4.8-1.5S10 7 12 7s2-1.5 4.8-1.5S19.5 7 21.5 7M2.5 12c2 0 2-1.5 4.8-1.5S10 12 12 12s2-1.5 4.8-1.5 2.7 1.5 4.7 1.5M2.5 17c2 0 2-1.5 4.8-1.5S10 17 12 17s2-1.5 4.8-1.5 2.7 1.5 4.7 1.5"/>',
+  phoneoff: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M3 3l18 18"/>',
+  candle: '<path d="M9 21.5h6V11H9ZM12 11V9M12 3.5c1.3 1.4 2 2.4 2 3.3a2 2 0 0 1-4 0c0-.9.7-1.9 2-3.3Z"/>',
+  stretch: '<circle cx="12" cy="4.5" r="1.8"/><path d="m6 3.5 6 4.5 6-4.5M12 8v5.5M8 21l4-7.5 4 7.5"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.3 2.4-1.3 3.9h-4l-1.3-3.9ZM12 8V3.5M15.3 10.4l4.4-1.4M14 14.3l2.7 3.7M10 14.3 7.3 18M8.7 10.4 4.3 9"/>',
+  puzzle: '<path d="M19.4 7.3a1 1 0 0 0 .3.7l1.6 1.6c.5.5.7 1 .7 1.7s-.3 1.2-.7 1.7l-1.6 1.6a1 1 0 0 1-.9.3 1 1 0 0 1-.8-.6 2.5 2.5 0 1 0-3.2 3.2 1 1 0 0 1 .6.8 1 1 0 0 1-.3.9l-1.6 1.6c-.5.5-1 .7-1.7.7s-1.2-.3-1.7-.7l-1.6-1.6a1 1 0 0 0-.9-.3 1 1 0 0 0-.8.6 2.5 2.5 0 1 1-3.2-3.2 1 1 0 0 0 .6-.8 1 1 0 0 0-.3-.9l-1.6-1.6C2.3 13.2 2 12.7 2 12s.3-1.2.7-1.7l1.6-1.6a1 1 0 0 1 .9-.3 1 1 0 0 1 .8.6 2.5 2.5 0 1 0 3.2-3.2 1 1 0 0 1-.6-.8 1 1 0 0 1 .3-.9l1.6-1.6C10.8 2.3 11.3 2 12 2s1.2.3 1.7.7l1.6 1.6a1 1 0 0 0 .9.3 1 1 0 0 0 .8-.6 2.5 2.5 0 1 1 3.2 3.2 1 1 0 0 0-.6.8Z"/>',
+  zzz: '<path d="M4 9.5h5l-5 6h5M13 4.5h4l-4 5h4M15 15.5h5l-5 5h5"/>'
+};
+// which emoji becomes which icon. Variation selectors (FE0F) and skin tones are matched too.
+const EMO_IC = {
+  calendar: '📅 🗓 📆', cart: '🛒', checkc: '✅', xc: '❌ ❎', hourglass: '⏳ ⌛', zap: '⚡', snow: '❄ 🧊', star: '⭐ 🌟', trash: '🗑',
+  pill: '💊', lotion: '🧴', polish: '💅', house: '🏠 🏡', spray: '🧽 🧼', plant: '🪴', sprout: '🌱', leaf: '🌿 🍂 🍃', sparkles: '✨',
+  clapper: '🎬', dress: '👗', euro: '💶', receipt: '🧾', box: '📦 🧻', repeat: '🔁 🔄 ♻', sun: '☀ 🌞', cloudsun: '🌤 ⛅ 🌥 🌦', moon: '🌙 🌗 🌛',
+  sunrise: '🌅', sunset: '🌇 🌆', drop: '💧 🩸 💦', cup: '🥤', lock: '🔒 🔐', camera: '📷 📸', party: '🎉 🥳', pen: '✏ ✍ 🖊 🖋',
+  search: '🔍 🔎', gear: '⚙', target: '🎯', basket: '🧺', bulb: '💡', pin: '📌', mappin: '📍', bell: '🔔', dumbbell: '🏋 💪',
+  pan: '🍳', gift: '🎁', hand: '👋 ✋', wrench: '🔧 🔩 🛠', undo: '↩', alert: '⚠ 🚨', play: '▶', pot: '🍲', utensils: '🍽',
+  phone: '📱 📲', tag: '🏷', timer: '⏱', alarm: '⏰', clock: '🕘 🕰 🕒', bookopen: '📖', books: '📚', notebook: '📓 📔', handshake: '🤝',
+  heart: '❤ 💛 💚 💝 💞 💗 💖 🤍 🩷 🙏 🤲', user: '🙋 👤 🧑 👩', chat: '💬 🗨 💭', jar: '🫙', palette: '🎨', note: '📝', clipboard: '📋', coffee: '☕ 🍵', stetho: '🩺',
+  flower: '🌸 🌷 🌼 💐 🌺', folder: '🗂 📁 📂', tooth: '🦷', link: '🔗', brush: '🪥', chart: '📊 🗳', trend: '📈', trenddown: '📉',
+  plane: '✈', card: '💳', cash: '💸 💵', coins: '💰 🪙', ban: '⛔ 🚫 🚭', shower: '🚿', thumb: '👍', thumbdown: '👎', bag: '🛍',
+  steps: '👣', trophy: '🏆', flask: '🧪', compass: '🧭', shield: '🛡', bubbles: '🫧', buoy: '🛟', flame: '🔥', candle: '🕯',
+  scissors: '✂ 💇', yoga: '🧘 🧎', stretch: '🤸', ball: '⚽', puzzle: '🧩', run: '🏃', walk: '🚶', bed: '🛏 🏨', battery: '🔋', batterylow: '🪫', plug: '🔌', broom: '🧹',
+  bath: '🛁', eye: '👀 👁', plus: '➕', doc: '📄 📃', sofa: '🛋', lipstick: '💄', image: '🖼', wand: '🪄', mail: '✉ 📩 💌 📧',
+  inbox: '📥 📬 📨', upload: '📤', download: '⬇', up: '⬆', upright: '↗', skip: '⏭', pause: '⏸', luggage: '🧳', briefcase: '💼',
+  door: '🚪', laptop: '💻', grad: '🎓', brain: '🧠', headphones: '🎧', bank: '🏦 🏛', hospital: '🏥', car: '🚗', idcard: '🪪 🛂',
+  bike: '🚲 🚴', ruler: '📏 📐', microscope: '🔬', clip: '📎', balance: '⚖', wind: '🌬 💨', cloud: '☁ 🌫', rain: '🌧 ☔', snowcloud: '🌨',
+  storm: '⛈', save: '💾', dna: '🧬', music: '🎵 🎶', mic: '🎙', bookmark: '🔖', globe: '🌐', ticket: '🎫 🎟', truck: '🚚',
+  rocket: '🚀', printer: '🖨', bandage: '🩹', train: '🚆', thermo: '🌡', keyboard: '⌨', key: '🗝 🔑', tv: '📺', hash: '🔢', store: '🏪',
+  hammer: '🔨', backpack: '🎒', cake: '🎂', video: '🎥 📹', waves: '🌊', phoneoff: '📵', zzz: '💤', list: '☰'
+};
+const EMO2IC = new Map(); for (const [k, v] of Object.entries(EMO_IC)) for (const e of v.split(' ')) EMO2IC.set(e, k);
+const ICO_LABEL = { checkc: 'done', xc: 'no', alert: 'warning', euro: 'money', cash: 'money', polish: 'nails', lotion: 'beauty', spray: 'cleaning', bulb: 'idea', note: 'note', mappin: 'place', pin: 'pinned', thumb: 'like', thumbdown: 'dislike', party: 'celebrate' };
+// ic('calendar') or ic('📅'): an inline line icon, 1em, in the text colour
+const ic = (name, label) => { const k = IC[name] ? name : EMO2IC.get(String(name).replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, '')); if (!k) return esc(name);
+  return `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${G(IC[k])}</svg>`; };
+if (typeof window !== 'undefined') window.LIFE_ICONS = { IC, ic }; // index.html can use the same set
+// after every render: UI emoji in text become line icons. Product tiles, emoji pickers, fields and option lists keep theirs.
+const ICO_SKIP = 'script, style, textarea, input, select, option, svg, [contenteditable="true"], .noico, .lemo, .lemofill, .lticon, .ocph, .wmemo, .clogo, .emo';
+const ICO_RE = /(?:\p{Extended_Pictographic}|[☀-➿⬅-⭕⏩-⏺↔-↪])(?:️|[\u{1F3FB}-\u{1F3FF}]|‍(?:\p{Extended_Pictographic}|[♀♂])️?)*/gu;
+const icKey = m => EMO2IC.get(m.replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, ''));
+function icoTiles(el) { // a row of option tiles turns into icons only when every tile in it has one, so a row never mixes
+  const row = el.closest('.ltiles'); if (!row) return true;
+  if (row._ico == null) row._ico = [...row.querySelectorAll('.ltile > span')].every(s => { const t = s.textContent.trim(); return !t || [...t.matchAll(ICO_RE)].every(m => icKey(m[0])) && !t.replace(ICO_RE, '').trim(); });
+  return row._ico;
+}
+function icoText(n) {
+  const t = n.data; if (!t || !/[^\x00- ]/.test(t)) return; ICO_RE.lastIndex = 0; if (!ICO_RE.test(t)) return;
+  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return; if (el.closest('.ltile') && !icoTiles(el)) return;
+  ICO_RE.lastIndex = 0; let last = 0, hit = false; const frag = document.createDocumentFragment();
+  for (const m of t.matchAll(ICO_RE)) { const k = icKey(m[0]); if (!k) continue; hit = true;
+    if (m.index > last) frag.append(t.slice(last, m.index));
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'ico'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('focusable', 'false'); s.innerHTML = G(IC[k]);
+    // an icon on its own (no words next to it and no label on the button) still gets a name for screen readers
+    const alone = !t.replace(m[0], '').trim() && el.childNodes.length === 1 && !el.closest('[aria-label], [title]');
+    if (alone) { s.setAttribute('role', 'img'); s.setAttribute('aria-label', ICO_LABEL[k] || k); } else s.setAttribute('aria-hidden', 'true');
+    frag.append(s); last = m.index + m[0].length; }
+  if (!hit) return; if (last < t.length) frag.append(t.slice(last)); n.replaceWith(frag);
+}
+function icoScan(root) {
+  if (root.nodeType === 3) return icoText(root); if (root.nodeType !== 1 || root.closest?.(ICO_SKIP)) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; let n; while ((n = tw.nextNode())) if (/[^\x00- ]/.test(n.data)) list.push(n);
+  list.forEach(icoText);
+}
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const start = () => { icoScan(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') icoText(m.target); else for (const a of m.addedNodes) icoScan(a); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+}
 
 /* ---------- what each list holds ---------- */
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
@@ -440,9 +645,9 @@ const NTUT_CATS = [['Nail art', ['French', 'Chrome', 'Aura', 'Ombré', 'Cat eye'
   ['Technieken', ['Vormen en vijlen', 'Apex', 'Capping', 'Drill gebruiken']], ['Removal', ['Soak off', 'Eraf drillen', 'Fill']], ['Prep', ['Nagelriemen', 'Dehydrator en primer']],
   ['Finish', ['Top coat', 'Glans', 'Matte']], ['Aftercare', ['Nagelgezondheid', 'Olie', 'Reparatie']], ['Producten', ['Reviews', 'Swatches', 'Unboxings']]];
 
-const DKS = [['water', '💧', 'Water', 'water'], ['bruis', '🫧', 'Bruiswater', 'water'], ['thee', '🍵', 'Thee', 'warm'], ['koffie', '☕', 'Koffie', 'warm'], ['matcha', '🍵', 'Matcha', 'warm'],
-  ['melk', '🥛', 'Melk', 'milk'], ['havermelk', '🥛', 'Havermelk', 'milk'], ['smoothie', '🥤', 'Smoothie', 'milk'], ['ijskoffie', '🧋', 'IJskoffie', 'milk'],
-  ['fris', '🥤', 'Frisdrank', 'less'], ['sap', '🧃', 'Sap', 'less'], ['alcohol', '🍷', 'Alcohol', 'less']];
+const DKS = [['water', '💧', 'Water', 'water'], ['bruis', '🫧', 'Sparkling water', 'water'], ['thee', '🍵', 'Tea', 'warm'], ['koffie', '☕', 'Coffee', 'warm'], ['matcha', '🍵', 'Matcha', 'warm'],
+  ['melk', '🥛', 'Milk', 'milk'], ['havermelk', '🥛', 'Oat milk', 'milk'], ['smoothie', '🥤', 'Smoothie', 'milk'], ['ijskoffie', '🧋', 'Iced coffee', 'milk'],
+  ['fris', '🥤', 'Soft drink', 'less'], ['sap', '🧃', 'Juice', 'less'], ['alcohol', '🍷', 'Alcohol', 'less']];
 const DK_GROUP = { water: ['Water', '#7fa6c9'], warm: ['Tea and coffee', '#c99a6b'], milk: ['Milk and smoothies', '#d8c7a8'], less: ['Cut back', '#d9707c'] };
 const dkOf = k => DKS.find(d => d[0] === k) || DKS[0];
 const nailDays = r => { if (!r?.date) return null; const off = r.off || recs('naillog').filter(x => x.date > r.date && x.what !== 'Care').map(x => x.date).sort()[0]; return off ? diffDays(r.date, off) : null; };
@@ -510,7 +715,7 @@ const KINDS = {
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
     filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezes well'], ['office', 'Office lunch'], ['now', 'Can make now']],
     filter: (r, f) => f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? [].concat(r.good || []).includes('Meal prep') : f === 'freeze' ? [].concat(r.good || []).includes('Freezes well') : f === 'office' ? [].concat(r.good || []).includes('Office lunch') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true,
-    sub: r => [r.cuisine, r.dish || r.category, mins(totalTime(r)), [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
+    sub: r => [mins(totalTime(r)), r.cuisine, r.dish || r.category, [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
@@ -2109,7 +2314,7 @@ const PAGES = {
   'fit/plans': { title: 'Workout plans', segs: [{ kind: 'plans' }] },
   'fit/exercises': { title: 'Exercises', segs: [{ kind: 'exercises', top: () => exVidNote() }, { kind: 'sets' }] },
   'fit/body': { title: 'Body', segs: [{ kind: 'body', top: bodyTop }] },
-  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => checkBanner('things', 'things') }] }
+  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => recs('fitgear').some(r => r.own && r.state !== 'Given away') ? checkBanner('things', 'things') : '' }] }
 };
 { const r = PAGES['money/year']?.render; if (r) PAGES['money/year'].render = h => { r(h); try { const w = wastePanel(); if (w) (h.querySelector('.panels') || h).insertAdjacentHTML('beforeend', w); } catch (e) { console.error(e); } }; }
 for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
@@ -2465,7 +2670,7 @@ const CK = r => r.kind === 'supplements' ? 'left' : r.kind === 'beauty' ? 'qty' 
 const cntOf = r => num(r[CK(r)]) ?? (r.kind === 'ingredients' && r.location === 'Vriezer' ? num(r.portions) : null);
 const stepOf = r => ({ gram: 100, ml: 50 })[unitOf(r)] || 1;
 const unitShort = (n, u) => u === 'gram' ? `${n} g` : u === 'ml' ? `${n} ml` : u === 'portie' ? plural(n, 'portion', 'portions') : `${n}×`;
-const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><button type="button" class="stepn ${n == null ? 'unk' : ''}" data-act="cntset" data-id="${r.id}" aria-label="Type how many">${n == null ? '?' : esc(unitShort(n, unitOf(r)))}</button><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
+const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><button type="button" class="stepn ${n == null ? 'unk' : ''}" data-act="cntset" data-id="${r.id}" aria-label="Type how many">${n == null ? '–' : esc(unitShort(n, unitOf(r)))}</button><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
 function countPatch(r, dir) {
   const step = stepOf(r), now = cntOf(r) ?? (dir > 0 ? 0 : step), n = Math.max(0, Math.round((now + dir * step) * 100) / 100), min = num(r.min), p = { [CK(r)]: n };
   if (r.kind === 'ingredients' && r.location === 'Vriezer' && r.portions != null) p.portions = n;
@@ -2488,7 +2693,7 @@ function row(r) {
 }
 function leftChip(r) {
   const p = leftOf(r), n = bkOf(r);
-  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Open?'}${n ? `<small>+${n}</small>` : ''}</button>`;
+  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Not open'}${n ? `<small>+${n}</small>` : ''}</button>`;
 }
 /* how much is left: a bottle you tap or drag (the tap height is the level), arrow keys work too; quick buttons beside it */
 const BK_KINDS = new Set(['beauty', 'nprods', 'ingredients']);
@@ -2576,11 +2781,14 @@ function prodCard(r, act = 'open') {
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', moments: '✨', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
-const WORD_EMO = [[/chicken|kip/, '🍗'], [/pasta|spaghetti|pesto|lasagne/, '🍝'], [/rice|rijst|nasi|risotto/, '🍛'], [/egg|ei\b|shakshuka|omelet/, '🍳'], [/soup|soep|saoto/, '🍜'], [/salad|salade|bowl|poke/, '🥗'], [/fish|vis|salmon|zalm|tuna|tonijn/, '🐟'], [/noodle|bami|ramen/, '🍜'], [/curry|roti/, '🫓'], [/cake|taart|cookie|koek/, '🍰'], [/pizza/, '🍕'], [/burger/, '🍔'], [/taco|wrap|burrito/, '🌮'],
-  [/cleans|wash|zeep/, '🧼'], [/serum|niacin|acid|retin/, '💧'], [/spf|sun|zon/, '☀️'], [/snail|essence/, '🐌'], [/cream|creme|moist/, '🫧'], [/hair|haar|olaplex|shampoo|conditioner/, '💇🏾‍♀️'], [/lip|lipstick/, '💄'], [/mascara|brow|liner/, '👁'], [/perfume|parfum|eau de/, '🌸'], [/nail|nagel/, '💅'],
-  [/pilates|core|abs/, '🧘🏾‍♀️'], [/yoga|stretch/, '🧘'], [/leg|glute|squat/, '🦵🏾'], [/upper|arm|back|chest/, '💪🏾'], [/run|cardio|walk/, '🏃🏾‍♀️'], [/bath|badkamer|toilet/, '🛁'], [/kitchen|keuken/, '🍳'], [/vacuum|stofzuig/, '🧹'], [/bed|laken/, '🛏'], [/laundry|was\b/, '🧺']];
+/* word lists per field (food, beauty, workout, home); a kind only looks in its own field, so "Beleg" never gets a leg and "Brown sugar" never an eye */
+const WORD_EMO = [['f', /\b(chicken|kip)/, '🍗'], ['f', /pasta|spaghetti|pesto|lasagne/, '🍝'], ['f', /\b(rice|rijst|nasi|risotto)/, '🍛'], ['f', /\begg|\bei\b|shakshuka|omelet/, '🍳'], ['f', /soup|soep|saoto/, '🍜'], ['f', /salad|salade|\bbowl|\bpoke\b/, '🥗'], ['f', /\bfish|\bvis\b|vis(filet|stick)|salmon|zalm|tuna|tonijn/, '🐟'], ['f', /noodle|\bbami|ramen\b/, '🍜'], ['f', /\bcurry|\broti\b/, '🫓'], ['f', /cake|taart|cookie|koek/, '🍰'], ['f', /pizza/, '🍕'], ['f', /burger/, '🍔'], ['f', /\b(taco|wrap|burrito)/, '🌮'],
+  ['b', /\b(cleans|wash|zeep)/, '🧼'], ['b', /\b(serum|niacin)|acid\b|\bretin/, '💧'], ['b', /\b(spf|sun|zon)/, '☀️'], ['b', /\b(snail|essence)/, '🐌'], ['b', /\b(cream|creme|moist)/, '🫧'], ['b', /\b(hair|haar|olaplex|shampoo|conditioner)/, '💇🏾‍♀️'], ['b', /\blip/, '💄'], ['b', /\b(mascara|brows?\b|eyeliner|liner\b)/, '👁'], ['b', /\b(perfume|parfum|eau de)/, '🌸'], ['b', /\b(nail|nagel)/, '💅'],
+  ['w', /\b(pilates|core|abs)\b/, '🧘🏾‍♀️'], ['w', /\b(yoga|stretch)/, '🧘'], ['w', /\b(legs?|glutes?|squats?)\b/, '🦵🏾'], ['w', /\b(upper|arms?|back|chest)\b/, '💪🏾'], ['w', /\b(run|running|cardio|walk)/, '🏃🏾‍♀️'], ['h', /\b(bath|badkamer|toilet)/, '🛁'], ['h', /\b(kitchen|keuken)/, '🍳'], ['h', /\b(vacuum|stofzuig)/, '🧹'], ['h', /\b(bed|beds|bedding|laken)\b/, '🛏'], ['h', /\b(laundry|was)\b/, '🧺']];
+/* which fields a kind may use; kinds not named here (wishes, gifts, bills ...) may use all of them */
+const EMO_FIELDS = { recipes: 'f', meals: 'f', ingredients: 'f', freezer: 'f', deals: 'f', beauty: 'b', fragrances: 'b', naillog: 'b', hairlog: 'b', workouts: 'w', vworkouts: 'w', exercises: 'w', fitgear: 'w', chores: 'h', inventory: 'h', repairs: 'h' };
 const TONES = ['#f6d7b0,#e0a04a', '#f3c7a8,#d9707c', '#d6ecd0,#6fae8c', '#cfe0f0,#7fa6c9', '#e7dcf3,#a58bd0', '#f4e3c4,#c9a97a', '#f6d0dc,#d98aa6', '#d9efe9,#5fa39a'];
-const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); return (WORD_EMO.find(([re]) => re.test(t)) || [0, KIND_EMO[r.kind] || '✨'])[1]; };
+const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
 const toneOf = r => { const t = String(r.id || titleOf(r)); let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TONES[h % TONES.length]; };
 const phFill = r => `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
 function card(r) {
@@ -2730,7 +2938,7 @@ function fillList(host, page) {
   if (!fill) return;
   const all = recs(seg.kind), list = seg.fill ? all : filtered(page, seg);
   const cnt = host.querySelector('[data-count]');
-  if (cnt) cnt.textContent = seg.fill ? '' : `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} ${list.length === 1 ? K.one : (K.ones || K.one + 's')}`;
+  if (cnt) cnt.textContent = seg.fill ? '' : `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} ${all.length === 1 ? K.one : (K.ones || K.one + 's')}`;
   const fh = host.querySelector('[data-facets]');
   if (fh) {
     const f = u.filter[seg.key] ?? K.filters?.[0]?.[0];
@@ -2804,7 +3012,7 @@ function selSet(kind) {
 }
 function emptyList(K, any) {
   return any ? quiet('Nothing matches. Try another search or filter.')
-    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
+    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button.</p></div>`;
 }
 
 /* ---------- kitchen ---------- */
@@ -3069,7 +3277,7 @@ function openReview(recipeId, date = today()) {
       ${one('reheat', 'Next day / reheated', ['Great', 'OK', 'Not good', 'Didn’t try'])}
       ${many('nextTime', 'Next time', REV_NEXT)}
       <div class="field full"><label for="rv-n">What I’d change</label><textarea id="rv-n" rows="3" placeholder="e.g. more garlic, less rice, use oat cream"></textarea></div>
-      <div class="field"><label for="rv-d">Eaten on</label><input id="rv-d" type="date" value="${esc(date)}"></div></div>`,
+      <div class="field"><label for="rv-d">Eaten on</label>${dateTileHTML({ id: 'rv-d', value: date })}</div></div>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-rsave>Save review</button>`
   });
   sh.addEventListener('click', async e => {
@@ -3217,8 +3425,11 @@ async function quitAdd() {
 const deUml = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 const ingWords = name => deUml(name).split(/[^a-z]+/).filter(w => w.length >= 4 && !['vers', 'verse', 'stuks', 'gram', 'kilo', 'pakje', 'blik'].includes(w));
 // which deals hit an ingredient name: a word of the ingredient appears in the deal's name
-const dealsFor = (name, offers) => { const ws = ingWords(name); return ws.length ? offers.filter(o => { const n = deUml(o.name); return ws.some(w => n.includes(w)); }) : []; };
-const curPlan = () => recs('wplans').filter(p => p.start && p.start <= addDays(today(), 3)).sort((a, b) => b.start.localeCompare(a.start))[0] || null;
+/* an offer matches when the main word (the last one: "ale" in Ginger ale, "aardappel" in Zoete aardappel) is a whole word of the offer, and so is one of the other words.
+   Never inside a word (cola is not in chocolate, kruiden is not kruidenpoeder); a plural still counts (ui, uien) */
+const DEAL_STOP = ['vers', 'verse', 'stuks', 'gram', 'kilo', 'pakje', 'blik', 'in', 'en', 'of', 'met', 'de', 'het', 'van', 'and', 'with', 'the'];
+const dealsFor = (name, offers) => { const ws = ingWords(name), head = deUml(name).split(/[^a-z]+/).filter(w => w.length >= 2 && !DEAL_STOP.includes(w)).pop(); if (!ws.length || !head) return []; return offers.filter(o => { const ow = deUml(o.name).split(/[^a-z]+/).filter(Boolean), has = w => ow.some(x => x === w || (x.startsWith(w) && /^(s|n|en|e|es|tje|tjes)$/.test(x.slice(w.length)))); return has(head) && ws.some(has); }); };
+const curPlan = () => recs('wplans').filter(p => p.start && p.start <= addDays(today(), 3) && (!p.end || p.end >= today())).sort((a, b) => b.start.localeCompare(a.start))[0] || null;
 const liveOffers = () => recs('offers').filter(o => !o.until || o.until >= today());
 function recipeDeals(offers) {
   const ingName = id => L.byId[id]?.name || '';
@@ -3285,7 +3496,7 @@ const TODO = {
     fdebts: { when: r => (num(r.balance) || 0) > 0 || empty(r.balance), checks: [need('balance', 'Balance'), need('payment', 'Monthly payment'), need('apr', 'Interest')] },
     fgoals: { when: r => !r.done, checks: [need('target', 'Target'), need('by', 'Date')] },
     // purchases and money in that still miss something: a category for everyday spending, and the account
-    ftx: { when: r => !r.transfer, checks: [['items', 'What you bought', r => toSort(r)], ['category', 'Category', r => fEveryday(r) && (!r.category || !L.byId[r.category])], ['account', 'Account', r => !r.account || !L.byId[r.account]]] },
+    ftx: { when: r => !r.transfer && (r.date || '') >= ASK_FROM, checks: [['items', 'What you bought', r => toSort(r)], ['category', 'Category', r => fEveryday(r) && (!r.category || !L.byId[r.category])], ['account', 'Account', r => !r.account || !L.byId[r.account]]] },
     fincome: { when: r => !r.transfer && r.confirmed !== false, checks: [['account', 'Account', r => !r.account || !L.byId[r.account]]] }
   },
   home: {
@@ -3484,7 +3695,7 @@ function postEvents(from, to) {
 function batchDay() {
   const list = recs('posts').filter(p => p.stage !== 'Posted').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   if (!list.length) { C.toast('Plan a post first, then batch it'); return; }
-  const sh = C.sheet({ title: 'Plan a batch day', body: `<div class="form"><div class="field"><label for="bd-d">Day</label><input id="bd-d" type="date" value="${addDays(today(), 1)}"></div>
+  const sh = C.sheet({ title: 'Plan a batch day', body: `<div class="form"><div class="field"><label for="bd-d">Day</label>${dateTileHTML({ id: 'bd-d', value: addDays(today(), 1) })}</div>
     <div class="field"><label for="bd-s">What you do that day</label><select id="bd-s">${POST_STEPS.slice(0, 3).map(([k, l]) => `<option value="${k}" ${k === 'filmOn' ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
     <p class="dsub">Posts</p><div class="lrows" data-bdl>${list.map(p => `<label class="lrow lbatch"><input type="checkbox" value="${p.id}"><span class="lmain"><b>${esc(titleOf(p))}</b><span>${esc([p.stage, p.date && 'post ' + relDay(p.date)].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>`,
     foot: `<span class="busy" data-bdm></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-bdok>Plan</button>` });
@@ -3504,6 +3715,8 @@ function collabPipe() {
   return `<div class="pipe">${PIPE.map(st => { const l = all.filter(d => (d.status || 'Pitched') === st); return `<div class="pcol"><div class="pch"><b>${PIPE_NL[st]}</b><span>${l.length}</span></div>${l.map(d => `<div class="pcard"><button class="lmain" data-act="open" data-id="${d.id}"><b>${esc(titleOf(d))}</b><span>${esc([d.type, d.due ? 'deadline ' + shortDate(d.due) : '', num(d.fee ?? d.amount) ? eur(num(d.fee ?? d.amount)) : ''].filter(Boolean).join(' · '))}</span></button>${st !== 'Paid' ? `<button class="chip small" data-pnext="${d.id}">→ ${PIPE_NL[PIPE[PIPE.indexOf(st) + 1]]}</button>` : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-pnext]'); if (!b) return; const r = L.byId[b.dataset.pnext]; if (!r) return; const nx = PIPE[PIPE.indexOf(r.status || 'Pitched') + 1]; if (!nx) return; await save(r, { status: nx }); C.toast(`🤝 ${titleOf(r)}: ${PIPE_NL[nx]}`); C.render(); });
+// open post ideas for the board and the pipeline: tools, courses and templates stay under Ideas, the same idea counts once
+const postIdeas = () => { const seen = new Set(); return recs('cideas').filter(x => !x.used && !x.archived && !['Planned', 'Dropped'].includes(x.status) && (!x.type || x.type === 'Post idea')).filter(x => { const k = norm(titleOf(x)); if (seen.has(k)) return false; seen.add(k); return true; }); };
 function socialPlan(host) {
   const P2 = L.splan ||= { mode: 'board', off: 0 }, t = today();
   const ev = e => `<button class="chip lstep ${STEP_CLS[e.k]} ${e.done ? 'done' : ''}" data-act="open" data-id="${e.p.id}" ${e.p.kind === 'posts' ? `draggable="true" data-pdrag="${e.p.id}|${e.k}"` : ''}>${e.done ? svg(P.check) : ''}<b>${esc(e.label)}</b> ${esc(titleOf(e.p))}</button>`;
@@ -3513,7 +3726,7 @@ function socialPlan(host) {
   if (P2.mode === 'board') {
     // a column per step: an idea moves to script, film and post by dragging the card (or with the arrow)
     const col = p => { const i = SOCIAL_STAGES.indexOf(p.stage || 'Idea'); return i <= 1 ? 0 : i === 2 ? 1 : i <= 4 ? 2 : 3; };
-    const posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date && p.date >= addDays(t, -7))), ideas = recs('cideas').filter(x => !x.used && !x.archived && !['Planned', 'Dropped'].includes(x.status));
+    const posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date && p.date >= addDays(t, -7))), ideas = postIdeas();
     const card = (r, c) => `<div class="kbcard" draggable="true" data-kbid="${r.id}">${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<button class="kbopen" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${esc([[].concat(r.platforms || []).join(', '), r.format, r.date ? shortDate(r.date) : ''].filter(Boolean).join(' · '))}</small></button>${c < 3 ? `<button class="iconbtn small" data-kbnext="${r.id}" aria-label="Next step">${svg(P.right)}</button>` : ''}</div>`;
     const cols = [['💡', 'Idea'], ['✍️', 'Script'], ['🎥', 'Film and edit'], ['📤', 'Post']];
     body = `<div class="kboard">${cols.map(([e, h], c) => { const l = [...(c === 0 ? ideas : []), ...posts.filter(p => col(p) === c)]; return `<section class="kbcol" data-kbcol="${c}"><div class="kbh"><b>${e} ${h}</b><small>${l.length}</small></div>${l.map(r => card(r, c)).join('') || '<p class="lnone">Drop a card here</p>'}</section>`; }).join('')}</div>`;
@@ -3733,7 +3946,8 @@ function scShootSheet() {
 KINDS.hooks = { kind: 'hooks', one: 'hook', many: 'Saved hooks', beforeSave: D => { D.saved ||= today(); },
   fields: [F('text', 'Hook', 'text'), F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }), F('saved', 'Saved on', 'date', { half: 1 }), F('notes', 'Notes', 'long')],
   title: r => r.text || 'Hook', sorts: [['-saved', 'Newest'], ['text', 'A to Z']], sub: r => [relName(r.pillar), r.saved && 'saved ' + shortDate(r.saved)].filter(Boolean).join(' · ') };
-const scHookOf = p => (String(p.hook || '').trim() || String(p.script || p.caption || '').split('\n').map(x => x.trim()).find(Boolean) || '').slice(0, 140);
+// the hook of a post: its hook field, or the opening of the script or caption up to the first sentence end or hashtag
+const scHookOf = p => { const h = String(p.hook || '').trim(); if (h) return h.slice(0, 140); const l = String(p.script || p.caption || '').split('\n').map(x => x.split('#')[0].trim()).find(Boolean) || ''; return (l.match(/^.*?[.!?…](?=\s|$)/)?.[0] || l).slice(0, 140); };
 // a hook as a template to reuse: the opening words that make it work, the rest left open
 function scHookTpl(h) {
   const s = String(h).trim().replace(/\s+/g, ' '), w = s.split(' ');
@@ -4170,7 +4384,7 @@ function foodCheckPanel() {
   const ideas = !r.snack && new Date().getHours() >= 13 ? snackIdeas() : [];
   return panel('Food today', `<div class="nlweek">${days}</div>
     <div class="lwrap">${chip('Breakfast', 'Breakfast', m.has('Breakfast'))}${chip('Lunch', 'Lunch', m.has('Lunch'))}${chip('Dinner', 'Dinner', m.has('Dinner'))}${chip('snack', 'Snack', !!r.snack)}${chip('nosoda', 'No sugary drinks', !!r.nosoda)}</div>
-    <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 1)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
+    <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 2)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
     ${ideas.length ? `<p class="lnone">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}`);
 }
 // after cooking: tick the meal and the veg in the food check; the follow-up questions then ask about the pantry, leftovers and the review
@@ -4214,7 +4428,8 @@ async function leftover(id, where) {
   try { await putMany(rows, null, where === 'None' ? 'No leftovers' : `Leftovers in the ${where.toLowerCase()}`); C.toast(where === 'None' ? 'Noted' : `In the ${where.toLowerCase()}${where === 'Fridge' ? ': eat within 3 days' : ''}`); } catch { C.toast('Could not save. Try again.'); }
 }
 function leftoverPanel() {
-  const t = today(), list = recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && (m.date === t || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date));
+  // today only once it is cooked or eaten (ticked, or "I made this"); yesterday's meals have passed
+  const t = today(), list = recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && ((m.date === t && (m.ate || (m.recipe && L.byId[m.recipe]?.lastCooked === t))) || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date));
   if (!list.length) return '';
   return panel('Any leftovers?', `<p class="lnone">Put what is left in the fridge or the freezer, so nothing goes to waste.</p><div class="lrows">${list.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe) || m.what)}</b><span>${esc([m.date === t ? 'today' : 'yesterday', m.slot.toLowerCase()].join(' · '))}</span></span><div class="dbtns"><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Fridge">Fridge</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Freezer">Freezer</button><button class="btn small ghost" data-act="leftover" data-id="${m.id}" data-v="None">None</button></div></div>`).join('')}</div>`);
 }
@@ -4321,12 +4536,12 @@ async function planSug(data, why) {
 
 // Use first: what goes off in the next 3 days, with recipes that use it
 function useFirstTop() {
-  const t = today(), soon = recs('ingredients').filter(i => i.stock && i.expires && i.expires >= t && i.expires <= addDays(t, 3) && i.location !== 'Vriezer').sort((a, b) => a.expires.localeCompare(b.expires) || azCmp(titleOf(a), titleOf(b)));
+  const t = today(), soon = recs('ingredients').filter(i => i.stock && i.location !== 'Vriezer' && ((i.expires && i.expires >= t && i.expires <= addDays(t, 3)) || i.useFirst)).sort((a, b) => a.expires.localeCompare(b.expires) || azCmp(titleOf(a), titleOf(b)));
   if (!soon.length) return '';
   const ids = new Set(soon.map(i => i.id));
   const rs = recs('recipes').filter(r => !r.noSug).map(r => [r, recHave(r)]).map(([r, h]) => [r, h, h.soon.filter(id => ids.has(id))]).filter(([, , u]) => u.length)
     .sort((a, b) => b[2].length - a[2].length || b[1].share - a[1].share || azCmp(titleOf(a[0]), titleOf(b[0]))).slice(0, 3);
-  const when = i => { const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
+  const when = i => { if (!i.expires) return 'marked use first'; const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
   const rec = ([r, h, u]) => { const s = sugMealFor(r.id);
     return `<div class="ufrec"><button class="ufmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc('Uses ' + u.map(id => titleOf(L.byId[id]).toLowerCase()).join(', '))}</span><span>${esc([h.total ? `${h.have} of ${h.total} at home` : '', mins(totalTime(r))].filter(Boolean).join(' · '))}</span></button>${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-ufplan="${r.id}">Plan one</button>`}</div>`; };
   return `<section class="panel usefirst"><div class="lph3"><h3 class="mh">⏳ Use first</h3></div><p class="lnone">${plural(soon.length, 'thing')} to use in the next 3 days, and what you can make with ${soon.length === 1 ? 'it' : 'them'}.</p>
@@ -4434,7 +4649,7 @@ function dealsPage(host) {
   const saved = fSum(offers.filter(o => num(o.was) > num(o.price)).map(o => ({ amount: num(o.was) - num(o.price) })));
   host.innerHTML = `${head('Deals')}<div class="ldeals">
   ${offers.length ? myDealsPanel(offers) + allDealsPanel(offers, saved) : ''}
-  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
+  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan for this week yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
@@ -4679,11 +4894,13 @@ function kitTonightHTML() {
   const stock = new Set(recs('ingredients').filter(i => i.stock).map(i => i.id));
   // nothing planned: three dinners you like as photo tiles, so the card is useful instead of empty
   const sug = () => { const l = recs('recipes').filter(x => !x.archived && ['Dinner', 'Soup', undefined, ''].includes(x.category)); const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0); return [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3); };
-  if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
+  if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); const fb = `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`; return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" data-fb="${esc(fb)}" onerror="this.outerHTML=this.dataset.fb">` : fb}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
   if (false) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
   const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? altMissNames(r, stock) : [];
-  return `<section class="panel ktonight"><div class="ktph" style="${ph ? '' : `background:linear-gradient(160deg,${toneOf(r || din)})`}">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${foodEmo(name)}</span>`}</div>
-    <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[r?.prep && `${r.prep} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
+  // the time is prep plus cook, like the recipe; the missing line says how many are already on the list, so it matches "Add N missing to list"
+  const mins = r ? totalTime(r) : 0, onList = r && miss.length ? Math.max(0, miss.length - altPlan(r).length) : 0;
+  return `<section class="panel ktonight"><div class="ktph" style="background:linear-gradient(160deg,${toneOf(r || din)})"><span>${foodEmo(name)}</span>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
+    <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[mins && `${mins} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}${onList ? ` (${onList} already on your list)` : ''}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
     <div class="dbtns">${r ? `<button class="btn small primary" data-act="open" data-id="${r.id}">👩‍🍳 Cook</button>` : ''}<button class="btn small" data-act="go" data-v="kitchen/meals">Swap</button></div></div></section>`;
 }
 function kitchenToday(host) {
@@ -4821,9 +5038,19 @@ function fState() {
   const accs = fAccs(), bal = new Map(accs.map(a => [a.id, fBalance(a)]));
   const safeAccs = accs.filter(a => a.safe && !isOwe(a)), safeIds = new Set(safeAccs.map(a => a.id));
   const inAcc = safeAccs.reduce((n, a) => n + (bal.get(a.id) || 0), 0);
-  const counts = o => !o.paid && !o.skipped && !potCovers(o) && (!o.bill.account || safeIds.has(o.bill.account));
+  // a bill saved up in a pot only leaves safe to spend alone when that pot sits outside safe to spend (a pot that counts
+  // already holds the money in inAcc), and one pot covers its bills one after another, never the same euros twice
+  const covered = new Set(), potLeft = new Map();
+  for (const o of fOccs(start, addDays(t, 120))) {
+    const p = !o.paid && !o.skipped && potOf(o.bill); if (!p || safeIds.has(p.id)) continue;
+    const left = potLeft.has(p.id) ? potLeft.get(p.id) : fBalance(p), a = num(o.amount) ?? billAmount(o.bill);
+    if (left == null) { covered.add(o.key); continue; }
+    if (left >= a) { covered.add(o.key); potLeft.set(p.id, left - a); } else potLeft.set(p.id, left);
+  }
+  const counts = o => !o.paid && !o.skipped && !covered.has(o.key) && (!o.bill.account || safeIds.has(o.bill.account));
   const occs = pay ? fOccs(start, addDays(pay, -1)) : fOccs(start, addDays(t, 30));
-  const due = occs.filter(counts), overdue = due.filter(o => o.date < t);
+  // every term that went by unpaid still needs a tick, also when a pot or another account pays it
+  const due = occs.filter(counts), overdue = occs.filter(o => !o.paid && !o.skipped && o.date < t);
   const billsBefore = fSum(due), until = inAcc - billsBefore - buf, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
   const checks = recs('fchecks'), lastCheck = checks.reduce((m, c) => (c.at || '') > m ? c.at : m, '');
   // no balance checked on any account that counts: there is no real number yet, so ask for a check instead of showing one
@@ -4833,7 +5060,7 @@ function fState() {
 async function fPayOcc(o, auto = false, real = null) {
   const b = o.bill, on = auto ? o.date : today();
   // a repeat that varies asks what it really cost, with the expected amount filled in
-  if (b.varies && !auto && real == null) { const v = num(String(prompt(`What did ${b.name} cost this time?`, (Math.round(o.amount * 100) / 100).toFixed(2)) ?? '').replace(/[\s€]/g, '').replace(',', '.')); if (v == null) return; real = v; }
+  if (b.varies && !auto && real == null) { const v = await askAmount({ title: `What did ${b.name} cost this time?`, label: 'Amount paid', value: Math.round(o.amount * 100) / 100, ok: 'Mark as paid' }); if (v == null) return; real = v; }
   if (real != null) o = { ...o, amount: real };
   try {
     const pot = b.pot && b.pot !== b.account && L.byId[b.pot]?.kind === 'faccounts' ? b.pot : '';
@@ -4994,11 +5221,13 @@ const fPrevMonth = (m, n = 1) => addMonths(m + '-01', -n).slice(0, 7);
 // a tile that leads somewhere: tap it (or press Enter) and the app opens the page with the details behind the number
 const goAttr = go => go ? ` data-act="go" data-v="${go}" role="link" tabindex="0"` : '';
 const fTile = (k, v, h, cls = '', go = '') => `<div class="tile${go ? ' tlink' : ''}"${goAttr(go)}><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="h">${h}</div></div>`;
+// saving and moving money between accounts are not spending, also when their category is not marked "Not spending"
+const fSaveCat = c => /sav|spaar|buffer|transfer|overboek/i.test(c?.name || '');
 function fPace() {
-  const ev = recs('ftx').filter(x => fEveryday(x) && x.date <= today()); if (!ev.length) return { pace: 0, days: 0 };
-  // the days you actually wrote something down, so time away doesn't water down your usual
-  const days = new Set(ev.map(x => x.date)).size;
-  return { pace: fSum(ev) / days, days };
+  const t = today(), all = recs('ftx').filter(x => fEveryday(x) && !fSaveCat(L.byId[x.category]) && x.date && x.date <= t); if (!all.length) return { pace: 0, days: 0 };
+  // everyday spending per calendar day over the last 90 days (or since the first purchase), as the forecast takes it off every day
+  const first = all.reduce((m, x) => x.date < m ? x.date : m, t), from = [first, addDays(t, -89)].sort()[1], days = diffDays(from, t) + 1;
+  return { pace: fSum(all.filter(x => x.date >= from)) / days, days };
 }
 function fProject(st, n, extra) {
   const pay = num(fset().payAmount) || 0, { pace, days } = fPace(), end = addDays(st.t, n);
@@ -5030,11 +5259,11 @@ function moneyForecast(host) {
   const st = fState(), n = L.fdays || 60, w = L.fwhat || (L.fwhat = { amount: 0, off: 7 });
   const extra = { amount: w.amount, date: addDays(st.t, w.off) }, { pts, pace, days } = fProject(st, n, extra);
   const low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]), last = pts[pts.length - 1];
-  host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next ${n} days</p><h1>Forecast</h1></div><div class="spacer"></div>${[30, 60, 90].map(d => `<button class="btn small ${d === n ? 'primary' : ''}" data-fdays="${d}">${d} days</button>`).join('')}</div>
+  host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next ${n} days</p><h1>Forecast</h1></div><div class="spacer"></div><div class="seg fseg" role="group" aria-label="Days ahead">${[30, 60, 90].map(d => `<button data-fdays="${d}" aria-pressed="${d === n}">${d} days</button>`).join('')}</div></div>
   <div class="tiles lt3">${fTile('Now', fSigned(st.inAcc), 'in the accounts that count')}${fTile('Lowest point', '<small class="vpre">about</small> ' + fEur0(Math.round(low.v)), `on ${esc(shortDate(low.d))}${low.v < st.buf ? `, ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}`, low.v < st.buf ? 'mneg' : '')}${fTile(`In ${n} days`, '<small class="vpre">about</small> ' + fEur0(Math.round(last.v)), 'on ' + esc(shortDate(last.d)))}</div>
   ${MP('Your balance, day by day', `${fChart2(pts, st.buf, { dots: true, ticks: true, h: 260 })}
     <p class="mlegend"><span><i class="mdotk"></i>bill or subscription</span><span><i class="mdotk debt"></i>debt payment</span><span><i class="mdotk in"></i>money in</span><span><i class="mdotk buy"></i>planned wish or what-if</span><span>- - - protected ${fEur0(st.buf)} (your buffer)</span></p>
-    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day ${st.pay ? 'until payday on ' + esc(shortDate(st.pay)) : 'for the next 30 days'} (today’s safe amount), then about ${eur(pace)} a day, your usual on the ${plural(days, 'day')} you tracked. Bills and pay land on their dates.</p>
+    <p class="mmuted">Assumes you spend ${fSigned(Math.max(0, st.perDay))} a day ${st.pay ? 'until payday on ' + esc(shortDate(st.pay)) : 'for the next 30 days'} (today’s safe amount), then about ${eur(pace)} a day, your everyday spending per day over the last ${plural(days, 'day')} (saving and transfers left out). Bills and pay land on their dates.</p>
     <div class="mwhatif"><p class="mwh"><b>What if I buy something?</b><span>Slide to try a purchase.</span></p>
       <label class="mslide"><span>How much</span><input type="range" min="0" max="2000" step="10" value="${w.amount}" data-fw="amount"><b data-fwv="amount">${fEur0(w.amount)}</b></label>
       <label class="mslide"><span>When</span><input type="range" min="0" max="${n}" step="1" value="${Math.min(w.off, n)}" data-fw="off"><b data-fwv="off">${esc(shortDate(extra.date))}</b></label></div>`)}
@@ -5063,7 +5292,7 @@ function moneyYear(host) {
   const max = Math.max(1, ...buckets.map(b => b.reg + b.odd)), avg = fSum(occ) / 12, big = buckets.reduce((m, b) => b.reg + b.odd > m.reg + m.odd ? b : m, buckets[0]);
   host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next 365 days</p><h1>Year</h1></div><div class="spacer"></div><button class="btn small primary" data-act="new" data-v="fbills">+ Add a yearly cost</button></div>
   <div class="tiles lt3">${fTile('Costs that don’t come monthly', eur(oddSum), 'in the next 365 days', '', 'money/repeats')}${fTile('Put aside each month', eur(oddSum / 12), 'covers every yearly cost on time')}${fTile('Already in pots', fEur0(inPots), 'kept out of safe to spend', 'mgood')}</div>
-  ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span>${esc(b.label)}</span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
+  ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span><em class="mlong">${esc(b.label)}</em><em class="mshort">${esc(fromISO(b.from).toLocaleDateString('en-GB', { month: 'narrow' }))}</em></span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
     <p class="mlegend"><span><i style="background:var(--c8)"></i>Every month</span><span><i style="background:var(--c7)"></i>Once in a while</span><span>- - - Average month, yearly costs included: ${eur(avg)}</span></p>
     <p class="mmuted">Your repeats come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
   ${MP('Pots for the big ones', bills.length ? `<div class="lrows">${bills.map(b => { const nx = fNext(b), months = nx ? Math.max(1, Math.round(diffDays(t, nx) / 30.4)) : 0; return `<div class="lrow mpot"><span class="lmain"><b>${esc(b.name)} <span class="mmuted">${eur(num(b.amount))}</span></b><span>${esc(fEvery(b))}${nx ? ` · due ${esc(shortDate(nx))}, in ${plural(months, 'month')}` : ''}${b.sink && months ? ` · put aside ${eur((num(b.amount) || 0) / months)} a month` : ''}</span></span><button class="btn small ${b.sink ? 'primary' : ''}" data-act="fsink" data-id="${b.id}">${b.sink ? 'Saving up' : 'Save up for it'}</button><button class="chip link" data-act="open" data-id="${b.id}">Edit</button></div>`; }).join('')}</div>` : quiet('No yearly costs yet.'))}`;
@@ -5116,7 +5345,7 @@ const fYears = months => months === Infinity ? 'never' : months < 12 ? plural(mo
 function fDebtFreeFill(fill) {
   const ds = recs('fdebts').filter(d => fDebtBal(d) > 0.005), all = ds.map(d => ({ d, bal: fDebtBal(d), ...fPayoff(fDebtBal(d), d.apr, num(d.payment) || 0) }));
   const last = all.reduce((m, x) => x.months > m ? x.months : m, 0);
-  fill.innerHTML = ds.length ? `<div class="tiles lt3">${fTile('Debt-free', last === Infinity ? 'Not on this pace' : fMonthName(fWhen(last)), last === Infinity ? 'a payment only covers the interest' : `in ${fYears(last)}`)}${fTile('Still owed', eur(fSum(all, 'bal')), plural(ds.length, 'debt'))}${fTile('Paid each month', eur(fSum(ds, 'payment')), 'in minimum payments')}</div>
+  fill.innerHTML = ds.length ? `<div class="tiles lt3">${fTile('Debt-free', last === Infinity ? 'Not on this pace' : fMonthName(fWhen(last)), last === Infinity ? 'a payment only covers the interest' : `in ${fYears(last)}`, 'vtxt')}${fTile('Still owed', eur(fSum(all, 'bal')), plural(ds.length, 'debt'))}${fTile('Paid each month', eur(fSum(ds, 'payment')), 'in minimum payments')}</div>
     <div class="panels">${all.map(x => panel(x.d.name, `<p class="lbig">${eur(x.bal)}</p><p class="mmuted">${num(x.d.payment) ? eur(num(x.d.payment)) + ' a month' : 'no monthly payment set'}${num(x.d.apr) ? ` · ${x.d.apr}% interest` : ''}</p><p class="dline"><span>Paid off</span><b>${x.months === Infinity ? 'not at this pace' : esc(fMonthName(fWhen(x.months)))}</b></p><p class="dline"><span>Interest still to pay</span><b>${x.interest === Infinity ? '–' : eur(x.interest)}</b></p>`)).join('')}</div>` : quiet('No debts. Nothing to pay off.');
 }
 function fMethodFill(fill) {
@@ -5210,8 +5439,10 @@ function moneyReviews(host) {
   const yIn = yd.reduce((n, x) => n + x.in, 0), yOut = yd.reduce((n, x) => n + x.out, 0);
   const jump = [['m-r-health', 'Money health'], ['m-r-went', 'Where the money went'], ['m-r-added', 'How the month added up'], ['m-r-against', 'Against last month'], ['m-r-12', '12 months'], ['m-r-year', 'This year'], ['m-r-wish', 'Wishlists']];
   host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">${isCur ? 'This month so far' : 'Looking back'}</p><h1>Months</h1></div><div class="spacer"></div><button class="iconbtn" data-rmon="1" aria-label="Previous month">${svg(P.left)}</button><b class="mmon">${esc(fMonthName(m))}</b><button class="iconbtn" data-rmon="-1" aria-label="Next month" ${isCur ? 'disabled' : ''}>${svg(P.right)}</button><button class="btn small" onclick="print()">Print</button></div>
-  ${(() => { const zeroDays = zero, top = most, went = d.out - prev.out, fmt = v => eur(Math.abs(v));
-    const good = [zeroDays >= 8 ? `${zeroDays} days without spending` : '', d.in > d.out ? `you had ${eur(d.in - d.out)} left over` : '', prev.out && went < 0 ? `${fmt(went)} less spent than the month before` : ''].filter(Boolean);
+  ${(() => { const zeroDays = zero, top = most, fmt = v => eur(Math.abs(v));
+    // a month that is still going is held against the same first days of the month before, not against the whole month
+    const prevOut = isCur ? fSum(prev.tx.filter(x => Number(String(x.date).slice(8, 10)) <= daysIn)) : prev.out, went = d.out - prevOut;
+    const good = [zeroDays >= 8 ? `${zeroDays} days without spending` : '', d.in > d.out ? `you had ${eur(d.in - d.out)} left over` : '', prevOut && went < 0 ? `${fmt(went)} less spent than ${isCur ? `the first ${plural(daysIn, 'day')} of last month` : 'the month before'}` : ''].filter(Boolean);
     const tip = top && d.out && top[1] / d.out > .3 ? `${esc(top[0])} was ${Math.round(top[1] / d.out * 100)}% of everything: look there first.` : zeroDays < 5 ? 'Try one day a week without spending.' : 'Put what you have left straight into a pot.';
     return d.out || d.in ? `<section class="panel mstory"><p class="mh">📖 ${isCur ? 'Your month so far' : 'Your month in short'}</p><p class="lbig">You spent ${eur(d.out)}${top ? `, most of it on <b>${esc(top[0])}</b> (${eur(top[1])})` : ''}.</p>${good.length ? `<p>✅ Good: ${esc(good.join(', '))}.</p>` : ''}<p>💡 ${tip}</p></section>` : ''; })()}
   <nav class="mjump">${jump.map(([id, l]) => `<button class="chip" data-jump="${id}">${l}</button>`).join('')}</nav>
@@ -5241,8 +5472,7 @@ function moneyReviews(host) {
    the pot bit by bit, and just before the bill goes out you move that amount to the account it is paid from.
    Money you put into a pot is a move to your own savings (category "Not spending"), money from a pot is a transfer. */
 const potOf = b => b.pot && L.byId[b.pot]?.kind === 'faccounts' ? L.byId[b.pot] : null;
-// a bill covered by its pot, as long as the pot holds enough (or you never checked its balance)
-const potCovers = o => { const p = potOf(o.bill); if (!p) return false; const bal = fBalance(p); return bal == null || bal >= (num(o.amount) ?? billAmount(o.bill)); };
+// (which bills a pot covers is worked out in fState, one bill after another)
 const perMonth = b => { const a = billAmount(b); return b.cadence === 'Yearly' ? a / 12 : b.cadence === 'Every N months' ? a / (num(b.every) || 1) : b.cadence === 'Weekly' ? a * 52 / 12 / (num(b.every) || 1) : a; };
 // every subscription with what it costs a year, and a heads-up before a free trial turns into a payment
 function subsPanel() {
@@ -5269,10 +5499,10 @@ function potsPanel() {
     return `<div class="mpot"><div class="mpoth"><b>${esc(p.name)}</b><span>${bal == null ? 'balance not checked' : eur(bal)}</span></div>
       ${goal ? `<span class="tbar"><i style="width:${Math.min(100, 100 * (bal || 0) / goal)}%"></i></span><span class="lnone">${eur(bal || 0)} of ${eur(goal)}</span>` : ''}
       ${bills.length ? `<p class="lnone">For ${esc(bills.map(b => b.name).join(', '))} · put about <b>${eur(need)}</b> in a month</p>` : '<p class="lnone">No repeats linked yet. Open a repeat and pick this pot under "Saved up in pot".</p>'}
-      ${next ? `<p class="dline"><span>Next: ${esc(next.b.name)}, ${esc(relDay(next.d))}</span><b class="${short ? 'mneg' : ''}">${eur(amt)}${short ? ` · ${eur(short)} short` : ''}</b></p>
+      ${next ? `<p class="dline"><span>Next: ${esc(next.b.name)}, ${esc(relDay(next.d))}</span><b class="mpotamt ${short ? 'mneg' : ''}"><span>${eur(amt)}</span>${short ? ` <span>· ${eur(short)} short</span>` : ''}</b></p>
         <button class="btn small" data-act="potmove" data-id="${p.id}" data-v="${esc(next.b.id)}">Move ${eur(amt)} out on ${esc(shortDate(moveOn))}</button>` : ''}</div>`;
   }).join('');
-  return MP('Pots', body + '<p class="lnone">Repeats saved up in a pot don’t take from safe to spend. Put money into a pot with a category that is “Not spending”; moving it back out is a transfer, not income.</p>', mLink('Repeats', 'money/repeats'), 'pots');
+  return MP('Pots', body + '<p class="lnone">Repeats saved up in a pot outside safe to spend don’t take from safe to spend. A pot that counts in safe to spend already holds the money, so its repeats do. Put money into a pot with a category that is “Not spending”; moving it back out is a transfer, not income.</p>', mLink('Repeats', 'money/repeats'), 'pots');
 }
 /* ---------- money coach: the Sunday money date, year costs in pots, the payday plan, the emergency fund, the month in money ----------
    Rules on her own data, no AI. All of it only suggests: a pot, a plan or a fun amount counts once she taps it.
@@ -5597,7 +5827,7 @@ function moneyToday(host) {
   for (const x of monthTx) { const b = x.bill ? L.byId[x.bill.split('@')[0]] : null; const k = x.debt ? 'Debt' : b ? (b.type === 'Subscription' ? 'Subscriptions' : b.type === 'Debt' ? 'Debt' : 'Bills') : (relName(x.category) || 'Other'); groups.set(k, (groups.get(k) || 0) + (num(x.amount) || 0)); }
   const COLS = ['var(--c1)', 'var(--c6)', 'var(--c3)', 'var(--c2)', 'var(--c4)', 'var(--c5)', 'var(--c7)', 'var(--c8)'];
   const parts = [...groups.entries()].sort((a, b) => b[1] - a[1]).map(([k, v], i) => ({ k, v, c: COLS[i % COLS.length] })), mTot = fSum(monthTx);
-  const went = parts.length ? `<div class="mwent"><div class="mdwrap">${fDonut(parts)}<p><b>${fEur0(mTot)}</b><span>${pLabel}</span></p></div><div class="mleg">${parts.slice(0, 7).map(p => `<p><i style="background:${p.c}"></i><span>${esc(p.k)}</span><b>${Math.round(100 * p.v / (mTot || 1))}%</b></p>`).join('')}</div></div>` : quiet(`Nothing spent ${pLabel} yet.`);
+  const went = parts.length ? `<div class="mwent"><div class="mdwrap">${fDonut(parts)}<p><b>${fEur0(mTot)}</b><span>all out ${pLabel}</span></p></div><div class="mleg">${parts.slice(0, 7).map(p => `<p><i style="background:${p.c}"></i><span>${esc(p.k)}</span><b>${Math.round(100 * p.v / (mTot || 1))}%</b></p>`).join('')}</div></div>` : quiet(`Nothing spent ${pLabel} yet.`);
   /* run to payday and last 7 days */
   const runDays = st.pay ? Array.from({ length: diffDays(st.start, st.pay) }, (_, i) => addDays(st.start, i)) : [];
   const run = st.pay ? `<div class="mdots">${runDays.map(d => `<i class="${d < t ? 'past' : d === t ? 'now' : ''}"></i>`).join('')}<i class="pay" title="Payday"></i></div>
@@ -5620,7 +5850,7 @@ function moneyToday(host) {
   const spendCats = recs('fcats').filter(c => !c.nospend).map(c => ({ c, s: fSum(payTx.filter(x => x.category === c.id)), b: num(c.budget) || 0 })).filter(x => x.s > 0 || x.b > 0).sort((a, b) => b.s - a.s || b.b - a.b);
   const unsorted = fSum(payTx.filter(x => !x.category || !L.byId[x.category]));
   const catBtn = c => `<button data-act="open" data-id="${c.id}">${esc(titleOf(c))}</button>`;
-  const bars = spendPay > 0 || spendCats.length ? `<div class="vsplit"><div>${vDonut([...spendCats.map(({ c, s }) => ({ label: titleOf(c), v: s })), ...(unsorted ? [{ label: 'Not sorted', v: unsorted, none: true }] : [])], { unit: 'this pay', empty: 'Nothing spent this pay yet.' })}</div>
+  const bars = spendPay > 0 || spendCats.length ? `<div class="vsplit"><div>${vDonut([...spendCats.map(({ c, s }) => ({ label: titleOf(c), v: s })), ...(unsorted ? [{ label: 'Not sorted', v: unsorted, none: true }] : [])], { unit: 'everyday', empty: 'Nothing spent this pay yet.' })}</div>
     <div>${lTbl(['Category', 'Budget', 'Spent', 'Left'], [...spendCats.map(({ c, s, b }) => [catBtn(c), b ? fEur0(b) : '–', eur(s), b ? `<span class="${s > b ? 'mneg' : ''}">${fSigned(b - s)}</span>` : '–']), ...(unsorted ? [['<button data-act="funsorted">Not sorted</button>', '–', eur(unsorted), '–']] : [])], ['All', fEur0(fSum(spendCats.map(x => ({ amount: x.b })))), eur(spendPay), (() => { const B = spendCats.reduce((n, x) => n + x.b, 0); return B ? `<span class="${spendPay > B ? 'mneg' : ''}">${fSigned(B - spendPay)}</span>` : '–'; })()])}</div></div>` : quiet('Nothing spent this pay yet.');
   /* month by month: money in against money out, own transfers and moved money left out */
   const mm = lastMonths(12).map(m => ({ ...m, in: 0, out: 0 }));
@@ -5628,22 +5858,24 @@ function moneyToday(host) {
   for (const i of recs('fincome')) { if (i.transfer || i.confirmed === false) continue; const m = mm.find(y => y.key === (i.date || '').slice(0, 7)); if (m) m.in += num(i.amount) || 0; }
   const IO = [{ k: 'in', label: 'Money in', color: 'var(--c2)' }, { k: 'out', label: 'Money out', color: 'var(--c1)' }];
   const yIn = mm.reduce((n, m) => n + m.in, 0), yOut = mm.reduce((n, m) => n + m.out, 0);
-  const monthly = mm.some(m => m.in || m.out) ? `${vCols(mm, IO)}<p class="mmuted">12 months: <b>${fEur0(yIn)}</b> in, <b>${fEur0(yOut)}</b> out · <b class="${yIn - yOut < 0 ? 'mneg' : 'mgood'}">${fSigned(yIn - yOut)}</b> left over.</p>
+  const monthly = mm.some(m => m.in || m.out) ? `${vCols(mm, IO)}<p class="mmuted">12 months: <b>${fEur0(yIn)}</b> in, <b>${fEur0(yOut)}</b> out · ${yIn - yOut < 0 ? `<b class="mneg">${eur(yOut - yIn)}</b> short` : `<b class="mgood">${fSigned(yIn - yOut)}</b> left over`}.</p>
     ${asTable(lTbl(['Month', 'In', 'Out', 'Left'], mm.slice().reverse().map(m => [`${m.label} ${m.title}`, eur(m.in), eur(m.out), `<span class="${m.in - m.out < 0 ? 'mneg' : ''}">${fSigned(m.in - m.out)}</span>`]), ['12 months', eur(yIn), eur(yOut), fSigned(yIn - yOut)]))}` : quiet('Money in and out shows up here month by month.');
   /* biggest spending this pay: the largest purchases and the shops where most goes */
   const big = payTx.filter(x => num(x.amount) > 0).sort((a, b) => num(b.amount) - num(a.amount)).slice(0, 8);
-  const shopMap = new Map(); for (const x of payTx) { const k = norm(x.name || ''); if (!k) continue; const g = shopMap.get(k) || { label: x.name, n: 0, v: 0 }; g.n++; g.v += num(x.amount) || 0; shopMap.set(k, g); }
+  // one shop, one bar: payment prefixes (MOL*, CCV*, Zettle_), store numbers, B.V. and bank cut-offs left out
+  const shopOf = n => { const k = shopOfTx(n); if (k) return [norm(k), k]; const c = String(n || '').replace(/^(mol|ccv|sumup|zettle|izettle|sq|bck|rap|pay\.nl|mollie|adyen|paypal)\s*[*_.]+\s*/i, '').replace(/\.{2,}.*$/, '').replace(/\bb\.?v\.?(?=\s|$)|\d+/gi, '').replace(/\s+/g, ' ').trim() || String(n || ''); return [norm(c).split(' ').find(w => w.length > 2 && !/^(the|het|een)$/.test(w)) || norm(c), c]; };
+  const shopMap = new Map(); for (const x of payTx) { const [k, label] = shopOf(x.name); if (!k) continue; const g = shopMap.get(k) || { label, n: 0, v: 0 }; if (label.length < g.label.length) g.label = label; g.n++; g.v += num(x.amount) || 0; shopMap.set(k, g); }
   const shopsTop = [...shopMap.values()].sort((a, b) => b.v - a.v).slice(0, 8);
   const biggest = big.length ? `<div class="vsplit"><div><p class="dsub">Largest purchases</p>${lTbl(['What', 'Date', 'Amount'], big.map(x => [`<button data-act="open" data-id="${x.id}">${esc(x.name || 'Purchase')}</button>${x.category && L.byId[x.category] ? `<br><small class="lnone">${esc(relName(x.category))}</small>` : ''}`, esc(shortDate(x.date)), eur(num(x.amount))]))}</div>
     <div><p class="dsub">Where the most goes</p>${vHBars(shopsTop.map(g => ({ label: g.label, v: g.v, sub: plural(g.n, 'time') })), { color: 'var(--c6)' })}</div></div>` : quiet('Nothing spent this pay yet.');
   const recent = every.filter(x => x.date <= t).sort((a, b) => (b.date + fSeq(b)).localeCompare(a.date + fSeq(a))).slice(0, 2);
   const chipRow = `<div class="mchips">${recent.map(x => `<button class="chip mrecent" data-act="frepeat" data-id="${x.id}">${esc(x.name || 'Again')} ${eur(num(x.amount))}</button>`).join('')}${chips.map(c => `<button class="chip" data-act="fchip" data-id="${c.id}">${esc(titleOf(c))} ${eur(num(c.amount))}</button>`).join('')}</div>`;
   const pts = fProject(st, 30).pts, low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]);
-  const jump = [['m-safe', 'Safe to spend'], ['m-look', 'Worth a look'], ['m-wins', 'Small wins'], ['m-next', 'Next 30 days'], ['m-pay', 'Payments coming'], ['m-days', fMode() === 'pay' && st.pay ? 'Every day this pay' : 'Every day this month'], ['m-went', 'Where the money went'], ['m-paid', 'Recently paid'], ['m-net', 'Goals, debt, net worth'], ['m-cats', 'Per category'], ['m-months', 'Month by month'], ['m-big', 'Biggest spending'], ...(allWishes().length || wishBudget() ? [['m-wish', 'Wishlists']] : []), ...(recs('faccounts').some(x => x.type === 'Pot') ? [['m-pots', 'Pots']] : []), ...(recs('fbills').some(b => b.type === 'Subscription' && b.active !== false) ? [['m-subs', 'Subscriptions']] : [])];
+  const jump = [['m-safe', 'Safe to spend'], ...(st.overdue.length ? [['m-look', 'Worth a look']] : []), ['m-wins', 'Small wins'], ['m-next', 'Next 30 days'], ['m-pay', 'Payments coming'], ['m-days', fMode() === 'pay' && st.pay ? 'Every day this pay' : 'Every day this month'], ['m-went', 'Where the money went'], ['m-paid', 'Recently paid'], ['m-net', 'Goals, debt, net worth'], ['m-cats', 'Per category'], ['m-months', 'Month by month'], ['m-big', 'Biggest spending'], ...(allWishes().length || wishBudget() ? [['m-wish', 'Wishlists']] : []), ...(recs('faccounts').some(x => x.type === 'Pot') ? [['m-pots', 'Pots']] : []), ...(recs('fbills').some(b => b.type === 'Subscription' && b.active !== false) ? [['m-subs', 'Subscriptions']] : [])];
   host.innerHTML = `<div class="viewhead dviewhead"><h1>${esc(window.APP_GREETING?.().hello || (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'))}</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span><div class="spacer"></div><button class="btn small" data-act="fcheck">Check my money</button><button class="btn small primary" data-act="new" data-v="ftx">+ Add spending</button></div>
   ${fDupNote()}${sortCardHTML('money')}<nav class="mjump" aria-label="On this page">${jump.map(([id, l]) => `<button class="chip" data-jump="${id}">${l}</button>`).join('')}</nav>
   <div class="mtop">${safe}${MP('Small wins', `${wins.join('')}<p class="lnone">${nWin ? `${nWin} down. That counts.` : 'Start with one.'}${streak > 1 ? ` 🔥 ${streak} days in a row.` : ''}</p>`, `<span class="lnone">${nWin} of ${W.picks.length}</span>`, 'wins')}</div>
-  ${MP('Worth a look', st.overdue.length ? `<div class="lrows">${st.overdue.map(o => `<div class="lrow mlook"><span class="lmain"><b>${esc(o.bill.name)} was due ${esc(shortDate(o.date))}</b><span>${esc(o.type)} · ${eur(o.amount)}</span></span><button class="btn small" data-act="fpay" data-v="${o.key}">Mark paid</button><button class="chip link" data-act="fskip" data-v="${o.key}">Skip</button></div>`).join('')}</div>` : quiet('Nothing needs a look.'), `<span class="lnone">${plural(st.overdue.length, 'thing')}</span>`, 'look')}
+  ${st.overdue.length ? MP('Worth a look', `<div class="lrows">${st.overdue.map(o => `<div class="lrow mlook"><span class="lmain"><b>${esc(o.bill.name)} was due ${esc(shortDate(o.date))}</b><span>${esc(o.type)} · ${eur(o.amount)}</span></span><button class="btn small" data-act="fpay" data-v="${o.key}">Mark paid</button><button class="chip link" data-act="fskip" data-v="${o.key}">Skip</button></div>`).join('')}</div>`, `<span class="lnone">${plural(st.overdue.length, 'thing')}</span>`, 'look') : ''}
   ${fcMoneyTodayHTML()}
   <div class="mrow2">${MP('Next 30 days', `${fChart(pts, st.buf, st.pay)}<p class="mmuted">Lowest point about <b>${fEur0(Math.round(low.v))}</b> on ${esc(shortDate(low.d))}${low.v < st.buf ? ` · ${eur(st.buf - low.v)} below your protected ${fEur0(st.buf)}` : ''}${st.pay ? ` · Payday <b>${esc(shortDate(st.pay))}</b>` : ''}</p>`, '', 'next')}
     ${MP('Coming up', upcoming.length ? `<div class="mlist">${upcoming.map(o => `<button class="mup" data-act="open" data-id="${o.bill.id}"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><span class="lmain"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></span><b>${eur(o.amount)}</b></button>`).join('')}</div>` : quiet('No repeats coming up.'), mLink('All repeats', 'money/repeats'))}</div>
@@ -6281,6 +6513,8 @@ document.addEventListener('click', e => {
   const mv = e.target.closest?.('[data-trmove]'); if (mv) { const [pid, d] = mv.dataset.trmove.split('|'), p = L.byId[pid]; if (p) { const nx = addDays(d, 1); save(p, { skip: [...new Set([...[].concat(p.skip || []), d])], dates: [...new Set([...[].concat(p.dates || []), nx])], times: { ...(p.times || {}), [nx]: (p.times || {})[d] || p.time || '' } }).then(() => { C.toast('Moved to tomorrow'); C.render(); }); } }
 });
 // Today: what is planned today, at its time, with Start and Move to tomorrow; today's suggestions with Accept, Other, Skip
+// a morning or afternoon routine at night is missed: from the evening on it offers Tomorrow instead of Start
+const rtnMissed = o => { const m = hmToMin(o.time); return m != null && dpPart(nowMin()) === 'evening' && dpPart(m) !== 'evening'; };
 function rtnToday() {
   setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
   const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t), skipM = C.prefs().rtnSugSkip || [];
@@ -6288,7 +6522,7 @@ function rtnToday() {
   if (!l.length && !sm.length) return '';
   return `<section class="panel tblk trtn" data-tblk="routines"><div class="lph3"><h3 class="mh">Routines today</h3><button class="chip link" data-act="go" data-v="care/routines">All ›</button></div>
     ${l.map(o => o.sug ? `<div class="trrow sug"><span>✨ ${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>suggestion${o.time ? ' · ' + esc(o.time) : ''}</small></span>${sugBtns(o.p.id)}</div>`
-      : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, o.r.cycle ? nightLabel(cycNight(o.r, t)) : '', `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb"><button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button><button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
+      : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, o.r.cycle ? nightLabel(cycNight(o.r, t)) : '', `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : rtnMissed(o) ? 'missed' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb">${rtnMissed(o) ? '' : `<button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button>`}<button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
     ${mg.map(m => `<div class="trrow sug"><span>🔗 <b>Put ${esc(titleOf(m.inner))} in ${esc(titleOf(m.outer))}?</b><small>Both are in your ${m.part}: then it is one routine</small></span><span class="sugbtns"><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" aria-label="Combine">✓</button><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" data-no="1" aria-label="Keep apart">✕</button></span></div>`).join('')}
     ${sm.map(m => `<div class="trrow sug"><span>✨ 🍽 <b>${esc(titleOf(m))}</b><small>${esc(m.slot || 'Meal')} suggestion</small></span>${sugBtns(m.id)}</div>`).join('')}</section>`;
 }
@@ -6385,7 +6619,7 @@ function careOverview(host) {
   const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
   let cy = null; try { cy = cycleStats(); } catch {}
   const sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
-  const line = [rt.length ? `${done} of ${rt.length} routines done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
+  const line = [rt.length ? `${done} of ${rt.length} ${rt.length === 1 ? 'routine' : 'routines'} done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
   const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
   const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
   const nails = (() => { try { const ls = lastNailSet(); if (!ls) return 'no set logged'; const due = nailFillDays() - diffDays(ls.date, t); return due > 0 ? `fill in ${plural(due, 'day')}` : 'time for a fill'; } catch { return ''; } })();
@@ -6597,7 +6831,7 @@ function groceryFill(fill) {
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
   const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
-  g.innerHTML = (items.length ? `<button class="btn primary stgo" data-storemode>🛒 I'm in the store</button>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
+  g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
     : quiet('Your list is empty. Add things above, or use “Add missing to list” on a recipe.'));
   sugs(fill, fill.querySelector('.lqadd input').value);
@@ -6812,7 +7046,7 @@ KINDS.recipes.filters.push(['taste', 'Your taste']);
 // tonight's dinner on Kitchen Today the full check, and Recipes the taste line on top
 (() => {
   const gr = PAGES['kitchen/groceries']?.segs?.find(s => s.key === 'list');
-  if (gr?.fill) { const g0 = gr.fill; gr.fill = (fill, page) => { g0(fill, page); try { const g = fill.querySelector('[data-glist]'), html = cheapShopHTML(recs('ingredients').filter(i => i.list)); if (g && html) { const st = g.querySelector('.stgo'); st ? st.insertAdjacentHTML('afterend', html) : g.insertAdjacentHTML('afterbegin', html); } } catch (e) { console.error(e); } }; }
+  if (gr?.fill) { const g0 = gr.fill; gr.fill = (fill, page) => { g0(fill, page); try { const g = fill.querySelector('[data-glist]'), html = cheapShopHTML(recs('ingredients').filter(i => i.list)); if (g && html) { const st = g.querySelector('.stgorow') || g.querySelector('.stgo'); st ? st.insertAdjacentHTML('afterend', html) : g.insertAdjacentHTML('afterbegin', html); } } catch (e) { console.error(e); } }; }
   const wk = PAGES['kitchen/meals']?.segs?.find(s => s.key === 'week');
   if (wk?.fill) { const f0 = wk.fill; wk.fill = (fill, page) => { f0(fill, page); try { fill.querySelectorAll('.lweek .lslot .chip[data-act="open"][data-id]').forEach(b => { const m = L.byId[b.dataset.id]; if (m?.kind === 'meals') b.insertAdjacentHTML('beforeend', pcheckHTML(m, { mini: true })); }); } catch (e) { console.error(e); } }; }
   const kt = PAGES['kitchen/today'];
@@ -6937,7 +7171,7 @@ function openRecipe(r) {
       <div class="lrbody">
         <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : ''].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
-        ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
+        ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
@@ -7317,7 +7551,7 @@ function cookMode(r, f = 1) {
 function planRecipe(r) {
   const sh = C.sheet({
     title: 'Plan ' + (r.name || 'recipe'),
-    body: `<div class="form"><div class="field"><label for="pl-d">Day</label><input id="pl-d" type="date" value="${today()}"></div><div class="field"><label for="pl-s">Meal</label><select id="pl-s">${MEALS.map(s => `<option ${s === (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : 'Dinner') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`,
+    body: `<div class="form"><div class="field"><label for="pl-d">Day</label>${dateTileHTML({ id: 'pl-d', value: today() })}</div><div class="field"><label for="pl-s">Meal</label><select id="pl-s">${MEALS.map(s => `<option ${s === (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : 'Dinner') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`,
     foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to meal plan</button>`
   });
   sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#pl-d').value || today(); create('meals', { date: d, slot: sh.querySelector('#pl-s').value, recipe: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
@@ -8147,7 +8381,7 @@ function buyWish(kind, id) {
   const sh = C.sheet({
     title: 'Bought ' + w.name,
     body: `<div class="form"><div class="field"><label for="wb-p">Price paid</label><input id="wb-p" type="text" inputmode="decimal" step="any" value="${w.price || ''}"></div>
-      <div class="field"><label for="wb-d">Date</label><input id="wb-d" type="date" value="${today()}"></div>
+      <div class="field"><label for="wb-d">Date</label>${dateTileHTML({ id: 'wb-d', value: today() })}</div>
       <div class="field full"><label for="wb-a">Paid from</label><select id="wb-a">${accs.map(a => `<option value="${a.id}" ${a.id === main?.id ? 'selected' : ''}>${esc(a.name || 'Account')}</option>`).join('')}</select></div></div>
       <p class="lnone">This writes the purchase down in Finance with the tag wishlist (your sort rules pick the category) and moves the wish to bought. One step to undo.</p>`,
     foot: `<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-wbuy>Save</button>`
@@ -8338,8 +8572,8 @@ function invMigrate() {
 async function invBuy(id, optId) {
   const r = L.byId[id]; if (!r) return;
   const o = optId && L.byId[optId], guess = num(o?.price) ?? num(r.price) ?? num(r.budget) ?? '';
-  const v = prompt(`What did you pay for ${r.name}${o ? ` (${o.name})` : ''}?`, guess); if (v === null) return;
-  const paid = num(String(v).replace(',', '.')), d = today();
+  const paid = await askAmount({ title: `What did you pay for ${r.name}${o ? ` (${o.name})` : ''}?`, label: 'Price paid', value: guess, ok: 'Bought' }); if (paid === undefined) return;
+  const d = today();
   const rows = [{ id: r.id, kind: 'inventory', data: { ...dataOf(r), status: 'Gekocht', bought: r.bought || d, ...(paid != null ? { price: paid } : {}), ...(o ? { chosen: o.id, shop: r.shop || o.shop, url: r.url || o.url, photo: r.photo || o.photo } : {}) } }];
   for (const x of invOpts(r.id)) if (!o || x.id !== o.id) rows.push({ id: x.id, kind: 'invopts', data: { ...dataOf(x), archived: true } });
   if (o) rows.push({ id: o.id, kind: 'invopts', data: { ...dataOf(o), chosenFor: true, archived: false } });
@@ -8450,13 +8684,13 @@ function invAnalysis(fill) {
   const noBudget = open.filter(r => invBudget(r) == null).length + mcOpen.filter(c => num(c.budget) == null).length;
   const m = moveMonth(), months = Math.max(1, (Number(m.slice(0, 4)) - new Date().getFullYear()) * 12 + Number(m.slice(5, 7)) - (new Date().getMonth() + 1));
   const g = moveGoal(), saved = num(g?.saved) || 0, perMonth = Math.max(0, toGo - saved) / months;
-  const diff = done.filter(r => num(r.budget) != null && num(r.price) != null).map(r => [r, num(r.price) - num(r.budget)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const diff = done.filter(r => invBudget(r) != null && num(r.price) != null).map(r => [r, num(r.price) - invBudget(r)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const over = diff.reduce((n, [, d]) => n + d, 0);
   const usedSaved = done.filter(r => r.chosen && L.byId[r.chosen]?.used && invBudget(r) != null && num(r.price) != null).reduce((n, r) => n + Math.max(0, invBudget(r) - num(r.price)), 0);
   const rooms = [...new Set(l.map(r => r.room || 'Overig'))].sort((a, b) => ROOMS.indexOf(a) - ROOMS.indexOf(b));
   const bar = (a, b) => `<div class="dbar"><i style="width:${b ? Math.min(100, 100 * a / b) : 0}%"></i></div>`;
   const monthName = fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  fill.innerHTML = `${!l.length ? invEmpty() : ''}<div class="tiles">${fTile('Still needed', fEur0(toGo), noBudget ? `${plural(noBudget, 'thing', 'things')} without a budget` : 'everything has a budget')}${fTile('Already spent', fEur0(spent), `${done.length} of ${l.length} products bought`)}${fTile('Save per month', fEur0(perMonth), `until ${monthName}${saved ? `, ${eur(saved)} already saved` : ''}`)}${fTile('Budget vs paid', (over > 0 ? '+' : over < 0 ? '−' : '') + fEur0(Math.abs(over)), over > 0 ? 'over budget on what you bought' : over < 0 ? 'under budget on what you bought' : 'exactly on budget')}</div>
+  fill.innerHTML = `${!l.length ? invEmpty() : ''}<div class="tiles">${fTile('Still needed', fEur0(toGo), noBudget ? `${plural(noBudget, 'thing', 'things')} without a budget` : 'everything has a budget')}${fTile('Already spent', fEur0(spent), `${done.length} of ${l.length} products bought`)}${fTile('Save per month', fEur0(perMonth), `until ${monthName}${saved ? `, ${eur(saved)} already saved` : ''}`)}${fTile('Budget vs paid', (over > 0 ? '+' : over < 0 ? '−' : '') + fEur0(Math.abs(over)), over > 0 ? 'over budget on what you bought' : over < 0 ? 'under budget on what you bought' : diff.length ? 'exactly on budget' : 'nothing bought with a budget yet')}</div>
   <div class="panels">
     ${panel('By room', `<div class="lrows">${rooms.map(room => { const rs = l.filter(r => (r.room || 'Overig') === room), d = rs.filter(r => invStatus(r) === 'Gekocht'); return `<div class="lrow iroom"><span class="lmain"><b>${esc(room)}</b><span>${d.length} of ${rs.length} bought · ${eur(invSum(d, 'price'))} paid · ${eur(rs.filter(r => INV_WANT.includes(invStatus(r))).reduce((n, r) => n + (invBudget(r) || 0), 0))} still needed</span>${bar(d.length, rs.length)}</span></div>`; }).join('')}</div>`)}
     ${panel('Moving costs', mc.length ? `<div class="lrows">${MOVE_TYPES.filter(t => mc.some(c => (c.type || 'Overig') === t)).map(t => { const cs = mc.filter(c => (c.type || 'Overig') === t); return `<div class="lrow"><span class="lmain"><b>${esc(t)}</b><span>${cs.filter(c => c.paid).length} of ${cs.length} paid · budget ${eur(invSum(cs, 'budget'))}</span></span></div>`; }).join('')}</div>` : quiet('No moving costs yet. Deposit, moving van, paint and connections come with the starter list.'))}
@@ -8505,15 +8739,15 @@ function homeToday(host) {
   const q15 = []; let mm = 0; for (const c of chores) { const m = num(c.mins) || 10; if (mm + m <= 15 || !q15.length) { q15.push(c); mm += m; } }
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
   host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>${hmHomeCards()}
-  <div class="panels kpanels">
+  <div class="panels kpanels hmpanels">
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
-      return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? inv.length + ' things' : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
+      return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? plural(inv.length, 'thing') : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
     ${wty.length ? panel('Warranty ending', `<div class="lrows">${wty.map(i => `<div class="lrow"><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b><span>warranty until ${esc(niceDate(i.warranty))} · ${esc(relDay(i.warranty))}${i.receipt ? ' · receipt saved' : ' · no receipt yet'}</span></button></div>`).join('')}</div><p class="lnone">Something broken? Claim it before the date.</p>`, ['home/inventory', 'Inventory']) : ''}
     ${panel('Chores due', chores.length ? `<div class="lrows">${chores.slice(0, 10).map(row).join('')}</div>` : quiet(recs('chores').length ? 'All caught up.' : 'Add your chores with how often they need doing; they come back here when they’re due.'), ['home/chores', 'All chores'])}
     ${doneToday.length ? panel('Done today', `<div class="lrows">${doneToday.map(row).join('')}</div>`) : ''}
-    ${panel('Plants to water', plants.length ? `<div class="lrows">${plants.map(row).join('')}</div>` : quiet(recs('plants').length ? 'Every plant has had water.' : 'Add your plants and how often they need water.'), ['home/plants', 'All plants'])}
-    ${panel('Repairs and jobs', reps.length ? `<div class="lrows">${reps.slice(0, 6).map(row).join('')}</div>` : quiet('Nothing to fix.'), ['home/repairs', 'All repairs'])}
-    ${panel('Still to buy', wish.length ? `<p class="lbig">${plural(wish.length, 'thing')}</p><p class="lnone">${must.length} must-have${must.length === 1 ? '' : 's'}${wishCost ? ', about ' + eur(wishCost) + ' for what has a price' : ''}.</p><div class="lrows">${must.slice(0, 5).map(row).join('')}</div>` : `<p class="lnone">${inv.length ? `You own ${plural(inv.length, 'thing')}${worth ? ' worth ' + eur(worth) : ''}.` : 'Keep track of what you own and what you still want for the house.'}</p>`, ['home/inventory', 'Open inventory'])}
+    ${recs('plants').length ? panel('Plants to water', plants.length ? `<div class="lrows">${plants.map(row).join('')}</div>` : quiet('Every plant has had water.'), ['home/plants', 'All plants']) : ''}
+    ${recs('repairs').length ? panel('Repairs and jobs', reps.length ? `<div class="lrows">${reps.slice(0, 6).map(row).join('')}</div>` : quiet('Nothing to fix.'), ['home/repairs', 'All repairs']) : ''}
+    ${panel('Still to buy', wish.length ? `<p class="lbig">${plural(wish.length, 'thing')}</p><p class="lnone">${must.length} must-have${must.length === 1 ? '' : 's'}${wishCost ? ', about ' + eur(wishCost) + ' for what has a price' : ''}.</p><div class="lrows">${must.slice(0, 5).map(row).join('')}</div>` : `<p class="lnone">${inv.length ? `You own ${plural(inv.length, 'thing')}${worth ? ' worth ' + eur(worth) : ''}.` : 'Keep track of what you own and what you still want for the house.'}</p>`, ['home/inventory', 'Open moving list'])}
   </div>`;
 }
 
@@ -8530,7 +8764,7 @@ const hmLogRoom = c => { const s = [].concat(c?.space || [])[0]; return s ? room
 
 // 1. I have 5, 15 or 30 minutes: the most overdue chores that fit, by their own minutes (5 when not set)
 const hmOver = (c, t = today()) => c.last ? diffDays(addDays(c.last, FREQ[c.freq] || 7), t) : 999;
-const hmMinsOf = c => num(c.mins) || 5;
+const hmMinsOf = c => num(c.mins) || 10;
 function hmPick(budget, t = today()) {
   const due = recs('chores').filter(c => choreDue(c) <= t && c.last !== t).sort((a, b) => hmOver(b, t) - hmOver(a, t) || hmMinsOf(a) - hmMinsOf(b));
   const out = []; let m = 0; for (const c of due) { if (m + hmMinsOf(c) <= budget) { out.push(c); m += hmMinsOf(c); } }
@@ -8589,7 +8823,7 @@ function hmLaundryCard(onToday) {
     : `<p class="hmbig">🧺 No drying day outside the next 3 days</p><p class="lnone">Use the rack inside, near an open window, and wash a smaller load.</p>`;
   const sugRow = has ? `<div class="hmsug"><span>💡 Suggested: laundry on <b>${esc(hmDayWord(sug.date))}</b></span><span class="spacer"></span><button class="btn small primary" data-hmlaundry="yes">Accept</button><button class="btn small" data-hmlaundry="skip">Skip</button></div>`
     : best ? `<div class="hmfoot"><span class="spacer"></span><button class="btn small" data-hmlaundry="plan" data-d="${best.d}">Plan laundry</button></div>` : '';
-  const bedRow = `<div class="hmrow"><span class="hmemo">🛏</span><span class="hmmain"><b>Fresh bedding every 2 weeks</b><small>${bed.last ? `last changed ${esc(shortDate(bed.last))}` : 'not logged yet'} · ${bed.on ? 'due now' : 'next ' + esc(relDay(bed.due))}</small></span>${bed.on ? `<button class="btn small" data-hmbed>Changed ✓</button>` : ''}</div>`;
+  const bedRow = `<div class="hmrow"><span class="hmemo">🛏</span><span class="hmmain"><b>Fresh bedding ${esc(bed.chore ? (FREQ[bed.chore.freq] ? bed.chore.freq : 'Weekly').toLowerCase() : 'every 2 weeks')}</b><small>${bed.last ? `last changed ${esc(shortDate(bed.last))}` : 'not logged yet'} · ${bed.on ? 'due now' : 'next ' + esc(relDay(bed.due))}</small></span>${bed.on ? `<button class="btn small" data-hmbed>Changed ✓</button>` : ''}</div>`;
   return hmCard('hmlaundry', 'Laundry weather', top + sugRow + bedRow);
 }
 const HM_LAUNDRY_RE = /laundry|washing|wassen|was draaien|^was\b/i;
@@ -8830,7 +9064,7 @@ function socialTopHTML(upcoming) {
 }
 // the pipeline: every stage as a card (to swipe on a phone), with the posts in it
 function socialPipeHTML() {
-  const ideas = recs('cideas').filter(i => !['Dropped', 'Planned'].includes(i.status)), posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date || '') >= addDays(today(), -7));
+  const ideas = postIdeas(), posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date || '') >= addDays(today(), -7));
   const st = [['💡', 'Idea', ideas, 'social/ideas'], ...[['✍️', 'Scripting'], ['🎬', 'Filming'], ['✂️', 'Editing'], ['📅', 'Scheduled'], ['📲', 'Posted']].map(([e, s]) => [e, s, posts.filter(p => (p.stage || 'Planned') === s || (s === 'Scripting' && p.stage === 'Planned')), 'social/posts'])];
   return `<section class="panel spipe"><div class="lph3"><h3 class="mh">Pipeline</h3><button class="chip link" data-act="go" data-v="social/posts">All posts</button></div><div class="spcards">${st.map(([e, s, l, go]) => `<button type="button" class="spcard" data-act="go" data-v="${go}"><b>${e} ${esc(s === 'Scripting' ? 'Script' : s === 'Filming' ? 'Film' : s === 'Editing' ? 'Edit' : s)}</b><span class="spn">${l.length}</span>${l.slice(0, 3).map(x => `<small>${esc(titleOf(x))}</small>`).join('')}</button>`).join('')}</div></section>`;
 }
@@ -8996,6 +9230,97 @@ const CHIP_MAX = 12;
 // lists with a natural order keep it; everything else is A to Z (your own order from Settings always wins)
 const ORDERED = new Set(['good', 'cuisine', 'energy', 'mood', 'fill', 'meals', 'priority', 'status', 'unit', 'match', 'onDays', 'amDays', 'pmDays', 'step', 'again', 'angle', 'after', 'breakouts', 'redness', 'dryness', 'oiliness', 'stress', 'priority', 'prio', 'stage', 'status', 'cadence', 'freq', 'level', 'slot', 'funnel', 'effort', 'size', 'season', 'seasons', 'time', 'intake', 'when', 'day', 'days', 'nights', 'reheat', 'again', 'portion', 'mood', 'energy', 'quality']);
 const sortOpts = (kind, f, opts) => optCfg(kind, f.k).list || ORDERED.has(f.k) ? opts : [...opts].sort((a, b) => norm(a).localeCompare(norm(b)));
+/* ---------- visual fields ----------
+   Dates as a big tile with quick buttons and a month calendar, amounts as a big € field with quick amounts,
+   counts with − and +, times as Morning, Afternoon and Evening, colours as dots. Each keeps a real input that
+   carries the value (id, data-k and other attributes), so the save code around it keeps working. */
+const VF_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const vfDay = s => fromISO(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + (s.slice(0, 4) !== today().slice(0, 4) ? ' ' + s.slice(0, 4) : '');
+const vfRel = s => { const n = diffDays(today(), s), a = Math.abs(n); if (a < 14) return relDay(s); const t = a < 60 ? plural(Math.round(a / 7), 'week') : a < 548 ? plural(Math.round(a / 30.4), 'month') : plural(Math.round(a / 365), 'year'); return n > 0 ? 'in ' + t : t + ' ago'; };
+const vdInner = (v, ph) => VF_ISO.test(v || '') ? `<span class="vdcal" aria-hidden="true"><small>${fromISO(v).toLocaleDateString('en-GB', { month: 'short' })}</small><b>${+v.slice(8, 10)}</b></span><span class="vdtxt"><b>${esc(vfDay(v))}</b><small>${esc(vfRel(v))}</small></span><span class="vdchev" aria-hidden="true">▾</span>`
+  : `<span class="vdplus" aria-hidden="true">+</span><span class="vdtxt"><b>${esc(ph || 'Add a date')}</b></span>`;
+// one date tile; attrs go on the hidden input that holds the value (YYYY-MM-DD)
+function dateTileHTML({ id = '', k = '', value = '', attrs = '', ph = 'Add a date', label = '' } = {}) {
+  const v = VF_ISO.test(String(value || '').slice(0, 10)) ? String(value).slice(0, 10) : '';
+  return `<div class="vdate" data-vdate data-ph="${esc(ph)}"><input type="hidden"${id ? ` id="${esc(id)}"` : ''}${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" ${attrs}><button type="button" class="vdtile${v ? '' : ' empty'}" data-vdtog aria-expanded="false"${label ? ` aria-label="${esc(label)}"` : ''}>${vdInner(v, ph)}</button><div class="vdpop" hidden></div></div>`;
+}
+const vdIn = box => box.querySelector('input');
+const vdOk = (inp, d) => !((inp.getAttribute('min') && d < inp.getAttribute('min')) || (inp.getAttribute('max') && d > inp.getAttribute('max')));
+function vdDraw(box) {
+  if (!box) return; const inp = vdIn(box), v = inp.value, t = box.querySelector('.vdtile');
+  t.classList.toggle('empty', !VF_ISO.test(v)); t.innerHTML = vdInner(v, box.dataset.ph);
+  if (!box.querySelector('.vdpop').hidden) vdPop(box);
+}
+function vdPop(box) {
+  const inp = vdIn(box), v = inp.value, t = today(), m = box.dataset.vdm || (VF_ISO.test(v) ? v : t).slice(0, 7);
+  const first = fromISO(m + '-01'), lead = (first.getDay() + 6) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const q = [['Today', t], ['Tomorrow', addDays(t, 1)], ['In 3 days', addDays(t, 3)], ['In a week', addDays(t, 7)]].filter(([, d]) => vdOk(inp, d));
+  const cells = [...Array(lead).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'); return `<button type="button" class="${d === t ? 'tdy' : ''}" data-vdday="${d}" aria-pressed="${d === v}"${vdOk(inp, d) ? '' : ' disabled'} aria-label="${esc(vfDay(d))}">${i + 1}</button>`; })];
+  while (cells.length % 7) cells.push('<span></span>');
+  box.querySelector('.vdpop').innerHTML = `<div class="vdquick">${q.map(([l, d]) => `<button type="button" class="chip" data-vdday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}${v ? '<button type="button" class="chip ghost" data-vdday="">Clear</button>' : ''}</div>
+    <div class="vdmonth"><button type="button" class="iconbtn" data-vdm="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" class="iconbtn" data-vdm="1" aria-label="Next month">›</button></div>
+    <div class="vdgrid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<i>${x}</i>`).join('')}${cells.join('')}</div>`;
+}
+const vfFire = inp => { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+// code that sets .value on the hidden input (a default date, a reset) redraws the tile too
+const VF_VAL = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const vfWatch = (inp, draw) => { inp.setAttribute('data-vfh', ''); Object.defineProperty(inp, 'value', { configurable: true, get() { return VF_VAL.get.call(this); }, set(x) { VF_VAL.set.call(this, x); draw(); } }); draw(); };
+function vfHook() {
+  for (const inp of document.querySelectorAll('.vdate > input:not([data-vfh])')) vfWatch(inp, () => vdDraw(inp.closest('.vdate')));
+  for (const inp of document.querySelectorAll('.vtime > input:not([data-vfh])')) vfWatch(inp, () => vtSync(inp.closest('.vtime')));
+}
+if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) vfHook(); }).observe(document.documentElement, { childList: true, subtree: true });
+// amounts: a big field with the currency in front and quick amounts under it
+const vfCur = () => { const c = L.all.find(r => r.kind === 'fset')?.currency || 'EUR'; try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: c }).formatToParts(0).find(p => p.type === 'currency')?.value || '€'; } catch { return '€'; } };
+function moneyHTML({ id = '', k = '', value = '', attrs = '', chips = [5, 10, 20, 50], ph = '0,00' } = {}) {
+  const s = vfCur();
+  return `<div class="vmoney"><label class="vmbig"><span aria-hidden="true">${esc(s)}</span><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="${esc(ph)}" ${attrs}></label>${chips.length && !/\bdisabled\b/.test(attrs) ? `<div class="vmchips">${chips.map(n => `<button type="button" class="chip" data-vamt="${n}">${esc(s)}${n}</button>`).join('')}</div>` : ''}</div>`;
+}
+// counts: − and + around a big number you can still tap to type
+const COUNT_K = /^(qty|amount|portions|servings|left|count|pieces|pack|spare|uses|worn|glasses|coffee|tea|matcha|soda|juice|alcohol|fruit|wakeups|sets|reps|per|every|done|total|size)$/;
+function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '' } = {}) {
+  return `<div class="vcount" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button></div>`;
+}
+// times: morning, afternoon or evening first; an exact time only when you want one
+const VT = [['08:00', '☀️', 'Morning'], ['14:00', '🌤️', 'Afternoon'], ['20:00', '🌙', 'Evening']];
+function timeChipsHTML({ id = '', k = '', value = '', attrs = '' } = {}) {
+  const v = String(value || '').slice(0, 5), exact = !!v && !VT.some(x => x[0] === v);
+  return `<div class="vtime"><div class="lwrap vtchips">${VT.map(([t, e, l]) => `<button type="button" class="chip" data-vtset="${t}" aria-pressed="${v === t}">${e} ${l}</button>`).join('')}<button type="button" class="chip" data-vtexact aria-pressed="${exact}">🕐 ${exact ? esc(v) : 'Exact time'}</button></div><input${id ? ` id="${esc(id)}"` : ''} type="time"${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" ${attrs}${exact ? '' : ' hidden'}></div>`;
+}
+function vtSync(box) {
+  if (!box) return; const inp = box.querySelector('input'), v = inp.value.slice(0, 5), exact = !!v && !VT.some(x => x[0] === v);
+  box.querySelectorAll('[data-vtset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vtset === v));
+  const ex = box.querySelector('[data-vtexact]'); ex.setAttribute('aria-pressed', exact); ex.textContent = '🕐 ' + (exact ? v : 'Exact time'); if (exact) inp.hidden = false;
+}
+// colours: dots that fill the text field with the name; the field stays for any other colour
+const VF_COLORS = [['Black', '#1c1c1c'], ['White', '#f7f7f4'], ['Cream', '#efe6d2'], ['Beige', '#d9c7a7'], ['Brown', '#7b5236'], ['Grey', '#9a9c9a'], ['Navy', '#24324f'], ['Blue', '#4a78c2'], ['Green', '#4f7a4a'], ['Olive', '#7b7a3e'], ['Red', '#c23b33'], ['Burgundy', '#6e1f2c'], ['Pink', '#e9a3b8'], ['Yellow', '#e8c547']];
+const COLOR_K = /^colou?rs?$/i;
+const colorDotsHTML = (k, v) => `<div class="vcolors" data-vcolors="${esc(k)}" role="group" aria-label="Colours">${VF_COLORS.map(([n, h]) => `<button type="button" class="vcdot" data-vcol="${n}" aria-pressed="${norm(v) === norm(n)}"><i style="background:${h}"></i><small>${n}</small></button>`).join('')}</div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-vdtog], [data-vdday], [data-vdm], [data-vamt], [data-vcd], [data-vtset], [data-vtexact], [data-vcol]'); if (!b) return;
+  const box = b.closest('.vdate');
+  if (box && b.hasAttribute('data-vdtog')) { e.preventDefault(); const pop = box.querySelector('.vdpop'), open = pop.hidden; if (open) { delete box.dataset.vdm; vdPop(box); } pop.hidden = !open; b.setAttribute('aria-expanded', open); return; }
+  if (box && b.dataset.vdm) { e.preventDefault(); const v0 = vdIn(box).value, cur = fromISO((box.dataset.vdm || (VF_ISO.test(v0) ? v0 : today()).slice(0, 7)) + '-01'); cur.setMonth(cur.getMonth() + Number(b.dataset.vdm)); box.dataset.vdm = iso(cur).slice(0, 7); vdPop(box); return; }
+  if (box && b.hasAttribute('data-vdday')) { e.preventDefault(); const inp = vdIn(box); VF_VAL.set.call(inp, b.dataset.vdday); box.querySelector('.vdpop').hidden = true; box.querySelector('.vdtile').setAttribute('aria-expanded', 'false'); vdDraw(box); vfFire(inp); return; }
+  if (b.dataset.vamt) { const inp = b.closest('.vmoney')?.querySelector('input'); if (!inp || inp.disabled) return; inp.value = b.dataset.vamt; vfFire(inp); return; }
+  if (b.dataset.vcd) { const w = b.closest('.vcount'), inp = w?.querySelector('input'); if (!inp || inp.disabled) return; const st = Number(w.dataset.step) || 1, mn = Number(w.dataset.min) || 0, n = Math.max(mn, Math.round(((numIn(inp.value) || 0) + Number(b.dataset.vcd) * st) * 100) / 100); inp.value = String(n); vfFire(inp); return; }
+  const tb = b.closest('.vtime');
+  if (tb && b.dataset.vtset) { const inp = tb.querySelector('input'); inp.value = inp.value === b.dataset.vtset ? '' : b.dataset.vtset; inp.hidden = true; vtSync(tb); vfFire(inp); return; }
+  if (tb && b.hasAttribute('data-vtexact')) { const inp = tb.querySelector('input'); inp.hidden = !inp.hidden; if (!inp.hidden) { inp.focus(); try { inp.showPicker?.(); } catch { } } return; }
+  if (b.dataset.vcol) { const g = b.closest('[data-vcolors]'), inp = g?.parentElement.querySelector(`input[data-k="${g.dataset.vcolors}"]`); if (!inp) return; const on = b.getAttribute('aria-pressed') !== 'true'; inp.value = on ? b.dataset.vcol : ''; g.querySelectorAll('[data-vcol]').forEach(x => x.setAttribute('aria-pressed', on && x === b)); vfFire(inp); }
+});
+document.addEventListener('input', e => { const t = e.target; if (t?.closest?.('.vtime')) vtSync(t.closest('.vtime')); const g = t?.dataset?.k && t.parentElement?.querySelector?.(`[data-vcolors="${t.dataset.k}"]`); if (g) g.querySelectorAll('[data-vcol]').forEach(x => x.setAttribute('aria-pressed', norm(x.dataset.vcol) === norm(t.value))); });
+// asks an amount in a small sheet with the number keypad; undefined when cancelled, null when left empty
+function askAmount({ title, label = 'Amount', value = null, ok = 'Save', chips }) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    const sh = C.sheet({ title, body: `<div class="form"><div class="field full"><label for="vam-in">${esc(label)}</label>${moneyHTML({ id: 'vam-in', value: value == null || value === '' ? '' : String(value).replace('.', ','), ...(chips ? { chips } : {}) })}</div></div>`,
+      foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-vamok>${esc(ok)}</button>`, onClose: () => fin(undefined) });
+    const inp = sh.querySelector('#vam-in'), go = () => { fin(numIn(inp.value)); C.closeSheet(); };
+    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    sh.querySelector('[data-vamok]').onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  });
+}
 function fieldInner(kind, f, D) {
   const v = D[f.k], id = 'lf-' + f.k;
   const lab = `<label for="${id}">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${estNote(D, f.k)}</label>`;
@@ -9006,10 +9331,13 @@ function fieldInner(kind, f, D) {
     case 'buys': return span + buysEditor(D);
     case 'steplist': return span + stepsEditor(D);
     case 'num': case 'money': { const unk = f.type === 'money' && PRICE_K.test(f.k), off = unk && D.priceUnknown;
-      return lab + `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : v}"${off ? ' disabled placeholder="Don\'t know"' : ''}>`
+      const vs = v == null || v === '' ? '' : f.type === 'money' ? String(v).replace('.', ',') : String(v);
+      return lab + (f.type === 'money' ? moneyHTML({ id, k: f.k, value: vs, attrs: off ? 'disabled' : '', ph: off ? "Don't know" : '0,00' })
+        : COUNT_K.test(f.k) || f.step ? countHTML({ id, k: f.k, value: vs, step: f.step || 1, min: f.min ?? 0, label: f.label })
+        : `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" data-num value="${esc(vs)}">`)
         + (unk && f.k !== 'origPrice' ? `<button type="button" class="chip lcheck punk" data-chk="priceUnknown" data-for="${f.k}" aria-pressed="${!!D.priceUnknown}">${D.priceUnknown ? svg(P.check) : ''}🤷 Don't know the price</button>` : ''); }
-    case 'date': return lab + `<input id="${id}" type="date" data-k="${f.k}" value="${esc(v || '')}">`;
-    case 'time': return lab + `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">`;
+    case 'date': return lab + dateTileHTML({ id, k: f.k, value: v, label: f.label });
+    case 'time': return lab + (kind === 'sleep' ? `<input id="${id}" type="time" data-k="${f.k}" value="${esc(v || '')}">` : timeChipsHTML({ id, k: f.k, value: v }));
     case 'sleepclock': return span + sleepClockHTML(D);
     case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
@@ -9083,7 +9411,7 @@ function fieldInner(kind, f, D) {
       return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
-    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}`; }
+    default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}${COLOR_K.test(f.k) ? colorDotsHTML(f.k, v) : ''}`; }
   }
 }
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
@@ -9753,7 +10081,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md ? enL(md) : '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -9939,7 +10267,7 @@ if (typeof document !== 'undefined') { let ft = 0; new MutationObserver(() => { 
 // plants: the ones to water today as photo tiles, water one or all at once
 function plantsTop() {
   const t = today(), due = recs('plants').filter(r => plantDue(r) && plantDue(r) <= t).sort((a, b) => plantDue(a).localeCompare(plantDue(b)));
-  if (!due.length) return `<div class="ptop ok"><b>💧 All plants are fine today</b></div>`;
+  if (!due.length) return recs('plants').length ? `<div class="ptop ok"><b>💧 All plants are fine today</b></div>` : '';
   return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b>${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
 }
 /* the next time a gift date comes round: a birthday is saved with the birth year, so it rolls to this or next year
@@ -10180,7 +10508,10 @@ function reportHTML(r) {
 function reportsPage(host) {
   if (!L.repChecked) { L.repChecked = true; ensureReports().then(() => { if (C.view() === 'plan/reports') reportsPage(host); }); }
   const open = L.repOpen && L.byId[L.repOpen];
-  const f = L.repType || 'week', list = recs('reports').filter(r => r.type === f).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
+  // one report per period: older copies of the same week or month (same key) step aside for the newest
+  const f = L.repType || 'week', newest = {};
+  for (const r of recs('reports').filter(r => r.type === f)) { const k = r.key || r.id, o = newest[k], c = String(r.made || '').localeCompare(String(o?.made || '')); if (!o || c > 0 || (!c && (r.created || 0) > (o.created || 0))) newest[k] = r; }
+  const list = Object.values(newest).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
   const card = r => { const key = (k, l) => r.secs?.find(s => s.k === k)?.stats.find(s => s.label === l); const bits = [key('money', 'Spent'), key('move', 'Workouts done'), key('mind', 'Mood')].filter(x => x && x.v != null).map(fmtStatL);
     return `<button class="lrow rpcard" data-repopen="${r.id}"><span class="lmain"><b>${esc(r.name)}</b><span>${esc(bits.join(' · ') || 'Open the report')}</span></span>${r.note ? '<span class="chip small">note</span>' : ''}</button>`; };
   host.innerHTML = `<div class="viewhead"><h1>Reports</h1><span class="sub">Your weeks and months in numbers</span></div>
@@ -10269,7 +10600,7 @@ function checkRun(key) {
   const cfg = CHECKS[key]; if (!cfg) return;
   const ids = cfg.list().map(r => r.id); if (!ids.length) { C.toast('Nothing to check here yet.'); return; }
   const get = id => key === 'closet' ? (C.closetCheckList?.() || []).find(x => x.id === id) : L.byId[id];
-  let i = 0, ask = false; const tally = { enough: 0, low: 0, out: 0, list: 0, keep: 0, go: 0, broken: 0 };
+  let i = 0, ask = false; const nw = { place: '', added: [] }; const tally = { enough: 0, low: 0, out: 0, list: 0, keep: 0, go: 0, broken: 0 };
   const sh = C.sheet({ title: cfg.title, body: '<div data-ckbody></div>', foot: '<button class="btn" data-ckprev>‹ Back</button><div class="spacer"></div><button class="btn" data-ckskip>Skip ›</button><button class="btn" data-close>Stop</button>' });
   const pic = r => { const p = key === 'closet' ? r.photo : photoOf(r); return p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.remove()">` : `<span>${esc((titleOf(r)[0] || '?').toUpperCase())}</span>`; };
   const draw = () => {
@@ -10277,7 +10608,7 @@ function checkRun(key) {
     sh.querySelector('[data-ckprev]').disabled = i === 0; sh.querySelector('[data-ckskip]').hidden = i >= ids.length;
     if (i >= ids.length || !r) {
       const parts = cfg.type === 'stock' ? [['✅ Enough', tally.enough], ['⏳ Almost out', tally.low], ['❌ Out', tally.out], ['🛒 On your grocery list', tally.list]] : [['✅ Still in use', tally.keep], [key === 'closet' ? '👋 To let go' : '👋 Give away', tally.go], ['🔧 Broken', tally.broken]];
-      host.innerHTML = `<div class="ckdone"><p class="lbig">All checked 🎉</p><div class="lrows">${parts.filter(([, n]) => n).map(([l, n]) => `<div class="lrow"><span class="lmain"><b>${l}</b></span><span class="lside">${n}</span></div>`).join('') || quiet('Everything stays as it was.')}</div></div>`;
+      host.innerHTML = `<div class="ckdone"><p class="lbig">All checked 🎉</p><div class="lrows">${parts.filter(([, n]) => n).map(([l, n]) => `<div class="lrow"><span class="lmain"><b>${l}</b></span><span class="lside">${n}</span></div>`).join('') || quiet('Everything stays as it was.')}</div>${ckNewHTML(key, nw)}</div>`;
       return;
     }
     const cnt = cfg.type === 'stock' ? checkCount(cfg, r) : '', v = cnt ? num(r[cnt]) : null, out = cfg.type === 'stock' && isOut(r), low = cfg.type === 'stock' && !!r.low && !out;
@@ -10286,14 +10617,25 @@ function checkRun(key) {
       <div class="ckcard"><div class="ckpic">${pic(r)}</div><h3>${esc(titleOf(r))}</h3><p class="lnone">${esc(sub.filter(Boolean).join(' · '))}</p>
       ${cnt ? `<div class="ckstep" role="group" aria-label="How much is left"><button class="btn" data-ckn="-1" aria-label="Less">−</button><b data-ckv>${v ?? '–'}</b><button class="btn" data-ckn="1" aria-label="More">+</button><span class="lnone">${cnt === 'portions' ? 'portions' : cnt === 'left' ? 'left' : 'left'}</span></div>` : ''}
       ${ask ? `<p class="ckask">Put ${esc(titleOf(r))} on your grocery list?</p><div class="ckbtns"><button class="btn primary" data-ckask="yes">Yes, on the list</button><button class="btn" data-ckask="no">Not yet</button></div>`
-      : cfg.type === 'stock' ? `<div class="ckbtns"><button class="btn ${!out && !low ? 'on' : ''}" data-ck="enough">✅ Enough</button><button class="btn ${low ? 'on' : ''}" data-ck="low">⏳ Almost out</button><button class="btn ${out ? 'on' : ''}" data-ck="out">❌ Out</button></div>${r.kind === 'ingredients' ? `<button class="btn small ckalt" data-ck="list" ${r.list ? 'disabled' : ''}>${r.list ? '🛒 On your list' : '+ Grocery list'}</button>` : ''}`
+      : cfg.type === 'stock' ? `<div class="ckbtns"><button class="btn ${!out && !low ? 'on' : ''}" data-ck="enough">✅ Enough</button><button class="btn ${low ? 'on' : ''}" data-ck="low">⏳ Almost out</button><button class="btn ${out ? 'on' : ''}" data-ck="out">❌ Out</button></div>${r.kind === 'ingredients' ? `<button class="btn small ckalt" data-ck="list" ${r.list ? 'disabled' : ''}>${r.list ? '🛒 On your list' : '+ Grocery list'}</button>` : ''}${ckMore(r)}`
       : `<div class="ckbtns"><button class="btn" data-ck="keep">✅ Still use it</button><button class="btn" data-ck="go">${key === 'closet' ? '🛍 Vinted' : '👋 Give away'}</button>${key === 'closet' ? '<button class="btn" data-ck="give">🎁 Give away</button>' : ''}<button class="btn" data-ck="broken">🔧 Broken</button></div>`}</div>`;
   };
   const savePatch = (r, patch) => key === 'closet' ? C.closetPatch?.(r.id, patch) : save(r, patch);
   const next = () => { ask = false; i++; draw(); };
   draw();
+  sh.addEventListener('change', async e => { const inp = e.target.closest('[data-ckbb]'); if (!inp) return; const r = get(ids[i]); if (r) await savePatch(r, { expires: inp.value || null }); });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-cknew]')) { e.preventDefault(); sh.querySelector('[data-cknadd]')?.click(); } });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, r = get(ids[i]);
+    if (d.cknp != null) { nw.place = d.cknp; draw(); return; }
+    if (b.hasAttribute('data-cknadd')) { const v = sh.querySelector('[data-cknew]')?.value || ''; if (!v.trim()) return; b.disabled = true; try { nw.added.push(...await ckNewAdd(key, nw.place, v)); } catch (err) { failed(err); } draw(); sh.querySelector('[data-cknew]')?.focus(); return; }
+    if (b.hasAttribute('data-cklist')) { C.closeSheet(); C.go('kitchen/groceries'); return; }
+    if (d.ckx && r) { const t0 = today();
+      if (d.ckx === 'first') { await savePatch(r, { useFirst: !r.useFirst }); draw(); return; }
+      if (d.ckx === 'staple') { await savePatch(r, { staple: !r.staple }); draw(); return; }
+      if (d.ckx === 'freeze') { await savePatch(r, { location: 'Vriezer', frozen: t0, expires: addDays(t0, 90), useFirst: false, checked: t0 }); C.toast(`❄️ ${titleOf(r)} is in the freezer`); next(); return; }
+      if (d.ckx === 'toss') { await savePatch(r, r.kind === 'ingredients' ? { stock: false, low: false, useFirst: false, [CK(r)]: 0, ...(r.staple ? { list: true } : {}), checked: t0 } : { finished: true, finishedOn: t0, checked: t0 }); C.toast(`🗑️ ${titleOf(r)} tossed${r.kind === 'ingredients' && r.staple ? ': on your list again' : ''}`); next(); return; }
+    }
     if (b.hasAttribute('data-ckprev')) { ask = false; i = Math.max(0, i - 1); draw(); return; }
     if (b.hasAttribute('data-ckskip')) { next(); return; }
     if (!r) return;
@@ -10308,6 +10650,52 @@ function checkRun(key) {
     else if (d.ck === 'go' || d.ck === 'give') { tally.go++; await savePatch(r, key === 'closet' ? { sell: d.ck === 'go' ? 'Vinted' : 'Weggeven', checked: today0 } : { state: 'Give away', checked: today0 }); next(); }
     else if (d.ck === 'broken') { tally.broken++; await savePatch(r, { state: 'Broken', repair: true, checked: today0 }); next(); }
   });
+}
+// more on a check card (her design, 4 Dec 2026): best before, use first, to the freezer, always in stock, toss
+function ckMore(r) {
+  const ing = r.kind === 'ingredients';
+  return `<div class="ckmore">${ing ? `<div class="ckbb">${dateTileHTML({ value: r.expires || '', attrs: 'data-ckbb', ph: '📅 Add a best-before date' })}</div>` : ''}<div class="lwrap">${ing ? `<button type="button" class="chip ${r.useFirst ? 'on' : ''}" data-ckx="first" aria-pressed="${!!r.useFirst}">⚡ Use first</button>${r.location !== 'Vriezer' ? '<button type="button" class="chip" data-ckx="freeze">❄️ To freezer</button>' : ''}<button type="button" class="chip ${r.staple ? 'on' : ''}" data-ckx="staple" aria-pressed="${!!r.staple}">⭐ Always in stock</button>` : ''}<button type="button" class="chip" data-ckx="toss">🗑️ Toss</button></div></div>`;
+}
+/* at the end of a check: anything new in here? Pick the place (or kind) and type it; it is added at once */
+const LOC_EN = { Koelkast: '🧊 Fridge', Voorraadkast: '🥫 Pantry cupboard', Keukenkast: '🍽️ Kitchen cupboard', Fruitmand: '🍎 Fruit bowl', Broodtrommel: '🍞 Bread bin', 'Kelder / Berging': '📦 Storage', Overig: 'Other', Vriezer: '❄️ Freezer' };
+function ckPlaces(key) {
+  const uniq = l => [...new Set(l.filter(Boolean))];
+  if (key === 'pantry') return LOC_ORDER.filter(l => l !== 'Vriezer').map(l => [l, LOC_EN[l] || l]);
+  if (key === 'freezer') return [['Vriezer', '❄️ Freezer']];
+  if (key === 'household') return HOUSE_CATS.map(c => [c, c === 'Huishouden' ? '🧽 Household' : '🧴 Toiletries']);
+  if (key === 'beauty') return [...uniq(recs('beauty').map(b => b.type)).slice(0, 8).map(t => [t, t]), ['__sup', '💊 Supplement']];
+  if (key === 'supplements') return [['', '💊 Supplement']];
+  if (key === 'nails') return uniq(recs('nprods').map(p => p.cat)).slice(0, 8).map(c => [c, c]);
+  if (key === 'things') return [['gear', '🍳 Kitchen gear'], ['fitgear', '🏋️ Train gear']];
+  if (key === 'closet') return ['Tops', 'Bottoms', 'Knitwear', 'Dresses', 'Outerwear', 'Shoes', 'Bags', 'Accessories'].map(c => [c, c]);
+  return [];
+}
+function ckNewHTML(key, nw) {
+  const pl = ckPlaces(key); if (!pl.length) return '';
+  if (!pl.some(p => p[0] === nw.place)) nw.place = pl[0][0];
+  const food = ['pantry', 'freezer', 'household'].includes(key), n = food ? recs('ingredients').filter(i => i.list).length : 0;
+  return `<div class="cknew"><p class="dsub">Anything new in here?</p>${pl.length > 1 ? `<div class="lwrap">${pl.map(([v, l]) => `<button type="button" class="chip" data-cknp="${esc(v)}" aria-pressed="${v === nw.place}">${esc(l)}</button>`).join('')}</div>` : ''}
+    <div class="lqadd"><input type="text" class="finp" data-cknew placeholder="Type: oat milk, 2 chickpeas…" autocomplete="off" enterkeyhint="done"><button type="button" class="btn primary" data-cknadd>+ Add</button></div>
+    ${nw.added.length ? `<div class="lrows">${nw.added.map(a => `<div class="lrow"><span class="lmain"><b>${esc(a)}</b></span><span class="lside">new</span></div>`).join('')}</div>` : ''}
+    ${food ? `<p class="dsub">Ready to shop?</p><button type="button" class="btn primary" data-cklist>🛒 Open my list${n ? ` (${n})` : ''}</button>` : ''}</div>`;
+}
+// "2 chickpeas, oat milk" → [[2, 'Chickpeas'], [1, 'Oat milk']]
+const ckParse = v => String(v).split(/,|\n|;/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(\d+)\s*[x×]?\s+(.+)$/); const [q, n] = m ? [+m[1], m[2]] : [1, x]; return [q, n[0].toUpperCase() + n.slice(1)]; });
+async function ckNewAdd(key, place, v) {
+  const out = [], t0 = today(); L.noFollow = true;
+  try {
+    for (const [q, name] of ckParse(v)) {
+      if (key === 'pantry' || key === 'freezer') await create('ingredients', { name, stock: true, location: place, amount: q, bought: t0, checked: t0, ...(place === 'Vriezer' ? { frozen: t0 } : {}) });
+      else if (key === 'household') await create('ingredients', { name, stock: true, category: place, amount: q, bought: t0, checked: t0 });
+      else if (key === 'supplements' || place === '__sup') await create('supplements', { name, checked: t0 });
+      else if (key === 'beauty') await create('beauty', { name, type: place, qty: Math.max(0, q - 1), checked: t0 });
+      else if (key === 'nails') await create('nprods', { name, cat: place, checked: t0 });
+      else if (key === 'things') await create(place === 'fitgear' ? 'fitgear' : 'gear', { name, own: true, checked: t0 });
+      else if (key === 'closet') await C.closetNew?.(C.uuid(), { name, cat: place, isNew: true, needsFill: true, fillHow: 'Added during a closet check: find the product photo, brand and colour online by its name.' });
+      out.push(`${q > 1 ? q + '× ' : ''}${name}`);
+    }
+  } finally { L.noFollow = false; }
+  return out;
 }
 // a calm card on top of a list: how many still to check (never or more than 30 days ago) and the way to start
 const checkDue = key => { try { const d30 = addDays(today(), -30); return CHECKS[key].list().filter(r => !r.checked || String(r.checked) < d30).length; } catch { return 0; } };
@@ -10605,7 +10993,8 @@ function sugKinds(inp) {
   if (inp.dataset.sugkinds) return inp.dataset.sugkinds.split(',');
   if (inp.matches('[data-wpmealq]')) return ['recipes'];
   if (inp.matches('[data-wpworkq]')) return ['vworkouts', 'plans'];
-  if (inp.id === 'findQ') return Object.keys(KINDS);
+  // the search page's own results already are the suggestions: no typing list on top of them
+  if (inp.id === 'findQ') return [];
   const pg = PAGES[C.view()]; const ks = new Set(); for (const sg of pg?.segs || []) ks.add(sg.kind); for (const k of pg?.adds || []) if (KINDS[k]) ks.add(k);
   return ks.size ? [...ks] : [];
 }
@@ -10967,16 +11356,128 @@ const buySortList = () => recs('ftx').filter(toSort).sort((a, b) => (b.date || '
 // returns: every purchase with a return-by date, until she says returned or keep; a returned one waits for its refund
 const refundOf = r => recs('fincome').concat(recs('ftx').filter(x => (num(x.amount) || 0) < 0)).find(x => x.date >= (r.retOn || r.date) && Math.abs(Math.abs(num(x.amount) || 0) - (num(r.retAmount) || num(r.amount) || 0)) < 0.02 && norm(shopOfTx(x.name) || x.name || '').includes(norm(shopOfTx(r.name) || r.name || '').split(' ')[0]));
 const returnList = () => recs('ftx').filter(r => r.returnBy && !r.kept && !(r.returned && (r.refunded || refundOf(r)))).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
+/* ---------- back from shopping (her design, 4 Dec 2026) ----------
+   1. what you got: everything on the list is ticked, untick what you did not get (it stays on the list), set how many, type extras
+   2. put it away: the place per product and a best-before date the app suggests for fresh food, then link the bank purchase.
+   Starts from the grocery list, a card on Today on the shop day and the day after, and a supermarket or drugstore payment. */
+const BB_DAYS = [[/spinazie|spinach|\bsla\b|salad|rucola|kruiden|herbs|basilicum|basil|koriander|coriander|peterselie|parsley|munt|mint|aardbei|strawberr|framboz|raspberr|blauwe bes|blueberr|bessen|berries|taugé|bean sprouts/, 4],
+  [/kip|chicken|gehakt|mince|vlees|meat|biefstuk|steak|vis\b|fish|zalm|salmon|kabeljauw|cod|garnal|shrimp|prawn|tonijn steak/, 2],
+  [/melk|milk|slagroom|room\b|cream|karnemelk|buttermilk/, 7], [/yoghurt|yogurt|kwark|skyr|kefir/, 10], [/\beieren\b|\bei\b|\beggs?\b/, 21],
+  [/kaas|cheese|feta|mozzarella|burrata|ricotta|halloumi/, 14], [/brood|bread|bagel|wrap|croissant|pita|naan/, 4], [/hummus|pesto|tzatziki|dip\b|salsa/, 7],
+  [/tomaat|tomato|komkommer|cucumber|paprika|bell pepper|courgette|zucchini|broccoli|bloemkool|cauliflower|champignon|mushroom|avocado|banaan|banana|mango|druif|grape|sperzie|green bean|prei|leek/, 6],
+  [/appel|apple|peer|pear|sinaas|orange|mandarijn|citroen|lemon|limoen|lime|wortel|carrot|\bui\b|onion|knoflook|garlic|aardappel|potato|zoete aardappel|sweet potato|kool|cabbage|biet|beet/, 14],
+  [/tofu|tempeh|sap\b|juice|smoothie/, 7], [/boter|butter/, 30]];
+const bbSuggest = (name, loc) => { if (loc === 'Vriezer') return addDays(today(), 90); const n = norm(name), hit = BB_DAYS.find(([re]) => re.test(n)); return hit ? addDays(today(), hit[1]) : ''; };
+const PUT_LOCS = ['Koelkast', 'Voorraadkast', 'Fruitmand', 'Vriezer', 'Keukenkast', 'Broodtrommel'];
+const putLocGuess = (name, r) => r?.location && r.location !== 'Overig' ? r.location : /brood|bread|bagel|croissant/.test(norm(name)) ? 'Broodtrommel' : /appel|apple|peer|pear|banaan|banana|sinaas|orange|mandarijn|mango|druif|grape|citroen|lemon|limoen|lime|avocado/.test(norm(name)) ? 'Fruitmand' : bbSuggest(name, '') && !/aardappel|potato|ui\b|onion|knoflook|garlic/.test(norm(name)) ? 'Koelkast' : 'Voorraadkast';
+// a payment at a supermarket or drugstore in the last two days that is not linked or answered yet
+const shopModeOf = tx => { const k = guessKind(tx); return k === 'ingredients' ? 'super' : ['beauty', 'supplements'].includes(k) ? 'drug' : ''; };
+const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x))
+  .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+function shopBackCard() {
+  const tx = shopTxOpen()[0];
+  if (tx) { const drug = shopModeOf(tx) === 'drug'; return `<div class="sortcard shopcard"><small>${drug ? '🧴 Drugstore' : '🛒 Groceries'}</small><b>${esc(shopOfTx(tx.name) || tx.name || 'Shop')} · ${esc(eur(num(tx.amount)))}</b><span>${esc(dayName(tx.date))} ${esc(niceDate(tx.date))} · was this your ${drug ? 'drugstore run' : 'groceries'}?</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-act="shopback" data-id="${tx.id}">Yes, put it away</button><button type="button" class="btn small sortskip" data-act="shopno" data-id="${tx.id}">No</button></div></div>`; }
+  const t0 = today(), n = recs('ingredients').filter(i => i.list).length; if (!n) return '';
+  let sd = ''; try { sd = shopDateIn(weekMon(t0)) || ''; } catch {}
+  const y = addDays(t0, -1); let sdy = ''; try { sdy = shopDateIn(weekMon(y)) || ''; } catch {}
+  if (sd !== t0 && sdy !== y) return '';
+  if ((dpState(t0).done || []).includes('shopback') || (sdy === y && (dpState(y).done || []).includes('shopback'))) return '';
+  return `<div class="sortcard shopcard"><small>🛍️ ${sd === t0 ? 'Shop day' : 'Yesterday was shop day'}</small><b>Did you do your groceries?</b><span>${plural(n, 'thing')} on your list</span>
+    <div class="sortbtns"><button type="button" class="btn small sortgo" data-act="shopback">Yes, put it away</button><button type="button" class="btn small sortskip" data-act="shopnot">Not yet</button></div></div>`;
+}
+function shopBack({ tx = null, mode = '' } = {}) {
+  mode = mode || (tx ? shopModeOf(tx) : 'super') || 'super';
+  const drug = mode === 'drug';
+  const pool = drug ? [...recs('ingredients').filter(i => i.list && HOUSE_CATS.includes(i.category)), ...recs('beauty').filter(b => b.low && !b.finished && !b.wish), ...recs('supplements').filter(x => x.low && !x.finished && !x.wish)]
+    : recs('ingredients').filter(i => i.list);
+  const rows = pool.sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => ({ r, on: true, q: r.kind === 'ingredients' ? Math.max(1, num((L.buyN || {})[r.id]) || stepOf(r)) : 1 }));
+  const extras = []; let step = 0, txSel = tx ? tx.id : '';
+  const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
+  if (!txSel) txSel = cands()[0]?.id || '';
+  const sh = C.sheet({ title: drug ? '🧴 Back from the drugstore' : '🛍️ Back from shopping', body: '<div data-sbbody></div>', foot: '<button class="btn" data-sbback hidden>‹ Back</button><div class="spacer"></div><button class="btn primary" data-sbnext>Next ›</button>' });
+  const body = sh.querySelector('[data-sbbody]'), nextB = sh.querySelector('[data-sbnext]'), backB = sh.querySelector('[data-sbback]');
+  const bought = () => [...rows.filter(x => x.on), ...extras];
+  const food = x => (x.r ? x.r.kind === 'ingredients' : x.k === 'ingredients') && !(x.r && HOUSE_CATS.includes(x.r.category));
+  const nameOf = x => x.r ? titleOf(x.r) : x.n;
+  const stepper = (i, q, ex) => `<span class="sbstep"><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="-1" aria-label="One less">−</button><b>${q}</b><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="1" aria-label="One more">+</button></span>`;
+  const draw = () => {
+    backB.hidden = step === 0;
+    if (step === 0) {
+      body.innerHTML = `<p class="dsub">What did you get? Untick what you didn't</p>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.on ? '' : '<span>stays on your list</span>'}</span>${x.on ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
+        <p class="dsub">Anything extra?</p><div class="lqadd"><input type="text" class="finp" data-sbx placeholder="${drug ? 'Type: shampoo, 2 toothpaste…' : 'Type: chocolate, 2 yoghurt…'}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-sbxadd>+ Add</button></div>
+        ${extras.length ? `<div class="lrows">${extras.map((x, i) => `<div class="lrow sbrow"><span class="lmain"><b>${esc(x.n)}</b><span>extra</span></span>${stepper(i, x.q, 1)}<button type="button" class="iconbtn small" data-sbxdel="${i}" aria-label="Remove ${esc(x.n)}">✕</button></div>`).join('')}</div>` : ''}`;
+      nextB.textContent = 'Next ›'; nextB.disabled = !bought().length;
+    } else {
+      const put = bought().filter(food), cs = cands();
+      for (const x of put) { x.loc ||= putLocGuess(nameOf(x), x.r); if (x.bb == null) x.bb = bbSuggest(nameOf(x), x.loc); }
+      body.innerHTML = `${put.length ? `<p class="dsub">Put it away</p><div class="lrows">${put.map((x, i) => `<div class="sbput"><b>${esc(nameOf(x))}${x.q > 1 ? ` <span class="muted">×${x.q}</span>` : ''}</b>
+          <div class="lwrap">${PUT_LOCS.slice(0, 4).map(l => `<button type="button" class="chip" data-sbloc="${i}" data-v="${l}" aria-pressed="${x.loc === l}">${esc(LOC_EN[l] || l)}</button>`).join('')}</div>
+          <label class="ckbb">📅 Best before <input type="date" class="finp" data-sbbb="${i}" value="${esc(x.bb || '')}"></label></div>`).join('')}</div>` : ''}
+        <p class="dsub">Link the purchase</p>${cs.length ? `<div class="lwrap">${cs.map(t => `<button type="button" class="chip" data-sbtx="${t.id}" aria-pressed="${txSel === t.id}">🧾 ${esc(shopOfTx(t.name) || t.name)} · ${esc(eur(num(t.amount)))} · ${esc(shortDate(t.date))}</button>`).join('')}<button type="button" class="chip" data-sbtx="" aria-pressed="${!txSel}">Not now</button></div>` : quiet('No payment from the last two days yet. You can link it later from the purchase.')}`;
+      nextB.textContent = `✓ Done: ${plural(bought().length, 'thing')}`; nextB.disabled = false;
+    }
+  };
+  const addExtra = () => { const inp = sh.querySelector('[data-sbx]'); const v = inp?.value || ''; if (!v.trim()) return;
+    const pool2 = drug ? [...recs('beauty'), ...recs('supplements'), ...recs('ingredients').filter(i => HOUSE_CATS.includes(i.category))] : recs('ingredients');
+    for (const [q, n] of ckParse(v)) { const hit = pool2.find(r => norm(titleOf(r)) === norm(n)); const row = hit && rows.find(x => x.r.id === hit.id);
+      if (row) { row.on = true; row.q += q; } else if (hit) rows.push({ r: hit, on: true, q }); else extras.push({ n, q, k: drug ? 'beauty' : 'ingredients' }); }
+    draw(); sh.querySelector('[data-sbx]')?.focus(); };
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-sbx]')) { e.preventDefault(); addExtra(); } });
+  sh.addEventListener('change', e => { const i = e.target.closest('[data-sbbb]'); if (i) { const put = bought().filter(food); const x = put[+i.dataset.sbbb]; if (x) x.bb = i.value; } });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.sbon != null) { const x = rows[+d.sbon]; x.on = !x.on; draw(); return; }
+    if (d.sbq != null) { const x = (d.ex ? extras : rows)[+d.sbq]; x.q = Math.max(1, x.q + Number(d.d)); draw(); return; }
+    if (b.hasAttribute('data-sbxadd')) return addExtra();
+    if (d.sbxdel != null) { extras.splice(+d.sbxdel, 1); draw(); return; }
+    if (d.sbloc != null) { const x = bought().filter(food)[+d.sbloc]; if (x) { const was = bbSuggest(nameOf(x), x.loc); x.loc = d.v; if (!x.bb || x.bb === was) x.bb = bbSuggest(nameOf(x), x.loc); } draw(); return; }
+    if (d.sbtx != null) { txSel = d.sbtx; draw(); return; }
+    if (b.hasAttribute('data-sbback')) { step = 0; draw(); return; }
+    if (b.hasAttribute('data-sbnext')) {
+      if (step === 0) { if (!bought().length) return; if (!bought().some(food) && !cands().length) return shopBackSave(); step = 1; draw(); return; }
+      nextB.disabled = true; try { await shopBackSave(); } catch (err) { failed(err); nextB.disabled = false; }
+    }
+  });
+  async function shopBackSave() {
+    const t0 = today(), shop = txSel ? shopOfTx(L.byId[txSel]?.name) : '', linked = [];
+    L.batch = true; L.noFollow = true;
+    try {
+      for (const x of bought()) {
+        const loc = food(x) ? x.loc || '' : '', bb = food(x) ? x.bb || '' : '';
+        if (x.r) {
+          const r = L.byId[x.r.id] || x.r, d = dataOf(r);
+          if (r.kind === 'ingredients') { const have = cntOf(r) || 0, n = Math.round((have + x.q) * 100) / 100;
+            await put('ingredients', r.id, { ...d, stock: true, list: false, low: false, useFirst: false, [CK(r)]: n, bought: t0, checked: t0, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }); }
+          else if (r.kind === 'beauty') await put('beauty', r.id, { ...d, qty: Math.max(0, (num(d.qty) || 0) + x.q), low: false, wish: false, finished: false, bought: t0, checked: t0 });
+          else if (r.kind === 'supplements') await put('supplements', r.id, { ...d, ...(d.left != null ? { left: Math.max(0, (num(d.left) || 0) + x.q) } : {}), low: false, wish: false, bought: t0, checked: t0 });
+          linked.push({ k: r.kind, id: r.id, n: titleOf(r), q: x.q, pre: true });
+        } else {
+          const id = await create(x.k, x.k === 'ingredients' ? { name: x.n, stock: true, amount: x.q, bought: t0, checked: t0, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }
+            : { name: x.n, qty: Math.max(0, x.q - 1), bought: t0, checked: t0 });
+          linked.push({ k: x.k, id, n: x.n, q: x.q, pre: true });
+        }
+      }
+      if (txSel && L.byId[txSel]) { const t = L.byId[txSel]; await put('ftx', t.id, { ...dataOf(t), items: [...[].concat(t.items || []), ...linked], shopAsked: true }); }
+      if (tx && tx.id !== txSel && L.byId[tx.id]) await save(L.byId[tx.id], { shopAsked: true });
+      await dpSave(t0, { done: [...new Set([...(dpState(t0).done || []), 'shopback'])] });
+    } finally { L.batch = false; L.noFollow = false; }
+    try { setJustBought([]); } catch {}
+    C.closeSheet(); C.toast(`✓ ${plural(linked.length, 'thing')} put away${txSel ? ' and linked' : ''}`); C.render();
+  }
+  draw();
+}
 function sortCardHTML(where) {
   // adding products to a purchase is optional (her choice, 3 Dec 2026): the card no longer asks to sort them.
   // Only food on the go still asks what she ate, for the food log; returns stay too.
   const l = buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y)), rt = returnList().filter(r => r.returned || r.returnBy <= addDays(today(), 3));
-  if (!l.length && !rt.length) return '';
+  const shopCard = where === 'today' ? shopBackCard() : '';
+  if (!l.length && !rt.length) return shopCard ? `<div class="sortwrap ${where}">${shopCard}</div>` : '';
   const x = l[0], k = x ? guessKind(x) : '', shop = x ? (shopOfTx(x.name) || x.name || 'Purchase') : '';
   const card = x && !(x.items || []).length && eatPlaceOf(x) ? eatCardHTML(x, l) : x ? `<div class="sortcard"><small>🛍 ${plural(l.length, 'purchase')} to sort</small><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(dayName(x.date))} ${esc(niceDate(x.date))}${(x.items || []).length ? ` · 🧾 receipt read: ${plural(x.items.length, 'product')}, check them` : k ? ` · probably ${esc(buyLabel(k).toLowerCase())}` : ''}</span>
     <div class="sortbtns">${k ? `<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}" data-v="${k}">${BUY_EMO[k] || '＋'} Add to ${esc(buyLabel(k).toLowerCase())}</button>` : ''}<button type="button" class="btn small sortgo" data-act="sortgo" data-id="${x.id}">${k ? 'Other list' : 'What did you buy?'}</button><button type="button" class="btn small sortskip" data-act="sortskip" data-id="${x.id}">Not a product</button>${l.length > 1 ? '<button type="button" class="btn small sortskip" data-act="sortall">⚡ Sort all at once</button>' : ''}${l.some(y => y.date < addDays(today(), -7)) ? `<button type="button" class="btn small sortskip" data-act="sortold">Skip ${plural(l.filter(y => y.date < addDays(today(), -7)).length, 'older one')}</button>` : ''}${ONLINE_SHOP.test(norm(shop)) && !recs('orders').some(o => o.tx === x.id) ? `<button type="button" class="btn small sortgo" data-act="ordtrack" data-id="${x.id}">📦 Track it</button>` : ''}</div></div>` : '';
   const rets = rt.slice(0, 3).map(r => { const ref = r.returned && refundOf(r); return `<div class="retrow"><span>↩️</span><span class="lmain"><b>${esc(relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name)}</b><small>${r.returned ? (ref ? 'Refund received ✓' : `Refund of ${eur(num(r.retAmount) || num(r.amount))} expected`) : `Return by ${esc(niceDate(r.returnBy))} · ${relDay(r.returnBy)}`}</small></span>${r.returned ? '' : `<button class="btn small primary" data-act="retdone" data-id="${r.id}">Returned</button><button class="btn small" data-act="retkeep" data-id="${r.id}">Keep it</button>`}</div>`; }).join('');
-  return `<div class="sortwrap ${where}">${card}${rets ? `<div class="retlist">${rets}</div>` : ''}</div>`;
+  return `<div class="sortwrap ${where}">${shopCard}${card}${rets ? `<div class="retlist">${rets}</div>` : ''}</div>`;
 }
 // a purchase at a food place asks what you ate: your usual in one tap, or the sheet
 function eatCardHTML(x, l) {
@@ -11001,8 +11502,8 @@ async function sortGo(id, k) {
 }
 async function retDone(id) {
   const r = L.byId[id]; if (!r) return;
-  const amt = prompt('How much do you get back? (€)', String(num(r.amount) || '').replace('.', ','));
-  if (amt === null) return;
+  const amt = await askAmount({ title: 'How much do you get back?', label: 'Refund', value: num(r.amount) || '', ok: 'Returned' });
+  if (amt === undefined) return;
   const items = [].concat(r.items || []);
   for (const e of items) { if (e.k === 'closet') await C.closetPatch?.(e.id, { status: 'returned' }); }
   await buysApply(items.filter(e => e.k !== 'closet'), { ...dataOf(r), items: [] });
@@ -11754,6 +12255,9 @@ document.addEventListener('click', async e => {
     case 'musicok': await C.savePrefs({ musicNudgeOff: true }); C.render(); break;
     case 'sortold': { const old = buySortList().filter(y => y.date < addDays(today(), -7)); if (!old.length) break; L.batch = true; try { for (const y of old) await save(y, { sorted: true }); } finally { L.batch = false; } C.toast(`Skipped ${plural(old.length, 'purchase')} older than 7 days`); C.render(); break; }
     case 'sortall': sortAllSheet(); break;
+    case 'shopback': shopBack({ tx: d.id ? L.byId[d.id] : null }); break;
+    case 'shopno': { const r = L.byId[d.id]; if (r) { await save(r, { shopAsked: true }); C.render(); } break; }
+    case 'shopnot': { const t0 = today(); await dpSave(t0, { done: [...new Set([...(dpState(t0).done || []), 'shopback'])] }); C.render(); break; }
     case 'sortskip': { const r = L.byId[d.id]; if (r) { await save(r, { sorted: true }); C.toast('Okay, not a product'); C.render(); } break; }
     case 'retdone': await retDone(d.id); break;
     case 'retkeep': { const r = L.byId[d.id]; if (r) { await save(r, { kept: true }); C.toast('💛 Kept'); C.render(); } break; }
@@ -11843,6 +12347,8 @@ const fTags = x => (String(x.notes || '') + ' ' + String(x.name || '')).match(/#
 function fEveryList() {
   const mode = L.everyMode || 'out', q = norm(L.everyQ || ''), words = q.split(/\s+/).filter(Boolean);
   const rows = [...(mode !== 'in' ? recs('ftx').map(x => ({ x, out: true })) : []), ...(mode !== 'out' ? recs('fincome').map(x => ({ x, out: false })) : [])]
+    // a pot move ("Rent: out of Rent") sits next to the purchase it paid for: only under Both
+    .filter(({ x }) => mode === 'both' || !x.potFor)
     .filter(({ x }) => !words.length || words.every(w => norm([x.name, x.notes, relName(x.category), relName(x.account), num(x.amount)?.toFixed(2), String(num(x.amount) || '').replace('.', ',')].join(' ')).includes(w)))
     .sort((a, b) => (b.x.date + String(fSeq(b.x)).padStart(15, '0')).localeCompare(a.x.date + String(fSeq(a.x)).padStart(15, '0'))).slice(0, L.everyLim || 50);
   const groups = new Map(); for (const r of rows) { if (!groups.has(r.x.date)) groups.set(r.x.date, []); groups.get(r.x.date).push(r); }
@@ -11859,7 +12365,8 @@ function budgetCoach() {
   if (!tx.length) return '';
   const by = new Map(); for (const x of tx) { const k = x.category || ''; if (!k) continue; const m = x.date.slice(0, 7), e = by.get(k) || {}; e[m] = (e[m] || 0) + (num(x.amount) || 0); by.set(k, e); }
   const up5 = n => Math.ceil(n / 5) * 5, sugs = [];
-  for (const c of recs('fcats').filter(c => !c.nospend)) {
+  // saving and moving money between accounts is not spending: no budget to cut for those
+  for (const c of recs('fcats').filter(c => !c.nospend && !fSaveCat(c))) {
     const e = by.get(c.id); if (!e) continue;
     const m3 = last3.map(m => e[m] || 0), avg3 = m3.reduce((a, b) => a + b, 0) / 3, y = last12.reduce((n, m) => n + (e[m] || 0), 0) / 12;
     if (!avg3 && !y) continue;
@@ -11869,14 +12376,16 @@ function budgetCoach() {
     sugs.push({ c, v, fixed, burst, m3, avg: burst ? y : avg3, b: num(c.budget) || 0 });
   }
   const bills = recs('fbills').filter(b => !b.paused && !(b.ends && b.ends < t)), monthlyFixed = fSum(bills.filter(fMonthly).map(b => ({ amount: fPerMonth(b) }))), potBills = bills.filter(b => !fMonthly(b));
-  const inc = recs('fincome').filter(x => x.date && x.date < m0 && x.date >= addMonths(m0, -3) && x.type !== 'Other'), pay = inc.length ? fSum(inc) / 3 : 0;
+  const inc = recs('fincome').filter(x => x.date && x.date < m0 && x.date >= addMonths(m0, -3) && x.type !== 'Other'), incAvg = inc.length ? fSum(inc) / 3 : 0;
+  // few pay lines written down: the pay set under Accounts is the better number
+  const setPay = num(fset().payAmount) || 0, pay = setPay && incAvg < setPay * 0.9 ? setPay : incAvg;
   const everyday = sugs.filter(x => !x.burst).reduce((n, x) => n + x.v, 0), pots = [...potBills.map(b => ({ e: b.type === 'Insurance' ? '🛡️' : '🧾', n: b.name, why: (b.cadence || '').toLowerCase(), v: Math.round(fPerMonth(b) * 100) / 100 })), ...sugs.filter(x => x.burst).map(x => ({ e: x.c.emoji || '🫙', n: x.c.name, why: 'spends in bursts, rolls over', v: x.v }))];
   const potSum = pots.reduce((n, x) => n + x.v, 0), save = Math.max(0, pay - monthlyFixed - everyday - potSum), off = sugs.filter(x => (Math.abs(x.v - x.b) >= 5 || (x.burst && !x.c.rollover)) && !(num(x.c.coachNo) && Math.abs(num(x.c.coachNo) - x.v) < 10));
   const spark = m3 => { const mx = Math.max(...m3, 1); return `<div class="bcspark" aria-hidden="true">${m3.map(v => `<i style="height:${Math.max(6, 100 * v / mx)}%"></i>`).join('')}</div>`; };
   const cards = off.map(x => `<div class="bcsug"><div class="bctop"><b>${esc(x.c.emoji || '🫙')} ${esc(x.c.name || '')}</b><button class="btn small primary" data-act="budsug" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>Use ${fEur0(x.v)}</button></div><div class="bcact"><button class="chip" data-act="budown" data-id="${x.c.id}" data-v="${x.v}"${x.burst ? ' data-roll="1"' : ''}>✏️ Other amount</button><button class="chip" data-act="budno" data-id="${x.c.id}" data-v="${x.v}">✕ Not now</button></div>${spark(x.m3)}<small class="muted">${x.fixed ? `Costs exactly ${fEur0(Math.round(x.avg * 100) / 100)} a month` : x.burst ? `Spends in bursts: about ${fEur0(Math.round(x.avg))} a month over a year, as a pot that rolls over` : `You spend about ${fEur0(Math.round(x.avg))} a month`} · budget now ${x.b ? fEur0(x.b) : 'none'}</small></div>`).join('');
   const parts = pay ? [['Repeats', monthlyFixed, '#6b3f22'], ['Everyday', everyday, '#a8673d'], ['Pots', potSum, '#7fae7a'], ['Save', save, '#4e8a6a']].filter(x => x[1] > 0) : [];
-  const tot = parts.reduce((n, x) => n + x[1], 0) || 1;
-  const plan = pay ? `<div class="bcplan"><b>Your pay of about ${fEur0(Math.round(pay))}, split</b><div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}" title="${l} ${fEur0(v)}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
+  const tot = Math.max(pay, parts.reduce((n, x) => n + x[1], 0)) || 1, over = Math.round(monthlyFixed + everyday + potSum - pay);
+  const plan = pay ? `<div class="bcplan"><b>Your pay of about ${fEur0(Math.round(pay))}, split</b>${over > 0 ? `<p class="mneg">${fEur0(over)} more than you earn</p>` : ''}<div class="bcstack">${parts.map(([l, v, c]) => `<i style="width:${100 * v / tot}%;background:${c}" title="${l} ${fEur0(v)}">${v / tot > .12 ? l : ''}</i>`).join('')}</div>
     <div class="bclegend">${parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} <b>${fEur0(Math.round(v))}</b></span>`).join('')}</div>
     ${pots.length ? `<p class="dsub">Keep apart every month</p><div class="bcpots">${pots.map(x => `<div><span>${esc(x.e)} ${esc(x.n || '')} <small class="muted">${esc(x.why)}</small></span><b>${fEur0(x.v)}</b></div>`).join('')}</div>` : ''}
     ${off.length ? `<button class="btn primary" data-act="budall">Apply this plan</button>` : '<p class="lnone">✓ Your budgets already match how you spend.</p>'}</div>` : '';
@@ -12091,7 +12600,7 @@ function fcOwedPanel() {
 const fcFeltable = x => fEveryday(x) && !x.felt && (num(x.amount) || 0) >= 40 && !['ingredients', 'none', 'habit', 'meal', 'drink'].includes(catFollow(x)) && !/grocer|boodschap|supermarkt|bill|rent|huur|insur|verzeker/i.test(relName(x.category) || '');
 function fcFeltDue() { const t = today(); return recs('ftx').filter(x => x.date && fcFeltable(x) && diffDays(x.date, t) >= 7 && diffDays(x.date, t) <= 45).sort((a, b) => a.date.localeCompare(b.date)); }
 const fcTxEmo = x => L.byId[x.category]?.emoji || itemEmo({ ...x, kind: 'ftx' });
-const fcFeltCard = x => `<div class="fcnudge"><b>${esc(fcTxEmo(x))} ${esc(x.name || 'Purchase')} ${fcM(num(x.amount))} · a week later?</b><span>Bought ${esc(relDay(x.date))}. How do you feel about it now?</span><div class="fcbtns">${[['love', '😍 Love it'], ['fine', '🙂 Fine'], ['regret', '😕 Regret']].map(([k, l]) => `<button type="button" class="chip" data-fcfelt="${x.id}" data-v="${k}">${l}</button>`).join('')}<button type="button" class="chip ghost" data-fcfelt="${x.id}" data-v="skip" aria-label="Don’t ask about this one">Skip</button></div></div>`;
+const fcFeltCard = x => `<div class="fcnudge"><b>${esc(fcTxEmo(x))} ${esc(x.name || 'Purchase')} ${fcM(num(x.amount))}${daysAgo(x.date) <= 10 ? ' · a week later?' : ''}</b><span>Bought ${esc(relDay(x.date))}. How do you feel about it now?</span><div class="fcbtns">${[['love', '😍 Love it'], ['fine', '🙂 Fine'], ['regret', '😕 Regret']].map(([k, l]) => `<button type="button" class="chip" data-fcfelt="${x.id}" data-v="${k}">${l}</button>`).join('')}<button type="button" class="chip ghost" data-fcfelt="${x.id}" data-v="skip" aria-label="Don’t ask about this one">Skip</button></div></div>`;
 // when regret buys happen: late in the evening, in payday week, on a sale or a deal, at one shop
 function fcRegret() {
   const l = recs('ftx').filter(x => ['love', 'fine', 'regret'].includes(x.felt)), reg = l.filter(x => x.felt === 'regret');
@@ -12663,7 +13172,7 @@ function accHistory(id) {
 function moveMoney(pre = {}) {
   const accs = fAccs().filter(a => !isOwe(a)), fi = id => Math.max(0, accs.findIndex(a => a.id === id)), opt = sel => accs.map((a, i) => `<option value="${a.id}" ${i === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   if (accs.length < 2) { C.toast('Add at least two accounts first.'); return; }
-  const sh = C.sheet({ title: 'Move money', body: `<div class="field"><label>From</label><select class="pill" data-mv="from">${opt(pre.from ? fi(pre.from) : 0)}</select></div><div class="field"><label>To</label><select class="pill" data-mv="to">${opt(pre.to ? fi(pre.to) : 1)}</select></div><div class="field"><label>Amount</label><input type="text" inputmode="decimal" step="0.01" data-mv="amt" value="${pre.amt ?? ''}"></div><div class="field"><label>Date</label><input type="date" data-mv="date" value="${pre.date || today()}"></div><p class="lnone">Moves money between your own accounts. It never counts as spending.</p>`, foot: '<div class="spacer"></div><button class="btn primary" data-mvgo>Move</button>' });
+  const sh = C.sheet({ title: 'Move money', body: `<div class="field"><label>From</label><select class="pill" data-mv="from">${opt(pre.from ? fi(pre.from) : 0)}</select></div><div class="field"><label>To</label><select class="pill" data-mv="to">${opt(pre.to ? fi(pre.to) : 1)}</select></div><div class="field"><label>Amount</label>${moneyHTML({ value: pre.amt ?? '', attrs: 'data-mv="amt"' })}</div><div class="field"><label>Date</label>${dateTileHTML({ value: pre.date || today(), attrs: 'data-mv="date"' })}</div><p class="lnone">Moves money between your own accounts. It never counts as spending.</p>`, foot: '<div class="spacer"></div><button class="btn primary" data-mvgo>Move</button>' });
   sh.querySelector('[data-mvgo]').onclick = async () => {
     const v = k => sh.querySelector(`[data-mv="${k}"]`).value, amt = num(v('amt')), from = v('from'), to = v('to');
     if (!amt || amt <= 0 || from === to) { C.toast('Pick two different accounts and an amount.'); return; }
@@ -13005,7 +13514,7 @@ function tripsPage(host) {
         ${b ? `<span class="tbar"><i style="width:${Math.min(100, 100 * sp / b)}%"></i></span><span class="muted">${eur(sp)} of ${eur(b)} budget</span>` : ''}
         <span class="muted">${[ck.length ? `checklist ${ck.filter(c => c.done).length}/${ck.length}` : '', pg.total ? `packed ${pg.done}/${pg.total}` : ''].filter(Boolean).join(' · ')}</span></button>`; };
     host.innerHTML = `${head('Trips')}${tabs}<div class="dbtns" style="margin-bottom:16px"><button class="btn primary" data-act="tripnew">${svg(P.plus)} New trip</button></div>
-      ${up.length ? `<div class="tripcards">${up.map(card).join('')}</div>` : quiet('No trips coming up. Add one and plan it here; outfits and packing live in Closet › Trips.')}
+      ${up.length ? `<div class="tripcards">${up.map(card).join('')}</div>` : quiet('No trips coming up. Add one and plan it here; outfits and packing live in Closet › Travel.')}
       ${past.length ? `<h2 class="triph2">Past trips</h2><div class="tripcards">${past.map(card).join('')}</div>` : ''}
       ${pnStripHTML('pnTravel', 'Travel inspiration from Pinterest')}`;
     return;
@@ -13092,7 +13601,7 @@ async function tripAct(act, v) {
     else { const idea = (t.ideas || []).find(x => x.id === id); if (!idea) return; ag[i] = [...day, { id: tid(), t: idea.t, where: idea.note || '' }]; }
     return tripSave(t, { agenda: ag }, act === 'tripagdel' ? 'Removed from the day plan' : 'Planned an idea', act === 'tripagdel');
   }
-  if (act === 'tripbudget') { const n = prompt('Budget for this trip (euro)', t.budget || ''); if (n == null) return; const val = num(String(n).replace(',', '.')); return tripSave(t, { budget: val > 0 ? val : null }, 'Changed the trip budget'); }
+  if (act === 'tripbudget') { const val = await askAmount({ title: 'Budget for this trip', label: 'Budget', value: t.budget || '', chips: [100, 250, 500, 1000] }); if (val === undefined) return; return tripSave(t, { budget: val > 0 ? val : null }, 'Changed the trip budget'); }
   if (act === 'tripcost') return openEditor('ftx', null, { trip: t.id, date: today(), name: '' });
   if (act === 'tripdet') {
     const tr = t.travel || {}, f = (k, l, ph) => `<div class="field full"><label for="tr-${k}">${l}</label><input id="tr-${k}" value="${esc(tr[k] || '')}" placeholder="${esc(ph)}"></div>`;
@@ -13635,6 +14144,8 @@ async function dpSave(d, patch) {
 }
 const dpPart = (min, d = today()) => min == null ? null : min < 12 * 60 ? 'morning' : min < 18 * 60 ? 'midday' : 'evening';
 const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+// from an hour before bedtime the day winds down: cards that ask for action today (move, focus) step aside
+const windDown = (d = today()) => nowMin() >= bedOn(d) - 60;
 function dayPlan(d = today()) {
   const t = dayType(d), w = wakeOn(d), bed = bedOn(d), st = dpState(d), skip = new Set(st.skip || []), at = st.at || {};
   const nl = nlOn(d) || {}, eaten = new Set([].concat(nl.meals || [])), out = [];
@@ -13695,7 +14206,7 @@ function dayPlan(d = today()) {
       for (const r of open) await toggleDay(r); for (const e of openX.filter(e => e.toggle)) await e.toggle(); if (keyed(openX).length) await dpSave(d, { done: [...new Set([...ticked, ...keyed(openX).map(e => e.key)])] }); } });
   }
   // mood and energy, one tap in the evening; the week review on Sunday
-  try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${nl.mood} · energy ${String(nl.energy).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
+  try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${enL(nl.mood)} · energy ${String(enL(nl.energy)).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
     if (fromISO(d).getDay() === 0) add({ key: 'weekreview', min: 19 * 60, label: 'Week-review', sub: 'your week in numbers and one focus', done: !!(intentNow() && intentNow().week > weekMon(d)), type: 'review', act: () => weekReview() }); } catch {}
   // nails: cuticle oil morning and evening, and the fill when your set is old enough
   try {
@@ -13715,10 +14226,11 @@ function dayPlan(d = today()) {
       let r = out.find(x => x.key === 'routine:' + part);
       if (!r) { const extras = []; add({ key: 'routine:' + part, min: { Morning: w + 15, Afternoon: 14 * 60 + 30, Evening: bed - 40 }[part], label: part + ' routine', type: 'routine', steps: [], extras,
         act: async () => { const o = extras.filter(e => !e.done); for (const e of o.length ? o : extras) await e.toggle?.(); } }); r = out[out.length - 1]; if (r.skipped) continue; }
-      r.extras ||= []; const names = new Set((r.steps || []).map(x => norm(x.name)));
+      // a habit the routine already holds as a step (Eat breakfast and Breakfast, Ochtendstretch 5 min) is not a second step
+      r.extras ||= []; const names = [...(r.steps || []).map(x => dayCanon(x.name)), ...r.extras.map(e => dayCanon(e.name))];
       for (const x of l) {
         const i = out.indexOf(x); if (i >= 0) out.splice(i, 1);
-        if (x.type === 'habit' && names.has(norm(x.label))) continue;
+        if (x.type === 'habit' && names.some(c => canonSame(c, dayCanon(x.label)))) continue;
         const k = kindOf(x); r.extras.push({ key: x.key, name: `${EMO[k]} ${x.type === 'sup' ? 'Supplements' : x.label}`, done: !!x.done, cat: k,
           toggle: async () => { if (x.act) await x.act(); else { const q = KINDS[x.rec?.kind]?.quick?.(x.rec); if (q) await q.act(); } } });
       }
@@ -13796,7 +14308,7 @@ function dayPlanHTML(head = true, mode = '') {
     const fin = done.filter(x => inPart(x) || (isNow && x.min == null));
     return `<div class="dppane" data-dppane="${k}" ${k === tab ? '' : 'hidden'}>
       ${mode === 'rest' ? '' : `${isNow && nu ? hero(nu) : ''}${isNow ? bar : ''}`}${C.outfitPart?.(k) || ''}
-      ${tiles.length ? `<div class="dptiles">${tiles.map(x => dpTile(x, now)).join('')}</div>` : isNow && nu ? '' : `<p class="lnone dpempty">${fin.length ? `Done for the ${label.toLowerCase()} 🎉` : 'Nothing planned.'}</p>`}
+      ${tiles.length ? `<div class="dptiles">${tiles.map(x => dpTile(x, now)).join('')}</div>` : isNow && nu ? (mode === 'rest' ? `<p class="lnone dpempty">Only <b>${esc(nu.label)}</b> is left now. It is at the top of Today.</p>` : '') : `<p class="lnone dpempty">${fin.length ? `Done for the ${label.toLowerCase()} 🎉` : 'Nothing planned.'}</p>`}
       ${isNow && loose.length ? `<p class="dsub">Today, any time</p><div class="dptiles">${loose.map(x => dpTile(x, now)).join('')}</div>` : ''}
       ${fin.length ? `<details class="dpdone"><summary><span>✓ Done</span><i>${fin.length}</i></summary><div class="dptiles">${fin.map(x => dpTile(x, now)).join('')}</div></details>` : ''}
     </div>`;
@@ -13903,10 +14415,14 @@ function dpSheet(key, mode = '') {
     : x.type === 'sup' ? `<div class="lwrap dpsteps">${x.sups.map(o => tick(o.sp.name || 'Supplement', o.on, `data-dpsup="${o.sp.id}" data-t="${o.tm}"`)).join('')}</div>` : '';
   const pantry = x.type === 'meal' && !x.done ? (() => { const l = pantryNow(); return l.length ? `<p class="dsub">From your stock</p><input class="finp dpfind" type="search" placeholder="Search your stock" aria-label="Search your stock" data-dpfind><div class="dpgrid" data-dpgrid>${l.slice(0, 40).map(r => `<button type="button" class="dkt" data-dping="${r.id}" data-n="${esc(norm(r.name))}"><b>${foodEmo(r.name)}</b>${esc(r.name)}${cntOf(r) != null ? `<small>${esc(unitShort(cntOf(r), unitOf(r)))}</small>` : ''}</button>`).join('')}</div>` : ''; })() : '';
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
-  const sh = C.sheet({ title: x.label, body: `<p class="lnone">${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
+  let changed = false;
+  const sh = C.sheet({ onClose: () => { if (changed) setTimeout(() => C.render(), 0); }, title: x.label, body: `<p class="lnone" data-dphead>${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
     <div class="dpbar">${x.type === 'water' ? '' : x.done ? '<button class="btn" data-dpundo>Not done after all</button>' : `<button class="btn primary" data-dpdone>✓ ${doneLabel}</button>`}${other}${x.skipped ? '<button class="btn" data-dpunskip>Do not skip</button>' : x.done ? '' : '<button class="btn" data-dpskip>Skipped</button>'}${x.done ? '' : '<button class="btn" data-dplater>Later ▾</button>'}</div>
-    <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><label class="lfield"><span>Pick a day</span><input class="finp" type="date" data-dppick min="${addDays(d, 1)}"></label></div>` });
-  const close = msg => { C.closeSheet(); if (msg) C.toast(msg); C.render(); };
+    <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><div class="lfield"><span>Pick a day</span>${dateTileHTML({ attrs: `data-dppick min="${addDays(d, 1)}"`, ph: 'Pick a day' })}</div></div>` });
+  const close = msg => { changed = false; C.closeSheet(); if (msg) C.toast(msg); C.render(); };
+  // a ticked step counts at once in the sheet's header ("3 of 17"), and the day behind it catches up when the sheet closes
+  const recount = () => { changed = true; const el = sh.querySelector('[data-dphead]'), all = sh.querySelectorAll('.dpsteps .lquick'); if (!el || !all.length) return;
+    el.textContent = el.textContent.replace(/\b\d+ of \d+\b/, `${sh.querySelectorAll('.dpsteps .lquick.on').length} of ${all.length}`); };
   if (mode === 'later') sh.querySelector('.dplater').hidden = false;
   if (mode === 'other') { const b = sh.querySelector('[data-dpother], [data-dpopen], [data-dpgo]'); if (b && x.type !== 'meal') setTimeout(() => b.click(), 0); }
   const toDay = async nd => {
@@ -13925,10 +14441,10 @@ function dpSheet(key, mode = '') {
     else if (b.hasAttribute('data-dpgo')) { C.closeSheet(); C.go(x.go); }
     else if (b.hasAttribute('data-dpother')) { C.closeSheet(); const m = recs('meals').find(m => m.date === d && m.slot === x.slot); m ? openEditor('meals', m.id) : openEditor('meals', null, { date: d, slot: x.slot }); if (!x.done) x.act?.(); }
     else if (b.dataset.dping) { const ing = L.byId[b.dataset.dping]; if (ing) { C.closeSheet(); mealFromPantry(x, ing); } }
-    else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } }
+    else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } recount(); }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
   });
   sh.addEventListener('change', e => { if (e.target.matches('[data-dppick]') && e.target.value) toDay(e.target.value); });
@@ -14012,8 +14528,15 @@ function insuranceTop() {
   const rep = recs('fbills').filter(b => b.type === 'Insurance' && b.active !== false), rm = rep.reduce((n, b) => n + fPerMonth(b), 0);
   const next = l.filter(r => r.renews && r.renews >= today()).sort((a, b) => a.renews.localeCompare(b.renews))[0];
   const mo = +today().slice(5, 7), zorg = l.find(r => r.type === 'Zorgverzekering');
-  return `${rep.length ? `<p class="lnone">In Repeats ${rep.length === 1 ? 'there is 1 insurance' : `there are ${rep.length} insurances`}, together ${eur(rm)} a month. ${mLink('To Repeats', 'money/repeats')}</p>` : ''}<div class="tiles lt3">${fTile('Per month', eur(m).replace(/\.00$/, ''), plural(l.length, 'insurance'))}${fTile('Per year', eur(Math.round(m * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next renewal', next ? esc(shortDate(next.renews)) : 'None', next ? esc(next.name) : 'add a renewal date')}</div>
-  ${mo >= 11 ? `<p class="lnone">${zorg ? `You can cancel your health insurance with ${esc(zorg.company || 'your insurer')} until 31 December. Compare now, so you're sorted on 1 January.` : 'Until 31 December you can switch health insurance. Add yours to compare.'} <a href="https://www.independer.nl/zorgverzekering/intro.aspx" target="_blank" rel="noopener">Compare on Independer</a></p>` : ''}`;
+  const zorgNote = mo >= 11 ? `<p class="lnone">${zorg ? `You can cancel your health insurance with ${esc(zorg.company || 'your insurer')} until 31 December. Compare now, so you're sorted on 1 January.` : 'Until 31 December you can switch health insurance. Add yours to compare.'} <a href="https://www.independer.nl/zorgverzekering/intro.aspx" target="_blank" rel="noopener">Compare on Independer</a></p>` : '';
+  // no insurance cards yet, but insurances in Repeats: show those here (read only), with their next payment
+  if (!l.length && rep.length) {
+    const rows = rep.map(b => ({ b, d: fNext(b) })).sort((a, c) => (a.d || '9').localeCompare(c.d || '9')), nx = rows.find(x => x.d);
+    return `<div class="tiles lt3">${fTile('Per month', eur(rm).replace(/\.00$/, ''), plural(rep.length, 'insurance'))}${fTile('Per year', eur(Math.round(rm * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next payment', nx ? esc(shortDate(nx.d)) : 'None', nx ? esc(nx.b.name) : '')}</div>
+    <section class="panel lpanel"><div class="lph3"><h3 class="mh">In Repeats</h3>${mLink('To Repeats', 'money/repeats')}</div><div class="lrows">${rows.map(({ b, d }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name || 'Insurance')}</b><span>${esc([fCadence(b), d ? 'next ' + shortDate(d) : ''].filter(Boolean).join(' · '))}</span></button><span class="lside">${eur(fPerMonth(b))} a month</span></div>`).join('')}</div></section>${zorgNote}`;
+  }
+  return `${rep.length ?`<p class="lnone">In Repeats ${rep.length === 1 ? 'there is 1 insurance' : `there are ${rep.length} insurances`}, together ${eur(rm)} a month. ${mLink('To Repeats', 'money/repeats')}</p>` : ''}<div class="tiles lt3">${fTile('Per month', eur(m).replace(/\.00$/, ''), plural(l.length, 'insurance'))}${fTile('Per year', eur(Math.round(m * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next renewal', next ? esc(shortDate(next.renews)) : 'None', next ? esc(next.name) : 'add a renewal date')}</div>
+  ${zorgNote}`;
 }
 /* online orders: read a screenshot or receipt on the phone (free, in the browser), check for an order she already has, and after delivery Keep or Return per item */
 const RETURN_DAYS = [[/zalando|about you/, 100], [/asos/, 28], [/amazon|bol\b|bol\.com|coolblue|wehkamp|zara|h ?& ?m|mango|arket|cos\b|uniqlo|nike|adidas|weekday|monki|other stories|massimo|sephora|douglas|notino|lookfantastic|ikea/, 30]];
@@ -14596,7 +15119,7 @@ function calPageInner(host) {
 function calSideHTML(c, byDay) {
   const t = today(), d = c.date || t, l = (byDay[d] || []).slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   const item = e => `<button type="button" class="calsrow cal-${e.cat}" data-cal="${esc(e.id)}"><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(e.time ? e.time.slice(0, 5) : e.sub || '')}</small></button>`;
-  let up = []; try { up = calEvents(t, addDays(t, 13)).filter(e => e.cat !== 'money' && e.date > t && (e.imp || e.time)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 6); } catch {}
+  let up = []; try { up = calEvents(t, addDays(t, 13)).filter(e => e.cat !== 'money' && e.date > t && !/^(rtn|aft):/.test(e.id) && (e.imp || e.time)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 6); } catch {}
   let bills = []; try { bills = fOccs(t, addDays(t, 6)).filter(o => !o.paid && !o.skipped).slice(0, 4); } catch {}
   return `<aside class="calside"><section class="panel"><h3 class="mh">${esc(d === t ? 'Today' : calDayLabel(d))}</h3>${l.length ? l.map(item).join('') : '<p class="lnone">Nothing on this day.</p>'}</section>
     ${up.length ? `<section class="panel"><h3 class="mh">Coming up</h3>${up.map(e => `<button type="button" class="calsrow cal-${e.cat}" data-cal="${esc(e.id)}"><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(dayName(e.date))}${e.time ? ' ' + esc(e.time.slice(0, 5)) : ''}</small></button>`).join('')}</section>` : ''}
@@ -14617,7 +15140,7 @@ function calSheet(id) {
   const e = L.calMap?.[id]; if (!e) return;
   const sh = C.sheet({ title: e.title, body: `<p class="lnone"><span class="caldot cal-${e.cat}"></span> ${esc(calCatName(e.cat))} · ${esc(calDayLabel(e.date))}${e.time ? ' · ' + esc(e.time.slice(0, 5)) : ''}${e.sub ? ' · ' + esc(e.sub) : ''}</p>
     <div class="lbar">${e.open || e.go ? '<button class="btn" data-calopen>Open</button>' : ''}${e.toggle ? `<button class="btn ${e.done ? '' : 'primary'}" data-caldone>${e.done ? 'Not done after all' : 'Tick off'}</button>` : ''}</div>
-    ${e.move ? `<label class="lfield"><span>Move to</span><input class="finp" type="date" data-calto value="${e.date}"></label><div class="lbar"><button class="btn small" data-calmove>Move</button></div>` : ''}` });
+    ${e.move ? `<div class="lfield"><span>Move to</span>${dateTileHTML({ value: e.date, attrs: 'data-calto' })}</div><div class="lbar"><button class="btn small" data-calmove>Move</button></div>` : ''}` });
   sh.addEventListener('click', async ev => {
     if (ev.target.closest('[data-calopen]')) { C.closeSheet(); if (e.open) openRecord(e.open); else C.go(e.go); }
     if (ev.target.closest('[data-caldone]')) { C.closeSheet(); try { await e.toggle(); } catch (err) { failed(err); } C.render(); }
@@ -15361,8 +15884,8 @@ function socialIncome(host) {
   const open = recs('deals').filter(x => ['Confirmed', 'Creating', 'Delivered'].includes(x.status) && num(x.fee));
   host.innerHTML = `${head('Income')}
   <div class="tiles">${fTile('This month', fEur0(tot(mo)), `${eur(coll(mo))} collabs · ${eur(ltk(mo))} LTK`)}${fTile('Set aside for tax', fEur0(tot(mo) * tax / 100), tax + '% of your income')}${fTile('Still to receive', fEur0(open.reduce((n, x) => n + num(x.fee), 0)), plural(open.length, 'collab', 'collabs'), '', 'social/collabs')}</div>
-  <div class="ltools">${C.prefs().ltk ? `<a class="btn small" href="${esc(C.prefs().ltk)}" target="_blank" rel="noopener">My LTK</a>` : ''}<button class="btn small primary" data-act="new" data-v="ltk">+ LTK month</button><button class="btn small" data-act="new" data-v="deals">+ Collab</button><button class="btn small" data-act="incomefin" data-v="${mo}">Put ${esc(mo)} in Finance</button></div>
-  <div class="panels">${panel('Per month', `<div class="lrows">${months.map(m => `<div class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</b><span>${eur(coll(m))} collabs · ${eur(ltk(m))} LTK</span></span><span class="lside">${eur(tot(m))}</span></div>`).join('')}</div>`)}
+  <div class="ltools">${C.prefs().ltk ? `<a class="btn small" href="${esc(C.prefs().ltk)}" target="_blank" rel="noopener">My LTK</a>` : ''}<button class="btn small primary" data-act="new" data-v="ltk">+ LTK month</button><button class="btn small" data-act="new" data-v="deals">+ Collab</button><button class="btn small" data-act="incomefin" data-v="${mo}">Put ${esc(fMonthName(mo, { month: 'long' }))} in Finance</button></div>
+  <div class="panels">${panel('Per month', !months.some(m => tot(m)) ? quiet('No income from collabs or LTK in the last 6 months yet.') : `<div class="lrows">${months.filter(m => tot(m)).map(m => `<div class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</b><span>${eur(coll(m))} collabs · ${eur(ltk(m))} LTK</span></span><span class="lside">${eur(tot(m))}</span></div>`).join('')}</div>`)}
     ${panel('Invoice and payment', open.length ? `<div class="lrows">${open.map(row).join('')}</div>` : quiet('Confirmed collabs with an amount show here until they are paid.'))}${fcBizPanel(true)}</div>`;
 }
 async function incomeToFinance(mo) {
@@ -15753,9 +16276,18 @@ function skinClashList() {
     for (const [n, ss] of sets) { const ps = [...new Map(ss.map(bxProd).filter(Boolean).map(b => [b.id, b])).values()];
       for (const c of bxPairs(ps, am)) add(c, { type: 'rtn', id: r.id, name: titleOf(r), cycle: !!r.cycle, when: r.cycle ? nightLabel(n) : n ? n : '' }); }
   }
-  for (const eve of [false, true]) for (const wd of WEEKDAYS) { let ps = []; try { ps = skinSlot(wd, eve); } catch {}
+  // the old per-weekday skincare week only counts while she has no skin routine, so a pair never shows twice
+  if (!recs('rtn').some(x => x.area === 'Skin')) for (const eve of [false, true]) for (const wd of WEEKDAYS) { let ps = []; try { ps = skinSlot(wd, eve); } catch {}
     for (const c of bxPairs(ps, !eve)) add(c, { type: 'week', id: eve ? 'pm' : 'am', eve, name: eve ? 'your evening skincare' : 'your morning skincare', when: wd }); }
   return [...found.values()];
+}
+// one card per kind of clash and routine: 4 exfoliants on one night become one card, not 6 pairs
+function skinClashGroups(list = skinClashList()) {
+  const g = new Map();
+  for (const c of list) { const k = c.rule + '|' + c.src.id, o = g.get(k);
+    if (!o) { g.set(k, { ...c, when: [...c.when], pairs: [c], names: [...new Set([c.keep.name, c.move.name])] }); continue; }
+    o.pairs.push(c); o.key += ',' + c.key; for (const n of [c.keep.name, c.move.name]) if (!o.names.includes(n)) o.names.push(n); for (const w of c.when) if (!o.when.includes(w)) o.when.push(w); }
+  return [...g.values()];
 }
 // what the fix button does, or '' when the fix is only advice
 function bxFixable(c) {
@@ -15780,8 +16312,9 @@ async function bxFix(c) {
   C.toast(free.length ? `🍋 ${b.name} moved to ${bxAnd(free)}` : `${b.name} taken off ${bxAnd(c.when)}: no free evening left`);
 }
 function clashCard(c) {
-  const [title, why, fix] = CLASH_TXT[c.rule], fx = bxFixable(c) && fix;
-  const pair = c.rule === 'amret' ? esc(c.keep.name) : `${esc(c.keep.name)} and ${esc(c.move.name)}`;
+  let [title, why, fix] = CLASH_TXT[c.rule]; const fx = bxFixable(c) && fix, n = c.names?.length || 2;
+  if (c.rule === 'twoexf' && n > 2) { title = `${n} exfoliants in one routine`; why = `One exfoliant per routine is enough: keep 1 and move the other ${n - 1} to other nights.`; }
+  const pair = c.names?.length > 2 || (c.names && c.rule === 'amret') ? esc(bxAnd(c.names)) : c.rule === 'amret' ? esc(c.keep.name) : `${esc(c.keep.name)} and ${esc(c.move.name)}`;
   const DAYN = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
   const when = c.when.length ? (c.src.type === 'week' ? ` on ${bxAnd(c.when.map(d => DAYN[d] || d))}` : c.src.cycle ? `, ${bxAnd(c.when)}` : /^[A-Z][a-z]{2}$/.test(c.when[0]) ? ` on ${bxAnd(c.when)}` : '') : '';
   return `<div class="bx-card bx-clash" data-bxkey="${esc(c.key)}"><b>⚠️ ${esc(title)}</b><p class="bx-line">${pair} in ${esc(c.src.name)}${esc(when)}.</p><small class="muted">${esc(why)}${!fx && c.src.type === 'rtn' && c.rule === 'retacid' ? ' Turn on skin cycling in this routine, then the acid gets its own night.' : ''}</small>
@@ -15831,7 +16364,7 @@ function productBodyPanel(b) {
 }
 
 // Care › Skin: the UV line, clashes and patch tests on top of the week
-function skinBodyTop() { const h = uvCard('skin') + skinClashList().map(clashCard).join('') + patchCards('skin'); return h ? `<section class="panel bx-panel" data-bxtop>${h}</section>` : ''; }
+function skinBodyTop() { const h = uvCard('skin') + skinClashGroups().map(clashCard).join('') + patchCards('skin'); return h ? `<section class="panel bx-panel" data-bxtop>${h}</section>` : ''; }
 // Today: the SPF card and today's patch test ticks
 function skinTodayCard() {
   const u = uvCard('today'), pt = bxTests().filter(b => b.patch.red == null && diffDays(b.patch.from, today()) <= 2).map(b => patchCard(b, 'today')).join('');
@@ -15881,8 +16414,8 @@ document.addEventListener('click', async e => {
   if (!C) return; const q = s => e.target.closest?.(s); let b;
   try {
     if ((b = q('[data-bxspf]'))) { await C.savePrefs({ spf: { [today()]: b.dataset.bxspf } }); C.toast(b.dataset.bxspf === 'done' ? '☀️ Nice, SPF done' : 'Skipped for today'); return; }
-    if ((b = q('[data-bxkeep]'))) { await C.savePrefs({ clashKeep: [...new Set([...(C.prefs().clashKeep || []), b.dataset.bxkeep])] }); C.toast('Kept as it is'); bxRedraw(b); return; }
-    if ((b = q('[data-bxfix]'))) { const c = skinClashList().find(x => x.key === b.dataset.bxfix && x.src.id === b.dataset.src); if (c) { b.disabled = true; await bxFix(c); bxRedraw(b); } return; }
+    if ((b = q('[data-bxkeep]'))) { await C.savePrefs({ clashKeep: [...new Set([...(C.prefs().clashKeep || []), ...b.dataset.bxkeep.split(',')])] }); C.toast('Kept as it is'); bxRedraw(b); return; }
+    if ((b = q('[data-bxfix]'))) { const keys = b.dataset.bxfix.split(','), cs = skinClashList().filter(x => keys.includes(x.key) && x.src.id === b.dataset.src); if (cs.length) { b.disabled = true; for (const c of cs) await bxFix(c); bxRedraw(b); } return; }
     if ((b = q('[data-bxday]'))) { const r = L.byId[b.dataset.bxday]; if (!r) return; const p = { ...(r.patch || {}) }, k = b.dataset.k; p.from ||= today(); p[k] = p[k] ? '' : today(); await save(r, { patch: p }); bxRedraw(b); return; }
     if ((b = q('[data-bxred]'))) { const r = L.byId[b.dataset.bxred]; if (!r) return; const red = b.dataset.v === '1', p = { ...(r.patch || {}), from: r.patch?.from || today(), red, redOn: red ? today() : '' }; await save(r, { patch: p }); C.toast(red ? 'Logged on the product. Stop using it for now.' : '✓ Patch test passed'); bxRedraw(b); return; }
     if ((b = q('[data-bxstart]'))) { const r = L.byId[b.dataset.bxstart]; if (r) { await save(r, { patch: { from: today() } }); C.toast('🧪 Patch test started'); bxRedraw(b); } return; }
@@ -15900,7 +16433,7 @@ function bxRedraw(el) {
   const rb = el.closest?.('[data-bxrtn]'); if (rb) { const id = rb.dataset.bxrtn; C.closeSheet(); setTimeout(() => rtnBuilder(id), 250); }
 }
 // the routine builder: clashes of the saved routine on top; a new face product picked while another is in its 2 weeks gets a gentle note
-{ const orig = rtnBuilder; rtnBuilder = (id, area) => { orig(id, area); try { const r = id && L.byId[id]; if (!r || r.area !== 'Skin') return; const cl = skinClashList().filter(c => c.src.type === 'rtn' && c.src.id === id); const box = document.querySelector('.sheet.rtnsheet [data-rb], .rtnsheet [data-rb]'); if (cl.length && box) box.insertAdjacentHTML('beforebegin', `<div class="bx-rtn" data-bxrtn="${id}">${cl.map(clashCard).join('')}</div>`); } catch (e) { console.error(e); } }; }
+{ const orig = rtnBuilder; rtnBuilder = (id, area) => { orig(id, area); try { const r = id && L.byId[id]; if (!r || r.area !== 'Skin') return; const cl = skinClashGroups(skinClashList().filter(c => c.src.type === 'rtn' && c.src.id === id)); const box = document.querySelector('.sheet.rtnsheet [data-rb], .rtnsheet [data-rb]'); if (cl.length && box) box.insertAdjacentHTML('beforebegin', `<div class="bx-rtn" data-bxrtn="${id}">${cl.map(clashCard).join('')}</div>`); } catch (e) { console.error(e); } }; }
 // (in the capture phase: the builder redraws its list on the same tap)
 document.addEventListener('click', e => {
   const p = e.target.closest?.('.rtnsheet [data-rpick]'); if (!p || !C) return;
@@ -16070,14 +16603,12 @@ const SKIN_RES = [
     ['Management of Acne Vulgaris: A Review', 'JAMA, 2021', 'https://pubmed.ncbi.nlm.nih.gov/34812859/', 'Clear overview of treatments and how to combine them.'],
     ['Acne', 'DermNet', 'https://dermnetnz.org/topics/acne', 'Readable explanation of causes, types and treatments.'],
     ['Tips for clearing acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips', 'Practical habits that help, from washing to not picking.'],
-    ['Quantitative documentation of a premenstrual flare of facial acne in adult women', 'Arch Dermatol, 2004', 'https://pubmed.ncbi.nlm.nih.gov/15096370/', 'Why breakouts can rise before your period; reason to log your cycle.'],
     ['Acne excoriée: diagnostic overview and management', 'Int J Dermatol, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38102842/', 'About picking and touching, and how to break the habit.']]],
   ['Dark marks on darker skin', [
     ['Treatment recommendations for acne-associated hyperpigmentation (Delphi consensus)', 'J Am Acad Dermatol, 2023', 'https://pubmed.ncbi.nlm.nih.gov/36924935/', 'What experts recommend for marks after acne: SPF, retinoids, azelaic acid and more.'],
     ['Treatment of post-inflammatory hyperpigmentation in skin of colour: a systematic review', 'J Cutan Med Surg, 2024', 'https://pubmed.ncbi.nlm.nih.gov/39075672/', 'Which treatments are tested on darker skin.'],
     ['Effects of topical retinoids on acne and PIH in skin of color', 'Am J Clin Dermatol, 2022', 'https://pubmed.ncbi.nlm.nih.gov/34751927/', 'Retinoids treat both breakouts and the marks they leave.'],
     ['Azelaic acid 20% versus tranexamic acid 5% for PIH', 'J Res Med Sci, 2023', 'https://pubmed.ncbi.nlm.nih.gov/37213446/', 'Head-to-head trial of two gentle brighteners.'],
-    ['Niacinamide reduces pigmentation and melanosome transfer', 'Br J Dermatol, 2002', 'https://pubmed.ncbi.nlm.nih.gov/12100180/', 'The classic study on how niacinamide fades marks.'],
     ['Postinflammatory hyperpigmentation', 'DermNet', 'https://dermnetnz.org/topics/postinflammatory-hyperpigmentation', 'Why marks form and how long they take to fade.'],
     ['Skin of Color Society', 'Skin of Color Society', 'https://www.skinofcolorsociety.org', 'Dermatologists focused on darker skin; patient info and a doctor finder.']]],
   ['Retinoids and acids', [
@@ -16085,8 +16616,6 @@ const SKIN_RES = [
     ['Cosmetic retinoid use in photoaged skin', 'Int J Cosmet Sci, 2025', 'https://pubmed.ncbi.nlm.nih.gov/39128883/', 'Retinol, retinal and esters compared.'],
     ['Azelaic acid', 'DermNet', 'https://dermnetnz.org/topics/azelaic-acid', 'What it does for acne and marks.'],
     ['Salicylic acid', 'DermNet', 'https://dermnetnz.org/topics/salicylic-acid', 'How BHA works in pores.'],
-    ['Salicylic acid as a peeling agent: a comprehensive review', 'Clin Cosmet Investig Dermatol, 2015', 'https://pubmed.ncbi.nlm.nih.gov/26347269/', 'Depth on BHA, also for darker skin.'],
-    ['Glycolic acid peels for PIH in black patients', 'Dermatol Surg, 1997', 'https://pubmed.ncbi.nlm.nih.gov/9145958/', 'AHA on darker skin: useful but go slowly.'],
     ['Chemical peels', 'DermNet', 'https://dermnetnz.org/topics/chemical-peels', 'From at-home acids to in-clinic peels.']]],
   ['Dryness and barrier', [
     ['Dermatologists’ tips to relieve dry skin', 'American Academy of Dermatology', 'https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin', 'Lukewarm water, moisturise within minutes of washing.'],
@@ -16098,9 +16627,7 @@ const SKIN_RES = [
     ['How to select sunscreen', 'American Academy of Dermatology', 'https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-select-sunscreen', 'SPF 30+, broad spectrum, every day.'],
     ['Melasma', 'DermNet', 'https://dermnetnz.org/topics/melasma', 'Why visible light and tinted SPF matter for pigment.']]],
   ['Lifestyle', [
-    ['A low-glycemic-load diet improves acne: a randomized trial', 'Am J Clin Nutr, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17616769/', 'Diet with fewer fast sugars lowered breakouts.'],
     ['Dairy intake and acne: a meta-analysis', 'Clin Nutr, 2019', 'https://pubmed.ncbi.nlm.nih.gov/29778512/', 'Milk, especially skimmed, goes with more acne in studies.'],
-    ['Does poor sleep quality affect skin ageing?', 'Clin Exp Dermatol, 2015', 'https://pubmed.ncbi.nlm.nih.gov/25266053/', 'Poor sleepers recovered slower from barrier damage.'],
     ['Stress-induced interaction of skin immune cells, hormones and neurotransmitters', 'Clin Ther, 2020', 'https://pubmed.ncbi.nlm.nih.gov/32276734/', 'How stress shows up in your skin.']]],
   ['Massage and gua sha', [
     ['Effects of a facial massage roller on skin blood flow', 'Complement Ther Med, 2018', 'https://pubmed.ncbi.nlm.nih.gov/30477852/', 'One of the few studies: more blood flow during and after rolling. Lovely ritual, small proven effect.']]],
@@ -16718,7 +17245,7 @@ function sleepPage(host) {
   const fx = ['Screen time', 'Phone in bed', 'Caffeine', 'Joint', 'Alcohol', 'Exercise', 'Evening routine done', 'Late meal', 'Stress'].map(f => { const y = recent.filter(r => [].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null), n = recent.filter(r => ![].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null); return y.length >= 2 && n.length >= 2 ? [f, avgOf(y), avgOf(n)] : null; }).filter(Boolean);
   const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => phaseOnDate(r.date) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
   const rt = k => { const rs = recs('routines').filter(r => r.routine === k); if (!rs.length) return null; const d14 = dayList(14); return Math.round(100 * avgOf(d14.map(d => rs.filter(r => onDay(r, d)).length ? rs.filter(r => onDay(r, d) && daysSet(r).has(d)).length / rs.filter(r => onDay(r, d)).length : null).filter(x => x != null)) || 0); };
-  host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `Last night ${sleepHours(last) ?? '?'} h ${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
+  host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `${sleepHours(last) != null ? `Last night ${sleepHours(last)} h ` : 'Last night logged '}${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
     <div class="lplanhead">${last?.date === t ? `<button class="btn small" data-act="open" data-id="${last.id}">Edit last night</button>` : newBtn('sleep', '🌙 Log last night')}</div>
     <div class="panels">
       ${bodSleepCard()}
@@ -16815,7 +17342,7 @@ function advPlan(id) {
   if (SUG_MORE_LBL[r.kind]) { if (/^https?:/.test(r.url || '')) { window.open(r.url, '_blank', 'noopener'); return; } C.closeSheet(); return openEditor(r.kind, id); }
   if (r.kind === 'recipes') return planRecipe(r);
   if (r.kind === 'rtn') return rtnPlan(id);
-  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label><input id="ap-d" type="date" value="${today()}"></div></div>`,
+  const sh = C.sheet({ title: 'Plan ' + titleOf(r), body: `<div class="form"><div class="field"><label for="ap-d">Day</label>${dateTileHTML({ id: 'ap-d', value: today() })}</div></div>`,
     foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to my workouts</button>` });
   sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#ap-d').value || today(); create('workouts', { name: titleOf(r), date: d, video: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
 }
@@ -16871,7 +17398,6 @@ SOURCES.push(
   S('colenso-semple-2023', 'cycle', 'study', 'Current evidence shows no influence of women\'s menstrual cycle phase on acute strength performance or adaptations to resistance exercise training', 'Frontiers in Sports and Active Living, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834/'),
   S('kissow-2022', 'cycle', 'study', 'Effects of follicular and luteal phase-based menstrual cycle resistance training on muscle strength and mass', 'Sports Medicine, 2022', 'https://researchprofiles.ku.dk/en/publications/effects-of-follicular-and-luteal-phase-based-menstrual-cycle-resi/'),
   S('acl-2023', 'cycle', 'study', 'Effects of the menstrual cycle phase on anterior cruciate ligament injury risk surrogates: a systematic review', 'PLoS One, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9879429/'),
-  S('wilcox-2000', 'cycle', 'study', 'The timing of the "fertile window" in the menstrual cycle: day specific estimates from a prospective study', 'BMJ, 2000', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC27529/'),
   S('bull-2019', 'cycle', 'study', 'Real-world menstrual cycle characteristics of more than 600,000 menstrual cycles', 'npj Digital Medicine, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244/'),
   S('nhs-nfp', 'cycle', 'official', 'Natural family planning', 'NHS', 'https://www.nhs.uk/contraception/methods-of-contraception/natural-family-planning/'),
   S('hmb-iron-2021', 'cycle', 'study', 'A review of clinical guidelines on iron deficiency and anaemia in women with heavy menstrual bleeding', 'Advances in Therapy, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7695235/'),
@@ -16881,16 +17407,13 @@ SOURCES.push(
   S('heat-2026', 'cycle', 'study', 'Heat therapy for primary dysmenorrhea: a systematic review and meta-analysis', 'Frontiers in Medicine, 2026', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/'),
   S('nhs-pms', 'cycle', 'official', 'PMS (premenstrual syndrome)', 'NHS', 'https://www.nhs.uk/conditions/pre-menstrual-syndrome/'),
   S('tucker-2024', 'cycle', 'study', 'The effect of the menstrual cycle on energy intake: a systematic review and meta-analysis', 'Nutrition Reviews, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11819481/'),
-  S('shechter-2010', 'cycle', 'study', 'Sleep, hormones, and circadian rhythms throughout the menstrual cycle', 'International Journal of Endocrinology, 2010', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2817387/'),
-  S('sundstrom-2014', 'cycle', 'study', 'Menstrual cycle influence on cognitive function and emotion processing', 'Frontiers in Neuroscience, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4241821/'),
-  S('geller-2014', 'cycle', 'study', 'Perimenstrual flare of adult acne', 'Journal of Clinical and Aesthetic Dermatology, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4142818/'),
   S('aad-adult-acne', 'skin', 'official', 'Adult acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/really-acne/adult-acne'),
   S('aad-acne-tips', 'skin', 'official', 'Acne: tips for managing', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips'),
   S('skin-barrier-2025', 'cycle', 'study', 'Menopause, menstrual cycle, and skin barrier function', 'Skin Research and Technology, 2025', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12206585/')
 );
 // one tip: key, where it belongs, title, short chip, the tip, evidence, sources, what to suggest from your app, longer text for the sheet
 const A = (key, topic, title, chip, t, ev, src, sug, long) => { ADVICE[key] = { key, topic, title, chip, t, ev, src, sug, long }; };
-const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['wilcox-2000', 'bull-2019', 'nhs-nfp'], '',
+const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['bull-2019', 'nhs-nfp'], '',
   'You can get pregnant in the 5 days before ovulation and on ovulation day. The app guesses ovulation at 14 days before your next period, but in real cycles it often falls earlier or later, so the window is an estimate. Never use it as birth control.'];
 // Period
 A('cycle:Period:food', 'cycle', '🍲 Iron', ['🥩', 'Iron-rich food'], 'Heavy periods can lower your iron: include iron-rich food like red meat, beans, lentils or fortified cereal.', 'some', ['hmb-iron-2021', 'nhs-iron', 'nhs-heavy-periods'], 'iron',
@@ -16913,14 +17436,13 @@ A('cycle:Ovulation:energy', 'cycle', '🧘🏾‍♀️ Try this', null, 'No pro
 // Luteal
 A('cycle:Luteal:food', 'cycle', '🥜 Cravings', ['🥜', 'Protein snack'], 'Hungrier or craving sweets is common now: regular smaller meals with protein and fibre can help.', 'some', ['tucker-2024', 'nhs-pms'], 'snack');
 A('cycle:Luteal:sport', 'cycle', '🏃🏾‍♀️ Keep moving', ['🏃🏾‍♀️', 'Keep training'], 'Keep training as usual: regular exercise can ease PMS. Adjust rest or effort to how you feel.', 'some', ['nhs-pms', 'mcnulty-2020', 'colenso-semple-2023'], 'gentle');
-A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms', 'shechter-2010', 'sundstrom-2014'], 'wind');
-A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['geller-2014', 'aad-adult-acne', 'aad-acne-tips'], 'skin',
+A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms'], 'wind');
+A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['aad-adult-acne', 'aad-acne-tips'], 'skin',
   'A flare in the week before your period is common in adult acne (forehead, cheeks and around the mouth). Keep your usual routine instead of adding more products, do not pick, and see a dermatologist if it keeps coming back.');
 A('cycle:Luteal:fertile', ...FERTILE);
 const COACH_AREAS = [['food', 'Food'], ['sport', 'Sport'], ['energy', 'Energy'], ['skin', 'Skin'], ['fertile', 'Fertile']];
 const cycleAdv = ph => COACH_AREAS.map(([k]) => ADVICE[`cycle:${ph}:${k}`]).filter(Boolean).sort((a, b) => (b.ev ? 1 : 0) - (a.ev ? 1 : 0));
 SOURCES.push(
-  S('gr-rgv-2015', 'food', 'official', 'Richtlijnen goede voeding 2015', 'Gezondheidsraad, 2015', 'https://www.gezondheidsraad.nl/documenten/adviezen/2015/11/04/richtlijnen-goede-voeding-2015'),
   S('kromhout-2016', 'food', 'study', 'The 2015 Dutch food-based dietary guidelines', 'European Journal of Clinical Nutrition, 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5399142/'),
   S('vc-groente', 'food', 'official', 'Groente', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/groente.aspx'),
   S('vc-eiwitten', 'food', 'official', 'Eiwitten', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/eiwitten.aspx'),
@@ -16932,22 +17454,19 @@ SOURCES.push(
   S('nhs-teeth', 'teeth', 'official', 'How to keep your teeth clean', 'NHS', 'https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/'),
   S('cochrane-fluoride-2019', 'teeth', 'study', 'Fluoride toothpastes of different concentrations for preventing dental caries', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30829399/'),
   S('cochrane-interdental-2019', 'teeth', 'study', 'Home use of interdental cleaning devices, in addition to toothbrushing', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30968949/'),
-  S('cochrane-powered-2014', 'teeth', 'study', 'Powered versus manual toothbrushing for oral health', 'Cochrane, 2014', 'https://pubmed.ncbi.nlm.nih.gov/24934383/'),
   S('wait-scoping-2024', 'teeth', 'study', 'Should we wait to brush our teeth? A scoping review on caries and erosive tooth wear', 'Caries Research, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38621371/'),
   S('delayed-brushing-2020', 'teeth', 'study', 'Does delayed toothbrushing after erosive foods or drinks decrease tooth wear? A meta-analysis', 'Clinical Oral Investigations, 2020', 'https://pubmed.ncbi.nlm.nih.gov/33052542/'),
   S('thuisarts-stoppen', 'quit', 'official', 'Ik wil stoppen met roken', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/stoppen-met-roken/ik-wil-stoppen-met-roken'),
   S('ikstopnu-volhouden', 'quit', 'official', 'Gestopt met roken: hoe hou ik vol?', 'Ikstopnu (Trimbos-instituut)', 'https://www.ikstopnu.nl/zo-blijf-je-gestopt-met-roken/'),
-  S('mcclernon-2007', 'quit', 'study', 'The effects of foods, beverages, and other factors on cigarette palatability', 'Nicotine & Tobacco Research, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17454706/'),
-  S('haibach-2013', 'quit', 'study', 'A longitudinal evaluation of fruit and vegetable consumption and cigarette smoking', 'Nicotine & Tobacco Research, 2013', 'https://pubmed.ncbi.nlm.nih.gov/22614546/'),
   S('cochrane-nrt-2018', 'quit', 'study', 'Nicotine replacement therapy versus control for smoking cessation', 'Cochrane, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29852054/'),
   S('cochrane-phone-2019', 'quit', 'study', 'Telephone counselling for smoking cessation', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/31045250/'),
   S('cochrane-combined-2016', 'quit', 'study', 'Combined pharmacotherapy and behavioural interventions for smoking cessation', 'Cochrane, 2016', 'https://pubmed.ncbi.nlm.nih.gov/27009521/'),
   S('rijksoverheid-hulp', 'quit', 'official', 'Kan ik hulp krijgen als ik wil stoppen met roken?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/roken/vraag-en-antwoord/hulp-bij-stoppen-met-roken'),
-  S('acsm-2009', 'training', 'official', 'ACSM position stand: progression models in resistance training for healthy adults', 'Medicine & Science in Sports & Exercise, 2009', 'https://europepmc.org/article/MED/19204579'),
+  S('plotkin-2022', 'training', 'study', 'Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations', 'PeerJ, 2022', 'https://pubmed.ncbi.nlm.nih.gov/36199287/'),
   S('schoenfeld-2017', 'training', 'study', 'Weekly resistance training volume and increases in muscle mass: a meta-analysis', 'Journal of Sports Sciences, 2017', 'https://europepmc.org/article/MED/27433992'),
   S('rest-2024', 'training', 'study', 'Give it a rest: inter-set rest interval duration and muscle hypertrophy (meta-analysis)', 'Frontiers in Sports and Active Living, 2024', 'https://europepmc.org/article/MED/39205815'),
   S('refalo-2023', 'training', 'study', 'Resistance training proximity-to-failure and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2023', 'https://europepmc.org/article/MED/36334240'),
-  S('schoenfeld-2015', 'training', 'study', 'Repetition duration during resistance training and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2015', 'https://europepmc.org/article/MED/25601394'),
+  S('wilk-2021', 'training', 'study', 'The influence of movement tempo during resistance training on muscular strength and hypertrophy responses: a review', 'Sports Medicine, 2021', 'https://pubmed.ncbi.nlm.nih.gov/34043184/'),
   S('swain-2020', 'training', 'study', 'No consensus on causality of spine postures or physical exposure and low back pain: a review of reviews', 'Journal of Biomechanics, 2020', 'https://europepmc.org/article/MED/31451200'),
   S('neck-posture-2023', 'training', 'study', 'Is neck pain related to head and neck posture? A meta-analysis', 'Indian Journal of Orthopaedics, 2023', 'https://europepmc.org/article/MED/36825268'),
   S('office-neck-2024', 'training', 'study', 'Exercise for office workers with chronic neck pain: a meta-analysis', 'Applied Ergonomics, 2024', 'https://europepmc.org/article/MED/38219373'),
@@ -16958,18 +17477,15 @@ SOURCES.push(
   S('thuisarts-nek', 'training', 'official', 'Pijn in je nek, stijve nek', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/nekpijn'),
   S('nibud-buffer-2026', 'money', 'official', 'Hoeveel geld heb je als financiële buffer nodig?', 'Kassa (BNNVARA) on Nibud advice, 2026', 'https://www.bnnvara.nl/kassa/artikelen/hoeveel-geld-heb-je-als-financiele-buffer-nodig-op-je-spaarrekening'),
   S('wijzer-5-stappen', 'money', 'official', '5 stappen om je inkomsten en uitgaven op een rij te zetten', 'Wijzer in geldzaken', 'https://www.wijzeringeldzaken.nl/geldzaken-op-orde/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten.pdf'),
-  S('kellogg-debt', 'money', 'expert', 'To beat debt, consider starting small (Gal & McShane)', 'Kellogg Insight, 2014', 'https://insight.kellogg.northwestern.edu/article/to_beat_debt_consider_starting_small'),
-  S('thaler-2004', 'money', 'study', 'Save More Tomorrow: using behavioral economics to increase employee saving', 'Journal of Political Economy, 2004', 'https://ideas.repec.org/a/ucp/jpolec/v112y2004is1ps164-s187.html'),
+  S('trudel-2016', 'money', 'expert', 'Research: the best strategy for paying off credit card debt (Kettle, Trudel and others)', 'Harvard Business Review, 2016', 'https://hbr.org/2016/12/research-the-best-strategy-for-paying-off-credit-card-debt'),
   S('thuisarts-slaap', 'sleep', 'official', 'Ik wil beter slapen: slaapadviezen', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/slecht-slapen/ik-wil-beter-slapen-slaapadviezen'),
   S('nhs-sleep', 'sleep', 'official', 'How to fall asleep faster and sleep better', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/'),
   S('sleep-regularity-2025', 'sleep', 'study', 'Sleep regularity as an important component of sleep hygiene: a systematic review', 'Sleep Medicine Reviews, 2025', 'https://europepmc.org/article/MED/41259946'),
   S('brown-2022', 'sleep', 'study', 'Recommendations for daytime, evening and nighttime indoor light exposure', 'PLoS Biology, 2022', 'https://europepmc.org/article/MED/35298459'),
-  S('drake-2013', 'sleep', 'study', 'Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed', 'Journal of Clinical Sleep Medicine, 2013', 'https://europepmc.org/article/MED/24235903'),
-  S('okamoto-2012', 'sleep', 'study', 'Effects of thermal environment on sleep and circadian rhythm', 'Journal of Physiological Anthropology, 2012', 'https://europepmc.org/article/MED/22738673'),
-  S('nsf-2015', 'sleep', 'official', 'National Sleep Foundation\'s sleep duration recommendations', 'Sleep Health, 2015', 'https://europepmc.org/article/MED/29073412')
+  S('aasm-sleep', 'sleep', 'official', 'How much sleep do I really need?', 'American Academy of Sleep Medicine', 'https://sleepeducation.org/how-much-sleep-do-i-really-need/')
 );
 // food
-A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'gr-rgv-2015', 'vc-groente'], 'veg',
+A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'vc-groente'], 'veg',
   'Aim for at least 250 g of vegetables and 2 pieces of fruit a day, choose wholegrain bread and grains, and eat fish (preferably oily) once a week. The Dutch Health Council rates the evidence for a lower risk of heart disease and stroke as convincing.');
 A('food:protein', 'food', '🍳 Protein', ['🍳', 'Protein over the day'], 'About 0.8 g protein per kg a day; with strength training around 1.6 g per kg, spread over your meals.', 'some', ['vc-eiwitten', 'morton-2018', 'issn-protein-2017'], 'protein',
   'Most adults need about 0.8 g of protein per kg body weight a day. If you strength train, around 1.6 g per kg spread over your meals helps muscle gains a bit; more than that adds little.');
@@ -16978,18 +17494,18 @@ A('food:iron', 'food', '🥩 Iron', ['🥩', 'Iron with vitamin C'], 'Iron from 
 // teeth
 A('teeth:brush', 'teeth', '🪥 Brushing', ['🪥', '2 × 2 minutes'], 'Brush twice a day for two minutes with fluoride toothpaste (at least 1,350 ppm), once last thing at night.', 'strong', ['cochrane-fluoride-2019', 'nhs-teeth'], '');
 A('teeth:between', 'teeth', '🧵 Between your teeth', ['🧵', 'Interdental brushes'], 'Cleaning between your teeth on top of brushing may calm your gums a little; interdental brushes seem to work slightly better than floss.', 'some', ['cochrane-interdental-2019', 'nhs-teeth'], '');
-A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['cochrane-powered-2014', 'nhs-teeth'], '');
+A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['nhs-teeth'], '');
 A('teeth:acid', 'teeth', '🍋 After acidic food', ['🍋', 'No need to wait'], 'Newer reviews find waiting to brush after acidic food does not protect your enamel when you use fluoride toothpaste; sipping acidic drinks less often helps most.', 'some', ['wait-scoping-2024', 'delayed-brushing-2020'], '');
 // smoke-free
 A('quit:wave', 'quit', 'Ride out the wave', ['🌊', 'It passes'], 'A strong craving usually passes in 3 to 5 minutes: distract yourself until it fades, with water, tea or a short walk.', 'some', ['thuisarts-stoppen', 'ikstopnu-volhouden'], '');
-A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen', 'mcclernon-2007'], '');
-A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and people who eat more of them stay quit more often (a link, not proof).', 'some', ['mcclernon-2007', 'haibach-2013', 'lpi-vitc'], 'veg');
+A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen'], '');
+A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and they cover the extra vitamin C that smoking uses up.', 'some', ['lpi-vitc'], 'veg');
 A('quit:help', 'quit', 'Get help', ['🤝', 'Get help'], 'Nicotine replacement raises your chance of quitting by 50 to 60%; coaching by phone (Stoplijn 0800 1995) or your GP helps too, and both together work best.', 'strong', ['cochrane-nrt-2018', 'cochrane-phone-2019', 'cochrane-combined-2016', 'rijksoverheid-hulp'], '');
 // training
-A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['acsm-2009', 'schoenfeld-2017', 'rest-2024'], 'strength');
+A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['plotkin-2022', 'schoenfeld-2017', 'rest-2024'], 'strength');
 A('training:rir', 'training', 'Reps in the tank', ['🛢️', '1–3 reps left'], 'Finish most sets with 1 to 3 reps left in the tank: going all the way to failure gives no clear extra muscle.', 'strong', ['refalo-2023'], 'strength');
-A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['acsm-2009'], 'strength');
-A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control: anything from 1 to 4 seconds works about equally well, so a special slow tempo is not needed.', 'some', ['schoenfeld-2015', 'acsm-2009'], '');
+A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['plotkin-2022'], 'strength');
+A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control (about 2 to 3 seconds) and lift it smoothly: a controlled lowering phase helps muscle growth.', 'some', ['wilk-2021'], '');
 A('training:posture', 'training', 'There is no perfect posture', ['🪑', 'Change position'], 'Sitting posture has only a loose link with neck and back pain: changing position often matters more than holding a "good" one.', 'some', ['swain-2020', 'neck-posture-2023'], 'stretch');
 A('training:officepain', 'training', 'What helps office pain', ['💪', 'Strength for your neck'], 'Strength exercises for your neck, shoulders and upper back can reduce neck pain in office workers; staying active beats resting.', 'some', ['office-neck-2024', 'nhs-back-pain', 'thuisarts-nek'], 'stretch');
 A('training:breaks', 'training', 'Move between sitting', ['🚶🏾‍♀️', 'Short breaks'], 'Swapping sitting for any movement, even light, is good for you; there is no proven ideal interval, so a reminder every 30 to 60 minutes is sensible.', 'some', ['who-2020', 'cochrane-ergo-2018', 'nhs-neck-pain'], 'stretch');
@@ -16997,28 +17513,24 @@ A('training:gp', 'training', 'When to see someone', ['🩺', 'See your GP'], 'Se
 A('training:cycle', 'training', 'Training and your cycle', ['🌱', 'Train as usual'], 'Reviews find no clear difference in strength or muscle growth between cycle phases: train hard when you feel good, lighter when you do not.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength');
 // money
 A('money:buffer', 'money', 'A buffer', ['🛟', 'Keep a buffer'], 'Keep a buffer for surprise costs. How much depends on your situation: the Nibud BufferBerekenaar tells you; saving about 10% of your income gets you there.', 'some', ['nibud-buffer-2026', 'wijzer-5-stappen'], '');
-A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['kellogg-debt'], '');
-A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen', 'thaler-2004'], '');
+A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['trudel-2016'], '');
+A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen'], '');
 A('money:fixed', 'money', 'Know your fixed costs', ['🧾', 'Fixed costs first'], 'List your income and fixed costs per month, include yearly bills, and see what is left for daily spending and saving.', 'some', ['wijzer-5-stappen'], '');
 // sleep
 A('sleep:rhythm', 'sleep', 'A steady rhythm', ['⏰', 'Same wake time'], 'Get up at about the same time every day, also at weekends.', 'some', ['thuisarts-slaap', 'nhs-sleep', 'sleep-regularity-2025'], 'wind');
 A('sleep:light', 'sleep', 'Daylight and dim evenings', ['🌞', 'Daylight early'], 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.', 'some', ['thuisarts-slaap', 'brown-2022'], 'wind');
-A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['drake-2013', 'thuisarts-slaap'], '');
-A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep', 'okamoto-2012'], '');
-A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['nsf-2015'], '');
-A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['shechter-2010', 'nhs-pms'], 'wind');
+A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['thuisarts-slaap'], '');
+A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep'], '');
+A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['aasm-sleep'], '');
+A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['nhs-pms'], 'wind');
 A('sleep:gp', 'sleep', 'When to see someone', ['🩺', 'See your GP'], 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.', 'some', ['thuisarts-slaap'], '');
 
 SOURCES.push(
   S('vc-vitamine-c', 'supps', 'official', 'Vitamine C', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-c.aspx'),
-  S('suvimax-2005', 'supps', 'study', 'Serum beta-carotene, vitamins C and E, zinc and selenium by sex, age, diet, smoking and alcohol in French adults', 'European Journal of Clinical Nutrition, 2005', 'https://europepmc.org/article/MED/16034362'),
-  S('atbc-1994', 'supps', 'study', 'The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers (ATBC)', 'New England Journal of Medicine, 1994', 'https://europepmc.org/article/MED/8127329'),
-  S('caret-1996', 'supps', 'study', 'Effects of a combination of beta carotene and vitamin A on lung cancer and cardiovascular disease (CARET)', 'New England Journal of Medicine, 1996', 'https://europepmc.org/article/MED/8602180'),
   S('lpi-carotenoids', 'supps', 'expert', 'Carotenoids', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/dietary-factors/phytochemicals/carotenoids'),
   S('nhs-vitamin-a', 'supps', 'official', 'Vitamins and minerals: vitamin A', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/vitamin-a/'),
   S('lpi-vitamin-e', 'supps', 'expert', 'Vitamin E', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-E'),
-  S('cochrane-antiox-2012', 'supps', 'study', 'Antioxidant supplements for prevention of mortality in healthy participants and patients with various diseases', 'Cochrane, 2012', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8407395/'),
-  S('folate-smokers-1994', 'supps', 'study', 'Local and systemic effects of cigarette smoking on folate and vitamin B-12', 'American Journal of Clinical Nutrition, 1994', 'https://europepmc.org/article/MED/8092091'),
+  S('uspstf-2022', 'supps', 'official', 'Vitamin, mineral, and multivitamin supplementation to prevent cardiovascular disease and cancer: recommendation statement', 'US Preventive Services Task Force, JAMA, 2022', 'https://pubmed.ncbi.nlm.nih.gov/35727271/'),
   S('lpi-folate', 'supps', 'expert', 'Folate', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/folate'),
   S('vc-foliumzuur', 'supps', 'official', 'Foliumzuur (vitamine B11)', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/foliumzuur.aspx'),
   S('vitd-smoking-2021', 'supps', 'study', 'Smoking behavior and circulating vitamin D levels in adults: a meta-analysis', 'Food Science & Nutrition, 2021', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8497833/'),
@@ -17026,14 +17538,14 @@ SOURCES.push(
   S('cochrane-cytisine-2023', 'quit', 'study', 'Nicotine receptor partial agonists for smoking cessation', 'Cochrane, 2023', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10169257/')
 );
 // vitamins and smoking: what to consider, what to get from food, and what to avoid (a warning the app must show)
-A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c', 'suvimax-2005'], 'veg');
+A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c'], 'veg');
 A('supp:vitd', 'supps', '☀️ Vitamin D', ['☀️', '10 µg vitamin D'], 'Smokers tend to have lower vitamin D. Dutch advice: 10 µg a day if you are not outside most days between 11 and 15h or have a darker skin; in winter the sun is too low.', 'some', ['vitd-smoking-2021', 'vc-vitamine-d']);
-A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['folate-smokers-1994', 'lpi-folate', 'vc-foliumzuur'], 'veg');
+A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['lpi-folate', 'vc-foliumzuur'], 'veg');
 A('supp:quit', 'supps', '🤝 What helps you quit', ['🤝', 'No pill helps you quit'], 'No vitamin or supplement is proven to help you quit. Nicotine replacement raises your chance by about half, and cytisine or varenicline from your GP work too.', 'strong', ['cochrane-nrt-2018', 'cochrane-cytisine-2023']);
-A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['atbc-1994', 'caret-1996', 'lpi-carotenoids']);
-A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['caret-1996', 'nhs-vitamin-a', 'cochrane-antiox-2012']);
-A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['atbc-1994', 'cochrane-antiox-2012', 'lpi-vitamin-e']);
-A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect smokers: a review of 78 trials found no benefit, and some raised mortality a little. Quitting is what protects you.', 'strong', ['cochrane-antiox-2012', 'atbc-1994']);
+A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['uspstf-2022', 'lpi-carotenoids']);
+A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['uspstf-2022', 'nhs-vitamin-a']);
+A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['uspstf-2022', 'lpi-vitamin-e']);
+A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect you: the US Preventive Services Task Force (2022) found no benefit from vitamin E and harm from beta-carotene. Quitting is what protects you.', 'strong', ['uspstf-2022']);
 const SUPP_GROUPS = [['Worth considering', ['supp:vitc', 'supp:vitd', 'supp:folate']], ['Avoid', ['supp:betacarotene', 'supp:vita', 'supp:vite', 'supp:antiox']], ['Good to know', ['supp:quit']]];
 // her own supplements that clash with a warning: check the label
 const SUPP_WARN_RE = { 'supp:betacarotene': /beta.?carot|bètacarot|betacaroteen/i, 'supp:vita': /vitamin[e]? ?a\b|retinol|levertraan|cod liver|fish liver/i, 'supp:vite': /vitamin[e]? ?e\b|tocopher/i, 'supp:antiox': /antiox|multi/i };
@@ -17056,11 +17568,11 @@ document.addEventListener('click', e => {
 
 SOURCES.push(
   S('fincham-2023', 'mind', 'study', 'Effect of breathwork on stress and mental health: a meta-analysis of randomised controlled trials', 'Scientific Reports, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/'),
-  S('gardner-2012', 'mind', 'study', 'Making health habitual: the psychology of habit-formation and general practice', 'British Journal of General Practice, 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/'),
+  S('singh-2024', 'mind', 'study', 'Time to form a habit: a systematic review and meta-analysis of health behaviour habit formation and its determinants', 'Healthcare, 2024', 'https://pubmed.ncbi.nlm.nih.gov/39685110/'),
   S('smyth-2018', 'mind', 'study', 'Online positive affect journaling in the improvement of mental distress and well-being: a randomized controlled trial', 'JMIR Mental Health, 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6305886/'),
   S('expressive-writing-2023', 'mind', 'study', 'The delayed, durable effect of expressive writing on depression, anxiety and stress: a meta-analytic review', 'British Journal of Clinical Psychology, 2023', 'https://ifp.nyu.edu/2023/meta-analyses-systematic-reviews/bjc-12408/'),
   S('cregg-2021', 'mind', 'study', 'Gratitude interventions: effective self-help? A meta-analysis on symptoms of depression and anxiety', 'Journal of Happiness Studies, 2021', 'https://ideas.repec.org/a/spr/jhappi/v22y2021i1d10.1007_s10902-020-00236-6.html'),
-  S('gollwitzer-2006', 'mind', 'study', 'Implementation intentions and goal achievement: a meta-analysis of effects and processes', 'Advances in Experimental Social Psychology, 2006', 'https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes'),
+  S('sheeran-2024', 'mind', 'study', 'The when and how of planning: meta-analysis of the scope and components of implementation intentions in 642 tests', 'European Review of Social Psychology, 2024', 'https://kops.uni-konstanz.de/handle/123456789/69905'),
   S('nhs-reframing', 'mind', 'official', 'Reframing unhelpful thoughts', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/reframing-unhelpful-thoughts/'),
   S('vc-keuken', 'home', 'official', 'Waar kan ik op letten bij de grote schoonmaak van mijn keuken?', 'Voedingscentrum', 'https://voedingscentrum.nl/nl/service/vraag-en-antwoord/veilig-eten-en-e-nummers/grote-schoonmaak-keuken-tips.aspx'),
   S('rijk-rookmelders', 'home', 'official', 'Hoeveel rookmelders moet ik in mijn huis hebben?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/gezond-en-veilig-wonen/vraag-en-antwoord/gezonde-en-veilige-leefomgeving/hoeveel-rookmelders-moet-ik-in-mijn-huis-hebben'),
@@ -17077,8 +17589,8 @@ SOURCES.push(
   S('yt-audience', 'social', 'official', 'Understand your YouTube audience', 'YouTube Help', 'https://support.google.com/youtube/answer/9314416?hl=en')
 );
 A('mind:breath', 'mind', '🌬️ Breathwork', ['🌬️', 'Breathe'], 'A few short breathwork sessions can lower stress a little: trials show a small to medium effect.', 'some', ['fincham-2023'], 'stretch');
-A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 10 weeks to feel automatic.', 'some', ['gardner-2012']);
-A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['gollwitzer-2006']);
+A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 2 months to feel automatic, for some people much longer.', 'some', ['singh-2024']);
+A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['sheeran-2024']);
 A('mind:journal', 'mind', '✍️ Journaling', ['✍️', 'Write it down'], 'Writing about your thoughts and feelings has a small effect on stress and low mood, often after a few weeks. Do it if you enjoy it.', 'some', ['expressive-writing-2023', 'smyth-2018']);
 A('mind:gratitude', 'mind', '🙏 Gratitude', ['🙏', 'Three good things'], 'Writing down what you are grateful for can lift your mood a little; keep it if it feels good, not as a fix for anxiety or low mood.', 'some', ['cregg-2021']);
 A('mind:reframe', 'mind', '🔄 Reframing a thought', ['🔄', 'Catch, check, change'], 'Catch it, check it, change it: questioning an unhelpful thought and finding a fairer one is a CBT self-help skill. If low mood or worry keeps going, talk to your GP.', 'some', ['nhs-reframing']);
@@ -17762,6 +18274,7 @@ document.addEventListener('click', e => { const b = C && e.target.closest?.('[da
 
 // on Today: steps, the walk suggestion and the desk break in one small card
 function moveToday() {
+  if (windDown()) return '';
   const t = today(), hasSteps = recs('nlog').some(r => r.steps != null && r.steps !== '' && r.date >= addDays(t, -14));
   const rows = [deskCard(), walkNudge(t), walkSugRows(t)].join('');
   if (!hasSteps && !rows) return '';
@@ -18015,7 +18528,7 @@ function bodCheckupPanel() {
 function bodCheckupSheet(k, mode) {
   const c = bodCheckups().find(x => x.k === k); if (!c) return;
   let every = c.every, on = !c.off;
-  const body = () => `${mode === 'done' ? '<p class="muted">When was it?</p>' : BOD_CU_NOTE[k] ? `<p class="muted">${esc(BOD_CU_NOTE[k])}</p>` : ''}<div class="field"><label for="bodcuLast">Last ${esc(c.name.toLowerCase())}</label><input id="bodcuLast" type="date" data-bodculast value="${esc(mode === 'done' ? today() : c.last)}" max="${today()}"></div>
+  const body = () => `${mode === 'done' ? '<p class="muted">When was it?</p>' : BOD_CU_NOTE[k] ? `<p class="muted">${esc(BOD_CU_NOTE[k])}</p>` : ''}<div class="field"><label for="bodcuLast">Last ${esc(c.name.toLowerCase())}</label>${dateTileHTML({ id: 'bodcuLast', value: mode === 'done' ? today() : c.last, attrs: `data-bodculast max="${today()}"` })}</div>
     ${mode === 'done' ? '' : `<p class="dsub">Every</p><div class="seg" role="group">${c.opts.map(m => `<button type="button" data-bodcuev="${m}" aria-pressed="${m === every}">${m % 12 ? m + ' months' : plural(m / 12, 'year')}</button>`).join('')}</div>
     <p class="dsub">Reminder</p><div class="seg" role="group"><button type="button" data-bodcuon="1" aria-pressed="${on}">On</button><button type="button" data-bodcuon="0" aria-pressed="${!on}">Off</button></div>`}`;
   const sh = C.sheet({ title: `${c.emo} ${c.name}`, body: `<div data-bodcub>${body()}</div>`, foot: `<button class="btn" data-bodcuplan>Plan an appointment</button><div class="spacer"></div><button class="btn primary" data-bodcusave>Save</button>` });
@@ -19193,7 +19706,7 @@ document.addEventListener('submit', async e => { if (!e.target.matches?.('[data-
 
 /* ---- Today hooks and taps ---- */
 { const o = todayExtras; todayExtras = () => { const out = o();
-  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + tpFocusBar(); } catch (e) { console.error(e); }
+  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + (windDown() ? '' : tpFocusBar()); } catch (e) { console.error(e); }
   try { const r = tpReadyCard(), d = tpDoneCard(); if (r || d) out.mind = r + d + (out.mind || ''); } catch (e) { console.error(e); }
   try { if (tpHome()) { setTimeout(() => tpGeocode().catch(() => {}), 800); tpLeaveSync(); } } catch (e) { console.error(e); }
   return out; }; }
@@ -19518,7 +20031,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
+  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,
