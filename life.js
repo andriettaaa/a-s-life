@@ -3041,21 +3041,133 @@ function inboxCard(r) {
       <select class="pill ibxto" data-ibxto="${r.id}" aria-label="Put it somewhere else"><option value="">${r.status === 'Ready' ? 'Somewhere else…' : 'Put it in…'}</option>${Object.entries(INBOX_TO).map(([k, [l]]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
       <button class="btn small" data-act="ibxskip" data-id="${r.id}">Skip</button></div></div></div>`;
 }
-function inboxPage(host) {
-  const l = inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0)), ready = l.filter(r => r.status === 'Ready'), waiting = l.filter(r => r.status === 'New');
-  const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 8);
-  host.innerHTML = `${head('Inbox')}<div class="ldeals">
-  <div class="tiles lt3">${fTile('To check', String(ready.length), 'cards ready for you')}${fTile('Being sorted', String(waiting.length), 'a task looks at them a few times a day')}${fTile('Sorted', String(recs('inbox').filter(r => r.status === 'Done').length), 'put where they belong')}</div>
-  ${panel('Add a link', `<form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="btn small" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p>
-`)}
-  ${ready.length ? (() => { const by = new Map(); for (const r of ready) by.set(r.target, (by.get(r.target) || 0) + 1);
-    return panel('Check these', `<div class="dbtns ibxall"><button class="btn small primary" data-act="ibxall">Accept all ${ready.length}</button>${[...by].filter(([, n]) => n > 1 && by.size > 1).map(([t, n]) => `<button class="btn small" data-act="ibxall" data-v="${t}">All ${n} ${esc(INBOX_TO[t]?.[0].toLowerCase() || t)}${n > 1 && !/s$/.test(INBOX_TO[t]?.[0] || '') ? 's' : ''}</button>`).join('')}</div>
-      <div class="ibgrid">${ready.slice(0, L.ibxMore || 60).map(inboxCard).join('')}</div>${ready.length > (L.ibxMore || 60) ? `<button class="btn small" data-act="ibxmore">Show ${Math.min(60, ready.length - (L.ibxMore || 60))} more</button>` : ''}`); })() : ''}
-  ${waiting.length ? panel('Waiting to be sorted', `<div class="ibgrid">${waiting.map(inboxCard).join('')}</div>`) : ''}
-  ${!l.length ? panel('All clear', quiet('Nothing to check. Share a link from your phone and it shows up here.')) : ''}
-  ${(() => { const old = recs('winbox').filter(r => r.status !== 'Done'); return old.length ? panel('Older links', `<p class="lnone">From the old wishlist inbox. Tap “Make a wish” on one, or open the old list.</p><div class="lrows">${old.slice(0, 8).map(row).join('')}</div>`, ['wish/oldinbox', `All ${old.length}`]) : ''; })()}
-  ${done.length ? panel('Recently sorted', `<div class="lrows">${done.map(r => `<div class="lrow"><button class="lmain" ${r.made && L.byId[r.made] ? `data-act="open" data-id="${r.made}"` : ''}><b>${esc(r.title || hostOf(r.url) || 'Link')}</b><span>${esc(INBOX_TO[r.target]?.[0] || '')}</span></button></div>`).join('')}</div>`) : ''}</div>`;
+/* Inbox (whole-app redesign, 4 Dec 2026): everything that waits for her in one place. Helper suggestions, plan
+   suggestions, shared links and purchases to check. The first one as a big card (Remove, Edit, Keep); the rest in
+   groups with ✕ and ✓ per row and one button for the whole group; Select ticks several for Accept, Later or Skip at
+   once. Nothing changes until she taps, and every step can be undone. */
+const IB_TABS = [['all', 'All'], ['sugg', 'Suggest'], ['buy', 'Buy'], ['links', 'Links']];
+const ibLaterMap = () => { try { return JSON.parse(localStorage.getItem('ibLater') || '{}') || {}; } catch { return {}; } };
+const ibLater = keys => { const m = ibLaterMap(), t = today(), until = addDays(t, 1); for (const k of Object.keys(m)) if (m[k] <= t) delete m[k]; for (const k of keys) m[k] = until; try { localStorage.setItem('ibLater', JSON.stringify(m)); } catch {} };
+const ibLinkPhoto = r => r.photo || r.draft?.photo || '';
+const ibLinkName = r => r.title || r.draft?.name || hostOf(r.url) || r.text || 'Link';
+// every item to check, newest kind first; ok / no / edit run the same steps as the buttons elsewhere in the app
+function inboxItems() {
+  const out = [], t = today(), later = ibLaterMap(), skipKey = k => later[k] && later[k] > t;
+  const push = x => { if (!skipKey(x.key)) out.push(x); };
+  // suggestions from the helpers: a sharper photo or a better value on one of her records
+  try { for (const r of suggRecs()) suggOf(r).forEach((s, i) => {
+    const f = suggField(r.kind, s.k), isPh = f.type === 'photo' || s.k === 'photo', cur = photoOf(r) || (typeof r.photo === 'string' ? r.photo : '');
+    push({ key: `sg:${r.id}:${s.k}`, grp: 'sugg', tab: 'sugg', img: isPh ? suggImg(String(s.v)) : cur ? C.photoURL(cur) : '', was: isPh && cur ? C.photoURL(cur) : '', icon: 'sparkles',
+      eyebrow: `Suggestion · ${KINDS[r.kind]?.many || 'list'}`, title: isPh ? `Photo for ${titleOf(r)}` : `${titleOf(r)}: ${suggLabel(f).toLowerCase()}`,
+      sub: isPh ? (s.why || 'a sharper packshot') : `${suggVal(f, r[s.k] != null && r[s.k] !== '' ? r[s.k] : s.was) || 'empty'} → ${suggVal(f, s.v)}`,
+      labels: ['Keep mine', 'Open', isPh ? 'Use photo' : 'Use'], sg: [r.id, i], ok: () => suggUse(r.id, i), no: () => suggKeep(r.id, i), edit: () => openRecord(r.id) });
+  }); } catch (e) { console.error('inbox sugg', e); }
+  // closet pieces keep their suggestions in the closet: one row that opens them there
+  try { const n = closetSugg().reduce((a, i) => a + suggOf(i).length, 0); if (n) push({ key: 'sg:closet', grp: 'sugg', tab: 'sugg', icon: 'hanger', title: `${plural(n, 'closet suggestion')}`, sub: 'sharper photos and details for your pieces', go: 'closet', n }); } catch {}
+  // plan suggestions from her free time and week rhythm (dashed on the week board)
+  try { for (const r of cvSugs().filter(r => r.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))) push({ key: `cv:${r.id}`, grp: 'plan', tab: 'sugg', icon: 'calendar', eyebrow: 'Plan suggestion',
+    title: `${dayName(r.date)} ${shortDate(r.date)}: ${r.name || 'Plan'}`, sub: [r.time && r.end ? `${r.time} to ${r.end}` : r.time, r.cv === 'rh' ? 'your week rhythm' : 'free time'].filter(Boolean).join(' · '),
+    labels: ['Skip', 'Open', 'Accept'], cv: r.id, ok: () => cvSugAct(r.id, 'ok'), no: () => cvSugAct(r.id, 'skip'), edit: () => openRecord(r.id) }); } catch (e) { console.error('inbox plan', e); }
+  // purchases: a supermarket or drugstore payment (put it away?), food on the go (what did you eat?) and returns
+  try {
+    for (const x of shopTxOpen()) { const drug = shopModeOf(x) === 'drug'; push({ key: `tx:${x.id}`, grp: 'buy', tab: 'buy', icon: drug ? 'lotion' : 'cart', eyebrow: drug ? 'Drugstore' : 'Groceries',
+      title: `${shopOfTx(x.name) || x.name || 'Shop'} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${drug ? 'drugstore run?' : 'groceries? put them away'}`,
+      labels: ['No', 'Open', 'Put away'], fine: { id: x.id, patch: { shopAsked: true } }, ok: () => shopBack({ tx: L.byId[x.id] }), no: () => save(L.byId[x.id], { shopAsked: true }), edit: () => openEditor('ftx', x.id) }); }
+    for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: 'spoon', eyebrow: 'Food on the go',
+      title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you eat?'}`,
+      labels: ['Skip', 'Pick', u ? u.w : 'Pick'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
+    for (const r of returnList().filter(r => !r.returned && r.returnBy <= addDays(t, 7))) push({ key: `ret:${r.id}`, grp: 'buy', tab: 'buy', icon: 'undo', eyebrow: 'Return',
+      title: relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name || 'Purchase', sub: `Return by ${shortDate(r.returnBy)} · ${relDay(r.returnBy)}`,
+      labels: ['Keep it', 'Open', 'Returned'], ok: () => retDone(r.id), no: () => save(L.byId[r.id], { kept: true }), edit: () => openEditor('ftx', r.id) });
+  } catch (e) { console.error('inbox buy', e); }
+  // shared links the nightly round sorted: accept puts each where it belongs
+  for (const r of inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0))) {
+    const to = INBOX_TO[r.target], d = r.draft || {}, ph = ibLinkPhoto(r), ready = r.status === 'Ready' && to;
+    const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
+    push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: 'link', eyebrow: ready ? `New link · ${to[0]}` : 'Being sorted', url: r.url,
+      title: ibLinkName(r), sub: [ready ? facts || r.why || '' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
+      labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) });
+  }
+  return out;
 }
+// what still asks for her: the Inbox badge in the bottom bar
+const inboxCount = () => { try { return C && L.status === 'ok' ? inboxItems().reduce((n, x) => n + (x.go ? x.n || 1 : x.ok ? 1 : 0), 0) : 0; } catch { return 0; } };
+const IB_GRP = { sugg: ['Suggestions', 'Use all'], plan: ['Plan suggestions', 'Accept all'], buy: ['Purchases', 'All fine'], wait: ['Being sorted', ''] };
+const ibGrpName = g => IB_GRP[g]?.[0] || (g.startsWith('ln:') ? (k => k === 'keep' ? 'Links to keep' : k === 'closet' ? 'Closet wishes' : KINDS[k]?.many || INBOX_TO[k]?.[0] || 'Links')(g.slice(3)) : g);
+const ibGrpAll = g => g.startsWith('ln:') ? 'Keep all' : IB_GRP[g]?.[1] || '';
+const ibThumb = x => `<span class="rd-ic ibic">${x.img ? `<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span>`;
+const ibSelectable = x => !x.go && x.ok && !x.key.startsWith('ret:');
+// a choice of where a link goes, when the sorting got it wrong
+function ibPutIn(id) {
+  const sh = C.sheet({ title: 'Put it in', body: `<div class="ibputs">${Object.entries(INBOX_TO).map(([k, [l]]) => `<button type="button" class="chip" data-ibto="${k}" aria-pressed="${L.byId[id]?.target === k}">${esc(l)}</button>`).join('')}</div>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-ibto]'); if (!b) return; C.closeSheet(); inboxAccept(id, b.dataset.ibto); });
+}
+function inboxPage(host) {
+  const all = inboxItems(), u = L.ib ||= { tab: 'all', sel: null }, cnt = k => all.filter(x => k === 'all' || x.tab === k).reduce((n, x) => n + (x.go ? x.n || 1 : x.ok ? 1 : 0), 0);
+  if (!IB_TABS.some(([k]) => k === u.tab)) u.tab = 'all';
+  const list = all.filter(x => u.tab === 'all' || x.tab === u.tab), sel = u.sel, todo = inboxCount();
+  const hero = sel ? null : list.find(x => x.ok && !x.go && x.img) || list.find(x => x.ok && !x.go); // a photo first: the big card is the visual one
+  const groups = []; for (const x of list) { if (x === hero) continue; let g = groups.find(z => z[0] === x.grp); if (!g) groups.push(g = [x.grp, []]); g[1].push(x); }
+  const ord = g => g === 'sugg' ? 0 : g === 'plan' ? 1 : g.startsWith('ln:') ? 2 : g === 'buy' ? 3 : 4; groups.sort((a, b) => ord(a[0]) - ord(b[0]));
+  const yn = x => `<span class="ibyn">${x.no ? `<button type="button" class="n" data-ib="no" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[0] || 'Remove')}: ${esc(x.title)}" title="${esc(x.labels?.[0] || 'Remove')}">${svg(P.x)}</button>` : ''}${x.ok ? `<button type="button" class="y" data-ib="ok" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[2] || 'Keep')}: ${esc(x.title)}" title="${esc(x.labels?.[2] || 'Keep')}">${svg(P.check)}</button>` : ''}</span>`;
+  const ibRow = x => x.go ? `<div class="rd-row ibrow">${ibThumb(x)}<button type="button" class="rd-m" data-sggo="${x.go}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button><button type="button" class="rd-btn ibcheck" data-sggo="${x.go}">Check ›</button></div>`
+    : sel && ibSelectable(x) ? `<button type="button" class="rd-row ibrow ibsel" data-ibtick="${esc(x.key)}" aria-pressed="${sel.has(x.key)}">${ibThumb(x)}<span class="rd-m"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></span><span class="ibtick">${svg(P.check)}</span></button>`
+    : `<div class="rd-row ibrow">${ibThumb(x)}<button type="button" class="rd-m" data-ib="edit" data-k="${esc(x.key)}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button>${sel ? '' : yn(x)}</div>`;
+  const shown = L.ibxMore || 30;
+  const grpHTML = ([g, l]) => { const selable = l.filter(ibSelectable), allOn = sel && selable.length && selable.every(x => sel.has(x.key)), allBtn = ibGrpAll(g), canAll = g === 'buy' ? l.some(x => x.fine) : l.some(x => x.ok);
+    return `<section class="rd-rows ibgrp"><div class="ibgh">${sel && selable.length ? `<button type="button" class="ibgtick" data-ibgtick="${esc(g)}" aria-pressed="${!!allOn}" aria-label="Select all ${esc(ibGrpName(g))}">${svg(P.check)}</button>` : ''}<b>${esc(ibGrpName(g))}</b><small>${hero && hero.grp === g ? `${l.length} more` : l.reduce((n, x) => n + (x.go ? x.n || 1 : 1), 0)}</small>${!sel && allBtn && canAll && l.length > 1 ? `<button type="button" class="rd-btn ibgall" data-ibgall="${esc(g)}">${allBtn}</button>` : ''}</div>
+      ${l.slice(0, shown).map(ibRow).join('')}${l.length > shown ? `<div class="rd-row"><button type="button" class="rd-btn" data-act="ibxmore">Show ${Math.min(30, l.length - shown)} more</button></div>` : ''}</section>`; };
+  const heroHTML = x => { const pics = [x.was, x.img].filter(Boolean);
+    return `<section class="rd-hero ibhero"><div class="ibhstage${pics.length > 1 ? ' two' : ''}${pics.length ? '' : ' noimg'}">${pics.length > 1 ? `<figure><img referrerpolicy="no-referrer" src="${esc(x.was)}" alt="" loading="lazy"><figcaption>Yours now</figcaption></figure><figure><img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy"><figcaption>New</figcaption></figure>`
+      : pics.length ? `${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Open the link">` : ''}<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" onerror="this.closest('.ibhstage').classList.add('noimg');this.remove()">${x.url ? '</a>' : ''}` : ''}<span class="ibbig">${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span></div>
+      <div class="ibhbody"><small>${esc(x.eyebrow || '')}</small><h3>${esc(x.title)}</h3>${x.sub ? `<p>${esc(x.sub)}</p>` : ''}
+      <div class="ibhbtns"><button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button><button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button><button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
+  // what the old inbox page had stays below: add a link, older links and what was sorted lately
+  const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6), old = recs('winbox').filter(r => r.status !== 'Done'), kept = recs('inbox').filter(r => r.status === 'Kept').length;
+  const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
+    ${old.length ? `<div class="ibblock"><p class="rd-lab"><span>Older links</span><button type="button" data-act="go" data-v="wish/oldinbox">All ${old.length} ›</button></p><div class="lrows">${old.slice(0, 5).map(row).join('')}</div></div>` : ''}
+    ${done.length ? `<div class="ibblock ibrecent"><p class="rd-lab"><span>Recently sorted</span></p><div class="rd-rows">${done.map(r => `<div class="rd-row">${ibThumb({ img: ibLinkPhoto(r) ? C.photoURL(ibLinkPhoto(r)) : '', icon: 'checkc' })}<button type="button" class="rd-m" ${r.made && L.byId[r.made] ? `data-act="open" data-id="${r.made}"` : ''}><b>${esc(ibLinkName(r))}</b><span>${esc(INBOX_TO[r.target]?.[0] || '')}</span></button></div>`).join('')}</div></div>` : ''}</div>`;
+  host.innerHTML = `<div class="ibpage${sel ? ' selecting' : ''}"><div class="plhead"><div class="plti"><small>${todo ? `${todo} to handle` : 'All clear'}${sel ? ` · ${sel.size} selected` : ''}</small><h1>Inbox</h1></div>${list.some(ibSelectable) || sel ? `<button type="button" class="rd-btn ibselbtn${sel ? ' on' : ''}" data-ibsel>${sel ? 'Done' : 'Select'}</button>` : ''}</div>
+    ${all.length ? `<div class="seg ibseg" role="group" aria-label="Show">${IB_TABS.map(([k, l]) => `<button data-ibtab="${k}" aria-pressed="${u.tab === k}">${l}${cnt(k) ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>` : ''}
+    <div class="ibmain">${hero ? heroHTML(hero) : ''}${groups.length ? `<div class="ibgroups">${groups.map(grpHTML).join('')}</div>` : hero ? '' : `<div class="rd-card ibclear"><span class="ibbig">${svg(P.inbox)}</span><b>${all.length ? 'Nothing here' : 'All clear'}</b><span>${all.length ? 'Nothing of this kind to check. The other tabs may have something.' : 'Nothing to check. Suggestions from the helpers, shared links and purchases to sort show up here.'}</span></div>`}</div>
+    ${extra}
+    ${sel ? `<div class="ibbulk" role="toolbar" aria-label="Selected"><b>${sel.size} selected</b><button type="button" data-ibbulk="skip" ${sel.size ? '' : 'disabled'}>Skip</button><button type="button" data-ibbulk="later" ${sel.size ? '' : 'disabled'}>Later</button><button type="button" class="on" data-ibbulk="ok" ${sel.size ? '' : 'disabled'}>${svg(P.check)} Accept</button></div>` : ''}</div>`;
+}
+// many at once: links in one step (inboxAcceptAll), suggestions in one step, plan suggestions one by one, purchases marked fine
+async function ibBulk(items, how) {
+  if (!items.length) return;
+  if (how === 'later') { ibLater(items.map(x => x.key)); C.toast(`${plural(items.length, 'thing')} back tomorrow`); return; }
+  const now = Date.now(), rows = [], by = new Map();
+  for (const x of items.filter(x => x.sg)) { const [id, i] = x.sg; (by.get(id) || by.set(id, []).get(id)).push(i); }
+  for (const [id, idx] of by) { const r = L.byId[id]; if (!r) continue; const open = suggOf(r);
+    rows.push({ id, kind: r.kind, data: { ...dataOf(r), ...(how === 'ok' ? suggPatch(r, idx) : { sugg: [].concat(r.sugg || []).filter(s => !idx.map(i => open[i]).includes(s)), suggNo: [...new Set([...[].concat(r.suggNo || []), ...idx.map(i => open[i]).filter(Boolean).map(suggKey)])] }) } }); }
+  for (const x of items.filter(x => x.fine)) { const r = L.byId[x.fine.id]; if (r) rows.push({ id: r.id, kind: r.kind, data: { ...dataOf(r), ...x.fine.patch } }); }
+  const links = items.filter(x => x.ln);
+  if (how !== 'ok') for (const x of links) { const r = L.byId[x.ln]; if (r) rows.push({ id: r.id, kind: 'inbox', data: { ...dataOf(r), status: 'Skipped', doneAt: now } }); }
+  try {
+    if (rows.length) await putMany(rows, null, how === 'ok' ? `Accepted ${plural(rows.length, 'thing')}` : how === 'fine' ? `Marked ${plural(rows.length, 'purchase')} fine` : `Skipped ${plural(rows.length, 'thing')}`);
+    if (how === 'ok' && links.length) await inboxAcceptAll(null, new Set(links.map(x => x.ln)));
+    for (const x of items.filter(x => x.cv)) await cvSugAct(x.cv, how === 'ok' ? 'ok' : 'skip');
+    C.toast(how === 'ok' ? `✓ Accepted ${plural(items.length, 'thing')}` : how === 'fine' ? `✓ ${plural(items.length, 'purchase')} marked fine` : `Skipped ${plural(items.length, 'thing')}`);
+  } catch (e) { failed(e); }
+}
+document.addEventListener('click', async e => {
+  if (!C) return; const t = e.target, host = t.closest?.('.ibpage'); if (!host) return;
+  const u = L.ib ||= { tab: 'all', sel: null }, find = k => inboxItems().find(x => x.key === k);
+  const tab = t.closest('[data-ibtab]'); if (tab) { u.tab = tab.dataset.ibtab; return C.render(); }
+  if (t.closest('[data-ibsel]')) { u.sel = u.sel ? null : new Set(); return C.render(); }
+  const tk = t.closest('[data-ibtick]'); if (tk) { const k = tk.dataset.ibtick; u.sel?.has(k) ? u.sel.delete(k) : u.sel?.add(k); return C.render(); }
+  const gt = t.closest('[data-ibgtick]'); if (gt && u.sel) { const l = inboxItems().filter(x => x.grp === gt.dataset.ibgtick && ibSelectable(x) && (u.tab === 'all' || x.tab === u.tab)), on = l.every(x => u.sel.has(x.key)); for (const x of l) on ? u.sel.delete(x.key) : u.sel.add(x.key); return C.render(); }
+  const bk = t.closest('[data-ibbulk]'); if (bk && u.sel?.size) { const keys = u.sel, l = inboxItems().filter(x => keys.has(x.key) && ibSelectable(x)); bk.disabled = true; u.sel = null; await ibBulk(l, bk.dataset.ibbulk); return C.render(); }
+  const ga = t.closest('[data-ibgall]'); if (ga) { const g = ga.dataset.ibgall; ga.disabled = true;
+    if (g === 'sugg') await suggUseAll(); else if (g === 'plan') { const l = cvSugs().filter(r => r.date >= today()).map(r => r.date).sort(); if (l.length) await cvSugAll(l[0], l[l.length - 1]); }
+    else if (g === 'buy') await ibBulk(inboxItems().filter(x => x.grp === 'buy' && x.fine), 'fine');
+    else if (g.startsWith('ln:')) await inboxAcceptAll(g.slice(3));
+    return C.render(); }
+  const b = t.closest('[data-ib]'); if (!b) return; const x = find(b.dataset.k); if (!x) return C.render();
+  const f = x[b.dataset.ib]; if (!f) return; if (b.dataset.ib !== 'edit') b.disabled = true;
+  try { await f(); } catch (err) { failed(err); } if (b.dataset.ib !== 'edit') C.render();
+});
 // every wish in the app on one page: the closet wishlist, beauty, kitchen, home, fitness and the rest, by where it lives
 /* the wishlist as a moodboard: big photos with a rank you drag, a this-or-that game for the order, and 30 days to wait */
 const wishDays = w => w.since ? Math.max(0, diffDays(w.since, today())) : 0;
@@ -3186,8 +3298,8 @@ function inboxRows(r, target, now, made = new Map()) {
   return rows;
 }
 // accept many cards at once (all, or all of one kind) as one step to undo; closet pieces follow one by one
-async function inboxAcceptAll(only) {
-  const list = inboxOpen().filter(r => r.status === 'Ready' && r.target && (!only || r.target === only));
+async function inboxAcceptAll(only, ids) {
+  const list = inboxOpen().filter(r => r.status === 'Ready' && r.target && (!only || r.target === only) && (!ids || ids.has(r.id)));
   if (!list.length) return;
   if (list.length > 20 && !confirm(`Accept ${list.length} cards and put each where it was sorted?`)) return;
   const now = Date.now(), made = new Map(), rows = [], later = [];
@@ -12486,6 +12598,8 @@ document.addEventListener('click', async e => {
     case 'calview': { const c = calLoad(); c.view = d.v; try { localStorage.setItem('calView', d.v); } catch {} C.render(); break; }
     case 'calstep': { const c = calLoad(), n = +d.v; c.date = c.view === 'month' ? (() => { const x = fromISO(c.date); return iso(new Date(x.getFullYear(), x.getMonth() + n, 1)); })() : addDays(c.date, n * (c.view === 'week' ? 7 : c.view === '3day' ? 3 : c.view === 'agenda' ? 30 : 1)); C.render(); break; }
     case 'calgo': { const c = calLoad(); c.date = d.v; if (!d.keep) c.view = 'day'; C.render(); break; }
+    // Plan filters: All shows everything; tapping one part while all show picks only that part, more taps add or remove parts
+    case 'plcat': { const c = calLoad(), ks = CAL_CATS.map(x => x[0]); if (!d.v) c.off = new Set(); else if (!c.off.size) c.off = new Set(ks.filter(k => k !== d.v)); else { c.off.has(d.v) ? c.off.delete(d.v) : c.off.add(d.v); if (ks.every(k => c.off.has(k))) c.off = new Set(); } try { localStorage.setItem('calOff', JSON.stringify([...c.off])); } catch {} C.render(); break; }
     case 'calcat': { const c = calLoad(); c.off.has(d.v) ? c.off.delete(d.v) : c.off.add(d.v); try { localStorage.setItem('calOff', JSON.stringify([...c.off])); } catch {} C.render(); break; }
     case 'caladd': calAdd(d.v); break;
     case 'bdcal': { const c = calLoad(); c.view = d.v; c.date = today(); try { localStorage.setItem('calView', d.v); } catch {} C.go('plan/week'); break; }
@@ -15534,7 +15648,8 @@ function socialPinterest(host, inner) {
 const CAL_CATS = [['life', 'Life'], ['body', 'Body'], ['kitchen', 'Kitchen'], ['money', 'Finance'], ['social', 'Social'], ['home', 'Home'], ['closet', 'Closet'], ['orders', 'Orders'], ['ext', 'Calendars']];
 const CAL_MS = [1, 3, 7, 14, 30, 60, 90, 182, 365];
 const NL_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const calLoad = () => { const c = L.cal ||= { view: innerWidth < 700 ? 'agenda' : 'month', date: today() }; if (!c.off) { try { c.off = new Set(JSON.parse(localStorage.getItem('calOff') || '[]')); } catch { c.off = new Set(); } try { c.view = localStorage.getItem('calView') || c.view; } catch {} } return c; };
+// Plan opens on the week board each time the app opens (her choice, 4 Dec 2026); the filters are kept on this device
+const calLoad = () => { const c = L.cal ||= { view: 'week', date: today() }; if (!c.off) { try { c.off = new Set(JSON.parse(localStorage.getItem('calOff') || '[]')); } catch { c.off = new Set(); } } return c; };
 const inR = (d, a, b) => d && d >= a && d <= b;
 const hmToMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 /* your cycle in the calendar: every day of a period (logged, from Apple Health or still going), the expected periods
@@ -15724,41 +15839,102 @@ function calGlance(c) {
     return `<button class="cgday ${d === t ? 'now' : ''}" data-act="calgo" data-v="${d}"><span class="cgstripe">${cats.map(k => `<i class="cal-${k}"></i>`).join('') || '<i></i>'}</span><b>${d === t ? 'Today' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' })}</b><small>${fromISO(d).getDate()}</small>
       <span class="cgev">${l.filter(e => e.imp || e.time).slice(0, 2).map(e => `<em class="cal-${e.cat}">${esc(e.title)}</em>`).join('') || (l.length ? `<em>${plural(l.length, 'thing')}</em>` : '')}</span><span class="cgfree">${free(l)}</span></button>`; }).join('')}</div>`;
 }
+/* Plan (whole-app redesign, 4 Dec 2026): opens on the week board, a row per day with morning, afternoon and evening
+   lanes and filters; Day and Month through the Day/Week/Month slide toggle. Month: the calendar, coming up and Sunday
+   planning. Agenda (a list) and 3 days stay one tap away. Suggestions show dashed and only count once she accepts them. */
+const plI = k => svg(P[k] || IC[k] || P.calendar);
+const PL_IC = { life: 'calendar', body: 'dumbbell', kitchen: 'pot', money: 'coins', social: 'camera', home: 'broom', closet: 'hanger', orders: 'box', ext: 'calendar' };
+const PL_LANES = [['m', 'Morning', 'sunrise'], ['a', 'Afternoon', 'cloudsun'], ['e', 'Evening', 'moon']];
+const isoWeekNo = d => { const x = fromISO(d), t = new Date(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())), wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+// the lane of a thing: its time when it has one, else what it is (breakfast and outfits in the morning, dinner and workouts in the evening)
+function plLane(e) {
+  const m = hmToMin(e.time); if (m != null) return m < 720 ? 'm' : m < 1020 ? 'a' : 'e';
+  const id = String(e.id), t = String(e.title || '');
+  if (id.startsWith('aft:') || /^(chore|plant|task|post|ord|rep):/.test(id)) return 'a';
+  if (id.startsWith('meal:')) return /^Dinner/.test(t) ? 'e' : /^(Lunch|Snack)/.test(t) ? 'a' : 'm';
+  if (id.startsWith('wo:') || /Evening/.test(t)) return 'e';
+  return 'm';
+}
+const plShort = t => String(t || '').replace(/^\p{Extended_Pictographic}️?\s*/u, '').replace(/^(Breakfast|Lunch|Dinner|Snack|Outfit): /, '').replace(/^(Morning|Afternoon|Evening) routine$/, 'Routine');
+const plChip = e => `<button type="button" class="plchip cal-${e.cat}${e.done ? ' done' : ''}${e.imp ? ' imp' : ''}" data-cal="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}"><span class="plci">${plI(PL_IC[e.cat] || 'calendar')}</span><span class="plct">${esc(plShort(e.title))}</span></button>`;
+const plSugChip = r => `<button type="button" class="plchip plsug" data-cvday="${esc(r.date)}" title="Suggestion: ${esc(r.name || 'Plan')}"><span class="plci">${plI('sparkle')}</span><span class="plct">${esc(r.name || 'Plan')}?</span></button>`;
+function plBoard(c, from, byDay, cm) {
+  const t = today(), sugs = cvSugs().filter(r => r.date >= from && r.date <= addDays(from, 6));
+  const rows = Array.from({ length: 7 }, (_, i) => addDays(from, i)).map(d => {
+    const x = fromISO(d), lanes = { m: [], a: [], e: [] }, sl = { m: [], a: [], e: [] };
+    for (const e of byDay[d] || []) lanes[plLane(e)].push(e);
+    for (const r of sugs.filter(r => r.date === d)) sl[plLane({ id: 'sug', time: r.time, title: r.name })].push(r);
+    const lane = k => { const l = lanes[k], s = sl[k], n = l.length + s.length, max = 3, shown = [...l.slice(0, max).map(plChip), ...s.slice(0, Math.max(0, max - l.length)).map(plSugChip)];
+      return `<div class="pllane" data-calday="${d}">${shown.join('')}${n > max ? `<button type="button" class="plmore" data-cvday="${d}">+${n - max} more</button>` : ''}${!n && d >= t ? `<button type="button" class="plfree" data-act="caladd" data-v="${d}" aria-label="Add something on ${esc(calDayLabel(d))}">free ${PL_LANES.find(z => z[0] === k)[1].toLowerCase()}</button>` : ''}</div>`; };
+    return `<div class="pwrow${d === t ? ' now' : ''}${d < t ? ' past' : ''}${cm[d] ? ' cy-' + cm[d].type : ''}"><div class="pldaycell"><button type="button" class="plday" data-act="calgo" data-v="${d}" aria-label="Open ${esc(calDayLabel(d))}"><small>${NL_WD[(x.getDay() + 6) % 7]}</small><b>${x.getDate()}</b></button>${cyMark(d, cm[d])}</div>${PL_LANES.map(([k]) => lane(k)).join('')}</div>`;
+  }).join('');
+  const open = sugs.filter(r => r.date >= t);
+  return `<div class="plboard"><div class="pwrow plhd"><span></span>${PL_LANES.map(([, l, i]) => `<span>${plI(i)} ${l}</span>`).join('')}</div>${rows}</div>
+    ${open.length ? `<div class="rd-card plsugcard"><span class="plsugic">${plI('sparkle')}</span><span class="plsugm"><b>${plural(open.length, 'suggestion')} waiting</b><small>Dashed cards count once you accept them</small></span><button type="button" class="rd-btn plsugall" data-cvsugall data-from="${t > from ? t : from}" data-to="${addDays(from, 6)}">Accept all</button></div>` : ''}`;
+}
+// beside the board (below it on a phone and tablet): coming up, your inbox, Sunday planning and the bills of the week
+function plSide(c) {
+  const t = today();
+  let up = []; try { up = calEvents(t, addDays(t, 27)).filter(e => e.cat !== 'money' && e.date > t && !/^(rtn|aft):/.test(e.id) && (e.imp || e.time)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 5); } catch {}
+  let bills = []; try { bills = fOccs(t, addDays(t, 6)).filter(o => !o.paid && !o.skipped).slice(0, 4); } catch {}
+  const ib = inboxCount(), sun = wdOf(t) === 'Sun';
+  let now = []; try { now = c.view === 'day' && c.date === t ? [] : calEvents(t, t).filter(e => e.date === t).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.time || '99').localeCompare(b.time || '99')).slice(0, 5); } catch {}
+  const evRow = (e, when) => `<button type="button" class="rd-row plup cal-${e.cat}${e.done ? ' done' : ''}" data-cal="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''}><span class="rd-ic">${plI(PL_IC[e.cat] || 'calendar')}</span><span class="rd-m"><b>${esc(plShort(e.title) === 'Routine' ? e.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') : plShort(e.title))}</b><span>${esc(when(e))}</span></span></button>`;
+  return `<aside class="plside">
+    <div class="plblock"><p class="rd-lab"><span>Coming up</span></p>${up.length ? `<div class="rd-rows">${up.map(e => evRow(e, e => [`${dayName(e.date)} ${shortDate(e.date)}`, e.time ? e.time.slice(0, 5) : '', e.sub].filter(Boolean).join(' · '))).join('')}</div>` : `<div class="rd-rows"><div class="rd-row"><span class="rd-ic">${plI('calendar')}</span><span class="rd-m"><b>Nothing big coming up</b><span>Appointments and deadlines show here</span></span><button type="button" class="rd-btn" data-act="caladd" data-v="${t}">Add</button></div></div>`}</div>
+    ${now.length ? `<div class="plblock"><p class="rd-lab"><span>Today</span><button type="button" data-act="calgo" data-v="${t}">Day ›</button></p><div class="rd-rows">${now.map(e => evRow(e, e => [e.time ? e.time.slice(0, 5) : 'any time', e.sub].filter(Boolean).join(' · '))).join('')}</div></div>` : ''}
+    ${c.view === 'week' ? '<div class="plblock plfreeb" data-plfree></div>' : ''}
+    ${ib ? `<div class="plblock"><button type="button" class="rd-card plinbox" data-act="go" data-v="inbox"><span class="rd-ic">${plI('inbox')}</span><span class="rd-m"><b>${plural(ib, 'thing')} in your Inbox</b><span>Suggestions, links and purchases to check</span></span><span class="plgo">›</span></button></div>` : ''}
+    <div class="plblock"><p class="rd-lab"><span>Plan my week</span></p><div class="rd-card plsunday"><span class="rd-m"><b>Sunday planning</b><span>${sun ? 'Today is the day: ' : ''}meals, workouts, outfits and chores for next week, as suggestions you accept</span></span><button type="button" class="rd-btn plstart" data-act="go" data-v="plan/weekplan">Start</button></div></div>
+    ${bills.length ? `<div class="plblock"><p class="rd-lab"><span>Bills this week</span><button type="button" data-act="go" data-v="money/repeats">All ›</button></p><div class="rd-rows">${bills.map(o => `<div class="rd-row"><span class="rd-ic">${plI('receipt')}</span><span class="rd-m"><b>${esc(o.bill.name || 'Bill')}</b><span>${esc(dayName(o.date))} ${esc(shortDate(o.date))}</span></span><b class="plamt">${moneyHidden() ? '€•••' : esc(eur(o.amount))}</b></div>`).join('')}</div></div>` : ''}
+</aside>`;
+}
 function calPageInner(host) {
   const c = calLoad(), [from, to] = calRange(c), ev = calEvents(from, to), t = today();
   let cm = {}; try { if (!c.off.has('body')) cm = cycleMarks(from, to); } catch (err) { console.error('calendar cycle', err); }
   const cyc = d => cm[d] ? 'cy-' + cm[d].type : '';
   L.calMap = Object.fromEntries(ev.map(e => [e.id, e]));
   const byDay = {}; for (const e of ev) (byDay[e.date] ||= []).push(e);
-  const dt = fromISO(c.date), title = c.view === 'month' ? dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : c.view === 'week' ? `Week of ${calDayLabel(from)}` : c.view === '3day' ? `${calDayLabel(from)} to ${calDayLabel(to)}` : c.view === 'day' ? dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Next 30 days';
+  const dt = fromISO(c.date), mo = dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const sd = d => fromISO(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const [eyebrow, title] = c.view === 'week' ? [`Week ${isoWeekNo(from)} · ${sd(from)} to ${sd(to)}`, t >= from && t <= to ? 'This week' : t < from ? (from === addDays(weekMon(t), 7) ? 'Next week' : `Week of ${sd(from)}`) : (from === addDays(weekMon(t), -7) ? 'Last week' : `Week of ${sd(from)}`)]
+    : c.view === 'month' ? [mo, 'Plan'] : c.view === 'day' ? [mo, c.date === t ? 'Today' : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })]
+    : c.view === '3day' ? [`${calDayLabel(from)} to ${calDayLabel(to)}`, 'Plan'] : ['Next 30 days', 'Plan'];
   const addBtn = d => `<button class="caladd" data-act="caladd" data-v="${d}" aria-label="Add something on ${esc(calDayLabel(d))}">+</button>`;
   let body = '';
-  if (c.view === 'month') {
-    const mo = dt.getMonth();
-    body = `<div class="calmonth"><div class="calwd">${NL_WD.map(w => `<span>${w}</span>`).join('')}</div><div class="calgrid">${Array.from({ length: 42 }, (_, i) => addDays(from, i)).map(d => { const l = byDay[d] || [], x = fromISO(d); return `<div class="calday ${x.getMonth() !== mo ? 'out' : ''} ${d === t ? 'now' : ''} ${cyc(d)}" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${x.getDate()}</button>${addBtn(d)}</div>${cm[d] ? `<div class="calcyl">${cyMark(d, cm[d])}</div>` : ''}${l.slice(0, 4).map(e => calItem(e)).join('')}${l.length > 4 ? `<button class="calmore" data-act="calgo" data-v="${d}">+${l.length - 4} more</button>` : ''}</div>`; }).join('')}</div></div>`;
-  } else if (c.view === 'week' || c.view === '3day') {
-    body = `<div class="calweek ${c.view === '3day' ? 'three' : ''}">${Array.from({ length: c.view === '3day' ? 3 : 7 }, (_, i) => addDays(from, i)).map(d => `<div class="calcol ${d === t ? 'now' : ''} ${cyc(d)}" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}</button>${cyMark(d, cm[d])}${addBtn(d)}</div>${(byDay[d] || []).map(e => calItem(e)).join('') || '<p class="lnone">Nothing planned</p>'}</div>`).join('')}</div>`;
+  if (c.view === 'week') body = plBoard(c, from, byDay, cm);
+  else if (c.view === 'month') {
+    const mon = dt.getMonth();
+    body = `<div class="calmonth plmonth"><div class="calwd">${NL_WD.map(w => `<span>${w.slice(0, 1)}<i>${w.slice(1)}</i></span>`).join('')}</div><div class="calgrid">${Array.from({ length: 42 }, (_, i) => addDays(from, i)).map(d => { const l = byDay[d] || [], x = fromISO(d); return `<div class="calday ${x.getMonth() !== mon ? 'out' : ''} ${d === t ? 'now' : ''} ${d === c.date && d !== t ? 'sel' : ''} ${cyc(d)}" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${x.getDate()}</button>${addBtn(d)}</div>${cm[d] ? `<div class="calcyl">${cyMark(d, cm[d])}</div>` : ''}${l.slice(0, 3).map(e => calItem(e)).join('')}${l.length > 3 ? `<button class="calmore" data-act="calgo" data-v="${d}">+${l.length - 3} more</button>` : ''}</div>`; }).join('')}</div></div>`;
+  } else if (c.view === '3day') {
+    body = `<div class="calweek three">${Array.from({ length: 3 }, (_, i) => addDays(from, i)).map(d => `<div class="calcol ${d === t ? 'now' : ''} ${cyc(d)}" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}</button>${cyMark(d, cm[d])}${addBtn(d)}</div>${(byDay[d] || []).map(e => calItem(e)).join('') || '<p class="lnone">Nothing planned</p>'}</div>`).join('')}</div>`;
   } else if (c.view === 'day') {
     const l = byDay[c.date] || [], allday = l.filter(e => hmToMin(e.time) == null), timed = l.filter(e => hmToMin(e.time) != null);
     let rhythm = []; try { rhythm = dayItems(c.date).map(x => ({ min: x.min, label: x.label, sub: x.sub })); } catch {}
     const rows = [...rhythm.map(r => ({ min: r.min, html: `<div class="calrow rh"><i>${hm(r.min)}</i><span><b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></div>` })), ...timed.map(e => ({ min: hmToMin(e.time), html: `<div class="calrow"><i>${esc(e.time.slice(0, 5))}</i>${calItem(e, 'wide')}</div>` }))].sort((a, b) => a.min - b.min);
-    body = `<div class="calone" data-calday="${c.date}">${cm[c.date] ? `<button class="calcyrow cy-${cm[c.date].type}" data-act="cycday" data-v="${c.date}">${cyIcon(cm[c.date])} ${esc(CY_LABEL[cm[c.date].type])}${cm[c.date].type === 'period' && cm[c.date].n ? ', day ' + cm[c.date].n : ''} ›</button>` : ''}<div class="caldh"><b>All day</b>${addBtn(c.date)}</div>${allday.map(e => calItem(e, 'wide')).join('') || '<p class="lnone">Nothing for the whole day.</p>'}<div class="caldh"><b>Your day</b></div><div class="caltimes">${rows.map(r => r.html).join('')}</div></div>`;
+    const wk = weekMon(c.date), strip = `<div class="pldays">${Array.from({ length: 7 }, (_, i) => addDays(wk, i)).map((d, i) => `<button type="button" class="pldaybtn${d === c.date ? ' on' : ''}${d === t ? ' now' : ''}" data-act="calgo" data-v="${d}"><small>${NL_WD[i]}</small><b>${fromISO(d).getDate()}</b>${(byDay[d] || []).length ? '<i></i>' : ''}</button>`).join('')}</div>`;
+    body = `${strip}<div class="calone" data-calday="${c.date}">${cm[c.date] ? `<button class="calcyrow cy-${cm[c.date].type}" data-act="cycday" data-v="${c.date}">${cyIcon(cm[c.date])} ${esc(CY_LABEL[cm[c.date].type])}${cm[c.date].type === 'period' && cm[c.date].n ? ', day ' + cm[c.date].n : ''} ›</button>` : ''}<div class="caldh"><b>All day</b>${addBtn(c.date)}</div>${allday.map(e => calItem(e, 'wide')).join('') || '<p class="lnone">Nothing for the whole day.</p>'}<div class="caldh"><b>Your day</b></div><div class="caltimes">${rows.map(r => r.html).join('') || '<p class="lnone">Nothing with a time yet.</p>'}</div></div>`;
   } else {
     const days = Object.keys(byDay).sort();
     body = `<div class="calagenda">${days.map(d => `<div class="calag ${cyc(d)}" data-calday="${d}"><div class="caldh"><button class="caldn" data-act="calgo" data-v="${d}">${esc(calDayLabel(d))}${d === t ? ' · today' : ''}</button>${cyMark(d, cm[d])}${addBtn(d)}</div>${byDay[d].map(e => calItem(e, 'wide')).join('')}</div>`).join('') || quiet('Nothing planned in the next 30 days.')}</div>`;
   }
-  host.innerHTML = `<div class="viewhead"><h1>Calendar</h1><span class="sub">${esc(title)}</span></div>
-  <div class="caltools"><div class="seg" role="group" aria-label="View">${[['month', 'Month'], ['week', 'Week'], ['3day', '3 days'], ['day', 'Day'], ['agenda', 'Agenda']].map(([k, l]) => `<button data-act="calview" data-v="${k}" aria-pressed="${c.view === k}">${l}</button>`).join('')}</div>
-    <div class="calnav"><button class="iconbtn" data-act="calstep" data-v="-1" aria-label="Previous">‹</button><button class="btn small" data-act="calgo" data-v="${t}" data-keep="1">Today</button><button class="iconbtn" data-act="calstep" data-v="1" aria-label="Next">›</button></div></div>
-  <div class="calcats" role="group" aria-label="Sections">${CAL_CATS.filter(([k]) => k !== 'ext' || cvCals().length).map(([k, l]) => `<button class="chip calcat cal-${k}" data-act="calcat" data-v="${k}" aria-pressed="${!c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
-  ${Object.keys(cm).length ? `<p class="lnone calcylegend"><span class="calcy cy-period">🩸</span> period <span class="calcy cy-predict">🩸</span> expected <span class="calcy cy-fertile">🌸</span> fertile <span class="calcy cy-ovul">🌼</span> ovulation <button class="chip link small" data-act="go" data-v="care/cycle">Cycle ›</button></p>` : ''}
-  ${c.view !== 'agenda' ? calGlance(c) : ''}
-  <div class="calsplit ${['month', 'week'].includes(c.view) ? 'hasside' : ''}"><div class="calbody">${body}</div>${['month', 'week'].includes(c.view) ? calSideHTML(c, byDay) : ''}</div>
-  <p class="lnone calhint">Tap something to open it, tick it off or move it. On a computer you can also drag it to another day. ★ means important.</p>
-  <div data-calweek></div>`;
-  // the week review (terugblik, focus, zondag reset) lives under the calendar
+  const cats = CAL_CATS.filter(([k]) => k !== 'ext' || cvCals().length), allOn = !cats.some(([k]) => c.off.has(k));
+  const step = c.view === 'month' ? 'month' : c.view === 'week' ? 'week' : c.view === 'day' ? 'day' : 'period';
+  host.innerHTML = `<div class="plhead"><div class="plti"><small>${esc(eyebrow)}</small><h1>${esc(title)}</h1></div>
+    <div class="plnav"><button class="plround" data-act="calstep" data-v="-1" aria-label="Previous ${step}">${svg(P.left)}</button>${(c.view === 'month' ? from <= t && t <= to && fromISO(t).getMonth() === dt.getMonth() : c.view === 'week' ? from <= t && t <= to : c.date === t) ? '' : `<button class="rd-btn pltoday" data-act="calgo" data-v="${t}" data-keep="1">Today</button>`}<button class="plround" data-act="calstep" data-v="1" aria-label="Next ${step}">${svg(P.right)}</button></div></div>
+  <div class="plbar"><div class="seg plseg" role="group" aria-label="View">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button data-act="calview" data-v="${k}" aria-pressed="${c.view === k}">${l}</button>`).join('')}</div>
+    <div class="plmorev"><button class="plround${c.view === '3day' ? ' on' : ''}" data-act="calview" data-v="3day" aria-label="3 days" title="3 days">3</button><button class="plround${c.view === 'agenda' ? ' on' : ''}" data-act="calview" data-v="agenda" aria-label="List of the next 30 days" title="List">${svg(P.list)}</button></div></div>
+  <div class="calcats plcats" role="group" aria-label="Show"><button class="plcat plall" data-act="plcat" data-v="" aria-pressed="${allOn}">All</button>${cats.map(([k, l]) => `<button class="plcat cal-${k}" data-act="plcat" data-v="${k}" aria-pressed="${!allOn && !c.off.has(k)}"><span class="caldot"></span>${l}</button>`).join('')}</div>
+  ${Object.keys(cm).length && c.view !== 'week' ? `<p class="lnone calcylegend"><span class="calcy cy-period">🩸</span> period <span class="calcy cy-predict">🩸</span> expected <span class="calcy cy-fertile">🌸</span> fertile <span class="calcy cy-ovul">🌼</span> ovulation <button class="chip link small" data-act="go" data-v="care/cycle">Cycle ›</button></p>` : ''}
+  <div class="calsplit plsplit pl-${c.view}"><div class="calbody">${body}</div>${plSide(c)}</div>
+  ${c.view === 'month' ? '<div class="plreview" data-calweek></div>' : ''}
+  <p class="lnone calhint">Tap something to open it, tick it off or move it. On a computer you can also drag it to another day in Month.</p>`;
+  // the week review (look back, focus, Sunday reset) sits with Month, beside Sunday planning
   const wk = host.querySelector('[data-calweek]');
-  if (wk) { try { planWeek(wk, true); wk.querySelector('.viewhead')?.remove(); const h = document.createElement('h2'); h.className = 'calwh'; h.textContent = 'This week'; wk.prepend(h); } catch {} }
+  if (wk) { try { planWeek(wk, true); wk.querySelector('.viewhead')?.remove();
+    // its four numbers go beside the month, the rest (look back, groceries, focus, Sunday reset) below it
+    const tl = wk.querySelector(':scope > .tiles'), side = host.querySelector('.plside');
+    if (tl && side) { side.insertAdjacentHTML('beforeend', '<div class="plblock plnums"><p class="rd-lab"><span>This week so far</span></p></div>'); side.lastElementChild.append(tl); } } catch {} }
 }
 // beside the month and the week (below them on a phone): the chosen day, what's coming up and the bills of the week
 function calSideHTML(c, byDay) {
@@ -16156,8 +16332,8 @@ function cvAfter(host) {
     const split = host.querySelector('.calsplit'); if (!split) return;
     const sgs = cvSugs().filter(r => r.date >= from && r.date <= to), open = sgs.filter(r => r.date >= t);
     let top = cvAheadHTML('cal');
-    if (open.length) top += `<div class="sugbar cvsugbar"><span>✨ <b>${plural(open.length, 'suggestion')}</b> from your free time and week rhythm. Only what you accept counts.</span><button type="button" class="btn small primary" data-cvsugall data-from="${t > from ? t : from}" data-to="${to}">Accept all ${open.length}</button></div>`;
-    if (c.view === 'week') top += cvFreeStrip(c);
+    if (open.length && c.view !== 'week') top += `<div class="sugbar cvsugbar"><span>✨ <b>${plural(open.length, 'suggestion')}</b> from your free time and week rhythm. Only what you accept counts.</span><button type="button" class="btn small primary" data-cvsugall data-from="${t > from ? t : from}" data-to="${to}">Accept all ${open.length}</button></div>`;
+    if (c.view === 'week') { const fb = host.querySelector('[data-plfree]'); fb ? (fb.innerHTML = cvFreeStrip(c)) || fb.remove() : null; } // free blocks beside the week board
     if (top) split.insertAdjacentHTML('beforebegin', `<div class="cvtop">${top}</div>`);
     if (c.view === 'month') cvMonthDots(host, c, from, to);
     // her calendars keep their own colour in the side lists too
@@ -20930,7 +21106,9 @@ return {
   newRecord: kind => KINDS[kind] && openEditor(kind, null),
   chooser: () => openChooser(),
   shopPick: () => shopPick(),
-  inboxCount: () => inboxOpen().length,
+  // everything the Inbox asks her to check (suggestions, plan suggestions, links, purchases): the badge in the bottom bar
+  inboxCount: () => inboxCount(),
+  inboxItems: () => { try { return C && L.status === 'ok' ? inboxItems().map(({ key, grp, tab, title }) => ({ key, grp, tab, title })) : []; } catch { return []; } },
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : IC[n] ? svg(IC[n]) : '',
   // one part's card for 'Your top 4' on Today
