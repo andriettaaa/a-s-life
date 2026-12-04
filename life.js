@@ -13608,21 +13608,8 @@ async function tripSave(t, patch, label, show = false) {
 }
 const tripOf = id => tripList().find(t => t.id === id);
 function tripsPage(host) {
-  const all = tripList(), t = tripOf(L.tripId);
-  const tabs = `<div class="seg" role="group" aria-label="Trips or stays" style="margin-bottom:16px">${[['trips', 'Trips'], ['stays', `Saved stays · ${recs('stays').length}`]].map(([k, l]) => `<button data-act="triptab" data-v="${k}" aria-pressed="${(L.tripTab || 'trips') === k}">${l}</button>`).join('')}</div>`;
-  if (!t && L.tripTab === 'stays') { host.innerHTML = `${head('Trips')}${tabs}${staysHTML()}`; return; }
-  if (!t) {
-    const up = all.filter(x => tripEnd(x) >= today()), past = all.filter(x => tripEnd(x) < today()).reverse();
-    const card = x => { const b = num(x.budget), sp = tripSpent(x), ck = x.check || [], pg = C.tripProgress?.(x) || { done: 0, total: 0 };
-      return `<button class="panel tripcard" data-act="tripopen" data-v="${esc(x.id)}"><span class="ckkick">${esc(tripWhen(x))}</span><b>${esc(tripName(x))}</b><span class="muted">${esc(shortDate(x.start))} to ${esc(shortDate(tripEnd(x)))} · ${plural(x.days | 0 || 1, 'day')}</span>
-        ${b ? `<span class="tbar"><i style="width:${Math.min(100, 100 * sp / b)}%"></i></span><span class="muted">${eur(sp)} of ${eur(b)} budget</span>` : ''}
-        <span class="muted">${[ck.length ? `checklist ${ck.filter(c => c.done).length}/${ck.length}` : '', pg.total ? `packed ${pg.done}/${pg.total}` : ''].filter(Boolean).join(' · ')}</span></button>`; };
-    host.innerHTML = `${head('Trips')}${tabs}<div class="dbtns" style="margin-bottom:16px"><button class="btn primary" data-act="tripnew">${svg(P.plus)} New trip</button></div>
-      ${up.length ? `<div class="tripcards">${up.map(card).join('')}</div>` : quiet('No trips coming up. Add one and plan it here; outfits and packing live in Closet › Travel.')}
-      ${past.length ? `<h2 class="triph2">Past trips</h2><div class="tripcards">${past.map(card).join('')}</div>` : ''}
-      ${pnStripHTML('pnTravel', 'Travel inspiration from Pinterest')}`;
-    return;
-  }
+  const t = tripOf(L.tripId);
+  if (!t) return matTrips(host);
   const dates = C.tripDates(t), tr = t.travel || {}, agenda = t.agenda || {}, ck = t.check || [], ideas = t.ideas || [], b = num(t.budget), sp = tripSpent(t), pg = C.tripProgress(t);
   const txs = recs('ftx').filter(x => x.trip === t.id || (!x.trip && fEveryday(x) && x.date >= t.start && x.date <= tripEnd(t))).sort((a, c) => (c.date || '').localeCompare(a.date || ''));
   const det = [['Travel', [tr.transport, tr.out && 'out ' + tr.out, tr.back && 'back ' + tr.back].filter(Boolean).join(' · ')], ['Stay', [tr.stay, tr.address].filter(Boolean).join(', ')], ['Bookings', tr.refs], ['With', tr.who]].filter(x => x[1]);
@@ -13924,16 +13911,21 @@ function admAlarms() {
 
 /* Today: the nudges, a month (or 3 days) ahead, each with its own buttons */
 function admNudges() {
+  // html is the one-line nudge on Today; emo, t and s are the same nudge as a title and a line under it (Admin's "Needs you" card and rows)
   const t = today(), out = [];
-  for (const x of admRadar()) { const k = `exp:${x.r.id}:${x.date}`, n = diffDays(t, x.date); if (n <= x.ahead && n >= -30 && admOn(k)) out.push({ key: k, prio: n, html: x.id ? `${x.emo} Your ${esc(x.label)} ${n < 0 ? 'ran' : 'runs'} out on ${esc(niceDate(x.date))}. Renewing takes a few weeks.` : `${x.emo} ${esc(x.name)} ${n < 0 ? 'ended' : 'ends'} on ${esc(niceDate(x.date))}. Renew, compare or cancel in time.${x.notice ? ` Notice period: ${esc(x.notice)}.` : ''}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
+  for (const x of admRadar()) { const k = `exp:${x.r.id}:${x.date}`, n = diffDays(t, x.date); if (!(n <= x.ahead && n >= -30 && admOn(k))) continue;
+    // a subscription or contract whose end date passed: still paying, or stopped?
+    if (x.r.kind === 'fbills' && n < 0) { const ask = `Are you still paying ${eur(billAmount(x.r))} ${fCadence(x.r) === 'monthly' ? 'a month' : fCadence(x.r)}?`; out.push({ key: k, prio: n, emo: x.emo, t: `${x.name} ended on ${shortDate(x.date)}`, s: ask, html: `${x.emo} ${esc(x.name)} ended on ${esc(niceDate(x.date))}. ${esc(ask)}`, btns: [['Still running', 'running'], ['I stopped it', 'stopped']], rid: x.r.id, open: x.r.id }); continue; }
+    out.push({ key: k, prio: n, emo: x.emo, t: x.id ? `Your ${x.label} ${n < 0 ? 'ran' : 'runs'} out ${shortDate(x.date)}` : `${x.name} ${n < 0 ? 'ended' : 'ends'} on ${shortDate(x.date)}`, s: x.id ? 'Renewing takes a few weeks' : 'Renew, compare or cancel in time' + (x.notice ? ` · notice ${x.notice}` : ''),
+      html: x.id ? `${x.emo} Your ${esc(x.label)} ${n < 0 ? 'ran' : 'runs'} out on ${esc(niceDate(x.date))}. Renewing takes a few weeks.` : `${x.emo} ${esc(x.name)} ${n < 0 ? 'ended' : 'ends'} on ${esc(niceDate(x.date))}. Renew, compare or cancel in time.${x.notice ? ` Notice period: ${esc(x.notice)}.` : ''}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
   for (const tr of tripList().filter(tr => tr.start >= t)) {
-    for (const x of admTripDocWarn(tr)) { const k = `tripdoc:${tr.id}:${x.r.id}:${x.date}`; if (admOn(k) && diffDays(t, tr.start) <= 120) out.push({ key: k, prio: -1, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))}: your ${esc(x.label)} runs out on ${esc(niceDate(x.date))}. Many countries ask for 6 months after you return.`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
-    for (const s of admSteps(tr).filter(s => !s.done && s.due <= t)) out.push({ key: `tl:${tr.id}:${s.id}`, prio: diffDays(t, tr.start) - 100, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))} · ${s.emo} ${esc(s.t)}<small>${esc(s.note)}</small>`, trip: tr.id, step: s.id });
+    for (const x of admTripDocWarn(tr)) { const k = `tripdoc:${tr.id}:${x.r.id}:${x.date}`; if (admOn(k) && diffDays(t, tr.start) <= 120) out.push({ key: k, prio: -1, emo: '🛂', t: `Your ${x.label} runs out ${shortDate(x.date)}`, s: `${tripName(tr)} ${tripWhen(tr)}: many countries ask for 6 months`, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))}: your ${esc(x.label)} runs out on ${esc(niceDate(x.date))}. Many countries ask for 6 months after you return.`, btns: [['Done', 'done'], ['Later', 'later']], open: x.r.id }); }
+    for (const s of admSteps(tr).filter(s => !s.done && s.due <= t)) out.push({ key: `tl:${tr.id}:${s.id}`, prio: diffDays(t, tr.start) - 100, emo: s.emo, t: s.t, s: `${tripName(tr)} ${tripWhen(tr)} · ${s.note}`, html: `✈️ ${esc(tripName(tr))} ${esc(tripWhen(tr))} · ${s.emo} ${esc(s.t)}<small>${esc(s.note)}</small>`, trip: tr.id, step: s.id });
   }
-  for (const x of admWarranty().filter(x => !x.sug && x.until >= t && diffDays(t, x.until) <= 31)) { const k = `wty:${x.r.id}:${x.until}`; if (admOn(k)) out.push({ key: k, prio: diffDays(t, x.until), html: `🧾 ${esc(x.name)}: warranty until ${esc(shortDate(x.until))}. Anything broken?`, btns: [['Fine', 'done'], ['Something is broken', 'broken']], rid: x.r.id }); }
-  for (const x of admAlarms()) out.push({ key: x.key, prio: -2, html: esc(x.text), btns: [['Keep', 'keep'], ['Cancel', 'cancel'], ['Remind tomorrow', 'tomorrow']], rid: x.b.id });
-  for (const s of admTrialSugs().slice(0, 2)) { const k = `trialsug:${s.x.id}`; if (admOn(k)) out.push({ key: k, prio: 5, html: `🔍 Looks like a free trial: <b>${esc(s.name)}</b> (${esc(shortDate(s.x.date))}). Add it, so you hear before it turns paid.`, btns: [['Add as trial', 'addtrial'], ['Not a trial', 'nottrial']], rid: s.x.id, nm: s.name }); }
-  for (const x of admYearItems().filter(x => !x.off && x.from <= t && x.due >= t)) if (admOn(x.key)) out.push({ key: x.key, prio: diffDays(t, x.due) + 10, html: `${x.emo} ${esc(x.text)}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.rid });
+  for (const x of admWarranty().filter(x => !x.sug && x.until >= t && diffDays(t, x.until) <= 31)) { const k = `wty:${x.r.id}:${x.until}`; if (admOn(k)) out.push({ key: k, prio: diffDays(t, x.until), emo: '🧾', t: `${x.name} warranty`, s: `until ${shortDate(x.until)} · anything broken?`, html: `🧾 ${esc(x.name)}: warranty until ${esc(shortDate(x.until))}. Anything broken?`, btns: [['Fine', 'done'], ['Something is broken', 'broken']], rid: x.r.id }); }
+  for (const x of admAlarms()) out.push({ key: x.key, prio: -2, emo: x.key.startsWith('trial:') ? '⏰' : '🔁', t: x.text.replace(/^\S+\s/, '').replace(/\. Keep or cancel\?$/, ''), s: 'Keep or cancel?', html: esc(x.text), btns: [['Keep', 'keep'], ['Cancel', 'cancel'], ['Remind tomorrow', 'tomorrow']], rid: x.b.id });
+  for (const s of admTrialSugs().slice(0, 2)) { const k = `trialsug:${s.x.id}`; if (admOn(k)) out.push({ key: k, prio: 5, emo: '🔍', t: `${s.name}: a free trial?`, s: `from ${shortDate(s.x.date)} · add it, so you hear before it turns paid`, html: `🔍 Looks like a free trial: <b>${esc(s.name)}</b> (${esc(shortDate(s.x.date))}). Add it, so you hear before it turns paid.`, btns: [['Add as trial', 'addtrial'], ['Not a trial', 'nottrial']], rid: s.x.id, nm: s.name }); }
+  for (const x of admYearItems().filter(x => !x.off && x.from <= t && x.due >= t)) if (admOn(x.key)) out.push({ key: x.key, prio: diffDays(t, x.due) + 10, emo: x.emo, t: x.name, s: [x.when, x.nl].filter(Boolean).join(' · '), html: `${x.emo} ${esc(x.text)}`, btns: [['Done', 'done'], ['Later', 'later']], open: x.rid });
   return out.sort((a, b) => a.prio - b.prio);
 }
 
@@ -13973,7 +13965,7 @@ function admQuarterSheet() {
 function admTodayHTML() {
   const l = admNudges(), sun = isSunday(), q = sun ? admQuarterHTML() : '', lk = sun && admOn('links:' + today()) ? admLinksCard('today') : '';
   if (!l.length && !q && !lk) return '';
-  const btn = (n, [lab, a]) => `<button class="btn small${a === 'done' || a === 'keep' || a === 'addtrial' ? ' primary' : ''}" data-adm="nudge" data-k="${esc(n.key)}" data-v="${a}"${n.rid ? ` data-id="${n.rid}"` : ''}${n.nm ? ` data-nm="${esc(n.nm)}"` : ''}>${esc(lab)}</button>`;
+  const btn = (n, [lab, a]) => `<button class="btn small${a === 'done' || a === 'keep' || a === 'addtrial' || a === 'running' ? ' primary' : ''}" data-adm="nudge" data-k="${esc(n.key)}" data-v="${a}"${n.rid ? ` data-id="${n.rid}"` : ''}${n.nm ? ` data-nm="${esc(n.nm)}"` : ''}>${esc(lab)}</button>`;
   const row = n => `<div class="admnudge"><p>${n.open ? `<button type="button" class="admlinkbtn" data-act="open" data-id="${n.open}">${n.html}</button>` : n.html}</p><span class="admbtns">${n.trip ? `<button class="btn small primary" data-adm="tltick" data-trip="${esc(n.trip)}" data-v="${n.step}">Done</button><button class="btn small" data-adm="tlgo" data-trip="${esc(n.trip)}" data-v="${n.step}">Open</button>` : n.btns.map(b => btn(n, b)).join('')}</span></div>`;
   const shown = L.admAll ? l : l.slice(0, 4);
   return `${q}${lk}${l.length ? `<section class="panel tblk admtoday" data-tblk="admin"><div class="lph3"><h3 class="mh">Life admin</h3><button class="chip link" data-act="go" data-v="care/docs">Documents</button></div>${shown.map(row).join('')}${l.length > 4 ? `<button class="chip link admmore" data-adm="more">${L.admAll ? 'Show fewer' : `Show ${l.length - 4} more`}</button>` : ''}</section>` : ''}`;
@@ -13993,6 +13985,9 @@ async function admNudgeAct(b) {
   }
   if (a === 'addtrial' && r) { await admSet(k, { done: 1 }); return openEditor('fbills', null, { type: 'Subscription', name: b.dataset.nm || r.name || '', cadence: 'Monthly', trialEnds: addDays(r.date || today(), 30), anchor: addDays(r.date || today(), 30) }); }
   if (a === 'nottrial' && r) { await save(r, { notTrial: true }); return admSet(k, { done: 1 }); }
+  // a subscription past its end date: still running (the end date goes) or stopped (no longer counted)
+  if (a === 'running' && r) { const d = dataOf(r); delete d.ends; await put(r.kind, r.id, { ...d, checked: today() }); C.toast(`${r.name || 'It'} stays on your repeats`); return admSet(k, { done: 1 }); }
+  if (a === 'stopped' && r) { const was = dataOf(r); await save(r, { active: false, stoppedOn: today() }); C.toast(`${r.name || 'It'} is stopped`, { label: 'Undo', run: () => put(r.kind, r.id, was) }); return admSet(k, { done: 1 }); }
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('[data-adm]'); if (!b || !C) return; const a = b.dataset.adm;
@@ -15749,20 +15744,7 @@ function bodyAnalysis(host) {
     ${panel('Connections', links ? `<ul class="alinks">${links}</ul><p class="lnone">Averages over this period, not cause and effect.</p>` : quiet('Not enough data yet. With your Apple Health shortcut and the check-in this fills itself.'))}
   </div>`;
 }
-/* Plans: overview and analysis */
-function plansOverview(host) {
-  const t = today(), trips = tripList().filter(tr => tripEnd(tr) >= t).slice(0, 3);
-  const bdays = recs('gifts').map(g => ({ ...g, date: nextBday(g, t) })).filter(g => g.date && g.date >= t && g.date <= addDays(t, 60)).sort((a, b) => a.date.localeCompare(b.date));
-  const docs = recs('documents').filter(d => d.expires && d.expires <= addDays(t, 90)).sort((a, b) => a.expires.localeCompare(b.expires));
-  host.innerHTML = `${head('Plans')}
-  <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="gifts">+ Gift or birthday</button><button class="chip" data-act="new" data-v="ideas">+ Idea</button><button class="chip" data-act="new" data-v="documents">+ Document</button><button class="chip" data-act="go" data-v="care/trips">+ Trip</button></div>
-  <div class="tiles">${aTile('Trips planned', String(trips.length), trips[0] ? esc(tripName(trips[0])) + ' ' + esc(tripWhen(trips[0])) : 'nothing yet', 'care/trips')}${aTile('Birthdays', String(bdays.length), 'next 60 days', 'care/gifts')}${aTile('Documents', String(docs.length), 'expiring within 3 months', 'care/docs')}${aTile('Ideas', String(recs('ideas').length), 'still to do', 'care/ideas')}</div>
-  <div class="panels">
-    ${panel('Upcoming trips', trips.length ? `<div class="lrows">${trips.map(tr => `<div class="lrow"><span class="lmain"><b>${esc(tripName(tr))}</b><span>${esc(calDayLabel(tr.start))} · ${esc(tripWhen(tr))}</span></span></div>`).join('')}</div>` : quiet('No trips planned.'), ['care/trips', 'Trips'])}
-    ${panel('Birthdays and gifts', bdays.length ? `<div class="lrows">${bdays.map(g => `<div class="lrow"><button class="lmain" data-act="open" data-id="${g.id}"><b>${esc(g.for || g.name || 'Gift')}</b><span>${esc(calDayLabel(g.date))} · ${esc(g.occasion || '')}${g.name ? ' · ' + esc(g.name) : ' · no gift yet'}</span></button></div>`).join('')}</div>` : quiet('No birthdays in the next 60 days. Add a date to a gift.'), ['care/gifts', 'Gifts'])}
-    ${docs.length ? panel('What needs attention', `<div class="lrows">${docs.map(d => `<div class="lrow"><button class="lmain" data-act="open" data-id="${d.id}"><b>${esc(d.name)}</b><span>expires ${esc(shortDate(d.expires))}</span></button></div>`).join('')}</div>`, ['care/docs', 'Documents']) : ''}
-  </div>`;
-}
+/* Plans: analysis (the overview is Admin › Today, further down) */
 function plansAnalysis(host) {
   const n = anaDays(), days = dayList(n), from = days[0], t = today(), inP = d => d && d >= from && d <= t;
   const trips = tripList().filter(tr => inP(tr.start) || inP(tripEnd(tr))), costs = trips.map(tr => [tripName(tr), tripSpent(tr)]);
@@ -15828,22 +15810,222 @@ function kitchenAnalysis(host) {
     ${panel('Stock', `<p class="dline"><span>In stock</span><b>${inStock} of ${ing.length}</b></p><p class="dline"><span>Nearly empty</span><b>${low}</b></p><p class="dline"><span>Use up soon</span><b>${soon}</b></p><p class="dline"><span>On your grocery list</span><b>${onList}</b></p>`, ['kitchen/pantry', 'Pantry'])}
   </div>`;
 }
-/* Mind overview */
-function mindOverview(host) {
-  const t = today(), nl = nlOn(t) || {}, hs = recs('habits').filter(h => !h.paused && (!(h.onDays || []).length || h.onDays.includes(wdOf(t)))), done = hs.filter(h => daysSet(h).has(t));
-  const jToday = recs('journal').some(j => j.date === t), goals = recs('lgoals').filter(g => g.status !== 'Completed'), behind = goals.filter(g => g.due && g.due <= addDays(t, 30) && goalPct(g) < 70);
-  const days7 = dayList(7), mood7 = avgOf(days7.map(moodOn));
-  const chip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
-  host.innerHTML = `${head('Mind')}
-  <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="meditation">+ Meditation</button><button class="chip" data-act="new" data-v="lgoals">+ Goal</button><button class="chip" data-act="go" data-v="care/vision">Vision</button></div>
-  <div class="tiles">${aTile('Habits today', `${done.length}/${hs.length}`, hs.length ? 'done' : 'none for today', 'care/habits')}${aTile('Mood', mood7 != null ? r1(mood7) + '/4' : '–', 'last 7 days', 'care/checkin')}${aTile('Journal', jToday ? 'Written' : 'Not yet', 'today', 'care/journal')}${aTile('Goals', String(goals.length), behind.length ? behind.length + ' behind' : 'active', 'care/growth')}</div>
-  <div class="panels">
-    ${panel('How do you feel?', `<p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => chip('mood', v)).join('')}</div><p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => chip('energy', v)).join('')}</div>`)}
-    ${panel('Habits today', hs.length ? `<div class="lwrap">${hs.map(h => `<button class="chip ${daysSet(h).has(t) ? 'on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${daysSet(h).has(t)}">${esc(h.name)}</button>`).join('')}</div>` : quiet('No habits for today.'), ['care/habits', 'Habits'])}
-    ${panel('What needs attention', `${!jToday ? '<p class="dline"><span>Journal</span><b>Not written today yet</b></p>' : ''}${behind.map(g => `<p class="dline"><span>${esc(g.name)}</span><b>${goalPct(g)}% · deadline ${esc(shortDate(g.due))}</b></p>`).join('')}${jToday && !behind.length ? quiet('All caught up. Nice.') : ''}`)}
-    ${panel('Affirmation', (() => { const p = pnAffirmToday(L.pnShift || 0); if (p) return pnAffirmHTML(); let a = ''; try { a = C.affirmToday?.() || ''; } catch {} return a ? `<p class="lbig">${esc(a)}</p>` : quiet('No affirmation.'); })(), ['care/vision', 'Vision'])}
-  </div>`;
+/* ---------- Mind, Admin and Trips in the whole-app redesign (DESIGN.md, 4 Dec 2026) ----------
+   Mind: three numbers and Today / Journal / Habits / Growth. Admin: calm, Today / Documents / Gifts / Ideas, one "Needs you" card.
+   Trips: Next / Stays / Been with one big photo on top. The toggles sit on every page they switch between. */
+const MAT_MIND = [['plan/mind', 'Today'], ['care/journal', 'Journal'], ['care/habits', 'Habits'], ['care/growth', 'Growth']];
+const MAT_ADMIN = [['plan/plans', 'Today'], ['care/docs', 'Documents'], ['care/gifts', 'Gifts'], ['care/ideas', 'Ideas']];
+const MAT_FACES = [[1, '😩', 'Rough'], [2, '😕', 'Low'], [3, '😐', 'Okay'], [4, '🙂', 'Good'], [5, '😄', 'Great']];
+const matSeg = (tabs, view, label) => `<div class="seg rdseg" role="group" aria-label="${esc(label)}">${tabs.map(([v, l]) => `<button type="button" data-act="go" data-v="${v}" aria-pressed="${v === view}">${esc(l)}</button>`).join('')}</div>`;
+const matLab = (label, more) => `<div class="rd-lab"><span>${label}</span>${more ? `<button type="button" data-act="go" data-v="${more[0]}">${esc(more[1])} ›</button>` : ''}</div>`;
+// a streak of days in a row, counted back from today (or yesterday when today is not done yet)
+const matStreak = done => { let d = today(), n = 0; if (!done(d)) d = addDays(d, -1); while (n < 400 && done(d)) { n++; d = addDays(d, -1); } return n; };
+function matMindNums() {
+  const d7 = dayList(7), cis = recs('checkin'), ci = d7.map(d => ciAvg(d, 'mood')).filter(v => v != null);
+  let mood = '–';
+  if (ci.length) mood = MAT_FACES.find(x => x[0] === Math.max(1, Math.min(5, Math.round(avgOf(ci)))))?.[2] || '–';
+  else { const w = new Map(); for (const d of d7) { const m = nlOn(d)?.mood; if (m) w.set(m, (w.get(m) || 0) + 1); } const top = [...w.entries()].sort((a, b) => b[1] - a[1])[0]; if (top) mood = enL(top[0]); }
+  const nci = d7.filter(d => cis.some(c => c.date === d)).length;
+  const hs = recs('habits').filter(h => !h.paused), st = hs.filter(h => /stretch|\brek/i.test(h.name || '')), pool = st.length ? st : hs;
+  const streak = pool.length ? matStreak(d => pool.some(h => daysSet(h).has(d))) : null;
+  const num1 = (b, s, go) => `<button type="button" class="rd-num" data-act="go" data-v="${go}"><b>${esc(b)}</b><small>${esc(s)}</small></button>`;
+  return `<div class="rd-nums matnums">${num1(mood, 'mood this week', 'care/checkin')}${num1(`${nci} of 7`, 'check-ins', 'care/checkin')}${num1(streak == null ? '–' : plural(streak, 'day'), st.length ? 'stretch streak' : 'habit streak', 'care/habits')}</div>`;
 }
+// the numbers and the toggle on top of every page they switch between; the page keeps its own content
+function matBar(host, view) {
+  const mind = MAT_MIND.some(x => x[0] === view), adm = MAT_ADMIN.some(x => x[0] === view); if (!mind && !adm) return;
+  host.querySelector(':scope > .matbar')?.remove();
+  const vh = host.querySelector(':scope > .viewhead'), h1 = vh?.querySelector('h1'); if (h1) h1.textContent = mind ? 'Mind' : 'Admin';
+  const bar = `<div class="matbar">${mind ? matMindNums() : ''}${matSeg(mind ? MAT_MIND : MAT_ADMIN, view, mind ? 'Mind' : 'Admin')}</div>`;
+  vh ? vh.insertAdjacentHTML('afterend', bar) : host.insertAdjacentHTML('afterbegin', bar);
+}
+
+/* Mind › Today: the check-in, habits with a dot per day, a journal question, the vision board and her pillars */
+function mindOverview(host) {
+  const t = today(), eve = new Date().getHours() >= 14, time = eve ? 'Evening' : 'Morning', cur = recs('checkin').find(r => r.date === t && r.time === time), mood = cur && num(cur.mood) != null ? Math.round(num(cur.mood)) : null;
+  const check = `<section class="rd-hero matck"><small>Check-in · ${eve ? 'tonight' : 'this morning'}</small><h3>${eve ? 'How was your day?' : 'How do you feel?'}</h3>
+    <div class="matfaces" role="group" aria-label="Your mood">${MAT_FACES.map(([v, e, l]) => `<button type="button" data-matmood="${v}" aria-pressed="${mood === v}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
+    ${mood ? `<div class="matckfoot"><span>Saved. Add energy, stress and what played a part?</span><button type="button" class="rd-btn ghost" data-act="go" data-v="care/checkin">Full check-in</button></div>` : ''}</section>`;
+  const d7 = dayList(7), hs = recs('habits').filter(h => !h.paused).sort((a, b) => sched2(b) - sched2(a)).slice(0, 6);
+  function sched2(h) { return !(h.onDays || []).length || h.onDays.includes(wdOf(t)) ? 1 : 0; }
+  const hab = h => { const s = daysSet(h), n = d7.filter(d => s.has(d)).length, on = s.has(t), st = matStreak(d => s.has(d));
+    return `<button type="button" class="rd-card mathab${on ? ' on' : ''}" data-act="hday" data-id="${h.id}" data-d="${t}" aria-pressed="${on}" aria-label="${esc(h.name)}: ${on ? 'done today' : 'tap when done'}"><b>${esc(h.name)}</b><span class="matdots" aria-hidden="true">${d7.map(d => `<i class="${s.has(d) ? 'on' : ''}"></i>`).join('')}</span><small>${on ? svg(P.check) + ' today · ' : ''}${st > 2 ? 'streak ' + st : n + ' of 7'}</small></button>`; };
+  const habits = matLab('Habits', ['care/habits', 'All']) + (hs.length ? `<div class="mathabs n${hs.length}">${hs.map(hab).join('')}</div>` : `<div class="rd-card matempty"><span>Track a habit and see a dot for every day you did it.</span>${newBtn('habits', 'Add a habit')}</div>`);
+  const j = recs('journal').find(r => r.date === t), jtxt = j ? String(j.answer || j.entry || j.good || j.title || '').trim() : '';
+  const journal = matLab('Journal', ['care/journal', 'Past entries']) + `<div class="rd-card matjr"><b>${esc(j?.prompt || promptOf())}</b>${j ? `<button type="button" class="matin done" data-act="open" data-id="${j.id}">${esc(jtxt.slice(0, 120) || 'Written today. Open it')}</button>` : `<button type="button" class="matin" data-lnew="journal" data-pre="${esc(JSON.stringify({ prompt: promptOf() }))}">Write a few words…</button>`}</div>`;
+  const pins = [...recs('vision').filter(r => r.photo && !r.done).map(r => ({ src: C.photoURL(r.photo), id: r.id, alt: r.name })), ...((pnAcc()?.pnAffirm || []).filter(p => p.img).map(p => ({ src: p.img, pin: p.id, alt: p.text })))].slice(0, 8);
+  const vision = matLab('Vision board', ['care/vision', pins.some(p => p.pin) ? 'Pinterest' : 'All']) + (pins.length ? `<div class="matpins n${pins.length}">${pins.map(p => p.id ? `<button type="button" data-act="open" data-id="${p.id}"><img referrerpolicy="no-referrer" src="${esc(p.src)}" alt="${esc(p.alt || 'Dream')}" loading="lazy" onerror="this.parentElement.remove()"></button>` : `<a href="https://www.pinterest.com/pin/${esc(p.pin)}/" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="${esc(p.src)}" alt="${esc(p.alt || 'Pin from your vision board')}" loading="lazy" onerror="this.parentElement.remove()"></a>`).join('')}</div>`
+    : `<div class="rd-card matempty"><span>Put photos of your dreams here, or link a Pinterest board as your vision board.</span><button type="button" class="btn small" data-act="go" data-v="care/vision">Open vision board</button></div>`);
+  const pl = recs('pillars'), vs = myValues();
+  const pillars = matLab('Your pillars', pl.length ? ['social/brand', 'Edit'] : ['care/vision', vs.length ? 'Change' : 'Pick']) + `<div class="rd-chips matpills">${pl.length ? pl.map(r => `<button type="button" class="chip" data-act="open" data-id="${r.id}">${esc(r.name || 'Pillar')}</button>`).join('')
+    : vs.length ? vs.map(v => `<button type="button" class="chip" data-act="go" data-v="care/vision">${VALUE[v][1]} ${esc(v)}</button>`).join('') : '<button type="button" class="chip" data-act="go" data-v="care/vision">+ Pick the 5 values that matter most</button>'}</div>`;
+  const more = matLab('More in Mind') + `<div class="rd-chips matmore">${[['care/checkin', 'Check-in', P.heart], ['plan/today', 'My year', P.target], ['care/mindful', 'Mindfulness', P.moon], ['care/learn', 'Learning', P.book], ['care/learned', 'What I learned', P.star], ['care/vision', 'Vision', P.sparkle], ['care/discover', 'Self discovery', P.user], ['plan/mindstats', 'Analysis', P.trend]].map(([v, l, ic]) => `<button type="button" class="chip" data-act="go" data-v="${v}">${svg(ic)}${esc(l)}</button>`).join('')}</div>`;
+  host.innerHTML = `${head('Mind')}<div class="matgrid matmind"><div class="matcol">${check}${habits}${journal}</div><div class="matcol">${vision}${pillars}</div><div class="matfull">${more}</div></div>`;
+}
+// one tap on a face saves this morning's or tonight's check-in; the full check-in keeps energy, stress and the rest
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('[data-matmood]'); if (!b || !C) return;
+  const t = today(), time = new Date().getHours() >= 14 ? 'Evening' : 'Morning', v = +b.dataset.matmood, cur = recs('checkin').find(r => r.date === t && r.time === time);
+  try { if (cur) await put('checkin', cur.id, { ...dataOf(cur), mood: v }); else await create('checkin', { date: t, time, mood: v }); C.toast('Check-in saved ' + (MAT_FACES.find(x => x[0] === v)?.[1] || '')); } catch { C.toast('Could not save. Try again.'); }
+  if (L.ciD?.date === t && L.ciD?.time === time) L.ciD.mood = v;
+});
+
+/* Admin › Today: calm, one thing at a time. "Needs you" is the first nudge, the rest are rows with ✓ and ✕ (or Select for several) */
+const matAdmBtn = (n, [lab, a], cls) => `<button type="button" class="${cls}" data-adm="nudge" data-k="${esc(n.key)}" data-v="${a}"${n.rid ? ` data-id="${n.rid}"` : ''}${n.nm ? ` data-nm="${esc(n.nm)}"` : ''} aria-label="${esc(lab)}">${cls.includes('rd-btn') ? esc(lab) : a === (n.btns?.[0] || [])[1] ? svg(P.check) : svg(P.x)}</button>`;
+function matNeeds(n, of) {
+  const title = n.open ? `<button type="button" class="matlinkt" data-act="open" data-id="${n.open}">${esc(n.t)}</button>` : esc(n.t);
+  const btns = n.trip ? `<button type="button" class="rd-btn" data-adm="tltick" data-trip="${esc(n.trip)}" data-v="${n.step}">Done</button><button type="button" class="rd-btn ghost" data-adm="tlgo" data-trip="${esc(n.trip)}" data-v="${n.step}">Open</button>`
+    : (n.btns || []).map((b, i) => matAdmBtn(n, b, i ? 'rd-btn ghost' : 'rd-btn')).join('');
+  return `<section class="rd-hero matneeds"><small>Needs you${of > 1 ? ` · 1 of ${of}` : ''}</small><h3>${title}</h3>${n.s ? `<p>${esc(n.s)}</p>` : ''}<div class="rd-btns">${btns}</div></section>`;
+}
+function matCheckRow(n) {
+  const sel = L.matAdmSel, on = (L.matAdmPick || new Set()).has(n.key);
+  const end = sel ? `<button type="button" class="matpick${on ? ' on' : ''}" data-matadmpick="${esc(n.key)}" aria-pressed="${on}" aria-label="Pick ${esc(n.t)}">${on ? svg(P.check) : ''}</button>`
+    : n.trip ? `<span class="rd-yn"><button type="button" class="y" data-adm="tltick" data-trip="${esc(n.trip)}" data-v="${n.step}" aria-label="Done">${svg(P.check)}</button><button type="button" data-adm="tlgo" data-trip="${esc(n.trip)}" data-v="${n.step}" aria-label="Open">${svg(P.right)}</button></span>`
+    : `<span class="rd-yn">${(n.btns || []).slice(0, 2).map((b, i) => matAdmBtn(n, b, i ? '' : 'y')).join('')}</span>`;
+  return `<div class="rd-row"><span class="rd-ic">${esc(n.emo || '📌')}</span>${n.open ? `<button type="button" class="rd-m" data-act="open" data-id="${n.open}">` : '<span class="rd-m">'}<b>${esc(n.t)}</b>${n.s ? `<span>${esc(n.s)}</span>` : ''}${n.open ? '</button>' : '</span>'}${end}</div>`;
+}
+// the trip card: a big photo of the next trip, or of a stay you loved when nothing is planned yet
+function matTripPhoto(tr) {
+  const pins = (pnAcc()?.pnTravel || []).filter(p => p.img), stays = recs('stays').filter(r => r.photo);
+  if (tr) { const s = staysFor(tr).find(r => r.photo); if (s) return C.photoURL(s.photo); const p = pins.find(pnTripMatch(tr)); if (p) return p.img; }
+  const s = stays.slice().sort((a, b) => (b.again ? 1 : 0) - (a.again ? 1 : 0) || stayScore(b) - stayScore(a))[0];
+  return s ? C.photoURL(s.photo) : pins[0]?.img || '';
+}
+function matTripHero(tr, small) {
+  const img = matTripPhoto(tr), stay = tr ? (tr.travel?.stay || staysFor(tr).find(r => r.status === 'Booked')?.name || '') : '';
+  const stays = recs('stays'), where = [...new Set(stays.map(r => r.country).filter(Boolean))].slice(0, 3);
+  const txt = tr ? `<b>${esc(tripName(tr))} · ${esc(tripWhen(tr))}</b><small>${esc(shortDate(tr.start))} to ${esc(shortDate(tripEnd(tr)))}${stay ? ' · ' + esc(stay) : ''}</small>`
+    : small ? `<b>No trip planned yet</b><small>${stays.length ? `${plural(stays.length, 'saved stay')}${where.length ? ' · ' + esc(where.join(', ')) : ''}` : 'Save stays you like and plan one here'}</small>` : '<b>Where to next?</b><small>No trip planned yet</small>';
+  return `<div class="rd-photo matthero${img ? '' : ' noimg'}${small ? ' small' : ''}">${img ? `<img referrerpolicy="no-referrer" src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div class="rd-ov">${txt}</div>
+    ${tr ? `<button type="button" class="rd-btn rd-go" data-matopen="${esc(tr.id)}">Open</button>` : `<button type="button" class="rd-btn rd-go" data-act="tripnew">Plan a trip</button>`}</div>`;
+}
+const MAT_IDEA_C = { Hair: 'kitchen', Nails: 'life', Beauty: 'home', Skin: 'social', Body: 'body' };
+function plansOverview(host) {
+  const t = today(), l = admNudges(), sun = isSunday(), first = l[0], rest = l.slice(1), shown = L.admAll ? rest : rest.slice(0, 3);
+  const needs = first ? matNeeds(first, l.length) : `<section class="rd-hero matneeds calm"><small>Needs you</small><h3>Nothing right now</h3><p>Your papers, subscriptions and trips are in order. The app tells you in time.</p></section>`;
+  const sel = L.matAdmSel, pick = L.matAdmPick || new Set();
+  const check = rest.length ? `<div class="rd-lab"><span>Also to check · ${rest.length}</span><button type="button" data-matadmsel>${sel ? 'Cancel' : 'Select'}</button></div><div class="rd-rows">${shown.map(matCheckRow).join('')}</div>
+    ${sel ? `<div class="matselbar"><span>${pick.size ? `${pick.size} picked` : 'Tap the ones you handled'}</span><button type="button" class="btn small primary" data-matadmdo="done" ${pick.size ? '' : 'disabled'}>Done</button><button type="button" class="btn small" data-matadmdo="later" ${pick.size ? '' : 'disabled'}>Later</button></div>` : ''}
+    ${rest.length > 3 ? `<button type="button" class="chip link matmorebtn" data-adm="more">${L.admAll ? 'Show fewer' : `Show ${rest.length - 3} more`}</button>` : ''}` : '';
+  const extra = (sun ? admQuarterHTML() : '') + (sun && admOn('links:' + t) ? admLinksCard('today') : '');
+  const nt = nextTrip(), trip = matLab('Trips', ['care/trips', 'All trips']) + matTripHero(nt, true);
+  const ideas = recs('ideas').filter(r => !r.tried).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0)).slice(0, 3);
+  const ideaHTML = ideas.length ? matLab('Ideas to try', ['care/ideas', `All ${recs('ideas').filter(r => !r.tried).length}`]) + `<div class="matideas n${ideas.length}">${ideas.map(r => `<button type="button" class="matidea cal-${MAT_IDEA_C[r.area] || 'orders'}" data-act="open" data-id="${r.id}"><em>${esc(r.area || 'Idea')}</em><b>${esc(titleOf(r))}</b><small>${esc([r.time, r.level?.toLowerCase(), !r.time && !r.level ? (r.what || '').toLowerCase() : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '';
+  // the Dutch admin year and birthdays, in the order they come
+  const yr = admYearItems().filter(x => !x.off && x.due >= t && !(x.from <= t && admOn(x.key))).map(x => ({ d: x.from > t ? x.from : x.due, emo: x.emo, t: x.name, s: `${x.when}${x.from <= t ? ' · now' : ''}${x.nl ? ' · ' + x.nl : ''}`, open: x.rid }));
+  const bd = recs('gifts').map(g => ({ g, date: nextBday(g, t) })).filter(x => x.date && x.date >= t && x.date <= addDays(t, 60)).map(({ g, date }) => ({ d: date, emo: '🎂', t: `${g.for || g.name || 'Birthday'}${g.occasion ? ' · ' + g.occasion : ''}`, s: `${calDayLabel(date)}${g.name ? ' · ' + g.name : ' · no gift yet'}`, open: g.id }));
+  const up = [...yr, ...bd].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 4);
+  const coming = up.length ? `<div class="rd-lab"><span>Coming up</span><button type="button" data-adm="yearedit">Edit</button></div><div class="rd-rows">${up.map(x => `<div class="rd-row"><span class="rd-ic">${esc(x.emo)}</span>${x.open ? `<button type="button" class="rd-m" data-act="open" data-id="${x.open}">` : '<span class="rd-m">'}<b>${esc(x.t)}</b><span>${esc(x.s)}</span>${x.open ? '</button>' : '</span>'}</div>`).join('')}</div>` : '';
+  const more = matLab('More') + `<div class="rd-chips matmore">${[['care/saved', 'Saved links', P.link], ['care/trips', 'Trips', P.plane], ['plan/planstats', 'Analysis', P.trend]].map(([v, lb, ic]) => `<button type="button" class="chip" data-act="go" data-v="${v}">${svg(ic)}${esc(lb)}</button>`).join('')}</div>`;
+  const ob = (n, h) => h ? `<div class="matb" style="order:${n}">${h}</div>` : '';
+  host.innerHTML = `${head('Admin')}<div class="matgrid matadm"><div class="matcol">${ob(1, needs)}${ob(2, check)}${ob(3, extra)}${ob(6, coming)}</div><div class="matcol">${ob(4, trip)}${ob(5, ideaHTML)}${ob(7, more)}</div></div>`;
+}
+document.addEventListener('click', async e => {
+  if (!C) return;
+  if (e.target.closest?.('[data-matadmsel]')) { L.matAdmSel = !L.matAdmSel; L.matAdmPick = new Set(); if (L.matAdmSel) L.admAll = true; return C.render(); }
+  const p = e.target.closest?.('[data-matadmpick]'); if (p) { const s = L.matAdmPick || (L.matAdmPick = new Set()), k = p.dataset.matadmpick; s.has(k) ? s.delete(k) : s.add(k); return C.render(); }
+  const d = e.target.closest?.('[data-matadmdo]'); if (!d) return;
+  const keys = [...(L.matAdmPick || [])], later = d.dataset.matadmdo === 'later', t = today(), st = { ...admSt() };
+  for (const k of keys) { if (k.startsWith('tl:')) { if (later) continue; const [, trid, step] = k.split(':'), tr = tripOf(trid); if (tr) await tripSave(tr, { tl: { ...(tr.tl || {}), [step]: t } }, 'Ticked a trip step'); continue; } st[k] = { ...(later ? { later: addDays(t, 7) } : { done: 1 }), at: t }; }
+  L.matAdmSel = false; L.matAdmPick = new Set();
+  try { await C.savePrefs({ adminNudge: st }); C.toast(later ? `${plural(keys.length, 'item')} back in a week` : `${plural(keys.length, 'item')} done`); } catch { C.toast('Could not save. Try again.'); }
+  C.render();
+});
+
+/* Trips: Next / Stays / Been */
+const MAT_FLAG = { italy: 'IT', italia: 'IT', greece: 'GR', netherlands: 'NL', nederland: 'NL', spain: 'ES', portugal: 'PT', france: 'FR', germany: 'DE', belgium: 'BE', turkey: 'TR', morocco: 'MA', 'united kingdom': 'GB', uk: 'GB', england: 'GB', ireland: 'IE', austria: 'AT', switzerland: 'CH', croatia: 'HR', denmark: 'DK', sweden: 'SE', norway: 'NO', curacao: 'CW', 'curaçao': 'CW', suriname: 'SR', aruba: 'AW', usa: 'US', 'united states': 'US', indonesia: 'ID', thailand: 'TH', egypt: 'EG', 'cape verde': 'CV', ghana: 'GH', nigeria: 'NG', mexico: 'MX', japan: 'JP', 'czech republic': 'CZ', czechia: 'CZ', hungary: 'HU', poland: 'PL', iceland: 'IS', malta: 'MT', cyprus: 'CY', 'south africa': 'ZA', 'dominican republic': 'DO', jamaica: 'JM', tanzania: 'TZ', kenya: 'KE', 'united arab emirates': 'AE', dubai: 'AE' };
+const matFlag = c => { const k = MAT_FLAG[norm(c || '')]; return k ? String.fromCodePoint(...[...k].map(ch => 127397 + ch.charCodeAt(0))) + ' ' : ''; };
+const matStars = r => { const s = stayScore(r); return s ? '★'.repeat(Math.round(s)) : ''; };
+function matStayCard(r) {
+  const tag = r.status === 'Stayed' || r.from ? (r.again ? 'again' : r.again === false ? 'once was enough' : 'stayed') : r.status === 'Booked' ? 'booked' : 'to try';
+  return `<button type="button" class="rd-card matstay" data-act="open" data-id="${r.id}"><span class="matstayph">${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : svg(P.house)}</span><span class="matstaym"><b>${esc(r.name || 'Stay')}</b><small>${esc([r.city, r.country].filter(Boolean).join(', '))}</small><em>${matStars(r) ? `<i>${matStars(r)}</i> · ` : ''}${esc(tag)}</em></span></button>`;
+}
+// places you have been: past trips and the stays you stayed at, one chip per place and year
+function matBeen() {
+  const t = today(), out = new Map();
+  for (const tr of tripList().filter(x => tripEnd(x) < t)) { const n = tr.dest?.name || tripName(tr), k = norm(n) + tr.start.slice(0, 4); if (!out.has(k)) out.set(k, { label: n, year: tr.start.slice(0, 4), country: tr.dest?.country || '', trip: tr.id, d: tr.start }); }
+  for (const r of recs('stays').filter(r => r.status === 'Stayed' || r.from)) { const n = (r.city || r.country || r.name || '').split(/[,(]/)[0].trim(), y = (r.from || '').slice(0, 4), k = norm(n) + y; if (n && !out.has(k)) out.set(k, { label: n, year: y, country: r.country || '', id: r.id, d: r.from || '' }); }
+  return [...out.values()].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+}
+const matBeenChips = l => `<div class="rd-chips matbeen">${l.map(x => `<button type="button" class="chip" ${x.trip ? `data-act="tripopen" data-v="${esc(x.trip)}"` : `data-act="open" data-id="${x.id}"`}>${matFlag(x.country)}${esc(x.label)}${x.year ? ' ' + esc(x.year) : ''}</button>`).join('')}</div>`;
+function matTripTodo(tr) {
+  const sel = L.matTripSel === tr.id, pick = L.matTripPick || new Set(), steps = admSteps(tr).filter(s => !s.done && s.due <= addDays(today(), 10)), ck = (tr.check || []).filter(c => !c.done);
+  const pk = k => `<button type="button" class="matpick${pick.has(k) ? ' on' : ''}" data-mattrippick="${esc(k)}" aria-pressed="${pick.has(k)}" aria-label="Pick">${pick.has(k) ? svg(P.check) : ''}</button>`;
+  const rows = [...steps.map(s => `<div class="rd-row"><span class="rd-ic">${esc(s.emo)}</span><span class="rd-m"><b>${esc(s.t)}</b><span>${esc(s.due <= today() ? 'now' : 'by ' + shortDate(s.due))}${s.note ? ' · ' + esc(s.note) : ''}</span></span>${sel ? pk('s:' + s.id) : `<span class="rd-yn"><button type="button" class="y" data-adm="tltick" data-trip="${esc(tr.id)}" data-v="${s.id}" aria-label="Done">${svg(P.check)}</button><button type="button" data-adm="tlgo" data-trip="${esc(tr.id)}" data-v="${s.id}" aria-label="Open">${svg(P.right)}</button></span>`}</div>`),
+    ...ck.map(c => `<div class="rd-row"><span class="rd-ic">${svg(P.check)}</span><span class="rd-m"><b>${esc(c.t)}</b><span>before you go</span></span>${sel ? pk('c:' + c.id) : `<span class="rd-yn"><button type="button" class="y" data-mattrip="ck" data-trip="${esc(tr.id)}" data-v="${esc(c.id)}" aria-label="Done">${svg(P.check)}</button><button type="button" data-mattrip="del" data-trip="${esc(tr.id)}" data-v="${esc(c.id)}" aria-label="Remove">${svg(P.x)}</button></span>`}</div>`)];
+  return { n: rows.length, html: `<div class="rd-lab"><span>To do before you go · ${rows.length}</span>${rows.length ? `<button type="button" data-mattripsel="${esc(tr.id)}">${sel ? 'Cancel' : 'Select'}</button>` : ''}</div>
+    <div class="rd-rows">${rows.join('') || '<div class="rd-row"><span class="rd-ic">' + svg(P.check) + '</span><span class="rd-m"><b>All done</b><span>Nothing left before you go</span></span></div>'}
+    <form class="rd-row matadd" data-mattripadd="${esc(tr.id)}"><span class="rd-ic">${svg(P.plus)}</span><input placeholder="Add a to-do" aria-label="Add a to-do before you go"><button type="submit" class="btn small">Add</button></form></div>
+    ${sel ? `<div class="matselbar"><span>${pick.size ? `${pick.size} picked` : 'Tap the ones you did'}</span><button type="button" class="btn small primary" data-mattripdo="done" data-trip="${esc(tr.id)}" ${pick.size ? '' : 'disabled'}>Done</button><button type="button" class="btn small" data-mattripdo="del" data-trip="${esc(tr.id)}" ${[...pick].some(k => k.startsWith('c:')) ? '' : 'disabled'}>Remove</button></div>` : ''}` };
+}
+// a day's outfit for the trip: the photos of its pieces from Closet; an empty day asks you to plan it there (her pick stays hers)
+function matTripOutfits(tr) {
+  const ps = new Map((C.closetItems?.() || []).map(i => [i.id, i])), dates = C.tripDates(tr);
+  const days = dates.map((d, i) => ({ i, d, pcs: (C.tripDayPieces?.(tr, i) || []).map(id => ps.get(id)).filter(Boolean) }));
+  const ready = days.filter(x => x.pcs.length), n = Math.min(6, days.length < 3 ? days.length : days.length >= 6 ? 6 : 3);
+  const show = [...ready, ...days.filter(x => !x.pcs.length)].slice(0, n).sort((a, b) => a.i - b.i);
+  const ag = tr.agenda || {};
+  return { ready: ready.length, total: days.length, html: `<div class="rd-lab"><span>Outfits for this trip</span><button type="button" data-mattrip="outfits" data-trip="${esc(tr.id)}">Closet ›</button></div>` + `<div class="matouts n${show.length}">${show.map(x => { const ph = x.pcs.filter(p => p.photo).slice(0, 4);
+    return `<button type="button" class="rd-card matout" data-mattrip="outfits" data-trip="${esc(tr.id)}"><span class="matoutph c${ph.length}">${ph.length ? ph.map(p => `<img src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy" onerror="this.remove()">`).join('') : `${svg(P.hanger)}<small>Plan in Closet</small>`}</span><b>Day ${x.i + 1}</b><small>${esc((ag[x.i] || [])[0]?.t || `${dayName(x.d)} ${shortDate(x.d)}`)}</small></button>`; }).join('')}</div>` };
+}
+function matTripsNext(host, seg) {
+  const t = today(), up = tripList().filter(x => tripEnd(x) >= t), tr = up[0], stays = recs('stays');
+  if (!tr) {
+    const best = stays.slice().sort((a, b) => (b.again ? 1 : 0) - (a.again ? 1 : 0) || (b.photo ? 1 : 0) - (a.photo ? 1 : 0) || stayScore(b) - stayScore(a)).slice(0, 3), been = matBeen(), docs = admTravelDocs();
+    const doc = docs[0], before = `${matLab('Before any trip')}<div class="rd-rows">
+      ${doc ? `<div class="rd-row"><span class="rd-ic">${esc(doc.emo)}</span><button type="button" class="rd-m" data-act="open" data-id="${doc.r.id}"><b>${esc(doc.label[0].toUpperCase() + doc.label.slice(1))} valid until ${esc(shortDate(doc.date))}</b><span>${diffDays(t, doc.date) < 182 ? 'renew it before you book: many countries ask for 6 months' : 'good for trips until ' + esc(shortDate(addDays(doc.date, -182)))}</span></button></div>`
+        : `<div class="rd-row"><span class="rd-ic">🛂</span><button type="button" class="rd-m" data-act="new" data-v="documents"><b>Passport valid?</b><span>add the end date once, the app warns you before a trip</span></button><span class="rd-yn"><button type="button" class="y" data-act="new" data-v="documents" aria-label="Add your passport">${svg(P.plus)}</button></span></div>`}
+      <div class="rd-row"><span class="rd-ic">${svg(P.hanger)}</span><button type="button" class="rd-m" data-act="go" data-v="trips"><b>Packing list</b><span>in Closet › Trips</span></button><span class="rd-go2">${svg(P.right)}</span></div></div>`;
+    host.innerHTML = `${head('Trips')}${seg}<div class="matgrid mattrips">${matTripHero(null)}<div class="matcol">${best.length ? `<div class="rd-lab"><span>Saved stays · ${stays.length}</span><button type="button" data-act="triptab" data-v="stays">All ›</button></div><div class="matstays n${best.length}">${best.map(matStayCard).join('')}</div>` : `${matLab('Saved stays')}<div class="rd-card matempty"><span>Share a Booking or Airbnb link with the shortcut and it lands here, sorted by place.</span><button type="button" class="btn small" data-act="new" data-v="stays">Add a stay</button></div>`}</div>
+      <div class="matcol">${been.length ? `<div class="rd-lab"><span>Places you've been</span><button type="button" data-act="triptab" data-v="been">All ›</button></div><div class="rd-card matbeenbox">${matBeenChips(been.slice(0, 8))}</div>` : ''}${before}</div></div>${pnStripHTML('pnTravel', 'Travel inspiration from Pinterest')}`;
+    return;
+  }
+  const b = num(tr.budget), sp = tripSpent(tr), todo = matTripTodo(tr), outs = matTripOutfits(tr), here = staysFor(tr).slice(0, 3), others = up.slice(1);
+  const nums = `<div class="rd-nums matnums"><button type="button" class="rd-num" data-mattrip="outfits" data-trip="${esc(tr.id)}"><b>${outs.ready} of ${outs.total}</b><small>outfits ready</small></button><button type="button" class="rd-num" data-act="tripopen" data-v="${esc(tr.id)}"><b>${eur(Math.round(sp)).replace(/[.,]00$/, '')}</b><small>${b ? `of ${eur(Math.round(b)).replace(/[.,]00$/, '')} budget` : 'spent, no budget yet'}</small></button><div class="rd-num"><b>${todo.n}</b><small>to do</small></div></div>`;
+  host.innerHTML = `${head('Trips')}${seg}<div class="matgrid mattrips">${matTripHero(tr)}<div class="matcol">${nums}${todo.html}</div>
+    <div class="matcol">${outs.html}${here.length ? `${matLab(`Stays in ${tr.dest?.name || 'this place'}`)}<div class="matstays n${here.length}">${here.map(matStayCard).join('')}</div>` : ''}
+    ${others.length ? `${matLab('Also planned')}<div class="rd-rows">${others.map(x => `<div class="rd-row"><span class="rd-ic">${svg(P.plane)}</span><button type="button" class="rd-m" data-act="tripopen" data-v="${esc(x.id)}"><b>${esc(tripName(x))}</b><span>${esc(shortDate(x.start))} · ${esc(tripWhen(x))}</span></button></div>`).join('')}</div>` : ''}
+    <div class="rd-chips matmore" style="margin-top:12px"><button type="button" class="chip" data-act="tripnew">${svg(P.plus)}Plan another trip</button></div></div></div>${pnStripHTML('pnTravel', 'From your Pinterest board', pnTripMatch(tr))}`;
+}
+function matTripsBeen(host, seg) {
+  const t = today(), been = matBeen(), past = tripList().filter(x => tripEnd(x) < t).reverse();
+  host.innerHTML = `${head('Trips')}${seg}<div class="matgrid mattrips"><div class="matcol">${matLab(`Places you've been · ${been.length}`)}${been.length ? `<div class="rd-card matbeenbox">${matBeenChips(been)}</div>` : '<div class="rd-card matempty"><span>Trips you made and stays you stayed at show up here.</span></div>'}</div>
+    <div class="matcol">${matLab('Past trips')}${past.length ? `<div class="rd-rows">${past.map(x => `<div class="rd-row"><span class="rd-ic">${svg(P.plane)}</span><button type="button" class="rd-m" data-act="tripopen" data-v="${esc(x.id)}"><b>${esc(tripName(x))}</b><span>${esc(shortDate(x.start))} ${esc(x.start.slice(0, 4))} · ${plural(x.days | 0 || 1, 'day')}${tripSpent(x) ? ' · ' + eur(tripSpent(x)) : ''}</span></button></div>`).join('')}</div>` : '<div class="rd-card matempty"><span>No past trips in the app yet.</span></div>'}</div></div>`;
+}
+function matTrips(host) {
+  const tab = ['next', 'stays', 'been'].includes(L.tripTab) ? L.tripTab : 'next';
+  const seg = `<div class="seg rdseg" role="group" aria-label="Trips">${[['next', 'Next'], ['stays', 'Stays'], ['been', 'Been']].map(([k, l]) => `<button type="button" data-act="triptab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
+  if (tab === 'stays') host.innerHTML = `${head('Trips')}${seg}<div class="matstaysall">${staysHTML()}</div>`;
+  else if (tab === 'been') matTripsBeen(host, seg);
+  else matTripsNext(host, seg);
+}
+document.addEventListener('click', async e => {
+  if (!C) return;
+  const op = e.target.closest?.('[data-matopen]'); if (op) { L.tripId = op.dataset.matopen; if (C.view() === 'care/trips') C.render(); else C.go('care/trips'); window.scrollTo(0, 0); return; }
+  const o = e.target.closest?.('[data-mattrip]'); if (o) {
+    const a = o.dataset.mattrip, tr = tripOf(o.dataset.trip);
+    if (!tr) return; e.stopPropagation();
+    if (a === 'outfits') return C.tripOutfits ? C.tripOutfits(tr.id) : C.tripPack(tr.id);
+    const list = (tr.check || []).map(c => ({ ...c }));
+    if (a === 'ck') return tripSave(tr, { check: list.map(c => c.id === o.dataset.v ? { ...c, done: true } : c) }, 'Ticked a trip to-do');
+    if (a === 'del') return tripSave(tr, { check: list.filter(c => c.id !== o.dataset.v) }, 'Removed a trip to-do', true);
+  }
+  const s = e.target.closest?.('[data-mattripsel]'); if (s) { L.matTripSel = L.matTripSel === s.dataset.mattripsel ? '' : s.dataset.mattripsel; L.matTripPick = new Set(); return C.render(); }
+  const p = e.target.closest?.('[data-mattrippick]'); if (p) { const st = L.matTripPick || (L.matTripPick = new Set()), k = p.dataset.mattrippick; st.has(k) ? st.delete(k) : st.add(k); return C.render(); }
+  const d = e.target.closest?.('[data-mattripdo]'); if (d) {
+    const tr = tripOf(d.dataset.trip); if (!tr) return; const ks = [...(L.matTripPick || [])], cs = new Set(ks.filter(k => k.startsWith('c:')).map(k => k.slice(2))), ss = ks.filter(k => k.startsWith('s:')).map(k => k.slice(2));
+    const del = d.dataset.mattripdo === 'del', patch = { check: (tr.check || []).map(c => ({ ...c })).filter(c => !(del && cs.has(c.id))).map(c => !del && cs.has(c.id) ? { ...c, done: true } : c) };
+    if (!del && ss.length) { const tl = { ...(tr.tl || {}) }; for (const k of ss) tl[k] = today(); patch.tl = tl; }
+    L.matTripSel = ''; L.matTripPick = new Set();
+    return tripSave(tr, patch, del ? `Removed ${plural(cs.size, 'trip to-do')}` : `Ticked ${plural(ks.length, 'trip to-do')}`, del);
+  }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest?.('[data-mattripadd]'); if (!f || !C) return; e.preventDefault();
+  const tr = tripOf(f.dataset.mattripadd), v = f.querySelector('input')?.value.trim(); if (!tr || !v) return;
+  tripSave(tr, { check: [...(tr.check || []), { id: tid(), t: v }] }, 'Added a trip to-do');
+});
 
 
 /* ---------- the calendar in your iPhone: a snapshot for the 'calendar' function, and the subscribe links ---------- */
@@ -20207,6 +20389,7 @@ return {
     if (cfg.render) { host.dataset.sig = ''; cfg.render(host); if (view === overviewOf(sectionOf(view)?.key)) layoutOverview(host, view); } else listPage(host, view);
     try { if (view === overviewOf(sectionOf(view)?.key) && !host.querySelector('.statslink')) host.insertAdjacentHTML('beforeend', statsLink(sectionOf(view).key)); } catch { }
     mergeChips(host, view);
+    try { matBar(host, view); } catch (e) { console.error(e); }
     try { const st = SRC_VIEW[view]; if (st && !host.querySelector('.srclink')) host.insertAdjacentHTML('beforeend', srcLink(st)); } catch { }
     if (sectionOf(view)?.key === 'money') { const vh = host.querySelector('.viewhead'), old = vh?.querySelector('[data-moneyeye]'); if (old) old.outerHTML = eyeBtn(); else vh?.insertAdjacentHTML('beforeend', eyeBtn()); }
   },

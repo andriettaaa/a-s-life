@@ -1,0 +1,131 @@
+/* Mind, Admin and Trips in the whole-app redesign (DESIGN.md, 4 Dec 2026). Built on rd.css and the app tokens. */
+.matbar { display: grid; gap: 10px; margin: 0 0 4px; }
+.seg.rdseg { display: flex; width: 100%; padding: 3px; border-radius: 14px; }
+.seg.rdseg button { flex: 1 1 0; min-width: 0; padding: 8px 4px; border-radius: 11px; font-size: 14px; }
+.matnums .rd-num { cursor: pointer; font: inherit; }
+.matgrid { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
+.matcol { display: flex; flex-direction: column; min-width: 0; }
+.matfull { grid-column: 1 / -1; min-width: 0; }
+.matb { display: flex; flex-direction: column; min-width: 0; }
+/* phone: one column in the order of the design; wider: two columns */
+@media (max-width: 759px) { .matadm > .matcol { display: contents; } }
+.matcol:first-child > .rd-lab:first-child, .matcol:first-child > .matb:first-child > .rd-lab:first-child { margin-top: 0; }
+@media (min-width: 760px) { .matcol > .rd-lab:first-child, .matcol > .matb:first-child > .rd-lab:first-child { margin-top: 0; } }
+.matgrid .rd-card { padding: 12px 14px; }
+.matempty { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.matempty span { flex: 1 1 200px; }
+.matmore .chip svg { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; }
+
+/* Mind › Today */
+.matck { gap: 12px; }
+.matfaces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.matfaces button { border: 0; border-radius: 14px; background: rgba(255,255,255,.16); color: #fff; padding: 8px 0 6px; display: grid; justify-items: center; gap: 2px; cursor: pointer; font: inherit; transition: background .15s, transform .15s; }
+.matfaces button span { font-size: 26px; line-height: 1.1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.matck .matfaces button small { font-size: 11.5px; opacity: .92; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.matfaces button[aria-pressed="true"] { background: #fff; color: var(--accent); transform: scale(1.04); }
+.matfaces:has([aria-pressed="true"]) button[aria-pressed="false"] { opacity: .7; }
+.matckfoot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.matckfoot span { flex: 1 1 180px; opacity: .92; }
+.mathabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mathabs.n1 { grid-template-columns: 1fr; } .mathabs.n2, .mathabs.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mathab { display: grid; gap: 8px; align-content: start; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.matgrid .mathab { padding: 10px 12px; }
+.mathab b { font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mathab small { font-size: 12px; color: var(--muted); margin-top: auto; display: flex; align-items: center; gap: 3px; }
+.mathab small svg { width: 13px; height: 13px; stroke: var(--rd-ok); }
+.mathab.on { border-color: color-mix(in srgb, var(--rd-ok) 45%, var(--line)); }
+.matdots { display: flex; gap: 3px; }
+.matdots i { flex: 1; height: 8px; border-radius: 3px; background: var(--surface-2); }
+.matdots i.on { background: var(--rd-ok); }
+.matjr { display: grid; gap: 10px; }
+.matjr b { font-size: 15.5px; font-weight: 600; }
+.matin { border: 0; background: var(--stage); border-radius: 12px; padding: 11px 12px; text-align: left; font: inherit; font-size: 14px; color: var(--muted); cursor: text; }
+.matin.done { color: var(--ink); cursor: pointer; }
+.matpins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.matpins > * { display: block; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--stage); aspect-ratio: 3 / 4; cursor: pointer; }
+.matpins img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.matpins > :nth-child(n+7) { display: none; }
+.matpins.n1 { grid-template-columns: minmax(0, 220px); } .matpins.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.matpins.n4 > :nth-child(n+4), .matpins.n5 > :nth-child(n+4) { display: none; }
+.matpills .chip { font-weight: 600; }
+
+/* Admin › Today */
+.matneeds { gap: 6px; }
+.matneeds .rd-btns { margin-top: 6px; }
+.matneeds.calm { background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.matneeds.calm h3 { color: var(--ink); } .matneeds.calm small { color: var(--muted); opacity: 1; }
+.matlinkt { all: unset; cursor: pointer; }
+.matlinkt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+.rd-yn button svg { width: 16px; height: 16px; }
+.rd-yn button.y svg { stroke: #fff; }
+.rd-row > .rd-ic { font-size: 19px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.rd-row > .rd-ic svg { stroke: var(--accent); }
+.rd-row button.rd-m { cursor: pointer; font: inherit; }
+.rd-go2 { color: var(--muted); display: grid; place-items: center; flex: none; } .rd-go2 svg { width: 18px; height: 18px; }
+.matpick { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); flex: none; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.matpick.on { background: var(--rd-ok); border-color: var(--rd-ok); } .matpick svg { width: 16px; height: 16px; stroke: #fff; }
+.matselbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 14px; background: var(--seg-track); font-size: 13.5px; }
+.matselbar span { flex: 1; color: var(--muted); }
+.matmorebtn { margin-top: 6px; align-self: flex-start; }
+.matcol > .panel { margin-top: 12px; }
+.matideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.matideas.n1 { grid-template-columns: 1fr; } .matideas.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.matidea { border: 0; border-radius: 16px; padding: 12px; min-height: 118px; display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; background: color-mix(in srgb, var(--c) 24%, var(--surface)); min-width: 0; }
+.matidea em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.matidea b { font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.matidea small { margin-top: auto; font-size: 12px; color: var(--muted); }
+
+/* Trips */
+.matthero { min-height: 210px; cursor: default; }
+.matthero.small { min-height: 190px; }
+.matthero { background: linear-gradient(135deg, var(--rd-hero-a), var(--rd-hero-b)); }
+.matthero .rd-ov { padding: 14px 16px; padding-right: 130px; }
+.matthero .rd-ov b { font-size: 22px; line-height: 1.2; }
+.matthero .rd-go { box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.mattrips > .matthero { margin-bottom: 4px; }
+.matstays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.matstays.n1 { grid-template-columns: 1fr; } .matstays.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.matgrid .matstay { padding: 0; overflow: hidden; display: flex; flex-direction: column; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.matstayph { aspect-ratio: 4 / 3; background: var(--stage); display: grid; place-items: center; overflow: hidden; }
+.matstayph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.matstayph svg { width: 30px; height: 30px; stroke: var(--muted); }
+.matstaym { display: grid; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
+.matstaym b { font-size: 14px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.matstaym small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matstaym em { font-style: normal; font-size: 12.5px; color: var(--accent); font-weight: 600; }
+.matstaym em i { font-style: normal; color: #C8952C; letter-spacing: 1px; }
+.matbeenbox { padding: 12px; }
+.matbeen .chip { font-weight: 600; }
+.matadd input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14.5px; color: var(--ink); padding: 6px 0; }
+.matadd input:focus { outline: none; }
+.matouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.matouts.n1 { grid-template-columns: 1fr; } .matouts.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.matgrid .matout { padding: 0; overflow: hidden; display: flex; flex-direction: column; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.matout > b { padding: 8px 10px 0; font-size: 14px; } .matout > small { padding: 0 10px 10px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matoutph { aspect-ratio: 1; background: var(--stage); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; overflow: hidden; }
+.matoutph img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+.matoutph.c1, .matoutph.c0 { grid-template-columns: 1fr; }
+.matoutph.c3 img:first-child { grid-row: span 2; }
+.matoutph.c0 { place-items: center; align-content: center; gap: 4px; color: var(--muted); }
+.matoutph.c0 svg { width: 28px; height: 28px; stroke: var(--muted); } .matoutph.c0 small { font-size: 12px; }
+.matstaysall { margin-top: 12px; }
+.mattrips .matnums { margin-top: 12px; }
+.matstays.n1 .matstay { flex-direction: row; } .matstays.n1 .matstayph { width: 42%; flex: none; aspect-ratio: 4 / 3; } .matstays.n1 .matstaym { align-content: center; padding: 12px 14px; }
+
+/* tablet and wider: the same blocks in two balanced columns; trip photos span both */
+@media (min-width: 760px) {
+  .matgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .mattrips > .matthero { grid-column: 1 / -1; min-height: 280px; }
+  .matthero.small { min-height: 240px; }
+  .matpins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .matpins > :nth-child(n+7) { display: block; }
+  .matpins > :nth-child(n+9) { display: none; }
+  .matpins.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .matpins.n4 > *, .matpins.n5 > * { display: block; }
+  .matpins.n5 > :nth-child(n+5), .matpins.n6 > :nth-child(n+5), .matpins.n7 > :nth-child(n+5) { display: none; }
+}
+@media (min-width: 1024px) { .matadm .matthero.small { min-height: 330px; } }
+@media (min-width: 1280px) {
+  .mattrips > .matthero { min-height: 340px; }
+  .matfaces button span { font-size: 30px; }
+}
