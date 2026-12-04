@@ -146,7 +146,8 @@ body.side.folded nav.tabs .rdside span:not(.badge) { display: none; }
 .rds-tint .rds-t b { font-family: var(--display); font-size: 17px; line-height: 1.15; color: #fff8f1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 .rds-tint .rds-t small { font-size: 12.5px; color: rgba(255,248,241,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rds-tint .rds-tph { position: absolute; top: 12px; right: 12px; width: 62px; height: 62px; border-radius: 50%; background: rgba(255,255,255,.92); overflow: hidden; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
-.rds-tint .rds-tph img { width: 84%; height: 84%; object-fit: contain; }
+.rds-tint .rds-tph img { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain; opacity: 0; transition: opacity .8s ease; }
+.rds-tint .rds-tph img.on { opacity: 1; }
 .rds-tint.rds-soft { background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tc) 30%, #fff 70%), transparent 60%), linear-gradient(155deg, color-mix(in srgb, var(--tc) 55%, #fff 45%), color-mix(in srgb, var(--tc) 85%, #fff 15%)); }
 .rds-tint.rds-soft .rds-tdeco { opacity: .16; }
 @media (min-width: 600px) { .rds-tint .rds-tph { width: 72px; height: 72px; } }

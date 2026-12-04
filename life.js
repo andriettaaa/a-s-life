@@ -21541,7 +21541,7 @@ function secCard(key) {
     const rn = routineNow(), done = rn.list.filter(routineDone).length, prods = recs('beauty').filter(skinUsable);
     const left = rn.list.length - done, eve = /evening/i.test(rn.label);
     return { line: !rn.list.length ? 'Time for you' : left ? `${rn.label} glow-up` : 'All done, glowing', fsub: !rn.list.length ? (prods.length ? plural(prods.length, 'product') + ' to enjoy' : 'skin, hair and body') : left ? `${plural(left, 'little step')} ${eve ? 'tonight' : 'to go'}` : `${rn.label.toLowerCase()} routine finished`,
-      sub: rn.list.length ? `${rn.label.toLowerCase()} routine · ${done} of ${rn.list.length}` : prods.length ? plural(prods.length, 'product') : 'Skin, hair, body and more', photos: scPics([...prods.filter(inRoutineUse), ...scNew(prods)]) };
+      sub: rn.list.length ? `${rn.label.toLowerCase()} routine · ${done} of ${rn.list.length}` : prods.length ? plural(prods.length, 'product') : 'Skin, hair, body and more', photos: scPics([...prods.filter(inRoutineUse), ...scNew(prods)]), pool: scPics([...prods.filter(inRoutineUse), ...scNew(prods)], 12) };
   }
   if (key === 'money') {
     if (!fAccs().length) return { sub: 'Spending, bills and pots' };
@@ -21562,7 +21562,7 @@ function secCard(key) {
   if (key === 'wishes') {
     const ws = recs('wishes').filter(w => !w.bought && !w.archived && !/bought|passed/i.test(w.status || ''));
     const top = scNew(ws)[0];
-    return { line: ws.length ? `${plural(ws.length, 'little dream')}` : 'Dream a little', fsub: top ? `${titleOf(top)} on top` : 'tech, home and more', sub: ws.length ? plural(ws.length, 'other wish', 'other wishes') : 'Tech, home and more', photos: scPics(scNew(ws)) };
+    return { line: ws.length ? `${plural(ws.length, 'little dream')}` : 'Dream a little', fsub: top ? `${titleOf(top)} on top` : 'tech, home and more', sub: ws.length ? plural(ws.length, 'other wish', 'other wishes') : 'Tech, home and more', photos: scPics(scNew(ws)), pool: scPics(scNew(ws), 12) };
   }
   if (key === 'trips') {
     const nt = nextTrip(), st = recs('stays');
