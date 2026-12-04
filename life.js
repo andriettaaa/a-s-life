@@ -2484,6 +2484,7 @@ async function load() {
   movePostIdeas();
   comboMigrate().catch(console.error);
   stylingHairFix().catch(console.error);
+  setTimeout(() => widgetSave().catch(console.error), 4000);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
   setTimeout(() => priceWeekly().catch(() => {}), 6000);
@@ -17956,6 +17957,31 @@ function stylingHairHTML() {
     return `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(titleOf(b))}</b><span>${esc([b.hairKind, b.fiber, b.pattern, b.hairLen, b.hairCol].filter(Boolean).join(' · '))}</span><span>${have ? plural(have, 'pack') + ' at home' : 'none at home'}${need ? ` · ${need} for one style` : ''}${[].concat(b.forStyles || []).length ? ' · ' + esc([].concat(b.forStyles).join(', ')) : ''}</span></button>${short ? `<button class="lquick${b.low ? ' on' : ''}" data-shlow="${b.id}">${b.low ? 'On your list' : `${short} more to buy`}</button>` : ''}</div>`; }).join('')}</div>`);
 }
 document.addEventListener('click', async e => { const b = e.target.closest?.('[data-shlow]'); if (!b || !C) return; const r = L.byId[b.dataset.shlow]; if (!r) return; await save(r, { low: !r.low }); C.toast(r.low ? 'Off your list' : 'On your list'); C.render(); });
+
+/* home screen widgets (Scriptable, Dec 2026): a small snapshot of the day in one record (kind "widget"), written only when it changed.
+   The widget reads it with the offers token and picks what is now and next by the clock itself. */
+let wsLast = '';
+function widgetSnap() {
+  if (!C || L.status !== 'ok') return null;
+  const t = today(), out = { day: t, at: Date.now() };
+  try { out.items = dayPlan(t).filter(x => x.type !== 'water').map(x => ({ t: x.label + (x.type === 'meal' && x.sub ? ' · ' + x.sub : ''), min: x.min ?? null, done: !!(x.done || x.skipped) })); } catch { out.items = []; }
+  try { if (recs('faccounts').length) { const st = fState(); out.safe = st.noBal ? 'Check' : moneyHidden() ? '€•••' : fSigned(st.perDay); } } catch {}
+  try { const tot = drinkTotals(t); out.drinks = liters(tot.all) + ' L'; } catch {}
+  try { const cy = recs('cycles').length ? cycleStats() : null; if (cy?.day) out.cycle = { day: cy.day, phase: String(phaseOnDate(t) || '').toLowerCase() }; } catch {}
+  try { const a = recs('appts').filter(a => a.date >= t && !a.done).sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')))[0]; if (a) out.appt = { date: a.date, what: String(a.what || titleOf(a)).slice(0, 24) }; } catch {}
+  try { const p = pnAffirmToday(); if (p?.img) out.vision = p.img; } catch {}
+  try { const m = recs('meals').find(x => x.date === t && x.slot === 'Dinner' && !x.away), r = m && L.byId[m.recipe];
+    if (m) out.dinner = { name: r ? titleOf(r) : relNames(m.ing).join(', ') || m.what || 'Dinner', photo: r && photoOf(r) ? C.photoURL(photoOf(r)) : '', mins: r ? (num(r.prep) || 0) + (num(r.cook) || 0) : 0, time: m.time || '' }; } catch {}
+  try { out.outfit = C.outfitToday?.() || null; } catch {}
+  try { out.cards = recs('lcards').slice().sort((a, b) => (num(b.lastUsed) || 0) - (num(a.lastUsed) || 0)).map(c => ({ id: c.id, name: c.name || 'Card', color: cardColor(c) })); } catch {}
+  return out;
+}
+async function widgetSave() {
+  const s = widgetSnap(); if (!s) return; const { at, ...rest } = s, key = JSON.stringify(rest); if (key === wsLast) return;
+  const r = recs('widget')[0]; if (r && JSON.stringify(Object.fromEntries(Object.keys(rest).map(k => [k, r[k]]))) === key) { wsLast = key; return; }
+  wsLast = key; try { r ? await save(r, s) : await create('widget', s); } catch (e) { wsLast = ''; console.error(e); }
+}
+if (typeof document !== 'undefined') setInterval(() => { if (document.visibilityState === 'visible') widgetSave().catch(console.error); }, 60000);
 
 function hairPage(host) {
   const H = L.hairT ||= 'routine', N = hairNow(), t = today();

@@ -2992,7 +2992,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v317';
+const APP_VERSION = 'hangtag-v318';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3506,6 +3506,8 @@ function quickAction(k) {
   if (k === 'moment') return window.LIFE?.saveMoment?.();
   if (k === 'spend') { go('money/today'); window.LIFE?.newRecord?.('ftx'); }
   else if (k === 'wish') { go('wish/today'); window.LIFE?.newRecord?.('wishes'); }
+  else if (k === 'drink') { go('kitchen/today'); const tryOpen = (n = 0) => { if (window.LIFE?.newForToday?.('drinklog') === false && n < 20) setTimeout(() => tryOpen(n + 1), 300); }; tryOpen(); }
+  else if (k === 'link') { const tryOpen = (n = 0) => { if (!window.LIFE?.addLink && n < 20) return setTimeout(() => tryOpen(n + 1), 300); window.LIFE?.addLink?.(); }; tryOpen(); }
   else if (k === 'groceries') go('kitchen/groceries');
   else if (k === 'shopday') { go('kitchen/groceries'); setTimeout(() => window.LIFE?.shopPick?.(), 300); }
   else if (k === 'eat') window.LIFE?.chooser?.();
@@ -3626,6 +3628,15 @@ function wishChoice() {
   sh.addEventListener('click', e => { const b = e.target.closest('[data-wc]'); if (b) { closeSheet(); go(b.dataset.wc); } });
 }
 // the outfit widget: today's look when you picked one, else three ideas for the weather. An idea is only worn when you tap it.
+// the outfit of today for the home screen widget: what you wear, else the first idea for the weather (only photos)
+function outfitToday() {
+  const t = today(), rec = S.days[t], piecesOf = o => (o?.pieces || []).map(p => (p && typeof p === 'object' ? p.id : p)).filter(id => S.byId[id]);
+  let ids = rec ? dayItems(rec).filter(id => S.byId[id]) : [], worn = ids.length > 0;
+  if (!ids.length && rec?.outfit) { ids = piecesOf(S.outById[rec.outfit]); worn = ids.length > 0; }
+  if (!ids.length) { try { const r = weatherPicks(t), p = r?.picks?.[(S.wxPickN || 0) % (r?.picks?.length || 1)]; if (p) ids = p.outfit && S.outById[p.outfit] ? piecesOf(S.outById[p.outfit]) : p.ids || []; } catch {} }
+  const photos = ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4).map(i => photoURL(i.photo));
+  return photos.length ? { worn, photos } : null;
+}
 function boardOutfit() {
   const t = today(), hr = new Date().getHours(), rec = S.days[t], tm = addDaysIso(t, 1);
   const wx = wxDay(t) || wxDay(t, 'alm'), city = (CITIES.find(c => c.k === wxMain()) || {}).name || '';
@@ -5983,7 +5994,7 @@ async function start(session) {
   await obFlush(); // send changes made offline before loading fresh data over them
   subscribeLive(); wxRefresh();
   // what life.js needs from the closet: the signed-in Supabase client, photos, sheets and settings
-  const lifeLoad = window.LIFE?.start({ sb, uid: () => UID, outfitPart, logoOf, view: () => S.view, outfits: () => S.outfits.map(o => ({ id: o.id, name: o.name || 'Outfit', board: boardHTML(o.pieces) })), go, render, sheet, closeSheet, toast, uuid, photoURL, uploadPhoto, deletePhoto, photoToJpeg, prefs: () => S.prefs, savePrefs: patch => DB.savePrefs(patch), undoPush, closetWish: () => S.items.filter(isWish).map(it => ({ id: it.id, name: it.name, brand: it.brand, price: it.price, photo: it.photo, rank: it.rank, waited: it.waited, since: it.wishSince || (it.created ? iso(new Date(it.created)) : ''), url: it.url, shop: it.shop, planBuy: it.planBuy || '' })),
+  const lifeLoad = window.LIFE?.start({ sb, uid: () => UID, outfitToday, outfitPart, logoOf, view: () => S.view, outfits: () => S.outfits.map(o => ({ id: o.id, name: o.name || 'Outfit', board: boardHTML(o.pieces) })), go, render, sheet, closeSheet, toast, uuid, photoURL, uploadPhoto, deletePhoto, photoToJpeg, prefs: () => S.prefs, savePrefs: patch => DB.savePrefs(patch), undoPush, closetWish: () => S.items.filter(isWish).map(it => ({ id: it.id, name: it.name, brand: it.brand, price: it.price, photo: it.photo, rank: it.rank, waited: it.waited, since: it.wishSince || (it.created ? iso(new Date(it.created)) : ''), url: it.url, shop: it.shop, planBuy: it.planBuy || '' })),
     undoQuiet, sbWrite, sbWriteMany, obFlush, uploadFile,
     // what you typed before in the closet (shops, brands), offered as buttons in the rest of the app too
     closetVals: k => valuesOf(k), closetForm: () => CLOSET_FORM.map(([k, label, , std = 'more', lock]) => ({ k, label, std, lock: !!lock })),
