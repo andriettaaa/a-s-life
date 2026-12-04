@@ -86,8 +86,43 @@
 .kx-tic.water { background: color-mix(in srgb, #4A90C8 16%, var(--surface)); color: #4A90C8; }
 .kx-tic .kx-pic > i { font-size: 18px; }
 
-/* the panels below start a little lower */
-.kx-grid + .panels.kpanels { margin-top: 18px; }
+/* one Plan button when nothing is planned today (like the Board) */
+.kx-plan { width: 100%; margin-top: 8px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); font: inherit; font-weight: 700; font-size: 14.5px; padding: 11px 12px; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
+.kx-plan svg { width: 17px; height: 17px; }
+
+/* Balance today: one block, a ring per thing you count; tap a ring to add one, the minus takes one off */
+.kx-bal { margin-top: 18px; }
+.kx-bcard { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px 12px 12px; display: grid; gap: 12px; }
+.kx-brings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kx-bi { position: relative; min-width: 0; }
+.kx-bring { width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 4px 8px; border-radius: 16px; border: 0; background: var(--surface-2); color: var(--ink); font: inherit; text-align: center; cursor: pointer; min-width: 0; }
+.kx-bring .ring { width: 52px; height: 52px; margin-bottom: 3px; }
+.kx-bring .ring > b { font-size: 20px; font-weight: 400; filter: var(--emo-tint); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.kx-bring > b { font-size: 13px; }
+.kx-bring > small { font-size: 11.5px; color: var(--muted); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.kx-bi.full .kx-bring .ring { background: var(--rd-ok); }
+.kx-bi.water .ring { background: conic-gradient(#4A90C8 var(--p), color-mix(in srgb, var(--line) 90%, transparent) 0); }
+.kx-bi.water.full .ring { background: #4A90C8; }
+.kx-bi.soda .ring { background: color-mix(in srgb, var(--line) 90%, transparent); }
+.kx-bi.over .ring { background: #C8553D; }
+.kx-bi.over .kx-bring > small { color: #C8553D; font-weight: 600; }
+.kx-bminus { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.kx-bminus svg { width: 13px; height: 13px; }
+.kx-bfoot { display: grid; gap: 10px; }
+.kx-bchips { margin: 0; }
+.kx-bweek { margin: 0; }
+.kx-bidea { margin: 0; }
+
+/* the panels as tiles: Leftovers, Grocery list, Cook these and More; More opens a second set */
+.kx-ptiles { margin-top: 18px; }
+.kx-pgrid { display: flex; flex-wrap: wrap; gap: 8px; }
+.kx-pgrid > .kx-ptile { flex: 1 1 160px; }
+.kx-pmore { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.kx-tile > .kx-tt { flex: 1; display: grid; min-width: 0; }
+.kx-ptile .kx-tt small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.kx-more .kx-chev { margin-left: auto; transition: transform .2s; }
+.kx-more .kx-chev.up { transform: rotate(180deg); }
+.kx-mark { display: none !important; }
 
 /* wider: tonight left, today's list right, and the strip shows the dish names */
 @media (min-width: 760px) {
@@ -97,6 +132,9 @@
   .kx-dph { aspect-ratio: auto; height: 92px; }
   .kx-day > small { display: block; }
   .kx-days { gap: 8px; }
+  .kx-brings { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kx-bfoot { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: center; }
+  .kx-pgrid > .kx-ptile { flex-basis: 240px; }
 }
 @media (min-width: 1200px) {
   .kx-dph { height: 116px; }

@@ -4641,9 +4641,10 @@ async function leftover(id, where) {
   if (where !== 'None') rows.push({ id: C.uuid(), kind: 'ingredients', data: { name, category: 'Restjes', stock: true, portions: 1, created: Date.now(), ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) } });
   try { await putMany(rows, null, where === 'None' ? 'No leftovers' : `Leftovers in the ${where.toLowerCase()}`); C.toast(where === 'None' ? 'Noted' : `In the ${where.toLowerCase()}${where === 'Fridge' ? ': eat within 3 days' : ''}`); } catch { C.toast('Could not save. Try again.'); }
 }
+// today only once it is cooked or eaten (ticked, or "I made this"); yesterday's meals have passed
+const leftoverList = () => { const t = today(); return recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && ((m.date === t && (m.ate || (m.recipe && L.byId[m.recipe]?.lastCooked === t))) || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date)); };
 function leftoverPanel() {
-  // today only once it is cooked or eaten (ticked, or "I made this"); yesterday's meals have passed
-  const t = today(), list = recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && ((m.date === t && (m.ate || (m.recipe && L.byId[m.recipe]?.lastCooked === t))) || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date));
+  const t = today(), list = leftoverList();
   if (!list.length) return '';
   return panel('Any leftovers?', `<p class="lnone">Put what is left in the fridge or the freezer, so nothing goes to waste.</p><div class="lrows">${list.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe) || m.what)}</b><span>${esc([m.date === t ? 'today' : 'yesterday', m.slot.toLowerCase()].join(' · '))}</span></span><div class="dbtns"><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Fridge">Fridge</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Freezer">Freezer</button><button class="btn small ghost" data-act="leftover" data-id="${m.id}" data-v="None">None</button></div></div>`).join('')}</div>`);
 }
@@ -5104,13 +5105,19 @@ function kxWeekHTML() {
       return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m))}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
 }
 function kxTonightHTML() {
-  const t = today(), h = new Date().getHours();
+  const t = today(), h = new Date().getHours(); L.kxHeroIdea = false;
   let d = t, din = kxDinner(t);
   // late in the evening with dinner done (or none): tomorrow is what matters
   if (h >= 21 && (!din || din.ate || din.sug === true)) { const tm = kxDinner(addDays(t, 1)); if (tm) { d = addDays(t, 1); din = tm; } }
   const when = d === t ? 'Tonight' : 'Tomorrow';
   if (!din || din.away) {
     if (din?.away) return `<section class="kx-hero kx-plain"><div class="kx-hb">${when === 'Tonight' ? '' : `<small>${when}</small>`}<h3>${esc(kxMealName(din))}</h3><p>You eat out ${when.toLowerCase()}. Nothing to cook.</p><div class="rd-btns"><button type="button" class="rd-btn kx-solid" data-act="open" data-id="${din.id}">View</button></div></div></section>`;
+    // the same dinner idea as on the Board and in Today below: one of her own recipes, an idea until Accept
+    const idea = d === t ? kxIdeas().Dinner : null;
+    if (idea) { L.kxHeroIdea = true; const r = idea.r, name = titleOf(r), ph = photoOf(r), hv = recHave(r), mn = totalTime(r);
+      const sub = [hv && hv.total ? `${hv.have} of ${hv.total} at home` : '', mn ? mins(mn) : ''].filter(Boolean).join(' · ');
+      return `<section class="kx-hero sug" style="background:linear-gradient(160deg,${toneOf(r)})"><i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+        <div class="kx-hov"><small>Idea · from your recipes</small><h3>${esc(name)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}<div class="rd-btns"><button type="button" class="rd-btn" data-bd="mealok" data-v="Dinner" data-id="${r.id}">Accept</button>${idea.n > 1 ? `<button type="button" class="rd-btn ghost" data-bd="mealnext" data-v="Dinner">Another idea</button>` : ''}<button type="button" class="rd-btn ghost" data-act="open" data-id="${r.id}">Recipe</button><button type="button" class="rd-btn ghost" data-chooser>Pick for me</button></div></div></section>`; }
     const l = recs('recipes').filter(x => !x.archived && !x.noSug && ['Dinner', 'Soup', undefined, ''].includes(x.category));
     const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0) + recHave(x).share * 10;
     const ideas = [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3);
@@ -5130,18 +5137,25 @@ function kxTonightHTML() {
   return `<section class="kx-hero ${sug ? 'sug' : ''}" style="background:linear-gradient(160deg,${toneOf(r || din)})"><i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="kx-hov"><small>${esc(kick)}</small><h3>${esc(name)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}${pcheckHTML(din, { mini: true })}<div class="rd-btns">${btns}</div></div></section>`;
 }
+// today's meal ideas, the same as on the Board (bdMealIdeas): her own recipes per empty slot, an idea until Accept
+const kxIdeas = () => { const t = today(); return bdMealIdeas(t, [...recs('meals').filter(m => m.date === t && !m.away), ...sugsOf('meals').filter(m => m.date === t)].map(m => m.recipe).filter(Boolean)); };
 function kxTodayHTML() {
   const t = today(), nl = new Set([].concat(nlOn(t)?.meals || [])), all = [...recs('meals').filter(m => m.date === t), ...sugsOf('meals').filter(m => m.date === t)];
   const slots = ['Breakfast', 'Lunch', ...(all.some(m => m.slot === 'Snack') ? ['Snack'] : []), 'Dinner'];
+  const none = !recs('meals').some(m => m.date === t), ideas = kxIdeas();
   const row = (s, m) => {
-    if (!m) return `<div class="rd-row kx-mrow"><span class="rd-ic kx-ic kx-add">${svg(P.plus)}</span><button type="button" class="rd-m" data-act="slot" data-date="${t}" data-slot="${s}"><small>${esc(s)}</small><b class="kx-none">Nothing planned</b></button><button type="button" class="kx-pill" data-act="slot" data-date="${t}" data-slot="${s}">Plan</button></div>`;
+    if (!m) { const i = s === 'Dinner' && L.kxHeroIdea ? null : ideas[s];
+      if (!i && s === 'Dinner' && L.kxHeroIdea) return '';
+      if (i) { const n = titleOf(i.r);
+        return `<div class="rd-row kx-mrow sug"><span class="rd-ic kx-ic">${kxPic(photoOf(i.r), n, toneOf(i.r))}</span><button type="button" class="rd-m" data-act="open" data-id="${i.r.id}"><small>${esc(s)} · idea</small><b>${esc(n)}</b></button><button type="button" class="kx-pill on" data-bd="mealok" data-v="${s}" data-id="${i.r.id}">Accept</button>${i.n > 1 ? `<button type="button" class="kx-x" data-bd="mealnext" data-v="${s}" aria-label="Another idea for ${esc(s.toLowerCase())}">${svg(P.repeat)}</button>` : ''}</div>`; }
+      return `<div class="rd-row kx-mrow"><span class="rd-ic kx-ic kx-add">${svg(P.plus)}</span><button type="button" class="rd-m" data-act="slot" data-date="${t}" data-slot="${s}"><small>${esc(s)}</small><b class="kx-none">Not planned</b></button>${none ? '' : `<button type="button" class="kx-pill" data-act="slot" data-date="${t}" data-slot="${s}">Plan</button>`}</div>`; }
     const sug = m.sug === true, name = kxMealName(m), ate = !sug && (m.ate || (nl.has(m.slot) && all.filter(x => x.slot === m.slot && x.sug !== true).length === 1)), r = m.recipe && L.byId[m.recipe];
     const side = sug ? `<button type="button" class="kx-pill on" data-sug="ok" data-id="${m.id}">Accept</button><button type="button" class="kx-x" data-sug="skip" data-id="${m.id}" aria-label="Skip">${svg(P.x)}</button>`
       : m.slot === 'Dinner' && r && !ate && !m.away ? `<button type="button" class="kx-pill" data-kcook="${r.id}">Cook</button>`
       : `<button type="button" class="kx-tick ${ate ? 'on' : ''}" data-kate="${m.id}" aria-pressed="${!!ate}" aria-label="${ate ? 'Eaten' : 'Mark as eaten'}">${svg(P.check)}</button>`;
     return `<div class="rd-row kx-mrow ${sug ? 'sug' : ''}"><span class="rd-ic kx-ic">${kxPic(kxMealPh(m), name, toneOf(r || m))}</span><button type="button" class="rd-m" data-act="open" data-id="${m.id}"><small>${esc(m.slot || 'Meal')}${sug ? ' · idea' : ''}</small><b>${esc(name)}</b></button>${side}</div>`;
   };
-  return `<section class="kx-today"><div class="rd-lab"><span>Today</span><button type="button" data-act="go" data-v="kitchen/foodlog">Food log ›</button></div><div class="rd-rows">${slots.map(s => { const l = all.filter(m => inSlot(m, s)).sort((a, b) => (a.sug === true) - (b.sug === true)); return l.length ? l.map(m => row(s, m)).join('') : row(s); }).join('')}</div></section>`;
+  return `<section class="kx-today"><div class="rd-lab"><span>Today</span><button type="button" data-act="go" data-v="kitchen/foodlog">Food log ›</button></div><div class="rd-rows">${slots.map(s => { const l = all.filter(m => inSlot(m, s)).sort((a, b) => (a.sug === true) - (b.sug === true)); return l.length ? l.map(m => row(s, m)).join('') : row(s); }).join('')}</div>${none ? `<button type="button" class="kx-plan" data-act="go" data-v="kitchen/meals">${svg(P.calendar)} Plan today's meals</button>` : ''}</section>`;
 }
 function kxUseFirstHTML() {
   const t = today(), soon = recs('ingredients').filter(i => i.stock && i.location !== 'Vriezer' && ((i.expires && i.expires <= addDays(t, 3)) || i.useFirst)).sort((a, b) => (a.expires || '9').localeCompare(b.expires || '9') || azCmp(titleOf(a), titleOf(b)));
@@ -5155,7 +5169,7 @@ function kxUseFirstHTML() {
 // Drinks and most cooked, plus a recipe to try and the shopping day, as small tiles
 function kxTilesHTML() {
   const t = today(), out = [], tile = (attrs, pic, b, s) => `<button type="button" class="kx-tile" ${attrs}>${pic}<span><b>${b}</b><small>${s}</small></span></button>`, ic = (p, cls = '') => `<span class="kx-tic ${cls}">${svg(p)}</span>`;
-  try { const dt = drinkTotals(t), goal = (Number(C?.prefs?.().waterGoal) || 8) * 250; out.push(tile('data-act="go" data-v="kitchen/drinks"', ic(P.drop, 'water'), `${liters(dt.all)} L`, `Drinks · of ${liters(goal)} L`)); } catch {}
+  // drinks live in the Balance block as the water ring (no second counter here)
   const cnt = {}; for (const m of recs('meals')) if (m.recipe && m.date >= addDays(t, -90) && m.date <= t) cnt[m.recipe] = (cnt[m.recipe] || 0) + 1;
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], tr = top && L.byId[top[0]];
   if (tr) out.push(tile(`data-act="open" data-id="${tr.id}"`, `<span class="kx-tic">${kxPic(photoOf(tr), titleOf(tr), toneOf(tr))}</span>`, esc(titleOf(tr)), `most cooked · ${top[1]}×`));
@@ -5174,6 +5188,70 @@ document.addEventListener('click', async e => {
   try { await save(m, { ate: on }); if (m.date === today() && ['Breakfast', 'Lunch', 'Dinner'].includes(m.slot) && nl.has(m.slot) !== on) { on ? nl.add(m.slot) : nl.delete(m.slot); await nlSet({ meals: ['Breakfast', 'Lunch', 'Dinner'].filter(x => nl.has(x)) }); } } catch (err) { failed(err); }
   C.render();
 }, true);
+/* Balance today: one block for what was two (Balance today and Food today). Tap a ring to count it up, the small minus
+   takes one off. Veg, fruit, water and soda are counters (nlStep, the same saving as before); protein and fibre come from
+   your meals and veg. Below: the meal ticks that have no row in Today, snack, no sugary drinks and the week as dots. */
+function kxBalHTML() {
+  const t = today(), nl = nlOn(t) || {}, veg = num(nl.veg) || 0, fruit = num(nl.fruit) || 0, wg = Number(C.prefs().waterGoal) || 8, wn = waterOn(t)?.glasses || 0, soda = num(nl.soda) ?? 0, sg = sodaGoal();
+  const rs = recs('meals').filter(m => m.date === t && !m.away).map(m => m.recipe && L.byId[m.recipe]).filter(Boolean), ate = new Set([].concat(nl.meals || []));
+  const prot = rs.some(recProt) ? 1 : ate.size >= 2 ? .5 : 0, fib = Math.min(1, (veg >= 200 ? .5 : veg >= 100 ? .25 : 0) + (fruit >= 1 ? .25 : 0) + (rs.some(recFib) ? .5 : 0));
+  const ring = (k, e, l, p, sub, cls = '', cur = 0) => { const pc = Math.round(Math.min(1, p) * 100), cnt = k && k !== 'auto';
+    return `<div class="kx-bi ${cls} ${pc >= 100 ? 'full' : ''}"><button type="button" class="kx-bring" ${cnt ? `data-act="nlstep" data-v="${k}" data-d="1" aria-label="${esc(l)}: add one, now ${esc(sub)}"` : `data-kxauto="${esc(l)}" aria-label="${esc(l)}: ${esc(sub)}"`}><span class="ring" style="--p:${pc}%"><b>${e}</b></span><b>${esc(l)}</b><small>${esc(sub)}</small></button>${cnt && cur > 0 ? `<button type="button" class="kx-bminus" data-act="nlstep" data-v="${k}" data-d="-1" aria-label="${esc(l)}: one less">${svg(P.minus)}</button>` : ''}</div>`; };
+  const rings = [ring('veg', '🥦', 'Veg', veg / VEG_GOAL, `${veg} of ${VEG_GOAL} g`, '', veg), ring('auto', '🍗', 'Protein', prot, prot >= 1 ? 'in your meal' : 'not yet'), ring('auto', '🌾', 'Fibre', fib, fib >= 1 ? 'good' : 'could be more'), ring('fruit', '🍎', 'Fruit', fruit / 2, `${fruit} of 2`, '', fruit), ring('water', '💧', 'Water', wn / wg, `${wn} of ${wg} glasses`, 'water', wn), ring('soda', '🥤', 'Soda', soda > sg ? 1 : 0, `${soda} · max ${sg}`, soda > sg ? 'over' : 'soda', soda)];
+  const planned = new Set(recs('meals').filter(m => m.date === t).map(m => m.slot));
+  const chip = (k, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="nl" data-v="${k}" aria-pressed="${on}">${on ? svg(P.check) : ''}${label}</button>`;
+  // a meal with a row in Today gets its tick there; only the others get a chip here
+  const chips = [...['Breakfast', 'Lunch', 'Dinner'].filter(x => !planned.has(x)).map(x => chip(x, x, ate.has(x))), chip('snack', 'Snack', !!nl.snack), chip('nosoda', 'No sugary drinks', !!nl.nosoda)].join('');
+  const days = Array.from({ length: 7 }, (_, k) => addDays(dealWeekStart(), k)).map(d => { const sc = nlScore(nlOn(d), d), pct = Math.round(100 * sc / NL_MAX); return `<span class="nldot ${d === t ? 'now' : ''} ${d > t ? 'later' : ''}" title="${esc(niceDate(d))}: ${sc} of ${NL_MAX}" style="--p:${d > t ? 0 : pct}%"><i></i><small>${fromISO(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</small></span>`; }).join('');
+  const ideas = !nl.snack && new Date().getHours() >= 13 ? snackIdeas() : [];
+  return `<section class="kx-bal"><div class="rd-lab"><span>Balance today</span><button type="button" data-act="go" data-v="kitchen/drinks">Drinks ›</button></div>
+    <div class="kx-bcard"><div class="kx-brings">${rings.join('')}</div><div class="kx-bfoot"><div class="lwrap kx-bchips">${chips}</div><div class="nlweek kx-bweek" aria-label="Your week">${days}</div></div>${ideas.length ? `<p class="lnone kx-bidea">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}</div></section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-kxauto]'); if (!b || !C) return; C.toast(`${b.dataset.kxauto} comes from your meals and veg: plan or tick a meal to fill it.`); });
+// the panel content without its fold, for a sheet
+const unPanel = h => String(h || '').replace(/^\s*<details[^>]*>\s*<summary[\s\S]*?<\/summary>/, '').replace(/<\/details>\s*$/, '');
+/* The panels at the bottom as tiles: a line icon, a title and one line of status. A tile opens its content in a sheet
+   or goes to its page. Leftovers, the grocery list (when the tiles above do not have it) and what you can cook now
+   are always there; everything else sits behind More. */
+function kxPanelTiles(ctx) {
+  const t = today(), P2 = (L.kxP = {}), main = [], more = [];
+  const tile = (k, ic, title, st, o = {}) => { if (o.body) P2[k] = { t: o.sheetT || title, body: o.body, go: o.go }; return `<button type="button" class="kx-tile kx-ptile ${o.cls || ''}" ${o.attrs || (o.body ? `data-kxp="${k}"` : `data-act="go" data-v="${o.go[0]}"`)}><span class="kx-tic">${bi(ic)}</span><span class="kx-tt"><b>${esc(title)}</b><small>${esc(st)}</small></span>${o.extra || ''}</button>`; };
+  const lo = leftoverList();
+  main.push(tile('left', 'box', 'Leftovers', lo.length ? `${plural(lo.length, 'meal')} to put away` : 'Nothing to put away', { body: () => unPanel(leftoverPanel()) || quiet('Nothing to put away. After a lunch or dinner you can put what is left in the fridge or the freezer here.') }));
+  if (!ctx.grocTop) main.push(tile('groc', 'cart', 'Grocery list', ctx.groc.length ? `${plural(ctx.groc.length, 'thing')} to buy` : 'Nothing on your list', { go: ['kitchen/groceries', 'Go shopping'] }));
+  main.push(tile('cook', 'pan', 'Cook now', ctx.ready.length ? `${plural(ctx.ready.length, 'recipe')} ready` : recs('recipes').length ? 'From your recipes' : 'Add recipes first', { sheetT: ctx.ready.length >= 3 ? 'You can cook these now' : 'Something to cook', body: ctx.cook, go: ['kitchen/recipes', 'All recipes'] }));
+  const old = inFreezer().filter(i => (freezerAge(i) ?? 0) >= FREEZE_DAYS);
+  if (new Date().getHours() < 14) { const h = bfHabit(); more.push(tile('bf', 'coffee', 'Breakfast', h && daysSet(h).has(t) ? 'Had breakfast' : 'Not ticked yet', { body: () => unPanel(breakfastPanel()) })); }
+  if (old.length) more.push(tile('fz', 'snow', 'Freezer', `${plural(old.length, 'thing')} 3 months or older`, { body: () => `<p class="lnone">In the freezer for 3 months or more. Use these first.</p><div class="lwrap">${old.slice(0, 8).map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>`, go: ['kitchen/pantry', 'Open freezer'] }));
+  const pl = curPlan(); if (pl?.prepDay === t && (pl.prep || []).length) more.push(tile('prepday', 'timer', 'Prep day', plural(pl.prep.length, 'task'), { body: () => unPanel(prepPanel(curPlan(), true)) }));
+  if (ctx.toReview.length) more.push(tile('rvw', 'star', 'How was it?', `${plural(ctx.toReview.length, 'meal')} to rate`, { body: ctx.review }));
+  if (ctx.dp || ctx.dn) more.push(tile('deals', 'tag', 'Deals', `${plural(ctx.dn, 'deal')} this week`, { sheetT: 'Deals this week', body: ctx.deals, go: ['kitchen/deals', 'See the plan'] }));
+  more.push(tile('prep', 'jar', 'Meal prep', ctx.prep.length ? `${plural(ctx.prep.length, 'meal')} waiting` : 'Nothing prepped', { body: ctx.prepB, go: ['kitchen/meals', 'All meal prep'] }));
+  more.push(tile('stats', 'chart', 'Stats', 'Reports on eating', { attrs: `data-statsgo="${STATS_HUB.some(x => x[0] === 'kitchen') ? 'kitchen' : 'all'}"` }));
+  try { const st = SRC_TOPICS.find(x => x[0] === 'food'); if (st) more.push(tile('src', 'bookopen', 'Sources', 'Where advice comes from', { attrs: 'data-advall="food"' })); } catch {}
+  const open = !!L.kxMore;
+  main.push(`<button type="button" class="kx-tile kx-ptile kx-more" data-kxmore aria-expanded="${open}"><span class="kx-tic">${bi('grid')}</span><span class="kx-tt"><b>More</b><small>${esc(open ? 'Tap to fold' : `${more.length} more tiles`)}</small></span><span class="kx-chev ${open ? 'up' : ''}" aria-hidden="true">${bi('down')}</span></button>`);
+  // markers so the page does not add its own Stats and Sources rows at the bottom: they live in More
+  return `<section class="kx-ptiles"><div class="rd-lab"><span>At a glance</span></div><div class="kx-pgrid">${main.join('')}</div>${open ? `<div class="kx-pgrid kx-pmore">${more.join('')}</div>` : ''}<i class="statslink srclink kx-mark" aria-hidden="true"></i></section>`;
+}
+function kxSheet(k) {
+  const p = L.kxP?.[k]; if (!p) return;
+  const sh = C.sheet({ title: p.t, body: `<div data-kxsb="${k}">${p.body()}</div>`, foot: p.go ? `<div class="spacer"></div><button class="btn primary" data-kxgo="${p.go[0]}">${esc(p.go[1])}</button>` : '' });
+  sh.addEventListener('click', e => {
+    const g = e.target.closest('[data-kxgo]'); if (g) { C.closeSheet(); C.go(g.dataset.kxgo); return; }
+    const a = e.target.closest('[data-act]'); if (!a || ['open', 'new'].includes(a.dataset.act)) return;
+    e.stopPropagation(); e.preventDefault();
+    if (a.dataset.act === 'go') { C.closeSheet(); C.go(a.dataset.v); return; }
+    // the page's own handlers skip buttons in a sheet: hand the tap to them, the sheet redraws when the data changes
+    const px = a.cloneNode(false), host = document.querySelector('#viewHost') || document.body; px.hidden = true; host.appendChild(px); px.click(); px.remove();
+  });
+  sh.addEventListener('ingchange', e => { e.preventDefault(); kxSheetDraw(); });
+}
+function kxSheetDraw() { const b = document.querySelector('[data-kxsb]'), p = b && L.kxP?.[b.dataset.kxsb]; if (p) b.innerHTML = p.body(); }
+document.addEventListener('click', e => {
+  if (!C) return; const m = e.target.closest?.('[data-kxmore]'); if (m) { L.kxMore = !L.kxMore; C.render(); return; }
+  const b = e.target.closest?.('[data-kxp]'); if (b) kxSheet(b.dataset.kxp);
+});
 function kitchenToday(host) {
   setTimeout(stapleRestock, 0); setTimeout(sugShift, 0);
   const t = today();
@@ -5185,21 +5263,16 @@ function kitchenToday(host) {
   const pick = shuffle(ready.length >= 3 ? ready : rs).slice(0, 4);
   const dp = curPlan(), dn = liveOffers().length;
   const toReview = recs('meals').filter(m => m.recipe && L.byId[m.recipe] && m.date < t && m.date >= addDays(t, -7) && !recs('rreviews').some(v => v.recipe === m.recipe && v.date >= m.date)).sort((a, b) => b.date.localeCompare(a.date)).filter((m, i, a) => a.findIndex(x => x.recipe === m.recipe) === i).slice(0, 4);
-  host.innerHTML = `${head('Kitchen')}${prepCard()}${kxWeekHTML()}<div class="kx-grid"><div class="kx-l"><div class="rd-lab"><span>${new Date().getHours() >= 21 && !kxDinner(t) ? 'Coming up' : 'Tonight'}</span></div>${kxTonightHTML()}</div><div class="kx-r">${kxTodayHTML()}${kxUseFirstHTML()}${kxTilesHTML()}</div></div>
-  <div class="panels kpanels">
-    ${panel('Balance today', balanceHTML())}
-    ${(() => { const old = inFreezer().filter(i => (freezerAge(i) ?? 0) >= FREEZE_DAYS); return old.length ? panel('Freezer', `<p class="lnone">In the freezer for 3 months or more. Use these first.</p><div class="lwrap">${old.slice(0, 8).map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>`, ['kitchen/pantry', 'Open freezer']) : ''; })()}
-    ${foodCheckPanel()}
-    ${new Date().getHours() < 14 ? breakfastPanel() : ''}
-    ${leftoverPanel()}
-    ${(() => { const pl = curPlan(); return pl?.prepDay === today() ? prepPanel(pl, true) : ''; })()}
-    ${toReview.length ? panel('How was it?', `<p class="lnone">A few taps after eating teach the app what you like.</p><div class="lrows">${toReview.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe))}</b><span>${esc(niceDate(m.date))}${m.slot ? ' · ' + esc(m.slot.toLowerCase()) : ''}</span></span><button class="btn small" data-rvw="${m.recipe}" data-date="${m.date}">Review</button></div>`).join('')}</div>`) : ''}
-    ${dp || dn ? panel('Deals this week', `<p class="lbig">${plural(dn, 'deal')} at ${esc([...new Set(liveOffers().map(o => o.store).filter(Boolean))].slice(0, 4).join(', ') || 'your shops')}</p>${(dp?.dinners || []).length ? `<div class="lwrap">${dp.dinners.slice(0, 5).map(m => `<span class="chip">${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Recipe')}</span>`).join('')}</div>` : ''}`, ['kitchen/deals', 'See the plan']) : ''}
-    ${panel('Grocery list', groc.length ? `<p class="lbig">${plural(groc.length, 'thing')} to buy</p><div class="lwrap">${groc.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join('')}${groc.length > 14 ? `<span class="chip">+${groc.length - 14}</span>` : ''}</div>` : quiet('Nothing on your list. Tap “Add to list” on a recipe or in the pantry.'), ['kitchen/groceries', 'Go shopping'])}
-    ${panel('Meal prep', prep.length ? `<div class="lrows">${prep.slice(0, 5).map(row).join('')}</div>` : quiet('No prepped meals waiting.'), ['kitchen/meals', 'All meal prep'])}
-    ${(() => { const on = ingF().sel.length > 0, hit = on ? rs.filter(ingMatch).sort((a, b) => ingHits(b) - ingHits(a) || azCmp(titleOf(a), titleOf(b))) : [], show = on ? hit.slice(0, 6) : pick;
-      return panel(on ? `Cook with ${ingF().sel.join(ingF().mode === 'any' ? ' or ' : ' and ')}` : ready.length >= 3 ? 'You can cook these now' : 'Something to cook', `${ingFilterHTML()}${show.length ? `<div class="lgrid small">${show.map(card).join('')}</div>${on && hit.length > 6 ? `<p class="lnone">and ${hit.length - 6} more under All recipes</p>` : ''}` : quiet(on ? 'No recipe with these ingredients yet.' : 'Your recipes show up here.')}`, ['kitchen/recipes', 'All recipes']); })()}
-  </div>`;
+  const tiles = kxTilesHTML();
+  const ctx = { groc, prep, ready, dp, dn, toReview, grocTop: /data-v="kitchen\/groceries"/.test(tiles),
+    review: () => `<p class="lnone">A few taps after eating teach the app what you like.</p><div class="lrows">${toReview.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe))}</b><span>${esc(niceDate(m.date))}${m.slot ? ' · ' + esc(m.slot.toLowerCase()) : ''}</span></span><button class="btn small" data-rvw="${m.recipe}" data-date="${m.date}">Review</button></div>`).join('')}</div>`,
+    deals: () => `<p class="lbig">${plural(dn, 'deal')} at ${esc([...new Set(liveOffers().map(o => o.store).filter(Boolean))].slice(0, 4).join(', ') || 'your shops')}</p>${(dp?.dinners || []).length ? `<div class="lwrap">${dp.dinners.slice(0, 5).map(m => `<span class="chip">${esc(m.recipe && L.byId[m.recipe] ? titleOf(L.byId[m.recipe]) : m.name || 'Recipe')}</span>`).join('')}</div>` : ''}`,
+    prepB: () => prep.length ? `<div class="lrows">${prep.slice(0, 5).map(row).join('')}</div>` : quiet('No prepped meals waiting.'),
+    cook: () => { const all = recs('recipes'), on = ingF().sel.length > 0, hit = on ? all.filter(ingMatch).sort((a, b) => ingHits(b) - ingHits(a) || azCmp(titleOf(a), titleOf(b))) : [], show = on ? hit.slice(0, 6) : pick;
+      return `${ingFilterHTML()}${show.length ? `<div class="lgrid small">${show.map(card).join('')}</div>${on && hit.length > 6 ? `<p class="lnone">and ${hit.length - 6} more under All recipes</p>` : ''}` : quiet(on ? 'No recipe with these ingredients yet.' : 'Your recipes show up here.')}`; } };
+  host.innerHTML = `${head('Kitchen')}${prepCard()}${kxWeekHTML()}<div class="kx-grid"><div class="kx-l"><div class="rd-lab"><span>${new Date().getHours() >= 21 && !kxDinner(t) ? 'Coming up' : 'Tonight'}</span></div>${kxTonightHTML()}</div><div class="kx-r">${kxTodayHTML()}${kxUseFirstHTML()}${tiles}</div></div>
+  ${kxBalHTML()}${kxPanelTiles(ctx)}`;
+  kxSheetDraw();
 }
 /* ---------- money ----------
    Built on the Ultimate Budget Planner's model: a balance check per account plus everything logged since,
