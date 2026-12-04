@@ -2196,25 +2196,6 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
   .tside .trow span:first-child { white-space: normal; overflow: visible; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tnum { flex-basis: calc((100% - 16px) / 3.3); }
 }
-/* tabs per device: iPhone four icon tabs + underlined pages; iPad portrait one icon row */
-.secbar.mobtabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 6px 0 2px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: visible; }
-.secbar.mobtabs[hidden] { display: none !important; }
-.secbar:empty, .secbar.mobtabs:empty { display: none !important; }
-.secbar.mobtabs button { display: grid; justify-items: center; gap: 2px; padding: 7px 2px; border: 0; border-radius: 14px; background: none; font-size: 11.5px; color: var(--muted); min-width: 0; }
-.secbar.mobtabs button .mtico { font-size: 19px; line-height: 1; }
-.secbar.mobtabs button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-.subbar.mobsub { gap: 16px; border-bottom: 1px solid var(--line); padding: 0 2px; margin: 4px 0 0; }
-.subbar.mobsub button { border: 0 !important; background: none !important; border-radius: 0 !important; padding: 8px 0 !important; color: var(--muted); font-weight: 600; flex: none; box-shadow: none !important; }
-.subbar.mobsub button[aria-current="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent) !important; }
-@media (min-width: 700px) and (max-width: 1099px) {
-  body:not(.side) .secbar:not(.mobtabs) { gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-  body:not(.side) .secbar:not(.mobtabs) > button { flex: 1 1 0; display: grid !important; justify-items: center; gap: 3px; padding: 7px 4px; border: 0; border-radius: 14px; font-size: 11.5px; min-width: 64px; background: none; }
-  body:not(.side) .secbar:not(.mobtabs) > button svg { width: 20px; height: 20px; }
-  body:not(.side) .secbar:not(.mobtabs) > button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-  body:not(.side) .subbar { gap: 16px; border-bottom: 1px solid var(--line); }
-  body:not(.side) .subbar button { border: 0 !important; background: none !important; border-radius: 0 !important; padding: 8px 0 !important; box-shadow: none !important; color: var(--muted); }
-  body:not(.side) .subbar button[aria-current="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent) !important; }
-}
 /* Finance Spending (F2/F3/F4): four numbers on top, then two columns on wide screens */
 .fkpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .fkpi { display: grid; gap: 2px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
@@ -2303,8 +2284,6 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 
 @media (min-width: 700px) { .calsplit.hasside .calside { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } }
 @media (max-width: 699px) { .calagenda .calag .calev, .calagenda .calag button[data-cal] { border-left: 3px solid currentColor; } }
-.secbar.mobtabs .mobextra { padding: 7px 0; font-size: 10px; align-content: center; }
-.secbar.mobtabs .mobextra .mtico { font-size: 16px; } .secbar.mobtabs .mobextra .mtn { background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 5px; font-size: 10px; font-weight: 700; }
 /* chores form: templates, room tiles, a step list */
 .chtpl { display: grid; gap: 6px; margin-bottom: 12px; } .chtplgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .chtplb { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font: inherit; color: var(--ink); cursor: pointer; }
@@ -2321,12 +2300,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .card .stage { position: relative; }
 .wearbadges .card:has(.cnew) .wearb { display: none; }
 .wearbadges .card .cpwb { right: 42px; } .wearbadges .card:has(.cnew) .cpwb { display: none; }
-/* iPhone: Life areas and the Social pipeline as cards to swipe */
-@media (max-width: 699px) {
-  .panels.lifeareas { display: flex !important; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; scrollbar-width: none; columns: auto; }
-  .panels.lifeareas::-webkit-scrollbar { display: none; }
-  .panels.lifeareas > * { flex: 0 0 82%; scroll-snap-align: start; margin: 0; }
-}
+/* iPhone: the Social pipeline as cards to swipe; Life areas stack (a swiped Body card ran off the screen) */
 .spipe { margin: 0 0 12px; } .spcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .spcard { display: grid; align-content: start; gap: 3px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, #a07ab8 10%, var(--surface)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; min-height: 96px; }
 .spcard .spn { font-family: var(--display); font-size: 22px; } .spcard small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2392,7 +2366,6 @@ svg.ico + svg.ico { margin-left: .2em; }
 [data-lsize="s"] .lgrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 [data-lsize="l"] .lgrid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 @media (max-width: 520px) { [data-lsize="s"] .lgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } [data-lsize="l"] .lgrid { grid-template-columns: minmax(0, 1fr); } }
-.secbar.mobtabs .mtico svg { width: 21px; height: 21px; display: block; } .secbar.mobtabs .mobextra .mtico svg { width: 18px; height: 18px; }
 /* Repeats in total and per account */
 .reptot .rkpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .reptot .rkpis > div { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: 14px; padding: 10px 12px; display: grid; }
@@ -3049,9 +3022,6 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .statcard span { color: var(--muted); font-size: 13px; }
 
 /* iPhone: up to six top tabs fit (the menu tree) */
-.secbar.mobtabs .mtico svg { width: 20px; height: 20px; }
-.secbar.mobtabs.many { gap: 2px; }
-.secbar.mobtabs.many button { font-size: 10.5px; padding: 7px 0; letter-spacing: -.01em; }
 /* Settings › Tabs as a tree you drag (⋮⋮); a group takes its pages along. Levels sit 0, 26 and 52px in. */
 .ttree { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; min-width: 0; }
 .ttree .tkids { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }

@@ -108,9 +108,8 @@ function sectionsPage(host) {
   const ps = partsShown();
   host.innerHTML = `<div class="viewhead rd-head"><h1>Sections</h1><button type="button" class="rd-pill" data-rdsecedit>Edit</button></div>
     <button type="button" class="rd-search" data-find>${ic('search')}<span>Search everything</span></button>
-    <div class="rds-grid">${ps.map(partCard).join('')}${ps.length ? '' : '<p class="muted">Every part is hidden. Tap Edit to bring them back.</p>'}</div>
-    <div class="rd-lab">More</div>
-    <div class="rds-more"><button type="button" data-rdmore="stats">${ic('chart')}<b>Stats</b></button><button type="button" data-rdmore="settings">${ic('gear')}<b>Settings</b></button><button type="button" data-rdmore="board">${BOARD}<b>Edit board</b></button><button type="button" data-rdmore="bar">${DOTS}<b>Edit bar</b></button></div>`;
+    <div class="rds-grid">${ps.map(partCard).join('')}${ps.length ? '' : '<p class="muted">Every part is hidden. Tap Edit to bring them back.</p>'}</div>`;
+  // Stats, Settings, Edit board and Edit bar live on Me (DESIGN.md › Duplicates removed)
   requestAnimationFrame(() => fitCols(host.querySelector('.rds-grid')));
 }
 // Edit on Sections: which parts show here (the parts stay reachable through Search and their links)
@@ -123,12 +122,18 @@ function editSections() {
     if (e.target.closest('[data-rdsecsave]')) A().savePrefs({ rdsec: { ...(A().S.prefs.rdsec || {}), hidden: [...off] } }).then(() => { A().closeSheet(); A().toast('✓ Sections saved'); }).catch(err => A().saveErr(err, 'Could not save. Try again.'));
   });
 }
-function editBoard() {
+// Arrange: the Board with its blocks wiggling, to drag them in place
+function arrangeBoard() {
   A().go('overview');
   setTimeout(() => { if (document.querySelector('.story .sblk')) A().wiggleStart(); else A().openSpot('set-today'); }, 120);
 }
-const MORE = { stats: () => A().go('plan/stats'), settings: () => A().go('settings'), board: editBoard, bar: editBar, menu: () => { A().closeSheet(); A().openSpot('set-sections'); },
-  sections: editSections, year: () => A().go(LF()?.has?.('plan/today') ? 'plan/today' : 'money/year'), look: () => A().openSpot('set-look'), noti: () => A().openSpot('set-noti'), sources: () => A().go('plan/sources') };
+// Edit board: which blocks show on this device and in what order (the same sheet as Edit board on the Board)
+function editBoard() {
+  A().go('overview');
+  setTimeout(() => { if (A().devTodaySheet) A().devTodaySheet(); else arrangeBoard(); }, 120);
+}
+const MORE = { stats: () => A().go('plan/stats'), settings: () => A().go('settings'), board: editBoard, arrange: arrangeBoard, bar: editBar, menu: () => { A().closeSheet(); A().openSpot('set-sections'); },
+  backup: () => A().openSpot('set-backup'), sections: editSections, year: () => A().go(LF()?.has?.('plan/today') ? 'plan/today' : 'money/year'), look: () => A().openSpot('set-look'), noti: () => A().openSpot('set-noti'), sources: () => A().go('plan/sources') };
 document.addEventListener('click', e => {
   if (!window.ASL) return;
   const p = e.target.closest('[data-rdpart]'); if (p) { PARTS.find(x => x[0] === p.dataset.rdpart)?.[4](); return; }
@@ -139,13 +144,23 @@ document.addEventListener('click', e => {
 /* ---------- Me ---------- */
 const userName = () => { const n = String(LF()?.userName?.() || '').trim(); if (n) return n; const e = A()?.userEmail?.() || ''; return e ? e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Me'; };
 const initial = () => (userName().trim()[0] || 'M').toUpperCase();
+// her profile photo (prefs.avatar, a storage path) in place of the initial, everywhere the J shows
+const avatarPath = () => A()?.S?.prefs?.avatar || '';
+const avatar = () => avatarPath() ? `<img src="${esc(A().photoURL(avatarPath()))}" alt="" referrerpolicy="no-referrer">` : esc(initial());
+// a square, small copy of the photo she picks, so it loads fast
+const squareBlob = file => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { const n = 400, c = document.createElement('canvas'); c.width = c.height = n; const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, n, n); c.toBlob(b => b ? ok(b) : bad(new Error('No image')), 'image/jpeg', 0.88); URL.revokeObjectURL(im.src); }; im.onerror = bad; im.src = URL.createObjectURL(file); });
+async function pickAvatar() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { const path = await A().uploadPhoto(await squareBlob(f)); await A().savePrefs({ avatar: path }); A().toast('Profile photo saved'); A().render(); } catch (e) { console.error(e); A().toast('Could not save the photo. Try again.'); } };
+  inp.click();
+}
 function mePage(host) {
   const row = (k, icn, t, s) => `<button type="button" class="rd-row rdme-row" data-rdmore="${k}"><span class="rd-ic">${icn}</span><span class="rd-m"><b>${esc(t)}</b><span>${esc(s)}</span></span>${CHEV}</button>`;
-  host.innerHTML = `<div class="rdme-head"><span class="rdme-av">${esc(initial())}</span><span><h1>${esc(userName())}</h1><small>Me</small></span></div>
+  host.innerHTML = `<div class="rdme-head"><button type="button" class="rdme-av" data-rdavatar aria-label="Change your profile photo">${avatar()}<i class="rdme-cam">${ic('camera')}</i></button><span><h1>${esc(userName())}</h1><small>Me</small>${avatarPath() ? '<button type="button" class="rdme-avx" data-rdavatarx>Remove photo</button>' : '<button type="button" class="rdme-avx" data-rdavatar>Add a profile photo</button>'}</span></div>
     <div class="rdme-grid">
       <section class="rdme-back"><div class="rd-lab">Look back</div><div class="rd-rows">${row('stats', ic('chart'), 'Stats and reports', 'Week · Month · Year')}${row('year', ic('calendar'), 'Your year', 'Closet, money, food and more')}</div></section>
-      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and their order per device')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}</div></section>
-      <section class="rdme-acc"><div class="rd-lab">Account</div><div class="rd-rows">${row('settings', ic('gear'), 'Settings', 'Backup, sync, connections')}${row('sources', ic('book'), 'Sources', 'Where advice comes from')}</div></section>
+      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and order per device, or drag')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}${row('backup', ic('download'), 'Backup', 'Save a copy of everything, or import')}</div></section>
+      <section class="rdme-acc"><div class="rd-lab">Account</div><div class="rd-rows">${row('settings', ic('gear'), 'Settings', 'Sections, sync, connections')}${row('sources', ic('book'), 'Sources', 'Where advice comes from')}</div></section>
     </div>`;
 }
 function page(host, view) { host.classList.add('rdshell'); if (view === 'sections') sectionsPage(host); else mePage(host); }
@@ -193,5 +208,6 @@ function openAdd() {
   });
 }
 
-return { bar, sideTop, page, openAdd, editBar, initial };
+document.addEventListener('click', e => { if (e.target.closest('[data-rdavatar]')) return pickAvatar(); if (e.target.closest('[data-rdavatarx]')) A().savePrefs({ avatar: '' }).then(() => { A().toast('Photo removed'); A().render(); }); });
+return { bar, sideTop, page, openAdd, editBar, initial, avatar };
 })();

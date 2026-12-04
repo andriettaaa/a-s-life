@@ -1,0 +1,33 @@
+/* Navigation on phone and iPad portrait (DESIGN.md › Navigation, 4 Dec 2026): the groups of a part as an icon slide toggle, the pages
+   of the open group as an underlined row below (a third row for sub-groups), To do as a red count and Settings as a gear on the right.
+   The side bar on iPad landscape and laptop keeps its tree (index.html rules under body.side). */
+.secbar:empty { display: none !important; }
+body:not(.side) .secbar.navg { display: flex !important; align-items: center; gap: 4px; margin: 8px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+body:not(.side) .secbar.navg[hidden] { display: none !important; }
+body:not(.side) .secbar.navg.xonly { justify-content: flex-end; margin-top: 4px; }
+.navseg { flex: 1 1 auto; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 4px; border-radius: 16px; overflow: visible; }
+.navseg > button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; padding: 7px 2px 6px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.15; cursor: pointer; box-shadow: none; }
+.navseg > button svg { width: 20px; height: 20px; display: block; }
+.navseg > button span { max-width: 100%; white-space: nowrap; overflow: hidden; }
+.navseg > button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+.navseg.tight > button { font-size: 10.5px; letter-spacing: -.01em; padding-inline: 0; }
+@media (min-width: 700px) { .navseg > button { font-size: 12.5px; padding: 8px 4px 7px; } .navseg > button svg { width: 21px; height: 21px; } }
+body:not(.side) .secbar.navg > .navx { flex: none; position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); box-shadow: none; cursor: pointer; }
+body:not(.side) .secbar.navg > .navx svg { width: 20px; height: 20px; display: block; }
+body:not(.side) .secbar.navg > .navx[aria-current="true"] { color: var(--ink); background: var(--seg-track); }
+body:not(.side) .secbar.navg > .navtodo i { position: absolute; top: -3px; right: -5px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--danger, #c9503c); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+/* the pages: an underlined text row that may scroll sideways */
+body:not(.side) .subbar.navp { display: flex; gap: 20px; margin: 6px 0 0; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+body:not(.side) .subbar.navp[hidden] { display: none !important; }
+body:not(.side) .subbar.navp button { flex: none; border: 0 !important; background: none !important; border-radius: 0 !important; padding: 8px 0 9px !important; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; box-shadow: none !important; cursor: pointer; }
+body:not(.side) .subbar.navp button[aria-current="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent) !important; }
+body:not(.side) .subbar.sub2.navp { gap: 18px; margin-top: 2px; }
+body:not(.side) .subbar.sub2.navp button { font-size: 13px; padding: 7px 0 8px !important; }
+/* pages that share one tab, in the page itself: the same calm underlined row (phone and iPad only where the header does not hold them) */
+.mergechips { display: flex; gap: 18px; width: auto; max-width: 100%; margin: 0 0 14px; padding: 0 2px; border-radius: 0; background: none; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.mergechips button { flex: none; border-radius: 0; padding: 8px 0 9px; background: none; box-shadow: none; color: var(--muted); font-size: 13.5px; }
+.mergechips button svg { display: none; }
+.mergechips button[aria-selected="true"] { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+body:not(.side) .mergechips.inhdr { display: none; }
+/* Mind and Admin: the header rows hold their pages, so their own page toggle only shows next to the side bar */
+body:not(.side) .matbar > .seg.rdseg { display: none; }

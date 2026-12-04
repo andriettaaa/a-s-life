@@ -17,6 +17,7 @@
 .rdc-cyc svg { width: 20px; height: 20px; flex: none; }
 .rdc-ct { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .rdc-ct b { font-size: 17px; font-weight: 700; }
+.rdc-ct small.rdc-tip[aria-expanded="true"] { -webkit-line-clamp: unset; display: block; }
 .rdc-ct small { font-size: 13.5px; opacity: .93; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rdc-cyc.empty { background: var(--surface); color: var(--ink); border: 1px dashed var(--line); box-shadow: none; }
 .rdc-cyc.empty .rdc-ci { background: var(--stage); color: var(--accent); }
@@ -85,3 +86,14 @@
 .rdc-th img { width: 100%; height: 100%; object-fit: contain; }
 .rdc-th.ini { background: var(--stage); color: var(--muted); font-weight: 700; }
 .rdc-th.low::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #C0563F; box-shadow: 0 0 0 2px #fff; }
+/* the body at a glance on the one Body/Care overview: 2 by 2 on a phone, one row of 4 wider */
+.rdc-body { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+.rdc-body .rd-tile { min-height: 0; cursor: pointer; }
+.rdc-body .rd-tile svg { width: 18px; height: 18px; color: var(--accent); }
+.rdc-body .rd-tile b { font-size: 17px; }
+@media (min-width: 700px) { .rdc-body { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* "Where this advice comes from" with your own links next to it, one row at the bottom of a page */
+.srcpair { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.srcpair .srclink { flex: 2 1 240px; width: auto; margin: 0; }
+.srcmine { flex: 1 1 140px; font: inherit; font-size: 13.5px; color: var(--muted); background: transparent; border: 1px dashed var(--line); border-radius: 12px; padding: 10px; cursor: pointer; }
+.panels > .srcpair { break-inside: avoid; grid-column: 1 / -1; }

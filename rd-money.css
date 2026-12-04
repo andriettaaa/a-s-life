@@ -1,8 +1,7 @@
-/* Money › Now and the "It varies" estimate of a repeat (DESIGN.md, whole-app redesign). Built on rd.css and the app tokens. */
+/* Money › Today (the landing page) and the "It varies" estimate of a repeat (DESIGN.md, whole-app redesign). Built on rd.css and the app tokens. */
 .mnhead { align-items: center; flex-wrap: wrap; gap: 8px; }
 .mnhead .mnht { display: grid; gap: 2px; min-width: 0; }
 .mnhead .fseg { flex: none; }
-.mnacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: -4px 0 10px; }
 .mn { column-gap: 16px; }
 .mn > * { break-inside: avoid; min-width: 0; display: block; }
 .mn > .mnb { padding-top: 1px; }
@@ -53,7 +52,21 @@
 .mnjar i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c); }
 .rd-ic .mnjar { width: 24px; height: 30px; }
 
-/* worth a look */
+/* worth a look: one short row each, ✓ and ✕ */
+.mnlrow.gone { opacity: .4; pointer-events: none; transition: opacity .2s; }
+.mnlrow .rd-ic .mnjar { width: 22px; height: 28px; }
+.mnpot.low .rd-m span { color: var(--c7); font-weight: 600; }
+/* log again: quick adds and the last purchases, under last spending */
+.mnquick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.mnquick > span { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+.mnquick .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* how it's counted, in a sheet */
+.mncalc { background: var(--surface-2); margin: 0 0 10px; }
+.mncalcb { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mn > .mnfc .fcrow { margin: 12px 0 0; }
+/* the parts that moved off the old overview, on Spending, Repeats and Goals: three side by side only when there is room */
+@media (min-width: 900px) and (max-width: 1359px) { .fcgrid.mnmoved.n3 > .fcol:last-child { grid-column: 1 / -1; } }
+@media (min-width: 1360px) { .fcgrid.mnmoved.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mnlook .rd-rows + .rd-card { margin-top: 8px; }
 .mnnudges { padding: 4px 14px; }
 .mnnudges > * + * { border-top: 1px solid var(--line); }
@@ -69,7 +82,7 @@
 
 /* wide screens: two columns, three on a laptop; the blocks keep their phone order inside each column */
 @media (min-width: 760px) { .mn { column-count: 2; } .rd-hero .mnbig { font-size: 60px; } .mn > .mnhero { margin-top: 16px; } }
-@media (min-width: 1360px) { .mn { column-count: 3; } }
+@media (min-width: 1360px) { .mn { column-count: 3; } .mn > .mnmore { column-span: all; } .mnmoreg { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* a repeat that goes out on a different day: the app estimate */
 .bestc { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); width: 100%; box-sizing: border-box; }
@@ -100,3 +113,10 @@
 /* dark mode: the accent turns light, so the card goes a shade deeper to keep the white text readable */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); } }
 :root[data-theme="dark"] .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); }
+/* one line to the home of something: Goals to the wishlists, Year and Spending to the pots in Repeats */
+.mlinkline { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mlinkline .mwl-i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-2); color: var(--c4); flex: none; }
+.mlinkline .mwl-i svg { width: 16px; height: 16px; }
+.mlinkline > span:nth-child(2) { flex: 1; min-width: 0; }
+.mlinkline .mwl-go { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.mpotsum .mlinkline { margin: 4px 0 0; }
