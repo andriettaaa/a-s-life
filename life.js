@@ -519,14 +519,131 @@ const ING_VARIANTS = {
   Brood: ['Wit', 'Volkoren', 'Meergranen', 'Zuurdesem', 'Stokbrood', 'Bolletjes', 'Glutenvrij'],
   Noten: ['Amandelen', 'Cashew', 'Walnoten', 'Hazelnoten', 'Pinda’s', 'Pecan', 'Pistache', 'Gemengd'],
   Koffie: ['Bonen', 'Gemalen', 'Oploskoffie', 'Cups'],
-  Thee: ['Zwart', 'Groen', 'Kruiden', 'Rooibos', 'Matcha', 'Chai']
+  Thee: ['Zwart', 'Groen', 'Kruiden', 'Rooibos', 'Matcha', 'Chai'],
+  Aardappelen: ['Krieltjes', 'Vastkokend', 'Kruimig', 'Bloemig', 'Zoete aardappel', 'Roseval', 'Opperdoezer', 'Nieuwe oogst'],
+  Eieren: ['Scharrel', 'Vrije uitloop', 'Biologisch', 'Maat M', 'Maat L', 'Kwarteleitjes'],
+  'Uien & knoflook': ['Gele ui', 'Rode ui', 'Sjalot', 'Lente-ui', 'Knoflook', 'Zilveruitjes'],
+  Tomaten: ['Trostomaat', 'Cherrytomaat', 'Pruimtomaat', 'Vleestomaat', 'Snoeptomaat'],
+  Paprika: ['Rood', 'Geel', 'Groen', 'Oranje', 'Puntpaprika', 'Mini'],
+  Bladgroente: ['Spinazie', 'Rucola', 'IJsbergsla', 'Veldsla', 'Andijvie', 'Boerenkool', 'Romaine', 'Little gem', 'Gemengde sla'],
+  'Kool & broccoli': ['Broccoli', 'Bloemkool', 'Spitskool', 'Witte kool', 'Rode kool', 'Savooiekool', 'Spruitjes', 'Paksoi', 'Bimi'],
+  Wortels: ['Winterpeen', 'Bospeen', 'Waspeen', 'Worteltjes'],
+  'Courgette & pompoen': ['Courgette', 'Butternut', 'Hokkaido', 'Flespompoen', 'Spaghettipompoen'],
+  Paddenstoelen: ['Champignons', 'Kastanjechampignons', 'Oesterzwammen', 'Shiitake', 'Portobello', 'Gemengd'],
+  'Verse kruiden': ['Peterselie', 'Koriander', 'Basilicum', 'Bieslook', 'Munt', 'Dille', 'Rozemarijn', 'Tijm'],
+  'Appels & peren': ['Elstar', 'Jonagold', 'Pink Lady', 'Granny Smith', 'Conference', 'Doyenné', 'Gieser Wildeman'],
+  Bessen: ['Aardbeien', 'Blauwe bessen', 'Frambozen', 'Bramen', 'Rode bessen', 'Diepvriesmix'],
+  Citrus: ['Citroen', 'Limoen', 'Sinaasappel', 'Mandarijn', 'Grapefruit'],
+  Bananen: ['Groen', 'Rijp', 'Bakbanaan'], 'Tropisch fruit': ['Mango', 'Ananas', 'Kiwi', 'Passievrucht', 'Avocado'],
+  Rund: ['Biefstuk', 'Riblap', 'Sukade', 'Entrecote', 'Stoofvlees', 'Rosbief'],
+  Gehakt: ['Rundergehakt', 'Half-om-half', 'Kipgehakt', 'Varkensgehakt', 'Plantaardig'],
+  Varken: ['Karbonade', 'Haas', 'Speklap', 'Procureur', 'Schnitzel', 'Hamlap'],
+  Zalm: ['Filet', 'Gerookt', 'Moot', 'Diepvries'], Witvis: ['Kabeljauw', 'Koolvis', 'Pangasius', 'Tilapia', 'Schol', 'Heek'],
+  Garnalen: ['Gamba’s', 'Hollandse garnalen', 'Gepeld', 'Diepvries'], Vis: ['Makreel', 'Haring', 'Forel', 'Sardines'],
+  Bonen: ['Kidneybonen', 'Zwarte bonen', 'Witte bonen', 'Bruine bonen', 'Edamame'],
+  'Linzen & kikkererwten': ['Rode linzen', 'Groene linzen', 'Beluga', 'Kikkererwten'],
+  'Couscous & quinoa': ['Couscous', 'Parelcouscous', 'Quinoa', 'Bulgur'],
+  Havermout: ['Grof', 'Fijn', 'Instant', 'Glutenvrij'], Wraps: ['Tarwe', 'Volkoren', 'Maïs', 'Spinazie', 'Glutenvrij']
 };
 const FORM_GUESS = [[/diepvries|bevroren|frozen/, 'Diepvries'], [/gerasp|grated|rasp/, 'Geraspt'], [/plak|slice/, 'Plakken'], [/gemalen|poeder|powder|ground/, 'Gemalen of poeder'], [/gedroogd|dried|droog/, 'Gedroogd'],
   [/blokjes|cubes|dobbelst/, 'Blokjes'], [/pasta\b|puree|paste|purée/, 'Pasta of puree'], [/blik|\bpot\b|\bcan\b|in pot/, 'Blik of pot'], [/smeer|spread|roomkaas|smeerkaas/, 'Smeerbaar'],
   [/\bheel\b|hele\b|whole/, 'Heel'], [/\bvers\b|verse\b|fresh/, 'Vers'], [/olie|saus|azijn|melk\b|sap\b|siroop/, 'Vloeibaar']];
 // the label variant you typed ("Oud 48+", "Gemalen") helps the guess too
 function ingForm(r) { if (r.form) return r.form; const n = norm((r.name || '') + ' ' + (r.variant || '')); for (const [re, f] of FORM_GUESS) if (re.test(n)) return f; return ''; }
-function ingVariant(r) { if (r.variety) return r.variety; const vs = ING_VARIANTS[ingType(r)] || [], n = deUml((r.name || '') + ' ' + (r.variant || '')); return vs.filter(v => n.includes(deUml(v))).sort((a, b) => b.length - a.length)[0] || ''; }
+// several varieties per item (krieltjes and vastkokend); older records hold one as text and still read fine
+const ingVariants = r => { const own = [].concat(r?.variety || []).filter(Boolean); if (own.length) return own; const vs = ING_VARIANTS[ingType(r)] || [], n = deUml((r.name || '') + ' ' + (r.variant || '')); const hit = vs.filter(v => n.includes(deUml(v))).sort((a, b) => b.length - a.length)[0]; return hit ? [hit] : []; };
+function ingVariant(r) { return ingVariants(r)[0] || ''; }
+// a list per pantry type with a general list for every other type, so a choice that follows the type always has suggestions
+const byType = (map, fb) => new Proxy(map, { get: (t, k) => typeof k !== 'string' || k in t ? t[k] : k ? fb : undefined });
+const WAYS_VEG = ['Rauw', 'Gestoomd', 'Gekookt', 'Geroosterd', 'Gegrild', 'Gewokt', 'Gebakken', 'Soep', 'Puree', 'Salade', 'Airfryer', 'Ovenschotel', 'Saus'];
+const WAYS_FISH = ['Gebakken', 'Gegrild', 'Uit de oven', 'Gestoomd', 'Gepocheerd', 'Airfryer', 'Curry', 'Salade', 'Pasta', 'Visstoof', 'Rauw (sushi)'];
+const WAYS_MEAT = ['Gebakken', 'Gegrild', 'Gestoofd', 'Uit de oven', 'Airfryer', 'Wok', 'Ovenschotel', 'Soep', 'Pulled', 'Spiesjes', 'Salade'];
+const WAYS_FRUIT = ['Vers', 'Smoothie', 'Ontbijt', 'Fruitsalade', 'Compote', 'Bakken', 'Diepvries', 'Toetje'];
+const WAYS_LEG = ['Gekookt', 'Stoof', 'Curry', 'Soep', 'Salade', 'Dip of hummus', 'Burger', 'Geroosterd', 'Chili', 'Ovenschotel'];
+const ING_WAYS = byType({
+  Aardappelen: ['Gekookt', 'Gebakken', 'Geroosterd', 'Puree', 'Schijfjes', 'Partjes', 'Frites', 'Wedges', 'Rösti', 'Gratin', 'Stamppot', 'Airfryer', 'Ovenschotel', 'Salade', 'Gepoft', 'Soep'],
+  Rijst: ['Gekookt', 'Gestoomd', 'Gebakken (nasi)', 'Risotto', 'Pilav', 'Sushi', 'Bowl', 'Rijstsalade', 'Ovenschotel', 'Rijstpap'],
+  Pasta: ['Met saus', 'Ovenschotel', 'Lasagne', 'Eenpansgerecht', 'Pastasalade', 'Soep', 'Gevuld', 'Koud'],
+  Noedels: ['Wokken', 'Soep', 'Bowl', 'Koud', 'Gebakken'],
+  'Couscous & quinoa': ['Wellen', 'Gekookt', 'Salade', 'Bowl', 'Bijgerecht', 'Gevuld'],
+  Havermout: ['Pap', 'Overnight oats', 'Granola', 'Bakken', 'Smoothie', 'Pannenkoeken'],
+  Kip: ['Gebakken', 'Geroosterd', 'Gegrild', 'Gestoofd', 'Airfryer', 'Wok', 'Curry', 'Ovenschotel', 'Soep', 'Pulled', 'Spiesjes', 'Gepaneerd', 'Salade'],
+  Kalkoen: WAYS_MEAT, Rund: [...WAYS_MEAT, 'Rosbief', 'Stoofpot'], Varken: WAYS_MEAT, Lam: WAYS_MEAT,
+  Gehakt: ['Gehaktballen', 'Saus (bolognese)', 'Burger', 'Chili', 'Lasagne', 'Ovenschotel', 'Wraps', 'Gevulde groente', 'Kofta'],
+  Worst: ['Gebakken', 'Gegrild', 'Airfryer', 'Stamppot', 'Soep', 'Pasta'], Spek: ['Krokant gebakken', 'Blokjes', 'Om groente gewikkeld', 'Pasta', 'Soep'],
+  Eieren: ['Zachtgekookt', 'Hardgekookt', 'Gebakken', 'Roerei', 'Omelet', 'Gepocheerd', 'Shakshuka', 'Frittata', 'Eiersalade', 'Airfryer', 'Bakken'],
+  Brood: ['Vers', 'Geroosterd', 'Tosti', 'Wentelteefjes', 'Bruschetta', 'Croutons', 'Paneermeel', 'Sandwich'],
+  Wraps: ['Gevuld', 'Gerold', 'Tosti', 'Pizza', 'Chips uit de oven', 'Quesadilla'],
+  Zalm: WAYS_FISH, Tonijn: ['Salade', 'Pasta', 'Bowl', 'Gegrild', 'Rauw (sushi)', 'Sandwich'], Witvis: WAYS_FISH, Vis: WAYS_FISH, Garnalen: ['Gebakken', 'Gegrild', 'Wok', 'Pasta', 'Curry', 'Salade', 'Spiesjes', 'Soep'],
+  Tomaten: ['Rauw', 'Salade', 'Geroosterd', 'Saus', 'Soep', 'Gevuld', 'Bruschetta', 'Salsa'],
+  Paprika: ['Rauw', 'Geroosterd', 'Gegrild', 'Gewokt', 'Gevuld', 'Saus', 'Soep', 'Salade'],
+  Bladgroente: ['Rauw', 'Salade', 'Geslonken', 'Gestoomd', 'Stamppot', 'Smoothie', 'Soep', 'Pesto'],
+  'Kool & broccoli': ['Gestoomd', 'Gekookt', 'Geroosterd', 'Gewokt', 'Rauw', 'Soep', 'Puree', 'Stamppot', 'Ovenschotel', 'Airfryer'],
+  Wortels: ['Rauw', 'Geraspt', 'Gekookt', 'Geroosterd', 'Gestoofd', 'Soep', 'Puree', 'Stamppot', 'Airfryer', 'Bakken'],
+  'Courgette & pompoen': ['Geroosterd', 'Gegrild', 'Gebakken', 'Soep', 'Puree', 'Ovenschotel', 'Courgetti', 'Gevuld', 'Airfryer'],
+  Paddenstoelen: ['Gebakken', 'Geroosterd', 'Gegrild', 'Soep', 'Saus', 'Risotto', 'Rauw', 'Gevuld'],
+  'Uien & knoflook': ['Gefruit', 'Gekarameliseerd', 'Rauw', 'Geroosterd', 'Ingelegd', 'Soep', 'Saus'],
+  'Verse kruiden': ['Vers erover', 'Pesto', 'Dressing', 'Saus', 'Thee', 'Invriezen'],
+  Bonen: WAYS_LEG, 'Linzen & kikkererwten': WAYS_LEG, 'Bonen in blik': WAYS_LEG, 'Groente in pot': WAYS_VEG,
+  Kaas: ['Vers', 'Gesmolten', 'Gegratineerd', 'Tosti', 'Salade', 'Saus', 'Gebakken', 'Op de plank'],
+  'Appels & peren': WAYS_FRUIT, Bessen: WAYS_FRUIT, Citrus: ['Vers', 'Sap', 'Rasp', 'Dressing', 'Marinade', 'Bakken', 'Toetje'], Bananen: [...WAYS_FRUIT, 'Bananenbrood', 'Pannenkoeken'], 'Tropisch fruit': WAYS_FRUIT,
+  Plantaardig: ['Gebakken', 'Krokant uit de oven', 'Wok', 'Curry', 'Airfryer']
+}, ['Vers', 'Rauw', 'Gekookt', 'Gebakken', 'Geroosterd', 'Uit de oven', 'Airfryer', 'Gestoomd', 'Gegrild', 'Soep', 'Salade', 'Saus', 'Ovenschotel']);
+// what goes well with it: a few classic matches per type, as suggestions
+const ING_PAIRS = byType({
+  Aardappelen: ['Rozemarijn', 'Boter', 'Knoflook', 'Prei', 'Spinazie', 'Kip', 'Vis', 'Room', 'Bieslook'],
+  Rijst: ['Kip', 'Curry', 'Ei', 'Sojasaus', 'Bonen', 'Groente', 'Kokosmelk'],
+  Pasta: ['Tomaat', 'Parmezaan', 'Basilicum', 'Knoflook', 'Olijfolie', 'Pesto', 'Room', 'Champignons'],
+  Noedels: ['Sojasaus', 'Gember', 'Knoflook', 'Lente-ui', 'Ei', 'Pindasaus', 'Paksoi'],
+  Kip: ['Citroen', 'Knoflook', 'Paprika', 'Rijst', 'Honing', 'Gember', 'Yoghurt', 'Tijm'],
+  Gehakt: ['Tomaat', 'Ui', 'Knoflook', 'Pasta', 'Paprika', 'Komijn'], Rund: ['Peper', 'Rozemarijn', 'Aardappelen', 'Ui', 'Rode wijn'],
+  Eieren: ['Spinazie', 'Kaas', 'Tomaat', 'Avocado', 'Brood', 'Bieslook', 'Zalm'],
+  Zalm: ['Citroen', 'Dille', 'Rijst', 'Sojasaus', 'Avocado', 'Komkommer', 'Aardappelen'], Witvis: ['Citroen', 'Dille', 'Boter', 'Aardappelen', 'Prei'], Garnalen: ['Knoflook', 'Chili', 'Citroen', 'Pasta', 'Rijst'],
+  Tomaten: ['Basilicum', 'Mozzarella', 'Knoflook', 'Olijfolie', 'Ui'], Paprika: ['Ui', 'Knoflook', 'Feta', 'Rijst', 'Kip'],
+  Bladgroente: ['Knoflook', 'Citroen', 'Feta', 'Ei', 'Noten'], 'Kool & broccoli': ['Knoflook', 'Sojasaus', 'Kaas', 'Citroen', 'Nootmuskaat'],
+  Wortels: ['Gember', 'Komijn', 'Honing', 'Sinaasappel', 'Koriander'], 'Courgette & pompoen': ['Feta', 'Salie', 'Knoflook', 'Citroen', 'Kokosmelk'],
+  Paddenstoelen: ['Knoflook', 'Tijm', 'Room', 'Peterselie', 'Ei'], Brood: ['Boter', 'Kaas', 'Ei', 'Avocado', 'Tomaat', 'Soep'],
+  Bonen: ['Rijst', 'Tomaat', 'Ui', 'Komijn', 'Koriander'], 'Linzen & kikkererwten': ['Komijn', 'Tomaat', 'Spinazie', 'Kokosmelk', 'Citroen'],
+  Kaas: ['Brood', 'Druiven', 'Honing', 'Noten', 'Tomaat'], 'Appels & peren': ['Kaneel', 'Havermout', 'Kaas', 'Noten', 'Yoghurt'], Bessen: ['Yoghurt', 'Havermout', 'Munt', 'Chocolade'],
+  Bananen: ['Pindakaas', 'Havermout', 'Kaneel', 'Chocolade', 'Yoghurt']
+}, ['Knoflook', 'Ui', 'Citroen', 'Olijfolie', 'Verse kruiden']);
+// what can stand in for it when it is out
+const ING_SWAPS = byType({
+  Aardappelen: ['Zoete aardappel', 'Rijst', 'Pasta', 'Couscous', 'Knolselderij'], Rijst: ['Quinoa', 'Couscous', 'Bulgur', 'Bloemkoolrijst', 'Aardappelen'],
+  Pasta: ['Noedels', 'Rijst', 'Gnocchi', 'Courgetti'], Noedels: ['Spaghetti', 'Rijstnoedels', 'Rijst'], 'Couscous & quinoa': ['Bulgur', 'Rijst', 'Parelcouscous'],
+  Kip: ['Kalkoen', 'Tofu', 'Kikkererwten', 'Tempeh'], Gehakt: ['Linzen', 'Plantaardig gehakt', 'Kipgehakt'], Rund: ['Varken', 'Kip', 'Paddenstoelen'],
+  Zalm: ['Forel', 'Makreel', 'Witvis'], Witvis: ['Kabeljauw', 'Koolvis', 'Zalm'], Garnalen: ['Kip', 'Witvis', 'Tofu'],
+  Melk: ['Havermelk', 'Sojamelk', 'Water'], Room: ['Kookroom', 'Crème fraîche', 'Kokosmelk', 'Griekse yoghurt'], Boter: ['Olijfolie', 'Margarine', 'Ghee'],
+  'Yoghurt & kwark': ['Skyr', 'Kwark', 'Griekse yoghurt', 'Zure room'], Kaas: ['Parmezaan', 'Pecorino', 'Edelgistvlokken'], Eieren: ['Lijnzaad-ei', 'Banaan (bij bakken)', 'Kikkererwtenmeel'],
+  Brood: ['Wraps', 'Crackers', 'Rijstwafels'], Wraps: ['Brood', 'Pita', 'Slabladeren'], 'Uien & knoflook': ['Sjalot', 'Lente-ui', 'Knoflookpoeder', 'Uienpoeder'],
+  Citrus: ['Citroen', 'Limoen', 'Azijn'], Sojasaus: ['Tamari', 'Ketjap', 'Vissaus', 'Miso'], 'Bouillon & jus': ['Miso', 'Sojasaus'], Suiker: ['Honing', 'Ahornsiroop', 'Dadels'],
+  'Bloem & meel': ['Speltmeel', 'Volkorenmeel', 'Maizena (binden)'], 'Verse kruiden': ['Gedroogde kruiden', 'Diepvrieskruiden'], Tomaten: ['Tomaat in blik', 'Passata', 'Zongedroogde tomaat'],
+  Bladgroente: ['Spinazie', 'Boerenkool', 'Rucola', 'Snijbiet'], 'Kool & broccoli': ['Bloemkool', 'Broccoli', 'Spitskool', 'Bimi'], Bonen: ['Kikkererwten', 'Linzen', 'Andere bonen'],
+  'Linzen & kikkererwten': ['Bonen', 'Spliterwten'], Kokosmelk: ['Room', 'Kookroom', 'Yoghurt'], Olie: ['Boter', 'Andere olie']
+}, []);
+const ING_TASTES = ['Zoet', 'Hartig', 'Pittig', 'Zuur', 'Umami', 'Bitter', 'Fris'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* when fresh produce is in season in the Netherlands: from SEASONAL (by name) or else per pantry type. Estimates after the
+   Milieu Centraal groente- en fruitkalender (2023) and Voedingscentrum (2021); offered as a suggestion, never saved by itself */
+const ING_SEASON = { Aardappelen: [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4], 'Uien & knoflook': [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5], Tomaten: [7, 8, 9], Paprika: [7, 8, 9], Bladgroente: [5, 6, 7, 8, 9, 10],
+  'Kool & broccoli': [6, 7, 8, 9, 10, 11, 12, 1, 2, 3], Wortels: [7, 8, 9, 10, 11, 12, 1, 2, 3], 'Courgette & pompoen': [6, 7, 8, 9, 10, 11, 12], Paddenstoelen: [9, 10, 11, 12],
+  'Verse kruiden': [5, 6, 7, 8, 9], 'Appels & peren': [8, 9, 10, 11, 12, 1, 2, 3], Bessen: [6, 7, 8, 9], Citrus: [11, 12, 1, 2, 3] };
+const monthNames = ms => [...new Set(ms)].sort((a, b) => a - b).map(m => MONTHS[m - 1]);
+function seasonGuess(name, type) {
+  const t = [name, type].filter(Boolean).join(' '); if (!t.trim()) return [];
+  const hit = SEASONAL.filter(x => x[2].test(t));
+  return hit.length ? monthNames(hit.flatMap(x => x[3])) : ING_SEASON[type] ? monthNames(ING_SEASON[type]) : [];
+}
+// a recipe is in season in the months when all its seasonal produce is
+function recSeasonGuess(r) {
+  const t = recipeWords(r), hit = SEASONAL.filter(x => x[2].test(t)); if (!hit.length) return [];
+  return monthNames([...Array(12)].map((_, i) => i + 1).filter(m => hit.every(x => x[3].includes(m))));
+}
+const REC_LABELS = ['Freezer friendly', 'Prep ahead', 'One pot', 'Batch cooking', 'Lunchbox'];
+const REC_KEEPS = ['1 day', '2 days', '3 days', '5 days', '1 week', '2 weeks', '1 month', 'Freezer 3 months'];
+const KEEP_DAYS = { '1 day': 1, '2 days': 2, '3 days': 3, '5 days': 5, '1 week': 7, '2 weeks': 14, '1 month': 30 };
+const MAKES_UNITS = ['brood', 'stuks', 'porties', 'potten', 'bakjes', 'plakken', 'repen', 'muffins', 'koekjes'];
+const HOME_PLACES = [['Broodtrommel', '🍞'], ['Koelkast', '🧊'], ['Vriezer', '❄️'], ['Voorraadkast', '🗄️']];
 const ROOMS = ['Entree', 'Woonkamer', 'Keuken', 'Slaapkamer', 'Werkkamer', 'Badkamer', 'Toilet', 'Wasruimte', 'Balkon', 'Schoonmaak', 'Overig'];
 const PRIO = ['Must-have', 'Binnen 3 maanden', 'Handig', 'Kan later'];
 // the home inventory is a move list in Dutch: an idea, then options to choose from, then ordered and bought
@@ -739,6 +856,20 @@ function doVideo(v) {
 }
 // wishlists: one place for every wish in the app
 const WISH_PRIO = ['Must have', 'Want', 'Someday'];
+// a beauty product's key ingredients (Dec 2026) and the active group each one counts as in the routine checks (PHA, peptides and hyaluronic acid clash with nothing)
+const KEY_INGR = [['Niacinamide', 'niacinamide'], ['Retinol', 'retinoid'], ['Retinal', 'retinoid'], ['Vitamine C', 'vitc'], ['AHA', 'aha'], ['BHA', 'bha'], ['PHA', ''], ['Azelaic acid', 'azelaic'], ['Ceramides', 'ceramide'], ['Hyaluronzuur', 'humectant'], ['Peptides', 'peptide'], ['Benzoyl peroxide', 'bpo'], ['SPF', 'spf'], ['Panthenol', 'soothing'], ['Centella', 'soothing']];
+// her wish priority (Dec 2026) in the older three steps the lists sort by
+// the pieces in her closet (not wishes or the inbox), from the closet page
+const closetPieces = () => { try { return (C?.closetItems?.() || []).filter(i => (i.status || 'closet') === 'closet' && i.id).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))); } catch { return []; } };
+// what kind of session a workout is, and what fits each cycle phase as a soft suggestion: lighter and mobility work
+// around the period and late luteal, strength and cardio when energy is usually higher (McNulty et al., Sports Medicine
+// 2020: on average only a trivial drop in performance in the early follicular phase, so it stays a suggestion)
+const CYCLE_FITS = ['Rustig', 'Kracht', 'Cardio', 'Mobiliteit'];
+const PHASE_FIT = { Period: ['Rustig', 'Mobiliteit'], Follicular: ['Kracht', 'Cardio'], Ovulation: ['Kracht', 'Cardio'], Luteal: ['Rustig', 'Mobiliteit', 'Kracht'] };
+// a document's own reminder before it expires; without one a passport or ID warns 6 months ahead, the rest 3 months
+const DOC_REMIND = { '1 week': 7, '1 month': 30, '3 months': 91 };
+const docWarn = (d, k = admDocKind(d)) => DOC_REMIND[d?.remind] ?? (k.id ? 182 : 91);
+const WISH_PRIO3 = { Need: 'Must have', Want: 'Want', Dream: 'Someday' };
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
@@ -761,7 +892,12 @@ const KINDS = {
     fields: [F('link', 'Paste a link · TikTok, Instagram, a website', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }),
       F('prep', 'Prep time', 'num', { unit: 'min', half: 1, main: 1 }), F('servings', 'Servings', 'num', { half: 1, main: 1 }),
       F('category', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Side Dish', 'Appetizer', 'Soup', 'Baking', 'Drink', 'Sauce & Condiment'], keep: 1, tiles: o => REC_EMO[o] || '🍽', tilesTop: 5, main: 1 }),
-      F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }), F('summary', 'Short description', 'long', { rows: 2 }),
+      F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }),
+      F('costinfo', 'Cost', 'info', { main: 1, html: D => recCostLine(D), when: D => !!recCost(D) }),
+      F('summary', 'Short description', 'long', { rows: 2 }),
+      F('makes', 'Makes', 'num', { half: 1 }), F('makesUnit', 'Makes what', 'select', { options: MAKES_UNITS, keep: 1, half: 1 }),
+      F('keeps', 'Keeps for', 'select', { options: REC_KEEPS, keep: 1 }), F('labels', 'Recipe labels', 'multi', { options: REC_LABELS, keep: 1 }),
+      F('taste', 'Taste', 'multi', { options: ING_TASTES, keep: 1 }), F('season', 'In season', 'multi', { options: MONTHS, keep: 1, sugg: D => recSeasonGuess(D) }),
       F('dish', 'Type', 'select', { options: [...new Set(Object.values(DISH_TYPES).flat())], dep: 'category', depOpts: DISH_TYPES }),
       F('rating', 'Rating', 'rating'), F('fav', 'Favourite', 'check', { half: 1 }), F('totry', 'Still to try', 'check', { half: 1 }),
       F('cuisine', 'Cuisine', 'select', { options: CUISINES, half: 1 }), F('good', 'Good to know', 'multi', { options: GOOD_LABELS }),
@@ -775,15 +911,23 @@ const KINDS = {
       F('ingredients', 'Linked to your pantry', 'rel', { to: 'ingredients', multi: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }), F('feel', 'Feels like', 'multi', { options: FEELS }),
       F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
-    filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezes well'], ['office', 'Office lunch'], ['now', 'Can make now']],
-    filter: (r, f) => f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? [].concat(r.good || []).includes('Meal prep') : f === 'freeze' ? [].concat(r.good || []).includes('Freezes well') : f === 'office' ? [].concat(r.good || []).includes('Office lunch') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true,
+    filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezer friendly'], ['onepot', 'One pot'], ['batch', 'Batch cooking'], ['office', 'Lunchbox'], ['now', 'Can make now']],
+    // her recipe labels count too: Prep ahead is meal prep, Freezer friendly freezes well, Lunchbox is an office lunch
+    filter: (r, f) => { const g = [].concat(r.good || []), lb = [].concat(r.labels || []);
+      return f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? g.includes('Meal prep') || lb.includes('Prep ahead') : f === 'freeze' ? g.includes('Freezes well') || lb.includes('Freezer friendly')
+        : f === 'onepot' ? lb.includes('One pot') : f === 'batch' ? lb.includes('Batch cooking') : f === 'office' ? g.includes('Office lunch') || lb.includes('Lunchbox') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true; },
     sub: r => [mins(totalTime(r)), r.cuisine, r.dish || r.category, [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
-    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1 }), F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
+    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1, when: D => !!D.brand || !(D.homemade || /groente|fruit|vlees|vis|brood|bakkerij|restjes/i.test(D.category || '')) }) /* loose fresh food and homemade need no brand */, F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
       F('type', 'Type', 'select', { options: [...new Set(Object.values(ING_TYPES).flat())], dep: 'category', depOpts: ING_TYPES }),
-      F('variety', 'Variety', 'select', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
+      F('variety', 'Variety', 'multi', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
+      F('ways', 'Ways to make', 'multi', { options: [...new Set([...Object.values(ING_WAYS).flat(), ...ING_WAYS._])], dep: 'type', depOpts: ING_WAYS, depHint: 'Pick a type first.' }),
+      F('pairs', 'Pairs well with', 'multi', { options: [...new Set([...Object.values(ING_PAIRS).flat(), ...ING_PAIRS._])], dep: 'type', depOpts: ING_PAIRS, depHint: 'Pick a type first.' }),
+      F('taste', 'Taste', 'multi', { options: ING_TASTES, keep: 1 }), F('season', 'In season', 'multi', { options: MONTHS, keep: 1, sugg: D => seasonGuess(D.name, D.type) }),
+      F('swap', 'Swap with', 'multi', { options: [...new Set(Object.values(ING_SWAPS).flat())], dep: 'type', depOpts: ING_SWAPS, depHint: 'Pick a type first.' }),
+      F('homemade', 'Homemade', 'check', { half: 1 }),
       F('location', 'Kept in', 'select', { options: ['Koelkast', 'Vriezer', 'Voorraadkast', 'Keukenkast', 'Fruitmand', 'Broodtrommel', 'Kelder / Berging', 'Overig'] }),
       F('stock', 'In stock', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('list', 'On grocery list', 'check', { half: 1 }),
       F('expires', 'Best before', 'date', { half: 1 }), F('frozen', 'Frozen on', 'date', { half: 1 }), F('portions', 'Portions', 'num', { half: 1 }), F('shop', 'Buy at', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('amount', 'How much is left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('staple', 'Basic: always keep in stock', 'check', { half: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }),
@@ -927,6 +1071,10 @@ const KINDS = {
       F('texture', 'Texture', 'select', { when: D => !['Fragrance', 'Styling hair'].includes(D.type), options: ['Creamy', 'Gel-like', 'Serum', 'Oily', 'Watery', 'Spray', 'Balm', 'Foam', 'Wipes', 'Wax'] }),
       F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('how', 'How to use', 'text', { when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('startOn', 'Start using on', 'date', { half: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      // Dec 2026: the key ingredients she knows from the label; they count in the clash warnings like the active groups do
+      F('keyIngr', 'Key ingredients', 'multi', { options: KEY_INGR.map(x => x[0]), main: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      F('finish', 'Finish', 'select', { options: ['Matte', 'Dewy', 'Satin', 'Natural'], main: 1, half: 1, when: D => D.type === 'Makeup' || D.step === 'Sunscreen' }),
+      F('freeFrom', 'Free from', 'multi', { options: ['Parfumvrij', 'Alcoholvrij', 'Vegan', 'Cruelty-free'], main: 1, when: D => D.type !== 'Styling hair' }),
       F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('left', 'Open: how much is left', 'pct'), F('qty', 'Unopened in stock', 'backups', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('pao', 'Good for after opening (months)', 'num', { half: 1 }), F('lasts', 'A bottle lasts (months)', 'num', { half: 1 }), F('staple', '📌 Staple (holy grail)', 'check', { half: 1 }), F('use', 'Do you use it', 'select', { options: ['Using', 'Not using', 'Later', 'Use up'], half: 1 }),
@@ -1060,6 +1208,10 @@ const KINDS = {
       F('scriptOn', 'Write the script on', 'date', { half: 1 }), F('filmOn', 'Film on', 'date', { half: 1 }), F('editOn', 'Edit on', 'date', { half: 1 }), F('location', 'Location', 'text', { half: 1 }),
       F('tips', 'Tips to use', 'rel', { to: 'stips', multi: 1 }),
       F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }),
+      F('ctype', 'Content type', 'select', { options: ['GRWM', 'OOTD', 'Recipe', 'Haul', 'Vlog', 'Tutorial', 'Review', 'Day in my life', 'Try-on'], main: 1 }),
+      F('goal', 'Goal', 'select', { options: ['Inspire', 'Educate', 'Entertain', 'Sell'], main: 1, half: 1 }), F('mood', 'Mood', 'multi', { options: ['Cosy', 'Clean girl', 'Bold', 'Soft', 'Funny', 'Moody'], main: 1, half: 1 }),
+      // the closet pieces she wears in it, stored by id ('outfit' is the older free text for outfit and props)
+      F('outfitIds', 'Outfit from Closet', 'multi', { options: [], keep: 1, main: 1, more: () => closetPieces().map(i => i.id), show: id => closetPieces().find(i => i.id === id)?.name || 'Piece' }),
       F('style', 'Style', 'select', { options: SOCIAL_STYLES, half: 1 }), F('funnel', 'Funnel stage', 'select', { options: SOCIAL_FUNNEL, half: 1 }),
       F('desc', 'What it is', 'long'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
       F('outfit', 'Outfit and props', 'long', { rows: 3 }), F('brands', 'Brands in this post', 'text'), F('ltk', 'LTK link', 'url'), F('sound', 'Sound or music', 'text', { half: 1 }), F('cta', 'Call to action', 'text', { half: 1 }),
@@ -1320,6 +1472,8 @@ const KINDS = {
       F('energyAfter', 'How do you feel now', 'emo', { scale: EMO.energy, main: 1 }),
       F('felt', 'Where you felt it', 'multi', { options: ['Core', 'Glutes', 'Legs', 'Arms', 'Back', 'Shoulders', 'Chest', 'Full body'], main: 1 }),
       F('again', 'Again?', 'select', { options: ['Yes', 'Easier', 'Harder', 'No'], keep: 1, seg: 1, main: 1 }),
+      F('where', 'Where', 'select', { options: ['Thuis', 'Gym', 'Buiten', 'Studio'], main: 1, half: 1 }), F('cycleFit', 'Cycle fit', 'select', { options: CYCLE_FITS, main: 1, half: 1 }),
+      F('warmup', 'Warm-up', 'check', { main: 1, half: 1 }), F('stretch', 'Stretch', 'check', { main: 1, half: 1 }), F('foamroll', 'Foam roll', 'check', { main: 1, half: 1 }),
       F('photo', 'Progress photo', 'photo', { main: 1 }), F('howwent', 'Note', 'long', { rows: 2, main: 1 }),
       F('name', 'Workout'), F('date', 'Date', 'date', { half: 1 }),
       F('plan', 'Workout plan', 'rel', { to: 'plans' }), F('video', 'Video workout', 'rel', { to: 'vworkouts' }), F('exercises', 'Exercises', 'rel', { to: 'exercises', multi: 1 }),
@@ -1597,6 +1751,9 @@ const KINDS = {
       F('mood', 'Mood', 'emo', { scale: EMO.mood, main: 1 }), F('energy', 'Energy', 'emo', { scale: EMO.energy, main: 1 }), F('stress', 'Stress', 'emo', { scale: EMO.stress, main: 1 }),
       F('night', 'How was the night', 'select', { options: ['Bad', 'Okay', 'Good', 'Great'], keep: 1, seg: 1, main: 1 }),
       F('factors', 'What played a part', 'multi', { options: MOOD_FACTORS, main: 1 }),
+      F('helped', 'What helped', 'multi', { options: ['Wandelen', 'Praten', 'Muziek', 'Rust', 'Sporten', 'Schrijven', 'Buiten zijn'], main: 1 }),
+      F('battery', 'Social battery', 'select', { options: ['Leeg', 'Laag', 'Oké', 'Vol'], main: 1, half: 1 }), F('weather', 'Weather felt', 'select', { options: ['Zon hielp', 'Grijs', 'Regen', 'Maakt niet uit'], main: 1, half: 1 }),
+      F('scSkin', 'Skin routine', 'check', { main: 1, half: 1 }), F('scWater', 'Water', 'check', { main: 1, half: 1 }), F('scOutside', 'Outside', 'check', { main: 1, half: 1 }), F('scBed', 'Early to bed', 'check', { main: 1, half: 1 }),
       F('body', 'Body today', 'multi', { options: ['Headache', 'Cramps', 'Bloated', 'Back pain', 'Tired', 'Nauseous', 'Tender breasts'], keep: 1, main: 1 }), F('skin', 'Skin today', 'select', { options: ['Clear', 'Some spots', 'Breakout'], keep: 1, seg: 1, main: 1 }),
       F('win', 'Win of the day', 'text', { main: 1, when: D => D.time !== 'Morning' }), F('grateful', '3 things I am grateful for', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
       F('top3', 'Tomorrow’s top 3 (shows on Today)', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
@@ -1783,11 +1940,14 @@ const KINDS = {
     one: 'wish', ones: 'wishes', many: 'Master wishlist', facet: 'category', photo: 'photo', display: 'cards', mainOnly: true,
     fields: [F('url', 'Paste a link', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Item', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
       F('category', 'Wishlist', 'select', { options: WISH_CATS, keep: 1, tiles: o => WISH_EMO[o] || '✨', main: 1 }),
-      F('priority', 'How much do you want it', 'select', { options: WISH_PRIO, keep: 1, seg: 1, main: 1 }),
+      F('prio', 'Priority', 'select', { options: ['Need', 'Want', 'Dream'], keep: 1, main: 1, half: 1 }),
+      F('priority', 'How much do you want it', 'select', { options: WISH_PRIO, keep: 1, seg: 1, main: 1, when: D => !!D.priority && !D.prio }),
+      F('waitFor', 'Wait for', 'multi', { options: ['Sale', 'Verjaardag', 'Sinterklaas', 'Kerst', 'Black Friday', 'Just wait'], main: 1 }),
+      F('priceAlert', 'Price alert', 'money', { main: 1, half: 1 }), F('variant', 'Variant', 'text', { main: 1, half: 1 }),
       F('brand', 'Brand', 'text', { half: 1 }), F('shop', 'Shop', 'text', { half: 1 }), F('color', 'Colour', 'text', { half: 1 }), F('type', 'Type', 'text', { half: 1 }),
       F('status', 'Status', 'select', { options: ['Wish', 'Ordered', 'Bought', 'Dropped'], keep: 1, seg: 1 }),
       F('since', 'On the list since', 'date', { half: 1 }), F('by', 'Want it by', 'date', { half: 1 }), F('wait', 'Wait this many hours first', 'num', { half: 1 }), F('planBuy', 'Plan to buy on', 'date', { half: 1 }),
-      F('watch', '🔔 Watch the price', 'check', { half: 1 }), F('target', 'Tell me below', 'money', { half: 1 }),
+      F('watch', '🔔 Watch the price', 'check', { half: 1 }), F('target', 'Tell me below', 'money', { half: 1, when: D => num(D.target) != null && num(D.priceAlert) == null }),
       F('why', 'Why do I want this?', 'long'), F('specs', 'Specifications', 'long'), F('fav', 'Favourite', 'check', { half: 1 }), F('archived', 'Archived', 'check', { half: 1 })],
     sorts: [['-created', 'Newest'], ['since', 'Longest on the list'], ['-price', 'Priciest'], ['price', 'Cheapest'], ['name', 'A to Z']],
     hide: r => r.archived || ['Bought', 'Dropped'].includes(r.status), hideLabel: 'Show bought and archived',
@@ -1905,7 +2065,9 @@ const KINDS = {
     fields: [F('name', 'Document'), F('category', 'Category', 'select', { options: ['Personal', 'Health', 'Household', 'Financial', 'Work', 'Business'], half: 1 }),
       F('type', 'Type', 'multi', { options: ['Identity', 'Financial', 'Legal', 'Insurance', 'Contract', 'Educational', 'Relationship'], half: 1 }),
       F('location', 'Where it is', 'select', { options: ['Google Drive', 'Dropbox', 'Computer', 'Phone', 'Wallet', 'Cabinet', 'Safe'], half: 1 }),
-      F('expires', 'Expires', 'date', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
+      F('expires', 'Expires', 'date', { half: 1 }), F('remind', 'Remind me', 'select', { options: Object.keys(DOC_REMIND), half: 1 }),
+      F('copy', 'Digital copy', 'multi', { options: ['Photo', 'PDF', 'In the cloud'], half: 1 }), F('contact', 'Contact', 'text', { half: 1 }),
+      F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['expires', 'Expires first']],
     sub: r => [r.category, [].concat(r.type || []).join(', '), r.location].filter(Boolean).join(' · '),
     side: r => r.expires ? (r.expires < today() ? 'expired' : diffDays(today(), r.expires) <= 60 ? 'expires ' + shortDate(r.expires) : '') : ''
@@ -2615,13 +2777,88 @@ function cookFollow(rec, meal) {
   // once per dish and day: "I made this" and ticking the planned meal as eaten ask the same
   const d = meal?.date || today(), key = rec.id + '|' + d; if ((L.fuCook ||= new Set()).has(key)) return; L.fuCook.add(key);
   const ings = [].concat(rec.ingredients || []).map(i => L.byId[i]).filter(i => i && i.stock).slice(0, 6);
-  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => C.toast(`${i.name} is on your shopping list`));
+  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => swapToast(i, `${i.name} is on your shopping list`));
   const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
-  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
+  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: [k ? '' : 'From your pantry. How much is left?', swapText(i)].filter(Boolean).join(' · '), chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
   const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
-  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...homemadeCards(rec), ...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
 }
+
+/* Swap with: what can stand in for a pantry item that ran out. The first swap she has in stock, else one in her pantry, else the word she typed */
+function swapFor(i) {
+  const names = [].concat(i?.swap || []).filter(Boolean); if (!names.length) return null;
+  const pantry = recs('ingredients').filter(x => x.id !== i.id && !x.archived);
+  const find = n => { const k = norm(n); return pantry.filter(x => { const nm = norm(x.name || ''); return nm === k || (k.length > 2 && nm.includes(k)) || norm(ingType(x)) === k; }).sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0))[0]; };
+  const hits = names.map(n => ({ name: n, item: find(n) }));
+  return hits.find(h => h.item?.stock) || hits.find(h => h.item) || hits[0];
+}
+const swapName = s => s.item ? titleOf(s.item) : s.name;
+const swapText = i => { const s = swapFor(i); return s ? `Out? Swap with ${swapName(s)}` : ''; };
+// after "Used up": the toast says what to use instead, and opens it when it is in the pantry
+const swapToast = (i, msg) => { const s = swapFor(L.byId[i.id] || i); if (!s) return C.toast(msg); C.toast(`${msg} · Out? Swap with ${swapName(s)}`, s.item ? { label: 'Open', run: () => openRecord(s.item.id) } : undefined); };
+// on the grocery list, under something that is out
+const swapNote = i => { const s = !i.stock && swapFor(i); return s ? `<small class="altfor swapfor"${s.item ? ` data-act="open" data-id="${s.item.id}" role="link"` : ''}>🔁 Out? Swap with ${esc(swapName(s))}</small>` : ''; };
+
+/* Made at home: a recipe that makes something to keep (2 broden, 6 muffins, 4 potten) lands in the pantry as homemade after "I made this".
+   She picks how many and where; each place gets its own pantry item with a best-before date from Keeps for. Nothing is saved until she taps a place. */
+const breadish = rec => rec.category === 'Baking' || /brood|bread|\bbol|baguette|focaccia|muffin|cake|koek|cookie|wafel|scone|bagel/i.test([rec.name, rec.makesUnit].join(' '));
+async function homeToPantry(rec, parts) {
+  const name = titleOf(rec), t = today(), meal = /porti/.test(rec.makesUnit || ''), unit = meal ? 'portie' : 'stuks';
+  const cat = breadish(rec) ? 'Brood & bakkerij' : rec.makesUnit === 'potten' ? 'Blik & pot' : 'Restjes';
+  for (const [place, n] of parts) {
+    if (!(n > 0)) continue;
+    const frz = place === 'Vriezer', exp = frz ? addMonths(t, 3) : addDays(t, KEEP_DAYS[rec.keeps] || 3);
+    const ex = recs('ingredients').find(i => i.homemade && !i.archived && i.location === place && (i.recipe === rec.id || i.fromRecipe === rec.id || norm(i.name) === norm(name)));
+    const cnt = Math.round(((ex?.stock ? cntOf(ex) || 0 : 0) + n) * 100) / 100;
+    // portions of a meal in the freezer also show up as a ready meal
+    const data = { name, homemade: true, [meal ? 'recipe' : 'fromRecipe']: rec.id, location: place, stock: true, low: false, list: false, amount: cnt, unit, expires: exp,
+      ...(meal || frz ? { portions: cnt } : {}), ...(frz ? { frozen: t } : {}), ...(rec.photo && !ex?.photo ? { photo: rec.photo } : {}), ...(ex ? {} : { category: cat }) };
+    if (ex) await save(L.byId[ex.id] || ex, data); else await create('ingredients', data);
+  }
+}
+function homemadeCards(rec) {
+  const makes = num(rec.makes); if (!(makes > 0)) return [];
+  const u = rec.makesUnit || 'stuks', fresh = breadish(rec) ? 'Broodtrommel' : 'Koelkast'; let cnt = makes;
+  const done = parts => homeToPantry(rec, parts).then(() => C.toast(`🏡 ${parts.filter(p => p[1] > 0).map(([p, n]) => `${n} in the ${p.toLowerCase()}`).join(', ')}: in your pantry as homemade`));
+  return [
+    { t: '🧺 How many did you make?', sub: `The recipe makes ${makes} ${u}. Skip this when that is right.`, chips: [...[...new Set([1, 2, 3, 4, makes])].sort((a, b) => a - b).map(n => [`${n} ${u}`, () => { cnt = n; }]), ['Other…', () => { const v = num(prompt('How many did you make?', String(cnt))); if (v > 0) cnt = v; }]] },
+    { t: '📦 Where do they go?', sub: `Into your pantry as homemade, with a best-before date${rec.keeps ? ` (keeps for ${rec.keeps.toLowerCase()})` : ''}.`,
+      chips: [...HOME_PLACES.map(([p, e]) => [`${e} ${p}`, () => done([[p, cnt]])]),
+        ['✂️ Split with the freezer…', () => { const v = num(prompt(`How many of the ${cnt} go in the freezer? The rest go in the ${fresh.toLowerCase()}.`, String(Math.floor(cnt / 2)))); if (v == null || v < 0) return; const f = Math.min(cnt, v); return done([[fresh, cnt - f], ['Vriezer', f]]); }]] }
+  ];
+}
+
+/* cost per portion: from the last price of the pantry items linked to a recipe and the amount the recipe uses of a pack.
+   A pack size comes from the item's Amount ("500 g", "6 stuks"), its variant or its name; items without one are left out */
+const PACK_RE = /(\d+(?:[.,]\d+)?)\s*(kg|kilo|gram|gr|g|liter|ltr|l|cl|ml|stuks|stuk|st|x)(?![a-z])/i;
+function packOf(i) {
+  for (const s of [i.qty, i.variant, i.name]) {
+    const m = String(s || '').match(PACK_RE); if (!m) continue; const n = Number(m[1].replace(',', '.')), u = m[2].toLowerCase(); if (!(n > 0)) continue;
+    return /^k/.test(u) ? { g: n * 1000 } : /^(g|gr|gram)$/.test(u) ? { g: n } : /^(l|liter|ltr)$/.test(u) ? { g: n * 1000 } : u === 'cl' ? { g: n * 10 } : u === 'ml' ? { g: n } : { pc: n };
+  }
+  return null;
+}
+const costWords = s => norm(s || '').split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2);
+function costLineFor(lines, i) {
+  const nm = norm(i.name || ''), ty = ingType(i);
+  return lines.find(x => { const n = norm(x.n || ''); return n && nm && (n.includes(nm) || nm.includes(n)); }) || (ty ? lines.find(x => ingGuess(x.n) === ty) : null)
+    || lines.find(x => { const a = costWords(x.n); return costWords(i.name).some(w => a.includes(w)); });
+}
+function recCost(r) {
+  const ids = [].concat(r?.ingredients || []), items = ids.map(id => L.byId[id]).filter(i => i && num(i.price) > 0); if (!items.length) return null;
+  const lines = Array.isArray(r.ilines) && r.ilines.length ? r.ilines.filter(x => x && x.h == null && String(x.n || '').trim()) : parseText(r).lines.map(ilineParse).filter(x => x.n);
+  let sum = 0, n = 0;
+  for (const i of items) {
+    const x = costLineFor(lines, i), pk = packOf(i); if (!x || !pk) continue;
+    const u = String(x.u || '').toLowerCase(), q = qtyNum(x.q);
+    const part = u === 'snufje' || u === 'naar smaak' ? 0 : pk.pc ? (!u || /^stuk/.test(u)) && q != null ? q / pk.pc : null : (g => g != null ? g / pk.g : null)(nutriGrams(x, nutriFind(x.n) || []));
+    if (part == null) continue; sum += num(i.price) * Math.min(part, 20); n++;
+  }
+  if (!n || sum <= 0) return null;
+  return { whole: sum, per: sum / Math.max(1, num(r.servings) || 1), counted: n, total: ids.length };
+}
+const recCostLine = r => { const c = recCost(r); return c ? `<b>${eur(c.per)} per portion</b> · ${eur(c.whole)} whole recipe${c.counted < c.total ? ` <small>(from ${c.counted} of ${c.total} pantry items)</small>` : ''}` : ''; };
 
 async function put(kind, id, data) {
   data = stampWish(kind, id, applyRule(kind, id, data));
@@ -2837,7 +3074,7 @@ function leftSheet(id) {
   sh.addEventListener('click', e => {
     const b = e.target.closest('[data-pct]'); if (b) { p = b.dataset.v === '' ? null : Number(b.dataset.v); re(); store(); return; }
     const k = e.target.closest('[data-bk]'); if (k) { const cur = L.byId[id]; if (!cur) return; save(cur, { [bkKey(cur)]: Math.max(0, bkOf(cur) + Number(k.dataset.v)) }); re(); return; }
-    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) C.toast(pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'); }
+    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) { const msg = pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'; cur.kind === 'ingredients' ? swapToast(cur, msg) : C.toast(msg); } }
   });
 }
 // a product tile looks like a closet piece: the whole photo on a soft stage, name and price under it
@@ -4681,7 +4918,7 @@ function ingTypeView(items, line, ctx) {
   if (fs) items = items.filter(r => (ingForm(r) || 'No form') === fs);
   if (!items.length) return kindSel + formBar + quiet('Nothing with this type and form.');
   // a row with its variant and form next to the name
-  const tagged = r => { const t = [ingVariant(r), ingForm(r)].filter(Boolean).join(' · '); return t ? line(r).replace('</b>', ` <span class="itag">${esc(t)}</span></b>`) : line(r); };
+  const tagged = r => { const t = [ingVariants(r).join(', '), ingForm(r)].filter(Boolean).join(' · '); return t ? line(r).replace('</b>', ` <span class="itag">${esc(t)}</span></b>`) : line(r); };
   const cats = new Map();
   for (const r of items) { const c = ingCat(r); if (!cats.has(c)) cats.set(c, new Map()); const t = ingType(r) || 'No type', m = cats.get(c); m.has(t) ? m.get(t).push(r) : m.set(t, [r]); }
   const ck = [...cats.keys()].sort((a, b) => ((ING_CAT_ORDER.indexOf(a) + 1) || 99) - ((ING_CAT_ORDER.indexOf(b) + 1) || 99) || a.localeCompare(b));
@@ -7437,7 +7674,7 @@ function groceryFill(fill) {
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -7775,7 +8012,8 @@ function openRecipe(r) {
     title: titleOf(r), wide: true,
     body: `<div class="lrecipe">${r.photo ? `<img referrerpolicy="no-referrer" class="lrimg" src="${esc(C.photoURL(r.photo))}" alt="" onerror="this.remove()">` : ''}
       <div class="lrbody">
-        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : ''].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
+        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : '', num(r.makes) ? `makes ${num(r.makes)} ${r.makesUnit || ''}`.trim() : '', r.keeps ? 'keeps ' + r.keeps.toLowerCase() : '', ...[].concat(r.labels || [])].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
+        ${recCost(r) ? `<p class="lmeta rcost">💶 ${recCostLine(r)}</p>` : ''}
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
@@ -8926,7 +9164,7 @@ const lastMonths = (n = 12) => { const d = new Date(), out = []; for (let k = n 
    supplements, kitchen gear, fitness gear and the home inventory. Each stays managed on its own page. */
 function allWishes() {
   const out = [], add = (list, source, page, map) => list.forEach(r => out.push({ source, page, ...map(r) }));
-  const base = r => ({ id: r.id, name: titleOf(r), price: num(r.price) || 0, photo: photoOf(r), rank: num(r.rank), waited: !!r.waited, since: r.since || r.added || (r.created ? iso(new Date(r.created)) : ''), brand: r.brand || '', shop: r.shop || '', prio: wishPrio(r.priority), plan: r.planBuy || '', kind: r.kind });
+  const base = r => ({ id: r.id, name: titleOf(r), price: num(r.price) || 0, photo: photoOf(r), rank: num(r.rank), waited: !!r.waited, since: r.since || r.added || (r.created ? iso(new Date(r.created)) : ''), brand: r.brand || '', shop: r.shop || '', prio: WISH_PRIO3[r.prio] || wishPrio(r.priority), plan: r.planBuy || '', kind: r.kind });
   for (const c of WISH_CATS) add(recs('wishes').filter(w => (w.category || 'Other') === c && !w.archived && !['Bought', 'Dropped'].includes(w.status)), c, 'wish/master', base);
   add(C.closetWish?.() || [], 'Clothing', 'wishlist', r => ({ id: r.id, name: r.name || 'Piece', price: num(r.price) || 0, photo: r.photo, rank: num(r.rank), waited: !!r.waited, since: r.since, closet: true, kind: 'closet', brand: r.brand || '', shop: r.shop || '', prio: wishPrio(r.priority), plan: r.planBuy || '' }));
   add(recs('beauty').filter(b => b.wish && !b.archived), 'Beauty', 'care/beauty', base);
@@ -9021,7 +9259,7 @@ function wishPanel(kind, id) {
 }
 // buying smart, on a wish you saved: the wait before you buy, the price watch, and what it costs per wear
 function wishSmart(r) {
-  const left = wishWaitLeft(r), p = num(r.price), tgt = num(r.target), low = num(r.lowest) ?? num(r.priceLow), wears = r.category === 'Clothing' ? 50 : r.category === 'Beauty' ? 30 : 0;
+  const left = wishWaitLeft(r), p = num(r.price), tgt = wishAlert(r), low = num(r.lowest) ?? num(r.priceLow), wears = r.category === 'Clothing' ? 50 : r.category === 'Beauty' ? 30 : 0;
   const cards = [];
   if (left != null && left > 0) cards.push(`<div class="wscard wsmain"><small>Wait ${num(r.wait) ? num(r.wait) + " hours" : WAIT_DAYS + " days"} before you buy</small><b>${left >= 24 ? `${Math.floor(left / 24)}d ${left % 24}h` : left + 'h'} left</b><small>Still want it after? Then it is a real wish.</small></div>`);
   else if (left != null) cards.push(`<div class="wscard wsmain ok"><small>You waited</small><b>Still want it?</b><small>Then buy it with a clear head, or let it go.</small></div>`);
@@ -10053,7 +10291,7 @@ function optsFor(kind, f, cur, D) {
     [].concat(cur || []).forEach(v => add(v, true));
     return out;
   }
-  (cfg.list || f.options || []).forEach(v => add(v));
+  [].concat(cfg.list || (typeof f.options === 'function' ? f.options(D || {}) : f.options) || []).forEach(v => add(v));
   (f.more?.() || []).forEach(v => add(v));
   for (const r of recs(kind)) [].concat(r[f.k] || []).forEach(v => add(v));
   [].concat(cur || []).forEach(v => add(v, true));
@@ -10061,7 +10299,7 @@ function optsFor(kind, f, cur, D) {
 }
 function fullOptions(id) {
   const [kind, k] = id.split('.'), f = KINDS[kind]?.fields.find(x => x.k === k), cfg = optCfg(kind, k);
-  const out = [...(cfg.list || f?.options || [])], add = v => { if (v && !out.some(o => norm(o) === norm(v))) out.push(v); };
+  const out = [].concat(cfg.list || (typeof f?.options === 'function' ? f.options({}) : f?.options) || []), add = v => { if (v && !out.some(o => norm(o) === norm(v))) out.push(v); };
   for (const r of recs(kind)) [].concat(r[k] || []).forEach(add);
   return { list: out, hidden: cfg.hidden || [] };
 }
@@ -10122,6 +10360,7 @@ const vfWatch = (inp, draw) => { inp.setAttribute('data-vfh', ''); Object.define
 function vfHook() {
   for (const inp of document.querySelectorAll('.vdate > input:not([data-vfh])')) vfWatch(inp, () => vdDraw(inp.closest('.vdate')));
   for (const inp of document.querySelectorAll('.vtime > input:not([data-vfh])')) vfWatch(inp, () => vtSync(inp.closest('.vtime')));
+  for (const inp of document.querySelectorAll('.fxdate > input.fxd-in:not([data-vfh])')) vfWatch(inp, () => fxdDraw(inp.closest('.fxdate')));
 }
 if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) vfHook(); }).observe(document.documentElement, { childList: true, subtree: true });
 // amounts: a big field with the currency in front and quick amounts under it
@@ -10132,8 +10371,8 @@ function moneyHTML({ id = '', k = '', value = '', attrs = '', chips = [5, 10, 20
 }
 // counts: − and + around a big number you can still tap to type
 const COUNT_K = /^(qty|amount|portions|servings|left|count|pieces|pack|spare|uses|worn|glasses|coffee|tea|matcha|soda|juice|alcohol|fruit|wakeups|sets|reps|per|every|done|total|size)$/;
-function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '' } = {}) {
-  return `<div class="vcount" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button></div>`;
+function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '', five = 0 } = {}) {
+  return `<div class="vcount${five ? ' five' : ''}" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button>${five ? `<button type="button" class="vcbtn vc5" data-vcd="${5 / (Number(step) || 1)}" aria-label="Five more${label ? ': ' + esc(label) : ''}">+5</button>` : ''}</div>`;
 }
 // times: morning, afternoon or evening first; an exact time only when you want one
 const VT = [['08:00', '☀️', 'Morning'], ['14:00', '🌤️', 'Afternoon'], ['20:00', '🌙', 'Evening']];
@@ -10213,8 +10452,8 @@ function fieldInner(kind, f, D) {
       const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
       const add = `<input class="laddopt" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add"aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
       // many options: a dropdown, with what you picked shown as chips you can tap away
-      if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(o)} ×</button>`).join('') : ''}</div>
-        <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
+      if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(f.show ? f.show(o) : o)} ×</button>`).join('') : ''}</div>
+        <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(f.show ? f.show(o) : o)}</option>`).join('')}</select>${f.show ? '' : add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
       if (f.seg || (f.type === 'select' && !f.noSeg && !f.tiles && opts.length > 1 && opts.length <= 4 && !f.dep)) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
@@ -10268,6 +10507,230 @@ function fieldInner(kind, f, D) {
     default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}${COLOR_K.test(f.k) ? colorDotsHTML(f.k, v) : ''}`; }
   }
 }
+/* ---------- the form look (DESIGN.md › Form look, final, 4 Dec 2026) ----------
+   Every editor: the photo big on top, DETAILS as cards with their own line icon and the label small above the value,
+   every date as a calendar card, NUMBERS with − + and +5, CHOICES as a grid of tiles (three in a row) that open their
+   options right below the row, YES / NO as tap tiles with her own yes/no on top. The inputs keep their data attributes,
+   so the editor's handlers and the save code stay as they were. */
+const FX_COL = ['#c08a5a', '#7f9fb5', '#8b8fc4', '#c9a24f', '#6fa3b8', '#7fa37a', '#b9786b', '#a0623f', '#c07b8f', '#b47aa0'];
+const fxCol = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return FX_COL[Math.abs(h) % FX_COL.length]; };
+// icons, not emoji: labels and options lose their emoji in tiles
+const noEmo = v => String(v ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍]/gu, '').replace(/\s+/g, ' ').trim();
+const icOf = n => IC[n] || P[n] || '';
+const fxPic = (n, c) => `<span class="fx-ic" style="--fc:${c}">${svg(icOf(n) || P.dot || '')}</span>`;
+const FX_CK = `<i class="fx-ck" aria-hidden="true">${svg(P.check)}</i>`;
+// a line icon per field, from its key and label (first match wins)
+const FX_FIC = [
+  [/best before|expir|good for after|\bpao\b/, 'hourglass'], [/frozen|freez/, 'snow'], [/remind|price alert|watch the price|tell me below/, 'bell'],
+  [/trial|\bdue\b|deadline|payby|pay by|payment due/, 'alarm'], [/bought|purchase/, 'cart'],
+  [/staple|basic|\bpinned\b/, 'star'], [/running low|\blow\b/, 'down'], [/grocery|\blist\b/, 'list'], [/in stock|\bstock\b/, 'checkc'], [/homemade|made at home/, 'house'],
+  [/\bfav|love/, 'heart'], [/\bwish/, 'gift'], [/paused|skipped/, 'pause'], [/archiv/, 'box'],
+  [/^name\b|^name |\bname$|^what\b|\btitle\b/, 'pen'], [/brand/, 'tag'], [/variety/, 'sprout'], [/variant|model|style/, 'note'],
+  [/link|\burl\b|website|profile/, 'link'], [/photo|cover|image/, 'camera'], [/video/, 'video'], [/receipt|proof|document|\bdoc\b|\bfile\b|digital copy/, 'doc'],
+  [/shop|store|buy at|where to buy/, 'store'], [/categor/, 'grid'], [/colou?r/, 'palette'], [/materia|fabric/, 'yarn'],
+  [/season|month/, 'leaf'], [/weather/, 'cloudsun'], [/\bsize\b|\bunit\b|counted|measure/, 'ruler'],
+  [/kept|where|place|room|space|location|address/, 'mappin'], [/\btime\b|\bwhen\b|\bslot\b|minutes|duration/, 'clock'],
+  [/taste|flavou?r/, 'face5'], [/pairs?\b/, 'handshake'], [/swap|replace/, 'arrows'], [/helps|health|symptom/, 'heart'],
+  [/ingredient|\bacid\b|active/, 'flask'], [/finish/, 'sparkles'], [/free from|vegan/, 'leaf'], [/nail|polish/, 'polish'], [/hair/, 'brush'], [/skin|routine/, 'lotion'],
+  [/warm|cool/, 'flame'], [/workout|exercise|train|\bgym\b|\bsets\b|\breps\b/, 'dumbbell'], [/cycle|period|phase/, 'moon'], [/sleep|\bbed\b|wake|dream|nightmare/, 'bed'],
+  [/battery|energy/, 'battery'], [/mood|feel|felt/, 'face4'], [/stress|anx/, 'brain'], [/self.?care|helped/, 'sparkles'],
+  [/goal|\baim\b|priority|\bprio\b/, 'target'], [/wait for|occasion|event/, 'gift'], [/gift/, 'gift'],
+  [/contact|\bwho\b|\bwith\b|provider|friend|person|people|\bfrom\b/, 'user'], [/phone/, 'phone'],
+  [/views?\b|likes?\b|comments?\b|shares?\b|saves?\b|follow|completion|reach/, 'chart'], [/\bpost|platform|channel|content|format|\bhook\b/, 'clapper'],
+  [/recipe|\bmeals?\b|food|\bate\b|\beat|dish|cuisine/, 'utensils'], [/portion|serving/, 'bowl'], [/how much|\bleft\b|\bamount\b|minimum/, 'jar'],
+  [/price|cost|\bpaid\b|budget|saved|limit|potgoal|money/, 'euro'], [/iban|account|\bcard/, 'card'],
+  [/done|finished|achieved|reached|tried|eaten|came true|\bown\b|have this/, 'checkc'], [/\bactive\b/, 'zap'], [/second|used|repeat|again/, 'repeat'],
+  [/note|why|about|summary|spec|pros|cons|story|caption|\btext\b|tips?\b/, 'note'], [/status|state|stage|level/, 'chart'], [/\btags?\b|label/, 'tag'],
+  [/travel|\bcar\b|drive/, 'car'], [/water|drink/, 'drop'], [/plant/, 'plant'], [/clean|chore/, 'broom'], [/rating|score/, 'star'], [/\btype\b|\bkind\b|\bform\b/, 'grid']
+];
+const FX_TIC = { text: 'pen', long: 'note', url: 'link', money: 'euro', rel: 'link', time: 'clock', num: 'hash', select: 'list', multi: 'list', check: 'checkc', rating: 'star', date: 'calendar' };
+const fxFieldIc = f => { if (f.icon && icOf(f.icon)) return f.icon; const s = norm(`${f.k} ${noEmo(f.label || '')}`).replace(/([a-z])([A-Z])/g, '$1 $2'); for (const [re, n] of FX_FIC) if (re.test(s) && icOf(n)) return n; return FX_TIC[f.type] || 'dot'; };
+// a line icon per option, by name (the field icon when nothing fits)
+const FX_OIC = [
+  [/autumn|herfst|\bfall\b/, 'leaf'], [/winter/, 'snow'], [/spring|lente/, 'flower'], [/summer|zomer/, 'sun'],
+  [/^gym|sportschool/, 'dumbbell'], [/thuis|^home\b|at home/, 'house'], [/buiten|outside|outdoor/, 'tree'], [/studio/, 'yoga'],
+  [/^need/, 'target'], [/^want/, 'heart'], [/^dream/, 'sparkles'], [/\bsale\b|uitverkoop/, 'tag'], [/kerst|christmas/, 'tree'], [/verjaardag|birthday/, 'cake'],
+  [/sinterklaas/, 'gift'], [/black friday/, 'zap'], [/just wait|^wait/, 'hourglass'],
+  [/not using|niet/, 'pause'], [/use up|opmaken/, 'hourglass'], [/in use|^using|gebruik/, 'checkc'], [/^later/, 'clock'],
+  [/donat|give away|given away|gift|cadeau/, 'gift'], [/\bsold\b|\bsell|verko/, 'cash'], [/toss|trash/, 'trash'], [/broken|kapot|repair/, 'wrench'],
+  [/shoe|schoen|sneaker/, 'shoe'], [/^new\b|^nieuw/, 'sparkles'], [/second|tweedehands/, 'repeat'],
+  [/morning|ochtend/, 'sunrise'], [/afternoon|middag/, 'sun'], [/evening|night|avond/, 'moon'],
+  [/breakfast|ontbijt/, 'coffee'], [/lunch/, 'bowl'], [/dinner|diner/, 'utensils'], [/snack/, 'apple'],
+  [/vriezer|freezer|frozen|diepvries/, 'snow'], [/koelkast|fridge/, 'box'], [/voorraad|pantry|\bkast/, 'box'], [/broodtrommel|bread|brood/, 'bread'], [/fruit/, 'apple'], [/kelder|berging/, 'door'],
+  [/groente|vegetable|\bveg/, 'carrot'], [/vlees|meat|\bkip\b|chicken/, 'meat'], [/\bvis\b|fish/, 'fish'], [/kaas|cheese|zuivel|dairy/, 'cheese'], [/melk|milk/, 'milk'], [/\bei\b|eieren|\begg/, 'egg'],
+  [/pasta|rijst|rice|graan|grain/, 'wheat'], [/wijn|wine/, 'wine'], [/koffie|coffee/, 'coffee'], [/\bthee\b|\btea\b/, 'cup'],
+  [/zoet|sweet|snoep|koek/, 'cookie'], [/pittig|spicy/, 'flame'], [/zuur|sour|\bfris\b|fresh/, 'drop'], [/hartig|savou?ry|umami/, 'bowl'], [/bitter/, 'coffee'],
+  [/gekookt|boil/, 'pot'], [/gebakken|fried|\bbake/, 'pan'], [/geroosterd|roast|oven/, 'flame'], [/airfryer/, 'wind'],
+  [/^yes\b|^ja\b/, 'checkc'], [/^no\b|^nee\b/, 'xc'], [/leeg|empty|\blow\b|\blaag\b/, 'batterylow'], [/\bvol\b|\bfull\b|\boké\b|\bok\b|\bhigh\b|\bhoog\b/, 'battery'],
+  [/cos[yi]|knus/, 'candle'], [/funny|grappig/, 'face5'], [/\bbold\b/, 'zap'], [/\bsoft\b|zacht/, 'feather'], [/clean/, 'sparkles'],
+  [/grwm|make.?up/, 'lipstick'], [/ootd|outfit/, 'shirt'], [/recipe|recept/, 'pan'], [/haul/, 'bag'], [/vlog|video/, 'video'], [/tutorial|how.?to/, 'bookopen'],
+  [/inspir/, 'bulb'], [/educat/, 'grad'], [/entertain/, 'party'], [/photo|foto/, 'camera'], [/\bpdf\b|paper|papier/, 'doc'], [/cloud/, 'cloud'],
+  [/cardio|\brun|hardlop/, 'run'], [/kracht|strength/, 'dumbbell'], [/rustig|\bcalm|\brest\b/, 'yoga'], [/mobili|stretch/, 'stretch'], [/warm/, 'flame'], [/foam|roll/, 'circle'],
+  [/walk|wandel/, 'walk'], [/bike|fiets/, 'bike'], [/swim|zwem/, 'swim'], [/yoga|pilates/, 'yoga'],
+  [/matte|\bmat\b/, 'circle'], [/dewy/, 'drop'], [/satin/, 'sparkles'], [/natural|naturel/, 'leaf'], [/vegan/, 'leaf'], [/vrij\b|free\b/, 'ban'], [/cruelty/, 'heart'],
+  [/retinol|niacinamide|vitamin|\baha\b|\bbha\b|ceramide|hyalur|peptide|acid/, 'flask'], [/\bspf\b/, 'sun'],
+  [/\bskin|huid/, 'lotion'], [/\bhair|\bhaar/, 'brush'], [/\bnail|nagel/, 'polish'],
+  [/office|\bwork|\bwerk/, 'briefcase'], [/school|study|studie/, 'grad'], [/friend|vriend|family|familie/, 'users'], [/party|feest/, 'party'], [/travel|\breis|\btrip|vakantie/, 'plane'],
+  [/tiktok|instagram|youtube|social/, 'clapper'], [/week|month|maand|\bdays?\b|\bdag|year|jaar/, 'calendar']
+];
+const fxOptIc = o => { const s = norm(noEmo(o)); if (!s) return ''; for (const [re, n] of FX_OIC) if (re.test(s) && icOf(n)) return n; return ''; };
+const fxLab = f => noEmo(f.label || '') || 'Score';
+const FX_HEX = Object.fromEntries(VF_COLORS.map(([n, h]) => [norm(n), h]));
+// the field types that become a tile in the CHOICES grid, and the special ones that stay as they are
+const FX_GRID = f => ((f.type === 'select' || f.type === 'multi') && !f.seg) || f.type === 'rating';
+const FX_SPECIAL = new Set(['ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist']);
+const fxKind = f => FX_GRID(f) ? 'grid' : f.type === 'check' ? 'yn' : f.type === 'num' ? 'num' : f.type === 'date' ? 'date' : f.type === 'photo' || f.type === 'pphoto' ? 'photo' : FX_SPECIAL.has(f.type) ? 'special' : 'card';
+// dates: a calendar card (month on a red band, the day big, the date in words); a tap opens the phone's own date picker
+const FX_FUT = /expir|best|\bdue\b|until|\bend\b|pay ?by|trial|remind|deadline|\bnext\b|return|valid|renew|frozen|plan/;
+const fxQuick = f => FX_FUT.test(norm(`${f.k} ${f.label}`).replace(/([a-z])([A-Z])/g, '$1 $2')) ? 'future' : 'today';
+const fxdView = (v, label, q) => {
+  const t = today(), chips = q === 'future' ? [['Today', t], ['+1 week', addDays(t, 7)]] : v ? [] : [['Today', t]];
+  const cal = v ? `<span class="fxd-cal"><i>${esc(fromISO(v).toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</i><b>${+v.slice(8, 10)}</b></span>` : `<span class="fxd-cal none"><i></i><b>${svg(IC.calendar)}</b></span>`;
+  return `${cal}<span class="fxd-t">${label ? `<em>${esc(label)}</em>` : ''}<b>${v ? esc(vfDay(v)) : 'Pick a date'}</b></span>${chips.length ? `<span class="fxd-q">${chips.map(([l, d]) => `<button type="button" class="fxd-chip" data-fxday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}</span>` : ''}`;
+};
+function fxDateHTML({ id = '', k = '', value = '', label = '', quick = 'today', attrs = '' } = {}) {
+  const v = VF_ISO.test(String(value || '').slice(0, 10)) ? String(value).slice(0, 10) : '';
+  return `<div class="fxdate${v ? '' : ' fx-empty'}" data-fxdate data-q="${quick}" data-label="${esc(label)}"><input type="date" class="fxd-in"${id ? ` id="${esc(id)}"` : ''}${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" aria-label="${esc(label || 'Date')}" ${attrs}><div class="fxd-view">${fxdView(v, label, quick)}</div></div>`;
+}
+const fxdDraw = box => { if (!box) return; const v = VF_ISO.test(VF_VAL.get.call(box.querySelector('.fxd-in'))) ? VF_VAL.get.call(box.querySelector('.fxd-in')) : ''; box.classList.toggle('fx-empty', !v); box.querySelector('.fxd-view').innerHTML = fxdView(v, box.dataset.label, box.dataset.q); };
+document.addEventListener('click', e => {
+  const box = e.target.closest?.('.fxdate'); if (!box) return; const inp = box.querySelector('.fxd-in');
+  const c = e.target.closest('[data-fxday]'); if (c) { e.preventDefault(); VF_VAL.set.call(inp, c.dataset.fxday); fxdDraw(box); vfFire(inp); return; }
+  if (e.target === inp) { try { inp.showPicker?.(); } catch { } }
+});
+document.addEventListener('input', e => { if (e.target?.classList?.contains('fxd-in')) fxdDraw(e.target.closest('.fxdate')); });
+// numbers: the label small, then −, the number (still typed for decimals), +, +5
+const fxNum = (f, v, D) => { const id = 'lf-' + f.k, vs = v == null || v === '' ? '' : String(v).replace('.', ',');
+  return `<label class="fx-nl" for="${id}">${esc(noEmo(f.label))}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${estNote(D, f.k)}</label>` + countHTML({ id, k: f.k, value: vs, step: f.step || 1, min: f.min ?? (f.neg ? -1e9 : 0), label: f.label, five: 1 }); };
+// a score as a small picture in its tile: a ring, plates, level bars or a coloured number
+const fxScoreMini = (kind, x) => { const st = SCORE_STYLE(kind), n = x || 0;
+  if (st === 'ring') return `<span class="sring sm ${x ? scCls(x) : 'sc0'}" style="--p:${n * 10}"><b>${x ? scFmt(x) : '–'}</b></span>`;
+  if (st === 'plates') return `<span class="fx-ic fx-mini" style="--fc:var(--accent)"><svg viewBox="0 0 30 12" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<circle cx="${3 + i * 6}" cy="6" r="2.6" ${n / 2 >= i + .75 ? 'fill="currentColor"' : n / 2 >= i + .25 ? 'fill="currentColor" fill-opacity=".45"' : 'fill="none"'} stroke="currentColor" stroke-width="1.2"/>`).join('')}</svg></span>`;
+  if (st === 'bars') return `<span class="fx-ic fx-mini" style="--fc:var(--accent)"><svg viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<rect x="${1 + i * 6}" y="${14 - (4 + i * 2.5)}" width="4" height="${4 + i * 2.5}" rx="1" ${n / 2 >= i + .5 ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1"'}/>`).join('')}</svg></span>`;
+  return `<span class="fx-pill ${x ? scCls(x) : 'sc0'}">${x ? scFmt(x) : '–'}</span>`; };
+function fxTile(kind, f, D) {
+  const v = D[f.k], fi = fxFieldIc(f), c = fxCol(f.k);
+  if (f.type === 'rating') { const x = sc10(v); return `<button type="button" class="fx-tile fx-ch" data-fxt="${f.k}" aria-expanded="false">${fxScoreMini(kind, x)}<em>${esc(fxLab(f))}</em><b class="${x ? '' : 'none'}">${x ? `${scFmt(x)}<small>/10</small>` : 'Add'}</b></button>`; }
+  const sel = [].concat(v ?? []).filter(x => x !== '' && x != null), show = o => noEmo(f.show ? f.show(o) : o) || String(o);
+  const oi = sel.length ? fxOptIc(show(sel[0])) || fxOptIc(String(sel[0])) : '';
+  return `<button type="button" class="fx-tile fx-ch" data-fxt="${f.k}" aria-expanded="false">${fxPic(oi || fi, c)}<em>${esc(fxLab(f))}</em><b class="${sel.length ? '' : 'none'}">${sel.length ? esc(show(sel[0])) + (sel.length > 1 ? ` <i>+${sel.length - 1}</i>` : '') : 'Add'}</b></button>`;
+}
+// the options of one choice, in the panel under its row: up to 8 as icon tiles, longer lists as chips, colours with their dots
+function fxPanel(kind, f, D) {
+  if (f.type === 'rating') return fieldInner(kind, f, D);
+  const v = D[f.k];
+  if (f.dep && !D?.[f.dep] && !v) return `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
+  const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
+  const show = o => noEmo(f.show ? f.show(o) : o) || String(o), multi = f.type === 'multi', fi = fxFieldIc(f), c = fxCol(f.k);
+  const add = f.show ? '' : `<input class="laddopt fx-add" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add your own" aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
+  const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const s = recs('shops').find(x => norm(x.name) === norm(o)); return s?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(s.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
+  const isCol = COLOR_K.test(f.k) || (opts.length > 2 && opts.filter(o => FX_HEX[norm(o)]).length >= opts.length * .6);
+  const chip = o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${isCol && FX_HEX[norm(o)] ? `<i class="fx-dot" style="background:${FX_HEX[norm(o)]}"></i>` : ''}${lg(o)}${esc(show(o))}</button>`;
+  let body;
+  if (!opts.length) body = `<div class="fx-chips">${add || '<span class="lnone">No options yet.</span>'}</div>`;
+  else if (opts.length <= 8 && !isCol) body = `<div class="fx-otiles">${opts.map(o => { const on = sel.includes(o); return `<button type="button" class="fx-otile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxOptIc(show(o)) || fxOptIc(String(o)) || fi, c)}<span>${esc(show(o))}</span></button>`; }).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
+  else if (opts.length > 60) body = `<div class="fx-chips">${sel.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(show(o))} ×</button>`).join('')}</div><div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${multi ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${!multi && sel.includes(o) ? 'selected' : ''}>${esc(show(o))}</option>`).join('')}</select>${add}</div>`;
+  else body = `<div class="fx-chips">${opts.map(chip).join('')}${add}</div>`;
+  return body + (multi ? '<div class="fx-pfoot"><button type="button" class="btn small primary" data-fxdone>Done</button></div>' : '');
+}
+// her own yes/no per kind (prefs.ownFlags[kind] = [{ k, label, icon }]); a record keeps the ones that are on in ownFlags
+const FX_OWN_IC = ['star', 'heart', 'house', 'leaf', 'flame', 'snow', 'sparkles', 'gift', 'tag', 'checkc', 'bell', 'pin'];
+const fxOwnDefs = kind => [].concat(C?.prefs?.().ownFlags?.[kind] || []).filter(x => x?.k && x.label);
+const fxOwnTile = (x, D) => { const on = [].concat(D.ownFlags || []).includes(x.k); return `<button type="button" class="fx-tile fx-yn" data-ownflag="${esc(x.k)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(icOf(x.icon) ? x.icon : 'star', fxCol(x.k))}<b>${esc(x.label)}</b></button>`; };
+const fxOwnCells = (kind, D) => fxOwnDefs(kind).map(x => `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`).join('')
+  + `<div class="fx-cell" data-fxownadd><button type="button" class="fx-tile fx-yn fx-addown" data-fxt="__own" aria-expanded="false">${fxPic('plus', 'var(--accent)')}<em>Add your own</em><b>yes/no</b></button></div>`;
+const fxOwnPanel = () => `<div class="fx-ownform"><input class="finp" data-fxownname placeholder="Name it, e.g. Homemade" aria-label="Name of your own yes/no" autocomplete="off" enterkeyhint="done">
+  <div class="fx-icpick" role="group" aria-label="Icon">${FX_OWN_IC.map((n, i) => `<button type="button" data-fxownic="${n}" aria-pressed="${!i}" aria-label="${n}">${fxPic(n, fxCol(n))}</button>`).join('')}</div>
+  <div class="fx-pfoot"><button type="button" class="btn small" data-fxdone>Cancel</button><button type="button" class="btn small primary" data-fxownsave>Add</button></div></div>`;
+// what one field shows inside its place in the form
+function fxInner(kind, f, D) {
+  const t = fxKind(f);
+  if (t === 'grid') return fxTile(kind, f, D);
+  if (t === 'yn') { const on = !!D[f.k]; return `<button type="button" class="fx-tile fx-yn" data-chk="${f.k}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxFieldIc(f), fxCol(f.k))}<b>${esc(noEmo(f.label))}</b></button>`; }
+  if (t === 'num') return fxNum(f, D[f.k], D);
+  if (t === 'date') return fxDateHTML({ id: 'lf-' + f.k, k: f.k, value: D[f.k], label: noEmo(f.label), quick: fxQuick(f) }) + estNote(D, f.k);
+  if (t === 'card') return fxPic(fxFieldIc(f), fxCol(f.k)) + fieldInner(kind, f, D);
+  return fieldInner(kind, f, D);
+}
+// the wrapper of one field: its data-f stays, so redraw, hide-when and guesses keep working
+const fxCell = (kind, f, D) => { const t = fxKind(f), hid = f.when && !f.when(D) ? 'hidden' : '';
+  const cls = t === 'grid' || t === 'yn' ? 'fx-cell' : t === 'card' ? `field fx-card ${f.half && f.type !== 'long' ? 'fx-half' : 'full'}` : t === 'special' ? `field ${f.half && f.type !== 'rating' ? '' : 'full'}` : `field full fx-${t}`;
+  return `<div class="${cls}" data-f="${f.k}" ${hid}>${fxInner(kind, f, D)}</div>`; };
+// one part of the form (in front, or under More): photo, DETAILS, NUMBERS, CHOICES, YES / NO
+function fxSections(kind, list, D, front) {
+  const by = t => list.filter(f => fxKind(f) === t), ph = by('photo'), nums = by('num'), ch = by('grid'), yn = by('yn');
+  const det = list.filter(f => !['photo', 'num', 'grid', 'yn'].includes(fxKind(f))), cell = f => fxCell(kind, f, D);
+  return `${ph.length ? `<div class="form fx-photo">${ph.map(cell).join('')}</div>` : ''}
+    ${det.length ? `<h4 class="fx-h">Details</h4><div class="form fx-det">${det.map(cell).join('')}</div>` : ''}
+    ${nums.length ? `<h4 class="fx-h">Numbers</h4><div class="form fx-nums">${nums.map(cell).join('')}</div>` : ''}
+    ${ch.length ? `<h4 class="fx-h">Choices</h4><div class="fx-grid">${ch.map(cell).join('')}</div>` : ''}
+    ${yn.length || front ? `<h4 class="fx-h">Yes / no</h4><div class="fx-grid fx-yng">${yn.map(cell).join('')}${front ? fxOwnCells(kind, D) : ''}</div>` : ''}`;
+}
+// rows of three (a lone last tile spans its row, two share it); two short cards side by side, a lone one takes the row
+function fxLayout(sh) {
+  for (const g of sh.querySelectorAll('.fx-grid')) {
+    const cells = [...g.children].filter(x => x.classList.contains('fx-cell') && !x.hidden), n = cells.length, rem = n % 3;
+    cells.forEach((x, i) => { x.classList.toggle('fx-w6', rem === 1 && i === n - 1); x.classList.toggle('fx-w3', rem === 2 && i >= n - 2); });
+    const p = g.querySelector(':scope > .fx-panel');
+    if (p) { const i = cells.findIndex(x => x.querySelector(`[data-fxt="${p.dataset.fxp}"]`)); if (i < 0) p.remove(); else { const end = cells[Math.min(n - 1, Math.floor(i / 3) * 3 + 2)]; if (end.nextElementSibling !== p) end.after(p); } }
+  }
+  for (const d of sh.querySelectorAll('.fx-det')) { let open = null;
+    for (const x of d.children) { if (x.hidden) continue; x.classList.remove('fx-solo');
+      if (x.classList.contains('fx-half')) { if (open) open = null; else open = x; } else if (open) { open.classList.add('fx-solo'); open = null; } }
+    if (open) open.classList.add('fx-solo'); }
+  for (const h of sh.querySelectorAll('.fx-h')) { const box = h.nextElementSibling; h.hidden = !box || ![...box.children].some(x => !x.hidden); }
+}
+// the editor's tiles and panels: one panel open at a time, right below the row of its tile
+function fxSetup(sh, kind, D, fdef, redraw) {
+  const tileOf = k => sh.querySelector(`[data-fxt="${k}"]`);
+  const close = () => { sh.querySelectorAll('.fx-panel').forEach(p => p.remove()); sh.querySelectorAll('[data-fxt][aria-expanded="true"]').forEach(t => { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); }); };
+  const open = k => { close(); const t = tileOf(k); if (!t) return; const p = document.createElement('div'); p.className = 'fx-panel'; p.dataset.fxp = k;
+    p.innerHTML = k === '__own' ? fxOwnPanel() : fxPanel(kind, fdef(k), D); t.closest('.fx-grid').append(p); t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); fxLayout(sh); fillSigned(p);
+    setTimeout(() => p.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); if (k === '__own') setTimeout(() => p.querySelector('input')?.focus(), 60); };
+  const after = k => { const p = sh.querySelector(`.fx-panel[data-fxp="${k}"]`); if (p) { p.innerHTML = fxPanel(kind, fdef(k), D); fillSigned(p); const t = tileOf(k); if (t) { t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); } } fxLayout(sh); };
+  sh.addEventListener('click', async e => {
+    const t = e.target.closest('[data-fxt]'); if (t) { const k = t.dataset.fxt; if (t.getAttribute('aria-expanded') === 'true') close(); else open(k); return; }
+    if (e.target.closest('[data-fxdone]')) { const k = e.target.closest('.fx-panel')?.dataset.fxp; close(); tileOf(k)?.focus({ preventScroll: true }); return; }
+    // one choice closes its panel on a pick (after the editor stored it)
+    const o = e.target.closest('.fx-panel [data-opt]'); if (o && fdef(o.dataset.opt)?.type === 'select') setTimeout(close);
+    const of = e.target.closest('[data-ownflag]'); if (of) { const a = new Set([].concat(D.ownFlags || [])); a.has(of.dataset.ownflag) ? a.delete(of.dataset.ownflag) : a.add(of.dataset.ownflag); D.ownFlags = [...a];
+      const x = fxOwnDefs(kind).find(y => y.k === of.dataset.ownflag); if (x) of.outerHTML = fxOwnTile(x, D); return; }
+    const ic = e.target.closest('[data-fxownic]'); if (ic) { ic.parentElement.querySelectorAll('[data-fxownic]').forEach(b => b.setAttribute('aria-pressed', b === ic)); return; }
+    if (e.target.closest('[data-fxownsave]')) {
+      const p = e.target.closest('.fx-panel'), label = noEmo(p.querySelector('[data-fxownname]').value).slice(0, 40); if (!label) { p.querySelector('[data-fxownname]').focus(); return; }
+      const icon = p.querySelector('[data-fxownic][aria-pressed="true"]')?.dataset.fxownic || 'star', list = fxOwnDefs(kind);
+      let x = list.find(y => norm(y.label) === norm(label));
+      if (!x) { const base = 'own_' + (norm(label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'flag'); let k = base, i = 2; while (list.some(y => y.k === k)) k = base + '_' + i++; x = { k, label, icon }; }
+      D.ownFlags = [...new Set([...[].concat(D.ownFlags || []), x.k])];
+      try { if (!list.includes(x)) await C.savePrefs({ ownFlags: { ...(C.prefs().ownFlags || {}), [kind]: [...list, x] } }); } catch { C.toast('Could not save. Try again.'); return; }
+      close(); const g = sh.querySelector('[data-fxownadd]'); if (g && !sh.querySelector(`[data-fxown="${x.k}"]`)) g.insertAdjacentHTML('beforebegin', `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`); fxLayout(sh); return;
+    }
+  });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-fxownname]')) { e.preventDefault(); e.target.closest('.fx-panel')?.querySelector('[data-fxownsave]')?.click(); } });
+  // the words and quick amounts under a card only show while you are in it
+  sh.addEventListener('focusin', e => { const c = e.target.closest?.('.fx-card'); if (c) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+  sh.addEventListener('focusout', e => { const c = e.target.closest?.('.fx-card'); if (c) c._fxT = setTimeout(() => { if (!c.contains(document.activeElement)) c.classList.remove('fx-focus'); }, 400); });
+  sh.addEventListener('pointerdown', e => { const c = e.target.closest?.('.fx-card'); if (c) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+  fxLayout(sh);
+  return { after, layout: () => fxLayout(sh), close };
+}
+// the Closet form (index.html) gets the same cards: every field with a label right above its own text input
+function fxCards(root) {
+  for (const fl of root.querySelectorAll('.field:not(.fx-card)')) {
+    const lab = fl.querySelector(':scope > label[for]'), t = lab && root.querySelector('#' + CSS.escape(lab.htmlFor)), nx = lab?.nextElementSibling;
+    if (!t || !nx || !(nx === t || nx.contains(t)) || !t.matches('input:not([type=hidden]):not([type=date]):not([type=checkbox]):not([type=file]), textarea') || t.closest('.vcount')) continue;
+    fl.classList.add('fx-card'); if (!fl.classList.contains('full')) fl.classList.add('fx-half');
+    fl.insertAdjacentHTML('afterbegin', fxPic(fxFieldIc({ k: t.id.replace(/^f-/, ''), label: lab.textContent, type: t.tagName === 'TEXTAREA' ? 'long' : 'text' }), fxCol(t.id)));
+  }
+  root.querySelectorAll('.form').forEach(f => f.classList.add('fx-det'));
+  fxLayout(root);
+}
+// tapping a card in the Closet form goes to its field, and the words under it show while you are in it
+document.addEventListener('focusin', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+document.addEventListener('focusout', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) c._fxT = setTimeout(() => { if (!c.contains(document.activeElement)) c.classList.remove('fx-focus'); }, 400); });
+document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+// a tap anywhere on a card goes to its field
+document.addEventListener('click', e => { const c = e.target.closest?.('.fx-card'); if (!c || e.target.closest('input, textarea, select, button, a, label')) return; c.querySelector('input:not([type=hidden]):not([type=file]), textarea')?.focus(); });
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
 const VOICE = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 let micRec = null;
@@ -10386,6 +10849,9 @@ function fieldGuess(kind, k, val, D, self) {
   // 2. her sort rules, then words the app knows
   if (kind === 'ftx' && k === 'name') put('category', ruleFor(val)?.category);
   if (kind === 'ingredients' && k === 'name') { const ty = ingGuess(val), cat = ty && Object.values(CAT_NL.ingredients).find(c => (ING_TYPES[c] || []).includes(ty)); if (cat) { put('category', cat); if ((out.category || D.category) === cat) put('type', ty); } }
+  // fresh produce: the months it is usually in season here, as a suggestion
+  if (kind === 'ingredients' && k === 'name') { const ms = seasonGuess(val, out.type || D.type || ingGuess(val)); if (ms.length && ms.length < 12) put('season', ms); }
+  if (kind === 'recipes' && k === 'name') { const ms = recSeasonGuess({ ...D, name: val }); if (ms.length && ms.length < 12) put('season', ms); }
   if (kind === 'beauty') {
     const by = k === 'brand' ? recs('beauty').filter(x => x.id !== self && norm(x.brand) === t && x.type) : [];
     const ty = k === 'name' ? BEAUTY_GUESS.find(([re]) => re.test(t))?.[1] : by.length && by.every(x => x.type === by[0].type) ? by[0].type : '';
@@ -10393,7 +10859,14 @@ function fieldGuess(kind, k, val, D, self) {
   }
   return Object.entries(out).slice(0, 3).map(([kk, v]) => ({ k: kk, v }));
 }
-const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.v}`; };
+const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.k === 'season' ? monthsTxt(g.v) : [].concat(g.v).join(', ')}`; };
+// months as short ranges: Jun to Apr, or Apr to Jun and Sep to Oct
+function monthsTxt(ms) {
+  const on = new Set([].concat(ms || []).map(m => MONTHS.indexOf(m)).filter(i => i >= 0)); if (!on.size) return ''; if (on.size === 12) return 'all year';
+  const start = [...Array(12).keys()].find(i => on.has(i) && !on.has((i + 11) % 12)), out = [];
+  for (let k = 0, i = start; k < 12; k++, i = (i + 1) % 12) if (on.has(i) && !on.has((i + 11) % 12)) { let j = i; while (on.has((j + 1) % 12) && (j + 1) % 12 !== i) j = (j + 1) % 12; out.push(i === j ? MONTHS[i] : `${MONTHS[i]} to ${MONTHS[j]}`); }
+  return out.join(', ');
+}
 const guessChip = (kind, k, gs) => gs.length ? `<button type="button" class="chip lguessb" data-guessok="${k}">✨ ${esc(gs.map(g => guessLabel(kind, g)).join(' · '))}? <b>✓</b></button><button type="button" class="iconbtn small lguessx" data-guessx="${k}" aria-label="Not this">✕</button>` : '';
 
 /* her own form: per kind, each field Show (in front), More (in the fold) or Hide, in her own order. Saved in
@@ -10495,15 +10968,16 @@ function openEditor(kind, id, preset = {}) {
   useFormFix(kind, r, D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
-  const formBody = () => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+  const formBody = () => {
     // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
     const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
     const main = [], more = [];
     // her own form (Edit this form): her order and places; a hidden field only comes back (under More) when it has something in it
     if (formCfg(kind)) for (const x of formOrder(kind)) { const p = formPlace(kind, x); if (p === 'show') main.push(x.f); else if (p === 'more' || has(x.f)) more.push(x.f); }
-    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type)) ? main : more).push(f));
+    // choices and yes/no are small tiles now, so they stay in front (unless she moved them herself)
+    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type) || ['grid', 'yn', 'date'].includes(fxKind(f))) ? main : more).push(f));
       if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
-    return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
+    return `<div class="fx-form">${fxSections(kind, main, D, true)}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="fx-form">${fxSections(kind, more, D, false)}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
     body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
@@ -10512,7 +10986,8 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
+  const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -10597,7 +11072,7 @@ function openEditor(kind, id, preset = {}) {
     // a guess under another field that is now answered goes too
     if (ok) sh.querySelectorAll('.lguess').forEach(b => { const f = b.closest('[data-f]')?.dataset.f; if (f) guessDraw(f); });
   });
-  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); } };
+  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); fx.layout(); } };
   // a word picked under the "+ Add" of a choice or the search of a link to another list counts as Enter
   sh.addEventListener('sugpick', e => {
     const t = e.target, v = e.detail;
@@ -10699,7 +11174,7 @@ function openEditor(kind, id, preset = {}) {
     const pl = e.target.closest('[data-picklook]'); if (pl) { D.look = pl.dataset.picklook; drawPostKit(); return; }
     if (e.target.closest('[data-lookx]')) { delete D.look; drawPostKit(); return; }
     if (kind === 'posts' && e.target.closest('[data-opt="format"], [data-relpick="pillar"], [data-relx="pillar"]')) setTimeout(drawPostKit);
-    const dop = e.target.closest('[data-opt]'); if (dop) for (const df of (KINDS[kind]?.fields || []).filter(x => x.dep === dop.dataset.opt)) setTimeout(() => { const ok = (df.depOpts?.[D[df.dep]] || []).includes(D[df.k]) || recs(kind).some(r => r[df.dep] === D[df.dep] && r[df.k] === D[df.k]); if (D[df.k] && !ok) delete D[df.k]; redraw(df.k); });
+    const dop = e.target.closest('[data-opt]'); if (dop) for (const df of (KINDS[kind]?.fields || []).filter(x => x.dep === dop.dataset.opt)) setTimeout(() => { const ok = x => (df.depOpts?.[D[df.dep]] || []).includes(x) || recs(kind).some(r => r[df.dep] === D[df.dep] && [].concat(r[df.k] || []).includes(x)); if (Array.isArray(D[df.k])) D[df.k] = D[df.k].filter(ok); else if (D[df.k] && !ok(D[df.k])) delete D[df.k]; redraw(df.k); });
   });
   sh.addEventListener('click', e => {
     if (e.target.closest('[data-iladd], [data-iladdh]')) { const h = !!e.target.closest('[data-iladdh]'); D.ilines = [...(D.ilines || []), h ? { h: '' } : { q: '', u: '', n: '', note: '' }]; redraw('ilines'); sh.querySelector(`[data-il="${D.ilines.length - 1}"][data-ik="${h ? 'h' : 'q'}"]`)?.focus(); return; }
@@ -10799,7 +11274,7 @@ function openEditor(kind, id, preset = {}) {
         const out = {}; for (const [k, v] of Object.entries(D)) if (!k.startsWith('_') && v !== '' && v != null && !(Array.isArray(v) && !v.length && !['amDays', 'pmDays'].includes(k))) out[k] = v;
         if (out.name) out.name = String(out.name).trim();
         if (kind === 'ingredients' && !out.type && ingGuess(out.name)) out.type = ingGuess(out.name);
-        if (kind === 'ingredients') { if (!out.form && ingForm(out)) out.form = ingForm(out); if (!out.variety && ingVariant(out)) out.variety = ingVariant(out); }
+        if (kind === 'ingredients') { if (typeof out.variety === 'string') out.variety = [out.variety]; if (!out.form && ingForm(out)) out.form = ingForm(out); if (![].concat(out.variety || []).filter(Boolean).length && ingVariant(out)) out.variety = [ingVariant(out)]; }
         if (kind === 'recipes') recipeBeforeSave(out);
         if (kind === 'ftx') await buysBeforeSave(out);
         // a receipt photo with no products yet: the night round reads it into products and prices
@@ -11155,9 +11630,12 @@ function pillBox() {
 function wishTopHTML() {
   const all = allWishes().filter(w => w.kind === 'wishes' || w.closet), top = [...all].sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.prio || 0) - (a.prio || 0)).slice(0, 3);
   const drops = recs('wishes').filter(w => num(w.origPrice) && num(w.price) && num(w.price) < num(w.origPrice) && !['Bought', 'Dropped'].includes(w.status)).slice(0, 3);
+  // her price alert reached: the price check, a deal or the saved price is at or below her amount
+  const hits = recs('wishes').map(w => [w, atPrice(w)]).filter(x => x[1]).slice(0, 3);
   const y = today().slice(0, 4), saved = wishHistory().filter(h => h.out === 'dropped' && String(h.date || '').startsWith(y)).reduce((n, h) => n + (h.price || 0), 0);
-  if (!top.length && !drops.length && !saved) return '';
+  if (!top.length && !drops.length && !hits.length && !saved) return '';
   return `<section class="panel wtop3"><div class="lph3"><h3 class="mh">This month I really want</h3></div>${top.length ? `<div class="w3">${top.map((w, i) => `<button class="w3i" ${w.closet ? 'data-act="go" data-v="wishlist"' : `data-act="open" data-id="${w.id}"`}><span class="w3ph">${w.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(w)})">${itemEmo({ name: w.name, kind: 'wishes' })}</span>`}<i>${i + 1}</i></span><b>${esc(w.name)}</b><small>${w.price ? eur(w.price) : ''}</small></button>`).join('')}</div>` : ''}
+    ${hits.length ? `<p class="dline" data-walert><span>🎯 At your price</span><b>${hits.map(([w, h]) => `${esc(titleOf(w))} ${eur(h.price)} (alert ${eur(wishAlert(w))})`).join(', ')}</b></p>` : ''}
     ${drops.length ? `<p class="dline"><span>Price dropped</span><b>${drops.map(w => `${esc(titleOf(w))} ${eur(num(w.origPrice))} → ${eur(num(w.price))}`).join(', ')}</b></p>` : ''}
     ${saved ? `<p class="dline"><span>Let go this year</span><b>${eur(saved)} saved by not buying</b></p>` : ''}</section>`;
 }
@@ -14605,7 +15083,7 @@ function admDocKind(r) {
 }
 function admRadar() {
   const t = today(), out = [];
-  for (const d of recs('documents')) if (d.expires && !d.archived) { const k = admDocKind(d); out.push({ r: d, date: d.expires, name: d.name || 'Document', ...k, warn: k.id ? 182 : 91, ahead: k.id ? 122 : 91 }); }
+  for (const d of recs('documents')) if (d.expires && !d.archived) { const k = admDocKind(d); out.push({ r: d, date: d.expires, name: d.name || 'Document', ...k, warn: docWarn(d, k), ahead: DOC_REMIND[d.remind] ?? (k.id ? 122 : 91) }); }
   for (const i of recs('insurance')) if (i.renews && i.status !== 'Stopped') out.push({ r: i, date: i.renews, name: i.name || 'Insurance', emo: '🛡️', label: i.name || 'insurance', warn: 91, ahead: 91, notice: i.notice });
   for (const b of recs('fbills')) if (b.ends && b.active !== false) out.push({ r: b, date: b.ends, name: b.name || 'Contract', emo: b.emoji || '📝', label: b.name || 'contract', warn: 91, ahead: 91 });
   return out.filter(x => x.date >= addDays(t, -60)).sort((a, b) => a.date.localeCompare(b.date));
@@ -16448,9 +16926,13 @@ function cvFreeStrip(c) {
 // what she can drop in a free block: a workout, a chore, a meet-up or a saved idea; it lands as a suggestion
 function cvFreePick(d, s, e) {
   const st = { type: 'workout', name: '', ref: '', emoji: '🏋🏾‍♀️', dur: 60, at: s, where: '' };
-  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref]); } };
+  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '', sub = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref, sub]); } };
+    // workouts whose cycle fit suits her phase on that day come first, marked; still only a suggestion
+    let fit = []; try { fit = PHASE_FIT[phaseOnDate(d)] || []; } catch {}
+    const fits = w => fit.includes(w.cycleFit), recent = recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    for (const w of recent.filter(fits)) add(w.name || w.type, '', 'fits your phase');
     for (const r of recs('rtn').filter(r => r.area === 'Workout')) add(titleOf(r), r.id);
-    for (const w of recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))) add(w.name || w.type);
+    for (const w of recent) add(w.name || w.type);
     for (const n of ['Pilates', 'Strength', 'Run', 'Walk', 'Yoga']) add(n); return out.slice(0, 14); };
   const pane = () => {
     const pick = (l, emo) => `<div class="lwrap cvpicks">${l.map(([n, ref, sub]) => `<button type="button" class="chip" data-cvpick="${esc(n)}" data-ref="${esc(ref || '')}" data-emo="${esc(emo)}" aria-pressed="${norm(st.name) === norm(n)}">${esc(n)}${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
@@ -17051,7 +17533,7 @@ function x5DocTile(r) {
 }
 function x5DocsFill(fill) {
   const t = today(), docs = recs('documents').filter(d => !d.archived), ins = recs('insurance').filter(i => i.status !== 'Stopped');
-  const rank = r => { const d = r.kind === 'insurance' ? r.renews : r.expires, k = r.kind === 'documents' && admDocKind(r); return d && diffDays(t, d) <= (k?.id ? 182 : 91) ? 0 : !d && k?.id ? 1 : 2; };
+  const rank = r => { const d = r.kind === 'insurance' ? r.renews : r.expires, k = r.kind === 'documents' && admDocKind(r); return d && diffDays(t, d) <= (k ? docWarn(r, k) : 91) ? 0 : !d && k?.id ? 1 : 2; };
   const all = [...docs, ...ins].sort((a, b) => rank(a) - rank(b) || azCmp(a.name || '', b.name || ''));
   const has = re => docs.some(d => re.test(norm(d.name)));
   const starters = [[/passport|paspoort/, 'Passport'], [/\bid\b|id[ -]?card|id[ -]?kaart|identiteit/, 'ID card']].filter(([re]) => !has(re))
@@ -17589,6 +18071,7 @@ const inciOf = b => ' ' + norm(b.inci || '').replace(/\s+/g, ' ') + ' ';
 // a product's groups: ticked by hand, or found in its ingredient list (only the first part, where amounts still count)
 function groupsOf(b) {
   const own = new Set([].concat(b.actives || []).map(v => (ING_GROUPS.find(g => g.k === v || g.label === v) || {}).k).filter(Boolean));
+  for (const v of [].concat(b.keyIngr || [])) { const k = KEY_INGR.find(x => norm(x[0]) === norm(v))?.[1]; if (k) own.add(k); }
   // the "1% line": after preservatives and thickeners an ingredient is almost always under 1%
   const inci = inciOf(b), parts = inci.split(','), line = parts.findIndex(x => /^\s*(phenoxyethanol|ethylhexylglycerin|xanthan gum|carbomer|disodium edta|sodium hydroxide|allantoin|sodium benzoate|potassium sorbate|chlorphenesin)\s*$/.test(x));
   const cut = parts.slice(0, 30).join(','), front = parts.slice(0, Math.min(15, line < 0 ? 15 : line)).join(',');
@@ -20299,14 +20782,18 @@ function wishDeals(r) {
     return hit >= Math.min(2, ww.length) && (!bw.length || bw.some(w => dw.has(w)) || hit >= 3);
   });
 }
+// her price alert (Dec 2026), or the older "tell me below" amount
+const wishAlert = r => num(r?.priceAlert) ?? num(r?.target);
 function atPrice(r) {
-  const tg = num(r?.target); if (tg == null || !WISHY.wishes(r)) return null;
-  const hits = [], np = num(r.nowPrice);
-  if (np != null && np <= tg && r.checkedAt && Date.now() - r.checkedAt < 2 * PRICE_EVERY + 864e5) hits.push({ price: np, where: hostOf(r.url) || 'the shop page', url: r.url });
+  const tg = wishAlert(r); if (tg == null || !WISHY.wishes(r)) return null;
+  const hits = [], np = num(r.nowPrice), fresh = r.checkedAt && Date.now() - r.checkedAt < 2 * PRICE_EVERY + 864e5;
+  if (np != null && np <= tg && fresh) hits.push({ price: np, where: hostOf(r.url) || 'the shop page', url: r.url });
+  // no fresh price check: the price on the wish itself counts
+  else if (!fresh && num(r.price) != null && num(r.price) > 0 && num(r.price) <= tg) hits.push({ price: num(r.price), where: hostOf(r.url) || r.shop || 'the saved price', url: r.url });
   for (const d of wishDeals(r)) if (num(d.price) <= tg) hits.push({ price: num(d.price), where: `deal at ${d.store || 'a shop'}`, url: d.url || r.url });
   return hits.sort((a, b) => a.price - b.price)[0] || null;
 }
-const priceDue = r => WISHY.wishes(r) && /^https?:\/\//.test(r.url || '') && (num(r.target) != null || r.watch) && (!r.checkedAt || Date.now() - r.checkedAt >= PRICE_EVERY);
+const priceDue = r => WISHY.wishes(r) && /^https?:\/\//.test(r.url || '') && (wishAlert(r) != null || r.watch) && (!r.checkedAt || Date.now() - r.checkedAt >= PRICE_EVERY);
 // on app open, quietly: only when a wish is due, at most 20 at once, each at most once a week
 async function priceWeekly() {
   if (!C?.callFn || L.priceRun || L.missing || !navigator.onLine) return;
@@ -21608,7 +22095,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, generalPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
+  search, openFound, dateTileHTML, fxDateHTML, fxCards, fxLayout, optIc: fxOptIc, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, generalPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,
