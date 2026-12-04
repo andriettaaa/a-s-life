@@ -58,11 +58,13 @@ else if (part === 'top') {
   const next = open.filter(x => x !== cur && x.min != null && x.min > (cur?.min ?? min)).slice(0, 4);
   const done = (d.items || []).filter(x => x.done).length, all = (d.items || []).length;
   // vision board with the greeting on it
-  const v = w.addStack(); v.size = new Size(IN, 110); v.cornerRadius = 16; v.setPadding(10, 12, 10, 12); v.layoutVertically();
+  // the vision board takes all height the rest leaves, so the widget is always full
+  const rowsH = next.length ? next.length * 17 + (next.length - 1) * 5 + 12 : 0, VH = Math.max(90, WH - 24 - 46 - rowsH - 44 - 7 - 6 - (next.length ? 6 : 0) - 6);
+  const v = w.addStack(); v.size = new Size(IN, VH); v.cornerRadius = 16; v.setPadding(10, 12, 10, 12); v.layoutVertically();
   const vi = await img(d.vision);
-  if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, 220); dc.opaque = true; const r0 = vi.size.width / vi.size.height, ww = IN * 2, hh = ww / r0; dc.drawImageInRect(vi, new Rect(0, (220 - hh) / 2, ww, hh));
-    for (let k = 0; k < 22; k++) { dc.setFillColor(new Color('000000', 0.03 * k / 1.4)); dc.fillRect(new Rect(0, 110 + k * 5, ww, 5)); }
-    dc.setFillColor(new Color('000000', 0.45)); dc.fillRect(new Rect(0, 220, ww, 0)); v.backgroundImage = dc.getImage(); } else v.backgroundColor = col(C.brown);
+  if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, VH * 2); dc.opaque = true; const ww = IN * 2, sc = Math.max(ww / vi.size.width, VH * 2 / vi.size.height), iw = vi.size.width * sc, hh = vi.size.height * sc; dc.drawImageInRect(vi, new Rect((ww - iw) / 2, (VH * 2 - hh) / 2, iw, hh));
+    for (let k = 0; k < 24; k++) { dc.setFillColor(new Color('000000', 0.02 * k)); dc.fillRect(new Rect(0, VH + k * (VH / 24), ww, VH / 24 + 1)); }
+    v.backgroundImage = dc.getImage(); } else v.backgroundColor = col(C.brown);
   v.addSpacer();
   const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
