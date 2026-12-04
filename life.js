@@ -920,7 +920,7 @@ const KINDS = {
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
-    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1 }), F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
+    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1, when: D => !!D.brand || !(D.homemade || /groente|fruit|vlees|vis|brood|bakkerij|restjes/i.test(D.category || '')) }) /* loose fresh food and homemade need no brand */, F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
       F('type', 'Type', 'select', { options: [...new Set(Object.values(ING_TYPES).flat())], dep: 'category', depOpts: ING_TYPES }),
       F('variety', 'Variety', 'multi', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
       F('ways', 'Ways to make', 'multi', { options: [...new Set([...Object.values(ING_WAYS).flat(), ...ING_WAYS._])], dep: 'type', depOpts: ING_WAYS, depHint: 'Pick a type first.' }),
