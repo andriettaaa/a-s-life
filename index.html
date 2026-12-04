@@ -3275,7 +3275,7 @@ function renderSettings(host) {
     const cat = listCatalog().filter(g => g.key === sec), items = cat.flatMap(g => g.items);
     if (items.length && !items.some(i => i.id === SET.list)) SET.list = items[0].id;
     const L = items.length ? fullList(SET.list) : { list: [], hidden: [] }, lh = new Set(L.hidden.map(norm));
-    const own = sec === 'closet' ? csSettingsPanel() + `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p>${TODO_CHECKS.map(([k, l]) => `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
+    const own = sec === 'closet' ? csSettingsPanel() + `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p><label class="settog setrow"><input type="checkbox" data-tdpersonal ${tdAskPersonal() ? 'checked' : ''}> Ask personal details <span class="muted">(what you paid, when you bought it, size)</span></label>${TODO_CHECKS.map(([k, l]) => { const off = TD_PERSONAL.has(k) && !tdAskPersonal(); return `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'} ${off ? 'disabled' : ''}> ${esc(l)}${off ? ' <span class="muted">(personal)</span>' : ''}</label>`; }).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
         <div class="setbtns"><button class="btn small" data-editcats>Edit categories</button><button class="btn small" data-cexport>Download backup (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button><button class="btn small" data-cimport>Import from file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p></section>`
       : (window.LIFE?.settingsPanels?.(sec) || '') + (sec === 'money' ? spendPanel() : '');
     const io = sec === 'closet' ? '' : `<section class="panel setpanel"><h3>Import and backup</h3><p class="muted">Bring lists over from a file (Notion, Albo recipes) or keep a copy of everything.</p><div class="setbtns"><button class="btn small" data-act="import">Import a file</button><button class="btn small" data-act="export">Back up all lists</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div><p class="busy" data-fullmsg></p></section>`;
@@ -3338,8 +3338,8 @@ function renderSettings(host) {
     const cp = t.closest('[data-copy]'); if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Copied'), () => toast('Select it and copy it by hand')); return; }
   });
   host.addEventListener('change', async e => {
-    if (e.target.matches('[data-tdreq]') && TD_ASK[e.target.dataset.tdreq]) return DB.savePrefs({ [TD_ASK[e.target.dataset.tdreq]]: e.target.checked }).catch(err => saveErr(err, 'Could not save. Try again.'));
-    if (e.target.matches('[data-tdreq]')) { const sk = todoSkip(), k = e.target.dataset.tdreq; e.target.checked ? sk.delete(k) : sk.add(k); return DB.savePrefs({ closetTodoSkip: [...sk] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
+    if (e.target.matches('[data-tdpersonal]')) return DB.savePrefs({ askPersonal: e.target.checked }).then(() => render()).catch(err => saveErr(err, 'Could not save. Try again.'));
+    if (e.target.matches('[data-tdreq]')) { const sk = new Set(S.prefs.closetTodoSkip || []), k = e.target.dataset.tdreq; e.target.checked ? sk.delete(k) : sk.add(k); return DB.savePrefs({ closetTodoSkip: [...sk] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     if (e.target.matches('[data-devname]')) { const v = e.target.value.trim().slice(0, 40); const devs = { ...(S.prefs.devices || {}) }; devs[DEV_ID] = { ...(devs[DEV_ID] || {}), name: v || devGuess(), custom: !!v || undefined }; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     const t = e.target, ns = t.dataset.nshow, nb = t.dataset.nbot;
     if (ns) { const h = new Set(NAV().hidden || []); t.checked ? h.delete(ns) : h.add(ns); return saveNav({ hidden: [...h] }); }
@@ -3768,12 +3768,15 @@ const TODO_CHECKS = [
   ['occasions', 'Occasion', it => !(it.occasions || []).length],
   ['care', 'Care', it => !careTags(it).length && !String(it.careNotes || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['check', 'Double-check', it => /twijfelgeval|waarschijnlijk/i.test(it.notes || '')],
-  ['new', 'Not checked yet', it => it.source === 'video' && (!it.updated || it.updated === it.created)]
+  // a helper that completed the piece (fillsave stamps filledAt, and updated unless keepUpdated) counts as checked
+  ['new', 'Not checked yet', it => it.source === 'video' && !it.filledAt && (!it.updated || it.updated === it.created)]
 ];
-// what you paid and when you bought it are only asked when you turn them on in Quick fill (Dec 2026)
-const TD_ASK = { price: 'askPrice', bought: 'askBought' };
-const todoSkip = () => new Set([...(S.prefs.closetTodoSkip || []), ...Object.entries(TD_ASK).filter(([, p]) => !S.prefs[p]).map(([k]) => k)]);
-const todoMissing = it => { const sk = todoSkip(); return TODO_CHECKS.filter(c => !sk.has(c[0]) && c[2](it)); };
+// what only you know (what you paid, when you bought it, your size) is only asked when you turn on "Ask personal details" (Dec 2026)
+const TD_PERSONAL = new Set(['price', 'bought', 'size']);
+const tdAskPersonal = () => !!S.prefs.askPersonal;
+const todoSkip = () => new Set([...(S.prefs.closetTodoSkip || []), ...(tdAskPersonal() ? [] : TD_PERSONAL)]);
+// a piece's own tdOk list closes checks for that piece (Fine as is, or a helper that could not fill it)
+const todoMissing = it => { const sk = todoSkip(), ok = [].concat(it.tdOk || []); return TODO_CHECKS.filter(c => !sk.has(c[0]) && !ok.includes(c[0]) && c[2](it)); };
 /* the fields you can fill straight from To do: in the table, one by one, or for a selection at once */
 const TD_FIELDS = [
   ['name', 'Name', 'text'], ['brand', 'Brand', 'text'], ['model', 'Model', 'text'], ['cat', 'Category', 'cat'], ['sub', 'Type', 'text'],
@@ -4017,9 +4020,9 @@ function renderTodo(host) {
   }
   const bulkFields = TD_FIELDS.filter(f => f[0] !== 'name');
   const sgv = T.view === 'sugg';
-  const askChip = (k, on, off) => `<button type="button" class="chip" data-tdask="${k}" aria-pressed="${!!S.prefs[TD_ASK[k]]}">${S.prefs[TD_ASK[k]] ? on : off}</button>`;
+  const askChip = `<button type="button" class="chip" data-tdask aria-pressed="${tdAskPersonal()}" title="What you paid, when you bought it and your size">${tdAskPersonal() ? 'Asks personal details' : 'Skips personal details'}</button>`;
   const quickHTML = `<div class="viewhead tdqhead"><h1>Quick fill</h1><span class="sub">${pieces.length ? `${pieces.length} left · about ${Math.max(1, Math.round(pieces.length * 6 / 60))} min` : 'all done'}</span>
-    <span class="tdqtools">${askChip('price', 'Asks what you paid', 'Skips what you paid')}${askChip('bought', 'Asks when you bought it', 'Skips when you bought it')}<button type="button" class="chip link" data-tdview="tiles">All of To do</button></span></div>
+    <span class="tdqtools">${askChip}<button type="button" class="chip link" data-tdview="tiles">All of To do</button></span></div>
     ${pieces.length ? `${lists}${body}` : `<div class="empty"><p>Every piece in your closet has its details. Nice.</p></div>`}`;
   host.innerHTML = quick ? quickHTML : `<div class="viewhead"><h1>To do</h1><span class="sub">${pieces.length} to do${sgn ? ` · ${sgn} ${sgn === 1 ? 'suggestion' : 'suggestions'}` : ''}</span></div>
     ${pieces.length || sgn ? `<div class="tools tdtools">
@@ -4040,7 +4043,7 @@ function renderTodo(host) {
     const bg = t.closest('[data-tdbankgo]'); if (bg) { T.bankOnly = bg.dataset.tdbankgo !== 'off'; if (T.bankOnly) { T.field = 'all'; T.view = 'one'; } T.idx = 0; T.qId = null; return rerender(); }
     const f = t.closest('[data-tfield]'); if (f) { T.bankOnly = false; T.field = f.dataset.tfield; T.idx = 0; T.qId = null; pref.set('todoField', T.field); return rerender(); }
     const v = t.closest('[data-tdview]'); if (v) { if (S.clQuick) { S.clQuick = false; T.view = T.preQ || pref.get('todoView', 'tiles'); T.preQ = null; } else T.view = v.dataset.tdview; T.idx = 0; T.qId = null; if (T.view !== 'sugg') pref.set('todoView', T.view); return rerender(); }
-    const ask = t.closest('[data-tdask]'); if (ask) { T.idx = 0; T.qId = null; return DB.savePrefs({ [TD_ASK[ask.dataset.tdask]]: !S.prefs[TD_ASK[ask.dataset.tdask]] }).catch(err => saveErr(err, 'Could not save. Try again.')); }
+    const ask = t.closest('[data-tdask]'); if (ask) { T.idx = 0; T.qId = null; return DB.savePrefs({ askPersonal: !tdAskPersonal() }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     // a tap choice in the one by one card: saved right away (Undo in the toast list), a list field toggles the value
     const pk = t.closest('[data-tdpick]');
     if (pk) {

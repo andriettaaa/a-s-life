@@ -2488,6 +2488,7 @@ async function load() {
   movePostIdeas();
   comboMigrate().catch(console.error);
   stylingHairFix().catch(console.error);
+  srcAuto().catch(console.error);
   setTimeout(() => widgetSave().catch(console.error), 4000);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
@@ -3710,10 +3711,12 @@ const TODO = {
 TODO.body = { beauty: TODO.care.beauty, supplements: TODO.care.supplements, bshops: TODO.care.bshops, appts: TODO.care.appts, ...TODO.fit };
 // Life holds Body, Plans and Wishlists, so its To do shows all of them
 TODO.plan = { ...TODO.body, ideas: TODO.care.ideas, gifts: TODO.care.gifts, courses: TODO.care.courses, documents: TODO.care.documents, stays: TODO.care.stays, ...TODO.wish };
-// Quick fill (Dec 2026): the app asks for a price paid only when she turns that on, and "Fine as is" (r.tdOk) closes a check for one record
-const tdAskPrice = () => !!C?.prefs?.().askPrice;
+/* To do and Quick fill (Dec 2026): what only she knows (price paid, bought date, rating, how it felt, use before, opened
+   date) is asked only when she turns on "Ask personal details"; "Fine as is" or a helper (r.tdOk) closes a check for one record */
+const TD_PERSONAL = new Set(['price', 'bought', 'rating', 'feel', 'expiry', 'opened']);
+const tdAskPersonal = () => !!C?.prefs?.().askPersonal;
 { const done = new WeakSet(); for (const cfg of Object.values(TODO)) for (const c of Object.values(cfg)) for (const x of c.checks) { if (done.has(x)) continue; done.add(x); const f = x[2], k = x[0];
-  x[2] = r => !(k === 'price' && !tdAskPrice()) && !([].concat(r.tdOk || []).includes(k)) && f(r); } }
+  x[2] = r => !(TD_PERSONAL.has(k) && !tdAskPersonal()) && !([].concat(r.tdOk || []).includes(k)) && f(r); } }
 // Quick fill walks every list of every section once
 const quickN = () => { try { let n = 0; for (const [k, c] of Object.entries(quickCfg())) n += recs(k).filter(r => (!c.when || c.when(r)) && c.checks.some(x => x[2](r))).length; return n; } catch { return 0; } };
 const quickCfg = () => { const out = {}; for (const cfg of Object.values(TODO)) for (const [k, c] of Object.entries(cfg)) if (!out[k]) out[k] = c; return out; };
@@ -3780,7 +3783,7 @@ function sectionTodo(host, sec) {
     if (x) { const K = KINDS[x.kind], fs = x.miss.map(m => K.fields.find(f => f.k === m[0])).filter(f => f && TABLE_TYPES.includes(f.type)), other = x.miss.filter(m => !fs.some(f => f.k === m[0]));
       body = `<div class="tdone ltdone"><div class="tdonef">${tdPic(x.r, true)}<p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.some(m => m[0] === 'days') ? (() => { const g = dayGuess(x.r); return `<div class="field"><label>When do you use it?</label><div class="chips tdday">${[['am', 'Morning'], ['pm', 'Evening'], ['both', 'Both'], ['ok', 'Now and then']].map(([k, l]) => `<button class="chip${g === k ? ' sugg' : ''}" data-tdday="${k}" data-id="${x.r.id}">${l}${g === k ? ' <small>suggested</small>' : ''}</button>`).join('')}</div></div>`; })() : ''}${other.filter(m => m[0] !== 'days').length ? `<p class="tdalso"><span class="muted">Still missing:</span> ${other.filter(m => m[0] !== 'days').map(m => `<button class="chip" data-act="open" data-id="${x.r.id}">${esc(m[1])}</button>`).join('')}</p>` : ''}<div class="setbtns"><button class="btn small" data-tdok="${x.r.id}" title="Stop asking for what is still missing here">Fine as is</button><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
   } else body = groups.map(g => `<section class="tdgroup">${g.label ? `<div class="tdgh"><h3>${esc(g.label)} <span class="muted">${g.list.length}</span></h3></div>` : ''}${T.view === 'table' ? tableHTML(g.list.map(x => x.r), KINDS[g.kind], [...new Set(g.list.flatMap(x => x.miss.map(m => m[0])))]) : `<div class="lrows">${g.list.slice(0, 300).map(row).join('')}</div>`}</section>`).join('');
-  host.innerHTML = quick ? `<div class="viewhead"><h1>Quick fill</h1><span class="sub">${all.length ? `${all.length} left · about ${Math.max(1, Math.round(all.length * 6 / 60))} min` : 'all done'}</span><button class="chip" data-tdprice aria-pressed="${tdAskPrice()}">${tdAskPrice() ? 'Asks what you paid' : 'Skips what you paid'}</button></div>${srcQuick()}${all.length ? '' : quiet('Everything has its details. Nice.')}${body}` : `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span>${all.length ? '<button class="btn small" data-act="go" data-v="plan/quickfill">Quick fill</button>' : ''}</div>
+  host.innerHTML = quick ? `<div class="viewhead"><h1>Quick fill</h1><span class="sub">${all.length ? `${all.length} left · about ${Math.max(1, Math.round(all.length * 6 / 60))} min` : 'all done'}</span><button class="chip" data-tdprice aria-pressed="${tdAskPersonal()}" title="What you paid, when you bought or opened it, use before, rating and how it felt">${tdAskPersonal() ? 'Asks personal details' : 'Skips personal details'}</button></div>${srcQuick()}${all.length ? '' : quiet('Everything has its details. Nice.')}${body}` : `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span>${all.length ? '<button class="btn small" data-act="go" data-v="plan/quickfill">Quick fill</button>' : ''}</div>
     ${all.length || sgn ? `<div class="tools tdtools"><div class="seg" role="group" aria-label="View">${[['list', 'List'], ['table', 'Table'], ['one', 'One by one'], ...(sgn ? [['sugg', `Suggestions <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
       ${T.view === 'list' && all.length ? `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${[['kind', 'List'], ['missing', 'Missing field'], ['none', 'No groups']].map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${T.view === 'sugg' || !all.length ? '' : `<label class="tdpick"><span>Sort</span><select class="pill" data-tdsort>${[['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']].map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>
@@ -3797,7 +3800,7 @@ function sectionTodo(host, sec) {
       if (e.target.closest('[data-sgall]')) { await suggUseAll(sec); return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdnext]')) { L.quiet = true; try { for (const el of host.querySelectorAll('.ltdone [data-lcell]')) await cellSave(el); } finally { L.quiet = false; } T2.idx++; return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdprev]')) { T2.idx = Math.max(0, T2.idx - 1); return sectionTodo(host, sec); }
-      if (e.target.closest('[data-tdprice]')) { await C.savePrefs({ askPrice: !tdAskPrice() }); T2.idx = 0; return sectionTodo(host, sec); }
+      if (e.target.closest('[data-tdprice]')) { await C.savePrefs({ askPersonal: !tdAskPersonal() }); T2.idx = 0; return sectionTodo(host, sec); }
       const dy = e.target.closest('[data-tdday]'); if (dy) { const r = L.byId[dy.dataset.id]; if (!r) return; const v = dy.dataset.tdday;
         await save(r, v === 'ok' ? { tdOk: [...new Set([...[].concat(r.tdOk || []), 'days'])] } : { am: v !== 'pm', pm: v !== 'am' }); return sectionTodo(host, sec); }
       const fo = e.target.closest('[data-tdok]'); if (fo) { const r = L.byId[fo.dataset.tdok]; if (!r) return; L.quiet = true; try { for (const el of host.querySelectorAll('.ltdone [data-lcell]')) await cellSave(el); } finally { L.quiet = false; }
@@ -7773,20 +7776,23 @@ function openRecipe(r) {
    Keep mine clears the suggestion and stops To do from asking for amounts again. */
 const srcLines = r => [].concat(r?.ilinesSrc || []).filter(x => x && (x.h != null ? String(x.h).trim() : String(x.n || '').trim()));
 const srcHas = r => r?.kind === 'recipes' && srcLines(r).some(x => x.h == null && String(x.q ?? '').trim());
+// her own lines already have some amounts: only then the source's amounts are a real choice she makes (the card)
+const ownAmts = r => [].concat(r?.ilines || []).some(x => x && x.h == null && x.n && String(x.q ?? '').trim());
+const srcAsk = r => srcHas(r) && ownAmts(r);
 const srcExtra = r => [['srcPrep', 'prep', v => 'prep ' + mins(v)], ['srcCook', 'cook', v => 'cook ' + mins(v)], ['srcServings', 'servings', v => plural(v, 'serving')]].filter(([s, k]) => num(r[s]) > 0 && !num(r[k])).map(([s, k, f]) => [s, k, f(num(r[s]))]);
 const srcAmt = x => [String(x.q ?? '').trim(), x.u || ''].filter(Boolean).join(' ');
 function srcCard(r, quick) {
-  if (!srcHas(r)) return '';
+  if (!srcAsk(r)) return '';
   const ex = srcExtra(r), lines = srcLines(r);
   return `<div class="srcam" data-srcam="${r.id}"><section class="rd-hero srcamhero"><small>Amounts found in the source</small>${quick ? `<button type="button" class="rd-t srcamttl" data-act="open" data-id="${r.id}">${esc(titleOf(r))}</button><p>Use these amounts?</p>` : '<h3>Use these amounts?</h3>'}<div class="rd-btns"><button type="button" class="rd-btn" data-srcuse="${r.id}">Use them</button><button type="button" class="rd-btn ghost" data-srckeep="${r.id}">Keep mine</button></div></section>
     <p class="rd-lab srcamlab">Ingredients</p><ul class="srcamlist">${lines.map(x => x.h != null ? `<li class="srcamh">${esc(String(x.h).trim())}</li>` : `<li><span>${esc(String(x.n).trim())}${x.note ? `<small>, ${esc(String(x.note).trim())}</small>` : ''}</span>${srcAmt(x) ? `<em>${esc(srcAmt(x))}</em>` : ''}</li>`).join('')}</ul>
     <p class="srcamnote">${ex.length ? `Also: ${esc(ex.map(e => e[2]).join(' · '))}. ` : ''}Nothing changes until you tap Use them.</p></div>`;
 }
 // Quick fill: one recipe at a time whose source showed the amounts
-const srcQuick = () => { const l = recs('recipes').filter(srcHas); return l.length ? `${l.length > 1 ? `<p class="rd-lab">${plural(l.length, 'recipe')} with amounts from the source</p>` : ''}${srcCard(l[0], true)}` : ''; };
+const srcQuick = () => { const l = recs('recipes').filter(srcAsk); return l.length ? `${l.length > 1 ? `<p class="rd-lab">${plural(l.length, 'recipe')} with amounts from the source</p>` : ''}${srcCard(l[0], true)}` : ''; };
 // a unit the editor knows (tbsp becomes el); an unknown one (oz) stays with the amount
 const srcUnit = u => { u = String(u || '').trim(); if (!u || RUNITS.includes(u)) return u; const p = ilineParse('1 ' + u + ' x').u; return p && RUNITS.includes(p) ? p : null; };
-async function srcUse(r) {
+function srcApplied(r) {
   const old = [].concat(r.ilines || []).filter(x => x && x.h == null && x.n), used = new Set();
   // the line she had for the same ingredient keeps its pantry link, swaps and note
   const match = n => { const k = norm(n); let j = old.findIndex((o, i) => !used.has(i) && norm(o.n) === k); if (j < 0) j = old.findIndex((o, i) => !used.has(i) && (k.includes(norm(o.n)) || norm(o.n).includes(k))); if (j < 0) return null; used.add(j); return old[j]; };
@@ -7795,7 +7801,23 @@ async function srcUse(r) {
   const d = { ...dataOf(r), ilines: il };
   for (const [s, k] of srcExtra(r)) d[k] = num(r[s]);
   for (const k of ['ilinesSrc', 'srcPrep', 'srcCook', 'srcServings']) delete d[k];
-  try { await put(r.kind, r.id, d); C.toast('Amounts added'); } catch { C.toast('Could not save. Try again.'); }
+  return d;
+}
+async function srcUse(r) {
+  try { await put(r.kind, r.id, srcApplied(r)); C.toast('Amounts added'); } catch { C.toast('Could not save. Try again.'); }
+}
+/* a recipe whose own lines have no amounts yet takes the source's amounts by itself on load (Dec 2026): nothing to
+   choose, so no card and no tap. Once per record, quietly, in one batch; Undo keeps the step. */
+async function srcAuto() {
+  L.srcAuto ||= new Set();
+  const list = recs('recipes').filter(r => !L.srcAuto.has(r.id) && srcHas(r) && !ownAmts(r)); if (!list.length) return;
+  list.forEach(r => L.srcAuto.add(r.id));
+  const rows = list.map(r => ({ id: r.id, kind: r.kind, data: srcApplied(r) })), befores = list.map(r => ({ id: r.id, kind: r.kind, data: dataOf(r) })), now = new Date().toISOString();
+  try { for (let i = 0; i < rows.length; i += 400) await C.sbWriteMany('records', rows.slice(i, i + 400).map(r => ({ user_id: C.uid(), id: r.id, kind: r.kind, data: r.data, updated_at: now }))); }
+  catch (e) { console.error(e); return; }
+  C.undoPush?.(`Added the source's amounts to ${plural(rows.length, 'recipe')}`, () => putMany(befores, null, 'restore'));
+  for (const r of rows) { const i = L.all.findIndex(x => x.id === r.id); if (i >= 0) L.all[i] = { ...r.data, id: r.id, kind: r.kind }; }
+  index(); cacheSave(); C.render();
 }
 async function srcKeep(r) {
   const d = { ...dataOf(r), tdOk: [...new Set([...[].concat(r.tdOk || []), 'amounts'])] };
