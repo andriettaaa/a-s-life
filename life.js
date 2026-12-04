@@ -7147,6 +7147,8 @@ function careBodyTiles(sl) {
     [P.leaf, 'Smoke-free', cs.start ? (cs.before ? `in ${plural(cs.toGo, 'day')}` : plural(cs.streak, 'day')) : '–', cs.start ? (cs.before ? 'to your stop date' : eur(cs.saved) + ' saved') : 'pick a stop date', 'body/clean']];
   return `<div class="rd-tiles rdc-body">${tiles.map(([ic, k, v, sub, go]) => `<button type="button" class="rd-tile" data-carego="${go}">${svg(ic)}<em>${k}</em><b>${esc(v)}</b><small>${esc(sub)}</small></button>`).join('')}</div>`;
 }
+// one short line (max 60 characters) for the cycle card; the full tip shows on tap
+const shortTip = t => { const f = String(t || '').split(/(?<=[.!?])\s/)[0].trim(); if (f.length <= 60) return f; const c = f.slice(0, 59); return c.slice(0, Math.max(30, c.lastIndexOf(' '))).replace(/[,;:\s]+$/, '') + '…'; };
 function careOverview(host) {
   const t = today(), now = nowMin();
   let cy = null; try { cy = cycleStats(); } catch {}
@@ -7162,7 +7164,7 @@ function careOverview(host) {
   const skinCyc = recs('rtn').find(r => r.area === 'Skin' && r.cycle), night = skinCyc ? (() => { try { return cycNight(skinCyc, t); } catch { return 0; } })() : 0, nightL = (CYC_NIGHTS.find(x => x[0] === night) || [])[1] || '';
   // the cycle card
   const ph = cy?.last ? phaseOnDate(t) : null, [phL, phTip] = ph ? PHASES(ph) : ['', ''];
-  const cyc = cy?.last ? `<button type="button" class="rdc-cyc" data-ph="${esc(cy.open ? 'Period' : ph || '')}" data-carego="care/cycle"><span class="rdc-ci">${svg(CARE_IC.flower)}</span><span class="rdc-ct"><b>${esc(cy.open ? `Day ${cy.day} · Period` : cy.late ? `Period ${plural(cy.late, 'day')} late` : `Day ${cy.day}${phL ? ' · ' + phL.replace(/ phase$/, '') : ''}`)}</b><small>${esc(phTip || (cy.next ? `Next period ${relDay(cy.next)}` : 'Your cycle'))}</small></span>${svg(P.right)}</button>`
+  const cyc = cy?.last ? `<button type="button" class="rdc-cyc" data-ph="${esc(cy.open ? 'Period' : ph || '')}" data-carego="care/cycle"><span class="rdc-ci">${svg(CARE_IC.flower)}</span><span class="rdc-ct"><b>${esc(cy.open ? `Day ${cy.day} · Period` : cy.late ? `Period ${plural(cy.late, 'day')} late` : `Day ${cy.day}${phL ? ' · ' + phL.replace(/ phase$/, '') : ''}`)}</b>${phTip ? `<small class="rdc-tip" data-cyctip aria-expanded="${!!L.cycTipOpen}">${esc(L.cycTipOpen ? phTip : shortTip(phTip))}</small>` : `<small>${esc(cy.next ? `Next period ${relDay(cy.next)}` : 'Your cycle')}</small>`}</span>${svg(P.right)}</button>`
     : `<button type="button" class="rdc-cyc empty" data-carego="care/cycle"><span class="rdc-ci">${svg(CARE_IC.flower)}</span><span class="rdc-ct"><b>Track your cycle</b><small>Log your period and the app shows your phase and what helps</small></span>${svg(P.right)}</button>`;
   // the three routines of the day, from the same day plan as Today
   let items = []; try { items = dayPlan(t); } catch (e) { console.error(e); }
@@ -7232,6 +7234,7 @@ function careOverview(host) {
     if (q1('[data-caremore]')) { L.careMore = !L.careMore; return C.render(); }
     if (q1('[data-careall]')) { L.careAllParts = !L.careAllParts; return C.render(); }
     if (q1('[data-carelow]')) { uiOf('care/beauty').facet = ''; return C.go('care/beauty'); }
+    if (q1('[data-cyctip]')) { L.cycTipOpen = !L.cycTipOpen; return C.render(); }
     if ((b = q1('[data-carego]'))) { if (b.dataset.bc) L.bcT = b.dataset.bc; if (b.dataset.carego === 'care/beauty') uiOf('care/beauty').facet = b.dataset.facet || ''; return C.go(b.dataset.carego); }
     if ((b = q1('[data-crt]')) && !q1('button')) return dpSheet(b.dataset.crt);
   });
