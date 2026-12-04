@@ -2177,7 +2177,7 @@ const SECTIONS = [
       ['fit/routine', 'Routine', P.list, 'body', 'train'], ['fit/log', 'Logbook', P.pen, 'body', 'train'], ['fit/workouts', 'Workouts', P.run, 'body', 'train'], ['fit/library', 'Videos', P.star, 'body', 'train'], ['fit/plans', 'Plans', P.list, 'body', 'train'], ['fit/exercises', 'Exercises', P.dumbbell, 'body', 'train'], ['fit/fgoals', 'Goals', P.target, 'body', 'train'], ['fit/body', 'Body', P.scale, 'body', 'train'], ['fit/stats', 'Analysis', P.trend, 'body', 'train'], ['fit/res', 'Resources', P.book, 'body', 'train'], ['fit/gear', 'Gear', P.box, 'body', 'train'],
       ['care/beauty', 'Products', P.drop, 'body', 'beauty'], ['care/skin', 'Skincare', P.flask, 'body', 'beauty'], ['care/skinmonth', 'Month', P.calendar, 'body', 'beauty'], ['care/skinstats', 'Skin stats', P.trend, 'body', 'beauty'], ['care/skinres', 'Resources', P.book, 'body', 'beauty'], ['care/hair', 'Hair', P.drop, 'body', 'beauty'], ['care/nails', 'Nails', P.sparkle, 'body', 'beauty'], ['care/perfume', 'Perfume', P.star, 'body', 'beauty'], ['care/diary', 'Skin diary', P.camera, 'body', 'beauty'], ['care/bdeals', 'Deals', P.tag, 'body', 'beauty'], ['body/stats', 'Analysis', P.trend, 'body'],
       ['plan/plans', 'Overview', P.grid, 'plans'], ['care/trips', 'Trips', P.plane, 'plans'], ['care/docs', 'Documents', P.doc, 'plans'], ['care/ideas', 'Ideas', P.star, 'plans'], ['care/saved', 'Saved links', P.link, 'plans'], ['care/gifts', 'Gifts', P.gift, 'plans'], ['plan/planstats', 'Analysis', P.trend, 'plans'],
-      ['wish/today', 'Overview', P.grid, 'wish'], ['wish/other', 'Other wishes', P.heart, 'wish'], ['wish/inbox', 'Inbox', P.inbox, 'wish'], ['wish/master', 'Master', P.heart, 'wish'], ['wish/orders', 'Orders', P.box, 'wish'], ['wish/stats', 'Analysis', P.trend, 'wish'], ['weekplan', 'Plan my week', P.list], ['reports', 'Reports', P.trend], ['todo', 'To do', P.check]] },
+      ['wish/today', 'Overview', P.grid, 'wish'], ['wish/other', 'Other wishes', P.heart, 'wish'], ['plan/quickfill', 'Quick fill', P.grid, 'wish'], ['wish/inbox', 'Inbox', P.inbox, 'wish'], ['wish/master', 'Master', P.heart, 'wish'], ['wish/orders', 'Orders', P.box, 'wish'], ['wish/stats', 'Analysis', P.trend, 'wish'], ['weekplan', 'Plan my week', P.list], ['reports', 'Reports', P.trend], ['todo', 'To do', P.check]] },
   { key: 'kitchen', label: 'Kitchen', icon: P.pot, tile: kitchenTile,
     groups: { food: ['Food', P.book], shop: ['Shop', P.cart] },
     views: [['today', 'Overview', P.grid], ['recipes', 'Recipes', P.book, 'food'], ['meals', 'Meal plan', P.calendar, 'food'], ['foodlog', 'Food log', P.pen, 'food'], ['drinks', 'Drinks', P.drop, 'food'], ['cooked', 'Cooking log', P.camera, 'food'], ['pantry', 'Pantry', P.jar, 'food'], ['groceries', 'Groceries', P.cart, 'shop'], ['deals', 'Deals', P.tag, 'shop'], ['gear', 'Gear', P.spoon, 'shop'], ['shops', 'Shops', P.house, 'shop'], ['stats', 'Analysis', P.trend], ['todo', 'To do', P.check]] },
@@ -2207,11 +2207,11 @@ const MERGES = { fnow: ['Now', P.sun], fwo: ['Workouts', P.run], fprog: ['Progre
 const STATS_VIEWS = ['reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'];
 const NAV_FIX = {
   plan: { groups: { wish: ['Wishlist', P.heart], stats: ['Stats', P.trend], plans: ['Admin', P.doc] }, subs: { mind: { dagboek: ['Journal', P.pen], groei: ['Growth', P.target], visie: ['Vision', P.sparkle] }, body: { health: ['Health', P.heart] } },
-    hide: ['week', 'weekplan', 'todo', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today', ...STATS_VIEWS],
+    hide: ['week', 'weekplan', 'todo', 'plan/quickfill', 'plan/sources', 'plan/mind', 'body/today', 'plan/plans', 'wish/today', ...STATS_VIEWS],
     order: ['overview', 'care/checkin', 'care/journal', 'care/habits', 'care/growth', 'care/discover', 'care/learn', 'today', 'care/vision', 'care/mindful', 'care/learned',
       'care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/hair', 'care/nails', 'care/bodycare', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'care/perfume', 'care/beauty', 'body/clean', 'care/bdeals',
       'care/routines', 'fit/routine', 'fit/log', 'fit/workouts', 'fit/library', 'fit/plans', 'fit/exercises', 'fit/fgoals', 'fit/body', 'fit/gear', 'fit/res', 'care/skinres',
-      'wish/other', 'wish/inbox', 'wish/master', 'wish/orders', 'care/trips', 'care/docs', 'care/ideas', 'care/saved', 'care/gifts'],
+      'wish/other', 'wish/inbox', 'wish/master', 'wish/orders', 'care/trips', 'care/docs', 'care/ideas', 'care/saved', 'care/gifts', 'plan/quickfill'],
     set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Habits', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
       'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Health'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
@@ -2330,6 +2330,7 @@ const PAGES = {
   'social/today': { render: socialToday, adds: ['tasks', 'projects', 'posts', 'cideas', 'stips', 'deals', 'sgoals'] },
   'wish/today': { render: wishToday, adds: ['wishes', 'winbox'] },
   'wish/other': { render: wishOther, adds: ['wishes', 'winbox'] },
+  'plan/quickfill': { title: 'Quick fill', render: host => sectionTodo(host, 'quick') },
   'wish/master': { title: 'All wishes', segs: [{ key: 'all', label: 'Everything', kind: 'wishes', fill: masterFill, tools: false }, { kind: 'wishes', label: 'Other wishes' }] },
   'wish/inbox': { render: inboxPage, adds: ['winbox'] },
   'care/saved': { title: 'Saved links', segs: [{ kind: 'inbox', fill: savedFill, tools: false }, { kind: 'reslinks', label: 'Resources' }] },
@@ -3694,6 +3695,15 @@ const TODO = {
 TODO.body = { beauty: TODO.care.beauty, supplements: TODO.care.supplements, bshops: TODO.care.bshops, appts: TODO.care.appts, ...TODO.fit };
 // Life holds Body, Plans and Wishlists, so its To do shows all of them
 TODO.plan = { ...TODO.body, ideas: TODO.care.ideas, gifts: TODO.care.gifts, courses: TODO.care.courses, documents: TODO.care.documents, stays: TODO.care.stays, ...TODO.wish };
+// Quick fill (Dec 2026): the app asks for a price paid only when she turns that on, and "Fine as is" (r.tdOk) closes a check for one record
+const tdAskPrice = () => !!C?.prefs?.().askPrice;
+{ const done = new WeakSet(); for (const cfg of Object.values(TODO)) for (const c of Object.values(cfg)) for (const x of c.checks) { if (done.has(x)) continue; done.add(x); const f = x[2], k = x[0];
+  x[2] = r => !(k === 'price' && !tdAskPrice()) && !([].concat(r.tdOk || []).includes(k)) && f(r); } }
+// Quick fill walks every list of every section once
+const quickN = () => { try { let n = 0; for (const [k, c] of Object.entries(quickCfg())) n += recs(k).filter(r => (!c.when || c.when(r)) && c.checks.some(x => x[2](r))).length; return n; } catch { return 0; } };
+const quickCfg = () => { const out = {}; for (const cfg of Object.values(TODO)) for (const [k, c] of Object.entries(cfg)) if (!out[k]) out[k] = c; return out; };
+// morning or evening, suggested from what the product is
+const dayGuess = r => { const t = norm([r.name, r.type, r.step, r.about].join(' ')); if (/spf|sun|zon/.test(t)) return 'am'; if (/retin|night|nacht|oil|olie|mask|masker|clay|klei|exfol|peel|aha|bha/.test(t)) return 'pm'; if (/cleans|reinig|moistur|creme|crème|cream|lotion|deo/.test(t)) return 'both'; return ''; };
 /* the nightly round can look up what a page or shop says about a thing by its brand and name, without a link:
    per list the missing fields it may fill (never what only you know: how much you have, when you use it, price paid) */
 const NIGHTFILL = {
@@ -3716,7 +3726,7 @@ async function nightFill(list) {
 }
 const todoCount = sec => { try { const cfg = TODO[sec] || {}; return Object.entries(cfg).reduce((n, [kind, c]) => n + recs(kind).filter(r => (!c.when || c.when(r)) && c.checks.some(x => x[2](r))).length, 0); } catch { return 0; } };
 function sectionTodo(host, sec) {
-  const cfg = TODO[sec] || {};
+  const quick = sec === 'quick', cfg = quick ? quickCfg() : TODO[sec] || {};
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('ltodo:' + sec) || '{}'); } catch {}
   const T = (L.todo ||= {})[sec] ||= { kind: 'all', sort: 'most', view: 'list', group: 'kind', idx: 0, ...saved };
   const keep = () => { try { localStorage.setItem('ltodo:' + sec, JSON.stringify({ sort: T.sort, view: T.view === 'sugg' ? 'list' : T.view, group: T.group })); } catch {} };
@@ -3724,6 +3734,7 @@ function sectionTodo(host, sec) {
   const sgn = suggCount(sec);
   if (L.suggGo === sec) { T.view = 'sugg'; L.suggGo = ''; }
   if (T.view === 'sugg' && !sgn) T.view = 'list';
+  if (quick) T.view = 'one';
   const all = Object.entries(cfg).flatMap(([kind, c]) => recs(kind).filter(r => !c.when || c.when(r)).map(r => ({ r, kind, miss: c.checks.filter(x => x[2](r)) })).filter(x => x.miss.length));
   const kinds = Object.keys(cfg).map(k => [k, all.filter(x => x.kind === k).length]).filter(([, n]) => n);
   if (T.kind !== 'all' && !kinds.some(([k]) => k === T.kind)) T.kind = 'all';
@@ -3748,9 +3759,9 @@ function sectionTodo(host, sec) {
     if (T.idx >= shown.length) T.idx = 0;
     const x = shown[T.idx];
     if (x) { const K = KINDS[x.kind], fs = x.miss.map(m => K.fields.find(f => f.k === m[0])).filter(f => f && TABLE_TYPES.includes(f.type)), other = x.miss.filter(m => !fs.some(f => f.k === m[0]));
-      body = `<div class="tdone ltdone"><div class="tdonef">${tdPic(x.r, true)}<p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.length ? `<p class="tdalso"><span class="muted">Still missing:</span> ${other.map(m => `<button class="chip" data-act="open" data-id="${x.r.id}">✏️ ${esc(m[1])}</button>`).join('')}</p>` : ''}<div class="setbtns"><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
+      body = `<div class="tdone ltdone"><div class="tdonef">${tdPic(x.r, true)}<p class="muted">${T.idx + 1} of ${shown.length} · ${esc(K.many)}</p><h2>${esc(titleOf(x.r))}${tdSide(x.r, x.kind) ? ` <span class="tdside">${esc(tdSide(x.r, x.kind))}</span>` : ''}</h2>${K.sub?.(x.r) ? `<p class="muted">${esc(K.sub(x.r))}</p>` : ''}${fs.map(f => `<div class="field"><label>${esc(f.label)}</label>${cellIn(x.r, f)}</div>`).join('')}${other.some(m => m[0] === 'days') ? (() => { const g = dayGuess(x.r); return `<div class="field"><label>When do you use it?</label><div class="chips tdday">${[['am', 'Morning'], ['pm', 'Evening'], ['both', 'Both'], ['ok', 'Now and then']].map(([k, l]) => `<button class="chip${g === k ? ' sugg' : ''}" data-tdday="${k}" data-id="${x.r.id}">${l}${g === k ? ' <small>suggested</small>' : ''}</button>`).join('')}</div></div>`; })() : ''}${other.filter(m => m[0] !== 'days').length ? `<p class="tdalso"><span class="muted">Still missing:</span> ${other.filter(m => m[0] !== 'days').map(m => `<button class="chip" data-act="open" data-id="${x.r.id}">${esc(m[1])}</button>`).join('')}</p>` : ''}<div class="setbtns"><button class="btn small" data-tdok="${x.r.id}" title="Stop asking for what is still missing here">Fine as is</button><button class="btn" data-tdprev ${T.idx ? '' : 'disabled'}>Back</button><button class="btn primary" data-tdnext>Next</button><button class="btn small" data-act="open" data-id="${x.r.id}">Full editor</button></div></div></div>`; }
   } else body = groups.map(g => `<section class="tdgroup">${g.label ? `<div class="tdgh"><h3>${esc(g.label)} <span class="muted">${g.list.length}</span></h3></div>` : ''}${T.view === 'table' ? tableHTML(g.list.map(x => x.r), KINDS[g.kind], [...new Set(g.list.flatMap(x => x.miss.map(m => m[0])))]) : `<div class="lrows">${g.list.slice(0, 300).map(row).join('')}</div>`}</section>`).join('');
-  host.innerHTML = `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span></div>
+  host.innerHTML = quick ? `<div class="viewhead"><h1>Quick fill</h1><span class="sub">${all.length ? `${all.length} left · about ${Math.max(1, Math.round(all.length * 6 / 60))} min` : 'all done'}</span><button class="chip" data-tdprice aria-pressed="${tdAskPrice()}">${tdAskPrice() ? 'Asks what you paid' : 'Skips what you paid'}</button></div>${all.length ? '' : quiet('Everything has its details. Nice.')}${body}` : `<div class="viewhead"><h1>To do</h1><span class="sub">${all.length} to do${sgn ? ` · ${plural(sgn, 'suggestion')}` : ''}</span>${all.length ? '<button class="btn small" data-act="go" data-v="plan/quickfill">Quick fill</button>' : ''}</div>
     ${all.length || sgn ? `<div class="tools tdtools"><div class="seg" role="group" aria-label="View">${[['list', 'List'], ['table', 'Table'], ['one', 'One by one'], ...(sgn ? [['sugg', `Suggestions <span class="n">${sgn}</span>`]] : [])].map(([k, l]) => `<button data-tdview="${k}" aria-pressed="${T.view === k}">${l}</button>`).join('')}</div>
       ${T.view === 'list' && all.length ? `<label class="tdpick"><span>Group by</span><select class="pill" data-tdgroup>${[['kind', 'List'], ['missing', 'Missing field'], ['none', 'No groups']].map(([k, l]) => `<option value="${k}" ${T.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${T.view === 'sugg' || !all.length ? '' : `<label class="tdpick"><span>Sort</span><select class="pill" data-tdsort>${[['most', 'Most missing first'], ['almost', 'Almost done first'], ['az', 'Name A to Z'], ['new', 'Newest first'], ['old', 'Oldest first']].map(([k, l]) => `<option value="${k}" ${T.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>
@@ -3767,6 +3778,12 @@ function sectionTodo(host, sec) {
       if (e.target.closest('[data-sgall]')) { await suggUseAll(sec); return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdnext]')) { L.quiet = true; try { for (const el of host.querySelectorAll('.ltdone [data-lcell]')) await cellSave(el); } finally { L.quiet = false; } T2.idx++; return sectionTodo(host, sec); }
       if (e.target.closest('[data-tdprev]')) { T2.idx = Math.max(0, T2.idx - 1); return sectionTodo(host, sec); }
+      if (e.target.closest('[data-tdprice]')) { await C.savePrefs({ askPrice: !tdAskPrice() }); T2.idx = 0; return sectionTodo(host, sec); }
+      const dy = e.target.closest('[data-tdday]'); if (dy) { const r = L.byId[dy.dataset.id]; if (!r) return; const v = dy.dataset.tdday;
+        await save(r, v === 'ok' ? { tdOk: [...new Set([...[].concat(r.tdOk || []), 'days'])] } : { am: v !== 'pm', pm: v !== 'am' }); return sectionTodo(host, sec); }
+      const fo = e.target.closest('[data-tdok]'); if (fo) { const r = L.byId[fo.dataset.tdok]; if (!r) return; L.quiet = true; try { for (const el of host.querySelectorAll('.ltdone [data-lcell]')) await cellSave(el); } finally { L.quiet = false; }
+        const cur = L.byId[r.id] || r, kind = cur.kind, c = quickCfg()[kind] || (TODO[sec] || {})[kind], left = c ? c.checks.filter(x => x[2](cur)).map(x => x[0]) : [];
+        if (left.length) await save(cur, { tdOk: [...new Set([...[].concat(cur.tdOk || []), ...left])] }); return sectionTodo(host, sec); }
       const nb = e.target.closest('[data-tdnight]'); if (nb) { nb.disabled = true; const cf = TODO[sec] || {}, list = Object.entries(cf).flatMap(([kind, c]) => recs(kind).filter(r => !c.when || c.when(r)).map(r => ({ r, kind, miss: c.checks.filter(x => x[2](r)) }))).filter(x => (T2.kind === 'all' || x.kind === T2.kind) && nightCan(x)); await nightFill(list); return sectionTodo(host, sec); }
     });
     host.addEventListener('change', e => { const T2 = L.todo[sec]; const so = e.target.closest('[data-tdsort]'); if (so) { T2.sort = so.value; keep(); sectionTodo(host, sec); } const gr = e.target.closest('[data-tdgroup]'); if (gr) { T2.group = gr.value; keep(); sectionTodo(host, sec); } });
@@ -15172,7 +15189,7 @@ function bdList() {
     <div class="seg bd-seg" role="group" aria-label="What is next">${[['next', 'Up next', next.length], ['later', 'Later today', later.length], ['checks', 'Checks', checks.length + (extra ? 1 : 0)]].map(([k, l, n]) => `<button type="button" data-bdtab="${k}" aria-pressed="${k === tab}">${l}${n ? ` <i>${n}</i>` : ''}</button>`).join('')}</div>
     ${pane('next', list(next, hero ? 'Only the card above is open now.' : 'Nothing open now.') + doneH)}
     ${pane('later', list(later, 'Nothing else planned for later today.'))}
-    ${pane('checks', `${extra}${checks.length ? `<div class="rd-rows bd-rows">${checks.map(c => `<button type="button" class="rd-row bd-row" data-act="go" data-v="${c.sec === 'inbox' ? 'wish/inbox' : c.sec + '/todo'}"><span class="rd-ic bd-t-plan">${bi(BD_SEC_IC[c.sec], 'list')}</span><span class="rd-m"><b>${esc(c.sec === 'inbox' ? 'Inbox' : (HUB_LABEL[c.sec] || c.sec).replace(/^[^\p{L}]+/u, ''))}</b><span>${c.sec === 'inbox' ? 'shared links to check' : 'things still missing something'}</span></span><span class="bd-n">${c.n}</span></button>`).join('')}</div>` : extra ? '' : '<p class="bd-empty">All checked. Nothing waits for you.</p>'}`)}
+    ${pane('checks', `${extra}${quickN() ? `<button type="button" class="rd-row bd-row bd-quick" data-act="go" data-v="plan/quickfill"><span class="rd-ic bd-t-plan">${bi('zap')}</span><span class="rd-m"><b>Quick fill</b><span>${quickN()} things, card by card · about ${Math.max(1, Math.round(quickN() * 6 / 60))} min</span></span></button>` : ''}${checks.length ? `<div class="rd-rows bd-rows">${checks.map(c => `<button type="button" class="rd-row bd-row" data-act="go" data-v="${c.sec === 'inbox' ? 'wish/inbox' : c.sec + '/todo'}"><span class="rd-ic bd-t-plan">${bi(BD_SEC_IC[c.sec], 'list')}</span><span class="rd-m"><b>${esc(c.sec === 'inbox' ? 'Inbox' : (HUB_LABEL[c.sec] || c.sec).replace(/^[^\p{L}]+/u, ''))}</b><span>${c.sec === 'inbox' ? 'shared links to check' : 'things still missing something'}</span></span><span class="bd-n">${c.n}</span></button>`).join('')}</div>` : extra ? '' : '<p class="bd-empty">All checked. Nothing waits for you.</p>'}`)}
   </section>`;
 }
 // meals today next to safe to spend; a meal the app proposes stays an idea with Accept
