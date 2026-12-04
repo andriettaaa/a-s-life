@@ -1,4 +1,4 @@
-// version 7 (Dec 2026)
+// version 8 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
@@ -21,7 +21,8 @@ let WH = SW >= 428 ? 382 : SW >= 390 ? 354 : SW >= 375 ? 345 : 311;
 const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/i.test(FAM) || part === 'full';
 if (TALL) WH = Math.round(WW * 1.6);
 const IN = WW - 24, Q4 = Math.floor((IN - 15) / 4), Q3 = Math.floor((IN - 10) / 3);
-const BOTH = 66 + Q4 + 40 + 46 + 21; // height of the bottom part when both parts share one tall widget
+// height of the bottom part when both parts share one tall widget (the dinner row is lower without a dinner)
+const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 40 + 46 + 21;
 
 async function token() {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
@@ -63,7 +64,7 @@ if (d === 'shown') {}
 else if (!d) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, t ? 'Open the app once to fill this widget.' : 'Run this script in Scriptable once to add your token.', 12, C.muted, 'regular'); }
 else {
   const safe = async f => { try { await f(); } catch (e) { text(w, 'Could not draw this part: ' + (e.message || e), 11, C.muted, 'regular').lineLimit = 3; } };
-  if (TALL) { await safe(() => drawTop(w, WH - BOTH - 8)); w.addSpacer(8); await safe(() => drawBottom(w)); }
+  if (TALL) { await safe(() => drawTop(w, WH - BOTH() - 8)); w.addSpacer(8); await safe(() => drawBottom(w)); }
   else if (part === 'bottom') await safe(() => drawBottom(w));
   else await safe(() => drawTop(w, WH));
 }
@@ -75,12 +76,13 @@ async function drawTop(w, WH) {
   // greeting on top, then the vision board, which takes the height the rest leaves
   const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
-  const gr = w.addStack(); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, C.muted, 'bold'); text(gl, hello, 17, C.ink, 'bold'); gr.addSpacer(); text(gr, `${done}/${all}`, 12, C.brown, 'bold');
+  const gr = w.addStack(); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, C.muted, 'bold'); text(gl, hello, 17, C.ink, 'bold'); 
   w.addSpacer(6);
   const rowsH = next.length ? next.length * 17 + (next.length - 1) * 5 + 12 : 0, VH = Math.max(70, WH - 24 - 36 - 6 - 46 - rowsH - 44 - 7 - 6 - (next.length ? 6 : 0) - 6);
   const vi = await img(d.vision);
   if (vi) { const dc = new DrawContext(); dc.size = new Size(IN * 2, VH * 2); dc.opaque = false; const ww = IN * 2, sc = Math.max(ww / vi.size.width, VH * 2 / vi.size.height), iw = vi.size.width * sc, hh = vi.size.height * sc; dc.drawImageInRect(vi, new Rect((ww - iw) / 2, (VH * 2 - hh) / 2, iw, hh));
-    const v = w.addStack(); v.size = new Size(IN, VH); v.cornerRadius = 16; v.backgroundImage = dc.getImage(); v.url = APP + '#plan/mind'; }
+    // a normal image (not a background) also shows on Clear and Tinted home screens
+    const im = w.addImage(dc.getImage()); im.imageSize = new Size(IN, VH); im.cornerRadius = 16; im.url = APP + '#plan/mind'; }
   else { const v = box(w, C.card, 16, 10); v.size = new Size(IN, VH); }
   w.addSpacer(7);
   // now
