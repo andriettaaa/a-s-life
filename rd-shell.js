@@ -193,6 +193,7 @@ const TILES = [
   ['link', 'Link', 'link', () => LF()?.addLink?.()],
   ['shot', 'Screenshot', 'image', () => LF()?.bulkShots?.()],
   ['meal', 'Meal', 'utensils', () => LF()?.newForToday?.('meals')],
+  ['findmeal', 'Find a meal', 'bowl', () => LF()?.findMeal?.({})],
   ['drink', 'Drink', 'cup', () => LF()?.newForToday?.('drinklog')],
   ['task', 'Task', 'checkc', () => LF()?.newRecord?.('tasks')],
   ['appt', 'Appointment', 'calendar', () => LF()?.newRecord?.('appts')]
