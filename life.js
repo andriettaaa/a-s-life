@@ -2308,7 +2308,7 @@ const PAGES = {
   'plan/week': { render: calPage, adds: ['calnote', 'appts', 'workouts', 'meals', 'posts', 'tasks', 'gifts', 'journal'] },
   'plan/weekplan': { render: weekPlanPage },
   'plan/reports': { render: reportsPage },
-  'body/today': { render: bodyToday, adds: ['sleep', 'workouts', 'cleanlog', 'symptoms', 'cycles'] },
+  'body/today': { render: host => { host.innerHTML = ''; setTimeout(() => C.go('care/overview'), 0); }, adds: [] }, // merged into Care's overview (DESIGN.md › Duplicates removed)
   'body/clean': { render: cleanPage, adds: ['cleanlog'] },
   'social/income': { render: socialIncome, adds: ['ltk', 'deals'] },
   'care/bdeals': { title: 'Beauty deals', segs: [{ key: 'deals', label: 'This week', kind: 'bdeals', fill: bdealFill, tools: false }, { kind: 'bshops' }, { kind: 'bdeals', label: 'All deals' }] },
@@ -2322,11 +2322,11 @@ const PAGES = {
   'care/skinres': { render: skinResources, adds: ['skinlinks'] },
   'care/perfume': { render: fragPage, adds: ['beauty'] },
   'care/diary': { render: skinDiary, adds: ['skinlog'] },
-  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${bodSuppCard()}${suppAdvHTML()}</div>` }, { kind: 'suplog' }] },
+  'care/supplements': { title: 'Supplements', segs: [{ kind: 'supplements', top: () => pillBox() + checkBanner('supplements', 'supplements') + `<div class="panels">${bodSuppCard()}</div>${goRow('💊', 'Smoking and vitamins', 'body/clean', 'What research says, on Smoke-free')}` }, { kind: 'suplog' }] },
   'care/cycle': { title: 'Cycle', segs: [{ kind: 'cycles', label: 'Periods', listLabel: '🩸 Your periods', top: () => cycleTop() + bodCycleCard() + cycleInsights() }, { kind: 'cyclelog', label: 'Daily diary' }] },
   'care/journal': { title: 'Writing', segs: [{ kind: 'journal', top: journalTop }] },
   'care/ideas': { title: 'Ideas', segs: [{ kind: 'ideas', top: () => ideaMoveBar() }] },
-  'care/habits': { title: 'Habits', segs: [{ kind: 'routines' }, { kind: 'habits', top: () => habitWeek() + ifThenHTML() }] },
+  'care/habits': { title: 'Habits', segs: [{ kind: 'habits', top: () => habitWeek() + ifThenHTML() + goRow('🔁', 'Routines', 'care/routines', 'Your morning, afternoon and evening steps') }] },
   'care/gifts': { title: 'Gifts', segs: [{ kind: 'gifts', top: () => giftPlanTop() }, { kind: 'people', label: 'People', fill: peopleFill, tools: false }] },
   'care/mindful': { title: 'Mindfulness', segs: [{ kind: 'mindful', top: mindTop }, { kind: 'meditation', label: 'Sessions' }] },
   'care/growth': { title: 'Goals', segs: [{ kind: 'lgoals', top: growthTop }, { kind: 'courses' }, { kind: 'hobbies' }] },
@@ -7136,6 +7136,17 @@ async function careStep(key, sid) {
   } catch (err) { failed(err); return; }
   C.render(); setTimeout(() => dpMilestone(before), 60);
 }
+// the body at a glance, one tile each; the details live on their own page (steps in Train, sleep on Sleep)
+function careBodyTiles(sl) {
+  const t = today(), st = stepsOn(t) ?? stepsOn(addDays(t, -1)), stT = stepsOn(t) != null, mon = weekMon(t);
+  const wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6) && !w.skipped), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C.prefs().fitweek?.goal) || 3);
+  let cs = {}; try { cs = cleanStats(); } catch {}
+  const tiles = [[P.moon, 'Sleep', sl != null ? hoursHM(sl) : '–', sl != null ? 'last night' : 'no night yet', 'care/sleep'],
+    [P.run, 'Steps', st != null ? fmtSteps(st) : '–', st != null ? (stT ? 'today' : 'yesterday') : 'not in yet', 'fit/routine'],
+    [P.dumbbell, 'Training', `${wd} of ${wg}`, 'this week', 'fit/routine'],
+    [P.leaf, 'Smoke-free', cs.start ? (cs.before ? `in ${plural(cs.toGo, 'day')}` : plural(cs.streak, 'day')) : '–', cs.start ? (cs.before ? 'to your stop date' : eur(cs.saved) + ' saved') : 'pick a stop date', 'body/clean']];
+  return `<div class="rd-tiles rdc-body">${tiles.map(([ic, k, v, sub, go]) => `<button type="button" class="rd-tile" data-carego="${go}">${svg(ic)}<em>${k}</em><b>${esc(v)}</b><small>${esc(sub)}</small></button>`).join('')}</div>`;
+}
 function careOverview(host) {
   const t = today(), now = nowMin();
   let cy = null; try { cy = cycleStats(); } catch {}
@@ -7179,7 +7190,7 @@ function careOverview(host) {
     return `<button type="button" class="rdc-part" data-carego="${go}" ${facet ? `data-facet="${facet}"` : ''} ${bc ? `data-bc="${bc}"` : ''}><span class="rdc-ims ${pics.length === 1 ? 'one' : pics.length ? '' : 'none'}">${pics.map(b => `<img src="${esc(C.photoURL(carePic(b)))}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="const p=this.parentNode;this.remove();const n=p.querySelectorAll('img').length;p.classList.toggle('one',n===1);p.classList.toggle('none',!n)">`).join('')}${svg(ic)}</span>
       <span class="rdc-pt"><b>${esc(name)}<i aria-hidden="true">›</i></b><small>${esc(l.length ? partSub[name](l.length).filter(v => v !== '' && v != null).join(' · ') : 'add your products')}</small></span></button>`;
   };
-  const moreParts = [[P.sparkle, 'Nails', nails, 'care/nails'], [P.check, 'Teeth', teeth, 'care/bodycare', 'Teeth'], [P.moon, 'Sleep', sl != null ? `${hoursHM(sl)} last night` : 'no night yet', 'care/sleep'],
+  const moreParts = [[P.sparkle, 'Nails', nails, 'care/nails'], [P.check, 'Teeth', teeth, 'care/bodycare', 'Teeth'],
     [P.pulse, 'Health', appt ? `${titleOf(appt)} ${shortDate(appt.date)}` : 'nothing planned', 'care/health'], [CARE_IC.flower, 'Cycle', cy?.day ? `day ${cy.day}` : 'log your period', 'care/cycle'], [P.box, 'Products', lowN ? `${lowN} running low` : plural(prods.length, 'product'), 'care/beauty']];
   // Also today: two lines, the rest behind one tap
   const also = [];
@@ -7202,6 +7213,7 @@ function careOverview(host) {
   host.innerHTML = `<div class="rdc">
     <div class="viewhead rdc-head"><h1>Care</h1><div class="spacer"></div>${lowN ? `<button type="button" class="rdc-pill" data-carelow>${svg(P.box)} ${lowN} running low</button>` : ''}</div>
     ${cyc}
+    ${careBodyTiles(sl)}
     <div class="rd-lab">Your routines today<button type="button" data-carego="care/routines">Plan ›</button></div>
     ${routines}
     <div class="rd-lab">Your parts<button type="button" data-careall aria-expanded="${!!L.careAllParts}">${L.careAllParts ? 'Less ‹' : 'All ›'}</button></div>
@@ -8220,7 +8232,7 @@ function careToday(host) {
   const rslot = (l, list) => list.length ? `<div class="lslot"><span class="rowlbl">${l}</span>${list.map(r => tick(r.name, routineDone(r), `data-act="quick" data-id="${r.id}"`)).join('')}</div>` : '';
   host.innerHTML = `${head('Today')}
   <div class="panels">
-    ${panel('Routines', rts.length ? ROUTINES.map(k => rslot(k, rts.filter(r => r.routine === k))).join('') + rslot('Other', rts.filter(r => !ROUTINES.includes(r.routine))) : `${quiet('Add the steps of your morning and evening routine and tick them off here.')}<button class="btn small" data-act="new" data-v="routines">Add a step</button>`, ['care/habits', 'All routines'])}
+    ${panel('Routines', rts.length ? ROUTINES.map(k => rslot(k, rts.filter(r => r.routine === k))).join('') + rslot('Other', rts.filter(r => !ROUTINES.includes(r.routine))) : `${quiet('Add the steps of your morning and evening routine and tick them off here.')}<button class="btn small" data-act="new" data-v="routines">Add a step</button>`, ['care/routines', 'All routines'])}
     ${recs('lgoals').some(g => g.status !== 'Completed') ? panel('Goals', `<div class="lrows">${recs('lgoals').filter(g => g.status !== 'Completed').sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 4).map(g => `<div class="lrow"><button class="lmain" data-act="open" data-id="${g.id}"><b>${esc(g.name || 'Goal')}</b><span>${esc(KINDS.lgoals.sub(g))}</span><span class="lprog"><i style="width:${goalPct(g)}%"></i></span></button><span class="lside">${goalPct(g)}%</span></div>`).join('')}</div>`, ['care/growth', 'All goals']) : ''}
     ${panel('Habits today', habits.length ? `<div class="lwrap">${habits.map(h => tick(h.name, daysSet(h).has(t), `data-act="quick" data-id="${h.id}"`)).join('')}</div>` : `${quiet('Track a habit and build a streak.')}<button class="btn small" data-act="new" data-v="habits">Add a habit</button>`, ['care/habits', 'This week'])}
     ${panel('Water', `<div class="lwater"><button class="iconbtn" data-act="water" data-v="-1" aria-label="One glass less" ${glasses ? '' : 'disabled'}>${svg(P.minus)}</button><div class="lwv"><b>${glasses}</b><span>of ${goal} glasses</span></div><button class="iconbtn lplus" data-act="water" data-v="1" aria-label="One more glass">${svg(P.plus)}</button></div><div class="meter" aria-hidden="true"><div style="width:${Math.min(100, glasses / goal * 100)}%"></div></div><button class="chip link lgoal" data-act="watergoal">Daily goal: ${goal}</button>`)}
@@ -9233,6 +9245,8 @@ function growthTop() {
   ${areas.length ? `<div class="gareas">${areas.map(([a, l]) => `<div class="garea"><b>${esc(a)}</b><div class="fbar"><i style="width:${Math.round(l.reduce((n, g) => n + goalPct(g), 0) / l.length)}%"></i></div><span>${plural(l.length, 'goal')} · ${Math.round(l.reduce((n, g) => n + goalPct(g), 0) / l.length)}%</span></div>`).join('')}</div>` : ''}`;
 }
 // this week's habits as a grid: tap a day to tick it (or untick it)
+// one short row that sends you to the one home of something (DESIGN.md › Duplicates removed)
+const goRow = (emo, label, view, sub = '') => `<button type="button" class="statslink gorow" data-act="go" data-v="${esc(view)}"><span>${emo}</span><b>${esc(label)}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}<span class="spacer"></span><span aria-hidden="true">›</span></button>`;
 function habitWeek() {
   const hs = recs('habits').filter(h => !h.paused); if (!hs.length) return '';
   const days = weekDays(), t = today();
@@ -10914,7 +10928,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md ? enL(md) : '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'fit/routine'], [svg(P.sparkle), md ? enL(md) : '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -13550,8 +13564,7 @@ function fcSwitchPanel() {
   const l = fcSwitchList(); if (!l.length) return '';
   const h = fcHouse();
   return MP('🔍 Switch check', `<div class="fcask"><span>Your household</span><div class="seg fseg" role="group" aria-label="Household size">${[1, 2, 3, 4].map(n => `<button type="button" data-fchouse="${n}" aria-pressed="${h === n}">${n === 4 ? '4+' : n}</button>`).join('')}</div></div>
-    <div class="lrows">${l.map(x => `<div class="lrow fcsw${x.above ? ' warn' : ''}"><button class="lmain" data-act="open" data-id="${x.b.id}"><b>${x.emo} ${esc(x.b.name || x.label)}</b><span>${esc(x.label)} · usual ${fcM0(x.lo)} to ${fcM0(x.hi)}${x.k === 'health' ? ' · switch every year before 1 January' : x.ce ? ` · can end ${esc(x.ce <= today() ? 'now' : 'in ' + x.mon + ' ' + x.ce.slice(0, 4))}` : ' · end month not set'}</span></button><span class="fccpu">${x.above ? '⬆ ' : '✓ '}${fcM0(x.pm)}</span></div>`).join('')}</div>
-    ${l.some(x => x.k === 'health') ? `<p class="lnone">🏥 Health insurance: compare in November and December. ${mLink('Insurance', 'money/insurance')}</p>` : ''}
+    <div class="lrows">${l.map(x => `<div class="lrow fcsw${x.above ? ' warn' : ''}"><button class="lmain" data-act="open" data-id="${x.b.id}"><b>${x.emo} ${esc(x.b.name || x.label)}</b><span>${esc(x.label)} · usual ${fcM0(x.lo)} to ${fcM0(x.hi)}${x.k === 'health' ? '' : x.ce ? ` · can end ${esc(x.ce <= today() ? 'now' : 'in ' + x.mon + ' ' + x.ce.slice(0, 4))}` : ' · end month not set'}</span></button><span class="fccpu">${x.above ? '⬆ ' : '✓ '}${fcM0(x.pm)}</span></div>`).join('')}</div>
     ${fcSwitchDue().slice(0, 1).map(fcSwitchCard).join('')}
     <p class="fcsrc">Usual prices are rough Dutch averages (Nibud, Milieu Centraal, Consumentenbond, 2025/2026), not advice.</p>`, `<span class="lnone">once a year</span>`, 'switch');
 }
@@ -15042,7 +15055,7 @@ function dayItems(d = today()) {
   const add = (min, key, label, sub, extra = {}) => L2.push({ min, key, label, sub, ...extra });
   add(w, 'wake', 'Get up', t === 'office' ? 'Office day' : t === 'home' ? 'Home working day' : 'Weekend');
   add(w + 5, 'stretch', 'Stretch', '5 minutes, wake up gently');
-  if (rt('Morning').length) add(w + 15, 'morning', 'Morning routine', plural(rt('Morning').length, 'step'), { go: 'care/habits' });
+  if (rt('Morning').length) add(w + 15, 'morning', 'Morning routine', plural(rt('Morning').length, 'step'), { go: 'care/routines' });
   add(w + 30, 'bf', 'Breakfast', mealOf('Breakfast') ? relName(mealOf('Breakfast').recipe) || mealOf('Breakfast').what : 'Bread with savoury toppings', { done: eaten.has('Breakfast'), nl: 'Breakfast' });
   if (recs('supplements').some(s => !s.finished)) add(w + 35, 'sups', 'Supplements and water', '', { go: 'care/supplements' });
   if (t !== 'weekend') add(ws, 'work', t === 'office' ? 'Office' : 'Work', `${c.workStart} to ${c.workEnd}`);
@@ -15055,7 +15068,7 @@ function dayItems(d = today()) {
   if (dayType(addDays(d, 1)) !== 'weekend') add(20 * 60, 'prep', 'Get ready for tomorrow', 'Outfit, lunch and bag', { go: 'calendar' });
   if (wdShort(d) === 'Sun') add(19 * 60, 'review', 'Week review', 'Look back and plan next week', { go: 'plan/week' });
   add(bed - 60, 'wind', 'Wind down', 'Dim the lights, screens away, 2 minutes of journaling', { go: 'care/journal' });
-  if (rt('Evening').length) add(bed - 40, 'evening', 'Evening routine', plural(rt('Evening').length, 'step'), { go: 'care/habits' });
+  if (rt('Evening').length) add(bed - 40, 'evening', 'Evening routine', plural(rt('Evening').length, 'step'), { go: 'care/routines' });
   add(bed, 'bed', 'Bedtime', `${Math.round((wakeOn(addDays(d, 1)) + 1440 - bed) / 6) / 10} hours of sleep until ${hm(wakeOn(addDays(d, 1)))}`);
   return L2.sort((a, b) => a.min - b.min);
 }
@@ -15627,16 +15640,13 @@ function insuranceTop() {
   const l = recs('insurance').filter(r => r.status !== 'Stopped'), m = l.reduce((n, r) => n + insMonthly(r), 0);
   const rep = recs('fbills').filter(b => b.type === 'Insurance' && b.active !== false), rm = rep.reduce((n, b) => n + fPerMonth(b), 0);
   const next = l.filter(r => r.renews && r.renews >= today()).sort((a, b) => a.renews.localeCompare(b.renews))[0];
-  const mo = +today().slice(5, 7), zorg = l.find(r => r.type === 'Zorgverzekering');
-  const zorgNote = mo >= 11 ? `<p class="lnone">${zorg ? `You can cancel your health insurance with ${esc(zorg.company || 'your insurer')} until 31 December. Compare now, so you're sorted on 1 January.` : 'Until 31 December you can switch health insurance. Add yours to compare.'} <a href="https://www.independer.nl/zorgverzekering/intro.aspx" target="_blank" rel="noopener">Compare on Independer</a></p>` : '';
   // no insurance cards yet, but insurances in Repeats: show those here (read only), with their next payment
   if (!l.length && rep.length) {
     const rows = rep.map(b => ({ b, d: fNext(b) })).sort((a, c) => (a.d || '9').localeCompare(c.d || '9')), nx = rows.find(x => x.d);
     return `<div class="tiles lt3">${fTile('Per month', eur(rm).replace(/\.00$/, ''), plural(rep.length, 'insurance'))}${fTile('Per year', eur(Math.round(rm * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next payment', nx ? esc(shortDate(nx.d)) : 'None', nx ? esc(nx.b.name) : '')}</div>
-    <section class="panel lpanel"><div class="lph3"><h3 class="mh">In Repeats</h3>${mLink('To Repeats', 'money/repeats')}</div><div class="lrows">${rows.map(({ b, d }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name || 'Insurance')}</b><span>${esc([fCadence(b), d ? 'next ' + shortDate(d) : ''].filter(Boolean).join(' · '))}</span></button><span class="lside">${eur(fPerMonth(b))} a month</span></div>`).join('')}</div></section>${zorgNote}`;
+    <section class="panel lpanel"><div class="lph3"><h3 class="mh">In Repeats</h3>${mLink('To Repeats', 'money/repeats')}</div><div class="lrows">${rows.map(({ b, d }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name || 'Insurance')}</b><span>${esc([fCadence(b), d ? 'next ' + shortDate(d) : ''].filter(Boolean).join(' · '))}</span></button><span class="lside">${eur(fPerMonth(b))} a month</span></div>`).join('')}</div></section>`;
   }
-  return `${rep.length ?`<p class="lnone">In Repeats ${rep.length === 1 ? 'there is 1 insurance' : `there are ${rep.length} insurances`}, together ${eur(rm)} a month. ${mLink('To Repeats', 'money/repeats')}</p>` : ''}<div class="tiles lt3">${fTile('Per month', eur(m).replace(/\.00$/, ''), plural(l.length, 'insurance'))}${fTile('Per year', eur(Math.round(m * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next renewal', next ? esc(shortDate(next.renews)) : 'None', next ? esc(next.name) : 'add a renewal date')}</div>
-  ${zorgNote}`;
+  return `${rep.length ?`<p class="lnone">In Repeats ${rep.length === 1 ? 'there is 1 insurance' : `there are ${rep.length} insurances`}, together ${eur(rm)} a month. ${mLink('To Repeats', 'money/repeats')}</p>` : ''}<div class="tiles lt3">${fTile('Per month', eur(m).replace(/\.00$/, ''), plural(l.length, 'insurance'))}${fTile('Per year', eur(Math.round(m * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next renewal', next ? esc(shortDate(next.renews)) : 'None', next ? esc(next.name) : 'add a renewal date')}</div>`;
 }
 /* online orders: read a screenshot or receipt on the phone (free, in the browser), check for an order she already has, and after delivery Keep or Return per item */
 const RETURN_DAYS = [[/zalando|about you/, 100], [/asos/, 28], [/amazon|bol\b|bol\.com|coolblue|wehkamp|zara|h ?& ?m|mango|arket|cos\b|uniqlo|nike|adidas|weekday|monki|other stories|massimo|sephora|douglas|notino|lookfantastic|ikea/, 30]];
@@ -16773,7 +16783,7 @@ function mindAnalysis(host) {
   host.innerHTML = `${anaHead('Mind stats', `${calDayLabel(days[0])} to today`)}
   <div class="tiles">${aTile('Mood', avgOf(mood) != null ? r1(avgOf(mood)) + '/4' : '–', delta(avgOf(mood), pm), 'care/checkin')}${aTile('Energy', avgOf(energy) != null ? r1(avgOf(energy)) + '/4' : '–', delta(avgOf(energy), pe), 'care/checkin')}${aTile('Routines done', allPct != null ? Math.round(allPct) + '%' : '–', delta(allPct, prevPct), 'care/routines')}${aTile('Journal', String(jr.length), delta(jr.length, jp.length) || 'entries', 'care/journal')}</div>
   <div class="panels">
-    ${panel('Mood per day', aLine(days, mood, { label: 'Mood', unit: '/4', max: 4.4 }) + `<p class="lnone">From your check-in on Body (How do you feel?) and your journal.</p>`)}
+    ${panel('Mood per day', aLine(days, mood, { label: 'Mood', unit: '/4', max: 4.4 }) + `<p class="lnone">From your check-ins and your journal.</p>`)}
     ${panel('Energy per day', aLine(days, energy, { label: 'Energy', unit: '/4', max: 4.4 }))}
     ${panel('Mood per weekday', aBars(byWeekday(days, moodOn), { unit: '/4' }))}
     ${panel('Routines and habits', habitRows.length ? `<div class="lrows">${habitRows.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.h.name)}</b><span>longest streak ${plural(x.streak, 'day', 'days')}${x.best ? ' · best day ' + x.best : ''}</span></span><span class="abarh"><i style="width:${x.pct}%"></i></span><b class="lside">${x.pct}%</b></div>`).join('')}</div>` : quiet('No habits yet. Add them under Mind › Routines.'), ['care/habits', 'Routines'])}
@@ -16795,10 +16805,8 @@ function bodyAnalysis(host) {
   const veg = avgOf(days.map(d => num(nlOn(d)?.veg))), soda = avgOf(days.map(d => num(nlOn(d)?.soda))), water = avgOf(days.map(d => num(waterOn(d)?.glasses)));
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, energyOn, 'Energy after 7+ hours of sleep', 'after less sleep'), link(days, workedOut, d => sleepOn(addDays(d, 1)), 'Sleep after a training day', 'after other days', v => r1(v) + ' h'), link(days, d => stepsOn(d) == null ? null : stepsOn(d) >= 8000, moodOn, 'Mood on days with 8,000+ steps', 'on other days')].join('');
   host.innerHTML = `${anaHead('Body stats', `${calDayLabel(days[0])} to today`)}
-  <div class="tiles">${aTile('Sleep', avgOf(sl) != null ? r1(avgOf(sl)) + ' h' : '–', delta(avgOf(sl), avgOf(prev.map(sleepOn))), 'care/sleep')}${aTile('Steps', avgOf(st) != null ? Math.round(avgOf(st)).toLocaleString('en-GB') : '–', delta(avgOf(st), avgOf(prev.map(stepsOn))) || 'average per day')}${aTile('Workouts', String(wo), delta(wo, wop) || 'done', 'fit/log')}${aTile('Clean', cleanDays != null ? `${cleanDays}/${n}` : '–', cs.start && !cs.before ? eur(cs.saved) + ' saved' : 'no stop date yet', 'body/clean')}</div>
+  <div class="tiles">${aTile('Sleep', avgOf(sl) != null ? r1(avgOf(sl)) + ' h' : '–', delta(avgOf(sl), avgOf(prev.map(sleepOn))), 'care/sleep')}${aTile('Steps', avgOf(st) != null ? Math.round(avgOf(st)).toLocaleString('en-GB') : '–', delta(avgOf(st), avgOf(prev.map(stepsOn))) || 'average per day', 'fit/stats')}${aTile('Workouts', String(wo), delta(wo, wop) || 'done', 'fit/log')}${aTile('Clean', cleanDays != null ? `${cleanDays}/${n}` : '–', cs.start && !cs.before ? eur(cs.saved) + ' saved' : 'no stop date yet', 'body/clean')}</div>
   <div class="panels">
-    ${panel('Sleep per night', aLine(days, sl, { label: 'Sleep', unit: ' h', max: 11 }))}
-    ${panel('Steps per day', aLine(days, st, { label: 'Steps' }))}
     ${panel('Workouts per week', aBars(byWeek(days, d => workedOut(d) ? 1 : 0)) + (wtypes.size ? `<div class="lwrap">${[...wtypes.entries()].sort((a, b) => b[1] - a[1]).map(([t, c]) => `<span class="chip">${esc(t)} <span class="n">${c}</span></span>`).join('')}</div>` : ''), ['fit/workouts', 'Workouts'])}
     ${bodyRows.length ? panel('Weight', aLine(days, bw, { label: 'Weight', unit: ' kg' }), ['fit/body', 'Body']) : ''}
     ${prs.size ? panel("Personal records", `<div class="lrows">${[...prs.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, 8).map(([k, v]) => `<div class="lrow"><span class="lmain"><b>${esc(k)}</b><span>${esc(v.d ? shortDate(v.d) : '')}</span></span><b class="lside">${r1(v.w)} kg</b></div>`).join('')}</div>`) : ''}
@@ -16899,7 +16907,9 @@ function matBar(host, view) {
   const mind = MAT_MIND.some(x => x[0] === view), adm = MAT_ADMIN.some(x => x[0] === view); if (!mind && !adm) return;
   host.querySelector(':scope > .matbar')?.remove();
   const vh = host.querySelector(':scope > .viewhead'), h1 = vh?.querySelector('h1'); if (h1) h1.textContent = mind ? 'Mind' : 'Admin';
-  const bar = `<div class="matbar">${mind ? matMindNums() : ''}${matSeg(mind ? MAT_MIND : MAT_ADMIN, view, mind ? 'Mind' : 'Admin')}</div>`;
+  // one tab row: the shell's group and page rows (or the side tree) switch pages, so no own toggle here
+  const nums = mind ? matMindNums() : ''; if (!nums) return;
+  const bar = `<div class="matbar">${nums}</div>`;
   vh ? vh.insertAdjacentHTML('afterend', bar) : host.insertAdjacentHTML('afterbegin', bar);
 }
 
@@ -16974,13 +16984,14 @@ function plansOverview(host) {
     ${rest.length > 3 ? `<button type="button" class="chip link matmorebtn" data-adm="more">${L.admAll ? 'Show fewer' : `Show ${rest.length - 3} more`}</button>` : ''}` : '';
   const extra = (sun ? admQuarterHTML() : '') + (sun && admOn('links:' + t) ? admLinksCard('today') : '');
   const nt = nextTrip(), trip = matLab('Trips', ['care/trips', 'All trips']) + matTripHero(nt, true);
-  const ideas = recs('ideas').filter(r => !r.tried).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0)).slice(0, 3);
-  const ideaHTML = ideas.length ? matLab('Ideas to try', ['care/ideas', `All ${recs('ideas').filter(r => !r.tried).length}`]) + `<div class="matideas n${ideas.length}">${ideas.map(r => `<button type="button" class="matidea cal-${MAT_IDEA_C[r.area] || 'orders'}" data-act="open" data-id="${r.id}"><em>${esc(r.area || 'Idea')}</em><b>${esc(titleOf(r))}</b><small>${esc([r.time, r.level?.toLowerCase(), !r.time && !r.level ? (r.what || '').toLowerCase() : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '';
+  const ideas = recs('ideas').filter(r => !r.tried && genIdea(r)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0)).slice(0, 3);
+  const ideaHTML = ideas.length ? matLab('Ideas to try', ['care/ideas', `All ${recs('ideas').filter(r => !r.tried && genIdea(r)).length}`]) + `<div class="matideas n${ideas.length}">${ideas.map(r => `<button type="button" class="matidea cal-${MAT_IDEA_C[r.area] || 'orders'}" data-act="open" data-id="${r.id}"><em>${esc(r.area || 'Idea')}</em><b>${esc(titleOf(r))}</b><small>${esc([r.time, r.level?.toLowerCase(), !r.time && !r.level ? (r.what || '').toLowerCase() : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '';
   // the Dutch admin year and birthdays, in the order they come
   const yr = admYearItems().filter(x => !x.off && x.due >= t && !(x.from <= t && admOn(x.key))).map(x => ({ d: x.from > t ? x.from : x.due, emo: x.emo, t: x.name, s: `${x.when}${x.from <= t ? ' · now' : ''}${x.nl ? ' · ' + x.nl : ''}`, open: x.rid }));
   const bd = recs('gifts').map(g => ({ g, date: nextBday(g, t) })).filter(x => x.date && x.date >= t && x.date <= addDays(t, 60)).map(({ g, date }) => ({ d: date, emo: '🎂', t: `${g.for || g.name || 'Birthday'}${g.occasion ? ' · ' + g.occasion : ''}`, s: `${calDayLabel(date)}${g.name ? ' · ' + g.name : ' · no gift yet'}`, open: g.id }));
-  const up = [...yr, ...bd].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 4);
-  const coming = up.length ? `<div class="rd-lab"><span>Coming up</span><button type="button" data-adm="yearedit">Edit</button></div><div class="rd-rows">${up.map(x => `<div class="rd-row"><span class="rd-ic">${esc(x.emo)}</span>${x.open ? `<button type="button" class="rd-m" data-act="open" data-id="${x.open}">` : '<span class="rd-m">'}<b>${esc(x.t)}</b><span>${esc(x.s)}</span>${x.open ? '</button>' : '</span>'}</div>`).join('')}</div>` : '';
+  // the two first moments; the whole admin year lives on Documents
+  const up = [...yr, ...bd].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 2);
+  const coming = up.length ? `<div class="rd-lab"><span>Coming up</span><button type="button" data-act="go" data-v="care/docs">All ›</button></div><div class="rd-rows">${up.map(x => `<div class="rd-row"><span class="rd-ic">${esc(x.emo)}</span>${x.open ? `<button type="button" class="rd-m" data-act="open" data-id="${x.open}">` : '<span class="rd-m">'}<b>${esc(x.t)}</b><span>${esc(x.s)}</span>${x.open ? '</button>' : '</span>'}</div>`).join('')}</div>` : '';
   const more = matLab('More') + `<div class="rd-chips matmore">${[['care/saved', 'Saved links', P.link], ['plan/planstats', 'Analysis', P.trend]].map(([v, lb, ic]) => `<button type="button" class="chip" data-act="go" data-v="${v}">${svg(ic)}${esc(lb)}</button>`).join('')}</div>`;
   const ob = (n, h) => h ? `<div class="matb" style="order:${n}">${h}</div>` : '';
   host.innerHTML = `${head('Admin')}<div class="matgrid matadm"><div class="matcol">${ob(1, needs)}${ob(2, check)}${ob(3, extra)}${ob(6, coming)}</div><div class="matcol">${ob(4, trip)}${ob(5, ideaHTML)}${ob(7, more)}</div></div>`;
@@ -17003,7 +17014,8 @@ const x5And = a => a.length <= 2 ? a.join(' and ') : `${a.slice(0, 2).join(', ')
 // the tile list wraps and stretches, so a row never ends half empty
 const x5Tiles = (cls, items) => `<div class="x5tiles ${cls}${items.length % 2 ? ' odd' : ''}">${items.join('')}</div>`;
 function x5RadarHero() {
-  const t = today(), l = admRadar(), soon = l.filter(x => diffDays(t, x.date) <= x.warn), ended = soon.filter(x => x.date < t), coming = soon.filter(x => x.date >= t);
+  // documents and insurance only: subscriptions and contracts that end are checked in Money › Repeats
+  const t = today(), l = admRadar().filter(x => x.r.kind !== 'fbills'), soon = l.filter(x => diffDays(t, x.date) <= x.warn), ended = soon.filter(x => x.date < t), coming = soon.filter(x => x.date >= t);
   const warns = tripList().filter(tr => tripEnd(tr) >= t).flatMap(tr => admTripDocWarn(tr).map(x => ({ tr, x })));
   const ids = recs('documents').filter(d => !d.archived && admDocKind(d).id), noEnd = ids.filter(d => !d.expires);
   const title = ended.length ? `${x5And(ended.map(x => x.name))} ended` : coming.length ? `${coming[0].name} ${admLeft(coming[0].date) === 'today' ? 'ends today' : 'ends in ' + admLeft(coming[0].date)}` : l.length ? 'Nothing ends soon' : 'Nothing on the radar yet';
@@ -17062,8 +17074,20 @@ function x5IdeaCard(r) {
   const ph = r.photo ? C.photoURL(r.photo) : '';
   return `<button type="button" class="matidea x5idea cal-${MAT_IDEA_C[r.area] || 'orders'}${r.tried ? ' tried' : ''}" data-act="open" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<em>${esc(r.area || 'Idea')}${r.fav ? ' ★' : ''}${r.tried ? ' · tried' : ''}</em><b>${esc(titleOf(r))}</b><small>${esc([r.what, r.level?.toLowerCase(), r.time].filter(Boolean).join(' · '))}</small></button>`;
 }
+// hair and nail ideas live on Hair and Nails; Admin › Ideas keeps the rest
+const CARE_IDEA = { Hair: ['care/hair', 'hairT', 'ideas'], Nails: ['care/nails', 'nailT', 'inspo'] };
+const genIdea = r => !CARE_IDEA[r.area];
+function careIdeasHTML(area) {
+  const l = recs('ideas').filter(r => r.area === area && !r.archived).sort((a, b) => (!!a.tried - !!b.tried) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0));
+  return `<div class="lplanhead">${newBtn('ideas', '+ Idea', { area })}</div>${l.length ? `<div class="x5ideas">${l.map(x5IdeaCard).join('')}</div>` : quiet(`Save ${area.toLowerCase()} ideas you want to try: a tutorial, a look or a product.`)}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ideago]'); if (!b || !C) return; const [v, k, tab] = CARE_IDEA[b.dataset.ideago] || []; if (!v) return; L[k] = tab; C.go(v); });
 function x5IdeasFill(fill, page) {
-  const u = uiOf(page), seg = curSeg(page), K = KINDS.ideas, all = recs('ideas'), list = filtered(page, seg), host = fill.parentElement;
+  const u = uiOf(page), seg = curSeg(page), K = KINDS.ideas, all = recs('ideas').filter(genIdea), host = fill.parentElement;
+  if (CARE_IDEA[u.facet]) u.facet = '';
+  const list = filtered(page, seg).filter(genIdea);
+  const goCare = Object.keys(CARE_IDEA).map(a => [a, recs('ideas').filter(r => r.area === a && !K.hide(r)).length]).filter(([, n]) => n)
+    .map(([a, n]) => `<button type="button" class="chip" data-ideago="${a}">${a === 'Nails' ? 'Nail' : esc(a)} ideas · ${n} ›</button>`).join('');
   const base = all.filter(r => u.all || !K.hide(r)), counts = {}; for (const r of base) if (r.area) counts[r.area] = (counts[r.area] || 0) + 1;
   const areas = Object.keys(counts).sort((a, b) => counts[b] - counts[a]), tried = all.filter(K.hide).length;
   const cnt = host?.querySelector('[data-count]'); if (cnt) cnt.textContent = '';
@@ -17071,7 +17095,7 @@ function x5IdeasFill(fill, page) {
   const opts = [['', 'All'], ...areas.map(a => [a, a])], dv = v => esc(v || u.facet || ''), on = v => (u.facet || '') === v;
   const pk = areas.length > 1 ? (areas.length <= 4 ? `<div class="seg rdseg x5area" role="group" aria-label="Area">${opts.map(([v, l]) => `<button type="button" data-act="facet" data-v="${dv(v)}" aria-pressed="${on(v)}">${esc(l)}</button>`).join('')}</div>`
     : `<div class="rd-chips x5areachips">${opts.map(([v, l]) => `<button type="button" class="chip" data-act="facet" data-v="${dv(v)}" aria-pressed="${on(v)}">${esc(l)}${v ? `<span class="n">${counts[v]}</span>` : ''}</button>`).join('')}</div>`) : '';
-  fill.innerHTML = `${ideaMoveBar()}<div class="x5ihead">${pk}${tried ? `<button type="button" class="chip ghost" data-act="showall" aria-pressed="${!!u.all}">${u.all ? 'Hide tried' : `Tried · ${tried}`}</button>` : ''}</div>`
+  fill.innerHTML = `${ideaMoveBar()}<div class="x5ihead">${pk}${goCare}${tried ? `<button type="button" class="chip ghost" data-act="showall" aria-pressed="${!!u.all}">${u.all ? 'Hide tried' : `Tried · ${tried}`}</button>` : ''}</div>`
     + matLab(`${u.facet ? esc(u.facet) + ' ideas' : 'Ideas to try'} · ${list.length}`)
     + (list.length ? `<div class="x5ideas">${list.map(x5IdeaCard).join('')}</div>` : all.length ? quiet('Nothing matches. Try another search or area.') : `<div class="rd-card x5empty"><span>Save hair, nail and beauty ideas you want to try: a tutorial, a look or a product. They show here as cards.</span><button type="button" class="btn small" data-act="new" data-v="ideas">+ Idea</button></div>`);
   if (host) drawSel(host, page, list);
@@ -17292,22 +17316,6 @@ document.addEventListener('change', e => { const c = e.target; if (!C || !c.matc
 
 /* Life › Body */
 const PHASES = ph => { const a = cycleAdv(ph).find(x => x.ev && x.topic === 'cycle' && !/fertile/.test(x.key)); return [{ Period: 'Period', Follicular: 'Follicular phase', Ovulation: 'Ovulation', Luteal: 'Luteal phase' }[ph] || ph, a ? a.t : '']; };
-function bodyToday(host) {
-  const t = today(), cs = cleanStats(), cy = cycleStats(), nl = nlOn(t) || {};
-  const sl = recs('sleep').filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date))[0], slept = sl?.date === t ? sl : null;
-  const wk = weekMon(), wo = recs('workouts').filter(x => x.date >= wk && x.date <= addDays(wk, 6) && !x.skipped), done = wo.filter(x => x.done).length;
-  const ph = cy.last ? PHASES(phaseOnDate(t)) : null, poor = slept && (['Poor', 'Fair'].includes(slept.quality) || num(slept.hours) < 6.5);
-  const moodChip = (k, v) => `<button class="chip ${nl[k] === v ? 'on' : ''}" data-act="nlset" data-v="${k}" data-d="${v}" aria-pressed="${nl[k] === v}">${enL(v)}</button>`;
-  host.innerHTML = `${head('Body')}
-  <div class="tiles">${fTile('Sleep', slept ? `${num(slept.hours) || '?'} h` : '–', slept ? slept.quality || 'last night' : 'not filled in yet', '', 'care/sleep')}${fTile('Training', `${done} of 3`, 'this week', '', 'fit/log')}${fTile('Clean', cs.start ? (cs.before ? `over ${cs.toGo} d` : `${cs.streak} d`) : '–', cs.start ? eur(cs.saved) + ' saved' : 'pick a stop date', '', 'body/clean')}${fTile('Cycle', cy.last ? (cy.late ? `${cy.late} d late` : `day ${cy.day}`) : '–', cy.late ? 'period expected ' + shortDate(cy.next) : ph ? ph[0] : 'log your period', '', 'care/cycle')}</div>
-  <div class="panels">
-    ${stepsPanel()}
-    ${panel('How do you feel?', `<p class="dsub">Energy</p><div class="lwrap">${['Laag', 'Oké', 'Goed', 'Top'].map(v => moodChip('energy', v)).join('')}</div><p class="dsub">Mood</p><div class="lwrap">${['Down', 'Gestrest', 'Rustig', 'Blij'].map(v => moodChip('mood', v)).join('')}</div>`)}
-    ${woTodayCard()}${panel('Training today', `${poor ? '<p class="lnone">You didn\'t sleep that well. Pick something lighter today: walking, stretching or yoga.</p>' : ph ? `<p class="lnone">${esc(ph[1])}</p>` : ''}<p class="lnone">On training days, eat a protein-rich snack, like egg, chicken or cheese.</p>`, ['fit/library', 'Weekplan'])}
-    ${panel('Sleep', slept && !sleepUnrated(slept) ? `<p class="lbig">${sleepHours(slept) ?? '?'} h</p><p class="lnone">${esc([slept.quality, slept.wake].filter(Boolean).join(' · '))}</p>` : `${sleepAsk(slept)}<p class="lnone">Bed tonight at ${hm(bedOn(t))}.</p><button class="btn small" data-act="${slept ? 'open' : 'new'}" ${slept ? `data-id="${slept.id}"` : 'data-v="sleep"'}>Fill in more</button>`, ['care/health', 'All'])}
-    ${cs.start ? panel('Clean', `<p class="lnone">${cs.before ? `${plural(cs.toGo, 'day', 'days')} to go until your stop date.` : `${plural(cs.streak, 'day', 'days')} clean, ${eur(cs.saved)} saved.`}</p><button class="btn small primary" data-act="crave">I have a craving</button>`, ['body/clean', 'Open']) : ''}
-  </div>`;
-}
 /* Social › Income */
 function socialIncome(host) {
   const mo = today().slice(0, 7), months = Array.from({ length: 6 }, (_, k) => { const d = fromISO(mo + '-01'); d.setMonth(d.getMonth() - k); return iso(d).slice(0, 7); });
@@ -18070,10 +18078,9 @@ const SKIN_RES = [
 function skinResources(host) {
   const own = recs('skinlinks');
   host.innerHTML = `<div class="viewhead"><h1>Skin resources</h1><span class="sub">Articles and research behind your routine</span></div>
-    <div class="lplanhead"><button class="btn small primary" data-act="new" data-v="skinlinks">+ Your own link</button></div>
-    <div class="panels">${own.length ? panel('Your links', `<div class="lrows">${own.map(r => `<div class="lrow"><a class="lmain" href="${esc(r.url || '#')}" target="_blank" rel="noopener"><b>${esc(r.name)}</b><span>${esc([r.topic, r.notes].filter(Boolean).join(' · '))}</span></a><button class="chip link" data-act="open" data-id="${r.id}">Edit</button></div>`).join('')}</div>`) : ''}
-    ${resLinks('Skin')}${resTips(SKIN_TIPS(), 'Skin')}</div>
-    <p class="lnone">Research summaries open on PubMed. Information, not medical advice: for deep or painful spots that keep coming back, see your GP or a dermatologist.</p>`;
+    <div class="panels">${own.length ? panel('Your older links', `<div class="lrows">${own.map(r => `<div class="lrow"><a class="lmain" href="${esc(r.url || '#')}" target="_blank" rel="noopener"><b>${esc(r.name)}</b><span>${esc([r.topic, r.notes].filter(Boolean).join(' · '))}</span></a><button class="chip link" data-act="open" data-id="${r.id}">Edit</button></div>`).join('')}</div>`) : ''}
+    ${resTips(SKIN_TIPS(), 'Skin')}</div>
+    <p class="lnone">Research summaries open on PubMed. Information, not medical advice: for deep or painful spots that keep coming back, see your GP or a dermatologist.</p>${resLinks('Skin')}`;
 }
 /* ---------- routines and logbooks everywhere: hair, nails, sleep, cycle, check-ins, learning, food, money, home ---------- */
 const tabsHTML = (attr, cur, list) => `<div class="seg lseg" role="group">${list.map(([k, l]) => `<button ${attr}="${k}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;
@@ -18085,10 +18092,13 @@ const byDate = kind => recs(kind).filter(r => r.date).sort((a, b) => b.date.loca
 const scoreAvg = (r, ks) => { const v = ks.map(k => num(r[k])).filter(x => x != null); return v.length ? avgOf(v) : null; };
 const daysAgo = d => d ? diffDays(d, today()) : null;
 // your own links per Resources tab, added by hand or shared with the share shortcut
+// your own links per Resources tab: one row next to "Where this advice comes from", the links themselves live in Saved links › Resources
+const RES_SRC = { Mind: 'mind', Sleep: 'sleep', Cycle: 'cycle', Training: 'training', Skin: 'skin', Hair: 'hair', Nails: 'nails' };
 function resLinks(area) {
-  const l = recs('reslinks').filter(r => r.area === area).sort((a, b) => azCmp(titleOf(a), titleOf(b)));
-  return panel('Your links', `${l.length ? `<div class="lrows">${l.map(r => `<div class="lrow"><a class="lmain" href="${esc(r.url || '#')}" target="_blank" rel="noopener"><b>${esc(titleOf(r))}</b><span>${esc([r.topic, r.notes].filter(Boolean).join(' · '))}</span></a><button class="chip link" data-act="open" data-id="${r.id}">Edit</button></div>`).join('')}</div>` : quiet('Share a link with “Naar A’s Life” and pick this tab, or add one here.')}<div class="dbtns">${newBtn('reslinks', '+ Link', { area })}</div>`);
+  const n = recs('reslinks').filter(r => r.area === area).length, tp = RES_SRC[area];
+  return `<div class="srcpair autowide">${tp ? srcLink(tp) : ''}${n ? `<button type="button" class="srcmine" data-reslinks="${esc(area)}">🔗 Your links · ${n} ›</button>` : `<button type="button" class="srcmine" data-lnew="reslinks" data-pre="${esc(JSON.stringify({ area }))}">🔗 + Your own link</button>`}</div>`;
 }
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-reslinks]'); if (!b || !C) return; const u = uiOf('care/saved'); u.seg = 'reslinks'; u.facet = b.dataset.reslinks; u.q = ''; C.go('care/saved'); });
 /* tips and resources you can edit: a tab starts with the app's tips; once you change something, the tab's tips become
    records of your own (kind restips), and tips the app adds later wait until you pick them (kind resarea keeps what you saw) */
 const resKey = (area, g, t) => `${area}|${g}|${t}`;
@@ -18269,8 +18279,9 @@ function hairPage(host) {
       ${styleN.length ? panel('💇🏾‍♀️ Styles you wore', `<div class="lwrap">${styleN.map(([x, n]) => `<span class="chip on">${esc(x)} <b>×${n}</b></span>`).join('')}</div><p class="lnone">Every style you picked counts, also when you mixed two.</p>`) : ''}
       ${panel('💇🏾‍♀️ Styles', pairs.length ? `<div class="lrows">${pairs.reverse().map(x => `<div class="lrow"><span class="lmain"><b>${esc(styleTxt(x.i) || 'Style')}</b><span>${esc(niceDate(x.i.date))} · ${x.days} days${x.o ? '' : ' (still in)'}</span></span><span class="lside">${x.score != null ? emoOf('hair', x.score) + ' after' : ''}</span></div>`).join('')}</div>` : quiet('Log Style in and Style out to see how long your styles stay in.'))}
       ${withP.length > 1 ? panel('📸 Before and after', ['front', 'back', 'side'].map(k => a[k] && z[k] ? `<p class="dsub">${k}</p><div class="sdcompare">${fig(a, k)}${fig(z, k)}</div>` : '').join('') || quiet('Take photos from the same side to compare.')) : ''}</div>`;
-  } else body = `<div class="panels">${resTips(HAIR_RES, 'Hair')}${resLinks('Hair')}</div>`;
-  host.innerHTML = `<div class="viewhead"><h1>Hair</h1><span class="sub">4c, wash day every ${N.every} days</span></div>${hairTopHTML(N)}${tabsHTML('data-hairt', H, [['routine', 'Routine'], ['diary', 'Diary'], ['stats', 'Analysis'], ['res', 'Resources']])}${body}`;
+  } else if (H === 'ideas') body = careIdeasHTML('Hair');
+  else body = `<div class="panels">${resTips(HAIR_RES, 'Hair')}</div>${resLinks('Hair')}`;
+  host.innerHTML = `<div class="viewhead"><h1>Hair</h1><span class="sub">4c, wash day every ${N.every} days</span></div>${hairTopHTML(N)}${tabsHTML('data-hairt', H, [['routine', 'Routine'], ['diary', 'Diary'], ['ideas', 'Ideas'], ['stats', 'Analysis'], ['res', 'Resources']])}${body}`;
   fillSigned(host);
   if (host.dataset.hairw) return; host.dataset.hairw = '1';
   host.addEventListener('click', e => { const b = e.target.closest('[data-hairt]'); if (b) { L.hairT = b.dataset.hairt; hairPage(host); } });
@@ -18658,7 +18669,7 @@ function nailsPage(host) {
     : T === 'log' ? `<div class="tiles lt3"><div class="tile"><div class="k">💅 Sets</div><div class="v">${l.filter(r => ['Full set', 'Fill'].includes(r.what)).length}</div><div class="h">full sets and fills</div></div><div class="tile"><div class="k">⏳ Lasted</div><div class="v">${lasted.length ? Math.round(lasted.reduce((a, b) => a + b, 0) / lasted.length) : '–'}</div><div class="h">days on average</div></div><div class="tile"><div class="k">⏱ Time</div><div class="v">${mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : '–'}</div><div class="h">minutes on average</div></div></div>
       <div class="lplanhead">${newBtn('naillog', '+ Full set', { what: 'Full set' })}${newBtn('naillog', '+ Fill', { what: 'Fill' })}${newBtn('naillog', 'Off or broken', { what: 'Removed' })}</div>${l.length ? `<div class="lgrid">${l.map(card).join('')}</div>` : quiet('Log your sets, and you see how long they last and which colours work best.')}`
     : T === 'inspo' ? `<div class="lplanhead">${newBtn('ideas', '+ Inspiration', { area: 'Nails', what: 'Look' })}</div>${ins.length ? `<div class="lgrid">${ins.map(r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>✨</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b></div></button>`).join('')}</div>` : quiet('Save looks you want to try.')}`
-    : `<div class="panels">${resTips(NAIL_RES, 'Nails')}${resLinks('Nails')}</div>`;
+    : `<div class="panels">${resTips(NAIL_RES, 'Nails')}</div>${resLinks('Nails')}`;
   host.innerHTML = `<div class="viewhead"><h1>Nails</h1><span class="sub">Your own nail studio</span></div><div class="ntabs">${tabsHTML('data-nailt', T, [['ov', 'Overview'], ['routines', 'Routines'], ['bits', 'Drill bits'], ['colors', 'Colours'], ['things', 'Products'], ['tuts', 'Tutorials'], ['log', 'Log'], ['inspo', 'Inspiration'], ['res', 'Tips']])}</div>${body}`;
   if (host.dataset.nailw) return; host.dataset.nailw = '1';
   host.addEventListener('change', e => { const s = e.target.closest('[data-nfilldays]'); if (s) nailSave({ fillDays: Number(s.value) }).then(() => nailsPage(host)); });
@@ -18740,8 +18751,8 @@ function sleepPage(host) {
       ${panel('🌙 Sleep and your cycle', ph.some(x => x[3]) ? `<table class="atable"><thead><tr><th>Phase</th><th>Hours</th><th>Rested</th></tr></thead><tbody>${ph.map(([p, h, r, n]) => `<tr><td>${esc(PHASE_NL?.[p] || p)}</td><td>${h != null ? r1(h) : '–'}</td><td>${r != null ? emoOf('rested', r) + ' ' + r1(r) : '–'}</td></tr>`).join('')}</tbody></table>` : quiet('Log your period in Cycle to see your sleep per phase.'))}
       ${panel('✅ Routines done', `<div class="tiles lt3">${['Morning', 'Evening'].map(k => { const v = rt(k); return `<div class="tile tlink"${goAttr('care/routines')}><div class="k">${k === 'Morning' ? '🌅' : '🌙'} ${k} routine</div><div class="v">${v == null ? '–' : v + '%'}</div><div class="h">last 14 days</div></div>`; }).join('')}</div>${areaRoutines('Body')}`)}
       ${panel('Your nights', logRows(l.slice(0, 30)) || quiet('Log your first night.'))}
-      ${resTips(SLEEP_RES, 'Sleep')}${resLinks('Sleep')}
-    </div>`;
+      ${resTips(SLEEP_RES, 'Sleep')}
+    </div>${resLinks('Sleep')}`;
 }
 
 /* cycle: predictions, tips per phase, patterns and a summary for your GP */
@@ -19139,11 +19150,11 @@ function cycleInsights() {
   const gp = [`Cycle overview made ${niceDate(t)}`, `Last period started: ${niceDate(cy.last)}`, `Cycle lengths: ${lens.length ? lens.join(', ') + ' days (average ' + cy.avg + ')' : 'not enough data yet'}`, `Period lengths: ${plen.length ? plen.join(', ') + ' days' : 'not logged'}`,
     `Most logged symptoms: ${[...symAll.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `${s} (${n}×)`).join(', ') || 'none logged'}`];
   return `<div class="panels">
-    ${panel('🔮 Coming up', cy.late ? `<p class="lnone">Your period is ${plural(cy.late, 'day')} late, so there are no new predictions until it starts. Stress, travel, illness and changes in sleep or training can shift a cycle; if it stays away much longer or this happens often, check in with your GP.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>` : `<div class="tiles lt3"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(next)}"><div class="k">🩸 Next period</div><div class="v">${esc(shortDate(next))}</div><div class="h">${next === t ? 'today' : `in ${plural(diffDays(t, next), 'day')}`}</div></div><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
+    ${panel('🔮 Coming up', cy.late ? `<p class="lnone">Your period is ${plural(cy.late, 'day')} late, so there are no new predictions until it starts. Stress, travel, illness and changes in sleep or training can shift a cycle; if it stays away much longer or this happens often, check in with your GP.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>` : `<div class="tiles lt2"><div class="tile tilelink" role="button" tabindex="0" data-act="cycal" data-v="${esc(fert[0])}"><div class="k">🌸 Fertile days</div><div class="v">${esc(shortDate(fert[0]))}</div><div class="h">to ${esc(shortDate(fert[1]))}, a guess</div></div><div class="tile"><div class="k">${tip?.[0] || ''} Now</div><div class="v">${esc(PHASE_NL?.[ph] || ph || '–')}</div><div class="h">day ${cy.day}</div></div></div><p class="lnone">Predictions from your own average cycle. Not reliable as contraception.</p><div class="dbtns">${newBtn('cyclelog', '📝 Log today')}<button class="btn small" data-act="cycal" data-v="${esc(t)}">📅 See it in your calendar</button></div>`)}
     ${tip ? panel(`${tip[0]} Coach: ${PHASE_COACH[ph]?.nl || ph}`, `<p>${esc(tip[1])}</p>${cycleCoachHTML(ph)}`) : ''}
     ${panel('🔁 Your patterns', Object.keys(byPh).length ? ['Period', 'Follicular', 'Ovulation', 'Luteal'].filter(p => byPh[p]).map(p => `<p class="dsub">${PHASE_TIPS[p][0]} ${esc(PHASE_NL?.[p] || p)}</p><div class="lwrap">${[...byPh[p].entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `<span class="chip">${esc(s)} <span class="n">${n}</span></span>`).join('')}</div>`).join('') : quiet('Log how you feel in your cycle diary: after a cycle or two your patterns show up here.'))}
     ${panel('🩺 For your GP', `<p class="lpre">${esc(gp.join('\n'))}</p><div class="dbtns"><button class="btn small" data-copy="${esc(gp.join('\n'))}">Copy</button></div>`)}
-    ${resLinks('Cycle')}</div>`;
+    </div>${resLinks('Cycle')}`;
 }
 
 /* mind: check-ins twice a day, journal prompts and learning */
@@ -19169,8 +19180,7 @@ function checkinPage(host) {
       <div class="fset fsetcol"><div><b>Urge for a joint</b><span>0 = none, 10 = strong</span></div><div class="painrow">${[...Array(11).keys()].map(n => `<button type="button" class="chip small ${D.craving === n ? 'on' : ''}" data-ci="craving" data-v="${n}">${n}</button>`).join('')}</div></div>
       <textarea class="finp" rows="2" data-cinote placeholder="Anything else?">${esc(D.notes || '')}</textarea><div class="dbtns"><button class="btn primary" data-cisave>Save check-in</button></div>`)}
       ${panel('This week', `<div class="ciweek">${week}</div>`)}
-      ${journalTop()}
-      ${panel('Earlier', logRows(byDate('checkin').slice(0, 14)) || quiet('Your check-ins show up here.'))}${resLinks('Mind')}</div>`;
+      ${panel('Earlier', logRows(byDate('checkin').slice(0, 14)) || quiet('Your check-ins show up here.'))}</div>${resLinks('Mind')}`;
   if (host.dataset.ciw) return; host.dataset.ciw = '1';
   host.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const D2 = L.ciD;
     if (b.dataset.ci) { const v = +b.dataset.v; D2[b.dataset.ci] = D2[b.dataset.ci] === v ? undefined : v; D2.notes = host.querySelector('[data-cinote]')?.value; return checkinPage(host); }
@@ -19247,12 +19257,11 @@ const avgKey = (list, k) => { const v = list.map(x => num(x[k])).filter(x => x !
 const fmt1 = v => v == null ? '–' : r1(v);
 function bodyExtra() {
   const days = dayList(anaDays()), inP = inDays(days);
-  const sl = recs('sleep').filter(inP), cy = recs('cyclelog').filter(inP), hr = recs('hairlog').filter(inP), nl = recs('naillog').filter(inP), pc = recs('paincheck').filter(inP);
+  const cy = recs('cyclelog').filter(inP), hr = recs('hairlog').filter(inP), nl = recs('naillog').filter(inP);
   const sym = new Map(); for (const r of cy) for (const x of [].concat(r.symptoms || [])) sym.set(x, (sym.get(x) || 0) + 1);
-  return panel('😴 Sleep', `${tilesOf([['⏰ Hours', fmt1(avgOf(sl.map(sleepHours).filter(v => v != null))), 'a night'], ['🌞 Rested', fmt1(avgKey(sl, 'rested')), 'out of 5'], ['📝 Logged', sl.length, 'nights']], 'care/sleep')}${aLine(days, days.map(d => { const r = recs('sleep').find(x => x.date === d); return r ? sleepHours(r) : null; }), { label: 'Hours', unit: ' h', max: 12 })}`, ['care/sleep', 'Sleep'])
-    + panel('🌸 Cycle', `${tilesOf([['📝 Diary days', cy.length, ''], ['⚡ Energy', fmt1(avgKey(cy, 'energy')), 'out of 5'], ['🩸 Bleeding', cy.filter(x => x.flow && x.flow !== 'None').length, 'days']], 'care/cycle')}${sym.size ? `<div class="lwrap">${[...sym.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `<span class="chip">${esc(k)} <span class="n">${n}</span></span>`).join('')}</div>` : ''}`, ['care/cycle', 'Cycle'])
-    + panel('✨ Hair and nails', tilesOf([['🚿 Wash days', hr.filter(x => x.type === 'Wash day').length, ''], ['💧 Moisture', fmt1(avgKey(hr, 'moisture')), 'out of 5'], ['💅 Nail sets', nl.filter(x => ['Full set', 'Fill'].includes(x.kind)).length, `lasted ${fmt1(avgOf(nl.map(nailDays).filter(v => v != null)))} days`, 'care/nails']], 'care/hair'), ['care/hair', 'Hair'])
-    + panel('🧘🏾‍♀️ Back, neck and shoulders', tilesOf(PAIN_AREAS.map(([k, l]) => [l, fmt1(avgOf([...pc, ...recs('workouts').filter(w => w.done).filter(inP)].map(x => num(x['p' + k] ?? x['pb' + k])).filter(v => v != null))), 'pain out of 10'])), ['fit/stats', 'Training stats']);
+  // sleep lives on Sleep, back and neck in Train stats: the tiles on top link there
+  return panel('🌸 Cycle', `${tilesOf([['📝 Diary days', cy.length, ''], ['⚡ Energy', fmt1(avgKey(cy, 'energy')), 'out of 5'], ['🩸 Bleeding', cy.filter(x => x.flow && x.flow !== 'None').length, 'days']], 'care/cycle')}${sym.size ? `<div class="lwrap">${[...sym.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `<span class="chip">${esc(k)} <span class="n">${n}</span></span>`).join('')}</div>` : ''}`, ['care/cycle', 'Cycle'])
+    + panel('✨ Hair and nails', tilesOf([['🚿 Wash days', hr.filter(x => x.type === 'Wash day').length, ''], ['💧 Moisture', fmt1(avgKey(hr, 'moisture')), 'out of 5'], ['💅 Nail sets', nl.filter(x => ['Full set', 'Fill'].includes(x.kind)).length, `lasted ${fmt1(avgOf(nl.map(nailDays).filter(v => v != null)))} days`, 'care/nails']], 'care/hair'), ['care/hair', 'Hair']);
 }
 function mindExtra() {
   const days = dayList(anaDays()), inP = inDays(days), ci = recs('checkin').filter(inP), med = recs('meditation').filter(inP), ll = recs('learnlog').filter(inP);
@@ -19507,7 +19516,7 @@ function stretchCard(id, when) {
   const steps = [].concat(v.steps || []);
   return panel(when, `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(titleOf(v))}</b><span>${esc([v.minutes ? v.minutes + ' min' : '', v.type].filter(Boolean).join(' · '))}</span></button>${vidBtn(v.url)}</div>
     ${steps.length ? `<ol class="rsteps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : v.notes ? `<p class="lpre">${esc(v.notes)}</p>` : ''}
-    <div class="dbtns"><button class="btn small" data-fitcheck="${when.startsWith('Morning') ? 'Morning' : 'Evening'}">Done: how do you feel?</button></div>`);
+    <div class="dbtns"><button class="btn small" data-fitcheck="${when.startsWith('Morning') ? 'Morning' : 'Evening'}">Done: how is your back?</button></div>`);
 }
 function planCard(pid, d, title) {
   const p = L.byId[pid]; if (!p) return '';
@@ -19842,9 +19851,8 @@ function fitRes(host) {
     <div class="panels">
       ${resTips(MUSCLE_TIPS(), 'Muscles', t => { const m = MUSCLES.find(x => norm(x[0]) === norm(t.title)), vids = m ? own(m[3]) : []; return vids.length ? `<p class="dsub">Your videos</p><div class="lrows">${vids.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.n)}</b></button>${vidBtn(v.u)}</div>`).join('')}</div>` : ''; }, ['Training'])}
       ${resTips(FIT_TIPS, 'Training', null, null, true)}
-      ${resLinks('Training')}
     </div>
-    <p class="lnone">General information, not medical advice. With pain that does not go away, see your GP or a physiotherapist.</p>`;
+    <p class="lnone">General information, not medical advice. With pain that does not go away, see your GP or a physiotherapist.</p>${resLinks('Training')}`;
 }
 /* ---------- perfume: your fragrances with their notes, and what you love ---------- */
 

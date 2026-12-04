@@ -629,3 +629,15 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - **21 Trips:** Admin › Trips is the home with the one "Plan a trip" button. Closet has no Trips tab; outfits and packing open inside a trip (All trips goes back to Admin › Trips). Admin Today links to Trips once (the trip card).
 - **24 Social Today:** keeps "Story ideas for today" and the 3-line "Ideas ›" teaser; the ideas from your life live in Ideas › From your life.
 - **30 Settings:** the Drinks settings (goal, sizes, reminder) sit in Kitchen settings and the Smoke-free settings (price, per day, stop date) in Life settings; both pages keep a ⚙️ Settings button.
+- **4 Mood:** the one mood check-in is Mind › Check-in; Mind › Today keeps its 1-tap faces (they save into that same check-in). Body's own "How do you feel?" is gone with the Body overview; Train's stretch button is "Done: how is your back?" (it is the back and neck check, not mood).
+- **5 Vitamins and smoking:** the panel lives on Smoke-free only; Supplements shows one row "Smoking and vitamins ›".
+- **7 Admin:** the Expiry radar on Documents shows documents and insurance only, no ended subscriptions. The Admin year lives on Documents; Admin › Today "Coming up" shows the first 2 with "All ›" to Documents.
+- **8 Routines:** the home is Body › Routines. Mind › Habits shows habits only (no Routines/Habits toggle) with one "Routines ›" row; Today's morning and evening routine open Routines.
+- **10 Body:** one overview: Body › Care › Overview, with a row of tiles (Sleep, Steps, Training, Smoke-free) that open their own page; the old hidden Body overview opens Care's. Steps live in Train.
+- **17 Your links:** no "Your links" panels at the bottom of Check-in, Cycle, Sleep, Hair, Nails, Training and Skin resources: one row next to "Where this advice comes from" ("Your links · N ›" opens Saved links › Resources filtered on that tab, "+ Your own link" when there are none).
+- **22 Mind:** one tab row: the shell's group and page rows (or the side tree on wide screens); Mind and Admin pages have no own Today/Journal/Habits/Growth toggle anymore. Mind keeps its three numbers.
+- **23 Park a worry and Today's question:** only on Mind › Writing; Check-in has neither.
+- **25 Ideas:** hair ideas live in Hair › Ideas (new tab), nail ideas in Nails › Inspiration; Admin › Ideas and Admin › Today show the other ideas, with "Hair ideas · N ›" and "Nail ideas · N ›" chips.
+- **27 Body stats:** headline tiles only for sleep and steps (Sleep opens the Sleep page, Steps opens Train stats); the sleep and steps charts and the back and neck panel are gone from Body stats (sleep on Sleep, steps and back in Train stats).
+- **28 Cycle:** "Next period" only in the header tile; "Coming up" shows fertile days and now.
+- **29 Insurance:** "switch before 1 January" only in Admin (Needs you and the Admin year); the Insurance page and the Money switch check no longer repeat it. The insurance list stays.
