@@ -12079,6 +12079,7 @@ document.addEventListener('click', async e => {
     case 'calgo': { const c = calLoad(); c.date = d.v; if (!d.keep) c.view = 'day'; C.render(); break; }
     case 'calcat': { const c = calLoad(); c.off.has(d.v) ? c.off.delete(d.v) : c.off.add(d.v); try { localStorage.setItem('calOff', JSON.stringify([...c.off])); } catch {} C.render(); break; }
     case 'caladd': calAdd(d.v); break;
+    case 'bdcal': { const c = calLoad(); c.view = d.v; c.date = today(); try { localStorage.setItem('calView', d.v); } catch {} C.go('plan/week'); break; }
     case 'calopenday': { const c = calLoad(); c.date = d.v; c.view = 'day'; C.go('plan/week'); break; }
     case 'seg': u.seg = d.v; u.facet = ''; C.render(); break;
     case 'facet': u.facet = u.facet === d.v ? '' : d.v; u.facet2 = ''; C.render(); break;
@@ -14433,6 +14434,142 @@ function dayStats() {
   const partOpen = items.filter(x => x.min != null && dpPart(x.min) === cur && !x.done && !x.skipped).length;
   return { pct: items.length ? Math.round(100 * done / items.length) : 0, done, total: items.length, cheer, partOpen, part: cur };
 }
+/* ---------- the Board: Today after the whole-app redesign (DESIGN.md, 4 Dec 2026) ----------
+   Rules on her own data, no AI. The week strip, the chips, the big Now card, Up next / Later today / Checks, meals with
+   safe to spend and the minis. What the app proposes (a meal idea) stays a suggestion with Accept. */
+// a line icon by name, from the app's set (IC holds the extra shapes beside P)
+const bi = (n, alt) => svg(IC[n] || P[n] || IC[alt] || P[alt] || P.check);
+const BD_IC = { meal: 'utensils', sup: 'pill', bill: 'wallet', shop: 'cart', mood: 'sparkle', review: 'trend', nails: 'polish', habit: 'sparkles', water: 'drop' };
+const bdIcon = x => x.type === 'routine' ? (x.key.endsWith('Morning') ? 'sunrise' : x.key.endsWith('Afternoon') ? 'cloudsun' : 'moon') : BD_IC[x.type]
+  || ({ appts: 'calendar', calnote: 'calendar', workouts: 'run', tasks: 'check', chores: 'broom', plants: 'plant', posts: 'phone' })[x.rec?.kind] || 'checkc';
+const bdTone = x => ({ meal: 'meal', sup: 'care', routine: 'care', skin: 'care', nails: 'care', bill: 'money', shop: 'food', habit: 'mind', mood: 'mind', review: 'mind' })[x.type]
+  || ({ appts: 'plan', calnote: 'plan', workouts: 'move', tasks: 'plan', chores: 'home', plants: 'home', posts: 'social' })[x.rec?.kind] || 'plan';
+const bdPartName = k => ({ morning: 'Morning', midday: 'Afternoon', evening: 'Evening' })[k] || '';
+const bdClean = s => String(s || '').replace(/^[^\p{L}\d]+/u, '').trim();
+// three dots per day for the week strip: morning, afternoon and evening, green when done, half when started
+function bdDots(d) {
+  const t = today(); if (d > t) return ['', '', ''];
+  const key = d + '|' + L.all.length; L.bdDot ||= {}; if (d < t && L.bdDot[key]) return L.bdDot[key];
+  const items = dayPlan(d).filter(x => x.type !== 'water' && x.min != null);
+  const out = DP_PARTS.map(([k]) => { const l = items.filter(x => dpPart(x.min) === k); if (!l.length) return ''; const n = l.filter(x => x.done || x.skipped).length; return n === l.length ? 'ok' : n ? 'part' : ''; });
+  if (d < t) L.bdDot[key] = out; return out;
+}
+function bdWeek() {
+  const t = today(), mon = weekMon(t);
+  return `<div class="bd-week" role="list">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(mon, i), x = fromISO(d), dots = bdDots(d);
+    return `<button type="button" role="listitem" class="bd-wd${d === t ? ' on' : ''}${d < t ? ' past' : ''}" data-act="calopenday" data-v="${d}" aria-label="${esc(x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(x.toLocaleDateString('en-GB', { weekday: 'short' }))}</small><b>${x.getDate()}</b><span class="bd-dots" aria-hidden="true">${dots.map(c => `<i class="${c}"></i>`).join('')}</span></button>`; }).join('')}</div>`;
+}
+// the chips under the week: safe to spend today and the cycle day (the weather chip comes from the shell)
+function bdChips() {
+  const out = [];
+  try { if (recs('faccounts').length) { const st = fState(); out.push(`<button type="button" class="bd-chip" data-act="go" data-v="money/today">${bi('wallet')}<span>${st.noBal ? 'Check balance' : moneyHidden() ? '€•••' : fSigned(st.perDay)} today</span></button>`); } } catch (e) { console.error(e); }
+  try { const cy = recs('cycles').length ? cycleStats() : null; if (cy?.day) out.push(`<button type="button" class="bd-chip" data-act="go" data-v="care/cycle">${bi('sprout')}<span>Day ${cy.day}</span></button>`); } catch (e) { console.error(e); }
+  return out.join('');
+}
+// the big Now card: what is open now in this part of the day, with its steps, Start, 10 min and Skip
+function bdNowItem(items) {
+  const now = nowMin(), cur = dpPart(now), open = items.filter(x => !x.done && !x.skipped && x.type !== 'water');
+  return open.find(x => x.min != null && dpPart(x.min) === cur && x.type !== 'sup') || open.find(x => x.min != null && dpPart(x.min) === cur)
+    || open.find(x => x.min != null && x.min > now) || open.find(x => x.min == null) || null;
+}
+function bdNow() {
+  if (!C) return '';
+  const d = today(), now = nowMin(), items = dayPlan(d); L.dpMap = { ...(L.dpMap || {}), ...Object.fromEntries(items.map(x => [x.key, x])) };
+  const x = bdNowItem(items), cur = dpPart(now);
+  if (!x) { const st = dayStats(); return `<section class="rd-hero bd-now bd-free"><small>${bi('sparkle')} ${esc(bdPartName(cur))} · ${hm(now)}</small><h3>${st.total ? 'All done for now' : 'A free day'}</h3><p>${st.total ? `${st.done} of ${st.total} done today. Enjoy the quiet.` : 'Nothing planned. Add something or just enjoy it.'}</p><div class="rd-btns"><button type="button" class="rd-btn" data-act="go" data-v="plan/week">${bi('calendar')} Plan</button></div></section>`; }
+  const later = x.min != null && x.min > now + 20, steps = x.type === 'routine' ? [...(x.steps || []).map(r => ({ n: r.name, done: routineDone(r) })), ...(x.extras || []).map(e => ({ n: bdClean(e.name), done: e.done }))] : [];
+  const n = steps.filter(s => s.done).length, openSteps = steps.filter(s => !s.done), shown = openSteps.slice(0, 3);
+  const sub = x.type === 'routine' ? [`${plural(steps.length, 'step')}`, n ? `${n} done` : '', (x.sub.match(/incl\. (.+)$/) || [])[1] ? `${x.sub.match(/incl\. (.+)$/)[1]} inside` : ''].filter(Boolean).join(' · ') : x.sub && x.sub !== hm(x.min) ? x.sub : '';
+  const prog = Math.round(100 * dpProg(x)), main = x.type === 'routine' ? `${bi('play')} ${n ? 'Go on' : 'Start'}` : `${bi('check')} ${({ meal: 'Eaten', sup: 'Taken', bill: 'Paid' })[x.type] || 'Done'}`;
+  return `<section class="rd-hero bd-now" data-dpheroopen="${esc(x.key)}" role="button" tabindex="0" aria-label="Open ${esc(x.label)}">
+    <div class="bd-nowk"><small>${bi(bdIcon(x), 'clock')} ${later ? 'Next' : 'Now'}${x.min != null ? ' · ' + hm(x.min) : ''} · ${esc(bdPartName(x.min != null ? dpPart(x.min) : cur))}</small><button type="button" class="bd-tick" data-bd="done" data-v="${esc(x.key)}" aria-label="Mark ${esc(x.label)} done"></button></div>
+    <h3>${esc(x.label)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}
+    ${shown.length ? `<div class="bd-steps">${shown.map(s => `<span>${esc(s.n)}</span>`).join('')}${openSteps.length > shown.length ? `<span>+${openSteps.length - shown.length}</span>` : ''}</div>` : ''}
+    ${x.type === 'routine' || x.prog ? `<span class="bd-prog" aria-hidden="true"><i style="width:${Math.max(3, prog)}%"></i></span>` : ''}
+    <div class="rd-btns"><button type="button" class="rd-btn bd-go" data-bd="${x.type === 'routine' || x.type === 'meal' ? 'start' : 'done'}" data-v="${esc(x.key)}">${main}</button><button type="button" class="rd-btn ghost" data-bd="later" data-v="${esc(x.key)}">${bi('repeat')} 10 min</button><button type="button" class="rd-btn ghost" data-bd="skip" data-v="${esc(x.key)}">Skip</button></div></section>`;
+}
+// Up next / Later today / Checks: rows under the Now card, one tab open at a time
+function bdChecks() {
+  const rows = []; try { for (const [sec, cfg] of Object.entries(TODO)) { let n = 0; const seen = new Set();
+    for (const [kind, c] of Object.entries(cfg)) for (const r of recs(kind)) { if (seen.has(r.id) || (c.when && !c.when(r)) || !c.checks.some(x => x[2](r))) continue; seen.add(r.id); n++; }
+    if (n) rows.push({ sec, n }); } } catch (e) { console.error(e); }
+  rows.sort((a, b) => b.n - a.n); const ib = inboxOpen().length; if (ib) rows.unshift({ sec: 'inbox', n: ib });
+  return rows;
+}
+const BD_SEC_IC = { inbox: 'inbox', money: 'wallet', kitchen: 'pot', home: 'house', social: 'phone', wish: 'heart', body: 'pulse', care: 'pen', fit: 'dumbbell', plan: 'target' };
+function bdList() {
+  if (!C) return '';
+  const d = today(), now = nowMin(), cur = dpPart(now), items = dayPlan(d).filter(x => x.type !== 'water'); L.dpMap = { ...(L.dpMap || {}), ...Object.fromEntries(items.map(x => [x.key, x])) };
+  const hero = bdNowItem(items), open = items.filter(x => !x.done && !x.skipped && x !== hero), done = items.filter(x => x.done || x.skipped);
+  const order = ['morning', 'midday', 'evening'], ci = order.indexOf(cur);
+  const next = open.filter(x => x.min == null ? true : order.indexOf(dpPart(x.min)) <= ci), later = open.filter(x => x.min != null && order.indexOf(dpPart(x.min)) > ci);
+  const checks = bdChecks(), extra = (sortCardHTML('today') || '') + (suggCardToday('today') || '');
+  const tab = ['next', 'later', 'checks'].includes(L.bdTab) ? L.bdTab : 'next';
+  const row = x => `<button type="button" class="rd-row bd-row${x.late || (x.min != null && x.min < now - 30 && !x.done) ? ' late' : ''}${x.done || x.skipped ? ' done' : ''}" data-dp="${esc(x.key)}"><span class="rd-ic bd-t-${bdTone(x)}">${bi(bdIcon(x), 'checkc')}</span><span class="rd-m"><b>${esc(x.label)}${x.type === 'meal' && x.sub ? ' · ' + esc(x.sub) : ''}</b><span>${esc(x.skipped ? 'skipped' : x.done ? 'done' : x.type === 'meal' ? ({ Breakfast: 'breakfast', Lunch: 'lunch', Snack: 'snack', Dinner: 'dinner' })[x.slot] || 'meal' : x.sub || '')}</span></span><span class="bd-time">${x.min != null ? hm(x.min) : x.late ? 'late' : 'today'}</span></button>`;
+  const list = (l, empty) => l.length ? `<div class="rd-rows bd-rows${l.length > 5 ? ' bd-cut' : ''}">${l.map(row).join('')}</div>${l.length > 5 ? `<button type="button" class="bd-more" data-bd="more">Show ${l.length - 5} more</button>` : ''}` : `<p class="bd-empty">${empty}</p>`;
+  const pane = (k, body) => `<div class="bd-pane" data-bdpane="${k}" ${k === tab ? '' : 'hidden'}>${body}</div>`;
+  const doneH = done.length ? `<details class="bd-done"><summary>${bi('checkc')} Done today <i>${done.length}</i></summary><div class="rd-rows bd-rows">${done.map(row).join('')}</div></details>` : '';
+  return `<section class="bd-list" data-bdlist>
+    <div class="seg bd-seg" role="group" aria-label="What is next">${[['next', 'Up next', next.length], ['later', 'Later today', later.length], ['checks', 'Checks', checks.length + (extra ? 1 : 0)]].map(([k, l, n]) => `<button type="button" data-bdtab="${k}" aria-pressed="${k === tab}">${l}${n ? ` <i>${n}</i>` : ''}</button>`).join('')}</div>
+    ${pane('next', list(next, hero ? 'Only the card above is open now.' : 'Nothing open now.') + doneH)}
+    ${pane('later', list(later, 'Nothing else planned for later today.'))}
+    ${pane('checks', `${extra}${checks.length ? `<div class="rd-rows bd-rows">${checks.map(c => `<button type="button" class="rd-row bd-row" data-act="go" data-v="${c.sec === 'inbox' ? 'wish/inbox' : c.sec + '/todo'}"><span class="rd-ic bd-t-plan">${bi(BD_SEC_IC[c.sec], 'list')}</span><span class="rd-m"><b>${esc(c.sec === 'inbox' ? 'Inbox' : (HUB_LABEL[c.sec] || c.sec).replace(/^[^\p{L}]+/u, ''))}</b><span>${c.sec === 'inbox' ? 'shared links to check' : 'things still missing something'}</span></span><span class="bd-n">${c.n}</span></button>`).join('')}</div>` : extra ? '' : '<p class="bd-empty">All checked. Nothing waits for you.</p>'}`)}
+  </section>`;
+}
+// meals today next to safe to spend; a meal the app proposes stays an idea with Accept
+function bdMeals() {
+  if (!C) return '';
+  const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), ideas = sugsOf('meals').filter(m => m.date === t);
+  const slots = ['Breakfast', 'Lunch', 'Dinner'].map(sl => { const m = mine.find(x => x.slot === sl), s = !m && ideas.find(x => x.slot === sl), r = m || s; if (!r) return `<button type="button" class="bd-meal none" data-act="go" data-v="kitchen/today"><span><small>${esc(sl)}</small><b>Not planned</b></span>${bi('plus')}</button>`;
+    const n = relName(r.recipe) || r.what || relNames(r.ing).join(', ') || sl;
+    return s ? `<div class="bd-meal idea"><span><small>${esc(sl)} · idea</small><b>${esc(n)}</b></span><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button></div>`
+      : `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today"><span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }).filter(Boolean);
+  return `<section class="rd-card bd-meals"><div class="bd-h">${bi('utensils')} Meals</div>${slots.join('')}<button type="button" class="bd-link" data-act="go" data-v="kitchen/today">${mine.length ? 'Kitchen' : 'Plan meals'} ›</button></section>`;
+}
+function bdSafe() {
+  if (!C || !recs('faccounts').length) return '';
+  try { const st = fState(), hid = moneyHidden(), m = v => hid ? '€•••' : fSigned(v), next = st.due.find(o => o.date >= st.t && !o.paid && !o.skipped);
+    const left = st.pay && st.days ? Math.max(4, Math.min(100, Math.round(100 * (1 - st.days / 31)))) : 0;
+    return `<button type="button" class="rd-hero bd-safe" data-act="go" data-v="money/today"><small>${bi('wallet')} Safe to spend</small><span class="rd-t">${st.noBal ? 'Check' : m(st.perDay)}</span><p>${st.noBal ? 'your balance first' : 'today'}</p>${left ? `<span class="bd-prog" aria-hidden="true"><i style="width:${left}%"></i></span>` : ''}${st.pay ? `<p>${m(st.until)} until payday · ${plural(st.days, 'day')}</p>` : ''}${next ? `<p class="bd-next">Next: ${esc(next.bill.name || 'bill')} ${hid ? '' : eur(next.amount)} ${esc(relDay(next.date))}</p>` : ''}</button>`; } catch (e) { console.error(e); return ''; }
+}
+// the minis: Drinks (one ring, two in its sheet), cycle, next appointment and checks
+function bdMinis() {
+  if (!C) return '';
+  const t = today(), out = [];
+  try { const tot = drinkTotals(t), g = drinkGoal(); out.push(`<button type="button" class="bd-mini" data-bd="drinks"><span class="ring bd-ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%">${bi('cup')}</span><b>${liters(tot.all)} L</b><small>Drinks</small></button>`); } catch (e) { console.error(e); }
+  try { const cy = recs('cycles').length ? cycleStats() : null; if (cy?.day) { const ph = phaseOnDate(t) || ''; out.push(`<button type="button" class="bd-mini bd-cyc" data-act="go" data-v="care/cycle"><span class="ring bd-ring" style="--p:${Math.min(100, Math.round(100 * cy.day / cy.avg))}%"><b>${cy.day}</b></span><b>${esc(cy.late ? 'Late' : ph || 'Cycle')}</b><small>cycle day</small></button>`); } } catch (e) { console.error(e); }
+  try { const a = recs('appts').filter(a => a.date >= t && !a.done).sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')))[0];
+    if (a) { const x = fromISO(a.date); out.push(`<button type="button" class="bd-mini" data-act="open" data-id="${a.id}"><span class="bd-cal"><small>${esc(x.toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${x.getDate()}</b></span><b>${esc(a.what || a.type || 'Appointment')}</b><small>${esc(a.date === t ? 'today' : relDay(a.date))}${a.time ? ' ' + esc(a.time) : ''}</small></button>`); }
+    else out.push(`<button type="button" class="bd-mini" data-act="go" data-v="plan/week"><span class="bd-cal"><small>${esc(new Date().toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${new Date().getDate()}</b></span><b>No appointments</b><small>calendar</small></button>`); } catch (e) { console.error(e); }
+  try { const n = bdChecks().length; out.push(`<button type="button" class="bd-mini" data-bd="checks"><span class="bd-mic">${bi('checkc')}${n ? `<i class="bd-badge">${n > 99 ? '99+' : n}</i>` : ''}</span><b>Checks</b><small>${n ? plural(n, 'group') + ' to check' : 'all checked'}</small></button>`); } catch (e) { console.error(e); }
+  return `<div class="bd-minis n${out.length}">${out.join('')}</div>`;
+}
+// Drinks: one ring on the Board, two in the sheet: water and other drinks
+function bdDrinksSheet() {
+  const draw = () => { const tot = drinkTotals(), g = drinkGoal(), wg = (Number(C.prefs().waterGoal) || 8) * 250, other = Math.max(0, tot.all - tot.water), og = Math.max(500, g - wg);
+    const ring = (v, goal, ic, l) => `<div class="bd-dr"><span class="ring bd-ring big" style="--p:${Math.min(100, Math.round(100 * v / goal))}%">${bi(ic)}</span><b>${liters(v)} of ${liters(goal)} L</b><small>${l}</small></div>`;
+    return `<div class="bd-drs">${ring(tot.water, wg, 'drop', 'water')}${ring(other, og, 'cup', 'other drinks')}</div><p class="lnone">${liters(tot.all)} L in total today, your goal is ${liters(g)} L.</p>`; };
+  const sh = C.sheet({ title: 'Drinks today', body: `<div data-bddr>${draw()}</div>`, foot: '<button class="btn" data-bddrgo>All drinks</button><div class="spacer"></div><button class="btn primary" data-bddradd>Add a drink</button>' });
+  sh.addEventListener('click', e => { if (e.target.closest('[data-bddradd]')) { C.closeSheet(); drinkSheet(); } if (e.target.closest('[data-bddrgo]')) { C.closeSheet(); C.go('kitchen/drinks'); } });
+}
+document.addEventListener('click', async e => {
+  if (!C) return;
+  const tb = e.target.closest?.('[data-bdtab]'); if (tb) { L.bdTab = tb.dataset.bdtab; const w = tb.closest('[data-bdlist]'); w?.querySelectorAll('[data-bdtab]').forEach(b => b.setAttribute('aria-pressed', b === tb)); w?.querySelectorAll('[data-bdpane]').forEach(p => { p.hidden = p.dataset.bdpane !== L.bdTab; }); return; }
+  const b = e.target.closest?.('[data-bd]'); if (!b || b.closest('.sheet')) return;
+  const k = b.dataset.bd, x = L.dpMap?.[b.dataset.v];
+  if (k === 'more') { const r = b.previousElementSibling; r?.classList.remove('bd-cut'); b.remove(); return; }
+  if (k === 'drinks') return bdDrinksSheet();
+  if (k === 'checks') { L.bdTab = 'checks'; const w = document.querySelector('[data-bdlist]'); if (w) { w.querySelector('[data-bdtab="checks"]')?.click(); w.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+  if (!x) return;
+  if (k === 'start') return dpSheet(x.key);
+  if (k === 'done') return x.type === 'meal' ? dpSheet(x.key) : dpQuick(x);
+  const d = today();
+  try {
+    if (k === 'later') { const m = Math.ceil((Math.max(nowMin(), x.min ?? 0) + 10) / 5) * 5; if (m >= 24 * 60) return dpSheet(x.key, 'later'); await dpSave(d, { at: { ...(dpState(d).at || {}), [x.key]: m } }); C.toast(`${x.label} at ${hm(m)}`, { label: 'Undo', run: async () => { const at = { ...(dpState(d).at || {}) }; delete at[x.key]; await dpSave(d, { at }); C.render(); } }); }
+    if (k === 'skip') { await dpSave(d, { skip: [...new Set([...(dpState(d).skip || []), x.key])] }); C.toast(`Skipped ${x.label}`, { label: 'Undo', run: async () => { await dpSave(d, { skip: (dpState(d).skip || []).filter(s => s !== x.key) }); C.render(); } }); }
+  } catch (err) { failed(err); }
+  C.render();
+});
 function confetti(big) {
   const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
   const cols = ['#e8b4b8', '#a9c48a', '#7fa6c9', '#f2c46d', '#c99a6b', '#b48ac9'];
@@ -14592,7 +14729,7 @@ function top3() {
   return out.slice(0, 3);
 }
 // what Today shows on this device (iPhone, iPad, Mac each their own): kept in this browser only, set under "Vandaag op dit apparaat"
-const devToday = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
+const devToday = () => { try { return JSON.parse(localStorage.getItem('dev:board') || '{}') || {}; } catch { return {}; } };
 const devHidden = k => [].concat(devToday().hide || []).includes(k);
 function todayTop() {
   if (!C) return '';
@@ -20155,7 +20292,7 @@ return {
   shopPick: () => shopPick(),
   inboxCount: () => inboxOpen().length,
   addLink: () => addLinkSheet(),
-  icon: n => P[n] ? svg(P[n]) : '',
+  icon: n => IC[n] || P[n] ? svg(IC[n] || P[n]) : '',
   // one part's card for 'Your top 4' on Today
   focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') return moneyFocus(); return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
   // every photo path the lists use, once they loaded fresh from Supabase (null until then)
@@ -20190,6 +20327,8 @@ return {
   // the money coach on Today: the Sunday money date and the month in money
   moneyCoach: () => { try { return C && L.status === 'ok' ? fcTodayCards() : ''; } catch (e) { console.error(e); return ''; } },
   dayStats: () => { try { return C ? dayStats() : null; } catch { return null; } },
+  // the Board (Today after the redesign): its parts, each safe on its own
+  board: part => { try { return C && L.status !== 'loading' ? ({ week: bdWeek, chips: bdChips, now: bdNow, list: bdList, meals: bdMeals, safe: bdSafe, minis: bdMinis })[part]?.() || '' : ''; } catch (e) { console.error(e); return ''; } },
   pinAffirm: () => { try { return C ? pnAffirmHTML() : ''; } catch { return ''; } },
   pinAffirmToday: () => { try { return C ? pnAffirmToday(L.pnShift || 0) : null; } catch { return null; } },
   intentText: () => { try { return intentNow()?.text || ''; } catch { return ''; } },

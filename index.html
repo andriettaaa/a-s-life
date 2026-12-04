@@ -645,6 +645,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 </style>
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="rd.css">
+<link rel="stylesheet" href="rd-board.css">
 </head>
 <body>
 <header class="top">
@@ -3325,8 +3326,8 @@ function wiggleStart() {
 }
 function wiggleDone() {
   const st = document.querySelector('.story'); if (!wig) return; wig = null; document.querySelector('.wigbar')?.remove();
-  if (st) { const order = [...st.querySelectorAll('.sblk')].map(b => b.dataset.blk), d = devT(), rest = devOrder().filter(k => !order.includes(k)); d.order = [...order, ...rest]; try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} }
-  render(); toast('✓ Today is now set like this on this ' + deviceName());
+  if (st) { const order = [...st.querySelectorAll('.sblk')].map(b => b.dataset.blk), d = devT(), rest = devOrder().filter(k => !order.includes(k)); d.order = [...order, ...rest]; try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} }
+  render(); toast('✓ Your board is now set like this on this ' + deviceName());
 }
 (() => {
   let hold = null, drag = null;
@@ -3344,18 +3345,22 @@ function wiggleDone() {
   document.addEventListener('pointercancel', () => { stop(); if (drag) { drag.b.classList.remove('dragging'); drag = null; } });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-wigdone]')) return wiggleDone();
-    const x = e.target.closest('[data-wigx]'); if (x) { const d = devT(), k = x.dataset.wigx; d.vis = { ...(d.vis || {}), [k]: false }; try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} x.closest('.sblk').remove(); toast('Hidden. You can bring it back in Settings › Today.'); }
+    const x = e.target.closest('[data-wigx]'); if (x) { const d = devT(), k = x.dataset.wigx; d.vis = { ...(d.vis || {}), [k]: false }; try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} x.closest('.sblk').remove(); toast('Hidden. You can bring it back in Settings › Today.'); }
   });
   document.addEventListener('dptab', () => {}); window.addEventListener('hashchange', () => { if (wig) { wig = null; document.querySelector('.wigbar')?.remove(); } });
 })();
-const devT = () => { try { return JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; } catch { return {}; } };
+// the Board (4 Dec 2026 redesign) keeps its own order per device: the old Today order does not carry over, the affirmation sizes do
+const devT = () => { try { const b = localStorage.getItem('dev:board'); if (b) return JSON.parse(b) || {}; const o = JSON.parse(localStorage.getItem('dev:today') || '{}') || {}; return { ...(o.affSize ? { affSize: o.affSize } : {}), ...(o.affCount ? { affCount: o.affCount } : {}) }; } catch { return {}; } };
 const devOff = k => [].concat(devT().hide || []).includes(k);
 // Today as one story; per device you choose the order and what shows (Settings › Vandaag, or the button under Today)
-const TODAY_BLOCKS = [['greet', '👋 Greeting and progress'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, inbox, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['style', '👗 Your stylist: forgotten pieces, dress code, season swap'], ['more', '➕ More parts (folded)']];
-const TODAY_DEF = { routines: true, greet: true, chips: true, day: true, affbig: false, wx: true, find: false, quick: false, nums: true, agenda: true, bills: true, orders: true, goal: true, meals: true, pins: true, top: true, keepup: true, hmday: true, more: true, learn: true, ltk: true };
+const TODAY_BLOCKS = [['greet', '👋 Greeting and day ring'], ['bdview', '🗓 Day, Week, Month'], ['bdweek', '📆 Week strip'], ['bdchips', '🌦 Weather, safe today, cycle day'], ['vision', '🖼 Vision board'], ['now', '⭐ Now: the big card'], ['bdlist', '📋 Up next, Later today, Checks'], ['outfit', '👗 Outfit'], ['bdmoney', '🍽 Meals and safe to spend'], ['minis', '💧 Drinks, cycle, appointment, checks'], ['routines', '🔁 Routines today'], ['hmday', '🏠 Home now: minutes, laundry, guests, upkeep'], ['mind', '🌙 Evening: good things and phone down'], ['chips', '🌦 Cycle, money, affirmation and focus'], ['day', '📅 Your day (with your outfit in Morning and Evening)'], ['affbig', '✨ Big affirmation'], ['wx', '🌤 Weather per day'], ['find', '🔍 Search bar'], ['quick', '⚡ Quick buttons'], ['nums', '📊 Numbers: sleep, steps, mood, workouts, water'], ['agenda', '📅 Agenda'], ['bills', '🧾 Bills next 7 days'], ['orders', '📦 Orders on the way'], ['goal', '🎯 Goal'], ['meals', '🍽 Meals today'], ['pins', '⚡ Quick buttons: wishes, spending, add link, outfit'], ['top', '⭐ Your top 4'], ['keepup', '🏋️ Keep up: training and home'], ['learn', '📖 Today’s read'], ['ltk', '🛍 Shop my stuff'], ['admin', '🗂 Life admin: papers, trips, warranty, trials'], ['style', '👗 Your stylist: forgotten pieces, dress code, season swap'], ['more', '➕ More parts (folded)']];
+// the Board shows these out of the box; the older Today blocks stay one tap away in Edit board
+const TODAY_DEF = { greet: true, bdview: true, bdweek: true, bdchips: true, vision: true, now: true, bdlist: true, pins: true, outfit: true, bdmoney: true, minis: true, routines: false, chips: false, day: false, affbig: false, wx: false, find: false, quick: false, nums: false, agenda: false, bills: false, orders: false, goal: false, meals: false, top: false, keepup: false, hmday: false, more: false, learn: false, ltk: false, mind: false, admin: false, style: false };
 const devVis = k => { const d = devT(); if ([].concat(d.hide || []).includes(k === 'affbig' ? 'aff' : k)) return false; if (d.vis && k in d.vis) return !!d.vis[k]; return TODAY_DEF[k] ?? true; };
 // blocks that are new since you set your order slot in next to where they belong in the standard order
-const TODAY_STD = ['greet', 'pins', 'chips', 'day', 'style', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+const TODAY_STD = ['greet', 'bdview', 'bdweek', 'bdchips', 'vision', 'now', 'bdlist', 'pins', 'outfit', 'bdmoney', 'minis', 'chips', 'day', 'style', 'routines', 'mind', 'admin', 'top', 'keepup', 'hmday', 'learn', 'ltk', 'more', 'affbig', 'wx', 'find', 'quick', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals'];
+// blocks across the full width on top of the Board; the rest flows in one column, two on wide screens
+const BD_HEAD = new Set(['greet', 'bdview', 'bdweek', 'bdchips']);
 const devOrder = () => { const o = [].concat(devT().order || []).filter(k => TODAY_BLOCKS.some(b => b[0] === k)); if (!o.length) return [...TODAY_STD]; for (const k of TODAY_STD) if (!o.includes(k)) { const i = TODAY_STD.indexOf(k), prev = TODAY_STD.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } return o; };
 // your top 4 parts on Today (same on every device); the rest folds under More
 const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet', 'Outfits + closet', 'closet', 'hanger'], ['money', 'Money', 'money/today', 'wallet'], ['kitchen', 'Food', 'kitchen/today', 'pot'], ['care', 'Beauty + nails', 'care/skin', 'sparkle'], ['social', 'Social', 'social/today', 'phone'], ['mind', 'Mind', 'plan/mind', 'pen'], ['fit', 'Training', 'fit/today', 'dumbbell'], ['home', 'Home', 'home/today', 'house']];
@@ -3369,14 +3374,14 @@ function devTodaySheet() {
       <p class="dsub">Affirmation cards: size</p><div class="seg" role="group" aria-label="Affirmation size">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => on('affSize', v, d.affSize || 'm', l)).join('')}</div>
       <p class="dsub">Number of cards</p><div class="seg" role="group" aria-label="Number of cards">${[1, 2, 3].map(v => on('affCount', v, d.affCount || 1, String(v))).join('')}</div>
       <p><button type="button" class="chip link" data-devreset>Back to default</button></p>`; };
-  const sh = sheet({ title: 'Today on this ' + name, body: `<div data-devbody>${body()}</div>` });
-  const put = d => { try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
+  const sh = sheet({ title: 'Your board on this ' + name, body: `<div data-devbody>${body()}</div>` });
+  const put = d => { try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
   sh.addEventListener('click', e => {
     const b = e.target.closest('[data-dev]'), k = e.target.closest('[data-devblock]'), mv = e.target.closest('[data-devmv]'), d = devT(), hide = new Set(d.hide || []);
     if (b) put({ ...d, [b.dataset.dev]: b.dataset.dev === 'affCount' ? Number(b.dataset.v) : b.dataset.v });
     if (k) { hide.has(k.dataset.devblock) ? hide.delete(k.dataset.devblock) : hide.add(k.dataset.devblock); put({ ...d, hide: [...hide] }); }
     if (mv) { const o = devOrder(), i = o.indexOf(mv.dataset.devmv), j = i + Number(mv.dataset.d); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; put({ ...d, order: o }); }
-    if (e.target.closest('[data-devreset]')) { try { localStorage.removeItem('dev:today'); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); }
+    if (e.target.closest('[data-devreset]')) { try { localStorage.removeItem('dev:board'); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); }
   });
   sh.addEventListener('change', e => { const c = e.target.closest('[data-devvis]'); if (!c) return; const d = devT(), hide = new Set(d.hide || []); hide.delete(c.dataset.devvis === 'affbig' ? 'aff' : c.dataset.devvis); put({ ...d, hide: [...hide], vis: { ...(d.vis || {}), [c.dataset.devvis]: c.checked } }); });
 }
@@ -3405,6 +3410,29 @@ function affirmSheet() {
     if (e.target.closest('[data-act="pnnext"]')) setTimeout(() => { const x = $('[data-affbody]', sh); if (x) x.innerHTML = window.LIFE?.pinAffirm?.() || affirmBlock(true); }, 80);
   });
 }
+// Wishes on the Board: clothes live in the closet, the other wishes (tech, home) apart
+function wishChoice() {
+  const sh = sheet({ title: 'Wishes', body: `<div class="bd-wch"><button type="button" class="bd-wcb" data-wc="wishlist">${lico('hanger')}<b>Clothes</b><small>Wishes for your closet</small></button><button type="button" class="bd-wcb" data-wc="wish/master">${lico('heart')}<b>Other wishes</b><small>Tech, home and the rest</small></button></div>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-wc]'); if (b) { closeSheet(); go(b.dataset.wc); } });
+}
+// the outfit widget: today's look when you picked one, else three ideas for the weather. An idea is only worn when you tap it.
+function boardOutfit() {
+  const t = today(), hr = new Date().getHours(), rec = S.days[t], tm = addDaysIso(t, 1);
+  const wx = wxDay(t) || wxDay(t, 'alm'), city = (CITIES.find(c => c.k === wxMain()) || {}).name || '';
+  const head = (l, more) => `<div class="bd-h">${lico('hanger')} ${esc(l)}${more || ''}</div>`;
+  if (rec && (dayItems(rec).length || rec.outfit || rec.photos?.length)) {
+    const o = rec.outfit && S.outById[rec.outfit], ids = dayItems(rec).filter(id => S.byId[id]), look = rec.photos?.[0];
+    const thumb = look ? pimg(look, 'Your look today') : o ? boardHTML(o.pieces) : pickThumb({ ids });
+    const name = o ? o.name || 'Outfit' : ids.slice(0, 2).map(id => S.byId[id].name).filter(Boolean).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
+    let tmr = ''; if (hr >= 18) { const tr = S.days[tm], tp = !tr && weatherPick(tm, S.wxTmN || 0); if (tp) tmr = `<div class="bd-ofrow"><button type="button" class="bd-ofth" data-overday="${tm}">${pickThumb(tp)}</button><div><b>Tomorrow: ${esc(tp.name)}</b><small>${esc(tp.why)} · an idea</small><div class="bd-ofb"><button type="button" class="chip small primary" data-oftm>Lay out</button>${tp.count > 1 ? '<button type="button" class="chip small" data-oftmnext>Another</button>' : ''}</div></div></div>`; }
+    return `<section class="rd-card bd-outfit">${head('Today' + (wx ? ` · ${wx.hi}°` : ''), `<button type="button" class="bd-lk" data-overday="${t}">Swap</button>`)}<button type="button" class="bd-oflook" data-overday="${t}">${thumb}<span><b>${esc(name || 'Your outfit')}</b><small>Worn today${look ? ' · with photo' : ''}</small></span></button>${tmr}</section>`;
+  }
+  const day = hr >= 18 ? tm : t, r = weatherPicks(day);
+  if (!r) return S.items.length ? `<section class="rd-card bd-outfit">${head('Outfit')}<p class="bd-empty">${wxDay(day) || wxDay(day, 'alm') ? 'Add photos to a few pieces and ideas for the weather show here.' : 'Ideas for the weather show here once the forecast is in.'}</p><button type="button" class="bd-lk" data-overday="${day}">Pick myself</button></section>` : '';
+  const n = day === t ? S.wxPickN || 0 : S.wxTmN || 0, three = [0, 1, 2].map(i => r.picks[(n + i) % r.picks.length]).filter((x, i, a) => a.indexOf(x) === i);
+  return `<section class="rd-card bd-outfit">${head(`${day === t ? 'Outfit' : 'Tomorrow'} · ${r.w.hi}°${(r.w.p ?? 0) >= 50 ? ' rain' : ''}${city ? ', ' + city : ''}`, `<button type="button" class="bd-lk" ${day === t ? 'data-ofmore' : 'data-oftmnext'}>Other ideas</button>`)}
+    <div class="bd-ofs n${three.length}">${three.map((p, i) => `<button type="button" class="bd-of" ${day === t ? `data-ofwear="${(n + i) % r.picks.length}"` : 'data-oftm'} aria-label="Wear ${esc(p.name)}">${pickThumb(p)}<span>${esc(p.name)}</span></button>`).join('')}</div><p class="bd-hint">Ideas for the weather. Tap one to wear it.</p></section>`;
+}
 function renderOverview(host) {
   const t = new Date(), G = greeting(t);
   const hidden = dashHidden(), cards = devOff('tiles') ? [] : dashCards().filter(s => !hidden.has(s.key));
@@ -3413,37 +3441,35 @@ function renderOverview(host) {
   const aff = S.prefs.affirm?.off && !pin ? '' : pin ? (pin.text || 'Affirmation') : affirmToday(S.affShift || 0);
   let XC = null; const X = () => XC || (XC = window.LIFE?.todayExtras?.() || {});
   const BLK = {
-    greet: () => `<div class="sthead ${G.part}"><div><h1>${esc(G.hello)}<span class="gicon" aria-hidden="true">${GREET_ICON[G.part] || GREET_ICON.morning}</span></h1><p class="greetline">${esc(G.line)}</p><span class="sub">${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${wx ? ` · <button type="button" class="gwx" data-overday="${today()}">${wmo(wx.c)[1]} ${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}</span>${st?.cheer ? `<p class="stcheer">✨ ${esc(st.cheer)}</p>` : ''}</div>${st ? `<span class="ring string ${st.cheer ? 'pop' : ''}" style="--p:${st.pct}%" title="${st.done} of ${st.total} done"><b>${st.pct}%</b></span>` : ''}</div>`,
+    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="ring bd-dayring ${st.cheer ? 'pop' : ''}" style="--p:${Math.round(100 * st.done / st.total)}%" title="${st.done} of ${st.total} done today"><b>${st.done}/${st.total}</b></span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
+    bdview: () => `<div class="seg bd-seg bd-view" role="group" aria-label="Day, week or month"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="week">Week</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="month">Month</button></div>`,
+    bdweek: () => window.LIFE?.board?.('week') || '',
+    bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : '') + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
+    vision: () => { const v = window.LIFE?.visionStrip?.() || ''; return v ? `<div class="bd-vision">${v}</div>` : ''; },
+    now: () => window.LIFE?.board?.('now') || '',
+    bdlist: () => window.LIFE?.board?.('list') || '',
+    outfit: () => boardOutfit(),
+    bdmoney: () => { const m = window.LIFE?.board?.('meals') || '', f = window.LIFE?.board?.('safe') || ''; return m || f ? `<div class="bd-pair${m && f ? '' : ' one'}">${m}${f}</div>` : ''; },
+    minis: () => window.LIFE?.board?.('minis') || '',
     chips: () => `${(() => { const c = (window.LIFE?.cycleChip?.() || '') + (window.LIFE?.moneyChip?.() || ''); return c ? `<div class="stcards">${c}</div>` : ''; })()}${window.LIFE?.sortCard?.('today') || ''}${window.LIFE?.suggCard?.('today') || ''}${window.LIFE?.moneyCoach?.() || ''}<div class="stchips">${false ? `<button type="button" class="stchip" data-overday="${today()}"><span>${wmo(wx.c)[1]}</span>${wx.hi}°${wx.p != null && wx.p >= 30 ? ` · ${wx.p}% rain` : ` · ${esc(wmo(wx.c)[2]).toLowerCase()}`}</button>` : ''}${aff && !(pin?.img && window.LIFE?.visionStrip?.()) ? `<button type="button" class="stchip aff" data-affsheet>${pin?.img ? `<img src="${esc(pin.img)}" referrerpolicy="no-referrer" alt="">` : '<span>✨</span>'}<em>${esc(aff)}</em></button>` : ''}${intent ? `<span class="stchip"><span>🎯</span><em>${esc(intent)}</em></span>` : ''}${window.LIFE?.cardChips?.() || ''}</div>`,
     day: () => window.LIFE?.dayStory?.() || window.LIFE?.todayTop?.() || '',
     affbig: () => affirmBlock() + (window.LIFE?.pinAffirm?.() || ''),
     wx: () => wxStrip(),
     find: () => `<button class="findbar" data-find>${I.search}<span>Search recipes, notes, pages, settings…</span></button>`,
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
-    pins: () => { const n = window.LIFE?.inboxCount?.() || 0; return `<div class="tpins">${[['wish', 'Wishes', 'heart', 'data-overgo="wish/master"'], ['inbox', 'Inbox', 'inbox', 'data-overgo="wish/inbox"', n], ['link', 'Add link', 'link', 'data-addlink'], ['outfit', 'Outfit', 'hanger', 'data-quick="outfit"']].map(([k, l, ic, at, b]) => `<button type="button" class="tpin" data-pin="${k}" ${at}><span class="tico">${lico(ic)}${b ? `<i class="tbadge">${b > 99 ? '99+' : b}</i>` : ''}</span><small>${l}</small></button>`).join('')}</div>`; },
+    pins: () => `<div class="bd-quick">${[['Wishes', 'heart', 'data-bdwish'], ['Spending', 'wallet', 'data-quick="spend"'], ['Add link', 'link', 'data-addlink'], ['Outfit', 'hanger', 'data-quick="outfit"']].map(([l, ic, at]) => `<button type="button" class="bd-qb" ${at}>${lico(ic)}<span>${l}</span></button>`).join('')}</div>`,
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
     style: () => csTodayHTML(), admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
     more: () => { const top = topPicks(), rest = TOP_PARTS.filter(p => !top.includes(p[0])); return `<details class="tmore"><summary><span>More</span><small class="muted">${esc(rest.map(p => p[1]).join(' · '))}</small></summary><div class="tmorel">${rest.map(p => `<button type="button" class="tpin" data-overgo="${p[2]}"><span class="tico">${lico(p[3])}</span><small>${esc(p[1])}</small></button>`).join('')}<button type="button" class="tpin" data-toppick><span class="tico">${lico('star')}</span><small>Pick top 4</small></button></div></details>`; },
     quick: () => `<div class="quickacts">${QUICK.filter(q => q[2]()).map(([k, l]) => `<button class="chip" data-quick="${k}">${esc(l)}</button>`).join('')}</div>`
   };
-  const wrapB = k => { try { const h = BLK[k]?.() || ''; return h ? `<div class="sblk" data-blk="${k}">${h}</div>` : ''; } catch (err) { console.error(err); return ''; } };
-  // laptop: your day on the left, a side column on the right; iPad and iPhone: one column with the side blocks in pairs
-  const SIDE = new Set(['wx', 'nums', 'agenda', 'bills', 'orders', 'goal', 'meals']), blocks = devOrder().filter(k => k !== 'greet' && devVis(k));
+  // the Board: greeting, Day/Week/Month, week strip and chips across the top; the rest in your order, in one column
+  // on a phone and in two balanced columns on wide screens (CSS columns keep the order, so Arrange keeps working)
   const blkHTML = k => { try { const h = BLK[k]?.() || ''; return h ? `<div class="sblk" data-blk="${k}">${h}</div>` : ''; } catch (err) { console.error(err); return ''; } };
-  const sideHTML = blocks.filter(k => SIDE.has(k)).map(blkHTML).join('');
-  host.innerHTML = `<div class="story tlayout${sideHTML ? ' hasside' : ''}"><div class="tmain">${devVis('greet') ? wrapB('greet') : ''}${window.LIFE?.visionStrip?.() || ''}${devVis('day') ? window.LIFE?.dayNow?.() || '' : ''}${blocks.filter(k => !SIDE.has(k)).map(blkHTML).join('')}</div>${sideHTML ? `<div class="tside">${sideHTML}</div>` : ''}</div>
-    <div class="ltools dashfoot"><button class="btn small" data-devtoday>📱 Today on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>✋ Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
-  // wide screens: when the side column is much shorter, blocks from the bottom of the main column move over, so nothing stays empty
-  const balance = () => { const main = host.querySelector('.tmain'), side = host.querySelector('.tside'); if (!main || !side || innerWidth < 1100) return;
-    const gap = () => main.offsetHeight - side.offsetHeight;
-    let at = null; for (const k of ['more', 'ltk', 'learn', 'keepup', 'top']) { const el = main.querySelector(`:scope > .sblk[data-blk="${k}"]`); if (!el) continue; const d = gap(); if (d < 160) break; const nx = el.nextSibling; side.insertBefore(el, at); if (-gap() > d) { main.insertBefore(el, nx); continue; } at = el; }
-    // the side column is narrower, so the top picks grow there: when it now runs long, hand cards back to the main column one by one
-    const tt = side.querySelector(':scope > .sblk[data-blk="top"] .ttop'); if (!tt || -gap() < 120) return;
-    const w = document.createElement('div'); w.className = 'tsplit ttop'; main.append(w); const nm = () => { tt.className = `ttop n${tt.children.length}`; w.className = `tsplit ttop n${w.children.length}`; };
-    for (const c of [...tt.children]) { if (tt.children.length < 2) break; const before = Math.abs(gap()); w.append(c); nm(); if (Math.abs(gap()) >= before) { tt.prepend(c); nm(); break; } }
-    if (!w.children.length) w.remove(); };
-  requestAnimationFrame(balance);
+  const blocks = devOrder().filter(k => devVis(k)), head = blocks.filter(k => BD_HEAD.has(k)), rest = blocks.filter(k => !BD_HEAD.has(k));
+  host.innerHTML = `<div class="story bd"><div class="bd-top">${head.map(blkHTML).join('')}</div><div class="bd-flow">${rest.map(blkHTML).join('')}</div></div>
+    <div class="ltools dashfoot"><button class="btn small" data-devtoday>Edit board on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
     host.addEventListener('click', e => {
@@ -3452,6 +3478,7 @@ function renderOverview(host) {
       if (e.target.closest('[data-wigstart]')) return wiggleStart();
       if (e.target.closest('[data-affsheet]')) return affirmSheet();
       if (e.target.closest('[data-addlink]')) return window.LIFE?.addLink?.();
+      if (e.target.closest('[data-bdwish]')) return wishChoice();
       if (e.target.closest('[data-toppick]')) return topPickSheet();
       const d = e.target.closest('[data-overday], .wxday[data-day]'); if (d) return openDay(d.dataset.overday || d.dataset.day);
       const g = e.target.closest('[data-overgo]'); if (g) go(g.dataset.overgo);
