@@ -21539,12 +21539,15 @@ function secCard(key) {
   }
   if (key === 'care') {
     const rn = routineNow(), done = rn.list.filter(routineDone).length, prods = recs('beauty').filter(skinUsable);
-    return { sub: rn.list.length ? `${rn.label.toLowerCase()} routine · ${done} of ${rn.list.length}` : prods.length ? plural(prods.length, 'product') : 'Skin, hair, body and more', photos: scPics([...prods.filter(inRoutineUse), ...scNew(prods)]) };
+    const left = rn.list.length - done, eve = /evening/i.test(rn.label);
+    return { line: !rn.list.length ? 'Time for you' : left ? `${rn.label} glow-up` : 'All done, glowing', fsub: !rn.list.length ? (prods.length ? plural(prods.length, 'product') + ' to enjoy' : 'skin, hair and body') : left ? `${plural(left, 'little step')} ${eve ? 'tonight' : 'to go'}` : `${rn.label.toLowerCase()} routine finished`,
+      sub: rn.list.length ? `${rn.label.toLowerCase()} routine · ${done} of ${rn.list.length}` : prods.length ? plural(prods.length, 'product') : 'Skin, hair, body and more', photos: scPics([...prods.filter(inRoutineUse), ...scNew(prods)]) };
   }
   if (key === 'money') {
     if (!fAccs().length) return { sub: 'Spending, bills and pots' };
     const st = fState(); if (st.noBal) return { sub: 'check your balance' };
-    return { big: moneyHidden() ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), sub: 'safe today' };
+    const amt = moneyHidden() ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay));
+    return { big: amt, sub: 'safe today', line: st.perDay < 0 ? 'A quiet spend day' : `${amt} to enjoy`, fsub: st.perDay < 0 ? `${amt} over for today` : 'today, until payday' };
   }
   if (key === 'home') {
     const ch = recs('chores'), due = ch.filter(c => choreDue(c) <= t).length;
@@ -21553,11 +21556,13 @@ function secCard(key) {
   if (key === 'social') {
     const ps = recs('posts'), next = ps.filter(p => p.stage !== 'Posted' && p.date && p.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
     const ideas = recs('cideas').length;
-    return { sub: next ? `post ${relDay(next.date)}${next.time ? ' ' + next.time : ''}` : ideas ? plural(ideas, 'idea') + ' to film' : 'Posts, ideas and deals', cover: scPic(next) || scPics(ps.filter(p => p.date).sort((a, b) => b.date.localeCompare(a.date)), 1)[0] || '' };
+    const line = next ? `Post ${relDay(next.date)}` : 'Film something fun', fsub = next ? (titleOf(next) || 'your next post') : ideas ? `${plural(ideas, 'idea')} waiting` : 'ideas, posts and deals';
+    return { line, fsub, sub: next ? `post ${relDay(next.date)}${next.time ? ' ' + next.time : ''}` : ideas ? plural(ideas, 'idea') + ' to film' : 'Posts, ideas and deals', cover: scPic(next) || scPics(ps.filter(p => p.date).sort((a, b) => b.date.localeCompare(a.date)), 1)[0] || '' };
   }
   if (key === 'wishes') {
     const ws = recs('wishes').filter(w => !w.bought && !w.archived && !/bought|passed/i.test(w.status || ''));
-    return { sub: ws.length ? plural(ws.length, 'other wish', 'other wishes') : 'Tech, home and more', photos: scPics(scNew(ws)) };
+    const top = scNew(ws)[0];
+    return { line: ws.length ? `${plural(ws.length, 'little dream')}` : 'Dream a little', fsub: top ? `${titleOf(top)} on top` : 'tech, home and more', sub: ws.length ? plural(ws.length, 'other wish', 'other wishes') : 'Tech, home and more', photos: scPics(scNew(ws)) };
   }
   if (key === 'trips') {
     const nt = nextTrip(), st = recs('stays');
@@ -21565,11 +21570,11 @@ function secCard(key) {
   }
   if (key === 'mind') {
     const j = recs('journal').find(x => x.date === t);
-    return { sub: j ? 'checked in today' : 'check-in tonight' };
+    return { sub: j ? 'checked in today' : 'check-in tonight', line: j ? 'Nice, you checked in' : 'How was today?', fsub: j ? 'see you tomorrow' : 'a calm check-in tonight' };
   }
   if (key === 'admin') {
     const docs = recs('documents'), soon = docs.filter(d => d.expires && diffDays(t, d.expires) <= 60).length;
-    return { sub: `${soon} due · ${plural(docs.length, 'document')}` };
+    return { sub: `${soon} due · ${plural(docs.length, 'document')}`, line: soon ? `${plural(soon, 'thing')} to sort` : 'All calm', fsub: soon ? 'in the next two months' : 'nothing due soon' };
   }
   return null;
 }

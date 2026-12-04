@@ -91,12 +91,15 @@ const partsShown = () => { const off = A().S.prefs.rdsec?.hidden || [], navOff =
 function partCard([k, label, kind, icn]) {
   const d = (k === 'closet' ? closetCard() : LF()?.secCard?.(k)) || {}, sub = d.sub || '';
   const name = label;
+  // the warm tinted tiles (picture 4 Dec 2026): own soft colour per part, a friendly line instead of numbers
+  if (TINT[k] && d.line) return `<button type="button" class="rds-card rds-tint" style="--tc:${TINT[k]}" data-rdpart="${k}"><span class="rds-tdeco" aria-hidden="true">${ic(icn)}</span><span class="rds-tic">${ic(icn)}</span><span class="rds-t"><em>${esc(name)}</em><b>${esc(d.line)}</b><small>${esc(d.fsub || sub)}</small></span></button>`;
   if (kind === 'photo' && d.cover) return `<button type="button" class="rds-card rd-photo" data-rdpart="${k}"><span class="rds-bgic">${ic(icn)}</span><img src="${esc(d.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span class="rd-ov"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
   if (kind === 'shelf' && d.photos?.length) return `<button type="button" class="rds-card rds-shelf" data-rdpart="${k}"><span class="rds-pics"><span class="rds-fallic">${ic(icn)}</span>${d.photos.map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</span><span class="rds-t"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
   if (d.big) return `<button type="button" class="rds-card rds-icon" data-rdpart="${k}"><span class="rds-ic">${ic(icn)}</span><b>${esc(name)}</b><strong>${esc(d.big)}</strong><small>${esc(sub)}</small></button>`;
   return `<button type="button" class="rds-card rds-icon" data-rdpart="${k}"><span class="rds-ic">${ic(icn)}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
 }
-function closetCard() { const c = A().closet(); return { sub: c.n ? `${c.n} pieces · ${c.worn} worn` : 'Pieces, outfits and wishes', photos: c.photos }; }
+function closetCard() { const c = A().closet(); return { sub: c.n ? `${c.n} pieces · ${c.worn} worn` : 'Pieces, outfits and wishes', photos: c.photos, line: 'What will you wear?', fsub: c.n ? `${c.n} pieces to play with` : 'add your first pieces' }; }
+const TINT = { closet: '#b07a4f', care: '#b46d68', money: '#6f8f62', social: '#b38c3c', wishes: '#a5627e', mind: '#6f71a6', admin: '#5d8494' };
 // columns for the cards: as many as fit, but rather a number that fills every row (10 parts: 2 or 5 a row, not 3 with one left over)
 function fitCols(grid) {
   if (!grid) return; const w = grid.clientWidth, n = grid.children.length, base = w < 560 ? 2 : w < 860 ? 3 : w < 1250 ? 4 : 5;
