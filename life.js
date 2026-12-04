@@ -2341,11 +2341,13 @@ const PAGES = {
   'social/projects': { title: 'Projects', segs: [{ kind: 'projects' }] },
   'social/today': { render: socialToday, adds: ['tasks', 'projects', 'posts', 'cideas', 'stips', 'deals', 'sgoals'] },
   'wish/today': { render: wishToday, adds: ['wishes', 'winbox'] },
-  'wish/other': { render: wishOther, adds: ['wishes', 'winbox'] },
+  // Other wishes is a toggle in All wishes now (DESIGN.md › Duplicates removed): old links land there
+  'wish/other': { render: () => { uiOf('wish/master').seg = 'other'; setTimeout(() => C.go('wish/master'), 0); }, adds: ['wishes', 'winbox'] },
   'plan/quickfill': { title: 'Quick fill', render: host => sectionTodo(host, 'quick') },
-  'wish/master': { title: 'All wishes', segs: [{ key: 'all', label: 'Everything', kind: 'wishes', fill: masterFill, tools: false }, { kind: 'wishes', label: 'Other wishes' }] },
+  'wish/master': { title: 'All wishes', segs: [{ key: 'all', label: 'Everything', kind: 'wishes', fill: masterFill, tools: false }, { key: 'other', label: 'Other wishes', kind: 'wishes', fill: f => wishOther(f, true), tools: false }] },
   'wish/inbox': { render: inboxPage, adds: ['winbox'] },
-  'care/saved': { title: 'Saved links', segs: [{ kind: 'inbox', fill: savedFill, tools: false }, { kind: 'reslinks', label: 'Resources' }] },
+  // the archive of links you kept; adding a link happens in the Inbox (DESIGN.md › Duplicates removed)
+  'care/saved': { title: 'Saved links', segs: [{ kind: 'inbox', label: 'Kept', fill: savedFill, tools: false }, { kind: 'reslinks', label: 'Resources' }] },
   'wish/oldinbox': { title: 'Old wishlist inbox', segs: [{ kind: 'winbox' }] },
   'social/posts': { title: 'Posts', segs: [{ kind: 'posts' }] },
   'social/feed': { render: socialFeed, adds: ['posts', 'highlights', 'accounts'] },
@@ -3306,15 +3308,17 @@ function thisOrThat() {
   });
   draw();
 }
+// the group chips of All wishes; clothes live in Closet › Wishes, so that chip opens it instead of listing them again
+const mChips = (all, groups, src) => `<div class="lwrap mfilter">${['', ...groups].map(g => g === 'Clothing' ? `<button class="chip" data-act="go" data-v="wishlist">Clothing · ${all.filter(w => w.source === g).length} ›</button>` : `<button class="chip" data-act="mallsrc" data-v="${esc(g)}" aria-pressed="${g === src}">${esc(g || 'All')} · ${all.filter(w => !g || w.source === g).length}</button>`).join('')}</div>`;
 function masterFill(fill) {
   const pr = w => { const i = WISH_PRIO.indexOf(w.prio); return i < 0 ? 99 : i; };
-  const all = allWishes(), u = uiOf('wish/master'), groups = [...new Set(all.map(w => w.source))], src = groups.includes(u.allSrc) ? u.allSrc : '';
+  const all = allWishes(), u = uiOf('wish/master'), groups = [...new Set(all.map(w => w.source))], src = groups.includes(u.allSrc) && u.allSrc !== 'Clothing' ? u.allSrc : '';
   const list = all.filter(w => !src || w.source === src).sort((a, b) => pr(a) - pr(b) || (a.since || '').localeCompare(b.since || ''));
   const cardOf = w => w.closet ? prodCard(w, 'openitem') : L.byId[w.id] ? prodCard(L.byId[w.id]) : '';
   const mv = u.mview || 'board';
   const views = `<div class="seg lseg wmviews" role="group">${[['board', '🖼 Moodboard'], ['groups', '📋 By group']].map(([k, l]) => `<button data-act="mview" data-v="${k}" aria-pressed="${mv === k}">${l}</button>`).join('')}<button data-act="totgo">⚔️ This or that</button></div>`;
-  if (mv === 'board') { fill.innerHTML = views + `<div class="lwrap mfilter">${['', ...groups].map(g => `<button class="chip" data-act="mallsrc" data-v="${esc(g)}" aria-pressed="${g === src}">${esc(g || 'All')} · ${all.filter(w => !g || w.source === g).length}</button>`).join('')}</div>` + (list.length ? moodboardHTML(list) : quiet('No wishes yet. Add one, or share a link to your inbox.')); wireMoodboard(fill); return; }
-  fill.innerHTML = views + `<div class="lwrap mfilter">${['', ...groups].map(g => `<button class="chip" data-act="mallsrc" data-v="${esc(g)}" aria-pressed="${g === src}">${esc(g || 'All')} · ${all.filter(w => !g || w.source === g).length}</button>`).join('')}</div>`
+  if (mv === 'board') { fill.innerHTML = views + mChips(all, groups, src) + (list.length ? moodboardHTML(list) : quiet('No wishes yet. Add one, or share a link to your inbox.')); wireMoodboard(fill); return; }
+  fill.innerHTML = views + mChips(all, groups, src)
     + (list.length ? (src ? [src] : groups).map(g => { const l = list.filter(w => w.source === g); return l.length ? `<div class="mgroup"><p class="dsub">${esc(g)} · ${l.length}</p><div class="lgrid">${l.map(cardOf).join('')}</div></div>` : ''; }).join('') : quiet('No wishes yet. Add one, or share a link to your inbox.'));
 }
 function savedFill(fill) {
@@ -9107,13 +9111,11 @@ function wishToday(host) {
   <div class="panels">
     ${panel('Money per wishlist', `${catDonut}${groups.length ? asTable(catTable) : ''}`)}
     ${panel('How long on the list', ages)}
-    ${(() => { const WT = ['wishes', 'closet', 'beauty', 'supplements', 'gear', 'fitgear', 'inventory', 'gifts'], l = inboxOpen().filter(r => r.status === 'New' || WT.includes(r.target)).sort((a, b) => (a.status === 'Ready' ? 0 : 1) - (b.status === 'Ready' ? 0 : 1) || (b.created || 0) - (a.created || 0));
-      return panel('Inbox', `<form class="lqadd" data-winbox><input placeholder="Paste a link to sort later" aria-label="Paste a link"><button class="btn small" type="submit">Add</button></form>${l.length ? inboxMini(l.slice(0, 4)) + (l.length > 4 ? `<p class="lnone">and ${l.length - 4} more</p>` : '') : quiet('Nothing to check. Share a link with “Naar A’s Life”.')}${inbox.length ? `<p class="lnone">${plural(inbox.length, 'link')} still in the old wishlist inbox.</p>` : ''}`, ['wish/inbox', 'Open the inbox']); })()}
   </div>
   <div class="mrow2 wrow2">${panel('Bought and let go', flow)}${panel('Priority and budget', prio)}</div>
   <div class="wrow2">${panel(`This month, ${new Date().toLocaleDateString('en-GB', { month: 'long' })}`, wishReview(today().slice(0, 7), 'this month'), ['money/reviews', 'Monthly reviews'])}</div>
   <div class="wrow2">${panel('Brands and shops', bs)}</div>
-  <div class="wtables">${groups.map(([src]) => { const list = all.filter(w => w.source === src).sort((a, b) => (a.since || '9').localeCompare(b.since || '9')), page = list[0].page; return `<section class="panel wtable" style="--n:${Math.min(6, list.length)};--m:${Math.min(3, list.length)}"><div class="lph3"><h3>${esc(src)}</h3><button class="chip link" data-act="wishgo" data-v="${esc(page)}" data-src="${esc(src)}">All ${list.length} →</button></div><div class="lgrid wgrid">${list.slice(0, 6).map(w => `<div class="wcard">${prodCard(w.closet ? w : { ...L.byId[w.id] }, w.closet ? 'openitem' : 'open')}${recs('faccounts').length ? `<button class="chip wbuy" data-wact="buy" data-kind="${w.kind}" data-id="${esc(w.id)}">Bought</button>` : ''}</div>`).join('')}</div></section>`; }).join('')}</div>`;
+  ${all.length ? `<button type="button" class="statslink wall" data-act="go" data-v="wish/master"><span>♡</span><b>All ${plural(all.length, 'wish', 'wishes')}</b><span class="spacer"></span><span aria-hidden="true">›</span></button>` : ''}`;
 }
 /* ---------- Other wishes (DESIGN.md › Whole-app redesign › Wishes): clothes live in Closet › Wishes, everything else (tech, home, books ...)
    apart here under Sections › Wishes. The two lists link to each other at the top. Inbox, all wishes, orders and analysis stay one tap away. ---------- */
@@ -9148,7 +9150,8 @@ const woOrder = (l, s) => [...l].sort(s === 'rank' ? (a, b) => (num(a.rank) || 9
 function woSwap(title, sub, photos, go) {
   return `<button type="button" class="woswap" data-act="go" data-v="${go}"><span class="wothumbs">${photos.slice(0, 3).map(ph => `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><span class="wosw"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="rd-btn woopen">Open</span></button>`;
 }
-function wishOther(host) {
+// inSeg: drawn as the "Other wishes" toggle in All wishes (DESIGN.md › Duplicates removed): no head, no links to tabs that sit right above
+function wishOther(host, inSeg = false) {
   const u = uiOf('wish/other'), live = woLive(), clothes = C.closetWish?.() || [];
   const cats = [...new Set(live.map(r => r.category || 'Other'))].sort((a, b) => WISH_CATS.indexOf(a) - WISH_CATS.indexOf(b));
   if (u.cat && !cats.includes(u.cat)) u.cat = '';
@@ -9158,11 +9161,10 @@ function wishOther(host) {
   const inboxN = inboxOpen().length, way = recs('orders').filter(r => ['Ordered', 'Shipped'].includes(r.status || 'Ordered')).length;
   const others = allWishes().filter(w => !w.closet && w.kind !== 'wishes'), groups = [...new Set(others.map(w => w.source))].map(s => [s, others.filter(w => w.source === s)]);
   const links = [['wish/inbox', 'Inbox', P.inbox, inboxN ? `${inboxN} to check` : 'links to sort'], ['wish/master', 'All wishes', P.heart, 'moodboard, this or that'], ['wish/orders', 'Orders', P.box, way ? `${way} on the way` : 'online orders'], ['wish/stats', 'Analysis', P.trend, 'bought and let go'], ['wish/today', 'Overview', P.grid, 'money per list']];
-  host.innerHTML = `<div class="viewhead"><h1>Other wishes</h1><span class="sub">${live.length ? `${plural(live.length, 'wish', 'wishes')}${total ? ` · ${eur(total)} together` : ''}` : 'Tech, home, books and more'}</span></div>
+  host.innerHTML = `${inSeg ? '' : `<div class="viewhead"><h1>Other wishes</h1><span class="sub">${live.length ? `${plural(live.length, 'wish', 'wishes')}${total ? ` · ${eur(total)} together` : ''}` : 'Tech, home, books and more'}</span></div>`}
   <div class="wopage">
     ${live.length ? `<div class="rd-nums wonums"><div class="rd-num"><b>${live.length}</b><small>${live.length === 1 ? 'wish' : 'wishes'} on your list</small></div><div class="rd-num"><b>${fEur0(Math.round(total))}</b><small>all together</small></div>${drops ? `<button type="button" class="rd-num" data-act="wosort" data-v="drop"><b>${drops}</b><small>price ${drops === 1 ? 'drop' : 'drops'}</small></button>` : `<div class="rd-num"><b>${fEur0(Math.round(saved))}</b><small>saved by letting go</small></div>`}</div>` : ""}
-    <div class="wishtop">${woSwap(`Clothing wishes · ${clothes.length}`, 'In your closet › Wishes', clothes.filter(w => w.photo).map(w => w.photo), 'wishlist')}
-    ${stillWantCard()}</div>
+    ${inSeg ? '' : `<div class="wishtop">${woSwap(`Clothing wishes · ${clothes.length}`, 'In your closet › Wishes', clothes.filter(w => w.photo).map(w => w.photo), 'wishlist')}</div>`}
     ${live.length ? `<div class="wotools"><label class="search wosearch">${svg(P.search)}<input type="search" data-woq-in placeholder="Search ${plural(live.length, 'wish', 'wishes')}" aria-label="Search wishes" value="${esc(u.q || '')}"></label>
       <div class="seg wosort" role="group" aria-label="Sort">${[['rank', 'My order'], ['new', 'Newest'], ['old', 'Longest'], ['price', 'Price'], ...(drops ? [['drop', 'Drops']] : [])].map(([k, l]) => `<button type="button" data-act="wosort" data-v="${k}" aria-pressed="${u.wsort === k}">${l}</button>`).join('')}</div></div>` : ''}
     ${cats.length > 1 ? `<div class="rd-chips wochips">${['', ...cats].map(c => `<button type="button" class="chip" data-act="wocat" data-v="${esc(c)}" aria-pressed="${(u.cat || '') === c}">${esc(c || 'All')} <span class="n">${live.filter(r => !c || (r.category || 'Other') === c).length}</span></button>`).join('')}</div>` : ''}
@@ -9170,9 +9172,9 @@ function wishOther(host) {
       : `<div class="rd-card woempty"><span class="woemic">${svg(P.heart)}</span><b>Nothing on this list yet</b><p class="lnone">Paste a link from any shop: the photo, name, price and shop fill themselves. Clothes go to your closet wishes.</p><div class="rd-btns"><button type="button" class="btn primary" data-act="new" data-v="wishes">Add a wish</button><button type="button" class="btn" data-act="go" data-v="wish/inbox">Open the inbox</button></div></div>`}
     ${list.length ? `<div class="woadd"><button type="button" class="btn" data-act="new" data-v="wishes">${svg(P.plus)} Add a wish</button>${gone.length ? `<button type="button" class="chip" data-act="wogone" aria-pressed="${!!u.gone}">Bought and let go · ${gone.length}</button>` : ''}</div>` : ''}
     ${u.gone && gone.length ? `<p class="rd-lab">Bought and let go</p><div class="wogrid">${gone.map(woCard).join('')}</div>` : ''}
-    <p class="rd-lab">Wishes, one tap away</p>
-    <div class="wolinks">${links.map(([go, l, ic, s]) => `<button type="button" class="rd-tile wolink" data-act="go" data-v="${go}"><span class="woic">${svg(ic)}</span><b>${esc(l)}</b><small>${esc(s)}</small></button>`).join('')}</div>
-    ${groups.length ? `<p class="rd-lab">Also on your wishlists</p><div class="rd-rows wogroups">${groups.map(([s, l]) => `<button type="button" class="rd-row" data-act="wishgo" data-v="${esc(l[0].page)}" data-src="${esc(s)}"><span class="rd-ic">${l.find(w => w.photo) ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(l.find(w => w.photo).photo))}" alt="" loading="lazy" onerror="this.remove()">` : svg(P.heart)}</span><span class="rd-m"><b>${esc(s)} · ${l.length}</b><span>${esc(l.slice(0, 3).map(w => w.name).join(', '))}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
+    ${inSeg ? '' : `<p class="rd-lab">Wishes, one tap away</p>
+    <div class="wolinks">${links.map(([go, l, ic, s]) => `<button type="button" class="rd-tile wolink" data-act="go" data-v="${go}"><span class="woic">${svg(ic)}</span><b>${esc(l)}</b><small>${esc(s)}</small></button>`).join('')}</div>`}
+    ${groups.length && !inSeg ? `<p class="rd-lab">Also on your wishlists</p><div class="rd-rows wogroups">${groups.map(([s, l]) => `<button type="button" class="rd-row" data-act="wishgo" data-v="${esc(l[0].page)}" data-src="${esc(s)}"><span class="rd-ic">${l.find(w => w.photo) ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(l.find(w => w.photo).photo))}" alt="" loading="lazy" onerror="this.remove()">` : svg(P.heart)}</span><span class="rd-m"><b>${esc(s)} · ${l.length}</b><span>${esc(l.slice(0, 3).map(w => w.name).join(', '))}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
   </div>`;
   if (u.q) woFilter(host, u.q);
 }
@@ -11330,7 +11332,8 @@ function reportsPage(host) {
     return `<button class="lrow rpcard" data-repopen="${r.id}"><span class="lmain"><b>${esc(r.name)}</b><span>${esc(bits.join(' · ') || 'Open the report')}</span></span>${r.note ? '<span class="chip small">note</span>' : ''}</button>`; };
   host.innerHTML = `<div class="viewhead"><h1>Reports</h1><span class="sub">Your weeks and months in numbers</span></div>
     ${open ? reportHTML(open) : `<div class="seg" role="group" aria-label="Period">${[['week', 'Weeks'], ['month', 'Months']].map(([k, l]) => `<button data-reptype="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>${list[0] ? reportStory(list[0]).replace('<section class="rpstory">', `<section class="rpstory" data-repopen="${list[0].id}" role="button">`) : ''}
-      ${list.length ? `<div class="lrows">${list.map(card).join('')}</div>` : quiet('Your first report is being made. It comes every Sunday evening, and at the end of every month.')}`}`;
+      ${list.length ? `<div class="lrows">${list.map(card).join('')}</div>` : quiet('Your first report is being made. It comes every Sunday evening, and at the end of every month.')}
+      ${f === 'month' ? `<button type="button" class="statslink" data-act="go" data-v="money/reviews"><span>💶</span><b>Money, month by month</b><span class="spacer"></span><span aria-hidden="true">›</span></button>` : ''}`}`;
   if (host.dataset.repwired) return; host.dataset.repwired = '1';
   host.addEventListener('click', async e => { const b = e.target.closest('button, [data-repopen]'); if (!b) return;
     if (b.dataset.fragsug) { if (await fragSugClick(e)) reportsPage(host); return; }
@@ -11338,7 +11341,8 @@ function reportsPage(host) {
     else if (b.hasAttribute('data-repback')) { L.repOpen = ''; reportsPage(host); }
     else if (b.dataset.reptype) { L.repType = b.dataset.reptype; reportsPage(host); } });
 }
-// your reflection on a report saves wherever the report is shown (Reports and Plan my week)
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-wprepread]'); if (!b || !C) return; L.repOpen = b.dataset.wprepread; L.repType = 'week'; C.go('plan/reports'); });
+// your reflection on a report saves wherever the report is shown (Reports)
 document.addEventListener('change', e => { const t = e.target; if (!C || !t.matches?.('[data-repnote]')) return; const r = L.byId[t.dataset.repnote]; if (r) save(r, { note: t.value.trim() }); });
 const fmtStatL = st => `${st.label.toLowerCase()} ${fmtStat(st)}`;
 
@@ -11920,7 +11924,8 @@ function wpBody(step, wk) {
   if (k === 'stock') return stockScreen(step.sub);
   if (k === 'report') { if (!L.wpRepMade) { L.wpRepMade = true; ensureReports().then(() => { const h = document.querySelector('#viewHost'); if (h && C.view() === 'plan/weekplan') weekPlanPage(h); }); }
     const r = recs('reports').filter(x => x.type === 'week').sort((a, b) => (b.from || '').localeCompare(a.from || ''))[0];
-    return r ? reportHTML(r).replace(/<button class="btn small" data-repback>[\s\S]*?<\/button>/, '') + `<div class="dbtns">${linkBtn('plan/reports', 'All reports')}</div>` : quiet('Your report is being made…'); }
+    // a short summary here, the whole report lives in Reports (DESIGN.md › Duplicates removed)
+    return r ? `<p class="dsub">${esc(r.name || 'Last week')}</p>${reportStory(r)}<div class="dbtns"><button type="button" class="btn small primary" data-wprepread="${r.id}">Read the report ›</button></div>` : quiet('Your report is being made…'); }
   if (k === 'food') {
     const meals = recs('meals').filter(m => wpIn(m.date, wk)), soon = recs('ingredients').filter(useSoon), miss = missingFor(wk);
     const cell = (d, slot) => { const m = meals.filter(x => x.date === d && x.slot === slot); return m.length ? m.map(x => `<span class="wpmeal">${esc(titleOf(x))}<button class="iconbtn small" data-wpmealx="${x.id}" aria-label="Remove">${svg(P.x)}</button></span>`).join('') : `<button class="chip small" data-wpmeal="${d}|${slot}">+ ${esc(slot)}</button>`; };
@@ -14830,7 +14835,9 @@ function healthPanel() {
     <p class="muted"><b>Last received:</b> ${seen.length ? esc(seen.join(' · ')) : 'nothing yet'}</p>
     <p class="muted"><b>Address for the Shortcuts:</b> <button class="chip link mono" data-copy="${esc(url)}">${esc(url)}</button></p></section>`;
 }
-function settingsPanels(sec) { if (!C) return ''; return secOwn(sec) + ovPanel(sec) + formPanel(sec); }
+// a section's own settings; its overview and forms sit in Settings › Sections (DESIGN.md › Duplicates removed)
+function settingsPanels(sec) { if (!C) return ''; return secOwn(sec); }
+const generalPanels = sec => C ? ovPanel(sec) + formPanel(sec) : '';
 function secOwn(sec) {
   const wrap = h => h ? `<div class="secown">${h}</div>` : '';
   if (sec === 'money') return wrap(fSettings());
@@ -15362,7 +15369,7 @@ function bdSafe() {
     const left = st.pay && st.days ? Math.max(4, Math.min(100, Math.round(100 * (1 - st.days / 31)))) : 0;
     return `<button type="button" class="rd-hero bd-safe" data-act="go" data-v="money/today"><small>${bi('wallet')} Safe to spend</small><span class="rd-t">${st.noBal ? 'Check' : m(st.perDay)}</span><p>${st.noBal ? 'your balance first' : 'today'}</p>${left ? `<span class="bd-prog" aria-hidden="true"><i style="width:${left}%"></i></span>` : ''}${st.pay ? `<p>${m(st.until)} until payday · ${plural(st.days, 'day')}</p>` : ''}${next ? `<p class="bd-next">Next: ${esc(next.bill.name || 'bill')} ${hid ? '' : eur(next.amount)} ${esc(relDay(next.date))}</p>` : ''}</button>`; } catch (e) { console.error(e); return ''; }
 }
-// the minis: Drinks (one ring, two in its sheet), cycle, next appointment and checks
+// the minis: Drinks (one ring, two in its sheet), cycle and next appointment
 function bdMinis() {
   if (!C) return '';
   const t = today(), out = [];
@@ -15371,7 +15378,7 @@ function bdMinis() {
   try { const a = recs('appts').filter(a => a.date >= t && !a.done).sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')))[0];
     if (a) { const x = fromISO(a.date); out.push(`<button type="button" class="bd-mini" data-act="open" data-id="${a.id}"><span class="bd-cal"><small>${esc(x.toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${x.getDate()}</b></span><b>${esc(a.what || a.type || 'Appointment')}</b><small>${esc(a.date === t ? 'today' : relDay(a.date))}${a.time ? ' ' + esc(a.time) : ''}</small></button>`); }
     else out.push(`<button type="button" class="bd-mini" data-act="go" data-v="plan/week"><span class="bd-cal"><small>${esc(new Date().toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${new Date().getDate()}</b></span><b>No appointments</b><small>calendar</small></button>`); } catch (e) { console.error(e); }
-  try { const n = bdChecks().length; out.push(`<button type="button" class="bd-mini" data-bd="checks"><span class="bd-mic">${bi('checkc')}${n ? `<i class="bd-badge">${n > 99 ? '99+' : n}</i>` : ''}</span><b>Checks</b><small>${n ? plural(n, 'group') + ' to check' : 'all checked'}</small></button>`); } catch (e) { console.error(e); }
+  // checks: the Checks tab under the Now card is their one home (DESIGN.md › Duplicates removed)
   return `<div class="bd-minis n${out.length}">${out.join('')}</div>`;
 }
 // Drinks: one ring on the Board, two in the sheet: water and other drinks
@@ -17181,29 +17188,24 @@ function lifeOverview(host) {
   const go = (v, l) => `<button class="chip link" data-act="go" data-v="${v}">${esc(l)}</button>`;
   const d30 = dayList(30), mood = avgOf(d30.map(moodOn)), sleep = avgOf(d30.map(sleepOn)), wo = d30.filter(workedOut).length;
   const hs = recs('habits').filter(h => !h.paused), hp = avgOf(hs.map(h => { const due = d30.filter(d => !(h.onDays || []).length || h.onDays.includes(wdOf(d))); return due.length ? due.filter(d => daysSet(h).has(d)).length / due.length * 100 : null; }));
+  // one stats entry (the Stats and reports card at the bottom), the week lives in the Calendar, adding in the + sheet (DESIGN.md › Duplicates removed)
+  const yr = lifeYearHTML();
   host.innerHTML = `${head('Today')}
   <div class="tiles lifenums">${aTile('Mood', mood != null ? r1(mood) + '/4' : '–', '30 days', 'care/checkin')}${aTile('Sleep', sleep != null ? r1(sleep) + ' h' : '–', 'average', 'care/sleep')}${aTile('Workouts', String(wo), '30 days', 'fit/log')}${aTile('Routines', hp != null ? Math.round(hp) + '%' : '–', 'done', 'care/routines')}</div>
-  <div class="lanalinks">${[['plan/mindstats', 'Mind'], ['body/stats', 'Body'], ['plan/planstats', 'Life admin'], ['wish/stats', 'Wishlists'], ['kitchen/stats', 'Kitchen']].map(([v, l]) => `<button class="chip link" data-act="go" data-v="${v}">${l} stats</button>`).join('')}</div>
-  <div class="quickacts lifeacts"><button class="chip" data-act="new" data-v="journal">+ Journal</button><button class="chip" data-act="new" data-v="sleep">+ Sleep</button><button class="chip" data-act="new" data-v="workouts">+ Workout</button><button class="chip" data-act="new" data-v="wishes">+ Wish</button></div>
-  ${innerWidth < 700 ? `<div class="lifeleft">${lifeYearHTML()}${lifeWeekHTML()}</div>` : ''}<div class="panels lifeareas">${innerWidth < 700 ? '' : `<div class="lifeleft wide0">${lifeYearHTML()}${lifeWeekHTML()}</div>`}
+  <div class="lanalinks"><button class="chip link" data-act="go" data-v="plan/week">📆 Calendar ›</button></div>
+  ${yr && innerWidth < 700 ? `<div class="lifeleft">${yr}</div>` : ''}<div class="panels lifeareas">${yr && innerWidth >= 700 ? `<div class="lifeleft wide0">${yr}</div>` : ''}
     ${panel('Mind', planTile(), ['plan/today', 'My year'])}
     ${panel('Body', bodyTile() || quiet('Nothing for today yet.'), ['body/today', 'Body'])}
     ${panel('Life admin', `${nt ? `<p class="dline"><span>Next trip</span><b>${esc(tripName(nt))}</b></p>` : quiet('No trip planned.')}${gifts.length ? `<p class="dline"><span>Gift ideas</span><b>${gifts.length}</b></p>` : ''}${admYearHTML(true)}`, ['care/trips', 'Trips'])}
     ${panel('Wishlists', `${typeof wishTile === 'function' ? wishTile() : ''}${orders.length ? `<p class="dline"><span>On the way</span><b>${plural(orders.length, 'order', 'orders')}</b></p>` : ''}`, ['wish/today', 'Wishlists'])}
-  </div>`;
+  </div>${statsLink('plan')}`;
 }
-// Life (L2): the year goal and your week as a timeline on the left
+// Life (L2): the year goal on the left
 function lifeYearHTML() {
   const g = moveGoal() || recs('fgoals').filter(x => !x.done && num(x.target)).sort((a, b) => (a.by || '9').localeCompare(b.by || '9'))[0];
   if (!g) return '';
   const pct = num(g.target) ? Math.min(100, Math.round(100 * (num(g.saved) || 0) / num(g.target))) : 0, hid = moneyHidden();
   return `<button type="button" class="lifeyear" data-act="go" data-v="plan/today"><b>${esc(g.emoji || '🏡')} My year · ${esc(g.name || 'Goal')}${g.by ? ' · ' + esc(niceDate(g.by)) : ''}</b><span class="tbar"><i style="width:${pct}%"></i></span><small>${pct}%${hid ? '' : ` · ${fEur0(num(g.saved) || 0)} of ${fEur0(num(g.target))}`}</small></button>`;
-}
-function lifeWeekHTML() {
-  const t = today(); let ev = []; try { ev = calEvents(t, addDays(t, 6)).filter(e => e.cat !== 'money'); } catch {}
-  const days = Array.from({ length: 7 }, (_, i) => addDays(t, i));
-  return `<section class="panel lifeweek"><div class="lph3"><h3 class="mh">Your week</h3><button class="chip link" data-act="go" data-v="plan/week">Calendar</button></div>${days.map(d => { const l = ev.filter(e => e.date === d).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')).slice(0, 3);
-    return `<div class="lwrow"><b>${d === t ? 'Today' : esc(dayName(d))}</b><span>${l.length ? l.map(e => esc(`${e.title}${e.time ? ' ' + e.time : ''}`)).join(' · ') : '<span class="muted">free</span>'}</span></div>`; }).join('')}</section>`;
 }
 
 /* Life › My year */
@@ -20323,14 +20325,14 @@ function stillSheet() {
     } catch (err) { failed(err); }
   });
 }
-// Today: gifts from 21 days before, wishes at your price, and once a month "still want it?"
+// Today: gifts from 21 days before and wishes at your price
 function asstToday() {
   if (!C) return '';
   const parts = [], ms = giftMoments(today(), 21).slice(0, 3);
   if (ms.length) parts.push(`<section class="panel tblk" data-tblk="giftplan"><div class="lph3"><h3 class="mh">Gifts coming up</h3><button class="chip link" data-act="go" data-v="care/gifts">Gifts</button></div><div class="gplans">${ms.map(giftPlanRow).join('')}</div></section>`);
   const hits = recs('wishes').map(r => [r, atPrice(r)]).filter(x => x[1]).slice(0, 4);
   if (hits.length) parts.push(`<section class="panel tblk" data-tblk="atprice"><div class="lph3"><h3 class="mh">🎯 At your price</h3><button class="chip link" data-act="go" data-v="wish/master">Wishes</button></div>${hits.map(([r, h]) => `<div class="tprow"><button type="button" class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${esc(`${fEur0(h.price)} (target ${fEur0(num(r.target))}) · ${h.where}`)}</small></button>${h.url ? `<a class="btn small" href="${esc(h.url)}" target="_blank" rel="noopener">Shop</a>` : ''}</div>`).join('')}</section>`);
-  const sw = stillWantCard(true); if (sw) parts.push(sw);
+  // "still want it?" lives only on the Wishlist overview (DESIGN.md › Duplicates removed)
   return parts.join('');
 }
 document.addEventListener('click', async e => {
@@ -20413,6 +20415,8 @@ const NAV_4DEC = {
 for (const sec of SECTIONS) { const f = NAV_4DEC[sec.key]; if (!f) continue;
   for (const v of sec.views) { const x = f.set[v[0]]; if (!x) continue; v[1] = x[0]; v[5] = x[1]; if (x[2]) v[6] = 0; if (x[3]) v[4] = x[3]; }
   const pos = v => { const i = f.order.indexOf(v[0]); return i < 0 ? 1e4 : i; }, idx = new Map(sec.views.map((v, i) => [v, i])); sec.views.sort((a, b) => pos(a) - pos(b) || idx.get(a) - idx.get(b)); }
+// Duplicates removed (4 Dec 2026): the Wishlist tabs are All wishes (the home, Other wishes is its toggle) and Orders; the Inbox lives in the bottom bar
+for (const v of SECTIONS.find(s => s.key === 'plan').views) if (['wish/other', 'wish/inbox'].includes(v[0])) v[6] = 1;
 
 /* 7 · Your life as content: app events become content ideas she accepts or skips (max 5, skipped ones never come back) */
 function sxLife() {
@@ -21560,7 +21564,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
+  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, generalPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,

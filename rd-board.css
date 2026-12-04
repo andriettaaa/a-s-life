@@ -94,7 +94,7 @@
 .rd-ic.bd-t-food { background: color-mix(in srgb, #E0A93E 18%, var(--surface)); color: #B07E1E; }
 
 /* quick buttons */
-.bd-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bd-quick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } /* Add link lives in the Inbox, Outfit has its own block */
 .bd-qb { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 16px; padding: 13px 4px 11px; display: grid; justify-items: center; gap: 6px; cursor: pointer; min-width: 0; font: inherit; }
 .bd-qb svg { width: 24px; height: 24px; }
 .bd-qb span { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
