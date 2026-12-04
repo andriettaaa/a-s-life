@@ -1,3 +1,4 @@
+// version 5 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
