@@ -2590,6 +2590,7 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 @media (max-width: 1400px) { .mtop { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1000px) and (max-width: 1400px) { .panels.kpanels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1000px) and (max-width: 1400px) { .panels.kpanels { columns: 2; } }
+@media (min-width: 1000px) { .panels.kpanels.hmpanels { grid-template-columns: repeat(2, minmax(0, 1fr)); columns: 2; } } /* Home Today has three or four panels: two columns, so no empty third column */
 
 .panels > .autowide { column-span: all; }
 .lifeleft:not(.wide0) { margin-bottom: 12px; }
@@ -3049,6 +3050,7 @@ span.utag.u-have.all, .lmain span.utag.u-have.all, .lcard .meta span.utag.u-have
 .kbatch.on { border-style: solid; border-color: var(--line); }
 .kbh { display: flex; gap: 10px; align-items: flex-start; min-width: 0; } .kbh > div { display: grid; gap: 2px; min-width: 0; }
 .kbh b { font-size: 15px; overflow-wrap: anywhere; } .kbemo { flex: none; font-size: 24px; line-height: 1; }
+.kbh:has(> .kbemo) { justify-content: flex-start; } /* batch cooking: the pot sits next to its title, not 900 px away (.kbh is also the social board column head) */
 .kbatch .chip small { font-weight: 500; }
 .sugwhy { flex-basis: 100%; padding-left: 80px; margin-top: -2px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .lpanel .sugwhy { padding-left: 62px; }
