@@ -112,3 +112,4 @@
 @media (min-width: 1200px) { .rdh-top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
 .rdh-hero small, .rds-ov small { color: #fff; }
 @media (min-width: 1500px) { .panels.rds-panels:not(:has(> :only-child)) { columns: 2; } }
+@media (min-width: 1000px) { .panels.kpanels.hmpanels.hmone { grid-template-columns: minmax(0, 1fr); columns: 1; } } /* one panel left: it spans the row */

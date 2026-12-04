@@ -113,3 +113,10 @@
 /* dark mode: the accent turns light, so the card goes a shade deeper to keep the white text readable */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); } }
 :root[data-theme="dark"] .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); }
+/* one line to the home of something: Goals to the wishlists, Year and Spending to the pots in Repeats */
+.mlinkline { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mlinkline .mwl-i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-2); color: var(--c4); flex: none; }
+.mlinkline .mwl-i svg { width: 16px; height: 16px; }
+.mlinkline > span:nth-child(2) { flex: 1; min-width: 0; }
+.mlinkline .mwl-go { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.mpotsum .mlinkline { margin: 4px 0 0; }
