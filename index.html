@@ -1754,7 +1754,7 @@ function itemCard(it, extraCls = '') {
   // prices never sit on the hangtag; they live in the line under the name
   const tag = inbox ? `<div class="hangtag"><small>from</small>${esc((it.shop || 'link').slice(0, 14))}</div>` : '';
   return `<button class="card ${inCloset(it) || inbox || wish ? '' : 'gone'} ${wish ? 'wish' : ''} ${extraCls}" data-item="${esc(it.id)}" title="${esc(it.name || 'Untitled piece')}">
-    <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish && w ? `<span class="wearb">👗 ${w}×</span>${c != null ? `<span class="cpwb">${esc(eur(c))}</span>` : ''}` : ''}
+    <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish && w ? `<span class="wearb" title="Worn ${w}×${c != null ? ', ' + esc(eur(c)) + ' a wear' : ''}">${w}×</span><span class="wearbar" aria-hidden="true"><i style="width:${Math.min(100, Math.round(w / 30 * 100))}%"></i></span>` : ''}
     <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span ${inbox ? '' : 'class="wrap"'}>${esc(sub)}</span></div>
   </button>`;
 }
@@ -3014,7 +3014,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v319';
+const APP_VERSION = 'hangtag-v320';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

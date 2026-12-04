@@ -1786,9 +1786,11 @@ details.fpanel:not([open]) { padding-bottom: 12px; }
 details.fpanel[open] > summary { margin-bottom: 10px; }
 /* closet: times worn and price per wear on each photo; shelves and a rail */
 .card .wearb, .card .cpwb { display: none; }
-.wearbadges .card .wearb, .wearbadges .card .cpwb { display: block; position: absolute; top: 8px; font-size: 11px; font-weight: 800; border-radius: 99px; padding: 2px 8px; z-index: 2; }
-.wearbadges .card .wearb { left: 8px; background: rgba(255,255,255,.92); color: #2b1d10; }
-.wearbadges .card .cpwb { right: 8px; background: #2b1d10; color: #fff; }
+.card .wearbar { display: none; }
+/* picture D (4 Dec 2026): worn count top left, level with the heart, and a bar to 30 wears along the bottom */
+.wearbadges .card .wearb { display: flex; align-items: center; position: absolute; top: 8px; left: 10px; height: 28px; z-index: 2; font-size: 12px; font-weight: 800; color: var(--accent); text-shadow: 0 0 6px color-mix(in srgb, var(--surface) 80%, transparent); }
+.wearbadges .card .wearbar { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 2; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.wearbadges .card .wearbar i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .wearbadges .card { position: relative; }
 .seg.cview { margin: 0 0 10px; }
 .shelves, .rails { display: grid; gap: 14px; }
@@ -2233,13 +2235,13 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 @media (min-width: 1100px) {
   .clwrap #railGrid.grid { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 10px; }
   .clwrap .cltools .tools { flex-wrap: nowrap; } .clwrap .cltools .tools .search { flex: 1; min-width: 0; }
-  .clwrap.closet #railGrid .card .wearb, .clwrap.closet #railGrid .card .cpwb { opacity: 0; transition: opacity .15s; }
-  .clwrap.closet #railGrid .card:hover .wearb, .clwrap.closet #railGrid .card:hover .cpwb { opacity: 1; }
+  .clwrap.closet #railGrid .card .wearb, .clwrap.closet #railGrid .card .wearbar { opacity: 0; transition: opacity .15s; }
+  .clwrap.closet #railGrid .card:hover .wearb, .clwrap.closet #railGrid .card:hover .wearbar { opacity: 1; }
 }
 /* touch screens (iPad) have no hover: always show the names and the wear buttons */
 /* iPad landscape and small laptops: narrower side columns, so the closet grid gets 3 or more columns */
 @media (min-width: 1100px) and (max-width: 1349px) { .clwrap.closet { grid-template-columns: 170px minmax(0, 1fr) 220px; } }
-@media (hover: none) { .clwrap.closet #railGrid .card .meta, .clwrap.closet #railGrid .card .wearb, .clwrap.closet #railGrid .card .cpwb { opacity: 1; transform: none; } }
+@media (hover: none) { .clwrap.closet #railGrid .card .meta, .clwrap.closet #railGrid .card .wearb, .clwrap.closet #railGrid .card .wearbar { opacity: 1; transform: none; } }
 @media (min-width: 1100px) { .clwrap.closet #railGrid .card .stage { z-index: 0; } .clwrap.closet #railGrid .card .meta { z-index: 3; } }
 @media (min-width: 700px) and (max-width: 1099px) { .clwrap #railGrid.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
 @media (max-width: 699px) { .clwrap #railGrid.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .clwrap #railGrid .card .meta { font-size: 11px; } }
@@ -2299,7 +2301,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .card .cnew { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 8px; border-radius: 99px; background: #fff; color: #2a1d14; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; }
 .card .stage { position: relative; }
 .wearbadges .card:has(.cnew) .wearb { display: none; }
-.wearbadges .card .cpwb { right: 42px; } .wearbadges .card:has(.cnew) .cpwb { display: none; }
+.wearbadges .card .cpwb { display: none; }
 /* iPhone: the Social pipeline as cards to swipe; Life areas stack (a swiped Body card ran off the screen) */
 .spipe { margin: 0 0 12px; } .spcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .spcard { display: grid; align-content: start; gap: 3px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, #a07ab8 10%, var(--surface)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; min-height: 96px; }
