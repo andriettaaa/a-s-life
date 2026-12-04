@@ -4426,24 +4426,13 @@ async function fullBackup(btn) {
 }
 
 /* ---------- sheets ---------- */
-/* visual choice fields (DESIGN.md › Closet choice fields 4 Dec 2026): the field shows an icon and the choice;
-   a tap opens every option right below it as icon tiles. The real <select> stays (hidden) so saving works as before. */
+/* visual choice fields (DESIGN.md › Closet form 4 Dec 2026): every choice is a tile in the CHOICES grid with a line icon;
+   a tap opens its options right below that row. The real <select>s stay (hidden) so saving works as before. */
 const PICK_STATUS = { closet: ['hanger', 'You own it and wear it', '#c08a5a'], wishlist: ['heart', 'You want it', '#c07b8f'], passed: ['box', 'No longer want it', '#8f8a84'], sold: ['coins', 'It made you money', '#7fa37a'], donated: ['gift', 'Gave it a new home', '#c9a24f'] };
 const PICK_CAT = [[/top|shirt|blouse|tee/i, 'shirt', '#c08a5a'], [/bottom|trouser|pant|jean|skirt/i, 'trousers', '#7f9fb5'], [/shoe|sneaker|boot|heel/i, 'shoe', '#b9786b'], [/knit|sweater|cardigan/i, 'shirt', '#c9a24f'], [/outer|coat|jacket/i, 'coat', '#8b7a6a'],
   [/access|jewel|belt|hat|scarf/i, 'ring', '#c07b8f'], [/bag/i, 'bag', '#a0623f'], [/dress/i, 'dress', '#b47aa0'], [/lounge|sleep|night/i, 'moon', '#8b8fc4'], [/sport|gym|active/i, 'dumbbell', '#7fa37a'], [/swim|bikini/i, 'drop', '#6fa3b8']];
 const catPick = v => { const m = PICK_CAT.find(([re]) => re.test(v || '')); return [m ? m[1] : 'hanger', '', m ? m[2] : '#c08a5a']; };
 const pickIc = (name, c) => `<span class="vpic" style="--pc:${c}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${window.LIFE?.ic?.(name) || ''}</svg></span>`;
-function vPick(sel, meta) {
-  if (!sel || sel.dataset.vpick) return; sel.dataset.vpick = '1'; sel.classList.add('vh');
-  const box = document.createElement('div'); box.className = 'vpick'; sel.after(box);
-  const opts = () => [...sel.options].map(o => ({ v: o.value, l: o.textContent.replace(/\s*\(.*\)$/, ''), m: meta(o.value) || ['hanger', '', '#c08a5a'] }));
-  let open = false;
-  const draw = () => { const all = opts(), cur = all.find(o => o.v === sel.value) || all[0]; if (!cur) return;
-    box.innerHTML = `<button type="button" class="vpfield" aria-expanded="${open}">${pickIc(cur.m[0], cur.m[2])}<span class="vpt"><b>${esc(cur.l)}</b>${cur.m[1] ? `<small>${esc(cur.m[1])}</small>` : ''}</span><span class="vpchev" aria-hidden="true">›</span></button>
-      ${open ? `<div class="vpgrid" role="listbox">${all.map(o => `<button type="button" class="vptile ${o.v === cur.v ? 'on' : ''}" role="option" aria-selected="${o.v === cur.v}" data-v="${esc(o.v)}">${pickIc(o.m[0], o.m[2])}<span>${esc(o.l)}</span></button>`).join('')}</div>` : ''}`; };
-  box.addEventListener('click', e => { const t = e.target.closest('.vptile'); if (t) { sel.value = t.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); open = false; draw(); return; } if (e.target.closest('.vpfield')) { open = !open; draw(); } });
-  sel.addEventListener('change', draw); draw();
-}
 function sheet({ title, body, foot = '', wide = false, onClose }) {
   closeSheet();
   const scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.id = 'scrim';
@@ -4829,6 +4818,99 @@ function closetGuess(name, self, curCat, curSub) {
   if (!same) for (const c of S.cats) for (const t of [...(TYPES[c.key] || []), ...(c.words || [])]) { const w = norm(t), re = w.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'); if (w.length > best.length && new RegExp('(^|[^a-z])' + re + 's?($|[^a-z])').test(n)) { best = w; cat = c.name; sub = (TYPES[c.key] || []).includes(t) ? t : ''; } }
   return { cat: cat && cat !== curCat && cats().includes(cat) ? cat : '', sub: sub && !curSub ? sub : '' };
 }
+// the closet form's CHOICES grid (DESIGN.md › Closet form 4 Dec 2026): one tile per choice field, three in a row (more on a wide
+// screen only when every row stays full). A tile shows a line icon, the field and the choice; a tap opens the options in a panel
+// right below that row. Short lists are icon tiles, long lists the usual chips. The existing chips, selects and care groups move
+// into the panels, so their tap handlers and the save code stay as they were. key: label, icon, colour, more than one choice
+const CG_DEF = [['cat', 'Category', '', '', 0], ['colors', 'Colours', 'palette', '#b47aa0', 1], ['fits', 'Fit', 'ruler', '#7f9fb5', 1], ['materials', 'Material', 'yarn', '#c9a24f', 1],
+  ['textures', 'Texture', 'feather', '#8b8fc4', 1], ['prints', 'Print', 'brush', '#c07b8f', 1], ['acquired', 'How you got it', 'cart', '#7fa37a', 0], ['purchasePlace', 'Where bought', 'store', '#a0623f', 0],
+  ['condition', 'Condition', 'shield', '#6fa3b8', 0], ['occasions', 'Occasion', 'calendar', '#b9786b', 1], ['seasons', 'Season', 'cloudsun', '#c9a24f', 1], ['tags', 'Tags', 'tag', '#8f8a84', 1],
+  ['status', 'Status', '', '', 0], ['where', 'Where is it', 'mappin', '#7f9fb5', 0], ['care', 'Care', 'waves', '#6fa3b8', 1]];
+const CG_ICON = { New: ['sparkle', '#c9a24f'], Secondhand: ['repeat', '#7fa37a'], Gift: ['gift', '#c07b8f'],
+  'New with tags': ['tag', '#7fa37a'], 'New without tags': ['sparkle', '#7fa37a'], 'Like new': ['star', '#8fae6a'], 'Very good': ['thumb', '#c9a24f'], Good: ['check', '#c9a24f'], Fair: ['circle', '#c08a5a'], 'Needs repair': ['bandage', '#b9786b'],
+  Spring: ['flower', '#c07b8f'], Summer: ['sun', '#c9a24f'], Autumn: ['leaf', '#c08a5a'], Winter: ['snow', '#6fa3b8'],
+  Casual: ['shirt', '#c08a5a'], Officewear: ['briefcase', '#7f9fb5'], Formal: ['dress', '#b47aa0'], 'Going out': ['party', '#c07b8f'], Loungewear: ['sofa', '#8b8fc4'], Activewear: ['dumbbell', '#7fa37a'], Beachwear: ['umbrella', '#6fa3b8'] };
+// icons, not emoji: option labels lose their emoji in tiles
+const noEmo = v => String(v ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
+function closetChoices(sh, it, { review, buying } = {}) {
+  const form = $('.form', sh), field = el => el?.closest('.field'), grp = k => $(`[data-addopt="${k}"]`, sh)?.parentElement;
+  const ck = `<i class="vpck" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12">${window.LIFE?.ic?.('check') || ''}</svg></i>`;
+  const src = {
+    cat: () => ({ sel: $('#f-cat', sh), meta: v => catPick(v) }),
+    status: () => review || buying ? null : { sel: $('#f-status', sh), meta: v => PICK_STATUS[v] || ['hanger', '', '#c08a5a'], extra: '#goneF, #soldF' },
+    colors: () => ({ els: [$('#f-colors', sh), $('#f-colornames', sh)] }),
+    acquired: () => ({ els: [grp('acquired')], icons: 1, extra: '#f-giftrow' }),
+    condition: () => ({ els: [grp('condition')], icons: 1 }), occasions: () => ({ els: [grp('occasions')], icons: 1 }), seasons: () => ({ els: [grp('seasons')], icons: 1 }),
+    where: () => ({ els: [$('.wherechips', sh), $('#f-where', sh)], extra: '[data-loan]' }),
+    care: () => ({ els: [$('.caregroups', sh)] })
+  };
+  const wrap = document.createElement('section'); wrap.className = 'cgwrap';
+  wrap.innerHTML = '<h3 class="cgh">Choices</h3><div class="cgrid"></div>';
+  form.after(wrap);
+  const grid = $('.cgrid', wrap), defs = [];
+  for (const [k, label, icn, col, multi] of CG_DEF) {
+    const s = (src[k] || (() => ({ els: [grp(k)] })))();
+    const first = s && (s.sel || s.els[0]); if (!first) continue;
+    const shell = field(first); if (shell?.hidden) continue; // not part of this form (a wish has no condition, review no status)
+    if (shell) shell.hidden = true; // the native select stays in the form, hidden
+    const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'cgtile'; tile.dataset.cg = k; tile.setAttribute('aria-expanded', 'false');
+    const panel = document.createElement('div'); panel.className = 'cgpanel'; panel.dataset.cgp = k; panel.hidden = true;
+    const body = document.createElement('div'); body.className = 'cgbody'; panel.append(body);
+    if (s.sel) {
+      const box = document.createElement('div'); box.className = 'cgicons'; body.append(box);
+      const drawSel = () => { box.innerHTML = [...s.sel.options].map(o => { const l = noEmo(o.textContent.replace(/\s*\(.*\)$/, '')), m = s.meta(o.value);
+        return `<button type="button" class="vptile" data-cgsel="${k}" ${k === 'cat' ? `data-cattile="${esc(o.value)}"` : ''} data-v="${esc(o.value)}" aria-pressed="${o.value === s.sel.value}">${pickIc(m[0], m[2])}<span>${esc(l)}</span>${ck}</button>`; }).join(''); };
+      drawSel(); s.sel.addEventListener('change', drawSel);
+    } else {
+      for (const el of s.els) if (el) body.append(el);
+      if (k === 'care') { const h = [...sh.querySelectorAll('h3')].find(x => ['Care', 'Verzorging'].includes(x.textContent.trim())); if (h) h.hidden = true; }
+      if (s.icons) { const g = s.els[0];
+        const deco = () => { for (const c of g.querySelectorAll('.chip:not([data-addopt]):not(.vptile)')) { const l = noEmo(c.textContent) || c.textContent.trim(), [n, cc] = CG_ICON[l] || [icn, col];
+          c.classList.add('vptile'); c.innerHTML = `${pickIc(n, cc)}<span>${esc(l)}</span>${ck}`; } };
+        g.classList.add('cgicons'); deco(); new MutationObserver(deco).observe(g, { childList: true }); }
+    }
+    if (s.extra) { const ex = document.createElement('div'); ex.className = 'form cgextra'; sh.querySelectorAll(s.extra).forEach(x => ex.append(field(x) || x)); body.append(ex); }
+    if (multi || s.extra) panel.insertAdjacentHTML('beforeend', '<div class="cgfoot"><button type="button" class="btn small primary" data-cgdone>Done</button></div>');
+    grid.append(tile); defs.push({ k, label, icn, col, multi, s, tile, panel });
+  }
+  for (const d of defs) grid.append(d.panel);
+  const val = k => {
+    if (k === 'cat') return [$('#f-cat', sh).value];
+    if (k === 'status') { const x = $('#f-status', sh); return [x.options[x.selectedIndex]?.textContent.replace(/\s*\(.*\)$/, '')]; }
+    if (k === 'where') return [$('#f-where', sh).value.trim() || $('[data-where][aria-pressed="true"]', sh)?.dataset.where || ''];
+    if (k === 'care') return CARE.map(([c]) => it.care[c]).filter(Boolean).map(nlMC);
+    if (k === 'materials') return (it.materials || []).map(nlMC);
+    return [].concat(it[k] || []);
+  };
+  const refresh = () => { for (const d of defs) { const v = val(d.k).map(noEmo).filter(Boolean), m = d.s.sel ? d.s.meta(d.s.sel.value) : [d.icn, '', d.col];
+    d.tile.innerHTML = `${pickIc(m[0], m[2])}<span class="cgt"><small>${esc(d.label)}</small><b class="cgv${v.length ? '' : ' none'}">${v.length ? esc(v[0]) + (v.length > 1 ? ` <em>+${v.length - 1}</em>` : '') : 'Add'}</b></span>`; } };
+  let open = '', hidden = new Set(), lastW = 0;
+  const place = () => {
+    const vis = defs.filter(d => !hidden.has(d.k)), n = vis.length, w = grid.clientWidth;
+    const cols = n >= 10 && n % 5 === 0 && w >= 900 ? 5 : n % 4 === 0 && w >= 760 ? 4 : 3;
+    grid.style.setProperty('--cgc', cols);
+    if (open && !vis.some(d => d.k === open)) open = '';
+    for (const d of defs) { d.tile.hidden = hidden.has(d.k); d.panel.hidden = d.k !== open; d.tile.setAttribute('aria-expanded', d.k === open); d.tile.classList.toggle('on', d.k === open); }
+    const i = vis.findIndex(d => d.k === open); if (i >= 0) vis[Math.min(n - 1, Math.floor(i / cols) * cols + cols - 1)].tile.after(vis[i].panel);
+  };
+  const openK = k => { open = k; place(); const p = defs.find(d => d.k === k)?.panel; if (p && k) setTimeout(() => p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 40); };
+  grid.addEventListener('click', e => {
+    const t = e.target.closest('.cgtile'); if (t) { openK(open === t.dataset.cg ? '' : t.dataset.cg); return; }
+    if (e.target.closest('[data-cgdone]')) { const k = open; openK(''); defs.find(d => d.k === k)?.tile.focus({ preventScroll: true }); return; }
+    // one choice closes its panel on a pick, unless the pick opens a row to fill in (gift from, sold on, lent to)
+    const pn = e.target.closest('.cgpanel'), d = pn && defs.find(x => x.k === pn.dataset.cgp), picked = e.target.closest('[data-cgsel], [data-one], [data-cond], [data-where]');
+    const sp = e.target.closest('[data-cgsel]'); if (sp) { const sel = defs.find(x => x.k === sp.dataset.cgsel)?.s.sel; if (sel) { sel.value = sp.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (d && !d.multi && picked)
+      setTimeout(() => { if (open === d.k && !pn.querySelector('.cgextra > .field:not([hidden])')) openK(''); });
+  });
+  sh.addEventListener('click', () => setTimeout(refresh));
+  sh.addEventListener('change', refresh);
+  sh.addEventListener('input', e => { if (e.target.id === 'f-where') refresh(); });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (grid.clientWidth !== lastW) { lastW = grid.clientWidth; place(); } }).observe(grid);
+  const draw = h => { hidden = h || new Set(); refresh(); place(); };
+  draw();
+  return { wrap, keys: new Set(defs.map(d => d.k)), has: k => k === 'where' ? !!$('#f-where', sh).value.trim() : val(k).filter(Boolean).length > 0, draw, open: k => openK(k) };
+}
 function openEditor(id, opts = {}) {
   const base = id ? S.byId[id] : null;
   const it = base ? JSON.parse(JSON.stringify(base)) : { cat: FV().cat !== 'All' ? FV().cat : cats()[0], status: opts.wish ? 'wishlist' : 'closet', wishSince: opts.wish ? today() : '', ...(opts.preset || {}) };
@@ -4905,30 +4987,30 @@ function openEditor(id, opts = {}) {
       if (!$('#goneF', sh).hidden && !$('#f-gone', sh).value) $('#f-gone', sh).value = today();
     };
     syncGone(); stEl.addEventListener('change', syncGone);
-    vPick(stEl, v => PICK_STATUS[v]);
   }
-  vPick($('#f-cat', sh), v => catPick(v));
-  // the form shows what matters first (name, what it is, size, price, colours, season); the rest folds under More
-  { const form = $('.form', sh), pick = sel => $(sel, form)?.closest('.field');
-    const top = [pick('#f-name'), pick('#f-cat'), pick('#f-size'), pick('#f-price'), pick('#f-colors'), pick('[data-multi="seasons"]')].filter(Boolean);
-    const catF = pick('#f-cat'); if (catF) catF.classList.add('full'); // its tiles come from vPick (icon field, tap for every category)
+  // CHOICES (DESIGN.md › Closet form 4 Dec 2026): the text fields come first, then every choice field as a tile
+  const choices = closetChoices(sh, it, { review, buying });
+  // the text fields follow her own form (Edit this form): her order, Show in front, More in the fold, Hide only while empty
+  { const form = $('.form', sh);
     if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span></span></summary><div class="form"></div>';
-      form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => ['Care', 'Verzorging'].includes(h.textContent.trim())), careG = $('.caregroups', sh);
+      form.after(more);
       const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true;
-      more.insertAdjacentHTML('afterend', window.LIFE?.formEditBtn?.('closet') || '');
-      // her own closet form (Edit this form): her order, Show in front, More in the fold, Hide only while the field is empty
+      choices.wrap.insertAdjacentHTML('afterend', window.LIFE?.formEditBtn?.('closet') || '');
       const has = els => els.some(el => [...el.querySelectorAll('input:not([type=file]), textarea')].some(x => x.value.trim()) || el.querySelector('[aria-pressed="true"]'));
       const layout = () => {
-        const plan = window.LIFE?.formLayout?.('closet') || CLOSET_FORM.map(([k, , , std = 'more']) => ({ k, place: std })), labels = [];
+        const plan = window.LIFE?.formLayout?.('closet') || CLOSET_FORM.map(([k, , , std = 'more']) => ({ k, place: std })), labels = [], hidden = new Set();
         for (const { k, place } of plan) {
           const d = CLOSET_FORM.find(x => x[0] === k); if (!d) continue;
-          const els = (k === 'care' ? [careH, careG] : [$(d[2], sh)?.closest('.field'), ...(d[5] ? [...sh.querySelectorAll(d[5])].map(x => x.closest('.field')) : [])]).filter(Boolean);
+          // a choice field is a tile: Hide (while empty) leaves its tile out, Show and More keep it
+          if (choices.keys.has(k)) { if (place === 'hide' && !choices.has(k)) hidden.add(k); continue; }
+          const els = [$(d[2], sh)?.closest('.field'), ...(d[5] ? [...sh.querySelectorAll(d[5])].map(x => x.closest('.field')) : [])].filter(Boolean);
           if (!els.length) continue;
           const hide = place === 'hide' && !has(els), box = place === 'show' ? form : more.lastElementChild;
-          for (const el of els) { box.append(el); if (k === 'care') el.style.gridColumn = '1 / -1'; if (hide && !el.dataset.fedh) { el.dataset.fedh = el.hidden ? '2' : '1'; el.hidden = true; } else if (!hide && el.dataset.fedh) { el.hidden = el.dataset.fedh === '2'; delete el.dataset.fedh; } }
+          for (const el of els) { box.append(el); if (hide && !el.dataset.fedh) { el.dataset.fedh = el.hidden ? '2' : '1'; el.hidden = true; } else if (!hide && el.dataset.fedh) { el.hidden = el.dataset.fedh === '2'; delete el.dataset.fedh; } }
           if (place !== 'show' && !hide) labels.push(d[1]);
         }
         more.hidden = !labels.length; more.querySelector('summary span').textContent = labels.slice(0, 6).join(', ') + (labels.length > 6 ? '…' : '');
+        choices.draw(hidden);
       };
       layout(); sh._fedDone = layout; } }
   // under the big photo: the colours as dots and the kind, seasons and occasions as chips, so you see the piece at a glance
@@ -5106,7 +5188,7 @@ function openEditor(id, opts = {}) {
   $('#saveItem', sh).addEventListener('click', () => save(false));
   $('#saveWish', sh)?.addEventListener('click', () => save(true));
   // opened from a follow-up question: straight to the care part, folded open
-  if (opts.focus === 'care') { const more = $('.lmore', sh); if (more) more.open = true; setTimeout(() => $('.caregroups', sh)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
+  if (opts.focus === 'care') choices.open('care');
 }
 /* ---------- follow-up questions after adding a piece (DESIGN: Follow-up questions in the rest of the app) ----------
    bought? (link the spend), goes well with (3 pieces, save as outfit), care label, one in one out. Only what she taps happens. */
