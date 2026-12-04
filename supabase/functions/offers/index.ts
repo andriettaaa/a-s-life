@@ -1,5 +1,7 @@
-// Supermarket deals → A’s Life. A weekly task reads the folders of Dirk, Aldi and Albert Heijn, looks through
+// Supermarket deals → A’s Life. A weekly task reads the folders of Dirk, Aldi, Albert Heijn and her own shops, looks through
 // your recipes and pantry, and sends next week's deals plus a meal plan (as suggestions) here. Two actions, both POST with your token:
+//   { "token": "...", "action": "dealweek" }  → the cheap check first: the deal week already in and the shops to read
+//     (Dirk, Aldi, AH and every shop in Kitchen › Shops with readDeals on). Run the task on the day the new deal week starts; stop when it is in.
 //   { "token": "...", "action": "recipes" }  → your recipes (name, category, servings, ingredients) and pantry
 //   { "token": "...", "action": "save", "week": { "start": "2026-11-04", "end": "2026-11-10" },
 //     "offers": [{ "store": "Dirk", "name": "Kipfilet 1 kg", "price": 6.99, "was": 9.49, "deal": "25% korting", ... }],
@@ -1333,6 +1335,20 @@ Deno.serve(async req => {
       const n = routinesN + bitsN + collsN;
       if (n) await send(uid, { title: 'Nails', body: `Nails: ${n} ${n === 1 ? 'draft' : 'drafts'} to check`, url: './#care/nails', tag: 'nails' });
       return json({ ok: true, tuts: tutsN, routines: routinesN, bits: bitsN, colls: collsN });
+    }
+    // the cheap check for the weekly deals task, on the day the new deal week starts: which deal week is already in and
+    // which shops to read (Dirk, Aldi, Albert Heijn and every shop in Kitchen › Shops with readDeals on). When the week
+    // it would fetch is already in, the task stops here without reading any folder.
+    if (body.action === 'dealweek') {
+      const { data, error } = await sb.from('records').select('kind,data').eq('user_id', uid).in('kind', ['offers', 'shops']);
+      if (error) throw error;
+      const offers = data.filter((r: any) => r.kind === 'offers').map((r: any) => r.data || {});
+      const weeks = [...new Set(offers.map((o: any) => o.week).filter(Boolean))].sort() as string[];
+      const shops = data.filter((r: any) => r.kind === 'shops' && r.data?.readDeals).map((r: any) => shopOut(r.data));
+      const base = ['Dirk', 'Aldi', 'Albert Heijn'], low = (n: unknown) => String(n || '').trim().toLowerCase();
+      const read = [...base, ...shops.map((x: any) => x.name).filter((n: string) => n && ![...base.map(low), 'ah'].includes(low(n)))];
+      return json({ week: weeks.at(-1) || null, until: offers.map((o: any) => o.until).filter(Boolean).sort().at(-1) || null, offers: offers.length,
+        stores: [...new Set(offers.map((o: any) => o.store).filter(Boolean))], read, shops });
     }
     if (body.action === 'recipes') {
       const { data, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['recipes', 'ingredients', 'wplans', 'rreviews', 'shops', 'meals']);
