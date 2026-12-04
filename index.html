@@ -642,6 +642,46 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fsetgrid > .setfold { margin-bottom: 10px; }
 .setfold > section.setpanel, .setfold > section.mpanel { border: 0; background: none; margin: 0; padding-top: 0; box-shadow: none; }
 
+/* Settings as tiles (DESIGN.md, 4 Dec 2026): two per row on a phone, more on wider screens; the open tile's block sits full width under its row */
+.settiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+@media (min-width: 800px) { .settiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .settiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.settiles > .setfold { border-radius: 18px; min-width: 0; }
+.settiles > .setfold > summary { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding: 14px; height: 100%; box-sizing: border-box; }
+.settiles > .setfold > summary > i:not(.tileic) { display: none; }
+.settiles .tileic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, transparent); transform: none !important; flex: none !important; }
+.settiles .tileic svg { width: 22px; height: 22px; }
+.settiles > .setfold > summary b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settiles > .setfold > summary small { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settiles > .setfold.setfirst { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.settiles > .setfold[open] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.setopen { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 6px 2px; min-width: 0; }
+.setopen > section > h3, .setopen > section > .lph3 > h3 { display: none !important; }
+.setopen > section.setpanel, .setopen > section.mpanel { border: 0; background: none; margin: 0; box-shadow: none; }
+/* the Navigation editor (picture set/n A) */
+.naved { display: grid; gap: 10px; margin-top: 8px; }
+.nvprev { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--seg-track, color-mix(in srgb, var(--ink) 7%, transparent)); overflow: hidden; }
+.nvpb { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 7px 2px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nvpb svg { width: 18px; height: 18px; } .nvpb span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvpb[aria-pressed="true"] { background: var(--seg-on, var(--surface)); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.nvlist, .nvgrp, .nvkids { display: grid; gap: 8px; min-width: 0; }
+.nvkids { padding-left: 28px; box-sizing: border-box; width: 100%; }
+.nvrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0; }
+.nvgrip { all: unset; cursor: grab; touch-action: none; color: var(--muted); padding: 8px 4px; display: grid; }
+.nvgrip svg { width: 12px; height: 18px; }
+.nvic { border: 0; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); cursor: pointer; flex: none; padding: 0; }
+.nvic svg { width: 20px; height: 20px; }
+.nvname { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed var(--line); background: none; color: var(--ink); font: inherit; font-size: 16px; padding: 6px 2px; border-radius: 0; }
+.nveye { all: unset; cursor: pointer; color: var(--ink); padding: 6px; display: grid; }
+.nveye svg { width: 22px; height: 22px; }
+.nvrow.off .nvname { text-decoration: line-through; color: var(--muted); } .nvrow.off .nvic, .nvrow.off .nveye { opacity: .5; }
+.nvdrag > .nvrow, .nvrow.nvdragr { border-color: var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.nvpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.nvpick button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.nvpick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); border-color: transparent; }
+.nvpick svg { width: 20px; height: 20px; }
+body.nvdragging { user-select: none; -webkit-user-select: none; }
+
 .punkchk { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 </style>
 <link rel="stylesheet" href="life.css">
@@ -756,13 +796,16 @@ const navAll = () => byOrder(SECTIONS.filter(s => s.key !== 'settings'), NAV().o
 const navSections = () => [...navAll().filter(s => !(NAV().hidden || []).includes(s.key)), SECTIONS.find(s => s.key === 'settings')];
 const secSettings = sec => [sec + '/settings', 'Settings', GEAR];
 // your own order counts once you saved it in the tree (v2); older saved orders belong to the old menu
-const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0]);
+// your own names and icons for a part's groups and pages (Settings › Navigation), per part in nav.views[part].names / .icons by node key (g:, s:, m:, v:)
+const navOwn = (sec, k, label, ic) => { const c = NAV().views?.[sec] || {}, nm = String(c.names?.[k] || '').trim(); return [nm || label, ICONS()[c.icons?.[k]] || ic]; };
+const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0])
+  .map(v => { const c = NAV().views?.[sec]; if (!c?.names?.['v:' + v[0]] && !c?.icons?.['v:' + v[0]]) return v; const o = [...v]; [o[1], o[2]] = navOwn(sec, 'v:' + v[0], v[1], v[2]); return o; });
 const isSecSettings = v => /\/settings$/.test(String(v)) && SECTIONS.some(s => s.key === secOf(v) && !['overview', 'settings'].includes(s.key));
 // the tabs of a section: hidden ones out, and tabs that share a page (a "merge") as one tab with the merge's name; the page shows chips to switch
 const viewsShown = sec => { const h = NAV().views?.[sec]?.hidden || [], M = window.LIFE?.merges || {}, seen = new Set();
   const vs = viewsAll(sec).filter(v => !h.includes(v[0]) && !v[6] && !(sec === 'closet' && v[0] === 'todo')).flatMap(v => { const m = v[5]; if (!m || !M[m]) return [v]; if (seen.has(m)) return []; seen.add(m);
     const sibs = viewsAll(sec).filter(x => x[5] === m), last = (() => { try { return localStorage.getItem('merge:' + m); } catch { return ''; } })();
-    const pick = sibs.find(x => x[0] === S.view) || sibs.find(x => x[0] === last) || sibs[0]; return [[pick[0], M[m][0], M[m][1], pick[3], pick[4], m]]; });
+    const pick = sibs.find(x => x[0] === S.view) || sibs.find(x => x[0] === last) || sibs[0]; return [[pick[0], ...navOwn(sec, 'm:' + m, M[m][0], M[m][1]), pick[3], pick[4], m]]; });
   return [...(vs.length ? vs : viewsAll(sec).slice(0, 1)), secSettings(sec)]; };
 // the area a page belongs to: the one whose tabs hold it (Plan and Body borrow pages from older areas), else its prefix
 const OLD_AREAS = { care: 'plan', fit: 'plan', body: 'plan', wish: 'plan' };
@@ -1209,9 +1252,9 @@ document.addEventListener('click', e => { if (!e.target.closest('#sideFold')) re
 /* Phone and iPad portrait (DESIGN.md › Navigation, 4 Dec 2026): the GROUPS of a part as an icon slide toggle (line icon above a short
    label, at most five), the PAGES of the open group as an underlined row below, a third row where a group has sub-groups (Life › Body ›
    Care). To do sits as a red count and Settings as a gear on the right of the group row. The laptop and iPad landscape side bar keeps its tree. */
-function navTree(sec) {
-  const sc = SECTIONS.find(x => x.key === sec) || {}, G = sc.groups || {}, SUBS = sc.subs || {}, M = window.LIFE?.merges || {}, hid = NAV().views?.[sec]?.hidden || [];
-  const add = (list, k, label, ic, v) => { let n = list.find(x => x.k === k); if (!n) list.push(n = { k, label, ic, vs: [] }); n.vs.push(v); return n; };
+function navTree(sec, withHidden) {
+  const sc = SECTIONS.find(x => x.key === sec) || {}, G = sc.groups || {}, SUBS = sc.subs || {}, M = window.LIFE?.merges || {}, hid = withHidden ? [] : NAV().views?.[sec]?.hidden || [];
+  const add = (list, k, label, ic, v) => { let n = list.find(x => x.k === k); if (!n) { const [l2, i2] = k.startsWith('v:') ? [label, ic] : navOwn(sec, k, label, ic); list.push(n = { k, label: l2, ic: i2, vs: [] }); } n.vs.push(v); return n; };
   const topKey = v => G[v[3]] ? ['g:' + v[3], G[v[3]][0], G[v[3]][1]] : v[5] && M[v[5]] ? ['m:' + v[5], M[v[5]][0], M[v[5]][1]] : ['v:' + v[0], v[1], v[2]];
   const top = [];
   for (const v of viewsAll(sec)) if (!v[6] && !hid.includes(v[0]) && !/(^|\/)(settings|todo)$/.test(v[0])) add(top, ...topKey(v), v);
@@ -1289,7 +1332,7 @@ function renderTabs() {
   bar.className = 'secbar'; sub.className = 'subbar'; sub2.className = 'subbar sub2';
   bar.innerHTML = row.map(t => {
     if (!t.g || t.vs.length === 1) { const [k, label, path] = t.v || t.vs[0]; if (/\/settings$/.test(k)) return `<button data-view="${k}" class="gearbtn" aria-current="${S.view === k}" aria-label="Settings" title="Settings">${icon(path)}</button>`; return `<button data-view="${k}" aria-current="${S.view === k}">${icon(path)}<span>${label}</span>${k === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`; }
-    const [label, path] = groups[t.g]; return `<button data-view="${grpTarget(t)}" data-grp="${t.g}" aria-current="${curGrp === t.g}">${icon(path)}<span>${label}</span></button>`;
+    const [label, path] = navOwn(sec, 'g:' + t.g, ...groups[t.g]); return `<button data-view="${grpTarget(t)}" data-grp="${t.g}" aria-current="${curGrp === t.g}">${icon(path)}<span>${label}</span></button>`;
   }).join('');
   // what still misses info: a red number at the end of the row instead of a To do tab
   try { const tdv = sec === 'closet' ? 'todo' : sec + '/todo', tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0, sgc = sec === 'closet' ? clSuggCount() : window.LIFE?.suggCount?.(sec) || 0;
@@ -3225,14 +3268,14 @@ function foldSettings(host) {
   // the main Settings page: six groups as a slide toggle (3 + 3 on a phone, one row from 600 px), the search looks through all of them
   const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
   const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
-    for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); }
+    for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); } tileLayout(host);
     host.querySelectorAll('[data-setgrp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setgrp === g[0])); };
   if (groups.length) { const bar = document.createElement('div'); bar.className = 'setgroups'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Settings groups');
     bar.innerHTML = groups.map(([k, e, l]) => `<button data-setgrp="${k}" aria-pressed="false"><span>${e}</span>${esc(l)}</button>`).join(''); box.before(bar);
     bar.addEventListener('click', e => { const b = e.target.closest('[data-setgrp]'); if (!b) return; SET.grp = b.dataset.setgrp; f.querySelector('input').value = ''; showGroup(); }); showGroup(); }
   f.querySelector('input').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
     if (!q && groups.length) { bar_on(true); return showGroup(); } bar_on(!q);
-    for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; if (q) d.open = hit; else d.open = SET_OPEN.has(d.dataset.fold); } });
+    let first = true; for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || (d.textContent + ' ' + (d._panel?.textContent || '')).toLowerCase().includes(q); d.hidden = !hit; if (q) { d.open = hit && first; if (hit) first = false; } else d.open = SET_OPEN.has(d.dataset.fold); } tileLayout(host); });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
@@ -3240,8 +3283,81 @@ const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+// Settings as tiles: each folded block becomes a tile with its own coloured line icon, a name and one short line; one opens at a time
+const TILE_IC = [[/navig|menu|bottom bar/i, 'grid'], [/names|icon/i, 'pen'], [/form/i, 'doc'], [/your day|today/i, 'sun'], [/week|plan my/i, 'calendar'], [/mind|worry/i, 'heart'], [/calendar|ical/i, 'link'], [/rhythm/i, 'repeat'],
+  [/wish|money|budget|spend|pay|bill|financ|envelope/i, 'wallet'], [/water|^life/i, 'drop'], [/smoke/i, 'leaf'], [/choice|list|tab/i, 'list'], [/notif|remind|push/i, 'clock'], [/look|theme|colou?r/i, 'sparkle'], [/place|city|weather/i, 'sun'],
+  [/backup|sync|import|export|undo/i, 'repeat'], [/account|sign/i, 'user'], [/source/i, 'book'], [/section|overview/i, 'grid'], [/shop|grocer|deal/i, 'cart'], [/taste|food|kitchen|prep|cook|tidy|fridge/i, 'pot'], [/drink/i, 'drop'],
+  [/health|apple|sleep/i, 'pulse'], [/fit|train|workout|step/i, 'run'], [/home|chore|clean/i, 'broom'], [/social|ltk|income|content/i, 'phone'], [/closet|categor|wardrobe/i, 'hanger'], [/to do/i, 'target'], [/goal/i, 'target'], [/gift/i, 'gift']];
+const TILE_COL = ['#c9894f', '#d9a43c', '#6f8fb3', '#8a7cc2', '#5f9a8a', '#c46a7a', '#7a9a5a', '#b9774a'];
+function tileSettings(host) {
+  const box = host.querySelector('.setpanels'), folds = [...host.querySelectorAll('details.setfold')]; if (!box || !folds.length) return;
+  let tiles = host.querySelector('.settiles'); if (!tiles) { tiles = document.createElement('div'); tiles.className = 'settiles'; box.before(tiles); }
+  const all = ICONS(), spare = ['sparkle', 'star', 'target', 'tag', 'grid', 'heart'];
+  folds.forEach((d, i) => {
+    const p = d.querySelector(':scope > section'); d._panel = p; tiles.appendChild(d); if (p?.classList.contains('setfirst')) d.classList.add('setfirst');
+    const sm = d.querySelector(':scope > summary'), t = sm.querySelector('b')?.textContent.trim() || '', sml = sm.querySelector('small');
+    const bb = sm.querySelector('b'); if (bb) bb.textContent = t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+    let hint = p?.dataset.hint || (sml?.textContent || '').split(/\.\s|\.$|:\s|;|\(|\s[-–]\s/)[0].trim(); if (hint.length > 42) hint = hint.slice(0, 42).replace(/\s+\S*$/, '') + '…';
+    if (sml) sml.textContent = hint; else if (hint) sm.querySelector('span')?.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`);
+    const k = p?.dataset.tic || (TILE_IC.find(([re]) => re.test(t)) || [0, spare[i % spare.length]])[1], col = TILE_COL[[...t].reduce((n, c) => n + c.charCodeAt(0), 0) % TILE_COL.length];
+    sm.insertAdjacentHTML('afterbegin', `<i class="seticon tileic" style="--tc:${col}">${icon(all[k] || all.sparkle || GEAR)}</i>`);
+  });
+  box.querySelectorAll('.secown').forEach(x => { if (!x.children.length) x.hidden = true; });
+  tiles.addEventListener('toggle', e => { const d = e.target; if (!d.matches?.('details.setfold')) return; if (d.open) tiles.querySelectorAll(':scope > details.setfold[open]').forEach(x => { if (x !== d) x.open = false; }); tileLayout(host); }, true);
+  tileLayout(host);
+}
+function tileLayout(host) {
+  const tiles = host.querySelector('.settiles'); if (!tiles) return;
+  const ds = [...tiles.querySelectorAll(':scope > details.setfold')], vis = ds.filter(d => !d.hidden);
+  const cols = Math.max(1, getComputedStyle(tiles).gridTemplateColumns.split(' ').filter(Boolean).length);
+  ds.forEach(d => { d.style.gridColumn = ''; if (!d.open && d._panel && d._panel.parentElement !== d) d.appendChild(d._panel); });
+  // no half-empty last row: a lone last tile spans what is left
+  const rest = vis.length % cols; if (rest) vis[vis.length - 1].style.gridColumn = `span ${cols - rest + 1}`;
+  let ob = tiles.querySelector(':scope > .setopen'); const o = vis.find(d => d.open);
+  if (!o || !o._panel) { ob?.remove(); return; }
+  if (!ob) { ob = document.createElement('div'); ob.className = 'setopen'; }
+  const i = vis.indexOf(o); vis[Math.min(vis.length - 1, Math.floor(i / cols) * cols + cols - 1)].after(ob); ob.appendChild(o._panel);
+}
+addEventListener('resize', () => { const t = document.querySelector('.settiles'); if (t) tileLayout(t.parentElement); });
+/* the Navigation editor (DESIGN.md › Navigation editor, picture set/n A): a live preview of the group row, then the groups with their pages indented.
+   Drag by the grip, tap the name to rename, the icon to pick another, the eye hides or shows. Saves to nav.views[part]: order (v2), hidden, names, icons. */
+const NV_GRIP = '<svg viewBox="0 0 12 18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></g></svg>';
+const NV_EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const NV_EYEOFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const NV_ICONS = ['sun', 'calendar', 'pot', 'cart', 'jar', 'box', 'list', 'book', 'pen', 'heart', 'drop', 'leaf', 'moon', 'pulse', 'run', 'wallet', 'coins', 'trend', 'house', 'broom', 'sparkle', 'phone', 'gift', 'hanger', 'star', 'target', 'link', 'repeat'];
+const nvNodes = sec => { const tr = navTree(sec, true), m = new Map(); tr.top.forEach(n => { m.set(n.k, n); tr.kids(n).forEach(c => { if (!m.has(c.k)) m.set(c.k, c); }); }); return { tr, m }; };
+function navEditorHTML(sec) {
+  let tr, pv; try { tr = navTree(sec, true); pv = navTree(sec).top; } catch (e) { console.error(e); return ''; }
+  const hid = new Set(NAV().views?.[sec]?.hidden || []), off = n => n.vs.every(v => hid.has(v[0]));
+  const row = n => { const ic = n.ic || n.vs[0]?.[2] || GEAR, o = off(n); return `<div class="nvrow${o ? ' off' : ''}"><button type="button" class="nvgrip" aria-label="Drag ${esc(n.label)}">${NV_GRIP}</button><button type="button" class="nvic" data-nvic aria-label="Icon for ${esc(n.label)}">${icon(ic)}</button><input class="nvname" data-nvname value="${esc(n.label)}" aria-label="Name for ${esc(n.label)}" autocomplete="off"><button type="button" class="nveye" data-nveye aria-pressed="${!o}" aria-label="${o ? 'Show' : 'Hide'} ${esc(n.label)}">${o ? NV_EYEOFF : NV_EYE}</button></div>`; };
+  return `<div class="naved" data-navsec="${esc(sec)}">${pv.length ? `<div class="nvprev" aria-label="Preview">${pv.slice(0, 6).map((n, i) => `<span class="nvpb" aria-pressed="${i === 0}">${icon(n.ic || n.vs[0]?.[2] || GEAR)}<span>${esc(n.label)}</span></span>`).join('')}</div>` : ''}
+    <div class="nvlist">${tr.top.map(n => { const ks = tr.kids(n); return `<div class="nvgrp" data-nk="${esc(n.k)}">${row(n)}${ks.length > 1 ? `<div class="nvkids">${ks.map(c => `<div class="nvkid" data-nk="${esc(c.k)}">${row(c)}</div>`).join('')}</div>` : ''}</div>`; }).join('')}</div></div>`;
+}
+const nvSave = (sec, fn) => { const views = { ...(NAV().views || {}) }, c = { ...(views[sec] || {}) }; fn(c); views[sec] = c; return DB.savePrefs({ nav: { ...NAV(), views } }).then(() => render()).catch(err => saveErr(err, 'Could not save. Try again.')); };
+const nvItem = el => el.closest('.nvkid') || el.closest('.nvgrp');
+document.addEventListener('change', e => { const t = e.target; if (!t.matches?.('[data-nvname]')) return; const ed = t.closest('.naved'), k = nvItem(t)?.dataset.nk, v = t.value.trim().slice(0, 30); if (!ed || !k) return;
+  nvSave(ed.dataset.navsec, c => { c.names = { ...(c.names || {}) }; if (v) c.names[k] = v; else delete c.names[k]; }).then(() => toast(v ? 'Name saved' : 'Default name back')); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-nvname]')) e.target.blur(); });
+document.addEventListener('click', e => {
+  const t = e.target, ed = t.closest?.('.naved'); if (!ed) return; const sec = ed.dataset.navsec, it = nvItem(t), k = it?.dataset.nk;
+  if (t.closest('[data-nveye]') && k) { const n = nvNodes(sec).m.get(k); if (!n) return; nvSave(sec, c => { const h = new Set(c.hidden || []), show = n.vs.every(v => h.has(v[0])); n.vs.forEach(v => show ? h.delete(v[0]) : h.add(v[0])); c.hidden = [...h]; }); return; }
+  if (t.closest('[data-nvic]') && k) { const row = t.closest('.nvrow'), nx = row.nextElementSibling; ed.querySelectorAll('.nvpick').forEach(x => x.remove()); if (nx?.classList.contains('nvpick')) return;
+    const cur = NAV().views?.[sec]?.icons?.[k], all = ICONS(); row.insertAdjacentHTML('afterend', `<div class="nvpick">${NV_ICONS.filter(x => all[x]).map(x => `<button type="button" data-nvpick="${x}" aria-pressed="${cur === x}" aria-label="${x}">${icon(all[x])}</button>`).join('')}</div>`); return; }
+  const pk = t.closest('[data-nvpick]'); if (pk && k) nvSave(sec, c => { c.icons = { ...(c.icons || {}), [k]: pk.dataset.nvpick }; }).then(() => toast('Icon saved'));
+});
+let NVD = null;
+document.addEventListener('pointerdown', e => { const g = e.target.closest?.('.naved .nvgrip'); if (!g) return; e.preventDefault(); const it = nvItem(g); if (!it) return;
+  NVD = { it, box: it.parentElement, ed: g.closest('.naved'), pid: e.pointerId, moved: false }; it.classList.add('nvdrag'); document.body.classList.add('nvdragging'); try { g.setPointerCapture(e.pointerId); } catch {} });
+document.addEventListener('pointermove', e => { if (!NVD || e.pointerId !== NVD.pid) return; e.preventDefault(); const y = e.clientY, sibs = [...NVD.box.children].filter(x => x !== NVD.it && x.matches('.nvgrp, .nvkid'));
+  const before = sibs.find(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }); const ref = before || null;
+  if ((ref && NVD.it.nextElementSibling !== ref) || (!ref && NVD.box.lastElementChild !== NVD.it)) { NVD.box.insertBefore(NVD.it, ref); NVD.moved = true; } }, { passive: false });
+const nvEnd = e => { if (!NVD || e.pointerId !== NVD.pid) return; const d = NVD; NVD = null; d.it.classList.remove('nvdrag'); document.body.classList.remove('nvdragging'); if (!d.moved || e.type === 'pointercancel') return;
+  const sec = d.ed.dataset.navsec, { m } = nvNodes(sec), order = [];
+  for (const g of d.ed.querySelectorAll('.nvgrp')) { const ks = [...g.querySelectorAll('.nvkid')].map(x => x.dataset.nk); for (const k of (ks.length ? ks : [g.dataset.nk])) m.get(k)?.vs.forEach(v => { if (!order.includes(v[0])) order.push(v[0]); }); }
+  const rest = viewsAll(sec).map(v => v[0]).filter(k => !order.includes(k)); nvSave(sec, c => { c.order = [...order, ...rest]; c.v2 = true; }).then(() => toast('Order saved')); };
+document.addEventListener('pointerup', nvEnd); document.addEventListener('pointercancel', nvEnd);
 function renderSettings(host) {
-  queueMicrotask(() => foldSettings(host));
+  queueMicrotask(() => { foldSettings(host); tileSettings(host); });
   const master = S.view === 'settings', sec = master ? null : secOf(S.view), secObj = SECTIONS.find(x => x.key === sec);
   const n = NAV(), hid = n.hidden || [], all = navAll(), shownKeys = all.filter(s => !hid.includes(s.key)).map(s => s.key);
   const bottom = n.bottom?.length ? n.bottom : shownKeys.slice(0, BOTTOM_DEFAULT);
@@ -3300,9 +3416,15 @@ function renderSettings(host) {
     const own = sec === 'closet' ? csSettingsPanel() + `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p><label class="settog setrow"><input type="checkbox" data-tdpersonal ${tdAskPersonal() ? 'checked' : ''}> Ask personal details <span class="muted">(what you paid, when you bought it, size)</span></label>${TODO_CHECKS.map(([k, l]) => { const off = TD_PERSONAL.has(k) && !tdAskPersonal(); return `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'} ${off ? 'disabled' : ''}> ${esc(l)}${off ? ' <span class="muted">(personal)</span>' : ''}</label>`; }).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
         <div class="setbtns"><button class="btn small" data-editcats>Edit categories</button></div></section>`
       : (window.LIFE?.settingsPanels?.(sec) || '') + (sec === 'money' ? spendPanel() : '');
+    // every part's settings start with Navigation, Names & icons and Forms (DESIGN.md › Settings as tiles)
+    const fp = (window.LIFE?.formPanel?.(sec) || '');
+    const firsts = `<section class="panel setpanel setfirst" id="set-nav-${esc(sec)}" data-hint="Groups, pages, order" data-tic="grid"><h3>Navigation</h3><p class="muted">Drag by the grip, tap a name to rename, tap an icon to pick another, the eye hides or shows.</p>${navEditorHTML(sec)}</section>
+    <section class="panel setpanel setfirst" id="set-nicons-${esc(sec)}" data-hint="Rename, pick icons" data-tic="pen"><h3>Names &amp; icons</h3><p class="muted">The name and icon of ${esc(secObj?.base || '')}, then its groups and pages.</p>
+      <div class="setrow setname"><button type="button" class="seti iconbtnpick" data-ipickfor="${esc(sec)}" aria-label="Pick an icon for ${esc(secObj?.label || '')}">${icon(secObj?.icon || GEAR)}</button><input class="setninp" data-nname="${esc(sec)}" value="${esc((S.prefs.names || {})[sec] || '')}" placeholder="${esc(secObj?.base || '')}" aria-label="Name for ${esc(secObj?.base || '')}" autocomplete="off"></div>${navEditorHTML(sec)}</section>
+    ${fp.replace('class="panel setpanel"', 'class="panel setpanel setfirst" data-hint="Fields per form" data-tic="doc"').replace('id="set-forms"', `id="set-forms-${esc(sec)}"`)}`;
     host.innerHTML = `<div class="viewhead"><h1>${esc(secObj?.label || '')} settings</h1><span class="sub">Only for ${esc(secObj?.label || 'this section')}</span></div>
   <div class="panels setpanels">
-    ${own}
+    ${firsts}${own}
     <div class="rd-rows setgen"><button type="button" class="rd-row" data-gensec="${esc(sec)}"><span class="rd-ic">${icon(GEAR)}</span><span class="rd-m"><b>General settings</b><span>Overview, forms, tabs, choice lists, backup and undo</span></span><span aria-hidden="true">›</span></button></div>
   </div>`;
   }
