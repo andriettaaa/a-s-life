@@ -1,0 +1,102 @@
+/* Money › Now and the "It varies" estimate of a repeat (DESIGN.md, whole-app redesign). Built on rd.css and the app tokens. */
+.mnhead { align-items: center; flex-wrap: wrap; gap: 8px; }
+.mnhead .mnht { display: grid; gap: 2px; min-width: 0; }
+.mnhead .fseg { flex: none; }
+.mnacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: -4px 0 10px; }
+.mn { column-gap: 16px; }
+.mn > * { break-inside: avoid; min-width: 0; display: block; }
+.mn > .mnb { padding-top: 1px; }
+.mn .mnb > .rd-lab:first-child { margin-top: 16px; }
+.mnsum { margin-left: auto; font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; color: var(--ink); font-size: 13px; }
+.mnsum + button { margin-left: 10px !important; }
+
+/* the safe-to-spend card */
+.mnhero { display: grid !important; gap: 6px; padding: 16px 16px 14px; margin-top: 4px; }
+.mnhtop { display: flex; align-items: center; gap: 8px; }
+.mnchk { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 99px; padding: 5px 10px; background: rgba(255,255,255,.18); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.mnchk svg { width: 14px; height: 14px; }
+.rd-hero .mnbig { margin: 0; opacity: 1; font-family: var(--display); font-size: 52px; line-height: 1.05; font-weight: 700; letter-spacing: -.01em; color: #fff; font-variant-numeric: tabular-nums; }
+.rd-hero .mnbig small { font-size: 26px; opacity: 1; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.rd-hero .mnbig.mnbigtxt { font-size: 30px; }
+.mnbar { display: block; height: 7px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; margin-top: 4px; }
+.mnbar i { display: block; height: 100%; border-radius: inherit; background: #fff; }
+.mnpay { display: flex; justify-content: space-between; font-size: 12.5px !important; opacity: .85 !important; }
+.mnbtns { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; }
+.mnbtns .rd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 10px; font-size: 15px; border-radius: 99px; min-width: 0; }
+.mnbtns .rd-btn svg { width: 16px; height: 16px; flex: none; }
+.mnhero .mnnote { font-size: 12px; opacity: .8; }
+.mnlink { border: 0; background: none; color: inherit; padding: 0; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rd-hero .mnlink { color: #fff; }
+
+/* bills coming up */
+.mnbill .mndate { width: 40px; height: 44px; border-radius: 11px; border: 1px solid var(--line); display: grid; place-items: center; align-content: center; gap: 0; flex: none; background: var(--surface); }
+.mnbill .mndate small { font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; line-height: 1.1; }
+.mnbill .mndate b { font-family: var(--display); font-size: 18px; line-height: 1.1; }
+.mnbill .mndate.now { background: var(--accent); border-color: var(--accent); }
+.mnbill .mndate.now small, .mnbill .mndate.now b { color: #fff; }
+.mnamt { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mnamt.in { color: var(--rd-ok); }
+.mntick { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); flex: none; cursor: pointer; padding: 0; }
+.mntick:hover { border-color: var(--rd-ok); }
+.rd-row button.rd-m { cursor: pointer; }
+
+/* pots: a small jar per pot, filled to how much is in it */
+.mnpotg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mnpotg.n1 { grid-template-columns: minmax(0, 1fr); }
+.mnpotg.n3 > :first-child { grid-column: 1 / -1; }
+.mnpot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.mnpot .rd-m { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mnpot .rd-m b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mnpot .rd-m span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mnjar { position: relative; width: 30px; height: 38px; border-radius: 6px 6px 9px 9px; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--surface-2); overflow: hidden; flex: none; display: block; }
+.mnjar::before { content: ''; position: absolute; left: -1px; right: -1px; top: 0; height: 5px; background: color-mix(in srgb, var(--ink) 16%, var(--surface)); z-index: 1; }
+.mnjar i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c); }
+.rd-ic .mnjar { width: 24px; height: 30px; }
+
+/* worth a look */
+.mnlook .rd-rows + .rd-card { margin-top: 8px; }
+.mnnudges { padding: 4px 14px; }
+.mnnudges > * + * { border-top: 1px solid var(--line); }
+.mnnudges .fcnudge { background: none; border: 0; border-radius: 0; margin: 0; padding: 10px 0; box-shadow: none; }
+.mnwarn { color: var(--c7); }
+.mnemo { font-size: 18px; line-height: 1; }
+.mnowed .panel { margin: 12px 0 0; }
+
+/* more about your money: one tap to the details */
+.mnmoreg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mnmorei { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: inherit; text-align: left; font-size: 13px; font-weight: 600; cursor: pointer; min-width: 0; }
+.mnmorei svg { width: 18px; height: 18px; color: var(--accent); }
+
+/* wide screens: two columns, three on a laptop; the blocks keep their phone order inside each column */
+@media (min-width: 760px) { .mn { column-count: 2; } .rd-hero .mnbig { font-size: 60px; } .mn > .mnhero { margin-top: 16px; } }
+@media (min-width: 1360px) { .mn { column-count: 3; } }
+
+/* a repeat that goes out on a different day: the app estimate */
+.bestc { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); width: 100%; box-sizing: border-box; }
+.besth { display: flex; align-items: center; gap: 12px; }
+.bestcal { width: 64px; border-radius: 10px; overflow: hidden; text-align: center; border: 1px solid var(--line); flex: none; background: var(--surface); }
+.bestcal i { display: block; background: var(--accent); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 2px 0; }
+.bestcal b { display: block; font-family: var(--display); font-size: 17px; padding: 3px 0; white-space: nowrap; }
+.bestt { margin: 0; display: grid; gap: 2px; min-width: 0; }
+.bestt b { font-size: 15px; }
+.bestt span { font-size: 12.5px; color: var(--muted); }
+.bestsub { margin: 4px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.bestbars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; height: 78px; }
+.bestbars span { display: grid; grid-template-rows: 1fr auto; gap: 3px; min-width: 0; }
+.bestbars span > i { align-self: end; display: block; border-radius: 5px; background: color-mix(in srgb, var(--accent) 28%, var(--surface-2)); }
+.bestbars span.on > i { background: var(--accent); }
+.bestbars small { font-size: 10.5px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; }
+.bestbars span.on small { color: var(--ink); font-weight: 700; }
+.bestl { display: grid; }
+.bestl p { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 7px 0; font-size: 13.5px; border-bottom: 1px solid var(--line); }
+.bestl p:last-child { border-bottom: 0; }
+.bestl b { font-variant-numeric: tabular-nums; }
+.rvbest { display: grid; gap: 6px; margin: 12px 0; }
+/* the long "worth a look" list may flow on into the next column, so the columns end level */
+.mn > .mnlook { break-inside: auto; }
+.mn > .mnlook > .rd-lab { break-after: avoid; }
+.mnnudges { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.mnnudges > *, .mnlook .rd-row { break-inside: avoid; }
+/* dark mode: the accent turns light, so the card goes a shade deeper to keep the white text readable */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); } }
+:root[data-theme="dark"] .mnhero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, #000), color-mix(in srgb, var(--accent) 40%, #3a1d10)); }
