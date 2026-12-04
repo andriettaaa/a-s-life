@@ -2203,7 +2203,11 @@ function mergeChips(host, view) {
   const sec = sectionOf(view); if (!sec) return; const v = sec.views.find(x => vkey(sec, x) === view), m = v?.[5]; if (!m) return;
   try { localStorage.setItem('merge:' + m, view); } catch {}
   const sibs = sec.views.filter(x => x[5] === m && !x[6]); if (sibs.length < 2) return;
-  host.insertAdjacentHTML('afterbegin', `<div class="mergechips" role="tablist">${sibs.map(x => `<button type="button" role="tab" data-mgo="${vkey(sec, x)}" aria-selected="${vkey(sec, x) === view}">${svg(x[2])}<span>${esc(x[1])}</span></button>`).join('')}</div>`);
+  // the same slide toggle as the page slider in the header: at most four pages, the rest under More (DESIGN.md › Page slider)
+  const many = sibs.length > 4, segs = many ? sibs.slice(0, 4) : sibs, rest = many ? sibs.slice(4) : [], on = x => vkey(sec, x) === view;
+  const btn = x => `<button type="button" data-mgo="${vkey(sec, x)}" aria-pressed="${on(x)}">${esc(x[1])}</button>`;
+  // in the flat parts (Kitchen, Finance, Home, Social) the header slider holds these pages one by one; the row only shows next to the laptop side bar
+  host.insertAdjacentHTML('afterbegin', `<div class="mergechips pnavin${['kitchen', 'money', 'home', 'social'].includes(sec.key) ? ' pflat' : ''}"><div class="seg pnav" role="group" aria-label="${esc(MERGES[m]?.[0] || 'Pages')}">${segs.map(btn).join('')}${many ? `<button type="button" class="pnmore" data-pmore="mg:${m}" aria-pressed="${rest.some(on)}" aria-expanded="false">More</button>` : ''}</div>${many ? `<div class="pnav-more" hidden>${rest.map(btn).join('')}</div>` : ''}</div>`);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b && C) C.go(b.dataset.mgo); });
 /* the tidy menu: fewer tabs, the rest one tap away. Per view: a new label, another group or sub-group, a "merge" (views that share
