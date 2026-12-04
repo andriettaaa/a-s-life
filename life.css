@@ -1909,7 +1909,8 @@ details.room { border-top: 1px solid var(--line); padding: 10px 0; } details.roo
 .lmoretools[hidden] { display: none; }
 .lemofill { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; }
 .lph, .stage { position: relative; }
-.lph img, .stage img { position: relative; z-index: 1; }
+.lph img, .lcard .stage img { position: relative; z-index: 1; }
+.card .stage img { z-index: 1; }
 .lthumb.lticon { display: grid; place-items: center; font-size: 22px; border: 0; }
 .lcard .lph span.lemofill, .lcard.prod .stage .lemofill { font-family: inherit; font-size: 40px; color: inherit; opacity: 1; }
 .lcard .lph > span.lemofill, .lcard.prod .stage > span.lemofill { position: absolute; inset: 0; width: auto; height: auto; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1; font-size: 44px; }
