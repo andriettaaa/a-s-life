@@ -1329,8 +1329,7 @@ function go(v) {
   $('#main').innerHTML = ''; render(); window.scrollTo(0, 0);
 }
 // a typed or pasted #page link opens that page without a reload
-window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = !okView(v0) && SEC_LINKS[v0] ? SEC_LINKS[v0] : v0, q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
-window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = MOVED[v0] || v0, q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
+window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = MOVED[v0] || (!okView(v0) && SEC_LINKS[v0] ? SEC_LINKS[v0] : v0), q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
 // only the tab buttons: the view container carries data-view too
 document.addEventListener('click', e => { const b = e.target.closest('nav [data-view]'); if (b) go(b.dataset.view); });
 // the ☰ menu: what isn't in the bar you're looking at (hidden sections, or on a phone what's not in the bottom bar), then Settings
