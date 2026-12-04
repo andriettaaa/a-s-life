@@ -38,3 +38,6 @@
 .rd-tile b { font-size: 13.5px; line-height: 1.25; }
 .rd-tile small { margin-top: auto; font-size: 11.5px; color: var(--muted); }
 .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* dark mode: the accent turns light caramel there, so the hero keeps a deep brown for readable white text */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rd-hero-a: #5A3720; --rd-hero-b: #8A5532; } }
+:root[data-theme="dark"] { --rd-hero-a: #5A3720; --rd-hero-b: #8A5532; }

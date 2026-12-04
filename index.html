@@ -3622,7 +3622,7 @@ function affirmSheet() {
 }
 // Wishes on the Board: clothes live in the closet, the other wishes (tech, home) apart
 function wishChoice() {
-  const sh = sheet({ title: 'Wishes', body: `<div class="bd-wch"><button type="button" class="bd-wcb" data-wc="wishlist">${lico('hanger')}<b>Clothes</b><small>Wishes for your closet</small></button><button type="button" class="bd-wcb" data-wc="wish/master">${lico('heart')}<b>Other wishes</b><small>Tech, home and the rest</small></button></div>` });
+  const sh = sheet({ title: 'Wishes', body: `<div class="bd-wch"><button type="button" class="bd-wcb" data-wc="wishlist">${lico('hanger')}<b>Clothes</b><small>Wishes for your closet</small></button><button type="button" class="bd-wcb" data-wc="wish/other">${lico('heart')}<b>Other wishes</b><small>Tech, home and the rest</small></button></div>` });
   sh.addEventListener('click', e => { const b = e.target.closest('[data-wc]'); if (b) { closeSheet(); go(b.dataset.wc); } });
 }
 // the outfit widget: today's look when you picked one, else three ideas for the weather. An idea is only worn when you tap it.
