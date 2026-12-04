@@ -923,6 +923,7 @@ const KINDS = {
     fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1, when: D => !!D.brand || !(D.homemade || /groente|fruit|vlees|vis|brood|bakkerij|restjes/i.test(D.category || '')) }) /* loose fresh food and homemade need no brand */, F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
       F('type', 'Type', 'select', { options: [...new Set(Object.values(ING_TYPES).flat())], dep: 'category', depOpts: ING_TYPES }),
       F('variety', 'Variety', 'multi', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
+      F('stockBy', 'In stock per variety', 'varstock', { when: D => vsShow(D) }),
       F('ways', 'Ways to make', 'multi', { options: [...new Set([...Object.values(ING_WAYS).flat(), ...ING_WAYS._])], dep: 'type', depOpts: ING_WAYS, depHint: 'Pick a type first.' }),
       F('pairs', 'Pairs well with', 'multi', { options: [...new Set([...Object.values(ING_PAIRS).flat(), ...ING_PAIRS._])], dep: 'type', depOpts: ING_PAIRS, depHint: 'Pick a type first.' }),
       F('taste', 'Taste', 'multi', { options: ING_TASTES, keep: 1 }), F('season', 'In season', 'multi', { options: MONTHS, keep: 1, sugg: D => seasonGuess(D.name, D.type) }),
@@ -4994,6 +4995,247 @@ async function planSug(data, why) {
   const d = freeSlot(data.slot || 'Dinner');
   try { await create('meals', { slot: 'Dinner', ...data, date: d, sug: true, ...(why ? { why } : {}) }); C.toast(`✨ Suggested for ${d === today() ? 'tonight' : d === addDays(today(), 1) ? 'tomorrow' : dayName(d) + ' ' + shortDate(d)}. Accept it in your meal plan.`); }
   catch { C.toast('Could not save. Try again.'); }
+}
+
+/* ---------- pantry per variety (Dec 2026, meal chooser screen 8) ----------
+   One pantry item (Aardappelen) keeps an amount per variety: stockBy = { Krieltjes: { amount: 300, unit: 'g' }, ... }
+   with unit g, kg, ml, l or stuks. The item's own amount and unit follow the sum when the units add up (all weight,
+   all volume or all pieces), so In stock, Running low, Minimum and the grocery list keep working as before.
+   An item without stockBy works exactly as it did. The meal chooser reads it through varStock(item, variety). */
+const VS_UNITS = ['g', 'kg', 'ml', 'l', 'stuks'];
+const VS_BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000], stuks: ['stuks', 1] };
+const VS_STEP = { g: [50, 100, '+100 g'], kg: [0.1, 0.1, '+100 g'], ml: [50, 100, '+100 ml'], l: [0.1, 0.1, '+100 ml'], stuks: [1, 1, '+1'] };
+const VS_PIECES = new Set(['Eieren', 'Bananen', 'Appels & peren', 'Citrus', 'Tropisch fruit', 'Wraps', 'Brood', 'Paprika', 'Courgette & pompoen']);
+const vsDefUnit = r => ({ gram: 'g', g: 'g', kg: 'kg', ml: 'ml', l: 'l', stuks: 'stuks', portie: 'stuks' })[r?.unit] || (VS_PIECES.has(ingType(r || {})) ? 'stuks' : 'g');
+const vsRows = r => Object.entries(r?.stockBy && typeof r.stockBy === 'object' ? r.stockBy : {}).filter(([k, v]) => k && v && typeof v === 'object');
+const vsRound = n => Math.round(n * 1000) / 1000;
+const vsDec = n => String(Math.round(n * 100) / 100).replace('.', ',');
+// 300 g, 1,5 kg, 750 ml, 2 l, 6×
+const vsFmt = (n, u) => { n = num(n) || 0; const b = VS_BASE[u] || VS_BASE.g, base = n * b[1];
+  return b[0] === 'g' ? (base >= 1000 ? `${vsDec(base / 1000)} kg` : `${vsDec(base)} g`) : b[0] === 'ml' ? (base >= 1000 ? `${vsDec(base / 1000)} l` : `${vsDec(base)} ml`) : `${vsDec(n)}×`; };
+// the sum in one base unit, or null when the varieties mix weight, volume and pieces
+const vsTotal = rows => { const bs = new Set(rows.map(([, v]) => (VS_BASE[v.unit] || VS_BASE.g)[0])); if (bs.size !== 1) return null; const unit = [...bs][0];
+  return { unit, amount: vsRound(rows.reduce((s, [, v]) => s + (num(v.amount) || 0) * (VS_BASE[v.unit] || VS_BASE.g)[1], 0)) }; };
+// what one variety holds; an item without stockBy (or no variety asked) falls back to the item's own amount
+function varStock(item, variety) {
+  const r = typeof item === 'string' ? L.byId[item] : item; if (!r) return { amount: null, unit: '' };
+  const rows = vsRows(r);
+  if (variety && rows.length) { const hit = rows.find(([n]) => deUml(n) === deUml(variety)); return hit ? { amount: num(hit[1].amount) ?? 0, unit: hit[1].unit || vsDefUnit(r) } : { amount: 0, unit: vsDefUnit(r) }; }
+  if (!variety && rows.length) { const t = vsTotal(rows); if (t) return t; }
+  return { amount: cntOf(r), unit: vsDefUnit(r) };
+}
+// a new stockBy as one patch: the item's total, In stock and the grocery list follow (like the + and − on a pantry row)
+function vsPatch(r, stockBy, variety) {
+  const rows = vsRows({ stockBy }), p = { stockBy: rows.length ? stockBy : null };
+  if (variety) p.variety = variety;
+  if (!rows.length) return p;
+  const t = vsTotal(rows), any = rows.some(([, v]) => (num(v.amount) || 0) > 0), min = num(r.min);
+  if (t) { p.amount = t.amount; p.unit = t.unit === 'g' ? 'gram' : t.unit; }
+  p.stock = any;
+  if (!any ? (r.staple || min != null) : (t && min != null && t.amount < min)) p.list = true;
+  return p;
+}
+// the card shows for an item that has varieties to choose from, or already keeps amounts per variety
+const vsShow = D => vsRows(D).length > 0 || ingVariants(D).length > 0 || (ING_VARIANTS[ingType(D)] || []).length > 0;
+const vsRecipes = id => id ? recs('recipes').filter(x => [].concat(x.ingredients || []).includes(id)) : [];
+function vsCard(D, id) {
+  const rows = vsRows(D), t = rows.length ? vsTotal(rows) : null;
+  const opts = [...new Set([...ingVariants(D), ...(ING_VARIANTS[ingType(D)] || [])])].filter(v => !rows.some(([n]) => deUml(n) === deUml(v)));
+  const head = !rows.length ? 'none per variety yet' : t ? vsFmt(t.amount, t.unit) : plural(rows.length, 'variety', 'varieties');
+  const row = ([n, v]) => { const u = VS_UNITS.includes(v.unit) ? v.unit : vsDefUnit(D), st = VS_STEP[u], amt = num(v.amount) || 0, en = esc(n);
+    return `<div class="vs-row" data-vsrow="${en}"><span class="vs-nm"><b class="vs-name">${en}</b><button type="button" class="vs-x" data-vs="del" data-v="${en}" aria-label="Remove ${en}" title="Remove">×</button></span><span class="vs-ctl"><button type="button" class="vs-b" data-vs="minus" data-v="${en}" aria-label="Less ${en}">−</button><label class="vs-amt"><input data-vsamt="${en}" inputmode="decimal" autocomplete="off" value="${esc(vsDec(amt))}" aria-label="How much ${en}"><select data-vsunit="${en}" aria-label="Unit for ${en}">${VS_UNITS.map(x => `<option ${x === u ? 'selected' : ''}>${x}</option>`).join('')}</select></label><button type="button" class="vs-b" data-vs="plus" data-v="${en}" aria-label="More ${en}">+</button><button type="button" class="vs-q" data-vs="quick" data-v="${en}">${st[2]}</button></span></div>`; };
+  const recs_ = vsRecipes(id), fits = recs_.length ? `<div class="vs-fits"><span class="vs-lab">Fits ${recs_.length} of your recipes</span><div class="vs-phs">${recs_.sort((a, b) => !!photoOf(b) - !!photoOf(a) || (b.rating || 0) - (a.rating || 0)).slice(0, 3).map(x => `<button type="button" class="vs-ph" data-act="open" data-id="${x.id}" aria-label="${esc(titleOf(x))}" style="background:linear-gradient(160deg,${toneOf(x)})"><i aria-hidden="true">${itemEmo(x)}</i>${photoOf(x) ? `<img src="${esc(C.photoURL(photoOf(x)))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<small>${esc(titleOf(x))}</small></button>`).join('')}</div></div>` : '';
+  return `<div class="vs-wrap" data-vscard><span class="vs-lab">In stock · ${esc(head)}</span><div class="vs-card">${rows.map(row).join('')}
+    <div class="vs-add"><button type="button" class="vs-addb" data-vs="add">+ Add a variety</button><div class="vs-addbox" hidden>${opts.length ? `<div class="vs-opts">${opts.slice(0, 14).map(v => `<button type="button" class="chip" data-vs="pick" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : ''}<div class="vs-own"><input data-vsown placeholder="Or type your own" aria-label="Your own variety" autocomplete="off"><button type="button" class="btn small" data-vs="own">Add</button></div></div></div></div>${fits}</div>`;
+}
+// one set of handlers for the item view and the editor: get() gives the current data, apply(patch) keeps it
+function vsBind(sh, get, apply) {
+  const set = (D, fn, variety) => { const sb = JSON.parse(JSON.stringify(D.stockBy && typeof D.stockBy === 'object' ? D.stockBy : {})); if (fn(sb) === false) return; apply(vsPatch(D, sb, variety)); };
+  const add = name => { name = String(name || '').trim().slice(0, 40); if (!name) return; const D = get(), rows = vsRows(D);
+    if (rows.some(([n]) => deUml(n) === deUml(name))) { sh.querySelector(`[data-vsamt="${CSS.escape(name)}"]`)?.focus(); return; }
+    const vars = [...new Set([...[].concat(D.variety || []).filter(Boolean), name])];
+    set(D, sb => { sb[name] = { amount: 0, unit: vsDefUnit(D) }; }, vars);
+    setTimeout(() => sh.querySelector(`[data-vsrow="${CSS.escape(name)}"] [data-vs="quick"]`)?.focus(), 30); };
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-vs]'); if (!b || !b.closest('[data-vscard]')) return; e.preventDefault();
+    const op = b.dataset.vs, v = b.dataset.v;
+    if (op === 'add') { const box = b.parentElement.querySelector('.vs-addbox'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('[data-vsown]')?.focus({ preventScroll: true }); return; }
+    if (op === 'pick') return add(v);
+    if (op === 'own') return add(b.parentElement.querySelector('[data-vsown]')?.value);
+    set(get(), sb => { const x = sb[v]; if (!x) return false; const u = VS_UNITS.includes(x.unit) ? x.unit : vsDefUnit(get()), [step, quick] = VS_STEP[u]; x.unit = u;
+      if (op === 'del') delete sb[v]; else x.amount = Math.max(0, vsRound((num(x.amount) || 0) + (op === 'minus' ? -step : op === 'plus' ? step : quick))); });
+  });
+  sh.addEventListener('change', e => { const t = e.target, k = t.dataset?.vsamt ?? t.dataset?.vsunit; if (k == null || !t.closest('[data-vscard]')) return;
+    set(get(), sb => { const x = sb[k]; if (!x) return false; if (t.dataset.vsamt != null) x.amount = Math.max(0, num(t.value) || 0); else x.unit = t.value; }); });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.vsown != null) { e.preventDefault(); add(e.target.value); } });
+}
+
+/* ---------- Build a plate (Dec 2026, meal chooser screen 7) ----------
+   Protein, carb and veg from what is in the pantry (varieties with amounts count apart), a flavour from the spices she has
+   and a method from a small rule table. Rules only, no AI. "Use this plate" puts it in the meal plan as a SUGGESTION
+   (sug: true), which she accepts, swaps or skips like every other suggestion. */
+const PL_PROT = new Set(['Kip', 'Rund', 'Gehakt', 'Varken', 'Kalkoen', 'Lam', 'Worst', 'Spek', 'Zalm', 'Tonijn', 'Witvis', 'Garnalen', 'Vis', 'Eieren', 'Bonen', 'Linzen & kikkererwten', 'Vis in blik', 'Bonen in blik']);
+const PL_CARB = new Set(['Aardappelen', 'Rijst', 'Pasta', 'Noedels', 'Couscous & quinoa', 'Brood', 'Wraps']);
+const PL_NOTVEG = new Set(['Aardappelen', 'Uien & knoflook', 'Verse kruiden', 'Gember', 'Appels & peren', 'Bessen', 'Citrus', 'Bananen', 'Tropisch fruit']);
+function plateRole(i) {
+  const n = deUml(i.name), cat = catNL('ingredients', i.category) || '', t = ingType(i);
+  if (i.fmeal || /restjes|beleg|kruiden|sauzen|zoetigheid|snacks|dranken|bakken|supplement|huishoud|verzorg|noten/i.test(cat)) return '';
+  if (/tofu|tempeh|seitan/.test(n)) return 'protein';
+  if (/groente/i.test(cat) && !PL_NOTVEG.has(t)) return 'veg';
+  if (/aardappel|kriel|gnocchi/.test(n) || PL_CARB.has(t)) return 'carb';
+  if (PL_PROT.has(t) || /vlees|vis/i.test(cat) || /\beieren\b|\bei\b|kikkererwt|linzen/.test(n)) return 'protein';
+  if (/diepvries/i.test(cat) && /groente|spinazie|erwt|bonen|broccoli|bloemkool|wokmix/.test(n)) return 'veg';
+  return '';
+}
+// a variety that is only a cut or colour reads with its item: Kip filet, Paprika rood; Krieltjes reads on its own
+const PL_PART = /^(filet|dijen|drumsticks|vleugels|heel|moot|gerookt|diepvries|rood|geel|groen|oranje|mini|vers|gepeld|scharrel|vrije uitloop|biologisch|maat [ml]|gehakt)$/;
+function plateOpts() {
+  const out = { protein: [], carb: [], veg: [] };
+  for (const i of recs('ingredients')) {
+    if (i.archived || !atHome(i)) continue; const role = plateRole(i); if (!role) continue;
+    const soon = useSoon(i) || !!i.useFirst, rows = vsRows(i).filter(([, v]) => (num(v.amount) || 0) > 0), frozen = i.location === 'Vriezer';
+    // fresh chicken, fish, eggs and tofu before tins and spreads-like extras; silken tofu is for desserts and soups
+    const fit = role !== 'protein' ? 0 : /blik|tin/i.test(catNL('ingredients', i.category) || '') || /in tomatensaus|in olie|zijden|silken|burger/.test(deUml(i.name)) ? -4 : /^(Kip|Zalm|Witvis|Eieren|Garnalen|Kalkoen|Rund|Varken|Gehakt)$/.test(ingType(i)) || /tofu|tempeh/.test(deUml(i.name)) ? 3 : 0;
+    if (rows.length) for (const [vn, v] of rows) { const name = PL_PART.test(deUml(vn)) ? `${i.name} ${vn.toLowerCase()}` : vn;
+      out[role].push({ key: i.id + '|' + vn, id: i.id, variety: vn, name, label: `${name} ${vsFmt(v.amount, v.unit)}`, frozen, score: fit + (soon ? 100 : 0) + 20 + Math.min(10, (num(v.amount) || 0) * ((VS_BASE[v.unit] || VS_BASE.g)[1]) / 100) }); }
+    else out[role].push({ key: i.id, id: i.id, variety: '', name: i.name, label: i.name, frozen, score: fit + (soon ? 100 : 0) + ((cntOf(i) || 0) > 0 ? 5 : 0) + (frozen ? -2 : 0) });
+  }
+  for (const k of Object.keys(out)) out[k].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return out;
+}
+// minutes per method; the first method is the usual one for that carb
+const PL_CARB_RULE = [[/kriel/, { oven: 25, airfryer: 20, pan: 20 }], [/zoete|bataat/, { oven: 30, airfryer: 20, pan: 15 }], [/kruimig|bloemig|puree/, { pan: 25, oven: 40, airfryer: 25 }],
+  [/aardappel|vastkok|roseval|opperdoe/, { oven: 35, airfryer: 25, pan: 25 }], [/gnocchi/, { pan: 10, oven: 20, airfryer: 15 }], [/zilvervlies/, { pan: 25 }], [/rijst|basmati|jasmijn/, { pan: 15 }],
+  [/noedel|mie\b|udon|ramen|soba/, { pan: 10 }], [/couscous|bulgur/, { pan: 8 }], [/quinoa/, { pan: 15 }], [/wrap|tortilla/, { pan: 5, oven: 10, airfryer: 5 }], [/brood|baguette|bolletje/, { pan: 5, oven: 10, airfryer: 5 }], [/./, { pan: 12 }]];
+const PL_PROT_RULE = [[/dij|drumstick|vleugel/, { oven: 35, airfryer: 22, pan: 20 }], [/kip|kalkoen/, { oven: 22, airfryer: 15, pan: 12 }], [/zalm/, { oven: 15, airfryer: 10, pan: 8 }],
+  [/kabeljauw|koolvis|witvis|pangasius|tilapia|heek|schol|vis/, { oven: 15, airfryer: 10, pan: 8 }], [/garnal|gamba/, { pan: 5, oven: 10, airfryer: 8 }], [/gehakt/, { pan: 10, oven: 25, airfryer: 15 }],
+  [/biefstuk|steak|rund|entrecote|riblap/, { pan: 8, oven: 20, airfryer: 12 }], [/varken|karbonade|haas|schnitzel|speklap/, { pan: 10, oven: 25, airfryer: 15 }], [/worst|chorizo/, { pan: 12, oven: 20, airfryer: 12 }],
+  [/\bei\b|eieren/, { pan: 6, oven: 15, airfryer: 10 }], [/tofu|tempeh/, { pan: 12, oven: 25, airfryer: 15 }], [/kikkererwt|bonen|linzen/, { oven: 25, airfryer: 15, pan: 8 }], [/./, { pan: 10, oven: 20, airfryer: 12 }]];
+const PL_METHOD = { oven: 'oven 200°', airfryer: 'airfryer 200°', pan: 'pan' };
+const plRule = (table, o) => o ? table.find(([re]) => re.test(deUml(o.name + ' ' + (o.variety || ''))))[1] : null;
+const plAirfryer = () => recs('gear').some(g => /air ?fryer/i.test(g.name || ''));
+function plateHow(sel, want) {
+  const c = plRule(PL_CARB_RULE, sel.carb), p = plRule(PL_PROT_RULE, sel.protein);
+  const ms = [...new Set([...Object.keys(c || p || { pan: 10 }), ...Object.keys(p || {})])].filter(m => m !== 'airfryer' || plAirfryer()).filter(m => !c || c[m] != null);
+  const m = ms.includes(want) ? want : ms[0] || 'pan', t = Math.max(c?.[m] ?? 0, p?.[m] ?? (p ? Math.min(...Object.values(p)) : 0), sel.veg && !c && !p ? 10 : 0) + (sel.protein?.frozen ? 5 : 0);
+  return { method: m, methods: ms, mins: Math.max(5, Math.ceil(t / 5) * 5) };
+}
+// [flavour, what she needs at home, what it goes well with]
+const PL_FLAV = [['Garlic + rozemarijn', /knoflook|garlic|rozemarijn|rosemary/, /aardappel|kriel|kip|lam|rund|varken/], ['Honey mustard', /honing|honey|mosterd|mustard/, /kip|zalm|worst|varken|kriel|zoete/],
+  ['Piri piri', /piri|peri|cayenne|chili/, /kip|garnal|aardappel|kriel/], ['Soy + ginger', /soja|ketjap|gember|ginger/, /rijst|noedel|zalm|tofu|kip|garnal/],
+  ['Lemon + herbs', /citroen|lemon|tijm|oregano|peterselie|dille|italiaanse/, /vis|zalm|kip|couscous|garnal|kabeljauw/], ['Smoky paprika', /paprika|smoked|gerookt/, /kip|aardappel|kriel|zoete|kikkererwt|worst/],
+  ['Cajun', /cajun/, /kip|garnal|aardappel|zoete/], ['Curry', /curry|kerrie|garam|kurkuma/, /rijst|kip|kikkererwt|bloemkool|linzen/], ['Teriyaki', /teriyaki/, /rijst|noedel|zalm|kip/],
+  ['Pesto', /pesto|basilicum/, /pasta|kip|gnocchi|courgette/], ['Za’atar', /za.?atar|sumak/, /kikkererwt|kip|couscous|aubergine/], ['Ras el hanout', /ras el hanout/, /couscous|kip|kikkererwt|lam|zoete/]];
+function plateFlavours(sel) {
+  const pool = recs('ingredients').filter(i => atHome(i) && (/kruiden|sauzen|zoetigheid/i.test(catNL('ingredients', i.category) || '') || ['Uien & knoflook', 'Citrus', 'Gember', 'Verse kruiden'].includes(ingType(i))))
+    .map(i => deUml([i.name, i.type, ...ingVariants(i)].join(' '))).join(' | ');
+  const plate = deUml(['protein', 'carb', 'veg'].map(k => sel[k] ? sel[k].name + ' ' + (sel[k].variety || '') : '').join(' '));
+  const all = PL_FLAV.map(([n, need, pairs]) => ({ n, have: need.test(pool), fit: pairs.test(plate) })).sort((a, b) => (b.have - a.have) || (b.fit - a.fit));
+  const have = all.filter(x => x.have);
+  return (have.length >= 2 ? have : all.filter(x => x.fit || x.have).concat(all)).filter((x, i, a) => a.findIndex(y => y.n === x.n) === i).slice(0, 6);
+}
+const plateName = sel => { const ps = [sel.carb, sel.protein, sel.veg].filter(Boolean).map((o, i) => i ? o.name.toLowerCase() : o.name);
+  return ps.length > 2 ? `${ps.slice(0, -1).join(', ')} & ${ps.at(-1)}` : ps.join(' & '); };
+function plateSheet(o = {}) {
+  if (!C) return;
+  const opts = plateOpts(), S = { protein: opts.protein[0]?.key || '', carb: opts.carb[0]?.key || '', veg: opts.veg[0]?.key || '', flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
+  const pick = k => opts[k].find(x => x.key === S[k]) || null, sel = () => ({ protein: pick('protein'), carb: pick('carb'), veg: pick('veg') });
+  const COLS = [['protein', 'Protein'], ['carb', 'Carb'], ['veg', 'Veg']];
+  const body = () => {
+    const s = sel(), any = s.protein || s.carb || s.veg, how = plateHow(s, S.method), fl = plateFlavours(s);
+    if (!fl.some(x => x.n === S.flav)) S.flav = fl[0]?.n || '';
+    const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i + 1));
+    const all = ['protein', 'carb', 'veg'].every(k => s[k] || !opts[k].length);
+    // the same number of rows in every column; a short column ends in a "No veg" tile that fills it
+    const most = Math.max(...['protein', 'carb', 'veg'].map(k => opts[k].length)), rows = Math.max(1, Math.min(S.more ? 10 : 3, most));
+    return `<p class="pl-sub">From your pantry, no recipe needed.</p>
+      <div class="pl-cols" style="--rows:${rows}">${COLS.map(([k, l]) => { const l2 = opts[k].slice(0, rows), gap = rows - l2.length;
+        return `<span class="pl-lab">${l}</span>${l2.map(x => `<button type="button" class="pl-opt" data-plpick="${k}" data-v="${esc(x.key)}" aria-pressed="${S[k] === x.key}">${esc(x.label)}</button>`).join('')}${gap > 0 ? `<button type="button" class="pl-opt pl-no" data-plpick="${k}" data-v="" aria-pressed="${!S[k]}" style="grid-row:span ${gap}">${opts[k].length ? `No ${l.toLowerCase()}` : `No ${l.toLowerCase()} in stock`}</button>` : ''}`; }).join('')}</div>
+      ${most > 3 ? `<button type="button" class="pl-more" data-plmore>${S.more ? 'Show fewer' : `Show more (${most - rows})`}</button>` : ''}
+      ${any ? `<div class="pl-res"><b class="pl-name">${esc(plateName(s))}</b><span class="pl-meta">${how.mins} min · ${PL_METHOD[how.method]}${all ? ' · all from your pantry' : ''}</span>
+        ${how.methods.length > 1 ? `<div class="seg pl-seg" role="group" aria-label="Method">${how.methods.map(m => `<button type="button" data-plmethod="${m}" aria-pressed="${m === how.method}">${{ oven: 'Oven', pan: 'Pan', airfryer: 'Airfryer' }[m]}</button>`).join('')}</div>` : ''}
+        <span class="pl-lab">Flavour</span><div class="pl-flav">${fl.map(x => `<button type="button" class="pl-fl" data-plflav="${esc(x.n)}" aria-pressed="${x.n === S.flav}"${x.have ? '' : ' title="Needs something you may not have"'}>${esc(x.n)}</button>`).join('')}</div></div>
+      ${S.when ? `<div class="pl-when"><span class="pl-lab">When</span><div class="pl-whenb"><button type="button" class="btn" data-plwhen="tonight">Tonight</button><button type="button" class="btn" data-plwhen="lunch">Tomorrow lunch</button><button type="button" class="btn" data-plwhen="pick" aria-pressed="${S.when === 'pick'}">Pick a day</button></div>
+        ${S.when === 'pick' ? `<div class="seg pl-seg" role="group" aria-label="Meal">${['Lunch', 'Dinner'].map(x => `<button type="button" data-plslot="${x}" aria-pressed="${S.slot === x}">${x}</button>`).join('')}</div><div class="pl-days">${days.map(d => `<button type="button" class="pl-day" data-plday="${d}"><small>${esc(dayName(d))}</small><b>${+d.slice(8)}</b></button>`).join('')}</div>` : ''}
+        <p class="pl-note">A suggestion in your meal plan: you accept, swap or skip it there.</p></div>`
+      : `<button type="button" class="btn primary pl-use" data-pluse>Use this plate</button>`}` : `<p class="pl-none">Put some protein, carbs or veg in stock in your pantry first.</p>`}`;
+  };
+  const sh = C.sheet({ title: 'Build a plate', body: `<div class="pl" data-plbody>${body()}</div>` });
+  const draw = () => { const b = sh.querySelector('[data-plbody]'); if (b) b.innerHTML = body(); };
+  const use = async (date, slot) => {
+    const s = sel(), how = plateHow(s, S.method), name = plateName(s); if (!name) return;
+    const items = ['protein', 'carb', 'veg'].filter(k => s[k]).map(k => ({ role: k, id: s[k].id, ...(s[k].variety ? { variety: s[k].variety } : {}) }));
+    try {
+      await create('meals', { date, slot, what: name, sug: true, why: `Build a plate · ${S.flav ? S.flav + ' · ' : ''}${how.mins} min · ${PL_METHOD[how.method]}`, bplate: { items, flavour: S.flav, method: how.method, mins: how.mins } });
+      C.closeSheet(); C.toast(`✨ Suggested for ${date === today() ? 'tonight' : date === addDays(today(), 1) && slot === 'Lunch' ? 'lunch tomorrow' : dayName(date) + ' ' + shortDate(date)}. Accept it in your meal plan.`); C.render?.();
+    } catch { C.toast('Could not save. Try again.'); }
+  };
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !sh.contains(b)) return; const d = b.dataset;
+    if (d.plpick != null) { S[d.plpick] = S[d.plpick] === d.v ? '' : d.v; S.when = false; return draw(); }
+    if (d.plmore !== undefined) { S.more = !S.more; return draw(); }
+    if (d.plmethod) { S.method = d.plmethod; return draw(); }
+    if (d.plflav) { S.flav = d.plflav; return draw(); }
+    if (d.pluse !== undefined) { S.when = true; draw(); return setTimeout(() => sh.querySelector('.pl-when')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); }
+    if (d.plwhen === 'tonight') return use(today(), 'Dinner');
+    if (d.plwhen === 'lunch') return use(addDays(today(), 1), 'Lunch');
+    if (d.plwhen === 'pick') { S.when = 'pick'; return draw(); }
+    if (d.plslot) { S.slot = d.plslot; return draw(); }
+    if (d.plday) return use(d.plday, S.slot);
+  });
+  return sh;
+}
+
+/* ---------- deals for the meal chooser ----------
+   Deals (kind offers) arrive from the weekly deals task through the offers function ("save"): Dirk, Aldi, Albert Heijn
+   and every shop in Kitchen › Shops with "Read the deals every week" on. The weekly refresh runs on the day the new deal
+   week starts, with a cheap check first: the task asks the offers function for "dealweek" (which week is already in and
+   which shops to read) and stops when that week is already there. dealsNow() gives the deals that run today at her
+   shops; dealFor() finds the best one for a pantry item or a name, with synonyms (kipfilet and kip). */
+const shopKey = s => { const n = deUml(s).replace(/[^a-z0-9]+/g, ' ').trim(); return n === 'ah' ? 'albert heijn' : n; };
+let dealCache = { ver: -1, t: '', list: [] };
+function dealsNow() {
+  const t = today(); if (dealCache.ver === L.ver && dealCache.t === t) return dealCache.list;
+  const mine = new Set([...STORES, ...shopNames('shops')].map(shopKey));
+  const list = recs('offers').filter(o => o.name && (!o.from || o.from <= t) && (!o.until || t <= o.until) && (!o.store || mine.has(shopKey(o.store))))
+    .map(o => ({ id: o.id, store: o.store || '', name: o.name, price: num(o.price), was: num(o.was), deal: o.deal || '', unit: o.unit || '', category: o.category || '', from: o.from || '', until: o.until || '', photo: o.photo || '', url: o.url || '', _t: dealNorm(o.name).split(' ').filter(Boolean) }));
+  dealCache = { ver: L.ver, t, list }; return list;
+}
+const dealNorm = s => deUml(s).replace(/[^a-z]+/g, ' ').trim();
+// names that mean the same in a deal: kipfilet and kip, krieltjes and aardappelen, gehakt and rundergehakt
+const DEAL_SYN = [['kipfilet', 'kip filet', 'kippenfilet', 'kipfiletblokjes', 'kipreepjes', 'kip'], ['kipdij', 'kippendij', 'kipdijfilet', 'kippendijen'], ['kipdrumstick', 'drumsticks', 'kippenpoten'],
+  ['gehakt', 'rundergehakt', 'half om half', 'kipgehakt'], ['aardappel', 'aardappelen', 'krieltjes', 'kriel', 'krielaardappelen'], ['zoete aardappel', 'zoete aardappelen', 'bataat'],
+  ['zalm', 'zalmfilet', 'zalmmoot'], ['kabeljauw', 'kabeljauwfilet'], ['garnalen', 'gamba', 'gambas', 'scampi'], ['eieren', 'scharreleieren', 'vrije uitloop eieren'],
+  ['sperziebonen', 'haricots verts', 'boontjes'], ['paprika', 'paprikas', 'puntpaprika'], ['spinazie', 'bladspinazie'], ['broccoli', 'broccoliroosjes'], ['rijst', 'basmatirijst', 'basmati', 'jasmijnrijst', 'zilvervliesrijst'],
+  ['pasta', 'spaghetti', 'penne', 'fusilli', 'macaroni'], ['wraps', 'tortilla', 'tortillas'], ['kikkererwten'], ['tofu'], ['champignons', 'kastanjechampignons'], ['uien', 'ui'], ['tomaten', 'tomaat', 'cherrytomaten', 'trostomaten'],
+  ['biefstuk', 'runderbiefstuk'], ['courgette', 'courgettes']];
+// a deal word that turns the product into something else: aardappelsalade is no potato
+const DEAL_NOT = /^(salade|saus|soep|chips|kroket|snack|spread|smeersel|beleg|drink|sap|poeder|kruiden|mix)/;
+// a key matches from the start of a word of the deal, also across words ("kip filet" for kipfilet); short keys only as a whole word
+function dealHit(toks, key) {
+  const k = key.replace(/ /g, ''); if (!k) return false;
+  for (let i = 0; i < toks.length; i++) {
+    if (k.length < 4) { if (toks[i] === k || (toks[i].startsWith(k) && /^(s|en|n)$/.test(toks[i].slice(k.length)))) return true; continue; }
+    const s = toks.slice(i).join(''); if (!s.startsWith(k)) continue;
+    let used = 0, j = i; while (j < toks.length && used + toks[j].length <= k.length) used += toks[j++].length;
+    const rest = used === k.length ? '' : toks[j].slice(k.length - used); if (!DEAL_NOT.test(rest)) return true;
+  }
+  return false;
+}
+function dealKeys(x) {
+  const r = typeof x === 'string' ? { name: x } : (x || {}), names = [r.name, ...(r.kind === 'ingredients' ? ingVariants(r) : []), ...(x?.variety && typeof x.variety === 'string' ? [x.variety] : [])].filter(Boolean).map(dealNorm).filter(Boolean);
+  const keys = new Set(names);
+  for (const g of DEAL_SYN) if (g.some(m => names.some(n => dealHit(n.split(' '), m)))) g.forEach(m => keys.add(m));
+  return [...keys];
+}
+// the best deal for a pantry item or a name (lowest price, then the biggest discount); { all: true } gives every match
+function dealFor(x, o = {}) {
+  const item = typeof x === 'string' && L.byId[x] ? L.byId[x] : x, keys = dealKeys(item); if (!keys.length) return o.all ? [] : null;
+  // her own word first (kipfilet), a synonym (kip) only when nothing matches it
+  const own = new Set([typeof item === 'string' ? item : item?.name, ...(item?.kind === 'ingredients' ? ingVariants(item) : [])].filter(Boolean).map(dealNorm)), pool = dealsNow();
+  let hits = pool.filter(d => [...own].some(k => dealHit(d._t, k))); if (!hits.length) hits = pool.filter(d => keys.some(k => dealHit(d._t, k)));
+  hits = hits.sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) || ((b.was || 0) - (b.price || 0)) - ((a.was || 0) - (a.price || 0)));
+  return o.all ? hits : hits[0] || null;
 }
 
 // Use first: what goes off in the next 3 days, with recipes that use it
@@ -10437,6 +10679,7 @@ function fieldInner(kind, f, D) {
     case 'sleepclock': return span + sleepClockHTML(D);
     case 'linelist': { const l = String(v || '').split('\n').map(x => x.trim()).filter(Boolean); return span + `<div class="llines">${l.map((x, i) => `<div class="llrow"><span class="bx"></span><input class="finp" data-llk="${f.k}" data-lli="${i}" value="${esc(x)}" aria-label="Step ${i + 1}"><button type="button" class="iconbtn small" data-llx="${f.k}" data-lli="${i}" aria-label="Remove step ${i + 1}">${svg(P.x)}</button></div>`).join('')}<div class="llrow add"><span class="bx">+</span><input class="finp" data-lladd="${f.k}" placeholder="Add a step" enterkeyhint="done"></div></div>`; }
     case 'plate': return span + plateHTML(D);
+    case 'varstock': return vsCard(D, D._vsid);
     case 'url': return lab + `<div class="lurl"><input id="${id}" type="url" inputmode="url" data-k="${f.k}" value="${esc(v || '')}" placeholder="https://">${f.scan && !v ? `<button type="button" class="btn small primary" data-scanbc="${f.k}">Scan</button>` : ''}${f.paste && !v ? `<button type="button" class="btn small${f.scan ? '' : ' primary'}" data-pasteurl="${f.k}">Paste</button>` : ''}${v ? `<a class="iconbtn" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open link">${svg(P.link)}</a>` : ''}</div>`;
     case 'check': return `<button type="button" class="chip lcheck" data-chk="${f.k}" aria-pressed="${!!v}">${v ? svg(P.check) : ''}${esc(f.label)}</button>`;
     case 'pct': return span + levelHTML(leftOf({ left: v, fill: D.fill }), f.k);
@@ -10581,7 +10824,7 @@ const fxLab = f => noEmo(f.label || '') || 'Score';
 const FX_HEX = Object.fromEntries(VF_COLORS.map(([n, h]) => [norm(n), h]));
 // the field types that become a tile in the CHOICES grid, and the special ones that stay as they are
 const FX_GRID = f => ((f.type === 'select' || f.type === 'multi') && !f.seg) || f.type === 'rating';
-const FX_SPECIAL = new Set(['ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist']);
+const FX_SPECIAL = new Set(['ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist', 'varstock']);
 const fxKind = f => FX_GRID(f) ? 'grid' : f.type === 'check' ? 'yn' : f.type === 'num' ? 'num' : f.type === 'date' ? 'date' : f.type === 'photo' || f.type === 'pphoto' ? 'photo' : FX_SPECIAL.has(f.type) ? 'special' : 'card';
 // dates: a calendar card (month on a red band, the day big, the date in words); a tap opens the phone's own date picker
 const FX_FUT = /expir|best|\bdue\b|until|\bend\b|pay ?by|trial|remind|deadline|\bnext\b|return|valid|renew|frozen|plan/;
@@ -10897,7 +11140,7 @@ const guessChip = (kind, k, gs) => gs.length ? `<button type="button" class="chi
    prefs.forms[kind] = { order, show, more, hide }, so every device follows. The name always stays in front */
 L.formLocal = {};
 const formCfg = kind => (kind in L.formLocal ? L.formLocal[kind] : C?.prefs?.().forms?.[kind]) || null;
-const FORM_SPECIAL = ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys'];
+const FORM_SPECIAL = ['photo', 'sleepclock', 'plate', 'ilines', 'steplist', 'buys', 'varstock'];
 const kindLabel = kind => kind === 'closet' ? 'Closet pieces' : KINDS[kind]?.many || kind;
 const fedLabel = l => l.split(' (')[0].replace(/^[^\p{L}\p{N}]+\s*/u, '');
 // the fields of a form as she can arrange them: label, where the standard puts it, and whether it is locked in front
@@ -10986,6 +11229,7 @@ function openEditor(kind, id, preset = {}) {
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'ftx' && r) D._id = r.id;
+  if (kind === 'ingredients' && r) D._vsid = r.id;
   if (kind === 'fbills') { if (r) D._bid = r.id; if (!D.dayMode) D.dayMode = 'same'; }
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
@@ -11012,6 +11256,8 @@ function openEditor(kind, id, preset = {}) {
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
   const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
   const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
+  // amounts per variety (Aardappelen: Krieltjes 300 g, Kruimig 500 g): the item's total, In stock and the list follow
+  if (kind === 'ingredients') vsBind(sh, () => D, p => { Object.assign(D, p); for (const k of Object.keys(p)) redraw(k); });
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -11315,7 +11561,7 @@ function openEditor(kind, id, preset = {}) {
 }
 /* opening an item: a full page first (photo or colour field, three tiles with the key facts, tags, the details),
    then one big action. Editing is one tap away. Kinds with a page of their own (recipes) keep it. */
-const VIEW_SKIP = new Set(['photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow', 'fillAsked', 'pagePhoto', 'pagePhotos', 'draftName']);
+const VIEW_SKIP = new Set(['stockBy', 'photo', 'name', 'notes', 'url', 'link', 'deliverables', 'verdict', 'items', 'shot', 'orderNo', 'track', 'needsFill', 'fillMiss', 'fillHow', 'fillAsked', 'pagePhoto', 'pagePhotos', 'draftName']);
 function factOf(f, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (f.type === 'money') return eur(num(v)); if (f.type === 'date') return niceDate(v); if (f.type === 'rating') return scFmt(sc10(v)) + '/10';
@@ -11352,7 +11598,7 @@ function viewRecord(r) {
   const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${estOf(r, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(r, f.k)}</small></div>`).join('')}</div>` : ''}
-    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
+    <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}${r.kind === 'ingredients' && vsShow(r) ? vsCard(r, r.id) : ''}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}${r.kind === 'fbills' && r.dayMode === 'varies' ? `<div class="rvbest"><p class="bestsub">When it goes out · app estimate</p>${billEstHTML({ ...dataOf(r), _bid: r.id })}</div>` : ''}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}${estNote(r, f.k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
@@ -11360,6 +11606,7 @@ function viewRecord(r) {
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
     foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${r.kind === 'ideas' ? `<button class="btn" data-idea2soc="${r.id}">💡 To Social</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
+  if (r.kind === 'ingredients') vsBind(sh, () => L.byId[r.id] || r, async p => { const cur = L.byId[r.id] || r; await save(cur, p); const box = sh.querySelector('[data-vscard]'), nx = L.byId[r.id] || { ...cur, ...p }; if (box) box.outerHTML = vsCard(nx, r.id); const sb = sh.querySelector('.rvsub'); if (sb && KINDS.ingredients.sub(nx)) sb.textContent = KINDS.ingredients.sub(nx); });
   // swipe the card stack sideways for the next account
   if (r.kind === 'ftx') { let x0 = null; sh.addEventListener('pointerdown', e => { if (e.target.closest('[data-pcstack]')) x0 = e.clientX; }); sh.addEventListener('pointerup', async e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 40) return; sh._sw = Date.now(); const accs = fAccs().filter(a => !a.archived); if (accs.length < 2) return; const cur = L.byId[r.id], k = accs.findIndex(a => a.id === cur.account), nx = accs[(k + (dx < 0 ? 1 : accs.length - 1)) % accs.length]; try { await save(cur, { account: nx.id }); const box = sh.querySelector('.paycard'); if (box) box.outerHTML = payCard(L.byId[r.id]); } catch (err) { failed(err); } }); }
   sh.addEventListener('click', async e => {
@@ -22090,6 +22337,11 @@ function secCard(key) {
   return null;
 }
 return {
+  // the meal chooser (Dec 2026): amounts per variety, Build a plate, and the deals that run today at her shops
+  varStock: (item, variety) => { try { return varStock(item, variety); } catch (e) { console.error(e); return { amount: null, unit: '' }; } },
+  plateSheet: o => { try { return C ? plateSheet(o) : null; } catch (e) { console.error(e); return null; } },
+  dealsNow: () => { try { return C ? dealsNow() : []; } catch (e) { console.error(e); return []; } },
+  dealFor: (x, o) => { try { return C ? dealFor(x, o) : null; } catch (e) { console.error(e); return null; } },
   secCard: key => { try { return C && L.status === 'ok' ? secCard(key) : null; } catch (e) { console.error(e); return null; } },
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   ic: k => (IC[k] || P[k]) ? G(IC[k] || P[k]) : '',
@@ -22217,5 +22469,7 @@ return {
   }
 };
 })();
+// Build a plate, also as a plain function name for the meal chooser and the + menu
+window.plateSheet = o => window.LIFE?.plateSheet?.(o);
 // a tile or row that leads to a page also opens with Enter or Space, like a link
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t?.matches?.('[role="link"][data-act], [role="link"][data-jump]')) { e.preventDefault(); t.click(); } });
