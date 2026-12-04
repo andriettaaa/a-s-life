@@ -20,6 +20,7 @@
 <script src="config.js"></script>
 <script src="known.js"></script>
 <script src="life.js"></script>
+<script src="rd-shell.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script>if (window.ASLIFE_DEMO) document.write('<script src="demo.js"><\/script>');</script>
 <style>
@@ -650,6 +651,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 <link rel="stylesheet" href="rd-home-social.css">
 <link rel="stylesheet" href="rd-kitchen.css">
 <link rel="stylesheet" href="rd-mind-admin-trips.css">
+<link rel="stylesheet" href="rd-shell.css">
 </head>
 <body>
 <header class="top">
@@ -659,6 +661,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     <div class="spacer"></div>
     <button class="iconbtn dupbtn" id="dupBtn" hidden aria-label="Clean up duplicates" title="Clean up duplicates">🧹<b></b></button>
     <button class="iconbtn findbtn" id="findBtn" hidden aria-label="Search everything" title="Search everything (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="mebtn" id="meBtn" type="button" hidden aria-label="Me" title="Me"><span class="meinit"></span><span class="melabel">Me</span></button>
     <button class="btn primary" id="addBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="addlabel">Add piece</span></button>
   </div>
   <div class="wrap secwrap"><nav class="secbar" id="secBar" aria-label="Areas" hidden></nav><nav class="subbar" id="subBar" aria-label="Pages" hidden></nav><nav class="subbar sub2" id="sub2Bar" aria-label="More pages" hidden></nav></div>
@@ -757,11 +760,15 @@ const viewsShown = sec => { const h = NAV().views?.[sec]?.hidden || [], M = wind
   return [...(vs.length ? vs : viewsAll(sec).slice(0, 1)), secSettings(sec)]; };
 // the area a page belongs to: the one whose tabs hold it (Plan and Body borrow pages from older areas), else its prefix
 const OLD_AREAS = { care: 'plan', fit: 'plan', body: 'plan', wish: 'plan' };
-const secOf = v => { if (v === 'overview' || v === 'settings') return v; v = String(v); if (!v.includes('/')) return 'closet'; const own = SECTIONS.find(s => s.views?.some(x => x[0] === v)); if (own) return own.key; const pre = v.split('/')[0]; return SECTIONS.some(s => s.key === pre) ? pre : OLD_AREAS[pre] || pre; };
+const secOf = v => { if (SHELL_VIEWS.includes(v)) return v; if (v === 'overview' || v === 'settings') return v; v = String(v); if (!v.includes('/')) return 'closet'; const own = SECTIONS.find(s => s.views?.some(x => x[0] === v)); if (own) return own.key; const pre = v.split('/')[0]; return SECTIONS.some(s => s.key === pre) ? pre : OLD_AREAS[pre] || pre; };
 const isLife = v => !!window.LIFE?.has(v);
-const okView = v => v === 'overview' || v === 'settings' || VIEWS.some(x => x[0] === v) || isLife(v) || isSecSettings(v);
-const tabsFor = v => ['overview', 'settings'].includes(secOf(v)) ? [] : viewsShown(secOf(v));
-const openSection = k => { if (k === 'overview' || k === 'settings') return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k === 'plan' ? 'plan/overview' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
+// the redesign's shell pages (rd-shell.js): Sections and Me
+const SHELL_VIEWS = ['sections', 'me'];
+// old links by section name (#kitchen, #money, #care…) still open that part
+const SEC_LINKS = { board: 'overview', today: 'overview', agenda: 'plan/week', plan: 'plan/week', inbox: 'wish/inbox', life: 'plan/overview', kitchen: 'kitchen/today', money: 'money/today', finance: 'money/today', home: 'home/today', social: 'social/today', care: 'care/overview', body: 'body/today', mind: 'plan/mind', admin: 'plan/plans', wishes: 'wish/master', wish: 'wish/master' };
+const okView = v => v === 'overview' || v === 'settings' || SHELL_VIEWS.includes(v) || VIEWS.some(x => x[0] === v) || isLife(v) || isSecSettings(v);
+const tabsFor = v => ['overview', 'settings', ...SHELL_VIEWS].includes(secOf(v)) ? [] : viewsShown(secOf(v));
+const openSection = k => { if (k === 'overview' || k === 'settings' || SHELL_VIEWS.includes(k)) return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k === 'plan' ? 'plan/overview' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
 const HANGER = '<svg class="hanger" viewBox="0 0 64 40" aria-hidden="true"><path d="M28 7a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3V15L5 31.5c-2.2 1.4-1.2 4.5 1.4 4.5h51.2c2.6 0 3.6-3.1 1.4-4.5L32 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PH = HANGER.replace('class="hanger"', 'class="ph"');
 
@@ -1249,8 +1256,14 @@ function renderTabs() {
   const top = navSections().filter(s => s.key !== 'settings'), bottom = NAV().bottom?.length ? top.filter(s => NAV().bottom.includes(s.key)) : top.slice(0, BOTTOM_DEFAULT);
   const menuBtn = list => `<button data-menu aria-label="More" ${sec === 'settings' || !list.some(s => s.key === sec) ? 'aria-current="page"' : ''}>${icon(BURGER)}<span>More</span></button>`;
   // iPad and laptop have room for every section: Settings sits in the bar itself instead of behind More (hidden sections come back via Settings › Menu)
+  if (window.RDSHELL) {
+    // the redesign (DESIGN.md › Bottom bar): Board, two of her own picks, + and one more on phone and iPad; on the side bar the same four places on top, then every part
+    $('#tabsTop').innerHTML = RDSHELL.sideTop() + top.filter(s => !['overview', 'agenda'].includes(s.key)).map(btn).join('') + btn(SECTIONS.find(x => x.key === 'settings'));
+    $('#tabsBottom').innerHTML = RDSHELL.bar(); $('#tabsBottom').classList.add('rdbar'); $('#tabsBottom').style.gridTemplateColumns = '';
+  } else {
   $('#tabsTop').innerHTML = top.map(btn).join('') + btn(SECTIONS.find(x => x.key === 'settings')); $('#tabsBottom').innerHTML = bottom.map(btn).join('') + menuBtn(bottom);
   $('#tabsBottom').style.gridTemplateColumns = `repeat(${bottom.length + 1}, minmax(58px, 1fr))`;
+  }
   const bar = $('#secBar'), sub = $('#subBar');
   bar.hidden = !views.length;
   // tabs that share a group sit behind one button; the open group shows its own pages in a second row
@@ -1288,8 +1301,11 @@ function renderTabs() {
     const g2 = sub.querySelector('[aria-current="true"]'); if (g2 && !sub2.hidden) g2.after(sub2);
   } }
   for (const b of [bar, sub, sub2]) { const c = b.querySelector('[aria-current="true"]'); if (c && (c.offsetLeft < b.scrollLeft || c.offsetLeft + c.offsetWidth > b.scrollLeft + b.clientWidth)) b.scrollLeft = c.offsetLeft - 16; }
+  // with the shell, + opens the add sheet (what you can add here comes first in it); on phone and iPad the + sits in the bottom bar
+  if (window.RDSHELL) { $('#addBtn').hidden = !document.body.classList.contains('side'); $('#addBtn .addlabel').textContent = 'Add'; } else {
   $('#addBtn').hidden = sec === 'overview' || sec === 'settings' || isSecSettings(S.view);
   $('#addBtn .addlabel').textContent = sec === 'closet' ? 'Add piece' : sec === 'overview' ? 'Add' : window.LIFE.addLabel(S.view);
+  }
 }
 // a link like #money/spending?open=<id> (from a notification) opens the page and then that one record
 const splitOpen = h => { const m = /^(.*?)\?open=([\w-]+)$/.exec(h || ''); return m ? [m[1], m[2]] : [h, '']; };
@@ -1303,13 +1319,14 @@ function openPending() {
 const MOVED = { 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
 function go(v) {
   v = MOVED[v] || v; // pages that moved
+  if (!okView(v) && SEC_LINKS[v]) v = SEC_LINKS[v];
   if (!okView(v)) v = 'overview';
   S.view = v; pref.set('view', v); pref.set('view:' + secOf(v), v);
   try { history.replaceState(null, '', '#' + v); } catch {}
   $('#main').innerHTML = ''; render(); window.scrollTo(0, 0);
 }
 // a typed or pasted #page link opens that page without a reload
-window.addEventListener('hashchange', () => { const [v, oid] = splitOpen((location.hash || '').slice(1)), q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
+window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = !okView(v0) && SEC_LINKS[v0] ? SEC_LINKS[v0] : v0, q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
 // only the tab buttons: the view container carries data-view too
 document.addEventListener('click', e => { const b = e.target.closest('nav [data-view]'); if (b) go(b.dataset.view); });
 // the ☰ menu: what isn't in the bar you're looking at (hidden sections, or on a phone what's not in the bottom bar), then Settings
@@ -1333,6 +1350,7 @@ function render() {
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
   $('#addBtn').hidden = $('#findBtn').hidden = !signedIn;
+  { const me = $('#meBtn'); if (me) { me.hidden = !signedIn || !window.RDSHELL; if (signedIn && window.RDSHELL) { me.querySelector('.meinit').textContent = RDSHELL.initial(); me.setAttribute('aria-current', S.view === 'me' ? 'page' : 'false'); } } }
   { const n = signedIn ? (window.LIFE?.dupCount?.() || 0) : 0, b = $('#dupBtn'); if (b) { b.hidden = !n; b.querySelector('b').textContent = n > 99 ? '99+' : n; } }
   if (!signedIn) return;
   renderTabs();
@@ -1347,6 +1365,7 @@ function render() {
   }
   if (isSecSettings(S.view)) renderSettings(host);
   else if (isLife(S.view)) window.LIFE.render(host, S.view);
+  else if (SHELL_VIEWS.includes(S.view)) window.RDSHELL?.page(host, S.view);
   else ({ overview: renderOverview, settings: renderSettings, closet: renderRail, wishlist: renderRail, outfits: renderOutfits, calendar: renderCalendar, trips: renderTrips, stats: renderStats, todo: renderTodo })[S.view](host);
   if (S.view === 'settings' || isSecSettings(S.view)) setTimeout(() => decorateSettings(host), 0);
   S.sheetRefresh?.();
@@ -3018,10 +3037,10 @@ function renderSettings(host) {
   if (master) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
-    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu, hide what you don't use and pick what sits in the bar at the bottom of your phone (tick <b>Bottom bar</b>, up to five reads best). Hidden sections stay in the ☰ menu.</p>
+    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu and hide what you don't use. Board and + always sit in the bottom bar; you pick the other three.</p><div class="setbtns"><button class="btn small" type="button" data-rdeditbar>Edit the bottom bar</button></div>
       ${all.map((s, i) => `<div class="setrow"><span class="seti">${icon(s.icon)}</span><b>${esc(s.label)}</b><div class="spacer"></div>
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
-        <label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}
+        ${window.RDSHELL ? '' : `<label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>`}${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}
       <button class="chip link" data-nreset>Back to the standard menu</button>
       <p class="muted">Tabs and choice lists now live in each section, under its own Settings tab.</p></section>
     <section class="panel setpanel" id="set-names"><h3>Names and icons</h3><p class="muted">Give every section your own name and tap an icon to pick another. The menu, page titles and Settings use it on all your devices. Leave it empty for the standard name.</p>
@@ -5752,9 +5771,19 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- boot ---------- */
-$('#addBtn').addEventListener('click', () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'trips' ? openTripEditor(null) : openEditor(null, S.view === 'wishlist' ? { wish: true } : {}));
+const addHere = () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'trips' ? openTripEditor(null) : openEditor(null, S.view === 'wishlist' ? { wish: true } : {});
+// what + adds on the page you're on ('' on pages without their own add)
+const addHereLabel = () => { const sec = secOf(S.view); if (['overview', 'settings', ...SHELL_VIEWS].includes(sec) || isSecSettings(S.view)) return ''; if (sec === 'closet') return S.view === 'wishlist' ? 'Add a closet wish' : S.view === 'trips' ? 'Add a trip' : 'Add a closet piece'; const l = window.LIFE?.addLabel?.(S.view) || ''; if (l && l !== 'Add') return l; const t = $('#viewHost .viewhead h1')?.textContent.trim(); return t ? 'Add to ' + t : 'Add here'; };
+$('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() : addHere());
+$('#meBtn')?.addEventListener('click', () => go('me'));
+// what the shell (rd-shell.js) needs from here
+window.ASL = { S, go, render, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
+  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
+  closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
+    const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));
+    return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };
 S.fv = { closet: newFilter(pref.get('sort:closet', pref.get('sort', 'new'))), wishlist: newFilter(pref.get('sort:wishlist', 'new')) };
-const [h00, oid0] = splitOpen((location.hash || '').slice(1)), h0 = h00, h = MOVED[h0] || h0; PENDING_OPEN = oid0;
+const [h00, oid0] = splitOpen((location.hash || '').slice(1)), h0 = h00, h1 = MOVED[h0] || h0, h = !okView(h1) && SEC_LINKS[h1] ? SEC_LINKS[h1] : h1; PENDING_OPEN = oid0;
 // the app opens on the overview; a link with #page still opens that page
 S.view = okView(h) ? h : 'overview';
 

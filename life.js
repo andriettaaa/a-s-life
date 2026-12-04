@@ -20698,7 +20698,56 @@ for (const sec of SUGG_SECS) {
   const key = sec === 'plan' ? 'plan/overview' : sec + '/today', pg = PAGES[key], r0 = pg?.render; if (!r0) continue;
   pg.render = (h, ...a) => { const out = r0(h, ...a); try { h.querySelector(':scope > .suggwrap')?.remove(); const c = suggCardToday('secview', sec); if (c) { const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', c) : h.insertAdjacentHTML('afterbegin', c); } } catch (e) { console.error(e); } return out; };
 }
+/* ---------- the Sections page (DESIGN.md › Whole-app redesign › Sections): per part what goes on now, with her own photos ----------
+   { sub, cover } for a big photo card, { sub, photos } for a row of product photos, { sub, big } for a number. Only reads. */
+const scPic = r => { if (!r) return ''; const p = (KINDS[r.kind] && photoOf(r)) || r.photo || r.cover || [].concat(r.photos || [])[0] || ''; return p && typeof p === 'string' ? C.photoURL(p) : ''; };
+const scPics = (list, n = 4) => [...new Set(list.map(scPic).filter(Boolean))].slice(0, n);
+const scNew = list => [...list].sort((a, b) => (b.created || 0) - (a.created || 0));
+function secCard(key) {
+  const t = today();
+  if (key === 'kitchen') {
+    const ms = recs('meals').filter(m => m.date === t), dn = ms.find(m => inSlot(m, 'Dinner')) || ms[ms.length - 1];
+    const rec = dn && L.byId[[].concat(dn.recipe || [])[0]], rs = recs('recipes');
+    return { sub: dn ? `${titleOf(rec || dn)} ${inSlot(dn, 'Dinner') ? 'tonight' : 'today'}` : rs.length ? plural(rs.length, 'recipe') : 'Recipes, meals and groceries', cover: scPic(rec) || scPic(dn) || scPics(scNew(rs), 1)[0] || '' };
+  }
+  if (key === 'care') {
+    const rn = routineNow(), done = rn.list.filter(routineDone).length, prods = recs('beauty').filter(skinUsable);
+    return { sub: rn.list.length ? `${rn.label.toLowerCase()} routine · ${done} of ${rn.list.length}` : prods.length ? plural(prods.length, 'product') : 'Skin, hair, body and more', photos: scPics([...prods.filter(inRoutineUse), ...scNew(prods)]) };
+  }
+  if (key === 'money') {
+    if (!fAccs().length) return { sub: 'Spending, bills and pots' };
+    const st = fState(); if (st.noBal) return { sub: 'check your balance' };
+    return { big: moneyHidden() ? '€•••' : (st.perDay < 0 ? '−' : '') + eur(Math.abs(st.perDay)), sub: 'safe today' };
+  }
+  if (key === 'home') {
+    const ch = recs('chores'), due = ch.filter(c => choreDue(c) <= t).length;
+    return { sub: due ? plural(due, 'chore') + ' today' : ch.length ? 'all chores done' : 'Chores, plants and moving', cover: scPics(scNew([...recs('moodboard'), ...recs('inventory'), ...recs('plants'), ...recs('valuables')]), 1)[0] || '' };
+  }
+  if (key === 'social') {
+    const ps = recs('posts'), next = ps.filter(p => p.stage !== 'Posted' && p.date && p.date >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
+    const ideas = recs('cideas').length;
+    return { sub: next ? `post ${relDay(next.date)}${next.time ? ' ' + next.time : ''}` : ideas ? plural(ideas, 'idea') + ' to film' : 'Posts, ideas and deals', cover: scPic(next) || scPics(ps.filter(p => p.date).sort((a, b) => b.date.localeCompare(a.date)), 1)[0] || '' };
+  }
+  if (key === 'wishes') {
+    const ws = recs('wishes').filter(w => !w.bought && !w.archived && !/bought|passed/i.test(w.status || ''));
+    return { sub: ws.length ? plural(ws.length, 'other wish', 'other wishes') : 'Tech, home and more', photos: scPics(scNew(ws)) };
+  }
+  if (key === 'trips') {
+    const nt = nextTrip(), st = recs('stays');
+    return { sub: nt ? `${tripName(nt)} · ${tripWhen(nt)}` : 'next: none planned', cover: (nt && (scPic(nt) || scPic(nt.dest))) || scPics(scNew(st), 1)[0] || '' };
+  }
+  if (key === 'mind') {
+    const j = recs('journal').find(x => x.date === t);
+    return { sub: j ? 'checked in today' : 'check-in tonight' };
+  }
+  if (key === 'admin') {
+    const docs = recs('documents'), soon = docs.filter(d => d.expires && diffDays(t, d.expires) <= 60).length;
+    return { sub: `${soon} due · ${plural(docs.length, 'document')}` };
+  }
+  return null;
+}
 return {
+  secCard: key => { try { return C && L.status === 'ok' ? secCard(key) : null; } catch (e) { console.error(e); return null; } },
   freezerMeals: () => { try { return C ? freezerMeals() : []; } catch (e) { console.error(e); return []; } },
   icons: Object.fromEntries(Object.entries(P).filter(([k]) => !['plus', 'minus', 'left', 'right', 'x', 'check'].includes(k)).map(([k, v]) => [k, G(v)])),
   sections: SECTIONS.map(s => ({ key: s.key, label: s.label, icon: G(s.icon), groups: Object.fromEntries(Object.entries(s.groups || {}).map(([g, [l, ic]]) => [g, [l, G(ic)]])), subs: Object.fromEntries(Object.entries(s.subs || {}).map(([g, o]) => [g, Object.fromEntries(Object.entries(o).map(([k, [l, ic]]) => [k, [l, G(ic)]]))])), views: s.views.map(v => [vkey(s, v), v[1], G(v[2]), v[3] || '', v[4] || '', v[5] || '', v[6] || 0]) })),
@@ -20742,7 +20791,7 @@ return {
   shopPick: () => shopPick(),
   inboxCount: () => inboxOpen().length,
   addLink: () => addLinkSheet(),
-  icon: n => IC[n] || P[n] ? svg(IC[n] || P[n]) : '',
+  icon: n => P[n] ? svg(P[n]) : IC[n] ? svg(IC[n]) : '',
   // one part's card for 'Your top 4' on Today
   focusTile(k) { if (!C || (L.status === 'loading' && !L.all.length)) return ''; try { const X = k === 'wish' ? todayExtras().wishin : ''; if (k === 'wish') return X || wishTile(); const f = { care: careTile, fit: fitTile, mind: planTile, kitchen: kitchenTile, money: moneyTile, home: homeTile, social: socialTile }[k]; if (k === 'money') return moneyFocus(); return f ? f() : ''; } catch (e) { console.error(e); return ''; } },
   // every photo path the lists use, once they loaded fresh from Supabase (null until then)
