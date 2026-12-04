@@ -645,9 +645,9 @@ const NTUT_CATS = [['Nail art', ['French', 'Chrome', 'Aura', 'Ombré', 'Cat eye'
   ['Technieken', ['Vormen en vijlen', 'Apex', 'Capping', 'Drill gebruiken']], ['Removal', ['Soak off', 'Eraf drillen', 'Fill']], ['Prep', ['Nagelriemen', 'Dehydrator en primer']],
   ['Finish', ['Top coat', 'Glans', 'Matte']], ['Aftercare', ['Nagelgezondheid', 'Olie', 'Reparatie']], ['Producten', ['Reviews', 'Swatches', 'Unboxings']]];
 
-const DKS = [['water', '💧', 'Water', 'water'], ['bruis', '🫧', 'Bruiswater', 'water'], ['thee', '🍵', 'Thee', 'warm'], ['koffie', '☕', 'Koffie', 'warm'], ['matcha', '🍵', 'Matcha', 'warm'],
-  ['melk', '🥛', 'Melk', 'milk'], ['havermelk', '🥛', 'Havermelk', 'milk'], ['smoothie', '🥤', 'Smoothie', 'milk'], ['ijskoffie', '🧋', 'IJskoffie', 'milk'],
-  ['fris', '🥤', 'Frisdrank', 'less'], ['sap', '🧃', 'Sap', 'less'], ['alcohol', '🍷', 'Alcohol', 'less']];
+const DKS = [['water', '💧', 'Water', 'water'], ['bruis', '🫧', 'Sparkling water', 'water'], ['thee', '🍵', 'Tea', 'warm'], ['koffie', '☕', 'Coffee', 'warm'], ['matcha', '🍵', 'Matcha', 'warm'],
+  ['melk', '🥛', 'Milk', 'milk'], ['havermelk', '🥛', 'Oat milk', 'milk'], ['smoothie', '🥤', 'Smoothie', 'milk'], ['ijskoffie', '🧋', 'Iced coffee', 'milk'],
+  ['fris', '🥤', 'Soft drink', 'less'], ['sap', '🧃', 'Juice', 'less'], ['alcohol', '🍷', 'Alcohol', 'less']];
 const DK_GROUP = { water: ['Water', '#7fa6c9'], warm: ['Tea and coffee', '#c99a6b'], milk: ['Milk and smoothies', '#d8c7a8'], less: ['Cut back', '#d9707c'] };
 const dkOf = k => DKS.find(d => d[0] === k) || DKS[0];
 const nailDays = r => { if (!r?.date) return null; const off = r.off || recs('naillog').filter(x => x.date > r.date && x.what !== 'Care').map(x => x.date).sort()[0]; return off ? diffDays(r.date, off) : null; };
@@ -6486,6 +6486,8 @@ document.addEventListener('click', e => {
   const mv = e.target.closest?.('[data-trmove]'); if (mv) { const [pid, d] = mv.dataset.trmove.split('|'), p = L.byId[pid]; if (p) { const nx = addDays(d, 1); save(p, { skip: [...new Set([...[].concat(p.skip || []), d])], dates: [...new Set([...[].concat(p.dates || []), nx])], times: { ...(p.times || {}), [nx]: (p.times || {})[d] || p.time || '' } }).then(() => { C.toast('Moved to tomorrow'); C.render(); }); } }
 });
 // Today: what is planned today, at its time, with Start and Move to tomorrow; today's suggestions with Accept, Other, Skip
+// a morning or afternoon routine at night is missed: from the evening on it offers Tomorrow instead of Start
+const rtnMissed = o => { const m = hmToMin(o.time); return m != null && dpPart(nowMin()) === 'evening' && dpPart(m) !== 'evening'; };
 function rtnToday() {
   setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
   const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t), skipM = C.prefs().rtnSugSkip || [];
@@ -6493,7 +6495,7 @@ function rtnToday() {
   if (!l.length && !sm.length) return '';
   return `<section class="panel tblk trtn" data-tblk="routines"><div class="lph3"><h3 class="mh">Routines today</h3><button class="chip link" data-act="go" data-v="care/routines">All ›</button></div>
     ${l.map(o => o.sug ? `<div class="trrow sug"><span>✨ ${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>suggestion${o.time ? ' · ' + esc(o.time) : ''}</small></span>${sugBtns(o.p.id)}</div>`
-      : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, o.r.cycle ? nightLabel(cycNight(o.r, t)) : '', `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb"><button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button><button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
+      : `<div class="trrow ${o.done ? 'done' : ''}"><span>${rtnEmo(o.r)} <b>${esc(titleOf(o.r))}</b><small>${esc([o.time, o.r.cycle ? nightLabel(cycNight(o.r, t)) : '', `±${rtnMins(o.r)} min`, o.done ? 'done ✓' : rtnMissed(o) ? 'missed' : ''].filter(Boolean).join(' · '))}</small></span>${o.done ? '' : `<span class="trb">${rtnMissed(o) ? '' : `<button type="button" class="btn small primary" data-trstart="${o.p.id}|${t}">▶ Start</button>`}<button type="button" class="btn small" data-trmove="${o.p.id}|${t}">Tomorrow</button></span>`}</div>`).join('')}
     ${mg.map(m => `<div class="trrow sug"><span>🔗 <b>Put ${esc(titleOf(m.inner))} in ${esc(titleOf(m.outer))}?</b><small>Both are in your ${m.part}: then it is one routine</small></span><span class="sugbtns"><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" aria-label="Combine">✓</button><button type="button" data-trmerge="${m.inner.id}|${m.outer.id}" data-no="1" aria-label="Keep apart">✕</button></span></div>`).join('')}
     ${sm.map(m => `<div class="trrow sug"><span>✨ 🍽 <b>${esc(titleOf(m))}</b><small>${esc(m.slot || 'Meal')} suggestion</small></span>${sugBtns(m.id)}</div>`).join('')}</section>`;
 }
@@ -10052,7 +10054,7 @@ function todayExtras() {
     out.bills = card('bills', 'Bills · 7 days', occ.map(o => row(`${esc(o.bill.emoji || itemEmo({ ...o.bill, kind: 'fbills' }))} ${esc(o.bill.name || 'Bill')}`, hid ? '€•••' : `${o.date === t ? 'today' : dayName(o.date)} · ${eur(o.amount)}`, 'data-act="go" data-v="money/spending"')), `<span class="muted">${hid ? '' : eur(sum)}</span>`); } catch { out.bills = ''; }
   try { const y = addDays(t, -1), sl = sleepOn(t) ?? sleepOn(y), st = stepsOn(t) ?? stepsOn(y), md = nlOn(t)?.mood, mon = weekMon(t), wo = recs('workouts').filter(w => w.date >= mon && w.date <= addDays(mon, 6)), wd = wo.filter(w => w.done).length, wg = Math.max(wo.length, num(C?.prefs?.().fitweek?.goal) || 3);
     const wn = waterOn(t)?.glasses || 0, wgoal = Number(C?.prefs?.().waterGoal) || 8;
-    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md || '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
+    const tiles = [[svg(P.moon), sl != null ? `${hoursHM(sl)}` : '–', 'sleep', 'care/sleep'], [svg(P.run), st != null ? kfmt(st) : '–', 'steps', 'body/today'], [svg(P.sparkle), md ? enL(md) : '–', 'mood', 'plan/mind'], [svg(P.dumbbell), `${wd}/${wg}`, 'workouts', 'fit/workouts']];
     out.nums = `<div class="tnums" data-tblk="nums">${tiles.map(([e, v, l, go]) => `<button type="button" class="tnum" data-act="go" data-v="${go}"><span class="ring">${e}</span><b>${esc(String(v))}</b><small>${l}</small></button>`).join('')}</div>`; } catch { out.nums = ''; }
   try { const ord = recs('orders'), way = ord.filter(o => ['Ordered', 'Shipped'].includes(o.status || 'Ordered')), back = ord.filter(o => o.status === 'Delivered' && o.returnBy && o.returnBy >= t).sort((a, b) => a.returnBy.localeCompare(b.returnBy));
     out.orders = card('orders', 'On the way', [...way.slice(0, 3).map(o => row(`📦 ${esc(o.shop || '')} · ${esc(o.name || '')}`, o.expected ? (o.expected === t ? 'today' : dayName(o.expected)) : '', `data-act="open" data-id="${o.id}"`)), ...back.slice(0, 2).map(o => row(`↩️ ${esc(o.name || '')}`, 'return by ' + shortDate(o.returnBy), `data-act="open" data-id="${o.id}"`))]); } catch { out.orders = ''; }
@@ -10479,7 +10481,10 @@ function reportHTML(r) {
 function reportsPage(host) {
   if (!L.repChecked) { L.repChecked = true; ensureReports().then(() => { if (C.view() === 'plan/reports') reportsPage(host); }); }
   const open = L.repOpen && L.byId[L.repOpen];
-  const f = L.repType || 'week', list = recs('reports').filter(r => r.type === f).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
+  // one report per period: older copies of the same week or month (same key) step aside for the newest
+  const f = L.repType || 'week', newest = {};
+  for (const r of recs('reports').filter(r => r.type === f)) { const k = r.key || r.id, o = newest[k], c = String(r.made || '').localeCompare(String(o?.made || '')); if (!o || c > 0 || (!c && (r.created || 0) > (o.created || 0))) newest[k] = r; }
+  const list = Object.values(newest).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
   const card = r => { const key = (k, l) => r.secs?.find(s => s.k === k)?.stats.find(s => s.label === l); const bits = [key('money', 'Spent'), key('move', 'Workouts done'), key('mind', 'Mood')].filter(x => x && x.v != null).map(fmtStatL);
     return `<button class="lrow rpcard" data-repopen="${r.id}"><span class="lmain"><b>${esc(r.name)}</b><span>${esc(bits.join(' · ') || 'Open the report')}</span></span>${r.note ? '<span class="chip small">note</span>' : ''}</button>`; };
   host.innerHTML = `<div class="viewhead"><h1>Reports</h1><span class="sub">Your weeks and months in numbers</span></div>
@@ -14106,6 +14111,8 @@ async function dpSave(d, patch) {
 }
 const dpPart = (min, d = today()) => min == null ? null : min < 12 * 60 ? 'morning' : min < 18 * 60 ? 'midday' : 'evening';
 const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+// from an hour before bedtime the day winds down: cards that ask for action today (move, focus) step aside
+const windDown = (d = today()) => nowMin() >= bedOn(d) - 60;
 function dayPlan(d = today()) {
   const t = dayType(d), w = wakeOn(d), bed = bedOn(d), st = dpState(d), skip = new Set(st.skip || []), at = st.at || {};
   const nl = nlOn(d) || {}, eaten = new Set([].concat(nl.meals || [])), out = [];
@@ -14166,7 +14173,7 @@ function dayPlan(d = today()) {
       for (const r of open) await toggleDay(r); for (const e of openX.filter(e => e.toggle)) await e.toggle(); if (keyed(openX).length) await dpSave(d, { done: [...new Set([...ticked, ...keyed(openX).map(e => e.key)])] }); } });
   }
   // mood and energy, one tap in the evening; the week review on Sunday
-  try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${nl.mood} · energy ${String(nl.energy).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
+  try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${enL(nl.mood)} · energy ${String(enL(nl.energy)).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
     if (fromISO(d).getDay() === 0) add({ key: 'weekreview', min: 19 * 60, label: 'Week-review', sub: 'your week in numbers and one focus', done: !!(intentNow() && intentNow().week > weekMon(d)), type: 'review', act: () => weekReview() }); } catch {}
   // nails: cuticle oil morning and evening, and the fill when your set is old enough
   try {
@@ -14186,10 +14193,11 @@ function dayPlan(d = today()) {
       let r = out.find(x => x.key === 'routine:' + part);
       if (!r) { const extras = []; add({ key: 'routine:' + part, min: { Morning: w + 15, Afternoon: 14 * 60 + 30, Evening: bed - 40 }[part], label: part + ' routine', type: 'routine', steps: [], extras,
         act: async () => { const o = extras.filter(e => !e.done); for (const e of o.length ? o : extras) await e.toggle?.(); } }); r = out[out.length - 1]; if (r.skipped) continue; }
-      r.extras ||= []; const names = new Set((r.steps || []).map(x => norm(x.name)));
+      // a habit the routine already holds as a step (Eat breakfast and Breakfast, Ochtendstretch 5 min) is not a second step
+      r.extras ||= []; const names = [...(r.steps || []).map(x => dayCanon(x.name)), ...r.extras.map(e => dayCanon(e.name))];
       for (const x of l) {
         const i = out.indexOf(x); if (i >= 0) out.splice(i, 1);
-        if (x.type === 'habit' && names.has(norm(x.label))) continue;
+        if (x.type === 'habit' && names.some(c => canonSame(c, dayCanon(x.label)))) continue;
         const k = kindOf(x); r.extras.push({ key: x.key, name: `${EMO[k]} ${x.type === 'sup' ? 'Supplements' : x.label}`, done: !!x.done, cat: k,
           toggle: async () => { if (x.act) await x.act(); else { const q = KINDS[x.rec?.kind]?.quick?.(x.rec); if (q) await q.act(); } } });
       }
@@ -14267,7 +14275,7 @@ function dayPlanHTML(head = true, mode = '') {
     const fin = done.filter(x => inPart(x) || (isNow && x.min == null));
     return `<div class="dppane" data-dppane="${k}" ${k === tab ? '' : 'hidden'}>
       ${mode === 'rest' ? '' : `${isNow && nu ? hero(nu) : ''}${isNow ? bar : ''}`}${C.outfitPart?.(k) || ''}
-      ${tiles.length ? `<div class="dptiles">${tiles.map(x => dpTile(x, now)).join('')}</div>` : isNow && nu ? '' : `<p class="lnone dpempty">${fin.length ? `Done for the ${label.toLowerCase()} 🎉` : 'Nothing planned.'}</p>`}
+      ${tiles.length ? `<div class="dptiles">${tiles.map(x => dpTile(x, now)).join('')}</div>` : isNow && nu ? (mode === 'rest' ? `<p class="lnone dpempty">Only <b>${esc(nu.label)}</b> is left now. It is at the top of Today.</p>` : '') : `<p class="lnone dpempty">${fin.length ? `Done for the ${label.toLowerCase()} 🎉` : 'Nothing planned.'}</p>`}
       ${isNow && loose.length ? `<p class="dsub">Today, any time</p><div class="dptiles">${loose.map(x => dpTile(x, now)).join('')}</div>` : ''}
       ${fin.length ? `<details class="dpdone"><summary><span>✓ Done</span><i>${fin.length}</i></summary><div class="dptiles">${fin.map(x => dpTile(x, now)).join('')}</div></details>` : ''}
     </div>`;
@@ -14374,10 +14382,14 @@ function dpSheet(key, mode = '') {
     : x.type === 'sup' ? `<div class="lwrap dpsteps">${x.sups.map(o => tick(o.sp.name || 'Supplement', o.on, `data-dpsup="${o.sp.id}" data-t="${o.tm}"`)).join('')}</div>` : '';
   const pantry = x.type === 'meal' && !x.done ? (() => { const l = pantryNow(); return l.length ? `<p class="dsub">From your stock</p><input class="finp dpfind" type="search" placeholder="Search your stock" aria-label="Search your stock" data-dpfind><div class="dpgrid" data-dpgrid>${l.slice(0, 40).map(r => `<button type="button" class="dkt" data-dping="${r.id}" data-n="${esc(norm(r.name))}"><b>${foodEmo(r.name)}</b>${esc(r.name)}${cntOf(r) != null ? `<small>${esc(unitShort(cntOf(r), unitOf(r)))}</small>` : ''}</button>`).join('')}</div>` : ''; })() : '';
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
-  const sh = C.sheet({ title: x.label, body: `<p class="lnone">${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
+  let changed = false;
+  const sh = C.sheet({ onClose: () => { if (changed) setTimeout(() => C.render(), 0); }, title: x.label, body: `<p class="lnone" data-dphead>${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
     <div class="dpbar">${x.type === 'water' ? '' : x.done ? '<button class="btn" data-dpundo>Not done after all</button>' : `<button class="btn primary" data-dpdone>✓ ${doneLabel}</button>`}${other}${x.skipped ? '<button class="btn" data-dpunskip>Do not skip</button>' : x.done ? '' : '<button class="btn" data-dpskip>Skipped</button>'}${x.done ? '' : '<button class="btn" data-dplater>Later ▾</button>'}</div>
     <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><div class="lfield"><span>Pick a day</span>${dateTileHTML({ attrs: `data-dppick min="${addDays(d, 1)}"`, ph: 'Pick a day' })}</div></div>` });
-  const close = msg => { C.closeSheet(); if (msg) C.toast(msg); C.render(); };
+  const close = msg => { changed = false; C.closeSheet(); if (msg) C.toast(msg); C.render(); };
+  // a ticked step counts at once in the sheet's header ("3 of 17"), and the day behind it catches up when the sheet closes
+  const recount = () => { changed = true; const el = sh.querySelector('[data-dphead]'), all = sh.querySelectorAll('.dpsteps .lquick'); if (!el || !all.length) return;
+    el.textContent = el.textContent.replace(/\b\d+ of \d+\b/, `${sh.querySelectorAll('.dpsteps .lquick.on').length} of ${all.length}`); };
   if (mode === 'later') sh.querySelector('.dplater').hidden = false;
   if (mode === 'other') { const b = sh.querySelector('[data-dpother], [data-dpopen], [data-dpgo]'); if (b && x.type !== 'meal') setTimeout(() => b.click(), 0); }
   const toDay = async nd => {
@@ -14396,10 +14408,10 @@ function dpSheet(key, mode = '') {
     else if (b.hasAttribute('data-dpgo')) { C.closeSheet(); C.go(x.go); }
     else if (b.hasAttribute('data-dpother')) { C.closeSheet(); const m = recs('meals').find(m => m.date === d && m.slot === x.slot); m ? openEditor('meals', m.id) : openEditor('meals', null, { date: d, slot: x.slot }); if (!x.done) x.act?.(); }
     else if (b.dataset.dping) { const ing = L.byId[b.dataset.dping]; if (ing) { C.closeSheet(); mealFromPantry(x, ing); } }
-    else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
-    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } }
+    else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
+    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } recount(); }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
   });
   sh.addEventListener('change', e => { if (e.target.matches('[data-dppick]') && e.target.value) toDay(e.target.value); });
@@ -15067,7 +15079,7 @@ function calPageInner(host) {
 function calSideHTML(c, byDay) {
   const t = today(), d = c.date || t, l = (byDay[d] || []).slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   const item = e => `<button type="button" class="calsrow cal-${e.cat}" data-cal="${esc(e.id)}"><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(e.time ? e.time.slice(0, 5) : e.sub || '')}</small></button>`;
-  let up = []; try { up = calEvents(t, addDays(t, 13)).filter(e => e.cat !== 'money' && e.date > t && (e.imp || e.time)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 6); } catch {}
+  let up = []; try { up = calEvents(t, addDays(t, 13)).filter(e => e.cat !== 'money' && e.date > t && !/^(rtn|aft):/.test(e.id) && (e.imp || e.time)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 6); } catch {}
   let bills = []; try { bills = fOccs(t, addDays(t, 6)).filter(o => !o.paid && !o.skipped).slice(0, 4); } catch {}
   return `<aside class="calside"><section class="panel"><h3 class="mh">${esc(d === t ? 'Today' : calDayLabel(d))}</h3>${l.length ? l.map(item).join('') : '<p class="lnone">Nothing on this day.</p>'}</section>
     ${up.length ? `<section class="panel"><h3 class="mh">Coming up</h3>${up.map(e => `<button type="button" class="calsrow cal-${e.cat}" data-cal="${esc(e.id)}"><span class="caldot"></span><span>${esc(e.title)}</span><small class="muted">${esc(dayName(e.date))}${e.time ? ' ' + esc(e.time.slice(0, 5)) : ''}</small></button>`).join('')}</section>` : ''}
@@ -18233,6 +18245,7 @@ document.addEventListener('click', e => { const b = C && e.target.closest?.('[da
 
 // on Today: steps, the walk suggestion and the desk break in one small card
 function moveToday() {
+  if (windDown()) return '';
   const t = today(), hasSteps = recs('nlog').some(r => r.steps != null && r.steps !== '' && r.date >= addDays(t, -14));
   const rows = [deskCard(), walkNudge(t), walkSugRows(t)].join('');
   if (!hasSteps && !rows) return '';
@@ -19664,7 +19677,7 @@ document.addEventListener('submit', async e => { if (!e.target.matches?.('[data-
 
 /* ---- Today hooks and taps ---- */
 { const o = todayExtras; todayExtras = () => { const out = o();
-  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + tpFocusBar(); } catch (e) { console.error(e); }
+  try { const lv = tpLeaveCards(), ld = tpLoadCard(); out.routines = lv + ld + (out.routines || '') + (windDown() ? '' : tpFocusBar()); } catch (e) { console.error(e); }
   try { const r = tpReadyCard(), d = tpDoneCard(); if (r || d) out.mind = r + d + (out.mind || ''); } catch (e) { console.error(e); }
   try { if (tpHome()) { setTimeout(() => tpGeocode().catch(() => {}), 800); tpLeaveSync(); } } catch (e) { console.error(e); }
   return out; }; }

@@ -150,15 +150,15 @@ button.lrow.lmain, .lrow > .lmain:only-child { padding-left: 12px; }
 .dtitle svg { width: 20px; height: 20px; color: var(--accent); }
 .dtitle h2 { font-size: 19px; }
 .dline { margin: 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
-.dline span { color: var(--muted); flex: none; }
-.dline b { font-weight: 600; text-align: right; min-width: 0; }
+.dline span { color: var(--muted); flex: 0 1 auto; min-width: 0; }
+.dline b { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .dsub { margin: 2px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .dpic { border: 0; padding: 0; background: var(--stage); border-radius: 12px; overflow: hidden; display: block; width: 100%; }
 .dlook { aspect-ratio: 4 / 3; position: relative; }
 .dlook > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dlook .board { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: auto; aspect-ratio: 3 / 4; border-radius: 0; background: none; }
-.dpieces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; }
-.dpieces img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--surface); border-radius: 8px; }
+.dpieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+.dpieces img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--surface); border-radius: 8px; min-width: 0; overflow: hidden; display: block; }
 .dbtns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lwater.small { gap: 10px; }
 .lwater.small .iconbtn { width: 38px; height: 38px; }
@@ -1876,6 +1876,7 @@ details.room { border-top: 1px solid var(--line); padding: 10px 0; } details.roo
 .dptabs button[data-dptab="morning"] { background: linear-gradient(160deg, #f2b66d, #e08a4f) !important; }
 .dptabs button[data-dptab="midday"] { background: linear-gradient(160deg, #8fb6d8, #b9d3ea) !important; color: #12304f !important; }
 .dptabs button[data-dptab="midday"]:not([aria-selected="true"]) { opacity: .85; }
+.dptabs button[data-dptab="morning"] { color: #4a2510 !important; } .dptabs button[data-dptab="morning"]:not([aria-selected="true"]) { opacity: .85; }
 .dptabs button[data-dptab="evening"] { background: linear-gradient(160deg, #3a4a78, #232f52) !important; }
 .dptabs button[data-dptab="ov"] { background: color-mix(in srgb, var(--ink) 18%, var(--surface)) !important; color: var(--ink) !important; }
 .dptabs button[aria-selected="true"] { flex: 2 1 0; opacity: 1; font-size: 13.5px !important; font-weight: 800; }
@@ -2184,6 +2185,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 }
 /* tabs per device: iPhone four icon tabs + underlined pages; iPad portrait one icon row */
 .secbar.mobtabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 6px 0 2px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: visible; }
+.secbar.mobtabs[hidden] { display: none !important; }
 .secbar.mobtabs button { display: grid; justify-items: center; gap: 2px; padding: 7px 2px; border: 0; border-radius: 14px; background: none; font-size: 11.5px; color: var(--muted); min-width: 0; }
 .secbar.mobtabs button .mtico { font-size: 19px; line-height: 1; }
 .secbar.mobtabs button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -2455,9 +2457,9 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .twish { flex: 1 0 84px; width: auto; } .twish img { width: 100%; height: auto; aspect-ratio: 84 / 108; max-height: 240px; }
 @media (min-width: 1100px) { .twish { flex-basis: 96px; width: auto; } .twish img { width: 100%; height: auto; } }
 /* outfit pieces: one tidy row (or two even rows), never a lone piece on its own row */
-.dpieces:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, 1fr); }
-.dpieces:has(> :last-child:nth-child(4)) { grid-template-columns: repeat(4, 1fr); }
-.dpieces:has(> :last-child:nth-child(5)) { grid-template-columns: repeat(5, 1fr); }
+.dpieces:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dpieces:has(> :last-child:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dpieces:has(> :last-child:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dpieces:has(> :only-child) { grid-template-columns: minmax(0, 220px); justify-content: center; }
 /* grouped lists: small groups share a row and stretch, so a page of one-card groups is not a tall single column */
 @media (min-width: 700px) {

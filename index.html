@@ -751,7 +751,7 @@ const secOf = v => { if (v === 'overview' || v === 'settings') return v; v = Str
 const isLife = v => !!window.LIFE?.has(v);
 const okView = v => v === 'overview' || v === 'settings' || VIEWS.some(x => x[0] === v) || isLife(v) || isSecSettings(v);
 const tabsFor = v => ['overview', 'settings'].includes(secOf(v)) ? [] : viewsShown(secOf(v));
-const openSection = k => { if (k === 'overview' || k === 'settings') return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
+const openSection = k => { if (k === 'overview' || k === 'settings') return go(k); const jump = SECTIONS.find(s => s.key === k)?.to; if (jump) return go(jump); const last = pref.get('view:' + k, k === 'closet' ? 'closet' : k === 'plan' ? 'plan/overview' : k + '/today'), vs = viewsShown(k); go(vs.some(v => v[0] === last) ? last : vs[0][0]); };
 const HANGER = '<svg class="hanger" viewBox="0 0 64 40" aria-hidden="true"><path d="M28 7a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3V15L5 31.5c-2.2 1.4-1.2 4.5 1.4 4.5h51.2c2.6 0 3.6-3.1 1.4-4.5L32 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PH = HANGER.replace('class="hanger"', 'class="ph"');
 
@@ -1207,6 +1207,8 @@ function mobTabs(sec, views, bar, sub, sub2) {
   bar.style.gridTemplateColumns = `repeat(${def.length}, minmax(0, 1fr))${hasTd ? ' 30px' : ''}${gear ? ' 30px' : ''}`; bar.classList.toggle('many', def.length > 5);
   if (hasTd) bar.insertAdjacentHTML('beforeend', `<button data-view="${tdv}" class="mobextra todobadge" aria-current="${S.view === tdv}" aria-label="${tdn ? tdn + ' to fill in' : sgc + ' suggestions to check'}"><span class="mtico">${lico('check')}</span><span class="mtn">${tdn || '✨'}</span></button>`);
   if (gear) bar.insertAdjacentHTML('beforeend', `<button data-view="${gear[0]}" class="mobextra" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings"><span class="mtico">${lico('gear')}</span></button>`);
+  // a section without own tabs (Today, Settings) shows no empty pill under the top bar
+  if (!bar.children.length) bar.hidden = true;
   // the open group's pages: pages that share a merge or a sub-group show as one button, their own pages in a row under it
   const mg = window.LIFE?.merges || {}, subs = SECTIONS.find(x => x.key === sec)?.subs || {}, g = groups[cur] || [];
   const keyOf = v => v[4] && subs[v[3]]?.[v[4]] ? 's:' + v[4] : v[5] && mg[v[5]] ? 'm:' + v[5] : 'v:' + v[0];
@@ -2711,7 +2713,7 @@ function closetTile() {
       <div class="dbtns"><button class="btn small primary" data-wxwear>Wear this today</button>${wp.count > 1 ? '<button class="btn small" data-wxnext>Another</button>' : ''}</div></div>` : '';
   return `${pic ? `<button class="dpic" data-overday="${t}" aria-label="Open today's outfit">${pic}</button>` : ''}
     ${off.includes('outfit') ? '' : `<p class="dline"><span>Today’s outfit</span><b>${o ? esc(o.name || 'Saved outfit') : ids.length ? `${ids.length} piece${ids.length === 1 ? '' : 's'}` : 'Nothing planned yet'}</b></p>`}
-    <div class="dbtns">${off.includes('outfit') ? '' : `<button class="btn small" data-overday="${t}">${rec ? 'Change outfit' : 'Pick today’s outfit'}</button>`}${inbox ? `<button class="chip link" data-overgo="closet">${inbox} new in your inbox</button>` : ''}</div>${wpick}`;
+    <div class="dbtns">${off.includes('outfit') || (!rec && new Date().getHours() >= 18) ? '' : `<button class="btn small" data-overday="${t}">${rec ? 'Change outfit' : 'Pick today’s outfit'}</button>`}${inbox ? `<button class="chip link" data-overgo="closet">${inbox} new in your inbox</button>` : ''}</div>${wpick}`;
 }
 // your order and hidden cards live in prefs.dash, so they're the same on every device; new areas join at the end
 function dashCards() {
@@ -3290,7 +3292,8 @@ function quickAction(k) {
   else if (k === 'shopday') { go('kitchen/groceries'); setTimeout(() => window.LIFE?.shopPick?.(), 300); }
   else if (k === 'eat') window.LIFE?.chooser?.();
   else if (k === 'inbox') go('wish/inbox');
-  else if (k === 'outfit') { if (S.view !== 'overview') go('overview'); setTimeout(() => document.querySelector('.wxpick, [data-overday]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }
+  // the outfit picker opens at once: today's outfit, or from 18:00 the one for tomorrow
+  else if (k === 'outfit') openDay(new Date().getHours() >= 18 ? addDaysIso(today(), 1) : today());
 }
 // Today's cards in columns: in your order, each card under the shortest column, so short cards leave no empty space
 function packDash(el) {
@@ -3352,14 +3355,13 @@ const TOP_PARTS = [['wish', 'Wishes + inbox', 'wish/master', 'heart'], ['closet'
 const topPicks = () => { const l = [].concat(S.prefs.todayTop || ['wish', 'closet', 'money', 'kitchen']).filter(k => TOP_PARTS.some(p => p[0] === k)); return l.slice(0, 4); };
 const lico = n => window.LIFE?.icon?.(n) || '';
 function devTodaySheet() {
-  const name = deviceName(), body = () => { const d = devT(), ord = devOrder(), on = (k, v, cur, label) => `<button type="button" class="chip" data-dev="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${label}</button>`;
+  const name = deviceName(), body = () => { const d = devT(), ord = devOrder(), on = (k, v, cur, label) => `<button type="button" data-dev="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${label}</button>`;
     return `<p class="muted">Only for this ${esc(name)}. Your other devices keep their own choice.</p>
       <p class="dsub">Order and on or off</p><div class="devlist">${ord.map((k, i) => `<div class="devrow ${devVis(k) ? '' : 'off'}"><span class="devgrip" aria-hidden="true">⠿</span><b>${esc(TODAY_BLOCKS.find(b => b[0] === k)[1])}</b><span class="spacer"></span><button type="button" class="iconbtn small" data-devmv="${k}" data-d="-1" aria-label="Up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-devmv="${k}" data-d="1" aria-label="Down" ${i < ord.length - 1 ? '' : 'disabled'}>↓</button><label class="settog"><input type="checkbox" data-devvis="${k}" ${devVis(k) ? 'checked' : ''}> On</label></div>`).join('')}</div>
       <p class="dsub">Your top 4 (on every device)</p><div class="lwrap"><button type="button" class="chip" data-toppick2>⭐ ${esc(topPicks().map(k => TOP_PARTS.find(p => p[0] === k)[1]).join(', ') || 'Pick')}</button></div>
-      <p class="dsub">Tiles per section (under Overview)</p><div class="lwrap"><button type="button" class="chip" data-devblock="tiles" aria-pressed="${!devOff('tiles')}">🧩 Tiles</button></div>
-      <p class="dsub">Affirmation cards: size</p><div class="lwrap">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => on('affSize', v, d.affSize || '', l)).join('')}</div>
-      <p class="dsub">Number of cards</p><div class="lwrap">${[1, 2, 3].map(v => on('affCount', v, d.affCount || '', String(v))).join('')}</div>
-      <button type="button" class="chip link" data-devreset>Back to default</button>`; };
+      <p class="dsub">Affirmation cards: size</p><div class="seg" role="group" aria-label="Affirmation size">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => on('affSize', v, d.affSize || 'm', l)).join('')}</div>
+      <p class="dsub">Number of cards</p><div class="seg" role="group" aria-label="Number of cards">${[1, 2, 3].map(v => on('affCount', v, d.affCount || 1, String(v))).join('')}</div>
+      <p><button type="button" class="chip link" data-devreset>Back to default</button></p>`; };
   const sh = sheet({ title: 'Today on this ' + name, body: `<div data-devbody>${body()}</div>` });
   const put = d => { try { localStorage.setItem('dev:today', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
   sh.addEventListener('click', e => {
