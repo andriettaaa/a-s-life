@@ -1316,7 +1316,10 @@ const KINDS = {
       F('name', 'Name', 'text', { half: 1, main: 1 }), F('amount', 'Amount', 'money', { half: 1, main: 1 }),
       F('cadence', 'When do you pay', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly', 'After shipping'], keep: 1, show: o => ({ 'Every N months': 'Every few months', 'After shipping': '30 days after shipping' })[o] || o, main: 1 }),
       F('every', 'Every how many', 'num', { half: 1, main: 1, when: D => ['Every N months', 'Weekly'].includes(D.cadence) }),
+      F('amtrange', 'Amount so far', 'info', { main: 1, html: billAmtHTML, when: D => D.cadence !== 'After shipping' && billEst({ ...(D._bid ? L.byId[D._bid] : {}), ...D, id: D._bid || '' }).na >= 2 }),
       F('anchor', 'Next payment', 'date', { half: 1, main: 1, when: D => D.cadence !== 'After shipping' }),
+      F('dayMode', 'When does it go out?', 'select', { options: ['same', 'varies'], keep: 1, seg: 1, main: 1, show: o => o === 'varies' ? 'It varies' : 'Same day each month', when: D => D.cadence !== 'After shipping' }),
+      F('dayEst', 'App estimate', 'info', { main: 1, dep: 'dayMode', html: billEstHTML, when: D => D.dayMode === 'varies' && D.cadence !== 'After shipping' }),
       F('shipped', 'Shipped on (pay 30 days later)', 'date', { half: 1, main: 1, when: D => D.cadence === 'After shipping' }),
       F('from', 'Money comes from', 'acctiles', { pots: 1, main: 1 }),
       F('emoji', 'Emoji', 'text', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
@@ -1324,7 +1327,7 @@ const KINDS = {
       F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('tags', 'Tags', 'multi', { options: ['work', 'shared', 'cancel soon', 'yearly check'], when: D => [].concat(D.tags || []).length > 0 || !!(window.HANGTAG_CONFIG?.own || window.ASLIFE_DEMO) }),
       F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-amount', 'Biggest']], hide: r => r.active === false, hideLabel: 'Show stopped',
-    sub: r => { const n = fNext(r); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', n ? 'next ' + niceDate(n) : 'no next date', ...[].concat(r.tags || []).map(t => '#' + t)].filter(Boolean).join(' · '); },
+    sub: r => { const n = fNext(r), w = fVary(r) && billNextWin(r)?.win; return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', w ? 'next around ' + winText(w[0], w[1]) : n ? 'next ' + niceDate(n) : 'no next date', ...[].concat(r.tags || []).map(t => '#' + t)].filter(Boolean).join(' · '); },
     side: r => eur(num(r.amount)),
     quick: r => { const o = fOpenOcc(r); return o ? { on: false, label: 'Mark as paid', act: () => fPayOcc(o) } : null; },
     // what the repeats you see cost together; stopped ones don't count
@@ -5006,11 +5009,91 @@ function fDates(b, from, to) {
   for (let k = 0, d = b.anchor; d <= to && k < 600; k++, d = addMonths(b.anchor, k * step)) if (ok(d)) out.push(d);
   return out;
 }
-const fNext = b => fDates(b, today(), addMonths(today(), 25))[0] || null;
+// the next charge: a repeat set to It varies uses the learned day instead of the planned one
+const fNext = b => { const e = fVary(b), d = fDates(b, e ? addDays(today(), -e.mid) : today(), addMonths(today(), 25))[0]; return d ? (e ? addDays(d, e.mid) : d) : null; };
 /* a repeat whose amount changes each time (energy, a credit card): what it really cost, from the times you paid it,
    and what the app counts on ahead: the average of the last three, or the amount you set while there is no history */
 const billPaid = b => recs('fpaid').filter(p => p.bill === b.id && p.paid).map(p => ({ date: p.date, amount: num(p.amount) ?? num(L.byId[p.tx]?.amount) })).filter(x => x.amount != null).sort((x, y) => String(y.date).localeCompare(String(x.date)));
 function billAmount(b) { if (!b.varies) return num(b.amount) || 0; const l = billPaid(b).slice(0, 3); return l.length ? Math.round(100 * l.reduce((n, x) => n + x.amount, 0) / l.length) / 100 : num(b.amount) || 0; }
+/* "When does it go out?": Same day each month (dayMode 'same', the default) or It varies (dayMode 'varies').
+   When it varies the app learns the day from earlier payments: purchases linked to the repeat, or with its name and
+   about its amount. Each payment is measured against the nearest planned date; the middle of those shifts is the
+   estimate, the spread gives the window and how sure. Rules only, no AI. Keys of terms stay on the planned dates. */
+const billWords = b => norm(b.name).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|het|een|van|voor|and|payment|betaling|abonnement|bill)$/.test(w));
+function schedOff(b, d) {
+  if (!b.anchor) return null;
+  if (b.cadence === 'Weekly') { const p = 7 * Math.max(1, num(b.every) || 1), k = ((diffDays(b.anchor, d) % p) + p) % p; return k > p / 2 ? k - p : k; }
+  const dom = fromISO(b.anchor).getDate(); let best = null;
+  for (const m of [-1, 0, 1]) { const m1 = addMonths(d.slice(0, 7) + '-01', m), last = new Date(+m1.slice(0, 4), +m1.slice(5, 7), 0).getDate(), s = m1.slice(0, 8) + String(Math.min(dom, last)).padStart(2, '0'), o = diffDays(s, d); if (best == null || Math.abs(o) < Math.abs(best)) best = o; }
+  return best;
+}
+function billPays(b) {
+  if (!b?.anchor || b.cadence === 'After shipping') return [];
+  const pre = b.id ? b.id + '@' : '\u0000', words = billWords(b), amt = num(b.amount) || 0, t = today(), lim = b.cadence === 'Weekly' ? 3 : 12, per = new Map();
+  for (const x of recs('ftx')) {
+    if (x.transfer || x.auto || !x.date || x.date > t || x.potFor) continue;
+    const linked = String(x.bill || '').startsWith(pre), a = num(x.amount) || 0;
+    if (!linked) {
+      if (x.bill || !words.length) continue;
+      const tw = new Set(norm(x.name).split(/[^a-z0-9]+/)); if (!words.some(w => tw.has(w))) continue;
+      if (amt && (a < amt * .6 || a > amt * 1.6)) continue;
+    }
+    const off = schedOff(b, x.date); if (off == null || Math.abs(off) > lim) continue;
+    // one payment per planned date: a linked one first, else the one closest to the amount
+    const k = addDays(x.date, -off), was = per.get(k), p = { date: x.date, amount: a, off, id: x.id, linked };
+    if (!was || (linked && !was.linked) || (linked === was.linked && Math.abs(a - amt) < Math.abs(was.amount - amt))) per.set(k, p);
+  }
+  return [...per.values()].sort((x, y) => y.date.localeCompare(x.date));
+}
+const BEST_C = { v: -1, m: new Map() };
+function billEst(b) {
+  if (BEST_C.v !== L.ver) { BEST_C.v = L.ver; BEST_C.m.clear(); }
+  const ck = [b.id, b.name, b.anchor, b.cadence, b.every, b.amount].join('|'); if (BEST_C.m.has(ck)) return BEST_C.m.get(ck);
+  const pays = billPays(b).slice(0, 12), offs = pays.map(p => p.off).sort((x, y) => x - y), n = offs.length, am = pays.slice(0, 6).map(p => p.amount);
+  const out = { n, pays, amin: am.length ? Math.min(...am) : null, amax: am.length ? Math.max(...am) : null, na: am.length, ok: n >= 2 };
+  if (out.ok) {
+    const q = p => offs[Math.min(n - 1, Math.max(0, Math.round(p * (n - 1))))];
+    out.lo = q(.2); out.hi = q(.8); out.mid = q(.5);
+    const spread = out.hi - out.lo; out.sure = n >= 4 && spread <= 2 ? 'very sure' : (n >= 3 && spread <= 4) || spread <= 1 ? 'fairly sure' : 'not very sure';
+    out.hist = new Map(); for (const o of offs) out.hist.set(o, (out.hist.get(o) || 0) + 1);
+  }
+  BEST_C.m.set(ck, out); return out;
+}
+// the learned shift for a repeat set to It varies, or null (same day, or not enough payments yet)
+const fVary = b => b && b.dayMode === 'varies' && !b._order && b.cadence !== 'After shipping' ? (e => e.ok ? e : null)(billEst(b)) : null;
+const ordDay = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+// "4 to 6 Dec" (or "30 Nov to 2 Dec", or "4 Dec" when the window is one day)
+const winText = (a, z) => { if (a === z) return shortDate(a); const A = fromISO(a), Z = fromISO(z); return A.getMonth() === Z.getMonth() ? `${A.getDate()} to ${shortDate(z)}` : `${shortDate(a)} to ${shortDate(z)}`; };
+// when a term goes out, in words: "today", "in 3 days", or for It varies "around 4 to 6 Dec · fairly sure"
+const occWhen = o => { const t = today(); return (o.win ? o.win[1] : o.date) < t ? 'overdue' : o.win ? `around ${winText(o.win[0], o.win[1])} · ${o.sure}` : relDay(o.date); };
+// the next term of a repeat with its window: the first one not paid or skipped whose window has not passed
+function billNextWin(b) {
+  const t = today(), o = fOccs(addDays(t, -20), addMonths(t, 14)).find(o => o.bill.id === b.id && !o.paid && !o.skipped && (o.win ? o.win[1] : o.date) >= t);
+  return o || null;
+}
+// the panel in the repeat's form: the estimate, a bar per day and the last payments
+function billEstHTML(D) {
+  if (D.dayMode !== 'varies') return '';
+  const b = { ...(D._bid ? L.byId[D._bid] : {}), ...D, id: D._bid || '' }, e = billEst(b);
+  const last = e.pays.slice(0, 3).map(p => `<p><span>${esc(dayName(p.date))} ${esc(shortDate(p.date))}</span><b>${eur(p.amount)}</b></p>`).join('');
+  if (!e.ok) return `<div class="bestc"><p class="bestt"><b>Learning the day</b><span>${e.n ? 'One payment so far. ' : ''}After two payments the app shows when it usually goes out. Until then it counts on the date above.</span></p>${last ? `<div class="bestl">${last}</div>` : ''}</div>`;
+  const o = D._bid ? billNextWin(b) : null, nx = o?.win || (b.anchor ? (d => [addDays(d, e.lo), addDays(d, e.hi)])(fDates({ ...b, dayMode: 'same' }, addDays(today(), -e.hi), addMonths(today(), 14))[0] || b.anchor) : null);
+  const A = nx ? fromISO(nx[0]) : null, Z = nx ? fromISO(nx[1]) : null;
+  const from = e.lo - 1, to = e.hi + 1, days = Array.from({ length: to - from + 1 }, (_, i) => from + i), mx = Math.max(1, ...e.hist.values());
+  const dom = b.anchor ? fromISO(b.anchor).getDate() : 1, lab = off => b.cadence === 'Weekly' ? (off === 0 ? 'planned' : (off > 0 ? '+' : '') + off) : ordDay(((dom + off - 1) % 31 + 31) % 31 + 1);
+  const rel = off => off === 0 ? 'on the planned day' : `${plural(Math.abs(off), 'day')} ${off > 0 ? 'after' : 'before'} the planned day`;
+  const usual = b.cadence === 'Weekly' ? (e.lo === e.hi ? 'Usually ' + rel(e.lo) : `Usually ${rel(e.lo)}, up to ${rel(e.hi)}`) : e.lo === e.hi ? `Usually on the ${lab(e.lo)}` : `Usually between the ${lab(e.lo)} and the ${lab(e.hi)}`;
+  return `<div class="bestc">${nx ? `<div class="besth"><span class="bestcal"><i>${esc(A.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</i><b>${A.getDate()}${nx[0] !== nx[1] ? '–' + Z.getDate() : ''}</b></span><p class="bestt"><b>Next around ${esc(dayName(nx[0]))} ${nx[0] === nx[1] ? esc(shortDate(nx[0])) : `${A.getDate()}${A.getMonth() === Z.getMonth() ? '' : ' ' + esc(A.toLocaleDateString('en-GB', { month: 'short' }))} to ${esc(dayName(nx[1]))} ${esc(shortDate(nx[1]))}`}</b><span>${esc(usual)} · ${esc(e.sure)}</span></p></div>` : ''}
+    <p class="bestsub">Learned from ${plural(e.n, 'payment')}</p>
+    <div class="bestbars" role="img" aria-label="Payments per day">${days.map(off => { const c = e.hist.get(off) || 0; return `<span class="${off === e.mid ? 'on' : ''}" title="${c} on the ${esc(lab(off))}"><i style="height:${c ? Math.max(14, Math.round(100 * c / mx)) : 6}%"></i><small>${esc(lab(off))}</small></span>`; }).join('')}</div>
+    ${last ? `<p class="bestsub">Last payments</p><div class="bestl">${last}</div>` : ''}</div>`;
+}
+// the amount as usual, with its range from the last payments
+function billAmtHTML(D) {
+  const b = { ...(D._bid ? L.byId[D._bid] : {}), ...D, id: D._bid || '' }, e = billEst(b);
+  if (e.na < 2) return '';
+  return `<span class="muted">About ${eur(num(D.amount) || 0)}: the last ${e.na} times ${e.amin === e.amax ? 'all ' + eur(e.amin) : `${eur(e.amin)} to ${eur(e.amax)}`}.</span>`;
+}
 /* Klarna and other pay-later orders: pay 30 days after shipping, or in 3 parts (one when you order, then after 30 and 60 days).
    Each order becomes a payment that shows wherever repeats do; until it ships there is no date yet. */
 const payLaterOrders = () => recs('orders').filter(o => isOwe(L.byId[o.payAcc]) && L.byId[o.payAcc].type === 'Pay later' && !['Returned'].includes(o.status) && num(o.price));
@@ -5021,7 +5104,8 @@ function payLaterBills() {
 }
 function fOccs(from, to) {
   const pm = new Map(recs('fpaid').map(p => [p.occ, p])), plb = payLaterBills(), amt = new Map([...recs('fbills'), ...plb].map(b => [b.id, b._order ? b.amount : billAmount(b)]));
-  return [...recs('fbills'), ...plb].flatMap(b => fDates(b, from, to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped }; }))
+  // a repeat set to It varies: the term keeps its key on the planned date, its date moves to the learned day, with the window and how sure
+  return [...recs('fbills'), ...plb].flatMap(b => { const e = fVary(b); return fDates(b, e ? addDays(from, -e.mid) : from, e ? addDays(to, -e.mid) : to).map(d => { const key = b.id + '@' + d, p = pm.get(key); return { key, bill: b, date: e ? addDays(d, e.mid) : d, amount: p?.paid && num(p.amount) != null ? num(p.amount) : amt.get(b.id) || 0, type: b.type || 'Bill', paid: !!p?.paid, skipped: !!p?.skipped, ...(e ? { planned: d, win: [addDays(d, e.lo), addDays(d, e.hi)], sure: e.sure } : {}) }; }); })
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 const fMoved = x => !!(x.category && L.byId[x.category]?.nospend);
@@ -5050,7 +5134,7 @@ function fState() {
   const counts = o => !o.paid && !o.skipped && !covered.has(o.key) && (!o.bill.account || safeIds.has(o.bill.account));
   const occs = pay ? fOccs(start, addDays(pay, -1)) : fOccs(start, addDays(t, 30));
   // every term that went by unpaid still needs a tick, also when a pot or another account pays it
-  const due = occs.filter(counts), overdue = occs.filter(o => !o.paid && !o.skipped && o.date < t);
+  const due = occs.filter(counts), overdue = occs.filter(o => !o.paid && !o.skipped && (o.win ? o.win[1] : o.date) < t);
   const billsBefore = fSum(due), until = inAcc - billsBefore - buf, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
   const checks = recs('fchecks'), lastCheck = checks.reduce((m, c) => (c.at || '') > m ? c.at : m, '');
   // no balance checked on any account that counts: there is no real number yet, so ask for a check instead of showing one
@@ -5779,8 +5863,63 @@ function winAct(act, k) {
   if (act === 'wintick') { const done = new Set(r?.done || []); done.has(k) ? done.delete(k) : done.add(k); winSave({ picks: cur, done: [...done] }); if (!r?.done?.includes(k)) C.toast('Nice. That counts.'); return; }
   if (act === 'winswap') { const used = new Set([...cur, ...(r?.swapped || [])]), next = winOrder(t).find(x => !used.has(x)); if (!next) { C.toast('No other wins left for today.'); return; } winSave({ picks: cur.map(x => x === k ? next : x), swapped: [...(r?.swapped || []), k] }); }
 }
+/* Money › Now (DESIGN.md, whole-app redesign): a big safe-to-spend card with Spend and Can I afford it?, then bills
+   coming up, worth a look, pots and last spending. Everything else on the old overview sits one tap away under Details. */
+const moneyHead = v => `<div class="viewhead dviewhead mnhead"><div class="mnht"><h1>Money</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><div class="spacer"></div>${ingViewSeg('moneyView', v, [['now', 'Now'], ['more', 'Details']])}</div>`;
+const mnJar = (pct, c) => `<span class="mnjar" style="--c:${c}"><i style="height:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></span>`;
+const relDayShort = s => { const d = diffDays(today(), s); return d === 0 ? 'Today' : d === -1 ? 'Yesterday' : `${dayName(s)} ${shortDate(s)}`; };
+function mnPots() {
+  const t = today(), cols = ['var(--c2)', 'var(--c6)', 'var(--c3)', 'var(--c5)', 'var(--c1)', 'var(--c4)', 'var(--c7)', 'var(--c8)'];
+  return fAccs().filter(a => a.type === 'Pot').map((p, i) => {
+    const bills = recs('fbills').filter(b => b.pot === p.id && b.active !== false), bal = fBalance(p), need = bills.reduce((n, b) => n + perMonth(b), 0), goal = num(p.potGoal) || need;
+    const next = bills.map(b => ({ b, d: fNext(b) })).filter(x => x.d && x.d <= addDays(t, 31)).sort((a, c) => a.d.localeCompare(c.d))[0];
+    // short only counts when the bill goes out before payday: on payday the pots fill up again
+    const amt = next ? billAmount(next.b) : 0, pay = fPayday(), short = bal != null && next && (!pay || next.d < pay) ? Math.max(0, amt - bal) : 0;
+    return { p, bal, goal, next, amt, short, c: cols[i % cols.length], fill: bal == null ? 0 : goal ? bal / goal : bal > 0 ? 1 : 0 };
+  });
+}
+function moneyNow(host) {
+  const st = fState(), t = st.t, tx = recs('ftx'), hid = masked();
+  /* the safe-to-spend card */
+  const [whole, cents] = Math.abs(st.perDay).toFixed(2).split('.');
+  const span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = st.pay ? Math.min(span, Math.max(0, diffDays(st.start, t))) : 0;
+  const big = st.noBal ? '<p class="mnbig mnbigtxt">Check your balance</p>' : hid ? '<p class="mnbig">€•••</p>' : `<p class="mnbig">${st.perDay < 0 ? '−' : ''}€${Number(whole).toLocaleString('en-GB')}<small>.${cents}</small></p>`;
+  const hero = `<section class="rd-hero mnhero" id="m-safe"><div class="mnhtop"><small>Safe to spend today</small><button class="mnchk" data-act="fcheck">${svg(P.wallet)}<span>Check my money</span></button></div>${big}
+    <p>${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? `${fSigned(st.until)} left until payday, ${esc(dayName(st.pay))} ${esc(shortDate(st.pay))}` : `${fSigned(st.until)} for the next 30 days`}</p>
+    ${st.pay ? `<span class="mnbar" role="img" aria-label="${gone} of ${span} days of this pay gone"><i style="width:${Math.round(100 * gone / span)}%"></i></span><p class="mnpay"><span>Paid ${esc(shortDate(st.start))}</span><span>${plural(st.days, 'day')} to go</span></p>` : '<button class="mnlink" data-act="go" data-v="money/networth">Set your payday to count until payday ›</button>'}
+    <div class="rd-btns mnbtns">${st.noBal ? '<button class="rd-btn" data-act="fcheck">Check my balance</button>' : `<button class="rd-btn" data-act="new" data-v="ftx">${svg(P.plus)} Spend</button>`}<button class="rd-btn ghost" data-act="fafford">${svg(P.wallet)} Can I afford it?</button></div>
+    <p class="mnnote">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'} <button class="mnlink" data-act="ingview" data-k="moneyView" data-v="more" data-jumpto="m-safe">How it's counted ›</button></p></section>`;
+  /* bills coming up: the next 7 days, tick when it went out */
+  const wk = fOccs(t, addDays(t, 6)).filter(o => !o.paid && !o.skipped), wkSum = fSum(wk);
+  const later = wk.length ? null : fOccs(addDays(t, 7), addDays(t, 60)).find(o => !o.paid && !o.skipped);
+  const potName = b => { const p = b.pot && L.byId[b.pot]; return p ? `${p.name} pot` : relName(b.category) || b.type || 'Bill'; };
+  const billRow = o => { const d = fromISO(o.date), now = o.date === t;
+    return `<div class="rd-row mnbill"><span class="mndate ${now ? 'now' : ''}"><small>${esc(dayName(o.date))}</small><b>${d.getDate()}</b></span><button class="rd-m" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name || 'Bill')}</b><span>${esc([potName(o.bill), o.win ? occWhen(o) : o.bill.cadence === 'Weekly' && num(o.bill.every) > 1 ? fCadence(o.bill) : relDay(o.date), o.bill.auto ? 'automatic' : ''].filter(Boolean).join(' · '))}</span></button><b class="mnamt">${hid ? '€•••' : (o.bill.varies ? '~' : '') + eur(o.amount)}</b><button class="mntick" data-act="fpay" data-v="${esc(o.key)}" aria-label="Mark ${esc(o.bill.name || 'bill')} as paid"></button></div>`; };
+  const bills = `<section class="mnb mnbills"><p class="rd-lab"><span>Coming up · next 7 days</span>${wk.length ? `<span class="mnsum">${hid ? '€•••' : eur(wkSum)}</span>` : ''}<button data-act="go" data-v="money/repeats">All ›</button></p>
+    <div class="rd-rows">${wk.length ? wk.map(billRow).join('') : `<div class="rd-row"><span class="rd-ic">${svg(P.check)}</span><span class="rd-m"><b>Nothing going out this week</b><span>${later ? esc(`Next: ${later.bill.name}, ${later.win ? occWhen(later) : shortDate(later.date)}`) : 'No repeats planned yet.'}</span></span></div>`}</div></section>`;
+  /* pots, in her own order (Arrange accounts) */
+  const pots = mnPots(), potsShown = pots.slice(0, 4);
+  const potsH = pots.length ? `<section class="mnb mnpots"><p class="rd-lab"><span>Your pots</span><button data-act="ingview" data-k="moneyView" data-v="more" data-jumpto="m-pots">All ${pots.length} ›</button></p><div class="mnpotg n${potsShown.length}">${potsShown.map(x => `<button class="mnpot" data-act="open" data-id="${x.p.id}">${mnJar(100 * x.fill, x.c)}<span class="rd-m"><b>${esc(x.p.name || 'Pot')}</b><span>${x.bal == null ? 'not checked' : hid ? '€•••' : x.goal ? `${eur(x.bal)} of ${fEur0(x.goal)}` : eur(x.bal)}</span></span></button>`).join('')}</div></section>` : '';
+  /* worth a look: what went by unpaid, pots that run short, and the money check */
+  const lookRows = [
+    ...st.overdue.map(o => `<div class="rd-row"><span class="rd-ic mnwarn">${svg(P.clock)}</span><span class="rd-m"><b>${esc(o.bill.name)} was due ${esc(shortDate(o.date))}</b><span>${esc(o.type)} · ${eur(o.amount)} · did it go out?</span></span><span class="rd-yn"><button class="y" data-act="fpay" data-v="${esc(o.key)}" aria-label="Mark ${esc(o.bill.name)} paid">${svg(P.check)}</button><button data-act="fskip" data-v="${esc(o.key)}" aria-label="Skip ${esc(o.bill.name)}">${svg(P.x)}</button></span></div>`),
+    ...pots.filter(x => x.short > 0).map(x => `<div class="rd-row"><span class="rd-ic">${mnJar(100 * x.fill, x.c)}</span><span class="rd-m"><b>${esc(x.p.name)} pot runs low</b><span>${eur(x.bal || 0)} left · ${esc(x.next.b.name)} ${eur(x.amt)} ${esc(relDay(x.next.d))}</span></span><button class="btn small" data-act="pottop" data-id="${x.p.id}" data-v="${x.short.toFixed(2)}">Top up</button></div>`)];
+  let nudges = []; try { nudges = fcNudges(true); } catch (e) { console.error(e); }
+  const nLook = lookRows.length + nudges.length;
+  const look = `<section class="mnb mnlook"><p class="rd-lab"><span>Worth a look${nLook ? ' · ' + nLook : ''}</span></p>${nLook ? `${lookRows.length ? `<div class="rd-rows">${lookRows.join('')}</div>` : ''}${nudges.length ? `<div class="rd-card mnnudges">${nudges.join('')}</div>` : ''}` : `<div class="rd-rows"><div class="rd-row"><span class="rd-ic">${svg(P.check)}</span><span class="rd-m"><b>Nothing needs you</b><span>Bills are ticked and your pots are fine.</span></span></div></div>`}</section>`;
+  /* last spending: purchases and money in, newest first */
+  const lastL = [...tx.filter(x => !x.transfer && x.date && x.date <= t), ...recs('fincome').filter(i => !i.transfer && i.confirmed !== false && i.date && i.date <= t).map(i => ({ ...i, _in: true }))].sort((a, b) => (b.date + String(fSeq(b)).padStart(15, '0')).localeCompare(a.date + String(fSeq(a)).padStart(15, '0'))).slice(0, 5);
+  const txIc = x => { const c = x.category && L.byId[x.category]; return x._in ? svg(P.coins) : c?.emoji ? `<span class="mnemo">${esc(c.emoji)}</span>` : x.bill ? svg(P.repeat) : svg(P.cart); };
+  const last = `<section class="mnb mnlast"><p class="rd-lab"><span>Last spending</span><button data-act="go" data-v="money/spending">All ›</button></p><div class="rd-rows">${lastL.length ? lastL.map(x => `<div class="rd-row"><span class="rd-ic">${txIc(x)}</span><button class="rd-m" data-act="open" data-id="${x.id}"><b>${esc(x.name || (x._in ? 'Money in' : 'Purchase'))}</b><span>${esc([relDayShort(x.date), x._in ? 'Money in' : relName(x.category) || (x.bill ? 'Repeat' : '')].filter(Boolean).join(' · '))}</span></button><b class="mnamt ${x._in ? 'in' : ''}">${hid ? '€•••' : (x._in ? '+' : '−') + eur(num(x.amount) || 0)}</b></div>`).join('') : `<div class="rd-row"><span class="rd-ic">${svg(P.cart)}</span><span class="rd-m"><b>Nothing logged yet</b><span>Tap Spend when you buy something.</span></span></div>`}</div></section>`;
+  /* one tap to everything else on the overview */
+  const more = [['m-next', 'Next 30 days', P.trend], ['m-pay', 'Payments calendar', P.calendar], ['m-went', 'Where it went', P.coins], ['m-wins', 'Small wins', P.star], ['m-cats', 'Per category', P.list], ['m-months', 'Month by month', P.grid]];
+  const moreH = `<section class="mnb mnmore"><p class="rd-lab"><span>More about your money</span></p><div class="mnmoreg">${more.map(([id, l, ic]) => `<button class="mnmorei" data-act="ingview" data-k="moneyView" data-v="more" data-jumpto="${id}">${svg(ic)}<span>${esc(l)}</span></button>`).join('')}</div></section>`;
+  const owed = (() => { try { return recs('owed').length ? fcOwedPanel() : ''; } catch { return ''; } })();
+  host.innerHTML = `${moneyHead('now')}${fDupNote()}${sortCardHTML('money')}<div class="mn">${hero}${bills}${look}${potsH}${last}${owed ? `<div class="mnb mnowed">${owed}</div>` : ''}${moreH}</div>`;
+}
 function moneyToday(host) {
-  if (!recs('faccounts').length) { host.innerHTML = `${head('Today')}<div class="panels">${panel('Start here', `${quiet('Import your Budget Planner backup, or add your accounts and check your balances.')}<button class="btn small" data-act="new" data-v="faccounts">Add an account</button>`)}</div>`; return; }
+  if (recs('faccounts').length && ingViewOf('moneyView', 'now') !== 'more') return moneyNow(host);
+  if (!recs('faccounts').length) { host.innerHTML = `${head('Money')}<div class="panels">${panel('Start here', `${quiet('Import your Budget Planner backup, or add your accounts and check your balances.')}<button class="btn small" data-act="new" data-v="faccounts">Add an account</button>`)}</div>`; return; }
   const st = fState(), t = st.t, s = fset(), hr = new Date().getHours();
   const tx = recs('ftx'), every = tx.filter(fEveryday);
   const payTx = every.filter(x => x.date >= st.start && x.date <= t), spentPay = fSum(payTx), spendPay = spentPay;
@@ -5872,7 +6011,7 @@ function moneyToday(host) {
   const chipRow = `<div class="mchips">${recent.map(x => `<button class="chip mrecent" data-act="frepeat" data-id="${x.id}">${esc(x.name || 'Again')} ${eur(num(x.amount))}</button>`).join('')}${chips.map(c => `<button class="chip" data-act="fchip" data-id="${c.id}">${esc(titleOf(c))} ${eur(num(c.amount))}</button>`).join('')}</div>`;
   const pts = fProject(st, 30).pts, low = pts.reduce((m, p) => p.v < m.v ? p : m, pts[0]);
   const jump = [['m-safe', 'Safe to spend'], ...(st.overdue.length ? [['m-look', 'Worth a look']] : []), ['m-wins', 'Small wins'], ['m-next', 'Next 30 days'], ['m-pay', 'Payments coming'], ['m-days', fMode() === 'pay' && st.pay ? 'Every day this pay' : 'Every day this month'], ['m-went', 'Where the money went'], ['m-paid', 'Recently paid'], ['m-net', 'Goals, debt, net worth'], ['m-cats', 'Per category'], ['m-months', 'Month by month'], ['m-big', 'Biggest spending'], ...(allWishes().length || wishBudget() ? [['m-wish', 'Wishlists']] : []), ...(recs('faccounts').some(x => x.type === 'Pot') ? [['m-pots', 'Pots']] : []), ...(recs('fbills').some(b => b.type === 'Subscription' && b.active !== false) ? [['m-subs', 'Subscriptions']] : [])];
-  host.innerHTML = `<div class="viewhead dviewhead"><h1>${esc(window.APP_GREETING?.().hello || (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'))}</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span><div class="spacer"></div><button class="btn small" data-act="fcheck">Check my money</button><button class="btn small primary" data-act="new" data-v="ftx">+ Add spending</button></div>
+  host.innerHTML = `${moneyHead('more')}<div class="mnacts"><button class="btn small" data-act="fcheck">Check my money</button><button class="btn small primary" data-act="new" data-v="ftx">+ Add spending</button></div>
   ${fDupNote()}${sortCardHTML('money')}<nav class="mjump" aria-label="On this page">${jump.map(([id, l]) => `<button class="chip" data-jump="${id}">${l}</button>`).join('')}</nav>
   <div class="mtop">${safe}${MP('Small wins', `${wins.join('')}<p class="lnone">${nWin ? `${nWin} down. That counts.` : 'Start with one.'}${streak > 1 ? ` 🔥 ${streak} days in a row.` : ''}</p>`, `<span class="lnone">${nWin} of ${W.picks.length}</span>`, 'wins')}</div>
   ${st.overdue.length ? MP('Worth a look', `<div class="lrows">${st.overdue.map(o => `<div class="lrow mlook"><span class="lmain"><b>${esc(o.bill.name)} was due ${esc(shortDate(o.date))}</b><span>${esc(o.type)} · ${eur(o.amount)}</span></span><button class="btn small" data-act="fpay" data-v="${o.key}">Mark paid</button><button class="chip link" data-act="fskip" data-v="${o.key}">Skip</button></div>`).join('')}</div>`, `<span class="lnone">${plural(st.overdue.length, 'thing')}</span>`, 'look') : ''}
@@ -9654,6 +9793,7 @@ function openEditor(kind, id, preset = {}) {
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'ftx' && r) D._id = r.id;
+  if (kind === 'fbills') { if (r) D._bid = r.id; if (!D.dayMode) D.dayMode = 'same'; }
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
   if (kind === 'recipes') recipeToRows(D);
   useFormFix(kind, r, D);
@@ -10012,14 +10152,14 @@ function viewRecord(r) {
   const lvl = LEFT_KINDS.has(r.kind), tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3);
   // a product: the bottle with how much is left and the backups, one tap to change
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
-  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => [].concat(r[f.k] || [])).slice(0, 8);
+  const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => f.k === 'dayMode' ? (r.dayMode === 'varies' ? ['Day varies'] : []) : [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
   const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
     ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${estOf(r, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(r, f.k)}</small></div>`).join('')}</div>` : ''}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
-    ${story}
+    ${story}${r.kind === 'fbills' && r.dayMode === 'varies' ? `<div class="rvbest"><p class="bestsub">When it goes out · app estimate</p>${billEstHTML({ ...dataOf(r), _bid: r.id })}</div>` : ''}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}${estNote(r, f.k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     ${r.notes ? `<p class="rvnotes">${esc(r.notes)}</p>` : ''}
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
@@ -12053,7 +12193,8 @@ document.addEventListener('click', async e => {
     case 'go': C.go(d.v); break;
     case 'leftsheet': leftSheet(d.id); break;
     case 'ingform': (L.ingForm ||= {})[d.ctx] = d.v; C.render(); break;
-    case 'ingview': try { localStorage.setItem(d.k, d.v); } catch {} C.render(); break;
+    case 'ingview': try { localStorage.setItem(d.k, d.v); } catch {} C.render(); if (d.jumpto) setTimeout(() => document.getElementById(d.jumpto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); else if (d.k === 'moneyView') scrollTo({ top: 0 }); break;
+    case 'pottop': { const to = L.byId[d.id], from = fMainAcc(); if (!to) break; moveMoney({ from: from?.id !== to.id ? from?.id : '', to: to.id, amt: num(d.v) || '', date: today() }); break; }
     case 'ingtypeadd': openEditor('ingredients', null, { category: d.cat, type: d.type, ...(d.ctx === 'freezer' ? { location: 'Vriezer', stock: true, frozen: today() } : d.ctx === 'grocery' ? { list: true } : { stock: true }) }); break;
     case 'subkeep': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => C.toast('Kept. Asked again in 3 months.')); break; }
     case 'subcancel': { const b = L.byId[d.id]; if (b) save(b, { checked: today() }).then(() => create('tasks', { name: `Cancel ${b.name || 'subscription'}`, date: today() })).then(() => { C.toast('Added to your to-dos. Set it to inactive once it is cancelled.'); openEditor('fbills', b.id); }); break; }
@@ -12495,7 +12636,7 @@ function fComingFill(fill) {
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
   fill.innerHTML = `${fDupNote()}${sw}${payLaterPanel()}${repTotalsHTML()}<div class="fcgrid"><div class="fcol">${fcSubPanel()}</div><div class="fcol">${fcSwitchPanel()}</div></div><div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
-  ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${o.date < t ? 'overdue' : esc(relDay(o.date))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
+  ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${esc(occWhen(o))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
   const off = L.calOff || 0, m0 = addMonths(today().slice(0, 7) + '-01', off), first = fromISO(m0), lead = (first.getDay() + 6) % 7;
