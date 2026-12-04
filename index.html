@@ -3702,10 +3702,22 @@ function boardOutfit() {
     return `<section class="rd-card bd-outfit">${head('Today' + (wx ? ` · ${wx.hi}°` : ''), `<button type="button" class="bd-lk" data-overday="${t}">Swap</button>`)}<button type="button" class="bd-oflook" data-overday="${t}">${thumb}<span><b>${esc(name || 'Your outfit')}</b><small>Worn today${look ? ' · with photo' : ''}</small></span></button>${tmr}</section>`;
   }
   const day = hr >= 18 ? tm : t, r = weatherPicks(day);
-  if (!r) return S.items.length ? `<section class="rd-card bd-outfit">${head('Outfit')}<p class="bd-empty">${wxDay(day) || wxDay(day, 'alm') ? 'Add photos to a few pieces and ideas for the weather show here.' : 'Ideas for the weather show here once the forecast is in.'}</p><button type="button" class="bd-lk" data-overday="${day}">Pick myself</button></section>` : '';
+  if (!r) return boardOutfitIdeas(day, head);
   const n = day === t ? S.wxPickN || 0 : S.wxTmN || 0, three = [0, 1, 2].map(i => r.picks[(n + i) % r.picks.length]).filter((x, i, a) => a.indexOf(x) === i);
   return `<section class="rd-card bd-outfit">${head(`${day === t ? 'Outfit' : 'Tomorrow'} · ${r.w.hi}°${(r.w.p ?? 0) >= 50 ? ' rain' : ''}${city ? ', ' + city : ''}`, `<button type="button" class="bd-lk" ${day === t ? 'data-ofmore' : 'data-oftmnext'}>Other ideas</button>`)}
     <div class="bd-ofs n${three.length}">${three.map((p, i) => `<button type="button" class="bd-of" ${day === t ? `data-ofwear="${(n + i) % r.picks.length}"` : 'data-oftm'} aria-label="Wear ${esc(p.name)}">${pickThumb(p)}<span>${esc(p.name)}</span></button>`).join('')}</div><p class="bd-hint">Ideas for the weather. Tap one to wear it.</p></section>`;
+}
+// no forecast (or nothing fits it): three ideas anyway, from her agenda's dress code and pieces she has not worn for a while
+// (the closet's own rules, clDayIdeas). They stay ideas: only a tap puts one on the day.
+function boardOutfitIdeas(day, head) {
+  if (!S.items.length) return '';
+  const t = today(), ev = csEvents(day)[0], list = clDayIdeas(day, 0).list, n = S.wxPickN || 0;
+  const three = list.length ? [0, 1, 2].map(i => list[(n + i) % list.length]).filter((x, i, a) => a.indexOf(x) === i) : [];
+  const when = day === t ? 'Outfit' : 'Tomorrow';
+  if (!three.length) return `<section class="rd-card bd-outfit">${head(when)}<p class="bd-empty">Add photos to a few pieces and outfit ideas for your day show here.</p><button type="button" class="bd-lk" data-overday="${day}">Pick myself</button></section>`;
+  const msg = day === t ? '👗 Wearing it today' : '👗 Laid out for tomorrow';
+  return `<section class="rd-card bd-outfit">${head(`${when}${ev ? ' · ' + ev.code : ''}`, `${list.length > 3 ? '<button type="button" class="bd-lk" data-ofmore>Other ideas</button>' : `<button type="button" class="bd-lk" data-overday="${day}">Pick myself</button>`}`)}
+    <div class="bd-ofs n${three.length}">${three.map(p => `<button type="button" class="bd-of" data-cs="plan" data-v="${csPick(day, p, msg)}" aria-label="Wear ${esc(p.name)}">${pickThumb(p)}<span>${esc(p.name)}</span>${p.why ? `<small>${esc(p.why)}</small>` : ''}</button>`).join('')}</div><p class="bd-hint">${ev ? `Ideas for ${esc(ev.t)} and pieces you have not worn in a while.` : 'Ideas for your day and pieces you have not worn in a while.'} Tap one to wear it.</p></section>`;
 }
 function renderOverview(host) {
   const t = new Date(), G = greeting(t);
@@ -3715,7 +3727,7 @@ function renderOverview(host) {
   const aff = S.prefs.affirm?.off && !pin ? '' : pin ? (pin.text || 'Affirmation') : affirmToday(S.affShift || 0);
   let XC = null; const X = () => XC || (XC = window.LIFE?.todayExtras?.() || {});
   const BLK = {
-    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="ring bd-dayring ${st.cheer ? 'pop' : ''}" style="--p:${Math.round(100 * st.done / st.total)}%" title="${st.done} of ${st.total} done today"><b>${st.done}/${st.total}</b></span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
+    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="bd-left${st.cheer ? ' pop' : ''}${st.done >= st.total ? ' ok' : ''}" title="${st.done} of ${st.total} done today">${st.done >= st.total ? 'All done today' : `${st.total - st.done} left today`}</span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
     bdview: () => `<div class="seg bd-seg bd-view" role="group" aria-label="Day, week or month"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="week">Week</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="month">Month</button></div>`,
     bdweek: () => window.LIFE?.board?.('week') || '',
     bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : '') + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
@@ -3743,7 +3755,7 @@ function renderOverview(host) {
   const blkHTML = k => { try { const h = BLK[k]?.() || ''; return h ? `<div class="sblk" data-blk="${k}">${h}</div>` : ''; } catch (err) { console.error(err); return ''; } };
   const blocks = devOrder().filter(k => devVis(k)), head = blocks.filter(k => BD_HEAD.has(k)), rest = blocks.filter(k => !BD_HEAD.has(k));
   host.innerHTML = `<div class="story bd"><div class="bd-top">${head.map(blkHTML).join('')}</div><div class="bd-flow">${rest.map(blkHTML).join('')}</div></div>
-    <div class="ltools dashfoot"><button class="btn small" data-devtoday>Edit board on this ${esc(deviceName())}</button><button class="btn small" data-wigstart>Arrange</button>${window.LIFE ? '<button class="chip link" data-act="export">Back up all your lists</button>' : ''}</div>`;
+    <div class="ltools dashfoot bd-foot"><button type="button" class="btn small" data-devtoday>${lico('pen')} Edit board</button></div>`;
   if (!host.dataset.wired) {
     host.dataset.wired = '1';
     host.addEventListener('click', e => {
@@ -6030,7 +6042,7 @@ $('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() 
 $('#meBtn')?.addEventListener('click', () => go('me'));
 // what the shell (rd-shell.js) needs from here
 window.ASL = { S, go, render, uploadPhoto, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
-  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
+  savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, devTodaySheet, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
   closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
     const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));
     return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };
