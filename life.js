@@ -322,23 +322,23 @@ const EMO_IC = {
   users: '👯 🫂 👨 👧 👪 👭 👫 💆 🤷 💁', butterfly: '🦋', bird: '🕊 🐦', hook: '🪝', toilet: '🚽', knife: '🔪 🪒 🗡', window: '🪟', mirror: '🪞', arrows: '↔ ↕ ⇄', circle: '⭕ ⚪ ⬜ ⬭'
 };
 const EMO2IC = new Map(); for (const [k, v] of Object.entries(EMO_IC)) for (const e of v.split(' ')) EMO2IC.set(e, k);
-for (const [e, k] of [['🙅', 'ban'], ['🙈', 'eye'], ['🐾', 'steps'], ['🐛', 'sparkles'], ['👏', 'hand'], ['🕐', 'clock'], ['🎀', 'gift'], ['🪑', 'sofa'], ['🧱', 'box'], ['🛢', 'jar'], ['📡', 'globe'], ['🔮', 'sparkles'], ['🧃', 'cup'], ['🧋', 'cup'], ['🫖', 'coffee'], ['🦵', 'run'], ['🦶', 'steps'], ['⚔', 'scissors'], ['⛓', 'link'], ['🚿', 'shower']]) if (!EMO2IC.has(e)) EMO2IC.set(e, k);
+for (const [e, k] of [['🙅', 'ban'], ['🙈', 'eye'], ['🐾', 'steps'], ['🐛', 'sparkles'], ['👏', 'hand'], ['🕐', 'clock'], ['🎀', 'gift'], ['🪑', 'sofa'], ['🧱', 'box'], ['🛢', 'jar'], ['📡', 'globe'], ['🔮', 'sparkles'], ['🧃', 'cup'], ['🧋', 'cup'], ['🫖', 'coffee'], ['🦵', 'run'], ['🦶', 'steps'], ['⚔', 'scissors'], ['⛓', 'link'], ['🚿', 'shower'], ['📻', 'music'], ['🤖', 'zap'], ['👻', 'alert'], ['🪐', 'globe'], ['🤎', 'heart'], ['🖤', 'heart'], ['🐌', 'hourglass'], ['🎃', 'pot'], ['🟣', 'carrot'], ['🔴', 'carrot']]) if (!EMO2IC.has(e)) EMO2IC.set(e, k);
 const ICO_LABEL = { checkc: 'done', xc: 'no', alert: 'warning', euro: 'money', cash: 'money', polish: 'nails', lotion: 'beauty', spray: 'cleaning', bulb: 'idea', note: 'note', mappin: 'place', pin: 'pinned', thumb: 'like', thumbdown: 'dislike', party: 'celebrate' };
 // ic('calendar') or ic('📅'): an inline line icon, 1em, in the text colour
 const ic = (name, label) => { const k = IC[name] ? name : EMO2IC.get(String(name).replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, '')); if (!k) return esc(name);
   return `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${G(IC[k])}</svg>`; };
 if (typeof window !== 'undefined') window.LIFE_ICONS = { IC, ic }; // index.html can use the same set
 // after every render: UI emoji in text become line icons. Product tiles, emoji pickers, fields and option lists keep theirs.
-// emoji are a last resort (Dec 2026): what has no icon gets the app's accent tint (.emot), also in the emoji picker (.lemo), so colours always match
+// emoji are a last resort (Dec 2026): what has no icon gets the app's accent tint (.emot), so colours always match
 const ICO_SKIP = 'script, style, textarea, input, select, option, svg, [contenteditable="true"], .noico, .clogo, .emot';
 const EMO_PRES = /\p{Emoji_Presentation}|\uFE0F/u;
-const ICO_RE = /(?:\p{Extended_Pictographic}|[☀-➿⬅-⭕⏩-⏺↔-↪])(?:️|[\u{1F3FB}-\u{1F3FF}]|‍(?:\p{Extended_Pictographic}|[♀♂])️?)*/gu;
-const icKey = m => EMO2IC.get(m.replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, ''));
+const ICO_RE = /[\u{1F1E6}-\u{1F1FF}]{2}|(?:\p{Extended_Pictographic}|[☀-➿⬅-⭕⏩-⏺↔-↪])(?:️|[\u{1F3FB}-\u{1F3FF}]|‍(?:\p{Extended_Pictographic}|[♀♂])️?)*/gu;
+const icKey = m => /^[\u{1F1E6}-\u{1F1FF}]/u.test(m) ? 'mappin' : EMO2IC.get(m.replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, ''));
 function icoText(n) {
   const t = n.data; if (!t || !/[^\x00- ]/.test(t)) return; ICO_RE.lastIndex = 0; if (!ICO_RE.test(t)) return;
-  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return; const pick = !!el.closest('.lemo');
+  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return;
   ICO_RE.lastIndex = 0; let last = 0, hit = false; const frag = document.createDocumentFragment();
-  for (const m of t.matchAll(ICO_RE)) { const k = pick ? null : icKey(m[0]);
+  for (const m of t.matchAll(ICO_RE)) { const k = icKey(m[0]);
     if (!k) { if (!EMO_PRES.test(m[0])) continue; hit = true; if (m.index > last) frag.append(t.slice(last, m.index)); const sp = document.createElement('span'); sp.className = 'emot'; sp.textContent = m[0]; frag.append(sp); last = m.index + m[0].length; continue; }
     hit = true;
     if (m.index > last) frag.append(t.slice(last, m.index));
