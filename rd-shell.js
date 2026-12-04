@@ -90,7 +90,9 @@ const PARTS = [
 const partsShown = () => { const off = A().S.prefs.rdsec?.hidden || [], navOff = A().navHidden(); return PARTS.filter(p => !off.includes(p[0]) && !navOff.includes(p[5])); };
 function partCard([k, label, kind, icn]) {
   const d = (k === 'closet' ? closetCard() : LF()?.secCard?.(k)) || {}, sub = d.sub || '';
-  const name = label;
+  // her own names (Settings › Navigation for the parts of Life, Names & icons for a whole part)
+  const NODE = { care: 's:care', wishes: 'g:wish', mind: 'g:mind', admin: 'g:plans' };
+  let name = label; try { name = NODE[k] ? A().navName?.('plan', NODE[k], label) || label : (A().label(k) && A().label(k) !== label && A().S.prefs.names?.[k] ? A().label(k) : label); } catch { }
   // the warm tinted tiles (picture 4 Dec 2026): own soft colour per part, a friendly line instead of numbers
   // with one of her own photos (a piece, a product, a wish) in a round frame; without a photo the tile is a softer tint
   // a few of her photos that take turns (a soft fade every few seconds), starting at a different one each visit
