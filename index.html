@@ -3017,7 +3017,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v323';
+const APP_VERSION = 'hangtag-v324';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -6066,7 +6066,7 @@ window.ASL = { S, go, render, uploadPhoto, openSection, sheet, closeSheet, toast
   savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, devTodaySheet, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
   closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
     const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));
-    return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };
+    return { n: pieces.length, worn: pieces.filter(p => worn.has(p.id)).length, photos: withPh.slice(0, 4).map(p => photoURL(p.photo)), pool: [...withPh].sort(() => Math.random() - .5).slice(0, 12).map(p => photoURL(p.photo)), inbox: inboxItems().length }; } };
 S.fv = { closet: newFilter(pref.get('sort:closet', pref.get('sort', 'new'))), wishlist: newFilter(pref.get('sort:wishlist', 'new')) };
 const [h00, oid0] = splitOpen((location.hash || '').slice(1)), h0 = h00, h1 = MOVED[h0] || h0, h = !okView(h1) && SEC_LINKS[h1] ? SEC_LINKS[h1] : h1; PENDING_OPEN = oid0;
 // the app opens on the overview; a link with #page still opens that page

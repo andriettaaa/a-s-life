@@ -91,12 +91,20 @@ const partsShown = () => { const off = A().S.prefs.rdsec?.hidden || [], navOff =
 function partCard([k, label, kind, icn]) {
   const d = (k === 'closet' ? closetCard() : LF()?.secCard?.(k)) || {}, sub = d.sub || '';
   const name = label;
-  if (kind === 'photo' && d.cover) return `<button type="button" class="rds-card rd-photo" data-rdpart="${k}"><span class="rds-bgic">${ic(icn)}</span><img src="${esc(d.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span class="rd-ov"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
-  if (kind === 'shelf' && d.photos?.length) return `<button type="button" class="rds-card rds-shelf" data-rdpart="${k}"><span class="rds-pics"><span class="rds-fallic">${ic(icn)}</span>${d.photos.map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</span><span class="rds-t"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
+  // the warm tinted tiles (picture 4 Dec 2026): own soft colour per part, a friendly line instead of numbers
+  // with one of her own photos (a piece, a product, a wish) in a round frame; without a photo the tile is a softer tint
+  // a few of her photos that take turns (a soft fade every few seconds), starting at a different one each visit
+  const pool = [...new Set([...(d.pool || []), ...(d.photos || [])])].slice(0, 12), start = pool.length ? Math.floor(Math.random() * pool.length) : 0, pic = pool[start];
+  if (TINT[k] && d.line) return `<button type="button" class="rds-card rds-tint ${pic ? 'rds-hasph' : 'rds-soft'}" style="--tc:${TINT[k]}" data-rdpart="${k}">${pic ? `<span class="rds-tph">${[...pool.slice(start), ...pool.slice(0, start)].map((u, i) => `<img src="${esc(u)}" alt="" ${i ? 'loading="lazy"' : 'class="on"'} referrerpolicy="no-referrer" onerror="rdsGone(this)">`).join('')}</span>` : `<span class="rds-tdeco" aria-hidden="true">${ic(icn)}</span>`}<span class="rds-tic">${ic(icn)}</span><span class="rds-t"><em>${esc(name)}</em><b>${esc(d.line)}</b><small>${esc(d.fsub || sub)}</small></span></button>`;
+  // the big photo cards take turns too: the cover first, then her other photos of that part
+  const covers = kind === 'photo' && d.cover ? [...new Set([d.cover, ...(d.pool || [])])].slice(0, 12) : [];
+  if (kind === 'photo' && d.cover) return `<button type="button" class="rds-card rd-photo" data-rdpart="${k}"><span class="rds-bgic">${ic(icn)}</span><span class="rds-tph rds-covers">${covers.map((u, i) => `<img src="${esc(u)}" alt="" ${i ? 'loading="lazy"' : 'class="on"'} referrerpolicy="no-referrer" onerror="rdsGone(this)">`).join('')}</span><span class="rd-ov"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
+  if (kind === 'shelf' && d.photos?.length) return `<button type="button" class="rds-card rds-shelf" data-rdpart="${k}"><span class="rds-pics"><span class="rds-fallic">${ic(icn)}</span>${d.photos.map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="rdsGone(this)">`).join('')}</span><span class="rds-t"><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
   if (d.big) return `<button type="button" class="rds-card rds-icon" data-rdpart="${k}"><span class="rds-ic">${ic(icn)}</span><b>${esc(name)}</b><strong>${esc(d.big)}</strong><small>${esc(sub)}</small></button>`;
   return `<button type="button" class="rds-card rds-icon" data-rdpart="${k}"><span class="rds-ic">${ic(icn)}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
 }
-function closetCard() { const c = A().closet(); return { sub: c.n ? `${c.n} pieces · ${c.worn} worn` : 'Pieces, outfits and wishes', photos: c.photos }; }
+function closetCard() { const c = A().closet(); return { sub: c.n ? `${c.n} pieces · ${c.worn} worn` : 'Pieces, outfits and wishes', photos: c.photos, pool: c.pool, line: 'What will you wear?', fsub: c.n ? `${c.n} pieces to play with` : 'add your first pieces' }; }
+const TINT = { closet: '#b07a4f', care: '#b46d68', money: '#6f8f62', social: '#b38c3c', wishes: '#a5627e', mind: '#6f71a6', admin: '#5d8494' };
 // columns for the cards: as many as fit, but rather a number that fills every row (10 parts: 2 or 5 a row, not 3 with one left over)
 function fitCols(grid) {
   if (!grid) return; const w = grid.clientWidth, n = grid.children.length, base = w < 560 ? 2 : w < 860 ? 3 : w < 1250 ? 4 : 5;
@@ -104,6 +112,16 @@ function fitCols(grid) {
   grid.style.setProperty('--n', pick);
 }
 window.addEventListener('resize', () => fitCols(document.querySelector('.rds-grid')));
+// the round photos on the Sections tiles take turns, each tile a little later than the one before; still with reduced motion
+// a photo that does not load hands its turn to the next one
+window.rdsGone = im => { const box = im.parentNode, nx = im.nextElementSibling || box?.firstElementChild; if (im.classList.contains('on') && nx && nx !== im) nx.classList.add('on'); im.remove(); if (box && !box.querySelector('img') && box.classList.contains('rds-tph') && !box.classList.contains('rds-covers')) box.remove(); };
+let tphTick = 0;
+setInterval(() => {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tiles = [...document.querySelectorAll('.rds-tph')]; if (!tiles.length) return; tphTick++;
+  tiles.forEach((t, i) => { if ((tphTick + i) % tiles.length) return; const im = [...t.querySelectorAll('img')]; if (im.length < 2) return;
+    const cur = im.findIndex(x => x.classList.contains('on')), nx = im[(cur + 1) % im.length]; im[cur]?.classList.remove('on'); nx.classList.add('on'); });
+}, 1800);
 function sectionsPage(host) {
   const ps = partsShown();
   host.innerHTML = `<div class="viewhead rd-head"><h1>Sections</h1><button type="button" class="rd-pill" data-rdsecedit>Edit</button></div>
