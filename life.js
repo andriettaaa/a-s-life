@@ -739,6 +739,20 @@ function doVideo(v) {
 }
 // wishlists: one place for every wish in the app
 const WISH_PRIO = ['Must have', 'Want', 'Someday'];
+// a beauty product's key ingredients (Dec 2026) and the active group each one counts as in the routine checks (PHA, peptides and hyaluronic acid clash with nothing)
+const KEY_INGR = [['Niacinamide', 'niacinamide'], ['Retinol', 'retinoid'], ['Retinal', 'retinoid'], ['Vitamine C', 'vitc'], ['AHA', 'aha'], ['BHA', 'bha'], ['PHA', ''], ['Azelaic acid', 'azelaic'], ['Ceramides', 'ceramide'], ['Hyaluronzuur', 'humectant'], ['Peptides', 'peptide'], ['Benzoyl peroxide', 'bpo'], ['SPF', 'spf'], ['Panthenol', 'soothing'], ['Centella', 'soothing']];
+// her wish priority (Dec 2026) in the older three steps the lists sort by
+// the pieces in her closet (not wishes or the inbox), from the closet page
+const closetPieces = () => { try { return (C?.closetItems?.() || []).filter(i => (i.status || 'closet') === 'closet' && i.id).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))); } catch { return []; } };
+// what kind of session a workout is, and what fits each cycle phase as a soft suggestion: lighter and mobility work
+// around the period and late luteal, strength and cardio when energy is usually higher (McNulty et al., Sports Medicine
+// 2020: on average only a trivial drop in performance in the early follicular phase, so it stays a suggestion)
+const CYCLE_FITS = ['Rustig', 'Kracht', 'Cardio', 'Mobiliteit'];
+const PHASE_FIT = { Period: ['Rustig', 'Mobiliteit'], Follicular: ['Kracht', 'Cardio'], Ovulation: ['Kracht', 'Cardio'], Luteal: ['Rustig', 'Mobiliteit', 'Kracht'] };
+// a document's own reminder before it expires; without one a passport or ID warns 6 months ahead, the rest 3 months
+const DOC_REMIND = { '1 week': 7, '1 month': 30, '3 months': 91 };
+const docWarn = (d, k = admDocKind(d)) => DOC_REMIND[d?.remind] ?? (k.id ? 182 : 91);
+const WISH_PRIO3 = { Need: 'Must have', Want: 'Want', Dream: 'Someday' };
 // older priorities (High/Medium/Low, and the home inventory's own list) read as one of the three
 const wishPrio = v => ({ High: 'Must have', 'Must have': 'Must have', 'Must-have': 'Must have', 'Eerste week': 'Must have', Later: 'Someday', Medium: 'Want', Want: 'Want', 'Binnen 3 maanden': 'Want', Handig: 'Want', Low: 'Someday', Someday: 'Someday', 'Kan later': 'Someday' })[v] || '';
 const WISH_CATS = ['Clothing', 'Beauty', 'Home', 'Kitchen', 'Tech', 'Books', 'Fitness', 'Hobby', 'Travel', 'Other'];
@@ -927,6 +941,10 @@ const KINDS = {
       F('texture', 'Texture', 'select', { when: D => !['Fragrance', 'Styling hair'].includes(D.type), options: ['Creamy', 'Gel-like', 'Serum', 'Oily', 'Watery', 'Spray', 'Balm', 'Foam', 'Wipes', 'Wax'] }),
       F('step', 'Step in your routine', 'select', { options: SKIN_STEPS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('amDays', 'Morning on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('pmDays', 'Evening on', 'multi', { options: WEEKDAYS, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('how', 'How to use', 'text', { when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('startOn', 'Start using on', 'date', { half: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      // Dec 2026: the key ingredients she knows from the label; they count in the clash warnings like the active groups do
+      F('keyIngr', 'Key ingredients', 'multi', { options: KEY_INGR.map(x => x[0]), main: 1, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
+      F('finish', 'Finish', 'select', { options: ['Matte', 'Dewy', 'Satin', 'Natural'], main: 1, half: 1, when: D => D.type === 'Makeup' || D.step === 'Sunscreen' }),
+      F('freeFrom', 'Free from', 'multi', { options: ['Parfumvrij', 'Alcoholvrij', 'Vegan', 'Cruelty-free'], main: 1, when: D => D.type !== 'Styling hair' }),
       F('actives', 'Active groups (when the ingredient list misses them)', 'multi', { options: ING_GROUPS.map(g => g.label), when: D => !['Fragrance', 'Styling hair'].includes(D.type) }), F('inci', 'Ingredients (INCI)', 'long', { rows: 3, when: D => !['Fragrance', 'Styling hair'].includes(D.type) }),
       F('left', 'Open: how much is left', 'pct'), F('qty', 'Unopened in stock', 'backups', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }),
       F('bought', 'Bought on', 'date', { half: 1 }), F('pao', 'Good for after opening (months)', 'num', { half: 1 }), F('lasts', 'A bottle lasts (months)', 'num', { half: 1 }), F('staple', '📌 Staple (holy grail)', 'check', { half: 1 }), F('use', 'Do you use it', 'select', { options: ['Using', 'Not using', 'Later', 'Use up'], half: 1 }),
@@ -1060,6 +1078,10 @@ const KINDS = {
       F('scriptOn', 'Write the script on', 'date', { half: 1 }), F('filmOn', 'Film on', 'date', { half: 1 }), F('editOn', 'Edit on', 'date', { half: 1 }), F('location', 'Location', 'text', { half: 1 }),
       F('tips', 'Tips to use', 'rel', { to: 'stips', multi: 1 }),
       F('pillar', 'Pillar', 'rel', { to: 'pillars', half: 1 }),
+      F('ctype', 'Content type', 'select', { options: ['GRWM', 'OOTD', 'Recipe', 'Haul', 'Vlog', 'Tutorial', 'Review', 'Day in my life', 'Try-on'], main: 1 }),
+      F('goal', 'Goal', 'select', { options: ['Inspire', 'Educate', 'Entertain', 'Sell'], main: 1, half: 1 }), F('mood', 'Mood', 'multi', { options: ['Cosy', 'Clean girl', 'Bold', 'Soft', 'Funny', 'Moody'], main: 1, half: 1 }),
+      // the closet pieces she wears in it, stored by id ('outfit' is the older free text for outfit and props)
+      F('outfitIds', 'Outfit from Closet', 'multi', { options: [], keep: 1, main: 1, more: () => closetPieces().map(i => i.id), show: id => closetPieces().find(i => i.id === id)?.name || 'Piece' }),
       F('style', 'Style', 'select', { options: SOCIAL_STYLES, half: 1 }), F('funnel', 'Funnel stage', 'select', { options: SOCIAL_FUNNEL, half: 1 }),
       F('desc', 'What it is', 'long'), F('script', 'Script', 'long', { rows: 8 }), F('shots', 'Shot list', 'long', { rows: 5 }),
       F('outfit', 'Outfit and props', 'long', { rows: 3 }), F('brands', 'Brands in this post', 'text'), F('ltk', 'LTK link', 'url'), F('sound', 'Sound or music', 'text', { half: 1 }), F('cta', 'Call to action', 'text', { half: 1 }),
@@ -1320,6 +1342,8 @@ const KINDS = {
       F('energyAfter', 'How do you feel now', 'emo', { scale: EMO.energy, main: 1 }),
       F('felt', 'Where you felt it', 'multi', { options: ['Core', 'Glutes', 'Legs', 'Arms', 'Back', 'Shoulders', 'Chest', 'Full body'], main: 1 }),
       F('again', 'Again?', 'select', { options: ['Yes', 'Easier', 'Harder', 'No'], keep: 1, seg: 1, main: 1 }),
+      F('where', 'Where', 'select', { options: ['Thuis', 'Gym', 'Buiten', 'Studio'], main: 1, half: 1 }), F('cycleFit', 'Cycle fit', 'select', { options: CYCLE_FITS, main: 1, half: 1 }),
+      F('warmup', 'Warm-up', 'check', { main: 1, half: 1 }), F('stretch', 'Stretch', 'check', { main: 1, half: 1 }), F('foamroll', 'Foam roll', 'check', { main: 1, half: 1 }),
       F('photo', 'Progress photo', 'photo', { main: 1 }), F('howwent', 'Note', 'long', { rows: 2, main: 1 }),
       F('name', 'Workout'), F('date', 'Date', 'date', { half: 1 }),
       F('plan', 'Workout plan', 'rel', { to: 'plans' }), F('video', 'Video workout', 'rel', { to: 'vworkouts' }), F('exercises', 'Exercises', 'rel', { to: 'exercises', multi: 1 }),
@@ -1597,6 +1621,9 @@ const KINDS = {
       F('mood', 'Mood', 'emo', { scale: EMO.mood, main: 1 }), F('energy', 'Energy', 'emo', { scale: EMO.energy, main: 1 }), F('stress', 'Stress', 'emo', { scale: EMO.stress, main: 1 }),
       F('night', 'How was the night', 'select', { options: ['Bad', 'Okay', 'Good', 'Great'], keep: 1, seg: 1, main: 1 }),
       F('factors', 'What played a part', 'multi', { options: MOOD_FACTORS, main: 1 }),
+      F('helped', 'What helped', 'multi', { options: ['Wandelen', 'Praten', 'Muziek', 'Rust', 'Sporten', 'Schrijven', 'Buiten zijn'], main: 1 }),
+      F('battery', 'Social battery', 'select', { options: ['Leeg', 'Laag', 'Oké', 'Vol'], main: 1, half: 1 }), F('weather', 'Weather felt', 'select', { options: ['Zon hielp', 'Grijs', 'Regen', 'Maakt niet uit'], main: 1, half: 1 }),
+      F('scSkin', 'Skin routine', 'check', { main: 1, half: 1 }), F('scWater', 'Water', 'check', { main: 1, half: 1 }), F('scOutside', 'Outside', 'check', { main: 1, half: 1 }), F('scBed', 'Early to bed', 'check', { main: 1, half: 1 }),
       F('body', 'Body today', 'multi', { options: ['Headache', 'Cramps', 'Bloated', 'Back pain', 'Tired', 'Nauseous', 'Tender breasts'], keep: 1, main: 1 }), F('skin', 'Skin today', 'select', { options: ['Clear', 'Some spots', 'Breakout'], keep: 1, seg: 1, main: 1 }),
       F('win', 'Win of the day', 'text', { main: 1, when: D => D.time !== 'Morning' }), F('grateful', '3 things I am grateful for', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
       F('top3', 'Tomorrow’s top 3 (shows on Today)', 'linelist', { main: 1, when: D => D.time !== 'Morning' }),
@@ -1783,11 +1810,14 @@ const KINDS = {
     one: 'wish', ones: 'wishes', many: 'Master wishlist', facet: 'category', photo: 'photo', display: 'cards', mainOnly: true,
     fields: [F('url', 'Paste a link', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Item', 'text', { half: 1, main: 1 }), F('price', 'Price', 'money', { half: 1, main: 1 }),
       F('category', 'Wishlist', 'select', { options: WISH_CATS, keep: 1, tiles: o => WISH_EMO[o] || '✨', main: 1 }),
-      F('priority', 'How much do you want it', 'select', { options: WISH_PRIO, keep: 1, seg: 1, main: 1 }),
+      F('prio', 'Priority', 'select', { options: ['Need', 'Want', 'Dream'], keep: 1, main: 1, half: 1 }),
+      F('priority', 'How much do you want it', 'select', { options: WISH_PRIO, keep: 1, seg: 1, main: 1, when: D => !!D.priority && !D.prio }),
+      F('waitFor', 'Wait for', 'multi', { options: ['Sale', 'Verjaardag', 'Sinterklaas', 'Kerst', 'Black Friday', 'Just wait'], main: 1 }),
+      F('priceAlert', 'Price alert', 'money', { main: 1, half: 1 }), F('variant', 'Variant', 'text', { main: 1, half: 1 }),
       F('brand', 'Brand', 'text', { half: 1 }), F('shop', 'Shop', 'text', { half: 1 }), F('color', 'Colour', 'text', { half: 1 }), F('type', 'Type', 'text', { half: 1 }),
       F('status', 'Status', 'select', { options: ['Wish', 'Ordered', 'Bought', 'Dropped'], keep: 1, seg: 1 }),
       F('since', 'On the list since', 'date', { half: 1 }), F('by', 'Want it by', 'date', { half: 1 }), F('wait', 'Wait this many hours first', 'num', { half: 1 }), F('planBuy', 'Plan to buy on', 'date', { half: 1 }),
-      F('watch', '🔔 Watch the price', 'check', { half: 1 }), F('target', 'Tell me below', 'money', { half: 1 }),
+      F('watch', '🔔 Watch the price', 'check', { half: 1 }), F('target', 'Tell me below', 'money', { half: 1, when: D => num(D.target) != null && num(D.priceAlert) == null }),
       F('why', 'Why do I want this?', 'long'), F('specs', 'Specifications', 'long'), F('fav', 'Favourite', 'check', { half: 1 }), F('archived', 'Archived', 'check', { half: 1 })],
     sorts: [['-created', 'Newest'], ['since', 'Longest on the list'], ['-price', 'Priciest'], ['price', 'Cheapest'], ['name', 'A to Z']],
     hide: r => r.archived || ['Bought', 'Dropped'].includes(r.status), hideLabel: 'Show bought and archived',
@@ -1905,7 +1935,9 @@ const KINDS = {
     fields: [F('name', 'Document'), F('category', 'Category', 'select', { options: ['Personal', 'Health', 'Household', 'Financial', 'Work', 'Business'], half: 1 }),
       F('type', 'Type', 'multi', { options: ['Identity', 'Financial', 'Legal', 'Insurance', 'Contract', 'Educational', 'Relationship'], half: 1 }),
       F('location', 'Where it is', 'select', { options: ['Google Drive', 'Dropbox', 'Computer', 'Phone', 'Wallet', 'Cabinet', 'Safe'], half: 1 }),
-      F('expires', 'Expires', 'date', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
+      F('expires', 'Expires', 'date', { half: 1 }), F('remind', 'Remind me', 'select', { options: Object.keys(DOC_REMIND), half: 1 }),
+      F('copy', 'Digital copy', 'multi', { options: ['Photo', 'PDF', 'In the cloud'], half: 1 }), F('contact', 'Contact', 'text', { half: 1 }),
+      F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['expires', 'Expires first']],
     sub: r => [r.category, [].concat(r.type || []).join(', '), r.location].filter(Boolean).join(' · '),
     side: r => r.expires ? (r.expires < today() ? 'expired' : diffDays(today(), r.expires) <= 60 ? 'expires ' + shortDate(r.expires) : '') : ''
@@ -8926,7 +8958,7 @@ const lastMonths = (n = 12) => { const d = new Date(), out = []; for (let k = n 
    supplements, kitchen gear, fitness gear and the home inventory. Each stays managed on its own page. */
 function allWishes() {
   const out = [], add = (list, source, page, map) => list.forEach(r => out.push({ source, page, ...map(r) }));
-  const base = r => ({ id: r.id, name: titleOf(r), price: num(r.price) || 0, photo: photoOf(r), rank: num(r.rank), waited: !!r.waited, since: r.since || r.added || (r.created ? iso(new Date(r.created)) : ''), brand: r.brand || '', shop: r.shop || '', prio: wishPrio(r.priority), plan: r.planBuy || '', kind: r.kind });
+  const base = r => ({ id: r.id, name: titleOf(r), price: num(r.price) || 0, photo: photoOf(r), rank: num(r.rank), waited: !!r.waited, since: r.since || r.added || (r.created ? iso(new Date(r.created)) : ''), brand: r.brand || '', shop: r.shop || '', prio: WISH_PRIO3[r.prio] || wishPrio(r.priority), plan: r.planBuy || '', kind: r.kind });
   for (const c of WISH_CATS) add(recs('wishes').filter(w => (w.category || 'Other') === c && !w.archived && !['Bought', 'Dropped'].includes(w.status)), c, 'wish/master', base);
   add(C.closetWish?.() || [], 'Clothing', 'wishlist', r => ({ id: r.id, name: r.name || 'Piece', price: num(r.price) || 0, photo: r.photo, rank: num(r.rank), waited: !!r.waited, since: r.since, closet: true, kind: 'closet', brand: r.brand || '', shop: r.shop || '', prio: wishPrio(r.priority), plan: r.planBuy || '' }));
   add(recs('beauty').filter(b => b.wish && !b.archived), 'Beauty', 'care/beauty', base);
@@ -9021,7 +9053,7 @@ function wishPanel(kind, id) {
 }
 // buying smart, on a wish you saved: the wait before you buy, the price watch, and what it costs per wear
 function wishSmart(r) {
-  const left = wishWaitLeft(r), p = num(r.price), tgt = num(r.target), low = num(r.lowest) ?? num(r.priceLow), wears = r.category === 'Clothing' ? 50 : r.category === 'Beauty' ? 30 : 0;
+  const left = wishWaitLeft(r), p = num(r.price), tgt = wishAlert(r), low = num(r.lowest) ?? num(r.priceLow), wears = r.category === 'Clothing' ? 50 : r.category === 'Beauty' ? 30 : 0;
   const cards = [];
   if (left != null && left > 0) cards.push(`<div class="wscard wsmain"><small>Wait ${num(r.wait) ? num(r.wait) + " hours" : WAIT_DAYS + " days"} before you buy</small><b>${left >= 24 ? `${Math.floor(left / 24)}d ${left % 24}h` : left + 'h'} left</b><small>Still want it after? Then it is a real wish.</small></div>`);
   else if (left != null) cards.push(`<div class="wscard wsmain ok"><small>You waited</small><b>Still want it?</b><small>Then buy it with a clear head, or let it go.</small></div>`);
@@ -10213,8 +10245,8 @@ function fieldInner(kind, f, D) {
       const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
       const add = `<input class="laddopt" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add"aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
       // many options: a dropdown, with what you picked shown as chips you can tap away
-      if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(o)} ×</button>`).join('') : ''}</div>
-        <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${add}</div>`;
+      if (opts.length > CHIP_MAX) return span + `<div class="lwrap">${f.type === 'multi' ? sel.map(o => `<button type="button" class="chip on" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(f.show ? f.show(o) : o)} ×</button>`).join('') : ''}</div>
+        <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(f.show ? f.show(o) : o)}</option>`).join('')}</select>${f.show ? '' : add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
       if (f.seg || (f.type === 'select' && !f.noSeg && !f.tiles && opts.length > 1 && opts.length <= 4 && !f.dep)) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
@@ -11155,9 +11187,12 @@ function pillBox() {
 function wishTopHTML() {
   const all = allWishes().filter(w => w.kind === 'wishes' || w.closet), top = [...all].sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.prio || 0) - (a.prio || 0)).slice(0, 3);
   const drops = recs('wishes').filter(w => num(w.origPrice) && num(w.price) && num(w.price) < num(w.origPrice) && !['Bought', 'Dropped'].includes(w.status)).slice(0, 3);
+  // her price alert reached: the price check, a deal or the saved price is at or below her amount
+  const hits = recs('wishes').map(w => [w, atPrice(w)]).filter(x => x[1]).slice(0, 3);
   const y = today().slice(0, 4), saved = wishHistory().filter(h => h.out === 'dropped' && String(h.date || '').startsWith(y)).reduce((n, h) => n + (h.price || 0), 0);
-  if (!top.length && !drops.length && !saved) return '';
+  if (!top.length && !drops.length && !hits.length && !saved) return '';
   return `<section class="panel wtop3"><div class="lph3"><h3 class="mh">This month I really want</h3></div>${top.length ? `<div class="w3">${top.map((w, i) => `<button class="w3i" ${w.closet ? 'data-act="go" data-v="wishlist"' : `data-act="open" data-id="${w.id}"`}><span class="w3ph">${w.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(w)})">${itemEmo({ name: w.name, kind: 'wishes' })}</span>`}<i>${i + 1}</i></span><b>${esc(w.name)}</b><small>${w.price ? eur(w.price) : ''}</small></button>`).join('')}</div>` : ''}
+    ${hits.length ? `<p class="dline" data-walert><span>🎯 At your price</span><b>${hits.map(([w, h]) => `${esc(titleOf(w))} ${eur(h.price)} (alert ${eur(wishAlert(w))})`).join(', ')}</b></p>` : ''}
     ${drops.length ? `<p class="dline"><span>Price dropped</span><b>${drops.map(w => `${esc(titleOf(w))} ${eur(num(w.origPrice))} → ${eur(num(w.price))}`).join(', ')}</b></p>` : ''}
     ${saved ? `<p class="dline"><span>Let go this year</span><b>${eur(saved)} saved by not buying</b></p>` : ''}</section>`;
 }
@@ -14605,7 +14640,7 @@ function admDocKind(r) {
 }
 function admRadar() {
   const t = today(), out = [];
-  for (const d of recs('documents')) if (d.expires && !d.archived) { const k = admDocKind(d); out.push({ r: d, date: d.expires, name: d.name || 'Document', ...k, warn: k.id ? 182 : 91, ahead: k.id ? 122 : 91 }); }
+  for (const d of recs('documents')) if (d.expires && !d.archived) { const k = admDocKind(d); out.push({ r: d, date: d.expires, name: d.name || 'Document', ...k, warn: docWarn(d, k), ahead: DOC_REMIND[d.remind] ?? (k.id ? 122 : 91) }); }
   for (const i of recs('insurance')) if (i.renews && i.status !== 'Stopped') out.push({ r: i, date: i.renews, name: i.name || 'Insurance', emo: '🛡️', label: i.name || 'insurance', warn: 91, ahead: 91, notice: i.notice });
   for (const b of recs('fbills')) if (b.ends && b.active !== false) out.push({ r: b, date: b.ends, name: b.name || 'Contract', emo: b.emoji || '📝', label: b.name || 'contract', warn: 91, ahead: 91 });
   return out.filter(x => x.date >= addDays(t, -60)).sort((a, b) => a.date.localeCompare(b.date));
@@ -16448,9 +16483,13 @@ function cvFreeStrip(c) {
 // what she can drop in a free block: a workout, a chore, a meet-up or a saved idea; it lands as a suggestion
 function cvFreePick(d, s, e) {
   const st = { type: 'workout', name: '', ref: '', emoji: '🏋🏾‍♀️', dur: 60, at: s, where: '' };
-  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref]); } };
+  const woNames = () => { const seen = new Set(), out = []; const add = (n, ref = '', sub = '') => { const k = norm(n); if (n && !seen.has(k)) { seen.add(k); out.push([n, ref, sub]); } };
+    // workouts whose cycle fit suits her phase on that day come first, marked; still only a suggestion
+    let fit = []; try { fit = PHASE_FIT[phaseOnDate(d)] || []; } catch {}
+    const fits = w => fit.includes(w.cycleFit), recent = recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    for (const w of recent.filter(fits)) add(w.name || w.type, '', 'fits your phase');
     for (const r of recs('rtn').filter(r => r.area === 'Workout')) add(titleOf(r), r.id);
-    for (const w of recs('workouts').filter(w => w.date >= addDays(today(), -90)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))) add(w.name || w.type);
+    for (const w of recent) add(w.name || w.type);
     for (const n of ['Pilates', 'Strength', 'Run', 'Walk', 'Yoga']) add(n); return out.slice(0, 14); };
   const pane = () => {
     const pick = (l, emo) => `<div class="lwrap cvpicks">${l.map(([n, ref, sub]) => `<button type="button" class="chip" data-cvpick="${esc(n)}" data-ref="${esc(ref || '')}" data-emo="${esc(emo)}" aria-pressed="${norm(st.name) === norm(n)}">${esc(n)}${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
@@ -17051,7 +17090,7 @@ function x5DocTile(r) {
 }
 function x5DocsFill(fill) {
   const t = today(), docs = recs('documents').filter(d => !d.archived), ins = recs('insurance').filter(i => i.status !== 'Stopped');
-  const rank = r => { const d = r.kind === 'insurance' ? r.renews : r.expires, k = r.kind === 'documents' && admDocKind(r); return d && diffDays(t, d) <= (k?.id ? 182 : 91) ? 0 : !d && k?.id ? 1 : 2; };
+  const rank = r => { const d = r.kind === 'insurance' ? r.renews : r.expires, k = r.kind === 'documents' && admDocKind(r); return d && diffDays(t, d) <= (k ? docWarn(r, k) : 91) ? 0 : !d && k?.id ? 1 : 2; };
   const all = [...docs, ...ins].sort((a, b) => rank(a) - rank(b) || azCmp(a.name || '', b.name || ''));
   const has = re => docs.some(d => re.test(norm(d.name)));
   const starters = [[/passport|paspoort/, 'Passport'], [/\bid\b|id[ -]?card|id[ -]?kaart|identiteit/, 'ID card']].filter(([re]) => !has(re))
@@ -17589,6 +17628,7 @@ const inciOf = b => ' ' + norm(b.inci || '').replace(/\s+/g, ' ') + ' ';
 // a product's groups: ticked by hand, or found in its ingredient list (only the first part, where amounts still count)
 function groupsOf(b) {
   const own = new Set([].concat(b.actives || []).map(v => (ING_GROUPS.find(g => g.k === v || g.label === v) || {}).k).filter(Boolean));
+  for (const v of [].concat(b.keyIngr || [])) { const k = KEY_INGR.find(x => norm(x[0]) === norm(v))?.[1]; if (k) own.add(k); }
   // the "1% line": after preservatives and thickeners an ingredient is almost always under 1%
   const inci = inciOf(b), parts = inci.split(','), line = parts.findIndex(x => /^\s*(phenoxyethanol|ethylhexylglycerin|xanthan gum|carbomer|disodium edta|sodium hydroxide|allantoin|sodium benzoate|potassium sorbate|chlorphenesin)\s*$/.test(x));
   const cut = parts.slice(0, 30).join(','), front = parts.slice(0, Math.min(15, line < 0 ? 15 : line)).join(',');
@@ -20299,14 +20339,18 @@ function wishDeals(r) {
     return hit >= Math.min(2, ww.length) && (!bw.length || bw.some(w => dw.has(w)) || hit >= 3);
   });
 }
+// her price alert (Dec 2026), or the older "tell me below" amount
+const wishAlert = r => num(r?.priceAlert) ?? num(r?.target);
 function atPrice(r) {
-  const tg = num(r?.target); if (tg == null || !WISHY.wishes(r)) return null;
-  const hits = [], np = num(r.nowPrice);
-  if (np != null && np <= tg && r.checkedAt && Date.now() - r.checkedAt < 2 * PRICE_EVERY + 864e5) hits.push({ price: np, where: hostOf(r.url) || 'the shop page', url: r.url });
+  const tg = wishAlert(r); if (tg == null || !WISHY.wishes(r)) return null;
+  const hits = [], np = num(r.nowPrice), fresh = r.checkedAt && Date.now() - r.checkedAt < 2 * PRICE_EVERY + 864e5;
+  if (np != null && np <= tg && fresh) hits.push({ price: np, where: hostOf(r.url) || 'the shop page', url: r.url });
+  // no fresh price check: the price on the wish itself counts
+  else if (!fresh && num(r.price) != null && num(r.price) > 0 && num(r.price) <= tg) hits.push({ price: num(r.price), where: hostOf(r.url) || r.shop || 'the saved price', url: r.url });
   for (const d of wishDeals(r)) if (num(d.price) <= tg) hits.push({ price: num(d.price), where: `deal at ${d.store || 'a shop'}`, url: d.url || r.url });
   return hits.sort((a, b) => a.price - b.price)[0] || null;
 }
-const priceDue = r => WISHY.wishes(r) && /^https?:\/\//.test(r.url || '') && (num(r.target) != null || r.watch) && (!r.checkedAt || Date.now() - r.checkedAt >= PRICE_EVERY);
+const priceDue = r => WISHY.wishes(r) && /^https?:\/\//.test(r.url || '') && (wishAlert(r) != null || r.watch) && (!r.checkedAt || Date.now() - r.checkedAt >= PRICE_EVERY);
 // on app open, quietly: only when a wish is due, at most 20 at once, each at most once a week
 async function priceWeekly() {
   if (!C?.callFn || L.priceRun || L.missing || !navigator.onLine) return;
