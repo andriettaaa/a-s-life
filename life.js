@@ -10291,7 +10291,7 @@ function optsFor(kind, f, cur, D) {
     [].concat(cur || []).forEach(v => add(v, true));
     return out;
   }
-  (cfg.list || f.options || []).forEach(v => add(v));
+  [].concat(cfg.list || (typeof f.options === 'function' ? f.options(D || {}) : f.options) || []).forEach(v => add(v));
   (f.more?.() || []).forEach(v => add(v));
   for (const r of recs(kind)) [].concat(r[f.k] || []).forEach(v => add(v));
   [].concat(cur || []).forEach(v => add(v, true));
@@ -10299,7 +10299,7 @@ function optsFor(kind, f, cur, D) {
 }
 function fullOptions(id) {
   const [kind, k] = id.split('.'), f = KINDS[kind]?.fields.find(x => x.k === k), cfg = optCfg(kind, k);
-  const out = [...(cfg.list || f?.options || [])], add = v => { if (v && !out.some(o => norm(o) === norm(v))) out.push(v); };
+  const out = [].concat(cfg.list || (typeof f?.options === 'function' ? f.options({}) : f?.options) || []), add = v => { if (v && !out.some(o => norm(o) === norm(v))) out.push(v); };
   for (const r of recs(kind)) [].concat(r[k] || []).forEach(add);
   return { list: out, hidden: cfg.hidden || [] };
 }
@@ -10360,6 +10360,7 @@ const vfWatch = (inp, draw) => { inp.setAttribute('data-vfh', ''); Object.define
 function vfHook() {
   for (const inp of document.querySelectorAll('.vdate > input:not([data-vfh])')) vfWatch(inp, () => vdDraw(inp.closest('.vdate')));
   for (const inp of document.querySelectorAll('.vtime > input:not([data-vfh])')) vfWatch(inp, () => vtSync(inp.closest('.vtime')));
+  for (const inp of document.querySelectorAll('.fxdate > input.fxd-in:not([data-vfh])')) vfWatch(inp, () => fxdDraw(inp.closest('.fxdate')));
 }
 if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) vfHook(); }).observe(document.documentElement, { childList: true, subtree: true });
 // amounts: a big field with the currency in front and quick amounts under it
@@ -10370,8 +10371,8 @@ function moneyHTML({ id = '', k = '', value = '', attrs = '', chips = [5, 10, 20
 }
 // counts: − and + around a big number you can still tap to type
 const COUNT_K = /^(qty|amount|portions|servings|left|count|pieces|pack|spare|uses|worn|glasses|coffee|tea|matcha|soda|juice|alcohol|fruit|wakeups|sets|reps|per|every|done|total|size)$/;
-function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '' } = {}) {
-  return `<div class="vcount" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button></div>`;
+function countHTML({ id = '', k = '', value = '', attrs = '', step = 1, min = 0, label = '', five = 0 } = {}) {
+  return `<div class="vcount${five ? ' five' : ''}" data-step="${step}" data-min="${min}"><button type="button" class="vcbtn" data-vcd="-1" aria-label="One less${label ? ': ' + esc(label) : ''}">−</button><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="0" ${attrs}><button type="button" class="vcbtn" data-vcd="1" aria-label="One more${label ? ': ' + esc(label) : ''}">+</button>${five ? `<button type="button" class="vcbtn vc5" data-vcd="${5 / (Number(step) || 1)}" aria-label="Five more${label ? ': ' + esc(label) : ''}">+5</button>` : ''}</div>`;
 }
 // times: morning, afternoon or evening first; an exact time only when you want one
 const VT = [['08:00', '☀️', 'Morning'], ['14:00', '🌤️', 'Afternoon'], ['20:00', '🌙', 'Evening']];
@@ -10506,6 +10507,230 @@ function fieldInner(kind, f, D) {
     default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}${COLOR_K.test(f.k) ? colorDotsHTML(f.k, v) : ''}`; }
   }
 }
+/* ---------- the form look (DESIGN.md › Form look, final, 4 Dec 2026) ----------
+   Every editor: the photo big on top, DETAILS as cards with their own line icon and the label small above the value,
+   every date as a calendar card, NUMBERS with − + and +5, CHOICES as a grid of tiles (three in a row) that open their
+   options right below the row, YES / NO as tap tiles with her own yes/no on top. The inputs keep their data attributes,
+   so the editor's handlers and the save code stay as they were. */
+const FX_COL = ['#c08a5a', '#7f9fb5', '#8b8fc4', '#c9a24f', '#6fa3b8', '#7fa37a', '#b9786b', '#a0623f', '#c07b8f', '#b47aa0'];
+const fxCol = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return FX_COL[Math.abs(h) % FX_COL.length]; };
+// icons, not emoji: labels and options lose their emoji in tiles
+const noEmo = v => String(v ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍]/gu, '').replace(/\s+/g, ' ').trim();
+const icOf = n => IC[n] || P[n] || '';
+const fxPic = (n, c) => `<span class="fx-ic" style="--fc:${c}">${svg(icOf(n) || P.dot || '')}</span>`;
+const FX_CK = `<i class="fx-ck" aria-hidden="true">${svg(P.check)}</i>`;
+// a line icon per field, from its key and label (first match wins)
+const FX_FIC = [
+  [/best before|expir|good for after|\bpao\b/, 'hourglass'], [/frozen|freez/, 'snow'], [/remind|price alert|watch the price|tell me below/, 'bell'],
+  [/trial|\bdue\b|deadline|payby|pay by|payment due/, 'alarm'], [/bought|purchase/, 'cart'],
+  [/staple|basic|\bpinned\b/, 'star'], [/running low|\blow\b/, 'down'], [/grocery|\blist\b/, 'list'], [/in stock|\bstock\b/, 'checkc'], [/homemade|made at home/, 'house'],
+  [/\bfav|love/, 'heart'], [/\bwish/, 'gift'], [/paused|skipped/, 'pause'], [/archiv/, 'box'],
+  [/^name\b|^name |\bname$|^what\b|\btitle\b/, 'pen'], [/brand/, 'tag'], [/variety/, 'sprout'], [/variant|model|style/, 'note'],
+  [/link|\burl\b|website|profile/, 'link'], [/photo|cover|image/, 'camera'], [/video/, 'video'], [/receipt|proof|document|\bdoc\b|\bfile\b|digital copy/, 'doc'],
+  [/shop|store|buy at|where to buy/, 'store'], [/categor/, 'grid'], [/colou?r/, 'palette'], [/materia|fabric/, 'yarn'],
+  [/season|month/, 'leaf'], [/weather/, 'cloudsun'], [/\bsize\b|\bunit\b|counted|measure/, 'ruler'],
+  [/kept|where|place|room|space|location|address/, 'mappin'], [/\btime\b|\bwhen\b|\bslot\b|minutes|duration/, 'clock'],
+  [/taste|flavou?r/, 'face5'], [/pairs?\b/, 'handshake'], [/swap|replace/, 'arrows'], [/helps|health|symptom/, 'heart'],
+  [/ingredient|\bacid\b|active/, 'flask'], [/finish/, 'sparkles'], [/free from|vegan/, 'leaf'], [/nail|polish/, 'polish'], [/hair/, 'brush'], [/skin|routine/, 'lotion'],
+  [/warm|cool/, 'flame'], [/workout|exercise|train|\bgym\b|\bsets\b|\breps\b/, 'dumbbell'], [/cycle|period|phase/, 'moon'], [/sleep|\bbed\b|wake|dream|nightmare/, 'bed'],
+  [/battery|energy/, 'battery'], [/mood|feel|felt/, 'face4'], [/stress|anx/, 'brain'], [/self.?care|helped/, 'sparkles'],
+  [/goal|\baim\b|priority|\bprio\b/, 'target'], [/wait for|occasion|event/, 'gift'], [/gift/, 'gift'],
+  [/contact|\bwho\b|\bwith\b|provider|friend|person|people|\bfrom\b/, 'user'], [/phone/, 'phone'],
+  [/views?\b|likes?\b|comments?\b|shares?\b|saves?\b|follow|completion|reach/, 'chart'], [/\bpost|platform|channel|content|format|\bhook\b/, 'clapper'],
+  [/recipe|\bmeals?\b|food|\bate\b|\beat|dish|cuisine/, 'utensils'], [/portion|serving/, 'bowl'], [/how much|\bleft\b|\bamount\b|minimum/, 'jar'],
+  [/price|cost|\bpaid\b|budget|saved|limit|potgoal|money/, 'euro'], [/iban|account|\bcard/, 'card'],
+  [/done|finished|achieved|reached|tried|eaten|came true|\bown\b|have this/, 'checkc'], [/\bactive\b/, 'zap'], [/second|used|repeat|again/, 'repeat'],
+  [/note|why|about|summary|spec|pros|cons|story|caption|\btext\b|tips?\b/, 'note'], [/status|state|stage|level/, 'chart'], [/\btags?\b|label/, 'tag'],
+  [/travel|\bcar\b|drive/, 'car'], [/water|drink/, 'drop'], [/plant/, 'plant'], [/clean|chore/, 'broom'], [/rating|score/, 'star'], [/\btype\b|\bkind\b|\bform\b/, 'grid']
+];
+const FX_TIC = { text: 'pen', long: 'note', url: 'link', money: 'euro', rel: 'link', time: 'clock', num: 'hash', select: 'list', multi: 'list', check: 'checkc', rating: 'star', date: 'calendar' };
+const fxFieldIc = f => { if (f.icon && icOf(f.icon)) return f.icon; const s = norm(`${f.k} ${noEmo(f.label || '')}`).replace(/([a-z])([A-Z])/g, '$1 $2'); for (const [re, n] of FX_FIC) if (re.test(s) && icOf(n)) return n; return FX_TIC[f.type] || 'dot'; };
+// a line icon per option, by name (the field icon when nothing fits)
+const FX_OIC = [
+  [/autumn|herfst|\bfall\b/, 'leaf'], [/winter/, 'snow'], [/spring|lente/, 'flower'], [/summer|zomer/, 'sun'],
+  [/^gym|sportschool/, 'dumbbell'], [/thuis|^home\b|at home/, 'house'], [/buiten|outside|outdoor/, 'tree'], [/studio/, 'yoga'],
+  [/^need/, 'target'], [/^want/, 'heart'], [/^dream/, 'sparkles'], [/\bsale\b|uitverkoop/, 'tag'], [/kerst|christmas/, 'tree'], [/verjaardag|birthday/, 'cake'],
+  [/sinterklaas/, 'gift'], [/black friday/, 'zap'], [/just wait|^wait/, 'hourglass'],
+  [/not using|niet/, 'pause'], [/use up|opmaken/, 'hourglass'], [/in use|^using|gebruik/, 'checkc'], [/^later/, 'clock'],
+  [/donat|give away|given away|gift|cadeau/, 'gift'], [/\bsold\b|\bsell|verko/, 'cash'], [/toss|trash/, 'trash'], [/broken|kapot|repair/, 'wrench'],
+  [/shoe|schoen|sneaker/, 'shoe'], [/^new\b|^nieuw/, 'sparkles'], [/second|tweedehands/, 'repeat'],
+  [/morning|ochtend/, 'sunrise'], [/afternoon|middag/, 'sun'], [/evening|night|avond/, 'moon'],
+  [/breakfast|ontbijt/, 'coffee'], [/lunch/, 'bowl'], [/dinner|diner/, 'utensils'], [/snack/, 'apple'],
+  [/vriezer|freezer|frozen|diepvries/, 'snow'], [/koelkast|fridge/, 'box'], [/voorraad|pantry|\bkast/, 'box'], [/broodtrommel|bread|brood/, 'bread'], [/fruit/, 'apple'], [/kelder|berging/, 'door'],
+  [/groente|vegetable|\bveg/, 'carrot'], [/vlees|meat|\bkip\b|chicken/, 'meat'], [/\bvis\b|fish/, 'fish'], [/kaas|cheese|zuivel|dairy/, 'cheese'], [/melk|milk/, 'milk'], [/\bei\b|eieren|\begg/, 'egg'],
+  [/pasta|rijst|rice|graan|grain/, 'wheat'], [/wijn|wine/, 'wine'], [/koffie|coffee/, 'coffee'], [/\bthee\b|\btea\b/, 'cup'],
+  [/zoet|sweet|snoep|koek/, 'cookie'], [/pittig|spicy/, 'flame'], [/zuur|sour|\bfris\b|fresh/, 'drop'], [/hartig|savou?ry|umami/, 'bowl'], [/bitter/, 'coffee'],
+  [/gekookt|boil/, 'pot'], [/gebakken|fried|\bbake/, 'pan'], [/geroosterd|roast|oven/, 'flame'], [/airfryer/, 'wind'],
+  [/^yes\b|^ja\b/, 'checkc'], [/^no\b|^nee\b/, 'xc'], [/leeg|empty|\blow\b|\blaag\b/, 'batterylow'], [/\bvol\b|\bfull\b|\boké\b|\bok\b|\bhigh\b|\bhoog\b/, 'battery'],
+  [/cos[yi]|knus/, 'candle'], [/funny|grappig/, 'face5'], [/\bbold\b/, 'zap'], [/\bsoft\b|zacht/, 'feather'], [/clean/, 'sparkles'],
+  [/grwm|make.?up/, 'lipstick'], [/ootd|outfit/, 'shirt'], [/recipe|recept/, 'pan'], [/haul/, 'bag'], [/vlog|video/, 'video'], [/tutorial|how.?to/, 'bookopen'],
+  [/inspir/, 'bulb'], [/educat/, 'grad'], [/entertain/, 'party'], [/photo|foto/, 'camera'], [/\bpdf\b|paper|papier/, 'doc'], [/cloud/, 'cloud'],
+  [/cardio|\brun|hardlop/, 'run'], [/kracht|strength/, 'dumbbell'], [/rustig|\bcalm|\brest\b/, 'yoga'], [/mobili|stretch/, 'stretch'], [/warm/, 'flame'], [/foam|roll/, 'circle'],
+  [/walk|wandel/, 'walk'], [/bike|fiets/, 'bike'], [/swim|zwem/, 'swim'], [/yoga|pilates/, 'yoga'],
+  [/matte|\bmat\b/, 'circle'], [/dewy/, 'drop'], [/satin/, 'sparkles'], [/natural|naturel/, 'leaf'], [/vegan/, 'leaf'], [/vrij\b|free\b/, 'ban'], [/cruelty/, 'heart'],
+  [/retinol|niacinamide|vitamin|\baha\b|\bbha\b|ceramide|hyalur|peptide|acid/, 'flask'], [/\bspf\b/, 'sun'],
+  [/\bskin|huid/, 'lotion'], [/\bhair|\bhaar/, 'brush'], [/\bnail|nagel/, 'polish'],
+  [/office|\bwork|\bwerk/, 'briefcase'], [/school|study|studie/, 'grad'], [/friend|vriend|family|familie/, 'users'], [/party|feest/, 'party'], [/travel|\breis|\btrip|vakantie/, 'plane'],
+  [/tiktok|instagram|youtube|social/, 'clapper'], [/week|month|maand|\bdays?\b|\bdag|year|jaar/, 'calendar']
+];
+const fxOptIc = o => { const s = norm(noEmo(o)); if (!s) return ''; for (const [re, n] of FX_OIC) if (re.test(s) && icOf(n)) return n; return ''; };
+const fxLab = f => noEmo(f.label || '') || 'Score';
+const FX_HEX = Object.fromEntries(VF_COLORS.map(([n, h]) => [norm(n), h]));
+// the field types that become a tile in the CHOICES grid, and the special ones that stay as they are
+const FX_GRID = f => ((f.type === 'select' || f.type === 'multi') && !f.seg) || f.type === 'rating';
+const FX_SPECIAL = new Set(['ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist']);
+const fxKind = f => FX_GRID(f) ? 'grid' : f.type === 'check' ? 'yn' : f.type === 'num' ? 'num' : f.type === 'date' ? 'date' : f.type === 'photo' || f.type === 'pphoto' ? 'photo' : FX_SPECIAL.has(f.type) ? 'special' : 'card';
+// dates: a calendar card (month on a red band, the day big, the date in words); a tap opens the phone's own date picker
+const FX_FUT = /expir|best|\bdue\b|until|\bend\b|pay ?by|trial|remind|deadline|\bnext\b|return|valid|renew|frozen|plan/;
+const fxQuick = f => FX_FUT.test(norm(`${f.k} ${f.label}`).replace(/([a-z])([A-Z])/g, '$1 $2')) ? 'future' : 'today';
+const fxdView = (v, label, q) => {
+  const t = today(), chips = q === 'future' ? [['Today', t], ['+1 week', addDays(t, 7)]] : v ? [] : [['Today', t]];
+  const cal = v ? `<span class="fxd-cal"><i>${esc(fromISO(v).toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</i><b>${+v.slice(8, 10)}</b></span>` : `<span class="fxd-cal none"><i></i><b>${svg(IC.calendar)}</b></span>`;
+  return `${cal}<span class="fxd-t">${label ? `<em>${esc(label)}</em>` : ''}<b>${v ? esc(vfDay(v)) : 'Pick a date'}</b></span>${chips.length ? `<span class="fxd-q">${chips.map(([l, d]) => `<button type="button" class="fxd-chip" data-fxday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}</span>` : ''}`;
+};
+function fxDateHTML({ id = '', k = '', value = '', label = '', quick = 'today', attrs = '' } = {}) {
+  const v = VF_ISO.test(String(value || '').slice(0, 10)) ? String(value).slice(0, 10) : '';
+  return `<div class="fxdate${v ? '' : ' fx-empty'}" data-fxdate data-q="${quick}" data-label="${esc(label)}"><input type="date" class="fxd-in"${id ? ` id="${esc(id)}"` : ''}${k ? ` data-k="${esc(k)}"` : ''} value="${esc(v)}" aria-label="${esc(label || 'Date')}" ${attrs}><div class="fxd-view">${fxdView(v, label, quick)}</div></div>`;
+}
+const fxdDraw = box => { if (!box) return; const v = VF_ISO.test(VF_VAL.get.call(box.querySelector('.fxd-in'))) ? VF_VAL.get.call(box.querySelector('.fxd-in')) : ''; box.classList.toggle('fx-empty', !v); box.querySelector('.fxd-view').innerHTML = fxdView(v, box.dataset.label, box.dataset.q); };
+document.addEventListener('click', e => {
+  const box = e.target.closest?.('.fxdate'); if (!box) return; const inp = box.querySelector('.fxd-in');
+  const c = e.target.closest('[data-fxday]'); if (c) { e.preventDefault(); VF_VAL.set.call(inp, c.dataset.fxday); fxdDraw(box); vfFire(inp); return; }
+  if (e.target === inp) { try { inp.showPicker?.(); } catch { } }
+});
+document.addEventListener('input', e => { if (e.target?.classList?.contains('fxd-in')) fxdDraw(e.target.closest('.fxdate')); });
+// numbers: the label small, then −, the number (still typed for decimals), +, +5
+const fxNum = (f, v, D) => { const id = 'lf-' + f.k, vs = v == null || v === '' ? '' : String(v).replace('.', ',');
+  return `<label class="fx-nl" for="${id}">${esc(noEmo(f.label))}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${estNote(D, f.k)}</label>` + countHTML({ id, k: f.k, value: vs, step: f.step || 1, min: f.min ?? (f.neg ? -1e9 : 0), label: f.label, five: 1 }); };
+// a score as a small picture in its tile: a ring, plates, level bars or a coloured number
+const fxScoreMini = (kind, x) => { const st = SCORE_STYLE(kind), n = x || 0;
+  if (st === 'ring') return `<span class="sring sm ${x ? scCls(x) : 'sc0'}" style="--p:${n * 10}"><b>${x ? scFmt(x) : '–'}</b></span>`;
+  if (st === 'plates') return `<span class="fx-ic fx-mini" style="--fc:var(--accent)"><svg viewBox="0 0 30 12" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<circle cx="${3 + i * 6}" cy="6" r="2.6" ${n / 2 >= i + .75 ? 'fill="currentColor"' : n / 2 >= i + .25 ? 'fill="currentColor" fill-opacity=".45"' : 'fill="none"'} stroke="currentColor" stroke-width="1.2"/>`).join('')}</svg></span>`;
+  if (st === 'bars') return `<span class="fx-ic fx-mini" style="--fc:var(--accent)"><svg viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<rect x="${1 + i * 6}" y="${14 - (4 + i * 2.5)}" width="4" height="${4 + i * 2.5}" rx="1" ${n / 2 >= i + .5 ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1"'}/>`).join('')}</svg></span>`;
+  return `<span class="fx-pill ${x ? scCls(x) : 'sc0'}">${x ? scFmt(x) : '–'}</span>`; };
+function fxTile(kind, f, D) {
+  const v = D[f.k], fi = fxFieldIc(f), c = fxCol(f.k);
+  if (f.type === 'rating') { const x = sc10(v); return `<button type="button" class="fx-tile fx-ch" data-fxt="${f.k}" aria-expanded="false">${fxScoreMini(kind, x)}<em>${esc(fxLab(f))}</em><b class="${x ? '' : 'none'}">${x ? `${scFmt(x)}<small>/10</small>` : 'Add'}</b></button>`; }
+  const sel = [].concat(v ?? []).filter(x => x !== '' && x != null), show = o => noEmo(f.show ? f.show(o) : o) || String(o);
+  const oi = sel.length ? fxOptIc(show(sel[0])) || fxOptIc(String(sel[0])) : '';
+  return `<button type="button" class="fx-tile fx-ch" data-fxt="${f.k}" aria-expanded="false">${fxPic(oi || fi, c)}<em>${esc(fxLab(f))}</em><b class="${sel.length ? '' : 'none'}">${sel.length ? esc(show(sel[0])) + (sel.length > 1 ? ` <i>+${sel.length - 1}</i>` : '') : 'Add'}</b></button>`;
+}
+// the options of one choice, in the panel under its row: up to 8 as icon tiles, longer lists as chips, colours with their dots
+function fxPanel(kind, f, D) {
+  if (f.type === 'rating') return fieldInner(kind, f, D);
+  const v = D[f.k];
+  if (f.dep && !D?.[f.dep] && !v) return `<p class="lnone">${esc(f.depHint || 'Pick a category first.')}</p>`;
+  const sel = [].concat(v || []), opts = (f.dep && D?.[f.dep]) || f.keep ? optsFor(kind, f, v, D) : sortOpts(kind, f, optsFor(kind, f, v, D));
+  const show = o => noEmo(f.show ? f.show(o) : o) || String(o), multi = f.type === 'multi', fi = fxFieldIc(f), c = fxCol(f.k);
+  const add = f.show ? '' : `<input class="laddopt fx-add" data-addopt="${f.k}" data-sugf="${kind}:${f.k}" autocomplete="off" placeholder="+ Add your own" aria-label="Add your own ${esc(f.label.toLowerCase())}" enterkeyhint="done">`;
+  const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const s = recs('shops').find(x => norm(x.name) === norm(o)); return s?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(s.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
+  const isCol = COLOR_K.test(f.k) || (opts.length > 2 && opts.filter(o => FX_HEX[norm(o)]).length >= opts.length * .6);
+  const chip = o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${isCol && FX_HEX[norm(o)] ? `<i class="fx-dot" style="background:${FX_HEX[norm(o)]}"></i>` : ''}${lg(o)}${esc(show(o))}</button>`;
+  let body;
+  if (!opts.length) body = `<div class="fx-chips">${add || '<span class="lnone">No options yet.</span>'}</div>`;
+  else if (opts.length <= 8 && !isCol) body = `<div class="fx-otiles">${opts.map(o => { const on = sel.includes(o); return `<button type="button" class="fx-otile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxOptIc(show(o)) || fxOptIc(String(o)) || fi, c)}<span>${esc(show(o))}</span></button>`; }).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
+  else if (opts.length > 60) body = `<div class="fx-chips">${sel.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(show(o))} ×</button>`).join('')}</div><div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${multi ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${!multi && sel.includes(o) ? 'selected' : ''}>${esc(show(o))}</option>`).join('')}</select>${add}</div>`;
+  else body = `<div class="fx-chips">${opts.map(chip).join('')}${add}</div>`;
+  return body + (multi ? '<div class="fx-pfoot"><button type="button" class="btn small primary" data-fxdone>Done</button></div>' : '');
+}
+// her own yes/no per kind (prefs.ownFlags[kind] = [{ k, label, icon }]); a record keeps the ones that are on in ownFlags
+const FX_OWN_IC = ['star', 'heart', 'house', 'leaf', 'flame', 'snow', 'sparkles', 'gift', 'tag', 'checkc', 'bell', 'pin'];
+const fxOwnDefs = kind => [].concat(C?.prefs?.().ownFlags?.[kind] || []).filter(x => x?.k && x.label);
+const fxOwnTile = (x, D) => { const on = [].concat(D.ownFlags || []).includes(x.k); return `<button type="button" class="fx-tile fx-yn" data-ownflag="${esc(x.k)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(icOf(x.icon) ? x.icon : 'star', fxCol(x.k))}<b>${esc(x.label)}</b></button>`; };
+const fxOwnCells = (kind, D) => fxOwnDefs(kind).map(x => `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`).join('')
+  + `<div class="fx-cell" data-fxownadd><button type="button" class="fx-tile fx-yn fx-addown" data-fxt="__own" aria-expanded="false">${fxPic('plus', 'var(--accent)')}<em>Add your own</em><b>yes/no</b></button></div>`;
+const fxOwnPanel = () => `<div class="fx-ownform"><input class="finp" data-fxownname placeholder="Name it, e.g. Homemade" aria-label="Name of your own yes/no" autocomplete="off" enterkeyhint="done">
+  <div class="fx-icpick" role="group" aria-label="Icon">${FX_OWN_IC.map((n, i) => `<button type="button" data-fxownic="${n}" aria-pressed="${!i}" aria-label="${n}">${fxPic(n, fxCol(n))}</button>`).join('')}</div>
+  <div class="fx-pfoot"><button type="button" class="btn small" data-fxdone>Cancel</button><button type="button" class="btn small primary" data-fxownsave>Add</button></div></div>`;
+// what one field shows inside its place in the form
+function fxInner(kind, f, D) {
+  const t = fxKind(f);
+  if (t === 'grid') return fxTile(kind, f, D);
+  if (t === 'yn') { const on = !!D[f.k]; return `<button type="button" class="fx-tile fx-yn" data-chk="${f.k}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxFieldIc(f), fxCol(f.k))}<b>${esc(noEmo(f.label))}</b></button>`; }
+  if (t === 'num') return fxNum(f, D[f.k], D);
+  if (t === 'date') return fxDateHTML({ id: 'lf-' + f.k, k: f.k, value: D[f.k], label: noEmo(f.label), quick: fxQuick(f) }) + estNote(D, f.k);
+  if (t === 'card') return fxPic(fxFieldIc(f), fxCol(f.k)) + fieldInner(kind, f, D);
+  return fieldInner(kind, f, D);
+}
+// the wrapper of one field: its data-f stays, so redraw, hide-when and guesses keep working
+const fxCell = (kind, f, D) => { const t = fxKind(f), hid = f.when && !f.when(D) ? 'hidden' : '';
+  const cls = t === 'grid' || t === 'yn' ? 'fx-cell' : t === 'card' ? `field fx-card ${f.half && f.type !== 'long' ? 'fx-half' : 'full'}` : t === 'special' ? `field ${f.half && f.type !== 'rating' ? '' : 'full'}` : `field full fx-${t}`;
+  return `<div class="${cls}" data-f="${f.k}" ${hid}>${fxInner(kind, f, D)}</div>`; };
+// one part of the form (in front, or under More): photo, DETAILS, NUMBERS, CHOICES, YES / NO
+function fxSections(kind, list, D, front) {
+  const by = t => list.filter(f => fxKind(f) === t), ph = by('photo'), nums = by('num'), ch = by('grid'), yn = by('yn');
+  const det = list.filter(f => !['photo', 'num', 'grid', 'yn'].includes(fxKind(f))), cell = f => fxCell(kind, f, D);
+  return `${ph.length ? `<div class="form fx-photo">${ph.map(cell).join('')}</div>` : ''}
+    ${det.length ? `<h4 class="fx-h">Details</h4><div class="form fx-det">${det.map(cell).join('')}</div>` : ''}
+    ${nums.length ? `<h4 class="fx-h">Numbers</h4><div class="form fx-nums">${nums.map(cell).join('')}</div>` : ''}
+    ${ch.length ? `<h4 class="fx-h">Choices</h4><div class="fx-grid">${ch.map(cell).join('')}</div>` : ''}
+    ${yn.length || front ? `<h4 class="fx-h">Yes / no</h4><div class="fx-grid fx-yng">${yn.map(cell).join('')}${front ? fxOwnCells(kind, D) : ''}</div>` : ''}`;
+}
+// rows of three (a lone last tile spans its row, two share it); two short cards side by side, a lone one takes the row
+function fxLayout(sh) {
+  for (const g of sh.querySelectorAll('.fx-grid')) {
+    const cells = [...g.children].filter(x => x.classList.contains('fx-cell') && !x.hidden), n = cells.length, rem = n % 3;
+    cells.forEach((x, i) => { x.classList.toggle('fx-w6', rem === 1 && i === n - 1); x.classList.toggle('fx-w3', rem === 2 && i >= n - 2); });
+    const p = g.querySelector(':scope > .fx-panel');
+    if (p) { const i = cells.findIndex(x => x.querySelector(`[data-fxt="${p.dataset.fxp}"]`)); if (i < 0) p.remove(); else { const end = cells[Math.min(n - 1, Math.floor(i / 3) * 3 + 2)]; if (end.nextElementSibling !== p) end.after(p); } }
+  }
+  for (const d of sh.querySelectorAll('.fx-det')) { let open = null;
+    for (const x of d.children) { if (x.hidden) continue; x.classList.remove('fx-solo');
+      if (x.classList.contains('fx-half')) { if (open) open = null; else open = x; } else if (open) { open.classList.add('fx-solo'); open = null; } }
+    if (open) open.classList.add('fx-solo'); }
+  for (const h of sh.querySelectorAll('.fx-h')) { const box = h.nextElementSibling; h.hidden = !box || ![...box.children].some(x => !x.hidden); }
+}
+// the editor's tiles and panels: one panel open at a time, right below the row of its tile
+function fxSetup(sh, kind, D, fdef, redraw) {
+  const tileOf = k => sh.querySelector(`[data-fxt="${k}"]`);
+  const close = () => { sh.querySelectorAll('.fx-panel').forEach(p => p.remove()); sh.querySelectorAll('[data-fxt][aria-expanded="true"]').forEach(t => { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); }); };
+  const open = k => { close(); const t = tileOf(k); if (!t) return; const p = document.createElement('div'); p.className = 'fx-panel'; p.dataset.fxp = k;
+    p.innerHTML = k === '__own' ? fxOwnPanel() : fxPanel(kind, fdef(k), D); t.closest('.fx-grid').append(p); t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); fxLayout(sh); fillSigned(p);
+    setTimeout(() => p.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); if (k === '__own') setTimeout(() => p.querySelector('input')?.focus(), 60); };
+  const after = k => { const p = sh.querySelector(`.fx-panel[data-fxp="${k}"]`); if (p) { p.innerHTML = fxPanel(kind, fdef(k), D); fillSigned(p); const t = tileOf(k); if (t) { t.setAttribute('aria-expanded', 'true'); t.classList.add('on'); } } fxLayout(sh); };
+  sh.addEventListener('click', async e => {
+    const t = e.target.closest('[data-fxt]'); if (t) { const k = t.dataset.fxt; if (t.getAttribute('aria-expanded') === 'true') close(); else open(k); return; }
+    if (e.target.closest('[data-fxdone]')) { const k = e.target.closest('.fx-panel')?.dataset.fxp; close(); tileOf(k)?.focus({ preventScroll: true }); return; }
+    // one choice closes its panel on a pick (after the editor stored it)
+    const o = e.target.closest('.fx-panel [data-opt]'); if (o && fdef(o.dataset.opt)?.type === 'select') setTimeout(close);
+    const of = e.target.closest('[data-ownflag]'); if (of) { const a = new Set([].concat(D.ownFlags || [])); a.has(of.dataset.ownflag) ? a.delete(of.dataset.ownflag) : a.add(of.dataset.ownflag); D.ownFlags = [...a];
+      const x = fxOwnDefs(kind).find(y => y.k === of.dataset.ownflag); if (x) of.outerHTML = fxOwnTile(x, D); return; }
+    const ic = e.target.closest('[data-fxownic]'); if (ic) { ic.parentElement.querySelectorAll('[data-fxownic]').forEach(b => b.setAttribute('aria-pressed', b === ic)); return; }
+    if (e.target.closest('[data-fxownsave]')) {
+      const p = e.target.closest('.fx-panel'), label = noEmo(p.querySelector('[data-fxownname]').value).slice(0, 40); if (!label) { p.querySelector('[data-fxownname]').focus(); return; }
+      const icon = p.querySelector('[data-fxownic][aria-pressed="true"]')?.dataset.fxownic || 'star', list = fxOwnDefs(kind);
+      let x = list.find(y => norm(y.label) === norm(label));
+      if (!x) { const base = 'own_' + (norm(label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'flag'); let k = base, i = 2; while (list.some(y => y.k === k)) k = base + '_' + i++; x = { k, label, icon }; }
+      D.ownFlags = [...new Set([...[].concat(D.ownFlags || []), x.k])];
+      try { if (!list.includes(x)) await C.savePrefs({ ownFlags: { ...(C.prefs().ownFlags || {}), [kind]: [...list, x] } }); } catch { C.toast('Could not save. Try again.'); return; }
+      close(); const g = sh.querySelector('[data-fxownadd]'); if (g && !sh.querySelector(`[data-fxown="${x.k}"]`)) g.insertAdjacentHTML('beforebegin', `<div class="fx-cell" data-fxown="${esc(x.k)}">${fxOwnTile(x, D)}</div>`); fxLayout(sh); return;
+    }
+  });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-fxownname]')) { e.preventDefault(); e.target.closest('.fx-panel')?.querySelector('[data-fxownsave]')?.click(); } });
+  // the words and quick amounts under a card only show while you are in it
+  sh.addEventListener('focusin', e => { const c = e.target.closest?.('.fx-card'); if (c) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+  sh.addEventListener('focusout', e => { const c = e.target.closest?.('.fx-card'); if (c) c._fxT = setTimeout(() => { if (!c.contains(document.activeElement)) c.classList.remove('fx-focus'); }, 400); });
+  sh.addEventListener('pointerdown', e => { const c = e.target.closest?.('.fx-card'); if (c) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+  fxLayout(sh);
+  return { after, layout: () => fxLayout(sh), close };
+}
+// the Closet form (index.html) gets the same cards: every field with a label right above its own text input
+function fxCards(root) {
+  for (const fl of root.querySelectorAll('.field:not(.fx-card)')) {
+    const lab = fl.querySelector(':scope > label[for]'), t = lab && root.querySelector('#' + CSS.escape(lab.htmlFor)), nx = lab?.nextElementSibling;
+    if (!t || !nx || !(nx === t || nx.contains(t)) || !t.matches('input:not([type=hidden]):not([type=date]):not([type=checkbox]):not([type=file]), textarea') || t.closest('.vcount')) continue;
+    fl.classList.add('fx-card'); if (!fl.classList.contains('full')) fl.classList.add('fx-half');
+    fl.insertAdjacentHTML('afterbegin', fxPic(fxFieldIc({ k: t.id.replace(/^f-/, ''), label: lab.textContent, type: t.tagName === 'TEXTAREA' ? 'long' : 'text' }), fxCol(t.id)));
+  }
+  root.querySelectorAll('.form').forEach(f => f.classList.add('fx-det'));
+  fxLayout(root);
+}
+// tapping a card in the Closet form goes to its field, and the words under it show while you are in it
+document.addEventListener('focusin', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+document.addEventListener('focusout', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) c._fxT = setTimeout(() => { if (!c.contains(document.activeElement)) c.classList.remove('fx-focus'); }, 400); });
+document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.fx-card'); if (c && !c.closest('[data-formbody]')) { clearTimeout(c._fxT); c.classList.add('fx-focus'); } });
+// a tap anywhere on a card goes to its field
+document.addEventListener('click', e => { const c = e.target.closest?.('.fx-card'); if (!c || e.target.closest('input, textarea, select, button, a, label')) return; c.querySelector('input:not([type=hidden]):not([type=file]), textarea')?.focus(); });
 /* speak instead of typing: the phone turns what you say into text (Safari and Chrome), in Dutch or English */
 const VOICE = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 let micRec = null;
@@ -10743,15 +10968,16 @@ function openEditor(kind, id, preset = {}) {
   useFormFix(kind, r, D);
   D._blobs = {}; D._previews = {}; // one picked photo per photo field (a product photo and a receipt, say)
   if (!r) for (const f of K.fields) if (f.type === 'date' && D[f.k] === undefined && ['date', 'start'].includes(f.k)) D[f.k] = today();
-  const formBody = () => { const fh = f => `<div class="field ${f.half && f.type !== 'rating' ? '' : 'full'}" data-f="${f.k}" ${f.when && !f.when(D) ? 'hidden' : ''}>${fieldInner(kind, f, D)}</div>`;
+  const formBody = () => {
     // the form fits on one screen: the first fields and everything you filled in, the rest folded under More
     const has = f => { const v = D[f.k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== false; };
     const main = [], more = [];
     // her own form (Edit this form): her order and places; a hidden field only comes back (under More) when it has something in it
     if (formCfg(kind)) for (const x of formOrder(kind)) { const p = formPlace(kind, x); if (p === 'show') main.push(x.f); else if (p === 'more' || has(x.f)) more.push(x.f); }
-    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type)) ? main : more).push(f));
+    // choices and yes/no are small tiles now, so they stay in front (unless she moved them herself)
+    else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type) || ['grid', 'yn', 'date'].includes(fxKind(f))) ? main : more).push(f));
       if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
-    return `<div class="form">${main.map(fh).join('')}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="form">${more.map(fh).join('')}</div></details>` : ''}`; };
+    return `<div class="fx-form">${fxSections(kind, main, D, true)}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="fx-form">${fxSections(kind, more, D, false)}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
     body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
@@ -10760,7 +10986,8 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fieldInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
+  const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
   fillSigned(sh);
   const relOpts = (k, q) => {
     const f = fdef(k), box = sh.querySelector(`[data-relopts="${k}"]`), n = norm(q), have = [].concat(D[k] || []);
@@ -10845,7 +11072,7 @@ function openEditor(kind, id, preset = {}) {
     // a guess under another field that is now answered goes too
     if (ok) sh.querySelectorAll('.lguess').forEach(b => { const f = b.closest('[data-f]')?.dataset.f; if (f) guessDraw(f); });
   });
-  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); } };
+  sh._fedDone = () => { const b = sh.querySelector('[data-formbody]'); if (b) { b.innerHTML = formBody(); fillSigned(b); fx.layout(); } };
   // a word picked under the "+ Add" of a choice or the search of a link to another list counts as Enter
   sh.addEventListener('sugpick', e => {
     const t = e.target, v = e.detail;
@@ -21868,7 +22095,7 @@ return {
   lists: optionLists, fullList: fullOptions, renameIn: renameOption, knownChips, openRecord,
   // a notification can ask for a new entry, like a skin diary page for today
   newForToday: kind => { if (!KINDS[kind] || !C || L.status !== 'ok') return false; openEditor(kind, null, KINDS[kind].fields.some(f => f.k === 'date') ? { date: today() } : {}); return true; },
-  search, openFound, dateTileHTML, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, generalPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
+  search, openFound, dateTileHTML, fxDateHTML, fxCards, fxLayout, optIc: fxOptIc, moneyHTML, countHTML, timeChipsHTML, askAmount, settingsPanels, generalPanels, allShops, formPanel, formEditBtn, formLayout: kind => formOrder(kind).map(x => ({ k: x.k, place: formPlace(kind, x) })),
   buyWish: (kind, id) => buyWish(kind, id), wishPanel, wishLine,
   closetMatch: (kind, id) => { try { return C ? closetMatch(kind, id) : ''; } catch (e) { console.error(e); return ''; } },
   canBuyWish: () => fAccs().length > 0,
