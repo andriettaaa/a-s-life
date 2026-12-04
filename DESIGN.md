@@ -641,3 +641,13 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - **27 Body stats:** headline tiles only for sleep and steps (Sleep opens the Sleep page, Steps opens Train stats); the sleep and steps charts and the back and neck panel are gone from Body stats (sleep on Sleep, steps and back in Train stats).
 - **28 Cycle:** "Next period" only in the header tile; "Coming up" shows fertile days and now.
 - **29 Insurance:** "switch before 1 January" only in Admin (Needs you and the Admin year); the Insurance page and the Money switch check no longer repeat it. The insurance list stays.
+- 2 Wishes: All wishes is the home; its toggle "Other wishes" shows the full other-wishes list (search, sort, chips, price drops). The Other wishes tab is gone and old links (#wish/other) land on that toggle. The Wishlist overview drops its per-list grids for one "All N wishes ›" link. In All wishes the Clothing chip opens Closet › Wishes instead of listing them again.
+- 3 "N wishes older than 30 days · Go through" shows only on the Wishlist overview (not on Board, Closet wishes or Other wishes).
+- 9 Life Today: no "Your week" (a "Calendar ›" link instead), no + Journal/Sleep/Workout/Wish buttons, no row of stats links: one "Stats and reports" card at the bottom. On a phone the Mind, Body, Admin and Wishlist cards stack (the swiped Body card ran off the screen).
+- 11 Backup lives only in Settings › Backup (closet and list backups, the zip with photos, imports and photo storage). Me › Backup opens it. Closet stats and section settings have no backup panel.
+- 12 Section settings keep only what is special to that section, plus one "General settings ›" row. That opens Settings › Sections with the section picked: Overview, Forms, Tabs and Choice lists per section. Undo is in Settings › Backup.
+- 13 Me is the home for Stats, Settings, Edit board and Edit bar; Sections has only its Edit button. "Edit your board" and "Arrange" are one row: the board sheet has a "Drag on the board" button.
+- 14 Reports is the home for week and month reports. Plan my week step 1 shows the short summary and "Read the report ›". Reports › Months links to Money, month by month.
+- 15 The Inbox sits only in the bottom bar: not in the Wishlist tabs, no Inbox block on the Wishlist overview.
+- 16 Adding a link happens in the Inbox (and the + sheet). Saved links is the archive (tabs Kept and Resources). The Board drops "Add link".
+- 26 Board: no "Checks · N groups" tile (the Checks tab under Now is its home) and no "Outfit" quick button above the Outfit block.

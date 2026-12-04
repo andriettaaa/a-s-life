@@ -2300,12 +2300,7 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .card .stage { position: relative; }
 .wearbadges .card:has(.cnew) .wearb { display: none; }
 .wearbadges .card .cpwb { right: 42px; } .wearbadges .card:has(.cnew) .cpwb { display: none; }
-/* iPhone: Life areas and the Social pipeline as cards to swipe */
-@media (max-width: 699px) {
-  .panels.lifeareas { display: flex !important; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; scrollbar-width: none; columns: auto; }
-  .panels.lifeareas::-webkit-scrollbar { display: none; }
-  .panels.lifeareas > * { flex: 0 0 82%; scroll-snap-align: start; margin: 0; }
-}
+/* iPhone: the Social pipeline as cards to swipe; Life areas stack (a swiped Body card ran off the screen) */
 .spipe { margin: 0 0 12px; } .spcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .spcard { display: grid; align-content: start; gap: 3px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, #a07ab8 10%, var(--surface)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; min-height: 96px; }
 .spcard .spn { font-family: var(--display); font-size: 22px; } .spcard small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

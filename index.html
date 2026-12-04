@@ -1774,7 +1774,7 @@ function wishCard(it, extraCls = '') {
 function wishTop(host) {
   const el = host.querySelector('#wishTop'); if (!el) return;
   const ot = window.LIFE?.otherWishes?.() || [], sale = S.items.filter(isWish).filter(i => saving(i) > 0), f = FV();
-  el.innerHTML = `${window.LIFE?.stillWant?.() || ''}<button type="button" class="woswap" data-wgo="wish/other"><span class="wothumbs">${ot.filter(w => w.photo).slice(0, 3).map(w => `<img src="${esc(photoURL(w.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</span><span class="wosw"><b>Other wishes · ${ot.length}</b><small>Tech, home and more are under Sections › Wishes</small></span><span class="rd-btn woopen">Open</span></button>${sale.length && !f.showGone ? `<button type="button" class="chip wosale" data-wsale aria-pressed="${f.sort === 'sale'}">${sale.length} on sale · save ${esc(eur0(sale.reduce((n, i) => n + saving(i), 0)))}</button>` : ''}`;
+  el.innerHTML = `<button type="button" class="woswap" data-wgo="wish/other"><span class="wothumbs">${ot.filter(w => w.photo).slice(0, 3).map(w => `<img src="${esc(photoURL(w.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</span><span class="wosw"><b>Other wishes · ${ot.length}</b><small>Tech, home and more are under Sections › Wishes</small></span><span class="rd-btn woopen">Open</span></button>${sale.length && !f.showGone ? `<button type="button" class="chip wosale" data-wsale aria-pressed="${f.sort === 'sale'}">${sale.length} on sale · save ${esc(eur0(sale.reduce((n, i) => n + saving(i), 0)))}</button>` : ''}`;
 }
 const toggleSet = (set, v) => set.has(v) ? set.delete(v) : set.add(v);
 async function bulkItems(host, what) {
@@ -3233,7 +3233,9 @@ function foldSettings(host) {
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-account', 'set-place', 'set-names']], ['look', '🎨', 'Look', ['set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
-  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & updates', ['set-backup', 'set-undo', 'set-sources']]];
+  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Backup, sync & updates', ['set-backup', 'set-undo', 'set-sources']],
+  // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
+  ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
 const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function renderSettings(host) {
   queueMicrotask(() => foldSettings(host));
@@ -3243,6 +3245,21 @@ function renderSettings(host) {
   const mv = (attr, k, i, len) => `<span class="setmv"><button class="iconbtn small" ${attr}="${esc(k)}" data-d="-1" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button class="iconbtn small" ${attr}="${esc(k)}" data-d="1" aria-label="Move down" ${i < len - 1 ? '' : 'disabled'}>↓</button></span>`;
   const undoPanel = `<section class="panel setpanel" id="set-undo"><h3>Undo</h3><p class="muted">Your last changes and imports on this device. Undo puts things back the way they were.</p>
       ${UNDO.length ? UNDO.slice(0, 8).map((u, i) => `<div class="setrow"><b>${esc(u.label)}</b><div class="spacer"></div><span class="muted setwhen">${esc(new Date(u.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</span><button class="btn small" data-undo="${i}">Undo</button></div>`).join('') : '<p class="muted">Nothing to undo yet.</p>'}</section>`;
+  // overview, forms, tabs and choice lists of one section: in Settings › Sections, with that section picked
+  const general = gs => { SET.tabs = gs;
+    const items = listCatalog().filter(g => g.key === gs).flatMap(g => g.items);
+    if (items.length && !items.some(i => i.id === SET.list)) SET.list = items[0].id;
+    const L = items.length ? fullList(SET.list) : { list: [], hidden: [] }, lh = new Set(L.hidden.map(norm));
+    return `${gs === 'closet' ? window.LIFE?.formPanel?.('closet') || '' : window.LIFE?.generalPanels?.(gs) || ''}
+    <section class="panel setpanel" id="set-tabs"><h3>Tabs</h3><p class="muted">Drag ⋮⋮ to move a tab. A group takes everything under it along. Tick several to move them together.</p>
+      ${tabTreeHTML(gs)}</section>
+    ${items.length ? `<section class="panel setpanel" id="set-lists"><h3>Choice lists</h3><p class="muted">The options you pick from. Rename one and everything that uses it follows.</p>
+      <select class="pill" data-listsel aria-label="Choice list">${items.map(i => `<option value="${esc(i.id)}" ${i.id === SET.list ? 'selected' : ''}>${esc(i.label)}</option>`).join('')}</select>
+      ${L.list.map((o, i) => `<div class="setrow"><input class="setname" data-oren="${i}" value="${esc(o)}" aria-label="Rename ${esc(o)}"><label class="settog"><input type="checkbox" data-oshow="${i}" ${lh.has(norm(o)) ? '' : 'checked'}> Show</label>${mv('data-omove', i, i, L.list.length)}</div>`).join('') || '<p class="muted">No options yet.</p>'}
+      <form class="setadd" data-oadd><input placeholder="Add an option" aria-label="Add an option"><button class="btn small" type="submit">Add</button></form></section>` : ''}
+`; };
+  const gsecs = all.filter(s => s.key === 'closet' || okView(s.key + '/settings')), gsec = gsecs.some(s => s.key === SET.gsec) ? SET.gsec : gsecs[0]?.key;
+  SET_OPEN.add('set-secpick'); // the section picker stays open, so the choice shows at once
   if (master) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
@@ -3251,7 +3268,7 @@ function renderSettings(host) {
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
         ${window.RDSHELL ? '' : `<label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>`}${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}
       <button class="chip link" data-nreset>Back to the standard menu</button>
-      <p class="muted">Tabs and choice lists now live in each section, under its own Settings tab.</p></section>
+      <p class="muted">Tabs, forms and choice lists per section are under Sections, at the top of this page.</p></section>
     <section class="panel setpanel" id="set-names"><h3>Names and icons</h3><p class="muted">Give every section your own name and tap an icon to pick another. The menu, page titles and Settings use it on all your devices. Leave it empty for the standard name.</p>
       <label class="setnsearch setname"><input class="setninp" type="search" data-nfind placeholder="Search for a name" aria-label="Search for a name"></label>
       ${SECTIONS.map(s => `<div class="setrow setname" data-nrow="${esc(norm(s.base + ' ' + s.label))}"><button type="button" class="seti iconbtnpick" data-ipickfor="${s.key}" aria-label="Pick an icon for ${esc(s.label)}">${icon(s.icon)}</button><input class="setninp" data-nname="${s.key}" value="${esc((S.prefs.names || {})[s.key] || '')}" placeholder="${esc(s.base)}" aria-label="Name for ${esc(s.base)}" autocomplete="off">${(S.prefs.names || {})[s.key] ? `<button class="chip link" data-nnreset="${s.key}">Reset</button>` : ''}</div>`).join('')}
@@ -3265,36 +3282,35 @@ function renderSettings(host) {
       <div class="setbtns"><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
     <section class="panel setpanel" id="set-backup"><h3>Backup, sync and updates</h3><p class="muted">Your photos and data live in your own Supabase project and are the same on every device where you are signed in. Keep a copy of everything, or bring things over from your old app.</p>
-      <div class="setbtns"><button class="btn small" data-setexport>Download backup (.json)</button><button class="btn small" data-setimport>Import from your old app</button></div>
+      <div id="storage" class="muted">Checking photo storage…</div>
+      <p class="dsub">Back up</p><div class="setbtns"><button class="btn small" data-setexport>Closet and outfits (.json)</button><button class="btn small" data-act="export">All your lists (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div>
+      <p class="dsub">Import</p><div class="setbtns"><button class="btn small" data-act="import">Lists from a file (Notion, Albo recipes)</button><button class="btn small" data-cimport>Closet from a backup file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p><p class="busy" data-fullmsg></p>
       ${syncPanel()}
       <p class="dsub" id="set-update">⬆️ App update</p><p class="muted">You use version <b>${APP_VERSION}</b>. The app updates itself; tap below when you want the newest version right now.</p>
       <div class="setbtns"><button class="btn small" data-reload>Check for an update</button></div></section>
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
       <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}
+    ${gsec ? `<section class="panel setpanel" id="set-secpick"><h3>Section</h3><p class="muted">Pick a section to change its overview, forms, tabs and choice lists.</p>
+      <select class="pill" data-gsecsel aria-label="Section">${gsecs.map(s => `<option value="${esc(s.key)}" ${s.key === gsec ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></section>${general(gsec)}` : ''}
   </div>`;
   } else {
-    SET.tabs = sec;
-    const cat = listCatalog().filter(g => g.key === sec), items = cat.flatMap(g => g.items);
-    if (items.length && !items.some(i => i.id === SET.list)) SET.list = items[0].id;
-    const L = items.length ? fullList(SET.list) : { list: [], hidden: [] }, lh = new Set(L.hidden.map(norm));
     const own = sec === 'closet' ? csSettingsPanel() + `<section class="panel setpanel"><h3>To do counts these fields</h3><p class="muted">Turn a field off and pieces no longer show up in To do for missing it.</p><label class="settog setrow"><input type="checkbox" data-tdpersonal ${tdAskPersonal() ? 'checked' : ''}> Ask personal details <span class="muted">(what you paid, when you bought it, size)</span></label>${TODO_CHECKS.map(([k, l]) => { const off = TD_PERSONAL.has(k) && !tdAskPersonal(); return `<label class="settog setrow"><input type="checkbox" data-tdreq="${k}" ${todoSkip().has(k) ? '' : 'checked'} ${off ? 'disabled' : ''}> ${esc(l)}${off ? ' <span class="muted">(personal)</span>' : ''}</label>`; }).join('')}</section><section class="panel setpanel"><h3>Closet</h3><p class="muted">Your categories and a backup of your wardrobe.</p>
-        <div class="setbtns"><button class="btn small" data-editcats>Edit categories</button><button class="btn small" data-cexport>Download backup (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button><button class="btn small" data-cimport>Import from file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p></section>`
+        <div class="setbtns"><button class="btn small" data-editcats>Edit categories</button></div></section>`
       : (window.LIFE?.settingsPanels?.(sec) || '') + (sec === 'money' ? spendPanel() : '');
-    const io = sec === 'closet' ? '' : `<section class="panel setpanel"><h3>Import and backup</h3><p class="muted">Bring lists over from a file (Notion, Albo recipes) or keep a copy of everything.</p><div class="setbtns"><button class="btn small" data-act="import">Import a file</button><button class="btn small" data-act="export">Back up all lists</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div><p class="busy" data-fullmsg></p></section>`;
     host.innerHTML = `<div class="viewhead"><h1>${esc(secObj?.label || '')} settings</h1><span class="sub">Only for ${esc(secObj?.label || 'this section')}</span></div>
   <div class="panels setpanels">
-    ${own}${sec === 'closet' ? window.LIFE?.formPanel?.('closet') || '' : ''}
-    <section class="panel setpanel" id="set-tabs"><h3>Tabs</h3><p class="muted">Drag ⋮⋮ to move a tab. A group takes everything under it along. Tick several to move them together.</p>
-      ${tabTreeHTML(sec)}</section>
-    ${items.length ? `<section class="panel setpanel" id="set-lists"><h3>Choice lists</h3><p class="muted">The options you pick from. Rename one and everything that uses it follows.</p>
-      <select class="pill" data-listsel aria-label="Choice list">${items.map(i => `<option value="${esc(i.id)}" ${i.id === SET.list ? 'selected' : ''}>${esc(i.label)}</option>`).join('')}</select>
-      ${L.list.map((o, i) => `<div class="setrow"><input class="setname" data-oren="${i}" value="${esc(o)}" aria-label="Rename ${esc(o)}"><label class="settog"><input type="checkbox" data-oshow="${i}" ${lh.has(norm(o)) ? '' : 'checked'}> Show</label>${mv('data-omove', i, i, L.list.length)}</div>`).join('') || '<p class="muted">No options yet.</p>'}
-      <form class="setadd" data-oadd><input placeholder="Add an option" aria-label="Add an option"><button class="btn small" type="submit">Add</button></form></section>` : ''}
-    ${io}
-    ${undoPanel}
+    ${own}
+    <div class="rd-rows setgen"><button type="button" class="rd-row" data-gensec="${esc(sec)}"><span class="rd-ic">${icon(GEAR)}</span><span class="rd-m"><b>General settings</b><span>Overview, forms, tabs, choice lists, backup and undo</span></span><span aria-hidden="true">›</span></button></div>
   </div>`;
   }
+  // photo storage, shown in Backup
+  if (master) sb.storage.from('photos').list(UID, { limit: 1000 }).then(({ data, error }) => {
+    const el = $('#storage', host); if (!el) return;
+    if (error) { el.textContent = 'Photo storage details are not available right now.'; return; }
+    const bytes = (data || []).reduce((a, f) => a + (f.metadata?.size || 0), 0), max = 1024 ** 3;
+    el.innerHTML = `${data.length} photos · ${(bytes / 1048576).toFixed(1)} MB of 1 GB free storage<div class="meter"><div style="width:${Math.min(100, bytes / max * 100)}%"></div></div>`;
+  });
   if (master) pushState().then(st => { const el = $('#pushState', host); if (el) { el.innerHTML = st.html; host.querySelectorAll('[data-pushneed]').forEach(b => b.hidden = b.dataset.pushneed !== st.k); } });
   if (host.dataset.swired) return;
   host.dataset.swired = '1';
@@ -3358,6 +3374,7 @@ function renderSettings(host) {
       catch (err) { console.error(err); say("That file couldn't be imported. Use an A’s Life (or Jetta’s Closet) backup or import file."); }
       return;
     }
+    if (t.matches('[data-gsecsel]')) { SET.gsec = t.value; return renderSettings(host); }
     if (t.matches('[data-listsel]')) { SET.list = t.value; return renderSettings(host); }
     if (t.dataset.oshow != null) { const L = fullList(SET.list), o = L.list[+t.dataset.oshow], h = L.hidden.filter(x => norm(x) !== norm(o)); if (!t.checked) h.push(o); return saveList(SET.list, L.list, h); }
     if (t.dataset.oren != null) {
@@ -3609,7 +3626,8 @@ function devTodaySheet() {
       <p class="dsub">Affirmation cards: size</p><div class="seg" role="group" aria-label="Affirmation size">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => on('affSize', v, d.affSize || 'm', l)).join('')}</div>
       <p class="dsub">Number of cards</p><div class="seg" role="group" aria-label="Number of cards">${[1, 2, 3].map(v => on('affCount', v, d.affCount || 1, String(v))).join('')}</div>
       <p><button type="button" class="chip link" data-devreset>Back to default</button></p>`; };
-  const sh = sheet({ title: 'Your board on this ' + name, body: `<div data-devbody>${body()}</div>` });
+  // one place to edit the board: blocks and order here, or drag them on the board itself (was a separate Arrange)
+  const sh = sheet({ title: 'Your board on this ' + name, body: `<div data-devbody>${body()}</div>`, foot: '<button type="button" class="btn" data-devdrag>Drag on the board</button><div class="spacer"></div><button type="button" class="btn primary" data-close>Done</button>' });
   const put = d => { try { localStorage.setItem('dev:board', JSON.stringify(d)); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); };
   sh.addEventListener('click', e => {
     const b = e.target.closest('[data-dev]'), k = e.target.closest('[data-devblock]'), mv = e.target.closest('[data-devmv]'), d = devT(), hide = new Set(d.hide || []);
@@ -3617,6 +3635,7 @@ function devTodaySheet() {
     if (k) { hide.has(k.dataset.devblock) ? hide.delete(k.dataset.devblock) : hide.add(k.dataset.devblock); put({ ...d, hide: [...hide] }); }
     if (mv) { const o = devOrder(), i = o.indexOf(mv.dataset.devmv), j = i + Number(mv.dataset.d); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; put({ ...d, order: o }); }
     if (e.target.closest('[data-devreset]')) { try { localStorage.removeItem('dev:board'); } catch {} $('[data-devbody]', sh).innerHTML = body(); render(); }
+    if (e.target.closest('[data-devdrag]')) { closeSheet(); if (S.view !== 'overview') go('overview'); setTimeout(() => { if (document.querySelector('.story .sblk')) wiggleStart(); else window.ASL.openSpot('set-today'); }, 120); }
   });
   sh.addEventListener('change', e => { const c = e.target.closest('[data-devvis]'); if (!c) return; const d = devT(), hide = new Set(d.hide || []); hide.delete(c.dataset.devvis === 'affbig' ? 'aff' : c.dataset.devvis); put({ ...d, hide: [...hide], vis: { ...(d.vis || {}), [c.dataset.devvis]: c.checked } }); });
 }
@@ -3635,7 +3654,8 @@ document.addEventListener('click', e => { if (e.target.closest?.('[data-toppick2
 // the affirmation behind its chip: your Pinterest card or the text one, in a sheet
 document.addEventListener('click', e => { if (e.target.closest?.('[data-devtoday2]')) devTodaySheet(); });
 document.addEventListener('click', e => { if (e.target.closest?.('[data-setexport]')) exportBackup();
-  if (e.target.closest?.('[data-setimport]')) { S.statsTab = 'overview'; pref.set('statsTab', 'overview'); go('stats'); setTimeout(() => { const d = [...document.querySelectorAll('details.fpanel')].find(x => /Account/.test(x.textContent)); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }, 500); } });
+  // a section's "General settings" row: Settings › Sections with that section picked
+  const gb = e.target.closest?.('[data-gensec]'); if (gb) { SET.gsec = gb.dataset.gensec; SET.grp = 'secs'; go('settings'); } });
 function affirmSheet() {
   const pin = window.LIFE?.pinAffirm?.() || '', sh = sheet({ title: 'Today\'s affirmation', body: `<div data-affbody>${pin || affirmBlock(true)}</div>` });
   sh.addEventListener('click', e => {
@@ -3713,7 +3733,7 @@ function renderOverview(host) {
     wx: () => wxStrip(),
     find: () => `<button class="findbar" data-find>${I.search}<span>Search recipes, notes, pages, settings…</span></button>`,
     nums: () => X().nums || '', agenda: () => X().agenda || '', bills: () => X().bills || '', orders: () => X().orders || '', goal: () => X().goal || '', meals: () => X().meals || '',
-    pins: () => `<div class="bd-quick">${[['Wishes', 'heart', 'data-bdwish'], ['Spending', 'wallet', 'data-quick="spend"'], ['Add link', 'link', 'data-addlink'], ['Outfit', 'hanger', 'data-quick="outfit"']].map(([l, ic, at]) => `<button type="button" class="bd-qb" ${at}>${lico(ic)}<span>${l}</span></button>`).join('')}</div>`,
+    pins: () => `<div class="bd-quick">${[['Wishes', 'heart', 'data-bdwish'], ['Spending', 'wallet', 'data-quick="spend"']].map(([l, ic, at]) => `<button type="button" class="bd-qb" ${at}>${lico(ic)}<span>${l}</span></button>`).join('')}</div>`,
     top: () => { const cards = topPicks().map(k => { const p = TOP_PARTS.find(x => x[0] === k), body = k === 'closet' ? closetTile() : window.LIFE?.focusTile?.(k) || ''; if (!body) return ''; return k === 'wish' && /data-tblk="wishin"/.test(body) ? body : `<section class="panel tblk tfocus" data-tblk="top-${k}"><div class="lph3"><h3 class="mh"><span class="tico sm">${lico(p[3])}</span>${esc(p[1])}</h3><button class="chip link" data-overgo="${p[2]}">Open</button></div>${body}</section>`; }).filter(Boolean); return cards.length ? `<div class="ttop n${cards.length}">${cards.join('')}</div>` : ''; },
     style: () => csTodayHTML(), admin: () => X().admin || '', learn: () => X().learn || '', ltk: () => X().ltk || '', routines: () => X().routines || '', mind: () => X().mind || '', hmday: () => X().hmday || '',
     keepup: () => topPicks().includes('fit') && topPicks().includes('home') ? '' : X().keepup || '',
@@ -4225,27 +4245,7 @@ function statsOverview(host) {
           <div class="legend">${colorList.map(([c, n]) => `<span><i style="background:${swatchBg(c)}"></i>${esc(c)} <span class="mono muted">${Math.round(n / colorTotal * 100)}%</span></span>`).join('')}</div>` : `<p class="muted">Add colours to your pieces to see your palette.</p>`}</div>
       ${csDnaPanel()}
       <div class="panel"><h3>Spending</h3><p class="hint">By purchase date, last 12 months: ${eur0(spend.total)}.</p>${spend.html}</div>
-      <div class="panel wide"><h3>Account &amp; backup</h3><p class="hint">Signed in as ${esc(EMAIL)}. Photos and data live in your Supabase project.</p>
-        <div id="storage" class="muted">Checking photo storage…</div>
-        <div id="importStatus" class="busy" style="margin-top:6px">${esc(S.importMsg || '')}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="exportBtn">Download backup (.json)</button><button class="btn" id="importBtn" type="button">Import from file</button><input type="file" id="importFile" class="vh" accept=".json,application/json"><button class="btn ghost" id="signOut">Sign out on this device</button></div></div>
     </div>`;
-  $('#exportBtn', host).addEventListener('click', exportBackup);
-  $('#importBtn', host).addEventListener('click', () => $('#importFile', host).click());
-  $('#importFile', host).addEventListener('change', async e => {
-    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    // the page redraws after every piece, so the message lives in state rather than in the element
-    const say = msg => { S.importMsg = msg; const el = $('#importStatus'); if (el) el.textContent = msg; };
-    try { const r = await importFile(file, say); say(`${r.updated ? 'Updated' : 'Imported'} ${r.done} pieces${r.skipped ? `, skipped ${r.skipped} ${r.updated ? 'not in your closet' : 'already here'}` : ''}.`); toast(`${r.updated ? 'Updated' : 'Imported'} ${r.done} pieces`); }
-    catch (err) { console.error(err); say("That file couldn't be imported. Use an A’s Life (or Jetta’s Closet) backup or import file."); }
-  });
-  $('#signOut', host).addEventListener('click', async () => { await sb.auth.signOut(); });
-  sb.storage.from('photos').list(UID, { limit: 1000 }).then(({ data, error }) => {
-    const el = $('#storage', host); if (!el) return;
-    if (error) { el.textContent = 'Photo storage details are not available right now.'; return; }
-    const bytes = (data || []).reduce((a, f) => a + (f.metadata?.size || 0), 0), max = 1024 ** 3;
-    el.innerHTML = `${data.length} photos · ${(bytes / 1048576).toFixed(1)} MB of 1 GB free storage<div class="meter"><div style="width:${Math.min(100, bytes / max * 100)}%"></div></div>`;
-  });
 }
 function statsBreakdown(host) {
   const live = S.items.filter(inCloset);
