@@ -1,4 +1,4 @@
-// version 10 (Dec 2026)
+// version 11 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
@@ -22,7 +22,7 @@ let WW = WTAB[SW] || Math.round(SW * 0.86);
 let WH = Math.round(WW * 1.047);
 // the tall widget (the extra size next to Large): everything in one, top and bottom
 const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/i.test(FAM) || part === 'full';
-if (TALL) WH = Math.round(WW * 1.615);
+if (TALL) WH = Math.round(WW * 1.615) + 16; // measured on her screenshots
 const IN = WW - 24, Q4 = (IN - 15) / 4, Q3 = (IN - 10) / 3, QB = (IN - 17) / 6; // exact widths, so every row ends on the same line
 // height of the bottom part when both parts share one tall widget (the dinner row is lower without a dinner)
 const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 40 + 46 + 21;
@@ -79,7 +79,7 @@ async function drawTop(w, WH) {
   // greeting on top, then the vision board, which takes the height the rest leaves
   const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
-  const gr = w.addStack(); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, C.muted, 'bold'); text(gl, hello, 17, C.ink, 'bold'); 
+  const gr = w.addStack(); gr.setPadding(0, 12, 0, 12); gr.centerAlignContent(); const gl = gr.addStack(); gl.layoutVertically(); text(gl, day, 9, C.muted, 'bold'); text(gl, hello, 17, C.ink, 'bold'); 
   w.addSpacer(6);
   const rowsH = next.length ? next.length * 17 + (next.length - 1) * 5 + 12 : 0, VH = Math.max(70, WH - 24 - 36 - 6 - 46 - rowsH - 44 - 7 - 6 - (next.length ? 6 : 0) - 6);
   const vi = await img(d.vision);
@@ -114,7 +114,9 @@ async function drawBottom(w) {
   w.addSpacer(7);
   // Wallet and quick buttons
   const q = w.addStack(); const wl = box(q, C.brown, 12, 10, TINT); wl.size = new Size(QB * 2, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, C.brown, 'bold'); q.addSpacer(5);
-  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(QB, 46); b.setPadding(5, 2, 5, 2); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
+  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(QB, 46); b.setPadding(6, 2, 6, 2); b.layoutVertically(); b.url = APP + '#' + a;
+    const r1 = b.addStack(); r1.addSpacer(); const x = ic(sym, 13); const im = r1.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); r1.addSpacer(); b.addSpacer(3);
+    const r2 = b.addStack(); r2.addSpacer(); text(r2, l, 9, C.brown, 'bold'); r2.addSpacer(); if (i < 3) q.addSpacer(4); });
 }
 if (config.runsInWidget) Script.setWidget(w); else if (TALL && w.presentExtraLarge) await w.presentExtraLarge(); else await w.presentLarge();
 Script.complete();
