@@ -3017,7 +3017,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v324';
+const APP_VERSION = 'hangtag-v325';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -4426,6 +4426,24 @@ async function fullBackup(btn) {
 }
 
 /* ---------- sheets ---------- */
+/* visual choice fields (DESIGN.md › Closet choice fields 4 Dec 2026): the field shows an icon and the choice;
+   a tap opens every option right below it as icon tiles. The real <select> stays (hidden) so saving works as before. */
+const PICK_STATUS = { closet: ['hanger', 'You own it and wear it', '#c08a5a'], wishlist: ['heart', 'You want it', '#c07b8f'], passed: ['box', 'No longer want it', '#8f8a84'], sold: ['coins', 'It made you money', '#7fa37a'], donated: ['gift', 'Gave it a new home', '#c9a24f'] };
+const PICK_CAT = [[/top|shirt|blouse|tee/i, 'shirt', '#c08a5a'], [/bottom|trouser|pant|jean|skirt/i, 'trousers', '#7f9fb5'], [/shoe|sneaker|boot|heel/i, 'shoe', '#b9786b'], [/knit|sweater|cardigan/i, 'shirt', '#c9a24f'], [/outer|coat|jacket/i, 'coat', '#8b7a6a'],
+  [/access|jewel|belt|hat|scarf/i, 'ring', '#c07b8f'], [/bag/i, 'bag', '#a0623f'], [/dress/i, 'dress', '#b47aa0'], [/lounge|sleep|night/i, 'moon', '#8b8fc4'], [/sport|gym|active/i, 'dumbbell', '#7fa37a'], [/swim|bikini/i, 'drop', '#6fa3b8']];
+const catPick = v => { const m = PICK_CAT.find(([re]) => re.test(v || '')); return [m ? m[1] : 'hanger', '', m ? m[2] : '#c08a5a']; };
+const pickIc = (name, c) => `<span class="vpic" style="--pc:${c}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${window.LIFE?.ic?.(name) || ''}</svg></span>`;
+function vPick(sel, meta) {
+  if (!sel || sel.dataset.vpick) return; sel.dataset.vpick = '1'; sel.classList.add('vh');
+  const box = document.createElement('div'); box.className = 'vpick'; sel.after(box);
+  const opts = () => [...sel.options].map(o => ({ v: o.value, l: o.textContent.replace(/\s*\(.*\)$/, ''), m: meta(o.value) || ['hanger', '', '#c08a5a'] }));
+  let open = false;
+  const draw = () => { const all = opts(), cur = all.find(o => o.v === sel.value) || all[0]; if (!cur) return;
+    box.innerHTML = `<button type="button" class="vpfield" aria-expanded="${open}">${pickIc(cur.m[0], cur.m[2])}<span class="vpt"><b>${esc(cur.l)}</b>${cur.m[1] ? `<small>${esc(cur.m[1])}</small>` : ''}</span><span class="vpchev" aria-hidden="true">›</span></button>
+      ${open ? `<div class="vpgrid" role="listbox">${all.map(o => `<button type="button" class="vptile ${o.v === cur.v ? 'on' : ''}" role="option" aria-selected="${o.v === cur.v}" data-v="${esc(o.v)}">${pickIc(o.m[0], o.m[2])}<span>${esc(o.l)}</span></button>`).join('')}</div>` : ''}`; };
+  box.addEventListener('click', e => { const t = e.target.closest('.vptile'); if (t) { sel.value = t.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); open = false; draw(); return; } if (e.target.closest('.vpfield')) { open = !open; draw(); } });
+  sel.addEventListener('change', draw); draw();
+}
 function sheet({ title, body, foot = '', wide = false, onClose }) {
   closeSheet();
   const scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.id = 'scrim';
@@ -4887,14 +4905,13 @@ function openEditor(id, opts = {}) {
       if (!$('#goneF', sh).hidden && !$('#f-gone', sh).value) $('#f-gone', sh).value = today();
     };
     syncGone(); stEl.addEventListener('change', syncGone);
+    vPick(stEl, v => PICK_STATUS[v]);
   }
+  vPick($('#f-cat', sh), v => catPick(v));
   // the form shows what matters first (name, what it is, size, price, colours, season); the rest folds under More
   { const form = $('.form', sh), pick = sel => $(sel, form)?.closest('.field');
     const top = [pick('#f-name'), pick('#f-cat'), pick('#f-size'), pick('#f-price'), pick('#f-colors'), pick('[data-multi="seasons"]')].filter(Boolean);
-    const catF = pick('#f-cat'); if (catF) { const sel = $('#f-cat', sh), CE = { tops: '👚', bottoms: '👖', dresses: '👗', knitwear: '🧶', outerwear: '🧥', shoes: '👟', bags: '👜', accessories: '💍', activewear: '🏃🏾‍♀️', swim: '👙' };
-      const tiles = () => `<div class="ltiles cattiles">${cats().map(c => `<button type="button" class="ltile" data-cattile="${esc(c)}" aria-pressed="${sel.value === c}"><span>${CE[catKey(c)] || '🏷'}</span>${esc(c.replace(' & lounge', ''))}</button>`).join('')}</div>`;
-      catF.classList.add('full'); sel.hidden = true; sel.insertAdjacentHTML('afterend', tiles());
-      catF.addEventListener('click', e => { const b = e.target.closest('[data-cattile]'); if (!b) return; sel.value = b.dataset.cattile; sel.dispatchEvent(new Event('change', { bubbles: true })); $('.cattiles', catF).outerHTML = tiles(); }); }
+    const catF = pick('#f-cat'); if (catF) catF.classList.add('full'); // its tiles come from vPick (icon field, tap for every category)
     if (form && !review) { const more = document.createElement('details'); more.className = 'lmore'; more.innerHTML = '<summary><b>➕ More</b><span></span></summary><div class="form"></div>';
       form.after(more); const careH = [...sh.querySelectorAll('h3')].find(h => ['Care', 'Verzorging'].includes(h.textContent.trim())), careG = $('.caregroups', sh);
       const det = [...sh.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Details'); if (det) det.hidden = true;
