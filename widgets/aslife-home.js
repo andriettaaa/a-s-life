@@ -8,7 +8,7 @@ const APP = 'https://andriettaaa.github.io/a-s-life/';
 const API = 'https://lrmfsuqbewrelpeozneg.supabase.co/functions/v1/offers';
 const KEY = 'aslife_offers_token';
 const C = { bg: '#F3EEE8', card: '#FFFCF8', ink: '#2B1E16', muted: '#7A6656', brown: '#6B4226', brown2: '#A8673D', gold: '#E8B84A' };
-const col = h => new Color(h);
+const col = h => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).replace('#', '') : '6B4226');
 const part = (args.widgetParameter || 'top').trim().toLowerCase();
 
 async function token() {
@@ -23,9 +23,12 @@ const fm = FileManager.local(), dir = fm.documentsDirectory();
 async function snapshot(t) {
   const cache = fm.joinPath(dir, 'aslife-widget.json');
   try {
-    const r = new Request(API); r.method = 'POST'; r.headers = { 'Content-Type': 'application/json' };
+    const r = new Request(API); r.method = 'POST'; r.headers = { 'Content-Type': 'application/json', 'x-offers-token': t || '' };
     r.body = JSON.stringify({ token: t, action: 'scanlist', kinds: ['widget'] }); r.timeoutInterval = 15;
-    const j = await r.loadJSON(), w = (j.items || [])[0]; if (w) { fm.writeString(cache, JSON.stringify(w.data)); return w.data; }
+    const j = await r.loadJSON(), code = r.response?.statusCode;
+    if (code === 403 || code === 401) return { err: 'token' };
+    const w = (j.items || [])[0]; if (w) { fm.writeString(cache, JSON.stringify(w.data)); return w.data; }
+    if (j.error) return { err: String(j.error) };
   } catch (e) { console.log(e); }
   return fm.fileExists(cache) ? JSON.parse(fm.readString(cache)) : null;
 }
@@ -40,8 +43,12 @@ function box(parent, bg, r = 14, pad = 8) { const s = parent.addStack(); s.backg
 const ic = (n, size = 15, color = C.brown) => { const s = SFSymbol.named(n); s.applyFont(Font.systemFont(size)); return { img: s.image, color }; };
 
 const w = new ListWidget(); w.backgroundColor = col(C.bg); w.setPadding(12, 12, 12, 12); w.url = APP + '#overview';
-const t = await token(), d = await snapshot(t);
-if (!d) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, t ? 'Open the app once to fill this widget.' : 'Run this script in Scriptable once to add your token.', 12, C.muted, 'regular'); }
+let t = await token(), d = await snapshot(t);
+// a token that is not accepted: ask again when the script runs in the app
+if (d?.err === 'token' && !config.runsInWidget) { Keychain.remove(KEY); t = await token(); d = await snapshot(t); }
+if (d?.err) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, d.err === 'token' ? 'Your token is not accepted. Open Scriptable and run A\'s Life to paste it again.' : 'Could not load: ' + d.err, 12, C.muted, 'regular').lineLimit = 3; d = 'shown'; }
+if (d === 'shown') {}
+else if (!d) { text(w, "A's Life", 16, C.ink, 'bold'); w.addSpacer(4); text(w, t ? 'Open the app once to fill this widget.' : 'Run this script in Scriptable once to add your token.', 12, C.muted, 'regular'); }
 else if (part === 'top') {
   const now = new Date(), min = now.getHours() * 60 + now.getMinutes(), open = (d.items || []).filter(x => !x.done);
   const cur = open.find(x => x.min != null && x.min <= min + 15) || open[0], next = open.filter(x => x !== cur && (x.min == null || x.min > min - 30)).slice(0, 3);
