@@ -1,0 +1,80 @@
+/* Admin › Documents, Gifts and Ideas, and the count line on Closet › Wishes, in the whole-app redesign (DESIGN.md, 4 Dec 2026). Built on rd.css. */
+/* tiles: a line icon, a name and the next action; they wrap and stretch so no row ends half empty */
+.x5tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.x5tile { flex: 1 1 calc(50% - 4px); min-width: 140px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 4px; align-content: start; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.x5tile b { font-size: 14.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.x5tile small { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.x5tile.hot small { color: var(--accent); font-weight: 600; }
+.x5tile.ghost { background: transparent; border-style: dashed; }
+.x5ic { width: 36px; height: 36px; border-radius: 11px; background: var(--stage); display: grid; place-items: center; margin-bottom: 4px; }
+.x5ic svg { width: 19px; height: 19px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.x5quiet { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+.x5empty { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 14px; padding: 12px 14px; }
+.x5empty span { flex: 1 1 200px; }
+.x5docs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 18px; margin-top: 12px; }
+.x5docs > * { margin: 0; min-width: 0; }
+.x5docb { display: flex; flex-direction: column; }
+.x5docb > .rd-lab { margin-top: 4px; }
+.x5docb > .x5tiles { flex: 1; align-content: stretch; }
+@media (min-width: 760px) { .x5docs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .x5docb > .rd-lab { margin-top: 0; } .x5docs > .admcard { box-sizing: border-box; } }
+
+/* the expiry radar card, with every date on it as small chips */
+.x5radar { display: flex; flex-direction: column; }
+.x5radar p { line-height: 1.35; }
+.x5radar > .rd-btns { margin-top: auto; padding-top: 4px; }
+.x5rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.x5rchips button { border: 0; border-radius: 10px; padding: 6px 10px; background: rgba(255,255,255,.16); color: #fff; font: inherit; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; }
+.x5rchips button span { opacity: .8; }
+.x5rchips button.warn { background: rgba(255,255,255,.3); }
+.x5rchips button.warn span { opacity: 1; font-weight: 700; }
+
+/* Gifts */
+.x5plans { margin-bottom: 10px; }
+.x5plans .gplan { background: var(--surface); border-radius: 16px; }
+.x5ppl { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; padding-bottom: 2px; }
+.x5ppl::-webkit-scrollbar { display: none; }
+.x5ppl button { flex: 1 0 auto; min-width: 72px; display: grid; justify-items: center; gap: 2px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.x5ppl .gav { width: 40px; height: 40px; font-size: 16px; }
+.x5ppl b { font-size: 13px; }
+.x5ppl small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.x5ppl .x5padd { border-style: dashed; background: transparent; }
+.x5ppl .x5padd .gav { background: var(--stage); }
+.x5ppl .x5padd svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.x5giftsp .rd-lab .chip { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.x5gifts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.x5gifts.n1 { grid-template-columns: 1fr; }
+.x5gifts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.x5gift { min-height: 0; aspect-ratio: 4 / 5; font: inherit; }
+.x5gifts.n1 .x5gift, .x5gifts > :last-child:nth-child(odd).x5gift { aspect-ratio: 16 / 9; }
+.x5gift .lemofill { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; }
+.x5gift .rd-ov b { font-size: 16px; line-height: 1.2; }
+.x5gst { position: absolute; top: 10px; left: 10px; font-style: normal; font-size: 11.5px; font-weight: 700; background: rgba(0,0,0,.45); color: #fff; border-radius: 8px; padding: 3px 8px; }
+
+/* Ideas */
+#viewHost[data-view="care/ideas"] [data-facets] { display: none; }
+.x5ihead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 4px; }
+.x5ihead .x5area { flex: 1 1 260px; width: auto; }
+.x5ihead .x5areachips { flex: 1 1 260px; }
+.x5ihead > .chip { flex: none; }
+.x5ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.x5idea { flex: 1 1 calc(50% - 4px); min-width: 150px; box-sizing: border-box; overflow: hidden; }
+.x5idea img { width: calc(100% + 24px); margin: -12px -12px 6px; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.x5idea.tried { opacity: .7; }
+.sugbar + .x5ihead { margin-top: 10px; }
+
+/* Closet › Wishes: under the closet top the count is one small line above the grid */
+.wlcount { display: none; margin: 2px 0 8px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+#clTop + #viewHost[data-view="wishlist"] > .viewhead { display: none; }
+#clTop + #viewHost[data-view="wishlist"] .wlcount:not(:empty) { display: block; }
+#clTop + #viewHost[data-view="wishlist"] .clwrap.wishlist:has(> .wlcount:not(:empty)) { grid-template-areas: "side" "tools" "filters" "count" "grid"; }
+.clwrap > .wlcount { grid-area: count; margin: 0 0 -4px; min-width: 0; }
+
+@media (min-width: 1100px) { #clTop + #viewHost[data-view="wishlist"] .clwrap.wishlist:has(> .wlcount:not(:empty)) { grid-template-areas: "filters tools" "filters count" "filters grid"; grid-template-rows: auto auto 1fr; } }
+@media (min-width: 760px) {
+  .x5tile { flex-basis: 180px; }
+  .x5idea { flex-basis: 200px; }
+  .x5gifts { display: flex; flex-wrap: wrap; }
+  .x5gifts > .x5gift, .x5gifts.n1 > .x5gift, .x5gifts > :last-child:nth-child(odd).x5gift { flex: 1 1 170px; aspect-ratio: auto; min-height: 220px; grid-column: auto; }
+  .matgrid.x5giftsp { align-items: stretch; }
+  .x5giftsp > .matcol:last-child > .x5gifts { flex: 1; align-content: stretch; }
+}

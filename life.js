@@ -16872,6 +16872,90 @@ document.addEventListener('click', async e => {
   C.render();
 });
 
+/* Admin › Documents, Gifts and Ideas in the new style: the expiry radar as one big card with the documents as tiles under it,
+   gifts with who is coming up and the ideas as photo cards, and the ideas to try as coloured cards with a slide toggle per area */
+const x5And = a => a.length <= 2 ? a.join(' and ') : `${a.slice(0, 2).join(', ')} and ${a.length - 2} more`;
+// the tile list wraps and stretches, so a row never ends half empty
+const x5Tiles = (cls, items) => `<div class="x5tiles ${cls}${items.length % 2 ? ' odd' : ''}">${items.join('')}</div>`;
+function x5RadarHero() {
+  const t = today(), l = admRadar(), soon = l.filter(x => diffDays(t, x.date) <= x.warn), ended = soon.filter(x => x.date < t), coming = soon.filter(x => x.date >= t);
+  const warns = tripList().filter(tr => tripEnd(tr) >= t).flatMap(tr => admTripDocWarn(tr).map(x => ({ tr, x })));
+  const ids = recs('documents').filter(d => !d.archived && admDocKind(d).id), noEnd = ids.filter(d => !d.expires);
+  const title = ended.length ? `${x5And(ended.map(x => x.name))} ended` : coming.length ? `${coming[0].name} ${admLeft(coming[0].date) === 'today' ? 'ends today' : 'ends in ' + admLeft(coming[0].date)}` : l.length ? 'Nothing ends soon' : 'Nothing on the radar yet';
+  const lines = [...warns.map(({ tr, x }) => `${tripName(tr)} (${shortDate(tr.start)}): your ${x.label} runs out on ${niceDate(x.date)}${x.date < tr.start ? ', before you leave' : ', within 6 months after your trip'}. Renew it first.`),
+    ended.length && coming.length ? `Also ${coming[0].name}, ${admLeft(coming[0].date) === 'today' ? 'today' : 'in ' + admLeft(coming[0].date)}` : '',
+    !ids.length ? 'Add your passport and ID once, the app tells you in time' : noEnd.length ? `${x5And(noEnd.map(d => d.name || 'Document'))}: add the end date once` : '',
+    !soon.length && l.length ? `Next: ${l.find(x => x.date >= t)?.name || l[0].name}, ${admLeft((l.find(x => x.date >= t) || l[0]).date)}` : ''].filter(Boolean);
+  const first = soon[0] || null;
+  const chips = l.length ? `<div class="x5rchips">${l.map(x => { const w = diffDays(t, x.date) <= x.warn; return `<button type="button" class="${w ? 'warn' : ''}" data-act="open" data-id="${x.r.id}"><b>${esc(x.name)}</b><span>${esc(x.date < t ? 'ended' : admLeft(x.date))}</span></button>`; }).join('')}</div>` : '';
+  return `<section class="rd-hero x5radar"><small>Expiry radar${soon.length ? ' · ' + soon.length : ''}</small><h3>${esc(title)}</h3>${lines.map(s => `<p>${esc(s)}</p>`).join('')}${chips}
+    <div class="rd-btns">${first ? `<button type="button" class="rd-btn" data-act="open" data-id="${first.r.id}">Open ${esc(first.name)}</button>` : ''}<button type="button" class="rd-btn${first ? ' ghost' : ''}" data-act="new" data-v="documents">+ Document</button></div></section>`;
+}
+function x5DocTile(r) {
+  const t = today(), k = admDocKind(r), ic = k.id ? P.card : [].concat(r.type || []).includes('Insurance') ? IC.shield : P.doc;
+  let s = '', hot = false;
+  if (r.kind === 'insurance') { const n = r.renews ? diffDays(t, r.renews) : null; s = r.renews ? (n < 0 ? 'renewed ' + shortDate(r.renews) : `switch before ${shortDate(r.renews)}`) : 'add the renewal date'; hot = n != null && n <= 91; }
+  else if (!r.expires) s = k.id ? 'add end date' : r.location ? 'kept in ' + (/^(Google Drive|Dropbox)$/.test(r.location) ? r.location : r.location.toLowerCase()) : 'note where it is kept';
+  else { const n = diffDays(t, r.expires), w = k.id ? 182 : 91; s = n < 0 ? 'ended ' + shortDate(r.expires) : n <= w ? 'renew before ' + shortDate(r.expires) : 'valid until ' + shortDate(r.expires); hot = n <= w; }
+  return `<button type="button" class="x5tile${hot ? ' hot' : ''}" data-act="open" data-id="${r.id}"><span class="x5ic">${svg(r.kind === 'insurance' ? IC.shield : ic)}</span><b>${esc(r.name || 'Document')}</b><small>${esc(s)}</small></button>`;
+}
+function x5DocsFill(fill) {
+  const t = today(), docs = recs('documents').filter(d => !d.archived), ins = recs('insurance').filter(i => i.status !== 'Stopped');
+  const rank = r => { const d = r.kind === 'insurance' ? r.renews : r.expires, k = r.kind === 'documents' && admDocKind(r); return d && diffDays(t, d) <= (k?.id ? 182 : 91) ? 0 : !d && k?.id ? 1 : 2; };
+  const all = [...docs, ...ins].sort((a, b) => rank(a) - rank(b) || azCmp(a.name || '', b.name || ''));
+  const has = re => docs.some(d => re.test(norm(d.name)));
+  const starters = [[/passport|paspoort/, 'Passport'], [/\bid\b|id[ -]?card|id[ -]?kaart|identiteit/, 'ID card']].filter(([re]) => !has(re))
+    .map(([, n]) => `<button type="button" class="x5tile ghost" data-lnew="documents" data-pre="${esc(JSON.stringify({ name: n, category: 'Personal', type: ['Identity'] }))}"><span class="x5ic">${svg(P.card)}</span><b>${n}</b><small>add it once, with its end date</small></button>`);
+  const add = `<button type="button" class="x5tile ghost" data-act="new" data-v="documents"><span class="x5ic">${svg(P.plus)}</span><b>Add a document</b><small>contract, diploma, insurance policy…</small></button>`;
+  // phone: one column; wider: a 2 by 2 grid whose cards stretch per row, so the columns always end together
+  fill.innerHTML = `<div class="x5docs">${x5RadarHero()}<div class="x5docb">${matLab(`Your documents${all.length ? ' · ' + all.length : ''}`)}${x5Tiles('x5doctiles', [...all.map(x5DocTile), ...starters, add])}</div>${admWarrantyHTML()}${admYearHTML()}</div>`;
+}
+// Gifts: who is coming up, the people as small avatars, and the gift ideas as photo cards
+function x5GiftCard(g) {
+  const ph = g.photo ? C.photoURL(g.photo) : '';
+  return `<button type="button" class="rd-photo x5gift${ph ? '' : ' noimg'}" data-act="open" data-id="${g.id}">${phFill(g)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${g.status && g.status !== 'Idea' ? `<em class="x5gst">${esc(g.status)}</em>` : ''}<span class="rd-ov"><b>${esc(titleOf(g))}</b><small>${esc([g.for && 'for ' + firstName(g.for), g.occasion, eur(num(g.price))].filter(Boolean).join(' · ') || 'gift idea')}</small></span></button>`;
+}
+function x5GiftsFill(fill, page) {
+  const t = today(), u = uiOf(page), seg = curSeg(page), ms = giftMoments(t, 60).slice(0, 6), all = recs('gifts'), list = filtered(page, seg), given = all.filter(g => g.status === 'Given').length;
+  const nb = p => p.birthday ? nextBday({ date: p.birthday, occasion: 'Birthday' }, t) : '9999';
+  const ps = recs('people').slice().sort((a, b) => nb(a).localeCompare(nb(b)) || azCmp(a.name || '', b.name || ''));
+  const tile = (b, s, attrs, ic) => `<button type="button" class="x5tile" ${attrs}><span class="x5ic">${svg(ic)}</span><b>${b}</b><small>${esc(s)}</small></button>`;
+  const said = tile('She said she wanted…', 'save gift ideas in one tap', 'data-asst="said"', P.heart);
+  const acts = ps.length ? [said, tile('Add a gift idea', 'from a link, a photo or a shop', 'data-act="new" data-v="gifts"', P.gift)]
+    : [tile('Add the people you love', 'birthdays show here and on your Board', 'data-act="new" data-v="people"', P.user), said];
+  const people = ps.length ? `<div class="x5ppl">${ps.slice(0, 12).map(p => { const d = p.birthday ? nb(p) : ''; return `<button type="button" data-asst="pedit" data-id="${p.id}"><span class="gav" style="background:linear-gradient(160deg,${toneOf(p)})">${esc(String(p.name || '?').slice(0, 1).toUpperCase())}</span><b>${esc(firstName(p.name) || 'Person')}</b><small>${d ? esc(d === t ? 'today' : shortDate(d)) : 'no birthday'}</small></button>`; }).join('')}<button type="button" class="x5padd" data-act="new" data-v="people"><span class="gav">${svg(P.plus)}</span><b>Add</b><small>person</small></button></div>` : '';
+  const coming = `<div class="rd-lab"><span>Coming up</span>${ps.length ? '<button type="button" data-act="seg" data-v="people">People ›</button>' : ''}</div>`
+    + (ms.length ? `<div class="gplans x5plans">${ms.map(giftPlanRow).join('')}</div>` : ps.length ? `<p class="x5quiet">No birthdays or moments in the next 60 days.</p>` : '') + people + x5Tiles('x5acts', acts);
+  const showGiven = given && !seg.tools ? `<button type="button" class="chip ghost" data-act="showall" aria-pressed="${!!u.all}">${u.all ? 'Hide given' : `Given · ${given}`}</button>` : '';
+  const ideas = `<div class="rd-lab"><span>Gift ideas${list.length ? ' · ' + list.length : ''}</span>${showGiven}</div>`
+    + (list.length ? `<div class="x5gifts n${Math.min(list.length, 4)}">${list.map(x5GiftCard).join('')}</div>` : `<div class="rd-card x5empty"><span>Save a gift the moment you see it: a link, a screenshot or what they said. It waits here for the right day.</span><button type="button" class="btn small" data-act="new" data-v="gifts">+ Gift idea</button></div>`);
+  fill.innerHTML = `<div class="matgrid x5giftsp"><div class="matcol">${coming}</div><div class="matcol">${ideas}</div></div>`;
+  const host = fill.parentElement; if (host) drawSel(host, page, list);
+}
+// Ideas: the coloured cards from Admin › Today as the whole list, with a slide toggle per area
+function x5IdeaCard(r) {
+  const ph = r.photo ? C.photoURL(r.photo) : '';
+  return `<button type="button" class="matidea x5idea cal-${MAT_IDEA_C[r.area] || 'orders'}${r.tried ? ' tried' : ''}" data-act="open" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<em>${esc(r.area || 'Idea')}${r.fav ? ' ★' : ''}${r.tried ? ' · tried' : ''}</em><b>${esc(titleOf(r))}</b><small>${esc([r.what, r.level?.toLowerCase(), r.time].filter(Boolean).join(' · '))}</small></button>`;
+}
+function x5IdeasFill(fill, page) {
+  const u = uiOf(page), seg = curSeg(page), K = KINDS.ideas, all = recs('ideas'), list = filtered(page, seg), host = fill.parentElement;
+  const base = all.filter(r => u.all || !K.hide(r)), counts = {}; for (const r of base) if (r.area) counts[r.area] = (counts[r.area] || 0) + 1;
+  const areas = Object.keys(counts).sort((a, b) => counts[b] - counts[a]), tried = all.filter(K.hide).length;
+  const cnt = host?.querySelector('[data-count]'); if (cnt) cnt.textContent = '';
+  // "All" taps the current area off again, so it clears the filter
+  const opts = [['', 'All'], ...areas.map(a => [a, a])], dv = v => esc(v || u.facet || ''), on = v => (u.facet || '') === v;
+  const pk = areas.length > 1 ? (areas.length <= 4 ? `<div class="seg rdseg x5area" role="group" aria-label="Area">${opts.map(([v, l]) => `<button type="button" data-act="facet" data-v="${dv(v)}" aria-pressed="${on(v)}">${esc(l)}</button>`).join('')}</div>`
+    : `<div class="rd-chips x5areachips">${opts.map(([v, l]) => `<button type="button" class="chip" data-act="facet" data-v="${dv(v)}" aria-pressed="${on(v)}">${esc(l)}${v ? `<span class="n">${counts[v]}</span>` : ''}</button>`).join('')}</div>`) : '';
+  fill.innerHTML = `${ideaMoveBar()}<div class="x5ihead">${pk}${tried ? `<button type="button" class="chip ghost" data-act="showall" aria-pressed="${!!u.all}">${u.all ? 'Hide tried' : `Tried · ${tried}`}</button>` : ''}</div>`
+    + matLab(`${u.facet ? esc(u.facet) + ' ideas' : 'Ideas to try'} · ${list.length}`)
+    + (list.length ? `<div class="x5ideas">${list.map(x5IdeaCard).join('')}</div>` : all.length ? quiet('Nothing matches. Try another search or area.') : `<div class="rd-card x5empty"><span>Save hair, nail and beauty ideas you want to try: a tutorial, a look or a product. They show here as cards.</span><button type="button" class="btn small" data-act="new" data-v="ideas">+ Idea</button></div>`);
+  if (host) drawSel(host, page, list);
+}
+{ const d = PAGES['care/docs']?.segs?.[0], g = PAGES['care/gifts']?.segs?.[0], i = PAGES['care/ideas']?.segs?.[0];
+  if (d) { delete d.top; Object.assign(d, { fill: x5DocsFill, tools: false }); }
+  if (g) { delete g.top; g.fill = x5GiftsFill; Object.defineProperty(g, 'tools', { get: () => recs('gifts').length > 12, enumerable: true }); }
+  if (i) { delete i.top; i.fill = x5IdeasFill; } }
+
 /* Trips: Next / Stays / Been */
 const MAT_FLAG = { italy: 'IT', italia: 'IT', greece: 'GR', netherlands: 'NL', nederland: 'NL', spain: 'ES', portugal: 'PT', france: 'FR', germany: 'DE', belgium: 'BE', turkey: 'TR', morocco: 'MA', 'united kingdom': 'GB', uk: 'GB', england: 'GB', ireland: 'IE', austria: 'AT', switzerland: 'CH', croatia: 'HR', denmark: 'DK', sweden: 'SE', norway: 'NO', curacao: 'CW', 'curaçao': 'CW', suriname: 'SR', aruba: 'AW', usa: 'US', 'united states': 'US', indonesia: 'ID', thailand: 'TH', egypt: 'EG', 'cape verde': 'CV', ghana: 'GH', nigeria: 'NG', mexico: 'MX', japan: 'JP', 'czech republic': 'CZ', czechia: 'CZ', hungary: 'HU', poland: 'PL', iceland: 'IS', malta: 'MT', cyprus: 'CY', 'south africa': 'ZA', 'dominican republic': 'DO', jamaica: 'JM', tanzania: 'TZ', kenya: 'KE', 'united arab emirates': 'AE', dubai: 'AE' };
 const matFlag = c => { const k = MAT_FLAG[norm(c || '')]; return k ? String.fromCodePoint(...[...k].map(ch => 127397 + ch.charCodeAt(0))) + ' ' : ''; };
@@ -21377,6 +21461,7 @@ return {
   wishChooser: () => { try { if (C) wishChooser(); } catch (e) { console.error(e); } },
   otherWishes: () => { try { return C && L.status !== 'loading' ? woLive().map(r => ({ id: r.id, name: titleOf(r), photo: photoOf(r) || '', price: num(r.price) || 0 })) : []; } catch { return []; } },
   stillWant: () => { try { return C ? stillWantCard() : ''; } catch (e) { console.error(e); return ''; } },
+  stillWantN: () => { try { return C ? stillWantList().length : 0; } catch { return 0; } },
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : IC[n] ? svg(IC[n]) : '',
   // one part's card for 'Your top 4' on Today

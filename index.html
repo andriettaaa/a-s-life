@@ -646,6 +646,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 </style>
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="rd.css">
+<link rel="stylesheet" href="rd-admin-more.css">
 <link rel="stylesheet" href="rd-board.css">
 <link rel="stylesheet" href="rd-care.css">
 <link rel="stylesheet" href="rd-closet.css">
@@ -1820,7 +1821,7 @@ function renderRail(host) {
       <div class="chips facets" id="facetTabs" role="group" aria-label="Filter by"></div>
       <div class="chips" id="facetVals" role="group"></div>
       <div class="chips" id="activeF" role="group" aria-label="Active filters"></div></aside>
-      <div id="railGrid"></div></div>${view === 'closet' ? '<nav class="clstatsnav"><button type="button" class="statslink" data-view="stats"><span>📊</span><b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>' : ''}`;
+      ${view === 'wishlist' ? '<p class="wlcount" id="wlCount"></p>' : ''}<div id="railGrid"></div></div>${view === 'closet' ? '<nav class="clstatsnav"><button type="button" class="statslink" data-view="stats"><span>📊</span><b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>' : ''}`;
     const q = $('#q', host); q.value = f.q;
     q.addEventListener('input', () => { f.q = q.value; fillRail(host); });
     const so = $('#sort', host); if (so) { so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
@@ -1911,6 +1912,9 @@ function fillRail(host) {
     $('#q', host).placeholder = live.length ? `Search ${live.length} pieces` : 'Search pieces';
   }
   $('#railSub', host).textContent = view === 'wishlist' && f.showGone ? `${base.length} archived · no longer wanted` : live.length ? (view === 'wishlist' ? `${live.length} pieces${total > 0 ? ` · ${eur0(total)} in total` : ''}` : `${live.length} pieces${total > 0 ? ` · ${eur0(total)} on the rail` : ''}`) : '';
+  // under the closet top the separate "Wishes" heading goes; the count is one small line above the grid
+  const wlc = $('#wlCount', host); if (wlc) { const wait = Math.max(base.filter(i => (daysOn(i) ?? 0) >= 30).length, window.LIFE?.stillWantN?.() || 0);
+    wlc.textContent = f.showGone ? `${base.length} archived · no longer wanted` : base.length ? `${base.length} ${base.length === 1 ? 'wish' : 'wishes'}${wait ? ` · ${wait} waiting 30+ days` : ''}${total > 0 ? ` · ${eur0(total)}` : ''}` : ''; }
   if (view === 'wishlist') { wishTop(host); const qi = $('#q', host); if (qi) qi.placeholder = f.showGone ? 'Search the archive' : !base.length ? 'Search wishes' : `Search ${base.length} ${base.length === 1 ? 'wish' : 'wishes'}`;
     const nb = host.querySelector('[data-wfold] .n'), nf = active.length + (f.sort !== 'new' ? 1 : 0) + (f.showGone ? 1 : 0); if (nb) { nb.hidden = !nf; nb.textContent = nf; } }
   const grid = $('#railGrid', host);
