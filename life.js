@@ -715,7 +715,7 @@ const KINDS = {
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
     filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezes well'], ['office', 'Office lunch'], ['now', 'Can make now']],
     filter: (r, f) => f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? [].concat(r.good || []).includes('Meal prep') : f === 'freeze' ? [].concat(r.good || []).includes('Freezes well') : f === 'office' ? [].concat(r.good || []).includes('Office lunch') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true,
-    sub: r => [r.cuisine, r.dish || r.category, mins(totalTime(r)), [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
+    sub: r => [mins(totalTime(r)), r.cuisine, r.dish || r.category, [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
@@ -2781,11 +2781,14 @@ function prodCard(r, act = 'open') {
 }
 /* an item without a photo gets a soft colour field and a fitting emoji instead of a big letter */
 const KIND_EMO = { recipes: '🍲', meals: '🍽', ingredients: '🥫', beauty: '🧴', supplements: '💊', workouts: '🏋🏾‍♀️', vworkouts: '🎬', exercises: '💪🏾', fitgear: '🧘🏾‍♀️', gear: '🍳', inventory: '🛋', wishes: '💝', gifts: '🎁', books: '📚', trips: '✈️', stays: '🏨', posts: '📱', stips: '💡', cideas: '💡', inspo: '✨', ideas: '✨', tasks: '📝', chores: '🧽', plants: '🪴', fgoals: '🎯', lgoals: '🎯', habits: '✨', journal: '📓', moments: '✨', sleep: '🌙', cycles: '🩸', deals: '🤝', shops: '🏪', docs: '📄', documents: '📄', orders: '📦', courses: '🎓', hairlog: '💇🏾‍♀️', naillog: '💅', fragrances: '🌸', ftx: '💶', fbills: '🧾', lcards: '💳', calnote: '📅', moodboard: '🖼', repairs: '🔧' };
-const WORD_EMO = [[/chicken|kip/, '🍗'], [/pasta|spaghetti|pesto|lasagne/, '🍝'], [/rice|rijst|nasi|risotto/, '🍛'], [/egg|ei\b|shakshuka|omelet/, '🍳'], [/soup|soep|saoto/, '🍜'], [/salad|salade|bowl|poke/, '🥗'], [/fish|vis|salmon|zalm|tuna|tonijn/, '🐟'], [/noodle|bami|ramen/, '🍜'], [/curry|roti/, '🫓'], [/cake|taart|cookie|koek/, '🍰'], [/pizza/, '🍕'], [/burger/, '🍔'], [/taco|wrap|burrito/, '🌮'],
-  [/cleans|wash|zeep/, '🧼'], [/serum|niacin|acid|retin/, '💧'], [/spf|sun|zon/, '☀️'], [/snail|essence/, '🐌'], [/cream|creme|moist/, '🫧'], [/hair|haar|olaplex|shampoo|conditioner/, '💇🏾‍♀️'], [/lip|lipstick/, '💄'], [/mascara|brow|liner/, '👁'], [/perfume|parfum|eau de/, '🌸'], [/nail|nagel/, '💅'],
-  [/pilates|core|abs/, '🧘🏾‍♀️'], [/yoga|stretch/, '🧘'], [/leg|glute|squat/, '🦵🏾'], [/upper|arm|back|chest/, '💪🏾'], [/run|cardio|walk/, '🏃🏾‍♀️'], [/bath|badkamer|toilet/, '🛁'], [/kitchen|keuken/, '🍳'], [/vacuum|stofzuig/, '🧹'], [/bed|laken/, '🛏'], [/laundry|was\b/, '🧺']];
+/* word lists per field (food, beauty, workout, home); a kind only looks in its own field, so "Beleg" never gets a leg and "Brown sugar" never an eye */
+const WORD_EMO = [['f', /\b(chicken|kip)/, '🍗'], ['f', /pasta|spaghetti|pesto|lasagne/, '🍝'], ['f', /\b(rice|rijst|nasi|risotto)/, '🍛'], ['f', /\begg|\bei\b|shakshuka|omelet/, '🍳'], ['f', /soup|soep|saoto/, '🍜'], ['f', /salad|salade|\bbowl|\bpoke\b/, '🥗'], ['f', /\bfish|\bvis\b|vis(filet|stick)|salmon|zalm|tuna|tonijn/, '🐟'], ['f', /noodle|\bbami|ramen\b/, '🍜'], ['f', /\bcurry|\broti\b/, '🫓'], ['f', /cake|taart|cookie|koek/, '🍰'], ['f', /pizza/, '🍕'], ['f', /burger/, '🍔'], ['f', /\b(taco|wrap|burrito)/, '🌮'],
+  ['b', /\b(cleans|wash|zeep)/, '🧼'], ['b', /\b(serum|niacin)|acid\b|\bretin/, '💧'], ['b', /\b(spf|sun|zon)/, '☀️'], ['b', /\b(snail|essence)/, '🐌'], ['b', /\b(cream|creme|moist)/, '🫧'], ['b', /\b(hair|haar|olaplex|shampoo|conditioner)/, '💇🏾‍♀️'], ['b', /\blip/, '💄'], ['b', /\b(mascara|brows?\b|eyeliner|liner\b)/, '👁'], ['b', /\b(perfume|parfum|eau de)/, '🌸'], ['b', /\b(nail|nagel)/, '💅'],
+  ['w', /\b(pilates|core|abs)\b/, '🧘🏾‍♀️'], ['w', /\b(yoga|stretch)/, '🧘'], ['w', /\b(legs?|glutes?|squats?)\b/, '🦵🏾'], ['w', /\b(upper|arms?|back|chest)\b/, '💪🏾'], ['w', /\b(run|running|cardio|walk)/, '🏃🏾‍♀️'], ['h', /\b(bath|badkamer|toilet)/, '🛁'], ['h', /\b(kitchen|keuken)/, '🍳'], ['h', /\b(vacuum|stofzuig)/, '🧹'], ['h', /\b(bed|beds|bedding|laken)\b/, '🛏'], ['h', /\b(laundry|was)\b/, '🧺']];
+/* which fields a kind may use; kinds not named here (wishes, gifts, bills ...) may use all of them */
+const EMO_FIELDS = { recipes: 'f', meals: 'f', ingredients: 'f', freezer: 'f', deals: 'f', beauty: 'b', fragrances: 'b', naillog: 'b', hairlog: 'b', workouts: 'w', vworkouts: 'w', exercises: 'w', fitgear: 'w', chores: 'h', inventory: 'h', repairs: 'h' };
 const TONES = ['#f6d7b0,#e0a04a', '#f3c7a8,#d9707c', '#d6ecd0,#6fae8c', '#cfe0f0,#7fa6c9', '#e7dcf3,#a58bd0', '#f4e3c4,#c9a97a', '#f6d0dc,#d98aa6', '#d9efe9,#5fa39a'];
-const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); return (WORD_EMO.find(([re]) => re.test(t)) || [0, KIND_EMO[r.kind] || '✨'])[1]; };
+const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
 const toneOf = r => { const t = String(r.id || titleOf(r)); let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TONES[h % TONES.length]; };
 const phFill = r => `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
 function card(r) {
@@ -3009,7 +3012,7 @@ function selSet(kind) {
 }
 function emptyList(K, any) {
   return any ? quiet('Nothing matches. Try another search or filter.')
-    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button. Coming from Notion? Use Import in this section's Settings.</p></div>`;
+    : `<div class="empty lempty"><h2>${esc(emptyTitle(K))}</h2><p>Add your first ${esc(K.one)} with the + button.</p></div>`;
 }
 
 /* ---------- kitchen ---------- */
@@ -3422,8 +3425,11 @@ async function quitAdd() {
 const deUml = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 const ingWords = name => deUml(name).split(/[^a-z]+/).filter(w => w.length >= 4 && !['vers', 'verse', 'stuks', 'gram', 'kilo', 'pakje', 'blik'].includes(w));
 // which deals hit an ingredient name: a word of the ingredient appears in the deal's name
-const dealsFor = (name, offers) => { const ws = ingWords(name); return ws.length ? offers.filter(o => { const n = deUml(o.name); return ws.some(w => n.includes(w)); }) : []; };
-const curPlan = () => recs('wplans').filter(p => p.start && p.start <= addDays(today(), 3)).sort((a, b) => b.start.localeCompare(a.start))[0] || null;
+/* an offer matches when the main word (the last one: "ale" in Ginger ale, "aardappel" in Zoete aardappel) is a whole word of the offer, and so is one of the other words.
+   Never inside a word (cola is not in chocolate, kruiden is not kruidenpoeder); a plural still counts (ui, uien) */
+const DEAL_STOP = ['vers', 'verse', 'stuks', 'gram', 'kilo', 'pakje', 'blik', 'in', 'en', 'of', 'met', 'de', 'het', 'van', 'and', 'with', 'the'];
+const dealsFor = (name, offers) => { const ws = ingWords(name), head = deUml(name).split(/[^a-z]+/).filter(w => w.length >= 2 && !DEAL_STOP.includes(w)).pop(); if (!ws.length || !head) return []; return offers.filter(o => { const ow = deUml(o.name).split(/[^a-z]+/).filter(Boolean), has = w => ow.some(x => x === w || (x.startsWith(w) && /^(s|n|en|e|es|tje|tjes)$/.test(x.slice(w.length)))); return has(head) && ws.some(has); }); };
+const curPlan = () => recs('wplans').filter(p => p.start && p.start <= addDays(today(), 3) && (!p.end || p.end >= today())).sort((a, b) => b.start.localeCompare(a.start))[0] || null;
 const liveOffers = () => recs('offers').filter(o => !o.until || o.until >= today());
 function recipeDeals(offers) {
   const ingName = id => L.byId[id]?.name || '';
@@ -4375,7 +4381,7 @@ function foodCheckPanel() {
   const ideas = !r.snack && new Date().getHours() >= 13 ? snackIdeas() : [];
   return panel('Food today', `<div class="nlweek">${days}</div>
     <div class="lwrap">${chip('Breakfast', 'Breakfast', m.has('Breakfast'))}${chip('Lunch', 'Lunch', m.has('Lunch'))}${chip('Dinner', 'Dinner', m.has('Dinner'))}${chip('snack', 'Snack', !!r.snack)}${chip('nosoda', 'No sugary drinks', !!r.nosoda)}</div>
-    <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 1)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
+    <div class="nlsteps">${st('veg', 'Vegetables (g)', veg, VEG_GOAL)}${st('fruit', 'Fruit', fr, 2)}${st('water', 'Water', wn, wg)}<div class="nlstep"><span>Soda and juice <small class="muted">max ${sodaGoal()}</small></span><span class="stepper"><button type="button" data-act="nlstep" data-v="soda" data-d="-1" aria-label="Less">−</button><b class="${num(r.soda) != null && num(r.soda) <= sodaGoal() ? 'ok' : num(r.soda) > sodaGoal() ? 'over' : ''}">${num(r.soda) ?? 0}</b><button type="button" data-act="nlstep" data-v="soda" data-d="1" aria-label="More">+</button></span></div></div>
     ${ideas.length ? `<p class="lnone">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}`);
 }
 // after cooking: tick the meal and the veg in the food check; the follow-up questions then ask about the pantry, leftovers and the review
@@ -4419,7 +4425,8 @@ async function leftover(id, where) {
   try { await putMany(rows, null, where === 'None' ? 'No leftovers' : `Leftovers in the ${where.toLowerCase()}`); C.toast(where === 'None' ? 'Noted' : `In the ${where.toLowerCase()}${where === 'Fridge' ? ': eat within 3 days' : ''}`); } catch { C.toast('Could not save. Try again.'); }
 }
 function leftoverPanel() {
-  const t = today(), list = recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && (m.date === t || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date));
+  // today only once it is cooked or eaten (ticked, or "I made this"); yesterday's meals have passed
+  const t = today(), list = recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && ((m.date === t && (m.ate || (m.recipe && L.byId[m.recipe]?.lastCooked === t))) || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date));
   if (!list.length) return '';
   return panel('Any leftovers?', `<p class="lnone">Put what is left in the fridge or the freezer, so nothing goes to waste.</p><div class="lrows">${list.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe) || m.what)}</b><span>${esc([m.date === t ? 'today' : 'yesterday', m.slot.toLowerCase()].join(' · '))}</span></span><div class="dbtns"><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Fridge">Fridge</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Freezer">Freezer</button><button class="btn small ghost" data-act="leftover" data-id="${m.id}" data-v="None">None</button></div></div>`).join('')}</div>`);
 }
@@ -4639,7 +4646,7 @@ function dealsPage(host) {
   const saved = fSum(offers.filter(o => num(o.was) > num(o.price)).map(o => ({ amount: num(o.was) - num(o.price) })));
   host.innerHTML = `${head('Deals')}<div class="ldeals">
   ${offers.length ? myDealsPanel(offers) + allDealsPanel(offers, saved) : ''}
-  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
+  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan for this week yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
@@ -4884,11 +4891,13 @@ function kitTonightHTML() {
   const stock = new Set(recs('ingredients').filter(i => i.stock).map(i => i.id));
   // nothing planned: three dinners you like as photo tiles, so the card is useful instead of empty
   const sug = () => { const l = recs('recipes').filter(x => !x.archived && ['Dinner', 'Soup', undefined, ''].includes(x.category)); const sc = x => (x.fav ? 50 : 0) + recs('meals').filter(m => m.recipe === x.id).length + (photoOf(x) ? 5 : 0); return [...l].sort((a, b) => sc(b) - sc(a)).slice(0, 3); };
-  if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
+  if (!din) { const ideas = sug(); return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b>${ideas.length ? `<small class="muted">Ideas from your recipes</small><div class="ktideas">${ideas.map(x => { const ph = photoOf(x); const fb = `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(x)})">${foodEmo(titleOf(x))}</span>`; return `<button class="rectile" data-act="open" data-id="${x.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" data-fb="${esc(fb)}" onerror="this.outerHTML=this.dataset.fb">` : fb}<small>${esc(titleOf(x))}</small></button>`; }).join('')}</div>` : ''}<div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`; }
   if (false) return `<section class="panel ktonight empty"><div class="ktbody"><small class="muted">Tonight</small><b>No dinner planned yet</b><div class="dbtns"><button class="btn small primary" data-act="go" data-v="kitchen/meals">Plan tonight</button></div></div></section>`;
   const name = r ? titleOf(r) : din.what || relNames(din.ing).join(', ') || 'Dinner', ph = r ? photoOf(r) : din.photo, miss = r ? altMissNames(r, stock) : [];
-  return `<section class="panel ktonight"><div class="ktph" style="${ph ? '' : `background:linear-gradient(160deg,${toneOf(r || din)})`}">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${foodEmo(name)}</span>`}</div>
-    <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[r?.prep && `${r.prep} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
+  // the time is prep plus cook, like the recipe; the missing line says how many are already on the list, so it matches "Add N missing to list"
+  const mins = r ? totalTime(r) : 0, onList = r && miss.length ? Math.max(0, miss.length - altPlan(r).length) : 0;
+  return `<section class="panel ktonight"><div class="ktph" style="background:linear-gradient(160deg,${toneOf(r || din)})"><span>${foodEmo(name)}</span>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
+    <div class="ktbody"><small class="muted">Tonight${din.time ? ' · ' + esc(din.time) : ''}</small><b>${esc(name)}</b><span class="muted">${[mins && `${mins} min`, r?.servings && plural(r.servings, 'portion'), miss.length ? `missing: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}${onList ? ` (${onList} already on your list)` : ''}` : r ? 'all in your pantry ✓' : ''].filter(Boolean).map(esc).join(' · ')}</span>
     <div class="dbtns">${r ? `<button class="btn small primary" data-act="open" data-id="${r.id}">👩‍🍳 Cook</button>` : ''}<button class="btn small" data-act="go" data-v="kitchen/meals">Swap</button></div></div></section>`;
 }
 function kitchenToday(host) {
@@ -7017,7 +7026,7 @@ KINDS.recipes.filters.push(['taste', 'Your taste']);
 // tonight's dinner on Kitchen Today the full check, and Recipes the taste line on top
 (() => {
   const gr = PAGES['kitchen/groceries']?.segs?.find(s => s.key === 'list');
-  if (gr?.fill) { const g0 = gr.fill; gr.fill = (fill, page) => { g0(fill, page); try { const g = fill.querySelector('[data-glist]'), html = cheapShopHTML(recs('ingredients').filter(i => i.list)); if (g && html) { const st = g.querySelector('.stgo'); st ? st.insertAdjacentHTML('afterend', html) : g.insertAdjacentHTML('afterbegin', html); } } catch (e) { console.error(e); } }; }
+  if (gr?.fill) { const g0 = gr.fill; gr.fill = (fill, page) => { g0(fill, page); try { const g = fill.querySelector('[data-glist]'), html = cheapShopHTML(recs('ingredients').filter(i => i.list)); if (g && html) { const st = g.querySelector('.stgorow') || g.querySelector('.stgo'); st ? st.insertAdjacentHTML('afterend', html) : g.insertAdjacentHTML('afterbegin', html); } } catch (e) { console.error(e); } }; }
   const wk = PAGES['kitchen/meals']?.segs?.find(s => s.key === 'week');
   if (wk?.fill) { const f0 = wk.fill; wk.fill = (fill, page) => { f0(fill, page); try { fill.querySelectorAll('.lweek .lslot .chip[data-act="open"][data-id]').forEach(b => { const m = L.byId[b.dataset.id]; if (m?.kind === 'meals') b.insertAdjacentHTML('beforeend', pcheckHTML(m, { mini: true })); }); } catch (e) { console.error(e); } }; }
   const kt = PAGES['kitchen/today'];
@@ -7142,7 +7151,7 @@ function openRecipe(r) {
       <div class="lrbody">
         <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : ''].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
-        ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role); return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${lab ? lab[2] + ' ' : ''}${esc(titleOf(pr))}</button>` : `<span class="chip">${lab ? lab[2] + ' ' : ''}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
+        ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
@@ -8655,13 +8664,13 @@ function invAnalysis(fill) {
   const noBudget = open.filter(r => invBudget(r) == null).length + mcOpen.filter(c => num(c.budget) == null).length;
   const m = moveMonth(), months = Math.max(1, (Number(m.slice(0, 4)) - new Date().getFullYear()) * 12 + Number(m.slice(5, 7)) - (new Date().getMonth() + 1));
   const g = moveGoal(), saved = num(g?.saved) || 0, perMonth = Math.max(0, toGo - saved) / months;
-  const diff = done.filter(r => num(r.budget) != null && num(r.price) != null).map(r => [r, num(r.price) - num(r.budget)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const diff = done.filter(r => invBudget(r) != null && num(r.price) != null).map(r => [r, num(r.price) - invBudget(r)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const over = diff.reduce((n, [, d]) => n + d, 0);
   const usedSaved = done.filter(r => r.chosen && L.byId[r.chosen]?.used && invBudget(r) != null && num(r.price) != null).reduce((n, r) => n + Math.max(0, invBudget(r) - num(r.price)), 0);
   const rooms = [...new Set(l.map(r => r.room || 'Overig'))].sort((a, b) => ROOMS.indexOf(a) - ROOMS.indexOf(b));
   const bar = (a, b) => `<div class="dbar"><i style="width:${b ? Math.min(100, 100 * a / b) : 0}%"></i></div>`;
   const monthName = fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  fill.innerHTML = `${!l.length ? invEmpty() : ''}<div class="tiles">${fTile('Still needed', fEur0(toGo), noBudget ? `${plural(noBudget, 'thing', 'things')} without a budget` : 'everything has a budget')}${fTile('Already spent', fEur0(spent), `${done.length} of ${l.length} products bought`)}${fTile('Save per month', fEur0(perMonth), `until ${monthName}${saved ? `, ${eur(saved)} already saved` : ''}`)}${fTile('Budget vs paid', (over > 0 ? '+' : over < 0 ? '−' : '') + fEur0(Math.abs(over)), over > 0 ? 'over budget on what you bought' : over < 0 ? 'under budget on what you bought' : 'exactly on budget')}</div>
+  fill.innerHTML = `${!l.length ? invEmpty() : ''}<div class="tiles">${fTile('Still needed', fEur0(toGo), noBudget ? `${plural(noBudget, 'thing', 'things')} without a budget` : 'everything has a budget')}${fTile('Already spent', fEur0(spent), `${done.length} of ${l.length} products bought`)}${fTile('Save per month', fEur0(perMonth), `until ${monthName}${saved ? `, ${eur(saved)} already saved` : ''}`)}${fTile('Budget vs paid', (over > 0 ? '+' : over < 0 ? '−' : '') + fEur0(Math.abs(over)), over > 0 ? 'over budget on what you bought' : over < 0 ? 'under budget on what you bought' : diff.length ? 'exactly on budget' : 'nothing bought with a budget yet')}</div>
   <div class="panels">
     ${panel('By room', `<div class="lrows">${rooms.map(room => { const rs = l.filter(r => (r.room || 'Overig') === room), d = rs.filter(r => invStatus(r) === 'Gekocht'); return `<div class="lrow iroom"><span class="lmain"><b>${esc(room)}</b><span>${d.length} of ${rs.length} bought · ${eur(invSum(d, 'price'))} paid · ${eur(rs.filter(r => INV_WANT.includes(invStatus(r))).reduce((n, r) => n + (invBudget(r) || 0), 0))} still needed</span>${bar(d.length, rs.length)}</span></div>`; }).join('')}</div>`)}
     ${panel('Moving costs', mc.length ? `<div class="lrows">${MOVE_TYPES.filter(t => mc.some(c => (c.type || 'Overig') === t)).map(t => { const cs = mc.filter(c => (c.type || 'Overig') === t); return `<div class="lrow"><span class="lmain"><b>${esc(t)}</b><span>${cs.filter(c => c.paid).length} of ${cs.length} paid · budget ${eur(invSum(cs, 'budget'))}</span></span></div>`; }).join('')}</div>` : quiet('No moving costs yet. Deposit, moving van, paint and connections come with the starter list.'))}
@@ -8710,15 +8719,15 @@ function homeToday(host) {
   const q15 = []; let mm = 0; for (const c of chores) { const m = num(c.mins) || 10; if (mm + m <= 15 || !q15.length) { q15.push(c); mm += m; } }
   const rooms = [...new Set([...recs('chores').flatMap(c => [].concat(c.space || [])), ...recs('inventory').map(i => i.room)].filter(Boolean))];
   host.innerHTML = `${head('Today')}<div class="ktop">${homeNowHTML(q15, mm)}${homeRoomsHTML()}</div>${hmHomeCards()}
-  <div class="panels kpanels">
+  <div class="panels kpanels hmpanels">
     ${rooms.length ? panel('🚪 Room by room', rooms.map(rm => { const ch = recs('chores').filter(c => [].concat(c.space || []).includes(rm)), due = ch.filter(c => choreDue(c) <= t), inv = recs('inventory').filter(i => i.room === rm), want = inv.filter(i => INV_WANT.includes(invStatus(i)));
-      return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? inv.length + ' things' : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
+      return `<details class="room"><summary><b>${esc(rm)}</b><span>${[due.length ? due.length + ' chore' + (due.length > 1 ? 's' : '') + ' now' : '', inv.length ? plural(inv.length, 'thing') : '', want.length ? want.length + ' still to buy' : ''].filter(Boolean).join(' · ') || 'all caught up'}</span></summary>${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : ''}${want.length ? `<p class="dsub">Still to buy</p><div class="lwrap">${want.map(i => `<button class="chip" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('')}</div>` : ''}</details>`; }).join('')) : ''}
     ${wty.length ? panel('Warranty ending', `<div class="lrows">${wty.map(i => `<div class="lrow"><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b><span>warranty until ${esc(niceDate(i.warranty))} · ${esc(relDay(i.warranty))}${i.receipt ? ' · receipt saved' : ' · no receipt yet'}</span></button></div>`).join('')}</div><p class="lnone">Something broken? Claim it before the date.</p>`, ['home/inventory', 'Inventory']) : ''}
     ${panel('Chores due', chores.length ? `<div class="lrows">${chores.slice(0, 10).map(row).join('')}</div>` : quiet(recs('chores').length ? 'All caught up.' : 'Add your chores with how often they need doing; they come back here when they’re due.'), ['home/chores', 'All chores'])}
     ${doneToday.length ? panel('Done today', `<div class="lrows">${doneToday.map(row).join('')}</div>`) : ''}
-    ${panel('Plants to water', plants.length ? `<div class="lrows">${plants.map(row).join('')}</div>` : quiet(recs('plants').length ? 'Every plant has had water.' : 'Add your plants and how often they need water.'), ['home/plants', 'All plants'])}
-    ${panel('Repairs and jobs', reps.length ? `<div class="lrows">${reps.slice(0, 6).map(row).join('')}</div>` : quiet('Nothing to fix.'), ['home/repairs', 'All repairs'])}
-    ${panel('Still to buy', wish.length ? `<p class="lbig">${plural(wish.length, 'thing')}</p><p class="lnone">${must.length} must-have${must.length === 1 ? '' : 's'}${wishCost ? ', about ' + eur(wishCost) + ' for what has a price' : ''}.</p><div class="lrows">${must.slice(0, 5).map(row).join('')}</div>` : `<p class="lnone">${inv.length ? `You own ${plural(inv.length, 'thing')}${worth ? ' worth ' + eur(worth) : ''}.` : 'Keep track of what you own and what you still want for the house.'}</p>`, ['home/inventory', 'Open inventory'])}
+    ${recs('plants').length ? panel('Plants to water', plants.length ? `<div class="lrows">${plants.map(row).join('')}</div>` : quiet('Every plant has had water.'), ['home/plants', 'All plants']) : ''}
+    ${recs('repairs').length ? panel('Repairs and jobs', reps.length ? `<div class="lrows">${reps.slice(0, 6).map(row).join('')}</div>` : quiet('Nothing to fix.'), ['home/repairs', 'All repairs']) : ''}
+    ${panel('Still to buy', wish.length ? `<p class="lbig">${plural(wish.length, 'thing')}</p><p class="lnone">${must.length} must-have${must.length === 1 ? '' : 's'}${wishCost ? ', about ' + eur(wishCost) + ' for what has a price' : ''}.</p><div class="lrows">${must.slice(0, 5).map(row).join('')}</div>` : `<p class="lnone">${inv.length ? `You own ${plural(inv.length, 'thing')}${worth ? ' worth ' + eur(worth) : ''}.` : 'Keep track of what you own and what you still want for the house.'}</p>`, ['home/inventory', 'Open moving list'])}
   </div>`;
 }
 
@@ -8735,7 +8744,7 @@ const hmLogRoom = c => { const s = [].concat(c?.space || [])[0]; return s ? room
 
 // 1. I have 5, 15 or 30 minutes: the most overdue chores that fit, by their own minutes (5 when not set)
 const hmOver = (c, t = today()) => c.last ? diffDays(addDays(c.last, FREQ[c.freq] || 7), t) : 999;
-const hmMinsOf = c => num(c.mins) || 5;
+const hmMinsOf = c => num(c.mins) || 10;
 function hmPick(budget, t = today()) {
   const due = recs('chores').filter(c => choreDue(c) <= t && c.last !== t).sort((a, b) => hmOver(b, t) - hmOver(a, t) || hmMinsOf(a) - hmMinsOf(b));
   const out = []; let m = 0; for (const c of due) { if (m + hmMinsOf(c) <= budget) { out.push(c); m += hmMinsOf(c); } }
@@ -8794,7 +8803,7 @@ function hmLaundryCard(onToday) {
     : `<p class="hmbig">🧺 No drying day outside the next 3 days</p><p class="lnone">Use the rack inside, near an open window, and wash a smaller load.</p>`;
   const sugRow = has ? `<div class="hmsug"><span>💡 Suggested: laundry on <b>${esc(hmDayWord(sug.date))}</b></span><span class="spacer"></span><button class="btn small primary" data-hmlaundry="yes">Accept</button><button class="btn small" data-hmlaundry="skip">Skip</button></div>`
     : best ? `<div class="hmfoot"><span class="spacer"></span><button class="btn small" data-hmlaundry="plan" data-d="${best.d}">Plan laundry</button></div>` : '';
-  const bedRow = `<div class="hmrow"><span class="hmemo">🛏</span><span class="hmmain"><b>Fresh bedding every 2 weeks</b><small>${bed.last ? `last changed ${esc(shortDate(bed.last))}` : 'not logged yet'} · ${bed.on ? 'due now' : 'next ' + esc(relDay(bed.due))}</small></span>${bed.on ? `<button class="btn small" data-hmbed>Changed ✓</button>` : ''}</div>`;
+  const bedRow = `<div class="hmrow"><span class="hmemo">🛏</span><span class="hmmain"><b>Fresh bedding ${esc(bed.chore ? (FREQ[bed.chore.freq] ? bed.chore.freq : 'Weekly').toLowerCase() : 'every 2 weeks')}</b><small>${bed.last ? `last changed ${esc(shortDate(bed.last))}` : 'not logged yet'} · ${bed.on ? 'due now' : 'next ' + esc(relDay(bed.due))}</small></span>${bed.on ? `<button class="btn small" data-hmbed>Changed ✓</button>` : ''}</div>`;
   return hmCard('hmlaundry', 'Laundry weather', top + sugRow + bedRow);
 }
 const HM_LAUNDRY_RE = /laundry|washing|wassen|was draaien|^was\b/i;
@@ -10238,7 +10247,7 @@ if (typeof document !== 'undefined') { let ft = 0; new MutationObserver(() => { 
 // plants: the ones to water today as photo tiles, water one or all at once
 function plantsTop() {
   const t = today(), due = recs('plants').filter(r => plantDue(r) && plantDue(r) <= t).sort((a, b) => plantDue(a).localeCompare(plantDue(b)));
-  if (!due.length) return `<div class="ptop ok"><b>💧 All plants are fine today</b></div>`;
+  if (!due.length) return recs('plants').length ? `<div class="ptop ok"><b>💧 All plants are fine today</b></div>` : '';
   return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b>${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
 }
 /* the next time a gift date comes round: a birthday is saved with the birth year, so it rolls to this or next year
