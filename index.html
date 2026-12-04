@@ -174,7 +174,7 @@ select.pill { border: 1px solid var(--line); background: var(--surface); border-
 .caregroups .togglegroup .chip { font-size: 13px; padding: 5px 11px; }
 dl.props dd .chip.link { margin-right: 6px; }
 .chip svg { width: 14px; height: 14px; }
-.chip .dot { margin-right: 0; }
+.chip .dot { margin-right: 0; border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
 .rowlbl { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); align-self: center; padding-right: 2px; flex: none; }
 .chip.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; font-size: inherit; }
 .brandsugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
@@ -358,7 +358,7 @@ body.side.folded > .secwrap { position: sticky; top: 0; z-index: 15; background:
 .sheet.wide { width: min(1120px, 100%); }
 .sheet .sh { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .sheet .sh h2 { font-size: 20px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sheet .sb { padding: 18px; display: grid; gap: 16px; }
+.sheet .sb { padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .sheet .sf { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 18px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 @media (max-width: 720px) {
   .scrim { place-items: end stretch; padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 0; }
@@ -437,6 +437,7 @@ dl.props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .look img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
 .look span { display: block; font-family: var(--mono); font-size: 11px; padding: 6px 8px; color: var(--muted); }
 .look.add { display: grid; place-items: center; align-content: center; gap: 6px; border: 1.5px dashed var(--line); background: transparent; box-shadow: none; color: var(--accent); font-weight: 600; min-height: 186px; }
+.looks .row > .look.add:only-child { flex: 1 1 auto; min-height: 120px; } /* no looks yet: the add tile spans the row */
 .look.add span, .daypic.add span { color: var(--accent); font-family: var(--body); font-size: 13.5px; padding: 0; }
 .look.add svg, .daypic.add svg { width: 26px; height: 26px; }
 .ocard .photo { position: relative; aspect-ratio: 3 / 4; max-width: 100%; }
@@ -466,7 +467,7 @@ dl.props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .afflist { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .afflist li { display: flex; gap: 8px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 6px 0; }
 .setname { display: flex; gap: 8px; max-width: 420px; } .setname input { flex: 1; min-width: 0; }
-.photolink { display: grid; gap: 6px; margin-top: 12px; }
+.photolink { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
 .photolink label { font-weight: 600; font-size: 14px; }
 .photolink > div { display: flex; gap: 8px; }
 .photolink input { flex: 1; min-width: 0; }
@@ -1146,6 +1147,8 @@ function derive() {
   S.wears = wears; S.lastWorn = last;
 }
 const wearCount = it => (Number(it.pastWears) || 0) + (S.wears[it.id] || 0);
+// until she logs a wear or a price, numbers like "382 never worn" or "€0" say nothing: show a nudge instead
+const hasWearLog = () => S.items.some(i => wearCount(i) > 0);
 const cpw = it => it.price > 0 ? it.price / Math.max(1, wearCount(it)) : null;
 const inCloset = it => (it.status || 'closet') === 'closet';
 // where a piece is right now; anything but "In de kast" is not at hand for outfits
@@ -1642,8 +1645,8 @@ const FACETS = [
   { k: 'prints', label: 'Print', get: it => it.prints || [], az: true },
   { k: 'occasions', label: 'Occasion', get: it => it.occasions || [], az: true },
   { k: 'seasons', label: 'Season', get: it => it.seasons || [], order: SEASONS },
-  { k: 'care', label: 'Verzorging', get: careTags, order: CARE.flatMap(c => c[2]) },
-  { k: 'materials', label: 'Materiaal', get: it => it.materials || [], az: true },
+  { k: 'care', label: 'Care', get: careTags, order: CARE.flatMap(c => c[2]) },
+  { k: 'materials', label: 'Material', get: it => it.materials || [], az: true },
   { k: 'condition', label: 'Condition', get: it => one(it.condition), order: CONDITIONS },
   { k: 'acquired', label: 'New, secondhand or gift', get: it => one(it.acquired), az: true },
   { k: 'purchasePlace', label: 'Where bought', get: it => one(it.purchasePlace), az: true },
@@ -1705,7 +1708,7 @@ function itemCard(it, extraCls = '') {
   const w = wearCount(it), c = cpw(it), inbox = isInbox(it), wish = isWishAll(it);
   const sub = inbox ? [it.brand || it.shop, it.price ? eur(it.price) : ''].filter(Boolean).join(' · ')
     : wish ? [it.brand, it.price > 0 ? eur(it.price) + (saving(it) ? ` (was ${eur0(it.origPrice)})` : '') : '', daysOn(it) != null ? `${daysOn(it)} days on list` : '', isWish(it) ? window.LIFE?.wishLine?.('closet', it.id, it.price, it.planBuy) || '' : ''].filter(Boolean).join(' · ')
-    : [it.acquired === 'Gift' ? '🎁 gift' : '', it.brand, it.price > 0 ? eur(it.price) : '', c != null ? `${eur(c)} per wear` : '', w ? `worn ${w}×` : 'not worn yet'].filter(Boolean).join(' · ');
+    : [it.acquired === 'Gift' ? '🎁 gift' : '', it.brand, it.price > 0 ? eur(it.price) : '', c != null ? `${eur(c)} per wear` : ''].filter(Boolean).join(' · '); // the wear count sits on the 👗 badge
   // prices never sit on the hangtag; they live in the line under the name
   const tag = inbox ? `<div class="hangtag"><small>from</small>${esc((it.shop || 'link').slice(0, 14))}</div>` : '';
   return `<button class="card ${inCloset(it) || inbox || wish ? '' : 'gone'} ${wish ? 'wish' : ''} ${extraCls}" data-item="${esc(it.id)}">
@@ -1785,7 +1788,7 @@ function fillRail(host) {
   const cs = host.querySelector('#clStats');
   if (cs) { if (S.view !== 'closet') cs.innerHTML = ''; else { const mine = S.items.filter(inCloset), t = today(), m0 = t.slice(0, 8) + '01', old = addDaysIso(t, -90);
     const worn = mine.filter(i => (S.lastWorn[i.id] || '') >= m0).length, idle = mine.filter(i => !S.lastWorn[i.id] || S.lastWorn[i.id] < old).length, c = mine.map(cpw).filter(v => v != null), avg = c.length ? c.reduce((a, b) => a + b, 0) / c.length : null;
-    cs.innerHTML = mine.length ? `<section class="panel clstats"><h3 class="mh">Closet stats</h3><div class="clsgrid"><div><b>${mine.length}</b><small>pieces</small></div><div><b>${worn}</b><small>worn this month</small></div><div><b>${idle}</b><small>not worn 90 days</small></div><div><b>${avg != null ? esc(eur(avg)) : '–'}</b><small>avg per wear</small></div></div></section>` : ''; cs.innerHTML += csClosetPanel(); } }
+    cs.innerHTML = mine.length ? `<section class="panel clstats"><h3 class="mh">Closet stats</h3><div class="clsgrid"><div><b>${mine.length}</b><small>pieces</small></div><div><b>${worn}</b><small>worn this month</small></div>${hasWearLog() ? `<div><b>${idle}</b><small>not worn 90 days</small></div>` : '<div><b>–</b><small>log what you wear</small></div>'}<div><b>${avg != null ? esc(eur(avg)) : '–'}</b><small>avg per wear</small></div></div></section>` : ''; cs.innerHTML += csClosetPanel(); } }
   const view = S.view, f = FV();
   if (view === 'closet') {
     const tray = inboxItems();
@@ -1825,7 +1828,7 @@ function fillRail(host) {
   const live = view === 'wishlist' ? base : S.items.filter(inCloset);
   const total = live.reduce((a, i) => a + (Number(i.price) || 0), 0);
   const ofh = $('#ofHost', host); if (ofh) { ofh.innerHTML = outfitBlock(); if (!ofh.dataset.wired) { ofh.dataset.wired = '1'; ofh.addEventListener('click', e => { if (ofClick(e)) return; const d = e.target.closest('[data-overday]'); if (d) openDay(d.dataset.overday); }); } }
-  $('#railSub', host).textContent = view === 'wishlist' && f.showGone ? `${base.length} archived · no longer wanted` : live.length ? (view === 'wishlist' ? `${live.length} pieces · ${eur0(total)} in total` : `${live.length} pieces · ${eur0(total)} on the rail`) : '';
+  $('#railSub', host).textContent = view === 'wishlist' && f.showGone ? `${base.length} archived · no longer wanted` : live.length ? (view === 'wishlist' ? `${live.length} pieces${total > 0 ? ` · ${eur0(total)} in total` : ''}` : `${live.length} pieces${total > 0 ? ` · ${eur0(total)} on the rail` : ''}`) : '';
   const grid = $('#railGrid', host);
   if (S.status === 'connecting' && !S.items.length) { grid.className = ''; grid.innerHTML = `<p class="busy">Loading…</p>`; return; }
   if (!base.length && view === 'wishlist' && f.showGone) { f.showGone = false; return fillRail(host); }
@@ -2560,7 +2563,7 @@ function countBy(list, get) {
 }
 // A donut with a tappable legend. Series colours go in fixed order (or follow `order`, or the piece's own swatch);
 // past seven slices the rest fold into "Other".
-function donut(entries, { k, order, swatch, unit = 'pieces', empty = 'Nothing to show yet.' } = {}) {
+function donut(entries, { k, order, swatch, unit = 'pieces', empty = 'Nothing to show yet.', ctr } = {}) {
   const none = entries.filter(e => e.none && e.n);
   let list = entries.filter(e => !e.none && e.n > 0).sort((a, b) => order ? (order.indexOf(a.label) + 1 || 99) - (order.indexOf(b.label) + 1 || 99) : b.n - a.n);
   if (list.length > 8) { const rest = list.splice(7); list.push({ label: `Other (${rest.length})`, n: rest.reduce((a, e) => a + e.n, 0), other: true }); }
@@ -2589,7 +2592,7 @@ function donut(entries, { k, order, swatch, unit = 'pieces', empty = 'Nothing to
   }).join('');
   return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(all.map(e => `${e.label} ${e.n}`).join(', '))}">
     ${swatch ? '<defs><linearGradient id="gMulti" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c23b33"/><stop offset=".33" stop-color="#e8c547"/><stop offset=".66" stop-color="#4f7a4a"/><stop offset="1" stop-color="#4a78c2"/></linearGradient></defs>' : ''}
-    ${paths}<text class="ctr" x="60" y="62" text-anchor="middle">${total}</text><text class="ctr2" x="60" y="76" text-anchor="middle">${unit}</text></svg>
+    ${paths}<text class="ctr" x="60" y="62" text-anchor="middle">${ctr ?? total}</text><text class="ctr2" x="60" y="76" text-anchor="middle">${unit}</text></svg>
     <div class="dlegend">${leg}</div></div>`;
 }
 const tbl = (head, rows, footRow) => `<div class="tblwrap"><table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>${footRow ? `<tfoot><tr>${footRow.map(c => `<td>${c}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
@@ -2616,7 +2619,7 @@ function closetGaps() {
   const now = SEASONS[[3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][new Date().getMonth()]], outerNow = live.filter(it => k(it) === 'outerwear' && (!(it.seasons || []).length || it.seasons.includes(now))).length;
   if (!outerNow) out.push(['🧥', `A <b>coat for ${({ Winter: 'winter', Spring: 'spring', Summer: 'summer', Autumn: 'autumn' })[now]}</b>`, 'you don\'t have one for this season yet']);
   if (!n('bags')) out.push(['👜', 'A <b>bag</b> that goes with your neutral colours', 'finishes an outfit']);
-  const idle = live.filter(it => !wearCount(it)).length; if (idle >= 3) out.push(['💡', `<b>${idle} pieces</b> you have never worn`, 'combine those first before you buy something new']);
+  const idle = live.filter(it => !wearCount(it)).length; if (!hasWearLog()) out.push(['💡', '<b>Start logging what you wear</b>', 'then this shows what you never wear, so you combine those first']); else if (idle >= 3) out.push(['💡', `<b>${idle} pieces</b> you have never worn`, 'combine those first before you buy something new']);
   return out;
 }
 function statsGaps(host) {
@@ -3474,12 +3477,12 @@ const TODO_CHECKS = [
   ['brand', 'Brand', it => !String(it.brand || '').trim()],
   ['size', 'Size', it => !String(it.size || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['colors', 'Colour', it => !(it.colors || []).length],
-  ['material', 'Materiaal', it => !(it.materials || []).length],
+  ['material', 'Material', it => !(it.materials || []).length],
   ['price', 'Price paid', it => (it.price == null || it.price === '') && !it.priceUnknown],
   ['bought', 'Bought on', it => !it.bought && !it.boughtUnknown],
   ['seasons', 'Season', it => !(it.seasons || []).length],
   ['occasions', 'Occasion', it => !(it.occasions || []).length],
-  ['care', 'Verzorging', it => !careTags(it).length && !String(it.careNotes || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
+  ['care', 'Care', it => !careTags(it).length && !String(it.careNotes || '').trim() && !['bags', 'accessories'].includes(catKey(it.cat))],
   ['check', 'Double-check', it => /twijfelgeval|waarschijnlijk/i.test(it.notes || '')],
   ['new', 'Not checked yet', it => it.source === 'video' && (!it.updated || it.updated === it.created)]
 ];
@@ -3806,7 +3809,7 @@ function statsSort(host) {
     <div class="panel"><h3>Clothes money and one in, one out</h3><p class="hint">Since ${esc(fromISO(cb.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}: what you sold minus what you bought, and pieces out against pieces in.</p>
       <p class="dline"><span>Clothes money</span><b>${eur(Math.max(0, cb.money))}</b></p><p class="dline"><span>Room for new pieces</span><b>${Math.max(0, cb.room)}</b></p>
       <p class="muted">${cb.outN} out (${cb.soldN} sold), ${cb.inN} in. ${cb.room <= 0 || cb.money <= 0 ? 'Sell or give something away first before you buy something new.' : 'You may buy something new from your wishlist.'}</p></div>
-    ${csSwitch() ? `<div class="panel"><h3>Season switch</h3>${csSwitchCard(csSwitch())}</div>` : ''}${false && (m === 3 || m === 9) ? `<div class="panel"><h3>Season swap</h3><div class="sortcheck">${['Wash and store last season\'s clothes', 'Bring out the new season', 'Try on what you\'re unsure about', 'Put what no longer fits on Vinted or give it away', 'Make a list of what is really missing'].map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}</div></div>` : ''}
+    ${csSwitchCard(csSwitch()) ? `<div class="panel"><h3>Season switch</h3>${csSwitchCard(csSwitch())}</div>` : ''}${false && (m === 3 || m === 9) ? `<div class="panel"><h3>Season swap</h3><div class="sortcheck">${['Wash and store last season\'s clothes', 'Bring out the new season', 'Try on what you\'re unsure about', 'Put what no longer fits on Vinted or give it away', 'Make a list of what is really missing'].map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}</div></div>` : ''}
     <div class="panel wide"><h3>Hardly worn · ${off.length}</h3><p class="hint">Not worn in 6 months, only pieces for this season (${esc(now)}). Wear it this week, or let it go.</p>${off.length ? `<div class="sortgrid">${off.slice(0, 40).map(tile).join('')}</div>` : '<p class="muted">Everything gets worn. Nice.</p>'}</div>
     <div class="panel"><h3>Vinted list · ${vinted.length}</h3>${vinted.length ? `<div class="sortgrid">${vinted.map(tile).join('')}</div><p class="muted">Sold? Open the piece and tap Sold with the price. It counts as clothes money.</p>` : '<p class="muted">Open a piece and tap On Vinted list.</p>'}</div>
     <div class="panel"><h3>Give away · ${give.length}</h3>${give.length ? `<div class="sortgrid">${give.map(tile).join('')}</div>` : '<p class="muted">Open a piece and tap Give away.</p>'}</div>
@@ -3851,7 +3854,7 @@ function statsOverview(host) {
 
   host.innerHTML = `<div class="tiles">
       <div class="tile tlink" data-act="go" data-v="closet" role="link" tabindex="0"><div class="k">On the rail</div><div class="v">${live.length}</div><div class="h">${gone} sold or donated${back ? ` · ${eur0(back)} back` : ''}</div></div>
-      <div class="tile"><div class="k">Closet value</div><div class="v">${eur0(value)}</div><div class="h">${saved ? `what you paid · ${eur0(saved)} saved vs original price` : 'what you paid'}</div></div>
+      <div class="tile"><div class="k">Closet value</div><div class="v">${value > 0 ? eur0(value) : '–'}</div><div class="h">${value > 0 ? (saved ? `what you paid · ${eur0(saved)} saved vs original price` : 'what you paid') : 'add what you paid to a piece'}</div></div>
       <div class="tile"><div class="k">Avg cost per wear</div><div class="v">${avgCpw == null ? '—' : eur(avgCpw)}</div><div class="h">across priced pieces</div></div>
       <div class="tile tlink" data-act="go" data-v="calendar" role="link" tabindex="0"><div class="k">Worn last 30 days</div><div class="v">${live.length ? Math.round(worn30 / live.length * 100) : 0}%</div><div class="h">${worn30} of ${live.length} pieces</div></div>
     </div>
@@ -3912,8 +3915,8 @@ function statsBreakdown(host) {
   const multiHint = 'A piece with more than one counts once for each.';
   host.innerHTML = `<div class="panels">
     ${panel('Categories', 'Pieces in your closet. Tap a slice or name to see them.', donut(countBy(live, i => one(i.cat)), { k: 'cat', order: catOrder.length <= 7 ? catOrder : null }))}
-    ${panel('Colours', multiHint, donut(countBy(live, i => i.colors || []), { k: 'colors', swatch: true, unit: 'colours', empty: 'Add colours to your pieces to see this.' }))}
-    ${panel('Materialen', multiHint, donut(countBy(live, i => (i.materials || []).map(nlMC)), { k: 'materials', unit: 'materials', empty: 'Tap materials on your pieces to see this.' }))}
+    ${panel('Colours', multiHint, donut(countBy(live, i => i.colors || []), { k: 'colors', swatch: true, ctr: live.length, empty: 'Add colours to your pieces to see this.' }))}
+    ${panel('Materials', multiHint, donut(countBy(live, i => (i.materials || []).map(nlMC)), { k: 'materials', ctr: live.length, empty: 'Tap materials on your pieces to see this.' }))}
     ${panel('Brands', 'Pieces in your closet per brand.', donut(countBy(live, i => one(i.brand)), { k: 'brand' }))}
     ${panel('Condition', 'How your pieces are holding up.', donut(countBy(live, i => one(i.condition)), { k: 'condition', order: CONDITIONS }))}
     ${panel('New or secondhand', 'How you got your pieces.', donut(countBy(live, i => one(i.acquired)), { k: 'acquired', order: ACQUIRED }))}
@@ -3941,12 +3944,13 @@ function statsMoney(host) {
   const gone = [...sold, ...donated].sort((a, b) => String(b.goneDate || '').localeCompare(String(a.goneDate || '')));
   const backMonths = monthCols(sold, i => i.goneDate, i => Number(i.soldPrice));
   const dealSub = i => esc([i.acquired === 'Secondhand' ? 'Secondhand' : 'Sale', i.brand].filter(Boolean).join(' · ')) + ` · paid ${eur0(i.price)} of ${eur0(i.origPrice)}`;
-  host.innerHTML = `<div class="tiles">
+  const anyMoney = all.some(i => Number(i.price) > 0 || Number(i.origPrice) > 0 || Number(i.soldPrice) > 0);
+  host.innerHTML = `${anyMoney ? `<div class="tiles">
       <div class="tile"><div class="k">Total saved</div><div class="v">${eur0(sum(deals))}</div><div class="h">on ${deals.length} ${deals.length === 1 ? 'piece' : 'pieces'} vs the original price</div></div>
       <div class="tile"><div class="k">On sales</div><div class="v">${eur0(sum(sale))}</div><div class="h">${sale.length} new ${sale.length === 1 ? 'piece' : 'pieces'} bought on sale</div></div>
       <div class="tile"><div class="k">Secondhand</div><div class="v">${eur0(sum(sh))}</div><div class="h">${sh.length} ${sh.length === 1 ? 'piece' : 'pieces'} where the new price is known</div></div>
       <div class="tile"><div class="k">Money back</div><div class="v">${eur0(back)}</div><div class="h">${sold.length} sold · ${donated.length} donated</div></div>
-    </div>
+    </div>` : '<div class="panel"><h3>No prices yet</h3><p class="hint">Add what you paid (and the original price for sale or secondhand pieces) in a piece\'s details. Then this shows what you saved, cost per wear and money back.</p></div>'}
     <div class="panels">
       <div class="panel"><h3>Saved per month</h3><p class="hint">By purchase date, last 12 months: ${eur0(perMonth.total)}. Average discount ${avgPct}%.${undated ? ` ${undated} ${undated === 1 ? 'deal has' : 'deals have'} no purchase date.` : ''}</p>${perMonth.html}</div>
       <div class="panel"><h3>Best deals</h3><p class="hint">Biggest savings on the original price. Fill in "Original price" on a piece to count it.</p>${rank(top, i => `−${eur0(saving(i))} <span class="muted">${pct(i)}%</span>`, dealSub, 'No deals yet. Add an original price to pieces you bought on sale or secondhand.')}</div>
@@ -4350,7 +4354,7 @@ function openItem(id) {
           ${row(wish ? 'Where to buy' : 'Where bought', cur.purchasePlace ? fchip('purchasePlace', cur.purchasePlace) : '')}
           ${row('Occasion', list('occasions', cur.occasions))}
           ${row('Season', list('seasons', cur.seasons) || 'All year')}
-          ${row('Materiaal', [list('materials', cur.materials), matPctText(cur) ? `<span class="muted">${esc(matPctText(cur))}</span>` : cur.material ? `<span class="muted">${esc(cur.material)}</span>` : ''].filter(Boolean).join(' '))}
+          ${row('Material', [list('materials', cur.materials), matPctText(cur) ? `<span class="muted">${esc(matPctText(cur))}</span>` : cur.material ? `<span class="muted">${esc(cur.material)}</span>` : ''].filter(Boolean).join(' '))}
           ${row('Texture', list('textures', cur.textures))}
           ${row('Print', list('prints', cur.prints))}
           ${wish ? row('On list since', cur.wishSince ? niceDate(cur.wishSince) : '') : row('Bought', boughtText(cur))}
@@ -4360,7 +4364,7 @@ function openItem(id) {
           ${row('Shop', cur.shop ? fchip('shop', cur.shop) + (cur.link ? ` · <a href="${esc(cur.link)}" target="_blank" rel="noopener">view</a>` : '') : cur.link ? `<a href="${esc(cur.link)}" target="_blank" rel="noopener">View in shop</a>` : '')}
           ${row('Notes', cur.notes ? esc(cur.notes) : '')}
         </dl>
-        ${care.length || cur.careNotes ? `<div><span class="lbl" style="display:block;margin-bottom:6px">Verzorging</span><div class="carelist">${care.map(v => fchip('care', v)).join(' ')}</div>${cur.careNotes ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">${esc(cur.careNotes)}</p>` : ''}</div>` : ''}
+        ${care.length || cur.careNotes ? `<div><span class="lbl" style="display:block;margin-bottom:6px">Care</span><div class="carelist">${care.map(v => fchip('care', v)).join(' ')}</div>${cur.careNotes ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">${esc(cur.careNotes)}</p>` : ''}</div>` : ''}
         ${outfits.length ? `<div><span class="lbl" style="display:block;margin-bottom:6px">In ${outfits.length} outfit${outfits.length > 1 ? 's' : ''}</span><div class="outpick">${outfits.map(o => `<button data-goout="${esc(o.id)}">${boardHTML(o.pieces)}<span>${esc(o.name || 'Outfit')}</span></button>`).join('')}</div></div>` : ''}
         <div id="delConfirm"></div>
       </div></div>`;
@@ -4491,7 +4495,7 @@ function openEditor(id, opts = {}) {
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
         <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup cdots" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
         <div class="field full"><span class="lbl">Fit · tap all that apply</span><div class="togglegroup">${optList('fits', FITS, it.fits).map(s => `<button type="button" class="chip" data-multi="fits" data-v="${esc(s)}" aria-pressed="${it.fits.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('fits', 'multi:fits')}</div></div>
-        <div class="field full"><span class="lbl">Materiaal · tik alles aan wat klopt</span><div class="togglegroup">${optList('materials', MATERIALS, it.materials).map(s => `<button type="button" class="chip" data-multi="materials" data-v="${esc(s)}" aria-pressed="${it.materials.includes(s)}">${matEmo(s)} ${esc(nlMC(s))}</button>`).join('')}${ownBtn('materials', 'multi:materials')}</div></div>
+        <div class="field full"><span class="lbl">Material · tap all that apply</span><div class="togglegroup">${optList('materials', MATERIALS, it.materials).map(s => `<button type="button" class="chip" data-multi="materials" data-v="${esc(s)}" aria-pressed="${it.materials.includes(s)}">${matEmo(s)} ${esc(nlMC(s))}</button>`).join('')}${ownBtn('materials', 'multi:materials')}</div></div>
         <div class="field full" id="matpct">${matPctHTML(it)}</div>
         <div class="field full"><span class="lbl">Texture · tap all that apply</span><div class="togglegroup">${optList('textures', TEXTURES, it.textures).map(s => `<button type="button" class="chip" data-multi="textures" data-v="${esc(s)}" aria-pressed="${it.textures.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('textures', 'multi:textures')}</div></div>
         <div class="field full"><span class="lbl">Print · tap all that apply</span><div class="togglegroup">${optList('prints', PRINTS, it.prints).map(s => `<button type="button" class="chip" data-multi="prints" data-v="${esc(s)}" aria-pressed="${it.prints.includes(s)}">${esc(s)}</button>`).join('')}${ownBtn('prints', 'multi:prints')}</div></div>
@@ -4513,9 +4517,9 @@ function openEditor(id, opts = {}) {
         ${wishMode ? '' : `<div class="field full" id="f-rcrow"><span class="lbl">Proof of purchase</span><div class="rcbox">${it.receipt && !/^https?:/.test(it.receipt) ? `<a class="btn small" href="${esc(photoURL(it.receipt))}" target="_blank" rel="noopener">📄 Open file</a> <button type="button" class="btn small ghost" data-rcx>Remove</button>` : ''}<label class="btn small">${it.receipt && !/^https?:/.test(it.receipt) ? 'Replace file' : 'Add PDF or photo'}<input type="file" id="f-rcfile" class="vh" accept="application/pdf,image/*"></label><span class="muted" id="f-rcname"></span></div>${it.receipt && !/^https?:/.test(it.receipt) ? '' : `<input id="f-receipt" type="url" value="${esc(it.receipt || '')}" placeholder="or paste a link to the receipt or order (https://…)" style="margin-top:8px">`}</div>`}
         <div class="field full"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="Fit, what it goes with">${esc(it.notes)}</textarea></div>
       </div>
-      <h3 style="font-size:17px">Verzorging</h3>
+      <h3 style="font-size:17px">Care</h3>
       <div class="caregroups">${CARE.map(([k, label, opts2]) => `<div><span class="lbl">${nlMC(label)}</span><div class="togglegroup">${optList('care.' + k, opts2, it.care[k]).map(o => `<button type="button" class="chip" data-care="${k}" data-v="${esc(o)}" aria-pressed="${it.care[k] === o}">${esc(nlMC(o))}</button>`).join('')}${ownBtn('care.' + k, 'care:' + k)}</div></div>`).join('')}
-        <div class="field"><label for="f-carenotes">Verzorging, notities</label><textarea id="f-carenotes" placeholder="Anything from the label, e.g. wash inside out">${esc(it.careNotes)}</textarea></div></div>`,
+        <div class="field"><label for="f-carenotes">Care notes</label><textarea id="f-carenotes" placeholder="Anything from the label, e.g. wash inside out">${esc(it.careNotes)}</textarea></div></div>`,
     // the discard question sits in the always-visible footer: at the end of the long form nobody saw it
     foot: `${review ? '<div class="confirm" id="discardConfirm" hidden style="flex-basis:100%">Remove this piece from the tray? <button class="btn small danger" id="discardYes">Discard</button><button class="btn small" id="discardNo">Keep it</button></div>' : ''}<span class="busy" id="saveStatus"></span><div class="spacer"></div>${review ? '<button class="btn danger" id="discard">Discard</button><button class="btn" id="saveWish">Save to wishlist</button>' : '<button class="btn" data-close>Cancel</button>'}<button class="btn primary" id="saveItem">${review || buying || (!id && !wishMode) ? 'Add to closet' : !id ? 'Add to wishlist' : 'Save changes'}</button>`
   });
@@ -5499,7 +5503,7 @@ function csSwitch(d = today()) {
   const live = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)), has = s => (i => (i.seasons || []).includes(s));
   const out = live.filter(i => !i.stored && (i.seasons || []).length && !i.seasons.includes(w.season));
   const back = live.filter(i => i.stored && (!(i.seasons || []).length || i.seasons.includes(w.season)));
-  const now = live.filter(i => !(i.seasons || []).length || has(w.season)(i)), missing = (CS_NEED[w.season] || []).filter(([k, re]) => !now.some(i => catKey(i.cat) === k && (i.seasons || []).includes(w.season) && (!re || re.test(csText(i))))).map(x => [x[2], x[3]]);
+  const now = live.filter(i => !(i.seasons || []).length || has(w.season)(i)), missing = (CS_NEED[w.season] || []).filter(([k, re]) => !now.some(i => catKey(i.cat) === k && (!re || re.test(csText(i))))).map(x => [x[2], x[3]]);
   return { ...w, out, back, missing, stored: live.filter(i => i.stored) };
 }
 function csSwitchCard(sw, compact) {
@@ -5644,7 +5648,7 @@ function csItemHTML(it) {
 function csClosetPanel() {
   const rows = [], f = csForgotten(), sw = csSwitch(), fix = csOpenFix(), sell = csSellList();
   if (f) rows.push(csForgottenCard(f, true));
-  if (sw) rows.push(csSwitchCard(sw, true));
+  if (sw && csSwitchCard(sw)) rows.push(csSwitchCard(sw, true));
   if (fix.length) rows.push(`<div class="cscard compact"><small>🧵 Care and repair · ${fix.length} piece${fix.length > 1 ? 's' : ''}</small><div class="csfixl">${fix.flatMap(i => csFixes(i).map((x, k) => [i, x, k]).filter(x => !x[1].done)).slice(0, 5).map(([i, x, k]) => `<button type="button" class="csfixrow" data-cs="fixdone" data-v="${esc(i.id)}|${k}"><i aria-hidden="true"></i><span>${esc(i.name || 'Piece')}: ${csFixEmo(x)} ${esc(csFixLabel(x))}</span></button>`).join('')}</div></div>`);
   if (sell.length) rows.push(`<div class="cscard compact"><small>👋 Sell or donate</small><b>${sell.length} piece${sell.length > 1 ? 's' : ''} not worn in a year</b><div class="csbtns"><button type="button" class="btn small" data-cs="sell">Go through them</button></div></div>`);
   return rows.length ? `<section class="panel csside"><h3 class="mh">👗 Your stylist</h3>${rows.join('')}</section>` : '';

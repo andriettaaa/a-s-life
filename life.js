@@ -2314,7 +2314,7 @@ const PAGES = {
   'fit/plans': { title: 'Workout plans', segs: [{ kind: 'plans' }] },
   'fit/exercises': { title: 'Exercises', segs: [{ kind: 'exercises', top: () => exVidNote() }, { kind: 'sets' }] },
   'fit/body': { title: 'Body', segs: [{ kind: 'body', top: bodyTop }] },
-  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => checkBanner('things', 'things') }] }
+  'fit/gear': { title: 'Fitness gear', segs: [{ kind: 'fitgear', top: () => recs('fitgear').some(r => r.own && r.state !== 'Given away') ? checkBanner('things', 'things') : '' }] }
 };
 { const r = PAGES['money/year']?.render; if (r) PAGES['money/year'].render = h => { r(h); try { const w = wastePanel(); if (w) (h.querySelector('.panels') || h).insertAdjacentHTML('beforeend', w); } catch (e) { console.error(e); } }; }
 for (const [k, a] of [['fit/routine', 'Workout'], ['care/skin', 'Skin'], ['care/hair', 'Hair'], ['care/nails', 'Nails']]) { const r = PAGES[k]?.render; if (r) PAGES[k].render = h => { r(h); try { h.querySelector(':scope > .rstrip')?.remove(); const vh = h.querySelector(':scope > .viewhead'); vh ? vh.insertAdjacentHTML('afterend', rtnStrip(a)) : h.insertAdjacentHTML('afterbegin', rtnStrip(a)); } catch (e) { console.error(e); } }; }
@@ -2670,7 +2670,7 @@ const CK = r => r.kind === 'supplements' ? 'left' : r.kind === 'beauty' ? 'qty' 
 const cntOf = r => num(r[CK(r)]) ?? (r.kind === 'ingredients' && r.location === 'Vriezer' ? num(r.portions) : null);
 const stepOf = r => ({ gram: 100, ml: 50 })[unitOf(r)] || 1;
 const unitShort = (n, u) => u === 'gram' ? `${n} g` : u === 'ml' ? `${n} ml` : u === 'portie' ? plural(n, 'portion', 'portions') : `${n}×`;
-const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><button type="button" class="stepn ${n == null ? 'unk' : ''}" data-act="cntset" data-id="${r.id}" aria-label="Type how many">${n == null ? '?' : esc(unitShort(n, unitOf(r)))}</button><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
+const stepper = r => { const n = cntOf(r); return `<span class="stepper" role="group" aria-label="How many"><button type="button" data-act="cnt" data-id="${r.id}" data-v="-1" aria-label="One less">−</button><button type="button" class="stepn ${n == null ? 'unk' : ''}" data-act="cntset" data-id="${r.id}" aria-label="Type how many">${n == null ? '–' : esc(unitShort(n, unitOf(r)))}</button><button type="button" data-act="cnt" data-id="${r.id}" data-v="1" aria-label="One more">+</button></span>`; };
 function countPatch(r, dir) {
   const step = stepOf(r), now = cntOf(r) ?? (dir > 0 ? 0 : step), n = Math.max(0, Math.round((now + dir * step) * 100) / 100), min = num(r.min), p = { [CK(r)]: n };
   if (r.kind === 'ingredients' && r.location === 'Vriezer' && r.portions != null) p.portions = n;
@@ -2693,7 +2693,7 @@ function row(r) {
 }
 function leftChip(r) {
   const p = leftOf(r), n = bkOf(r);
-  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Open?'}${n ? `<small>+${n}</small>` : ''}</button>`;
+  return `<button type="button" class="chip leftchip ${p != null ? 'on' : ''}" data-act="leftsheet" data-id="${r.id}" aria-label="${p != null ? `Open, ${p}% left` : 'Not open yet'}${n ? `, ${n} unopened` : ''}. Adjust">${bottleHTML(p, '', 'span')}${p != null ? p + '%' : 'Not open'}${n ? `<small>+${n}</small>` : ''}</button>`;
 }
 /* how much is left: a bottle you tap or drag (the tap height is the level), arrow keys work too; quick buttons beside it */
 const BK_KINDS = new Set(['beauty', 'nprods', 'ingredients']);
@@ -2938,7 +2938,7 @@ function fillList(host, page) {
   if (!fill) return;
   const all = recs(seg.kind), list = seg.fill ? all : filtered(page, seg);
   const cnt = host.querySelector('[data-count]');
-  if (cnt) cnt.textContent = seg.fill ? '' : `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} ${list.length === 1 ? K.one : (K.ones || K.one + 's')}`;
+  if (cnt) cnt.textContent = seg.fill ? '' : `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} ${all.length === 1 ? K.one : (K.ones || K.one + 's')}`;
   const fh = host.querySelector('[data-facets]');
   if (fh) {
     const f = u.filter[seg.key] ?? K.filters?.[0]?.[0];
@@ -6601,7 +6601,7 @@ function careOverview(host) {
   const t = today(), rt = rtnOn(t), done = rt.filter(o => o.done).length, br = brushOn(t).length;
   let cy = null; try { cy = cycleStats(); } catch {}
   const sups = recs('supplements').filter(s => !s.finished && !s.wish && inRoutineUse(s)), lowSup = sups.map(s => ({ s, d: num(s.left) != null ? Math.floor(num(s.left) / ((num(s.amount) || 1) * Math.max(1, [].concat(s.times || ['AM']).length))) : null })).filter(x => x.d != null && x.d <= 10).sort((a, b) => a.d - b.d)[0];
-  const line = [rt.length ? `${done} of ${rt.length} routines done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
+  const line = [rt.length ? `${done} of ${rt.length} ${rt.length === 1 ? 'routine' : 'routines'} done` : '', br ? `🪥 brushed ${br}×` : '🪥 not brushed yet', cy?.day ? `cycle day ${cy.day}` : '', lowSup ? `${titleOf(lowSup.s)} ${plural(lowSup.d, 'day')} left` : ''].filter(Boolean);
   const eve = new Date().getHours() >= 15, sk = (() => { try { return skinSlot(wdOf(), eve).length; } catch { return 0; } })();
   const hair = (() => { try { const N = hairNow(); return N.next <= t ? 'wash day today' : `wash day ${dayName(N.next)}`; } catch { return ''; } })();
   const nails = (() => { try { const ls = lastNailSet(); if (!ls) return 'no set logged'; const due = nailFillDays() - diffDays(ls.date, t); return due > 0 ? `fill in ${plural(due, 'day')}` : 'time for a fill'; } catch { return ''; } })();
@@ -13490,7 +13490,7 @@ function tripsPage(host) {
         ${b ? `<span class="tbar"><i style="width:${Math.min(100, 100 * sp / b)}%"></i></span><span class="muted">${eur(sp)} of ${eur(b)} budget</span>` : ''}
         <span class="muted">${[ck.length ? `checklist ${ck.filter(c => c.done).length}/${ck.length}` : '', pg.total ? `packed ${pg.done}/${pg.total}` : ''].filter(Boolean).join(' · ')}</span></button>`; };
     host.innerHTML = `${head('Trips')}${tabs}<div class="dbtns" style="margin-bottom:16px"><button class="btn primary" data-act="tripnew">${svg(P.plus)} New trip</button></div>
-      ${up.length ? `<div class="tripcards">${up.map(card).join('')}</div>` : quiet('No trips coming up. Add one and plan it here; outfits and packing live in Closet › Trips.')}
+      ${up.length ? `<div class="tripcards">${up.map(card).join('')}</div>` : quiet('No trips coming up. Add one and plan it here; outfits and packing live in Closet › Travel.')}
       ${past.length ? `<h2 class="triph2">Past trips</h2><div class="tripcards">${past.map(card).join('')}</div>` : ''}
       ${pnStripHTML('pnTravel', 'Travel inspiration from Pinterest')}`;
     return;
@@ -16245,9 +16245,18 @@ function skinClashList() {
     for (const [n, ss] of sets) { const ps = [...new Map(ss.map(bxProd).filter(Boolean).map(b => [b.id, b])).values()];
       for (const c of bxPairs(ps, am)) add(c, { type: 'rtn', id: r.id, name: titleOf(r), cycle: !!r.cycle, when: r.cycle ? nightLabel(n) : n ? n : '' }); }
   }
-  for (const eve of [false, true]) for (const wd of WEEKDAYS) { let ps = []; try { ps = skinSlot(wd, eve); } catch {}
+  // the old per-weekday skincare week only counts while she has no skin routine, so a pair never shows twice
+  if (!recs('rtn').some(x => x.area === 'Skin')) for (const eve of [false, true]) for (const wd of WEEKDAYS) { let ps = []; try { ps = skinSlot(wd, eve); } catch {}
     for (const c of bxPairs(ps, !eve)) add(c, { type: 'week', id: eve ? 'pm' : 'am', eve, name: eve ? 'your evening skincare' : 'your morning skincare', when: wd }); }
   return [...found.values()];
+}
+// one card per kind of clash and routine: 4 exfoliants on one night become one card, not 6 pairs
+function skinClashGroups(list = skinClashList()) {
+  const g = new Map();
+  for (const c of list) { const k = c.rule + '|' + c.src.id, o = g.get(k);
+    if (!o) { g.set(k, { ...c, when: [...c.when], pairs: [c], names: [...new Set([c.keep.name, c.move.name])] }); continue; }
+    o.pairs.push(c); o.key += ',' + c.key; for (const n of [c.keep.name, c.move.name]) if (!o.names.includes(n)) o.names.push(n); for (const w of c.when) if (!o.when.includes(w)) o.when.push(w); }
+  return [...g.values()];
 }
 // what the fix button does, or '' when the fix is only advice
 function bxFixable(c) {
@@ -16272,8 +16281,9 @@ async function bxFix(c) {
   C.toast(free.length ? `🍋 ${b.name} moved to ${bxAnd(free)}` : `${b.name} taken off ${bxAnd(c.when)}: no free evening left`);
 }
 function clashCard(c) {
-  const [title, why, fix] = CLASH_TXT[c.rule], fx = bxFixable(c) && fix;
-  const pair = c.rule === 'amret' ? esc(c.keep.name) : `${esc(c.keep.name)} and ${esc(c.move.name)}`;
+  let [title, why, fix] = CLASH_TXT[c.rule]; const fx = bxFixable(c) && fix, n = c.names?.length || 2;
+  if (c.rule === 'twoexf' && n > 2) { title = `${n} exfoliants in one routine`; why = `One exfoliant per routine is enough: keep 1 and move the other ${n - 1} to other nights.`; }
+  const pair = c.names?.length > 2 || (c.names && c.rule === 'amret') ? esc(bxAnd(c.names)) : c.rule === 'amret' ? esc(c.keep.name) : `${esc(c.keep.name)} and ${esc(c.move.name)}`;
   const DAYN = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
   const when = c.when.length ? (c.src.type === 'week' ? ` on ${bxAnd(c.when.map(d => DAYN[d] || d))}` : c.src.cycle ? `, ${bxAnd(c.when)}` : /^[A-Z][a-z]{2}$/.test(c.when[0]) ? ` on ${bxAnd(c.when)}` : '') : '';
   return `<div class="bx-card bx-clash" data-bxkey="${esc(c.key)}"><b>⚠️ ${esc(title)}</b><p class="bx-line">${pair} in ${esc(c.src.name)}${esc(when)}.</p><small class="muted">${esc(why)}${!fx && c.src.type === 'rtn' && c.rule === 'retacid' ? ' Turn on skin cycling in this routine, then the acid gets its own night.' : ''}</small>
@@ -16323,7 +16333,7 @@ function productBodyPanel(b) {
 }
 
 // Care › Skin: the UV line, clashes and patch tests on top of the week
-function skinBodyTop() { const h = uvCard('skin') + skinClashList().map(clashCard).join('') + patchCards('skin'); return h ? `<section class="panel bx-panel" data-bxtop>${h}</section>` : ''; }
+function skinBodyTop() { const h = uvCard('skin') + skinClashGroups().map(clashCard).join('') + patchCards('skin'); return h ? `<section class="panel bx-panel" data-bxtop>${h}</section>` : ''; }
 // Today: the SPF card and today's patch test ticks
 function skinTodayCard() {
   const u = uvCard('today'), pt = bxTests().filter(b => b.patch.red == null && diffDays(b.patch.from, today()) <= 2).map(b => patchCard(b, 'today')).join('');
@@ -16373,8 +16383,8 @@ document.addEventListener('click', async e => {
   if (!C) return; const q = s => e.target.closest?.(s); let b;
   try {
     if ((b = q('[data-bxspf]'))) { await C.savePrefs({ spf: { [today()]: b.dataset.bxspf } }); C.toast(b.dataset.bxspf === 'done' ? '☀️ Nice, SPF done' : 'Skipped for today'); return; }
-    if ((b = q('[data-bxkeep]'))) { await C.savePrefs({ clashKeep: [...new Set([...(C.prefs().clashKeep || []), b.dataset.bxkeep])] }); C.toast('Kept as it is'); bxRedraw(b); return; }
-    if ((b = q('[data-bxfix]'))) { const c = skinClashList().find(x => x.key === b.dataset.bxfix && x.src.id === b.dataset.src); if (c) { b.disabled = true; await bxFix(c); bxRedraw(b); } return; }
+    if ((b = q('[data-bxkeep]'))) { await C.savePrefs({ clashKeep: [...new Set([...(C.prefs().clashKeep || []), ...b.dataset.bxkeep.split(',')])] }); C.toast('Kept as it is'); bxRedraw(b); return; }
+    if ((b = q('[data-bxfix]'))) { const keys = b.dataset.bxfix.split(','), cs = skinClashList().filter(x => keys.includes(x.key) && x.src.id === b.dataset.src); if (cs.length) { b.disabled = true; for (const c of cs) await bxFix(c); bxRedraw(b); } return; }
     if ((b = q('[data-bxday]'))) { const r = L.byId[b.dataset.bxday]; if (!r) return; const p = { ...(r.patch || {}) }, k = b.dataset.k; p.from ||= today(); p[k] = p[k] ? '' : today(); await save(r, { patch: p }); bxRedraw(b); return; }
     if ((b = q('[data-bxred]'))) { const r = L.byId[b.dataset.bxred]; if (!r) return; const red = b.dataset.v === '1', p = { ...(r.patch || {}), from: r.patch?.from || today(), red, redOn: red ? today() : '' }; await save(r, { patch: p }); C.toast(red ? 'Logged on the product. Stop using it for now.' : '✓ Patch test passed'); bxRedraw(b); return; }
     if ((b = q('[data-bxstart]'))) { const r = L.byId[b.dataset.bxstart]; if (r) { await save(r, { patch: { from: today() } }); C.toast('🧪 Patch test started'); bxRedraw(b); } return; }
@@ -16392,7 +16402,7 @@ function bxRedraw(el) {
   const rb = el.closest?.('[data-bxrtn]'); if (rb) { const id = rb.dataset.bxrtn; C.closeSheet(); setTimeout(() => rtnBuilder(id), 250); }
 }
 // the routine builder: clashes of the saved routine on top; a new face product picked while another is in its 2 weeks gets a gentle note
-{ const orig = rtnBuilder; rtnBuilder = (id, area) => { orig(id, area); try { const r = id && L.byId[id]; if (!r || r.area !== 'Skin') return; const cl = skinClashList().filter(c => c.src.type === 'rtn' && c.src.id === id); const box = document.querySelector('.sheet.rtnsheet [data-rb], .rtnsheet [data-rb]'); if (cl.length && box) box.insertAdjacentHTML('beforebegin', `<div class="bx-rtn" data-bxrtn="${id}">${cl.map(clashCard).join('')}</div>`); } catch (e) { console.error(e); } }; }
+{ const orig = rtnBuilder; rtnBuilder = (id, area) => { orig(id, area); try { const r = id && L.byId[id]; if (!r || r.area !== 'Skin') return; const cl = skinClashGroups(skinClashList().filter(c => c.src.type === 'rtn' && c.src.id === id)); const box = document.querySelector('.sheet.rtnsheet [data-rb], .rtnsheet [data-rb]'); if (cl.length && box) box.insertAdjacentHTML('beforebegin', `<div class="bx-rtn" data-bxrtn="${id}">${cl.map(clashCard).join('')}</div>`); } catch (e) { console.error(e); } }; }
 // (in the capture phase: the builder redraws its list on the same tap)
 document.addEventListener('click', e => {
   const p = e.target.closest?.('.rtnsheet [data-rpick]'); if (!p || !C) return;
@@ -16562,14 +16572,12 @@ const SKIN_RES = [
     ['Management of Acne Vulgaris: A Review', 'JAMA, 2021', 'https://pubmed.ncbi.nlm.nih.gov/34812859/', 'Clear overview of treatments and how to combine them.'],
     ['Acne', 'DermNet', 'https://dermnetnz.org/topics/acne', 'Readable explanation of causes, types and treatments.'],
     ['Tips for clearing acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips', 'Practical habits that help, from washing to not picking.'],
-    ['Quantitative documentation of a premenstrual flare of facial acne in adult women', 'Arch Dermatol, 2004', 'https://pubmed.ncbi.nlm.nih.gov/15096370/', 'Why breakouts can rise before your period; reason to log your cycle.'],
     ['Acne excoriée: diagnostic overview and management', 'Int J Dermatol, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38102842/', 'About picking and touching, and how to break the habit.']]],
   ['Dark marks on darker skin', [
     ['Treatment recommendations for acne-associated hyperpigmentation (Delphi consensus)', 'J Am Acad Dermatol, 2023', 'https://pubmed.ncbi.nlm.nih.gov/36924935/', 'What experts recommend for marks after acne: SPF, retinoids, azelaic acid and more.'],
     ['Treatment of post-inflammatory hyperpigmentation in skin of colour: a systematic review', 'J Cutan Med Surg, 2024', 'https://pubmed.ncbi.nlm.nih.gov/39075672/', 'Which treatments are tested on darker skin.'],
     ['Effects of topical retinoids on acne and PIH in skin of color', 'Am J Clin Dermatol, 2022', 'https://pubmed.ncbi.nlm.nih.gov/34751927/', 'Retinoids treat both breakouts and the marks they leave.'],
     ['Azelaic acid 20% versus tranexamic acid 5% for PIH', 'J Res Med Sci, 2023', 'https://pubmed.ncbi.nlm.nih.gov/37213446/', 'Head-to-head trial of two gentle brighteners.'],
-    ['Niacinamide reduces pigmentation and melanosome transfer', 'Br J Dermatol, 2002', 'https://pubmed.ncbi.nlm.nih.gov/12100180/', 'The classic study on how niacinamide fades marks.'],
     ['Postinflammatory hyperpigmentation', 'DermNet', 'https://dermnetnz.org/topics/postinflammatory-hyperpigmentation', 'Why marks form and how long they take to fade.'],
     ['Skin of Color Society', 'Skin of Color Society', 'https://www.skinofcolorsociety.org', 'Dermatologists focused on darker skin; patient info and a doctor finder.']]],
   ['Retinoids and acids', [
@@ -16577,8 +16585,6 @@ const SKIN_RES = [
     ['Cosmetic retinoid use in photoaged skin', 'Int J Cosmet Sci, 2025', 'https://pubmed.ncbi.nlm.nih.gov/39128883/', 'Retinol, retinal and esters compared.'],
     ['Azelaic acid', 'DermNet', 'https://dermnetnz.org/topics/azelaic-acid', 'What it does for acne and marks.'],
     ['Salicylic acid', 'DermNet', 'https://dermnetnz.org/topics/salicylic-acid', 'How BHA works in pores.'],
-    ['Salicylic acid as a peeling agent: a comprehensive review', 'Clin Cosmet Investig Dermatol, 2015', 'https://pubmed.ncbi.nlm.nih.gov/26347269/', 'Depth on BHA, also for darker skin.'],
-    ['Glycolic acid peels for PIH in black patients', 'Dermatol Surg, 1997', 'https://pubmed.ncbi.nlm.nih.gov/9145958/', 'AHA on darker skin: useful but go slowly.'],
     ['Chemical peels', 'DermNet', 'https://dermnetnz.org/topics/chemical-peels', 'From at-home acids to in-clinic peels.']]],
   ['Dryness and barrier', [
     ['Dermatologists’ tips to relieve dry skin', 'American Academy of Dermatology', 'https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin', 'Lukewarm water, moisturise within minutes of washing.'],
@@ -16590,9 +16596,7 @@ const SKIN_RES = [
     ['How to select sunscreen', 'American Academy of Dermatology', 'https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/how-to-select-sunscreen', 'SPF 30+, broad spectrum, every day.'],
     ['Melasma', 'DermNet', 'https://dermnetnz.org/topics/melasma', 'Why visible light and tinted SPF matter for pigment.']]],
   ['Lifestyle', [
-    ['A low-glycemic-load diet improves acne: a randomized trial', 'Am J Clin Nutr, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17616769/', 'Diet with fewer fast sugars lowered breakouts.'],
     ['Dairy intake and acne: a meta-analysis', 'Clin Nutr, 2019', 'https://pubmed.ncbi.nlm.nih.gov/29778512/', 'Milk, especially skimmed, goes with more acne in studies.'],
-    ['Does poor sleep quality affect skin ageing?', 'Clin Exp Dermatol, 2015', 'https://pubmed.ncbi.nlm.nih.gov/25266053/', 'Poor sleepers recovered slower from barrier damage.'],
     ['Stress-induced interaction of skin immune cells, hormones and neurotransmitters', 'Clin Ther, 2020', 'https://pubmed.ncbi.nlm.nih.gov/32276734/', 'How stress shows up in your skin.']]],
   ['Massage and gua sha', [
     ['Effects of a facial massage roller on skin blood flow', 'Complement Ther Med, 2018', 'https://pubmed.ncbi.nlm.nih.gov/30477852/', 'One of the few studies: more blood flow during and after rolling. Lovely ritual, small proven effect.']]],
@@ -17210,7 +17214,7 @@ function sleepPage(host) {
   const fx = ['Screen time', 'Phone in bed', 'Caffeine', 'Joint', 'Alcohol', 'Exercise', 'Evening routine done', 'Late meal', 'Stress'].map(f => { const y = recent.filter(r => [].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null), n = recent.filter(r => ![].concat(r.factors || []).includes(f)).map(r => num(r.rested)).filter(x => x != null); return y.length >= 2 && n.length >= 2 ? [f, avgOf(y), avgOf(n)] : null; }).filter(Boolean);
   const ph = ['Period', 'Follicular', 'Ovulation', 'Luteal'].map(p => { const s = recs('sleep').filter(r => phaseOnDate(r.date) === p); return [p, avgOf(s.map(sleepHours).filter(x => x != null)), avgOf(s.map(r => num(r.rested)).filter(x => x != null)), s.length]; });
   const rt = k => { const rs = recs('routines').filter(r => r.routine === k); if (!rs.length) return null; const d14 = dayList(14); return Math.round(100 * avgOf(d14.map(d => rs.filter(r => onDay(r, d)).length ? rs.filter(r => onDay(r, d) && daysSet(r).has(d)).length / rs.filter(r => onDay(r, d)).length : null).filter(x => x != null)) || 0); };
-  host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `Last night ${sleepHours(last) ?? '?'} h ${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
+  host.innerHTML = `<div class="viewhead"><h1>Sleep</h1><span class="sub">${last ? `${sleepHours(last) != null ? `Last night ${sleepHours(last)} h ` : 'Last night logged '}${emoOf('rested', last.rested)}` : 'Your sleep log'}</span></div>
     <div class="lplanhead">${last?.date === t ? `<button class="btn small" data-act="open" data-id="${last.id}">Edit last night</button>` : newBtn('sleep', '🌙 Log last night')}</div>
     <div class="panels">
       ${bodSleepCard()}
@@ -17363,7 +17367,6 @@ SOURCES.push(
   S('colenso-semple-2023', 'cycle', 'study', 'Current evidence shows no influence of women\'s menstrual cycle phase on acute strength performance or adaptations to resistance exercise training', 'Frontiers in Sports and Active Living, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834/'),
   S('kissow-2022', 'cycle', 'study', 'Effects of follicular and luteal phase-based menstrual cycle resistance training on muscle strength and mass', 'Sports Medicine, 2022', 'https://researchprofiles.ku.dk/en/publications/effects-of-follicular-and-luteal-phase-based-menstrual-cycle-resi/'),
   S('acl-2023', 'cycle', 'study', 'Effects of the menstrual cycle phase on anterior cruciate ligament injury risk surrogates: a systematic review', 'PLoS One, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9879429/'),
-  S('wilcox-2000', 'cycle', 'study', 'The timing of the "fertile window" in the menstrual cycle: day specific estimates from a prospective study', 'BMJ, 2000', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC27529/'),
   S('bull-2019', 'cycle', 'study', 'Real-world menstrual cycle characteristics of more than 600,000 menstrual cycles', 'npj Digital Medicine, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244/'),
   S('nhs-nfp', 'cycle', 'official', 'Natural family planning', 'NHS', 'https://www.nhs.uk/contraception/methods-of-contraception/natural-family-planning/'),
   S('hmb-iron-2021', 'cycle', 'study', 'A review of clinical guidelines on iron deficiency and anaemia in women with heavy menstrual bleeding', 'Advances in Therapy, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7695235/'),
@@ -17373,16 +17376,13 @@ SOURCES.push(
   S('heat-2026', 'cycle', 'study', 'Heat therapy for primary dysmenorrhea: a systematic review and meta-analysis', 'Frontiers in Medicine, 2026', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/'),
   S('nhs-pms', 'cycle', 'official', 'PMS (premenstrual syndrome)', 'NHS', 'https://www.nhs.uk/conditions/pre-menstrual-syndrome/'),
   S('tucker-2024', 'cycle', 'study', 'The effect of the menstrual cycle on energy intake: a systematic review and meta-analysis', 'Nutrition Reviews, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11819481/'),
-  S('shechter-2010', 'cycle', 'study', 'Sleep, hormones, and circadian rhythms throughout the menstrual cycle', 'International Journal of Endocrinology, 2010', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2817387/'),
-  S('sundstrom-2014', 'cycle', 'study', 'Menstrual cycle influence on cognitive function and emotion processing', 'Frontiers in Neuroscience, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4241821/'),
-  S('geller-2014', 'cycle', 'study', 'Perimenstrual flare of adult acne', 'Journal of Clinical and Aesthetic Dermatology, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4142818/'),
   S('aad-adult-acne', 'skin', 'official', 'Adult acne', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/really-acne/adult-acne'),
   S('aad-acne-tips', 'skin', 'official', 'Acne: tips for managing', 'American Academy of Dermatology', 'https://www.aad.org/public/diseases/acne/skin-care/tips'),
   S('skin-barrier-2025', 'cycle', 'study', 'Menopause, menstrual cycle, and skin barrier function', 'Skin Research and Technology, 2025', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12206585/')
 );
 // one tip: key, where it belongs, title, short chip, the tip, evidence, sources, what to suggest from your app, longer text for the sheet
 const A = (key, topic, title, chip, t, ev, src, sug, long) => { ADVICE[key] = { key, topic, title, chip, t, ev, src, sug, long }; };
-const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['wilcox-2000', 'bull-2019', 'nhs-nfp'], '',
+const FERTILE = ['cycle', '🔎 Fertile window', ['🔎', 'Estimate only'], 'An estimate: fertile in the 5 days before ovulation and on the day itself. Never use it as birth control.', 'some', ['bull-2019', 'nhs-nfp'], '',
   'You can get pregnant in the 5 days before ovulation and on ovulation day. The app guesses ovulation at 14 days before your next period, but in real cycles it often falls earlier or later, so the window is an estimate. Never use it as birth control.'];
 // Period
 A('cycle:Period:food', 'cycle', '🍲 Iron', ['🥩', 'Iron-rich food'], 'Heavy periods can lower your iron: include iron-rich food like red meat, beans, lentils or fortified cereal.', 'some', ['hmb-iron-2021', 'nhs-iron', 'nhs-heavy-periods'], 'iron',
@@ -17405,14 +17405,13 @@ A('cycle:Ovulation:energy', 'cycle', '🧘🏾‍♀️ Try this', null, 'No pro
 // Luteal
 A('cycle:Luteal:food', 'cycle', '🥜 Cravings', ['🥜', 'Protein snack'], 'Hungrier or craving sweets is common now: regular smaller meals with protein and fibre can help.', 'some', ['tucker-2024', 'nhs-pms'], 'snack');
 A('cycle:Luteal:sport', 'cycle', '🏃🏾‍♀️ Keep moving', ['🏃🏾‍♀️', 'Keep training'], 'Keep training as usual: regular exercise can ease PMS. Adjust rest or effort to how you feel.', 'some', ['nhs-pms', 'mcnulty-2020', 'colenso-semple-2023'], 'gentle');
-A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms', 'shechter-2010', 'sundstrom-2014'], 'wind');
-A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['geller-2014', 'aad-adult-acne', 'aad-acne-tips'], 'skin',
+A('cycle:Luteal:energy', 'cycle', '🔋 Energy', ['🔋', 'Plan some buffer'], 'Tiredness, lighter sleep and mood dips are common before your period: some buffer time helps.', 'some', ['nhs-pms'], 'wind');
+A('cycle:Luteal:skin', 'cycle', '🌿 Breakouts', ['🌿', 'Hands off'], 'Many women break out the week before their period: keep your usual acne routine and do not pick.', 'some', ['aad-adult-acne', 'aad-acne-tips'], 'skin',
   'A flare in the week before your period is common in adult acne (forehead, cheeks and around the mouth). Keep your usual routine instead of adding more products, do not pick, and see a dermatologist if it keeps coming back.');
 A('cycle:Luteal:fertile', ...FERTILE);
 const COACH_AREAS = [['food', 'Food'], ['sport', 'Sport'], ['energy', 'Energy'], ['skin', 'Skin'], ['fertile', 'Fertile']];
 const cycleAdv = ph => COACH_AREAS.map(([k]) => ADVICE[`cycle:${ph}:${k}`]).filter(Boolean).sort((a, b) => (b.ev ? 1 : 0) - (a.ev ? 1 : 0));
 SOURCES.push(
-  S('gr-rgv-2015', 'food', 'official', 'Richtlijnen goede voeding 2015', 'Gezondheidsraad, 2015', 'https://www.gezondheidsraad.nl/documenten/adviezen/2015/11/04/richtlijnen-goede-voeding-2015'),
   S('kromhout-2016', 'food', 'study', 'The 2015 Dutch food-based dietary guidelines', 'European Journal of Clinical Nutrition, 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5399142/'),
   S('vc-groente', 'food', 'official', 'Groente', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/groente.aspx'),
   S('vc-eiwitten', 'food', 'official', 'Eiwitten', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/eiwitten.aspx'),
@@ -17424,22 +17423,19 @@ SOURCES.push(
   S('nhs-teeth', 'teeth', 'official', 'How to keep your teeth clean', 'NHS', 'https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/'),
   S('cochrane-fluoride-2019', 'teeth', 'study', 'Fluoride toothpastes of different concentrations for preventing dental caries', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30829399/'),
   S('cochrane-interdental-2019', 'teeth', 'study', 'Home use of interdental cleaning devices, in addition to toothbrushing', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30968949/'),
-  S('cochrane-powered-2014', 'teeth', 'study', 'Powered versus manual toothbrushing for oral health', 'Cochrane, 2014', 'https://pubmed.ncbi.nlm.nih.gov/24934383/'),
   S('wait-scoping-2024', 'teeth', 'study', 'Should we wait to brush our teeth? A scoping review on caries and erosive tooth wear', 'Caries Research, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38621371/'),
   S('delayed-brushing-2020', 'teeth', 'study', 'Does delayed toothbrushing after erosive foods or drinks decrease tooth wear? A meta-analysis', 'Clinical Oral Investigations, 2020', 'https://pubmed.ncbi.nlm.nih.gov/33052542/'),
   S('thuisarts-stoppen', 'quit', 'official', 'Ik wil stoppen met roken', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/stoppen-met-roken/ik-wil-stoppen-met-roken'),
   S('ikstopnu-volhouden', 'quit', 'official', 'Gestopt met roken: hoe hou ik vol?', 'Ikstopnu (Trimbos-instituut)', 'https://www.ikstopnu.nl/zo-blijf-je-gestopt-met-roken/'),
-  S('mcclernon-2007', 'quit', 'study', 'The effects of foods, beverages, and other factors on cigarette palatability', 'Nicotine & Tobacco Research, 2007', 'https://pubmed.ncbi.nlm.nih.gov/17454706/'),
-  S('haibach-2013', 'quit', 'study', 'A longitudinal evaluation of fruit and vegetable consumption and cigarette smoking', 'Nicotine & Tobacco Research, 2013', 'https://pubmed.ncbi.nlm.nih.gov/22614546/'),
   S('cochrane-nrt-2018', 'quit', 'study', 'Nicotine replacement therapy versus control for smoking cessation', 'Cochrane, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29852054/'),
   S('cochrane-phone-2019', 'quit', 'study', 'Telephone counselling for smoking cessation', 'Cochrane, 2019', 'https://pubmed.ncbi.nlm.nih.gov/31045250/'),
   S('cochrane-combined-2016', 'quit', 'study', 'Combined pharmacotherapy and behavioural interventions for smoking cessation', 'Cochrane, 2016', 'https://pubmed.ncbi.nlm.nih.gov/27009521/'),
   S('rijksoverheid-hulp', 'quit', 'official', 'Kan ik hulp krijgen als ik wil stoppen met roken?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/onderwerpen/roken/vraag-en-antwoord/hulp-bij-stoppen-met-roken'),
-  S('acsm-2009', 'training', 'official', 'ACSM position stand: progression models in resistance training for healthy adults', 'Medicine & Science in Sports & Exercise, 2009', 'https://europepmc.org/article/MED/19204579'),
+  S('plotkin-2022', 'training', 'study', 'Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations', 'PeerJ, 2022', 'https://pubmed.ncbi.nlm.nih.gov/36199287/'),
   S('schoenfeld-2017', 'training', 'study', 'Weekly resistance training volume and increases in muscle mass: a meta-analysis', 'Journal of Sports Sciences, 2017', 'https://europepmc.org/article/MED/27433992'),
   S('rest-2024', 'training', 'study', 'Give it a rest: inter-set rest interval duration and muscle hypertrophy (meta-analysis)', 'Frontiers in Sports and Active Living, 2024', 'https://europepmc.org/article/MED/39205815'),
   S('refalo-2023', 'training', 'study', 'Resistance training proximity-to-failure and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2023', 'https://europepmc.org/article/MED/36334240'),
-  S('schoenfeld-2015', 'training', 'study', 'Repetition duration during resistance training and muscle hypertrophy: a meta-analysis', 'Sports Medicine, 2015', 'https://europepmc.org/article/MED/25601394'),
+  S('wilk-2021', 'training', 'study', 'The influence of movement tempo during resistance training on muscular strength and hypertrophy responses: a review', 'Sports Medicine, 2021', 'https://pubmed.ncbi.nlm.nih.gov/34043184/'),
   S('swain-2020', 'training', 'study', 'No consensus on causality of spine postures or physical exposure and low back pain: a review of reviews', 'Journal of Biomechanics, 2020', 'https://europepmc.org/article/MED/31451200'),
   S('neck-posture-2023', 'training', 'study', 'Is neck pain related to head and neck posture? A meta-analysis', 'Indian Journal of Orthopaedics, 2023', 'https://europepmc.org/article/MED/36825268'),
   S('office-neck-2024', 'training', 'study', 'Exercise for office workers with chronic neck pain: a meta-analysis', 'Applied Ergonomics, 2024', 'https://europepmc.org/article/MED/38219373'),
@@ -17450,18 +17446,15 @@ SOURCES.push(
   S('thuisarts-nek', 'training', 'official', 'Pijn in je nek, stijve nek', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/nekpijn'),
   S('nibud-buffer-2026', 'money', 'official', 'Hoeveel geld heb je als financiële buffer nodig?', 'Kassa (BNNVARA) on Nibud advice, 2026', 'https://www.bnnvara.nl/kassa/artikelen/hoeveel-geld-heb-je-als-financiele-buffer-nodig-op-je-spaarrekening'),
   S('wijzer-5-stappen', 'money', 'official', '5 stappen om je inkomsten en uitgaven op een rij te zetten', 'Wijzer in geldzaken', 'https://www.wijzeringeldzaken.nl/geldzaken-op-orde/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten/5-stappen-om-je-inkomsten-en-uitgaven-op-een-rij-te-zetten.pdf'),
-  S('kellogg-debt', 'money', 'expert', 'To beat debt, consider starting small (Gal & McShane)', 'Kellogg Insight, 2014', 'https://insight.kellogg.northwestern.edu/article/to_beat_debt_consider_starting_small'),
-  S('thaler-2004', 'money', 'study', 'Save More Tomorrow: using behavioral economics to increase employee saving', 'Journal of Political Economy, 2004', 'https://ideas.repec.org/a/ucp/jpolec/v112y2004is1ps164-s187.html'),
+  S('trudel-2016', 'money', 'expert', 'Research: the best strategy for paying off credit card debt (Kettle, Trudel and others)', 'Harvard Business Review, 2016', 'https://hbr.org/2016/12/research-the-best-strategy-for-paying-off-credit-card-debt'),
   S('thuisarts-slaap', 'sleep', 'official', 'Ik wil beter slapen: slaapadviezen', 'Thuisarts (NHG)', 'https://www.thuisarts.nl/slecht-slapen/ik-wil-beter-slapen-slaapadviezen'),
   S('nhs-sleep', 'sleep', 'official', 'How to fall asleep faster and sleep better', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/'),
   S('sleep-regularity-2025', 'sleep', 'study', 'Sleep regularity as an important component of sleep hygiene: a systematic review', 'Sleep Medicine Reviews, 2025', 'https://europepmc.org/article/MED/41259946'),
   S('brown-2022', 'sleep', 'study', 'Recommendations for daytime, evening and nighttime indoor light exposure', 'PLoS Biology, 2022', 'https://europepmc.org/article/MED/35298459'),
-  S('drake-2013', 'sleep', 'study', 'Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed', 'Journal of Clinical Sleep Medicine, 2013', 'https://europepmc.org/article/MED/24235903'),
-  S('okamoto-2012', 'sleep', 'study', 'Effects of thermal environment on sleep and circadian rhythm', 'Journal of Physiological Anthropology, 2012', 'https://europepmc.org/article/MED/22738673'),
-  S('nsf-2015', 'sleep', 'official', 'National Sleep Foundation\'s sleep duration recommendations', 'Sleep Health, 2015', 'https://europepmc.org/article/MED/29073412')
+  S('aasm-sleep', 'sleep', 'official', 'How much sleep do I really need?', 'American Academy of Sleep Medicine', 'https://sleepeducation.org/how-much-sleep-do-i-really-need/')
 );
 // food
-A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'gr-rgv-2015', 'vc-groente'], 'veg',
+A('food:veg', 'food', '🥦 Vegetables, fruit and fish', ['🥦', '250 g veg'], 'At least 250 g of vegetables and 2 pieces of fruit a day, wholegrain, and fish once a week.', 'strong', ['kromhout-2016', 'vc-groente'], 'veg',
   'Aim for at least 250 g of vegetables and 2 pieces of fruit a day, choose wholegrain bread and grains, and eat fish (preferably oily) once a week. The Dutch Health Council rates the evidence for a lower risk of heart disease and stroke as convincing.');
 A('food:protein', 'food', '🍳 Protein', ['🍳', 'Protein over the day'], 'About 0.8 g protein per kg a day; with strength training around 1.6 g per kg, spread over your meals.', 'some', ['vc-eiwitten', 'morton-2018', 'issn-protein-2017'], 'protein',
   'Most adults need about 0.8 g of protein per kg body weight a day. If you strength train, around 1.6 g per kg spread over your meals helps muscle gains a bit; more than that adds little.');
@@ -17470,18 +17463,18 @@ A('food:iron', 'food', '🥩 Iron', ['🥩', 'Iron with vitamin C'], 'Iron from 
 // teeth
 A('teeth:brush', 'teeth', '🪥 Brushing', ['🪥', '2 × 2 minutes'], 'Brush twice a day for two minutes with fluoride toothpaste (at least 1,350 ppm), once last thing at night.', 'strong', ['cochrane-fluoride-2019', 'nhs-teeth'], '');
 A('teeth:between', 'teeth', '🧵 Between your teeth', ['🧵', 'Interdental brushes'], 'Cleaning between your teeth on top of brushing may calm your gums a little; interdental brushes seem to work slightly better than floss.', 'some', ['cochrane-interdental-2019', 'nhs-teeth'], '');
-A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['cochrane-powered-2014', 'nhs-teeth'], '');
+A('teeth:electric', 'teeth', '⚡ Electric brush', ['⚡', 'Electric helps a bit'], 'An electric brush (especially a rotating one) removes a bit more plaque than a manual one; a manual brush used well works too.', 'strong', ['nhs-teeth'], '');
 A('teeth:acid', 'teeth', '🍋 After acidic food', ['🍋', 'No need to wait'], 'Newer reviews find waiting to brush after acidic food does not protect your enamel when you use fluoride toothpaste; sipping acidic drinks less often helps most.', 'some', ['wait-scoping-2024', 'delayed-brushing-2020'], '');
 // smoke-free
 A('quit:wave', 'quit', 'Ride out the wave', ['🌊', 'It passes'], 'A strong craving usually passes in 3 to 5 minutes: distract yourself until it fades, with water, tea or a short walk.', 'some', ['thuisarts-stoppen', 'ikstopnu-volhouden'], '');
-A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen', 'mcclernon-2007'], '');
-A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and people who eat more of them stay quit more often (a link, not proof).', 'some', ['mcclernon-2007', 'haibach-2013', 'lpi-vitc'], 'veg');
+A('quit:swap', 'quit', 'Swap the moment', ['☕', 'Change coffee time'], 'Coffee and alcohol make a cigarette taste better and alcohol makes saying no harder: skip alcohol the first weeks and change your coffee routine.', 'some', ['thuisarts-stoppen'], '');
+A('quit:fruit', 'quit', 'Fruit and vegetables', ['🍎', 'Fruit and veg'], 'Many smokers say fruit and vegetables make a cigarette taste worse, and they cover the extra vitamin C that smoking uses up.', 'some', ['lpi-vitc'], 'veg');
 A('quit:help', 'quit', 'Get help', ['🤝', 'Get help'], 'Nicotine replacement raises your chance of quitting by 50 to 60%; coaching by phone (Stoplijn 0800 1995) or your GP helps too, and both together work best.', 'strong', ['cochrane-nrt-2018', 'cochrane-phone-2019', 'cochrane-combined-2016', 'rijksoverheid-hulp'], '');
 // training
-A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['acsm-2009', 'schoenfeld-2017', 'rest-2024'], 'strength');
+A('training:sets', 'training', 'Sets, reps and rest', ['🔢', '3–4 × 8–12'], '3 to 4 sets of 8 to 12 reps is a solid default (a wider range works too). Rest about 1.5 to 2 minutes; rests under a minute may cut gains a little.', 'some', ['plotkin-2022', 'schoenfeld-2017', 'rest-2024'], 'strength');
 A('training:rir', 'training', 'Reps in the tank', ['🛢️', '1–3 reps left'], 'Finish most sets with 1 to 3 reps left in the tank: going all the way to failure gives no clear extra muscle.', 'strong', ['refalo-2023'], 'strength');
-A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['acsm-2009'], 'strength');
-A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control: anything from 1 to 4 seconds works about equally well, so a special slow tempo is not needed.', 'some', ['schoenfeld-2015', 'acsm-2009'], '');
+A('training:overload', 'training', 'Progressive overload', ['📈', 'Add a little'], 'Can you do 1 to 2 reps more than your target? Add a little weight (about 2 to 10%) and work back up the rep range.', 'strong', ['plotkin-2022'], 'strength');
+A('training:tempo', 'training', 'Tempo', ['⏱️', 'Under control'], 'Lower the weight under control (about 2 to 3 seconds) and lift it smoothly: a controlled lowering phase helps muscle growth.', 'some', ['wilk-2021'], '');
 A('training:posture', 'training', 'There is no perfect posture', ['🪑', 'Change position'], 'Sitting posture has only a loose link with neck and back pain: changing position often matters more than holding a "good" one.', 'some', ['swain-2020', 'neck-posture-2023'], 'stretch');
 A('training:officepain', 'training', 'What helps office pain', ['💪', 'Strength for your neck'], 'Strength exercises for your neck, shoulders and upper back can reduce neck pain in office workers; staying active beats resting.', 'some', ['office-neck-2024', 'nhs-back-pain', 'thuisarts-nek'], 'stretch');
 A('training:breaks', 'training', 'Move between sitting', ['🚶🏾‍♀️', 'Short breaks'], 'Swapping sitting for any movement, even light, is good for you; there is no proven ideal interval, so a reminder every 30 to 60 minutes is sensible.', 'some', ['who-2020', 'cochrane-ergo-2018', 'nhs-neck-pain'], 'stretch');
@@ -17489,28 +17482,24 @@ A('training:gp', 'training', 'When to see someone', ['🩺', 'See your GP'], 'Se
 A('training:cycle', 'training', 'Training and your cycle', ['🌱', 'Train as usual'], 'Reviews find no clear difference in strength or muscle growth between cycle phases: train hard when you feel good, lighter when you do not.', 'some', ['colenso-semple-2023', 'mcnulty-2020', 'kissow-2022'], 'strength');
 // money
 A('money:buffer', 'money', 'A buffer', ['🛟', 'Keep a buffer'], 'Keep a buffer for surprise costs. How much depends on your situation: the Nibud BufferBerekenaar tells you; saving about 10% of your income gets you there.', 'some', ['nibud-buffer-2026', 'wijzer-5-stappen'], '');
-A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['kellogg-debt'], '');
-A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen', 'thaler-2004'], '');
+A('money:debt', 'money', 'Snowball or avalanche', ['❄️', 'Pick a debt method'], 'Paying the highest interest first saves the most; paying the smallest debt first may help you keep going. Close interest rates? Either is fine.', 'some', ['trudel-2016'], '');
+A('money:auto', 'money', 'Save first, automatically', ['🔁', 'Auto-save on payday'], 'An automatic transfer to savings right after payday helps people save much more than willpower.', 'some', ['wijzer-5-stappen'], '');
 A('money:fixed', 'money', 'Know your fixed costs', ['🧾', 'Fixed costs first'], 'List your income and fixed costs per month, include yearly bills, and see what is left for daily spending and saving.', 'some', ['wijzer-5-stappen'], '');
 // sleep
 A('sleep:rhythm', 'sleep', 'A steady rhythm', ['⏰', 'Same wake time'], 'Get up at about the same time every day, also at weekends.', 'some', ['thuisarts-slaap', 'nhs-sleep', 'sleep-regularity-2025'], 'wind');
 A('sleep:light', 'sleep', 'Daylight and dim evenings', ['🌞', 'Daylight early'], 'Get daylight in the morning (about an hour outside a day) and keep lights and screens dim in the 1 to 2 hours before bed.', 'some', ['thuisarts-slaap', 'brown-2022'], 'wind');
-A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['drake-2013', 'thuisarts-slaap'], '');
-A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep', 'okamoto-2012'], '');
-A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['nsf-2015'], '');
-A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['shechter-2010', 'nhs-pms'], 'wind');
+A('sleep:caffeine', 'sleep', 'Caffeine', ['☕', 'None 6 h before bed'], 'Skip coffee, tea, cola and energy drinks in the 6 hours before bed; even then a big dose still cuts sleep, so earlier is better.', 'some', ['thuisarts-slaap'], '');
+A('sleep:room', 'sleep', 'A cool, dark room', ['❄️', 'Cool and dark'], 'Keep your bedroom quiet, dark and cool: heat makes sleep lighter and more broken.', 'some', ['nhs-sleep'], '');
+A('sleep:hours', 'sleep', 'How much sleep', ['🛏️', '7 to 9 hours'], 'Most adults need 7 to 9 hours of sleep; needs differ a bit per person.', 'strong', ['aasm-sleep'], '');
+A('sleep:cycle', 'sleep', 'Sleep and your cycle', ['🌙', 'Lighter before period'], 'Lighter, more broken sleep is common in the days before your period.', 'some', ['nhs-pms'], 'wind');
 A('sleep:gp', 'sleep', 'When to see someone', ['🩺', 'See your GP'], 'Lying awake most nights for weeks, or very tired despite enough hours: talk to your GP.', 'some', ['thuisarts-slaap'], '');
 
 SOURCES.push(
   S('vc-vitamine-c', 'supps', 'official', 'Vitamine C', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/vitamine-c.aspx'),
-  S('suvimax-2005', 'supps', 'study', 'Serum beta-carotene, vitamins C and E, zinc and selenium by sex, age, diet, smoking and alcohol in French adults', 'European Journal of Clinical Nutrition, 2005', 'https://europepmc.org/article/MED/16034362'),
-  S('atbc-1994', 'supps', 'study', 'The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers (ATBC)', 'New England Journal of Medicine, 1994', 'https://europepmc.org/article/MED/8127329'),
-  S('caret-1996', 'supps', 'study', 'Effects of a combination of beta carotene and vitamin A on lung cancer and cardiovascular disease (CARET)', 'New England Journal of Medicine, 1996', 'https://europepmc.org/article/MED/8602180'),
   S('lpi-carotenoids', 'supps', 'expert', 'Carotenoids', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/dietary-factors/phytochemicals/carotenoids'),
   S('nhs-vitamin-a', 'supps', 'official', 'Vitamins and minerals: vitamin A', 'NHS', 'https://www.nhs.uk/conditions/vitamins-and-minerals/vitamin-a/'),
   S('lpi-vitamin-e', 'supps', 'expert', 'Vitamin E', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/vitamin-E'),
-  S('cochrane-antiox-2012', 'supps', 'study', 'Antioxidant supplements for prevention of mortality in healthy participants and patients with various diseases', 'Cochrane, 2012', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8407395/'),
-  S('folate-smokers-1994', 'supps', 'study', 'Local and systemic effects of cigarette smoking on folate and vitamin B-12', 'American Journal of Clinical Nutrition, 1994', 'https://europepmc.org/article/MED/8092091'),
+  S('uspstf-2022', 'supps', 'official', 'Vitamin, mineral, and multivitamin supplementation to prevent cardiovascular disease and cancer: recommendation statement', 'US Preventive Services Task Force, JAMA, 2022', 'https://pubmed.ncbi.nlm.nih.gov/35727271/'),
   S('lpi-folate', 'supps', 'expert', 'Folate', 'Linus Pauling Institute, Oregon State University', 'https://lpi.oregonstate.edu/mic/vitamins/folate'),
   S('vc-foliumzuur', 'supps', 'official', 'Foliumzuur (vitamine B11)', 'Voedingscentrum', 'https://www.voedingscentrum.nl/encyclopedie/foliumzuur.aspx'),
   S('vitd-smoking-2021', 'supps', 'study', 'Smoking behavior and circulating vitamin D levels in adults: a meta-analysis', 'Food Science & Nutrition, 2021', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8497833/'),
@@ -17518,14 +17507,14 @@ SOURCES.push(
   S('cochrane-cytisine-2023', 'quit', 'study', 'Nicotine receptor partial agonists for smoking cessation', 'Cochrane, 2023', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10169257/')
 );
 // vitamins and smoking: what to consider, what to get from food, and what to avoid (a warning the app must show)
-A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c', 'suvimax-2005'], 'veg');
+A('supp:vitc', 'supps', '🍊 Vitamin C', ['🍊', 'Extra vitamin C'], 'Smoking uses up vitamin C: smokers need about 35 mg a day extra. One orange, a kiwi or a handful of peppers covers it; a low-dose supplement is fine if you eat little fruit.', 'strong', ['lpi-vitc', 'vc-vitamine-c'], 'veg');
 A('supp:vitd', 'supps', '☀️ Vitamin D', ['☀️', '10 µg vitamin D'], 'Smokers tend to have lower vitamin D. Dutch advice: 10 µg a day if you are not outside most days between 11 and 15h or have a darker skin; in winter the sun is too low.', 'some', ['vitd-smoking-2021', 'vc-vitamine-d']);
-A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['folate-smokers-1994', 'lpi-folate', 'vc-foliumzuur'], 'veg');
+A('supp:folate', 'supps', '🥬 Folate', ['🥬', 'Greens and folate'], 'Smokers tend to have lower folate: eat greens, legumes and wholegrain, and take 400 µg folic acid a day as soon as you want to get pregnant.', 'some', ['lpi-folate', 'vc-foliumzuur'], 'veg');
 A('supp:quit', 'supps', '🤝 What helps you quit', ['🤝', 'No pill helps you quit'], 'No vitamin or supplement is proven to help you quit. Nicotine replacement raises your chance by about half, and cytisine or varenicline from your GP work too.', 'strong', ['cochrane-nrt-2018', 'cochrane-cytisine-2023']);
-A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['atbc-1994', 'caret-1996', 'lpi-carotenoids']);
-A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['caret-1996', 'nhs-vitamin-a', 'cochrane-antiox-2012']);
-A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['atbc-1994', 'cochrane-antiox-2012', 'lpi-vitamin-e']);
-A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect smokers: a review of 78 trials found no benefit, and some raised mortality a little. Quitting is what protects you.', 'strong', ['cochrane-antiox-2012', 'atbc-1994']);
+A('supp:betacarotene', 'supps', '⛔ Beta-carotene pills', ['⛔', 'No beta-carotene pills'], 'Do not take beta-carotene pills if you smoke or used to: two large trials found more lung cancer and more deaths. Beta-carotene from carrots and spinach is safe.', 'strong', ['uspstf-2022', 'lpi-carotenoids']);
+A('supp:vita', 'supps', '⛔ High-dose vitamin A', ['⛔', 'No high-dose vitamin A'], 'Skip high-dose vitamin A pills and fish liver oil on top of a normal diet: with beta-carotene it raised lung cancer risk in smokers. Stay at or below 1,500 µg a day.', 'some', ['uspstf-2022', 'nhs-vitamin-a']);
+A('supp:vite', 'supps', '⛔ Vitamin E pills', ['⛔', 'No vitamin E pills'], 'Pills did not prevent lung cancer in smokers and were linked to more bleeding strokes. Get vitamin E from nuts, seeds and oils instead.', 'some', ['uspstf-2022', 'lpi-vitamin-e']);
+A('supp:antiox', 'supps', '⛔ Antioxidant multis', ['⛔', 'Antioxidants don\'t protect'], 'Antioxidant pills do not protect you: the US Preventive Services Task Force (2022) found no benefit from vitamin E and harm from beta-carotene. Quitting is what protects you.', 'strong', ['uspstf-2022']);
 const SUPP_GROUPS = [['Worth considering', ['supp:vitc', 'supp:vitd', 'supp:folate']], ['Avoid', ['supp:betacarotene', 'supp:vita', 'supp:vite', 'supp:antiox']], ['Good to know', ['supp:quit']]];
 // her own supplements that clash with a warning: check the label
 const SUPP_WARN_RE = { 'supp:betacarotene': /beta.?carot|bètacarot|betacaroteen/i, 'supp:vita': /vitamin[e]? ?a\b|retinol|levertraan|cod liver|fish liver/i, 'supp:vite': /vitamin[e]? ?e\b|tocopher/i, 'supp:antiox': /antiox|multi/i };
@@ -17548,11 +17537,11 @@ document.addEventListener('click', e => {
 
 SOURCES.push(
   S('fincham-2023', 'mind', 'study', 'Effect of breathwork on stress and mental health: a meta-analysis of randomised controlled trials', 'Scientific Reports, 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/'),
-  S('gardner-2012', 'mind', 'study', 'Making health habitual: the psychology of habit-formation and general practice', 'British Journal of General Practice, 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/'),
+  S('singh-2024', 'mind', 'study', 'Time to form a habit: a systematic review and meta-analysis of health behaviour habit formation and its determinants', 'Healthcare, 2024', 'https://pubmed.ncbi.nlm.nih.gov/39685110/'),
   S('smyth-2018', 'mind', 'study', 'Online positive affect journaling in the improvement of mental distress and well-being: a randomized controlled trial', 'JMIR Mental Health, 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6305886/'),
   S('expressive-writing-2023', 'mind', 'study', 'The delayed, durable effect of expressive writing on depression, anxiety and stress: a meta-analytic review', 'British Journal of Clinical Psychology, 2023', 'https://ifp.nyu.edu/2023/meta-analyses-systematic-reviews/bjc-12408/'),
   S('cregg-2021', 'mind', 'study', 'Gratitude interventions: effective self-help? A meta-analysis on symptoms of depression and anxiety', 'Journal of Happiness Studies, 2021', 'https://ideas.repec.org/a/spr/jhappi/v22y2021i1d10.1007_s10902-020-00236-6.html'),
-  S('gollwitzer-2006', 'mind', 'study', 'Implementation intentions and goal achievement: a meta-analysis of effects and processes', 'Advances in Experimental Social Psychology, 2006', 'https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes'),
+  S('sheeran-2024', 'mind', 'study', 'The when and how of planning: meta-analysis of the scope and components of implementation intentions in 642 tests', 'European Review of Social Psychology, 2024', 'https://kops.uni-konstanz.de/handle/123456789/69905'),
   S('nhs-reframing', 'mind', 'official', 'Reframing unhelpful thoughts', 'NHS Every Mind Matters', 'https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/reframing-unhelpful-thoughts/'),
   S('vc-keuken', 'home', 'official', 'Waar kan ik op letten bij de grote schoonmaak van mijn keuken?', 'Voedingscentrum', 'https://voedingscentrum.nl/nl/service/vraag-en-antwoord/veilig-eten-en-e-nummers/grote-schoonmaak-keuken-tips.aspx'),
   S('rijk-rookmelders', 'home', 'official', 'Hoeveel rookmelders moet ik in mijn huis hebben?', 'Rijksoverheid', 'https://www.rijksoverheid.nl/themas/bouwen-en-wonen/gezond-en-veilig-wonen/vraag-en-antwoord/gezonde-en-veilige-leefomgeving/hoeveel-rookmelders-moet-ik-in-mijn-huis-hebben'),
@@ -17569,8 +17558,8 @@ SOURCES.push(
   S('yt-audience', 'social', 'official', 'Understand your YouTube audience', 'YouTube Help', 'https://support.google.com/youtube/answer/9314416?hl=en')
 );
 A('mind:breath', 'mind', '🌬️ Breathwork', ['🌬️', 'Breathe'], 'A few short breathwork sessions can lower stress a little: trials show a small to medium effect.', 'some', ['fincham-2023'], 'stretch');
-A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 10 weeks to feel automatic.', 'some', ['gardner-2012']);
-A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['gollwitzer-2006']);
+A('mind:habit', 'mind', '🔁 Building a habit', ['🔁', 'Same moment daily'], 'Pick one small habit and do it at the same moment each day, after something you already do. A missed day does not undo it; it often takes about 2 months to feel automatic, for some people much longer.', 'some', ['singh-2024']);
+A('mind:plan', 'mind', '📅 If-then plans', ['📅', 'When and where'], 'Decide exactly when and where you will do it ("Saturday at 10 I will…"): if-then plans clearly raise the chance you follow through.', 'strong', ['sheeran-2024']);
 A('mind:journal', 'mind', '✍️ Journaling', ['✍️', 'Write it down'], 'Writing about your thoughts and feelings has a small effect on stress and low mood, often after a few weeks. Do it if you enjoy it.', 'some', ['expressive-writing-2023', 'smyth-2018']);
 A('mind:gratitude', 'mind', '🙏 Gratitude', ['🙏', 'Three good things'], 'Writing down what you are grateful for can lift your mood a little; keep it if it feels good, not as a fix for anxiety or low mood.', 'some', ['cregg-2021']);
 A('mind:reframe', 'mind', '🔄 Reframing a thought', ['🔄', 'Catch, check, change'], 'Catch it, check it, change it: questioning an unhelpful thought and finding a fairer one is a CBT self-help skill. If low mood or worry keeps going, talk to your GP.', 'some', ['nhs-reframing']);
