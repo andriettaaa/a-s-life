@@ -123,11 +123,17 @@ function editSections() {
     if (e.target.closest('[data-rdsecsave]')) A().savePrefs({ rdsec: { ...(A().S.prefs.rdsec || {}), hidden: [...off] } }).then(() => { A().closeSheet(); A().toast('✓ Sections saved'); }).catch(err => A().saveErr(err, 'Could not save. Try again.'));
   });
 }
-function editBoard() {
+// Arrange: the Board with its blocks wiggling, to drag them in place
+function arrangeBoard() {
   A().go('overview');
   setTimeout(() => { if (document.querySelector('.story .sblk')) A().wiggleStart(); else A().openSpot('set-today'); }, 120);
 }
-const MORE = { stats: () => A().go('plan/stats'), settings: () => A().go('settings'), board: editBoard, bar: editBar, menu: () => { A().closeSheet(); A().openSpot('set-sections'); },
+// Edit board: which blocks show on this device and in what order (the same sheet as Edit board on the Board)
+function editBoard() {
+  A().go('overview');
+  setTimeout(() => { if (A().devTodaySheet) A().devTodaySheet(); else arrangeBoard(); }, 120);
+}
+const MORE = { stats: () => A().go('plan/stats'), settings: () => A().go('settings'), board: editBoard, arrange: arrangeBoard, bar: editBar, menu: () => { A().closeSheet(); A().openSpot('set-sections'); },
   sections: editSections, year: () => A().go(LF()?.has?.('plan/today') ? 'plan/today' : 'money/year'), look: () => A().openSpot('set-look'), noti: () => A().openSpot('set-noti'), sources: () => A().go('plan/sources') };
 document.addEventListener('click', e => {
   if (!window.ASL) return;
@@ -140,11 +146,11 @@ document.addEventListener('click', e => {
 const userName = () => { const n = String(LF()?.userName?.() || '').trim(); if (n) return n; const e = A()?.userEmail?.() || ''; return e ? e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Me'; };
 const initial = () => (userName().trim()[0] || 'M').toUpperCase();
 function mePage(host) {
-  const row = (k, icn, t, s) => `<button type="button" class="rd-row rdme-row" data-rdmore="${k}"><span class="rd-ic">${icn}</span><span class="rd-m"><b>${esc(t)}</b><span>${esc(s)}</span></span>${CHEV}</button>`;
+  const row = (k, icn, t, s) => `<button type="button" class="rd-row rdme-row" ${k === 'export' ? 'data-act="export"' : `data-rdmore="${k}"`}><span class="rd-ic">${icn}</span><span class="rd-m"><b>${esc(t)}</b><span>${esc(s)}</span></span>${CHEV}</button>`;
   host.innerHTML = `<div class="rdme-head"><span class="rdme-av">${esc(initial())}</span><span><h1>${esc(userName())}</h1><small>Me</small></span></div>
     <div class="rdme-grid">
       <section class="rdme-back"><div class="rd-lab">Look back</div><div class="rd-rows">${row('stats', ic('chart'), 'Stats and reports', 'Week · Month · Year')}${row('year', ic('calendar'), 'Your year', 'Closet, money, food and more')}</div></section>
-      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and their order per device')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}</div></section>
+      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and their order per device')}${row('arrange', ic('hand'), 'Arrange', 'Drag the blocks on your board')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}${LF() ? row('export', ic('download'), 'Back up all your lists', 'Save a copy of everything as a file') : ''}</div></section>
       <section class="rdme-acc"><div class="rd-lab">Account</div><div class="rd-rows">${row('settings', ic('gear'), 'Settings', 'Backup, sync, connections')}${row('sources', ic('book'), 'Sources', 'Where advice comes from')}</div></section>
     </div>`;
 }

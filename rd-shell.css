@@ -78,7 +78,7 @@ body.side.folded nav.tabs .rdside span:not(.badge) { display: none; }
 .rdme-row .rd-ic { color: var(--accent); }
 .rdme-chev { color: var(--muted); font-size: 20px; flex: none; }
 @media (min-width: 800px) {
-  .rdme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "app back" "app acc"; align-items: start; }
+  .rdme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "app back" "app acc"; grid-template-rows: auto 1fr; align-items: start; }
   .rdme-app { grid-area: app; } .rdme-back { grid-area: back; } .rdme-acc { grid-area: acc; }
   .rdme-row { padding-block: 14px; }
 }

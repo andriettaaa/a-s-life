@@ -15146,10 +15146,9 @@ function bdWeek() {
   return `<div class="bd-week" role="list">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(mon, i), x = fromISO(d), dots = bdDots(d);
     return `<button type="button" role="listitem" class="bd-wd${d === t ? ' on' : ''}${d < t ? ' past' : ''}" data-act="calopenday" data-v="${d}" aria-label="${esc(x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(x.toLocaleDateString('en-GB', { weekday: 'short' }))}</small><b>${x.getDate()}</b><span class="bd-dots" aria-hidden="true">${dots.map(c => `<i class="${c}"></i>`).join('')}</span></button>`; }).join('')}</div>`;
 }
-// the chips under the week: safe to spend today and the cycle day (the weather chip comes from the shell)
+// the chips under the week: the cycle day (the weather chip comes from the shell; safe to spend has its own big card)
 function bdChips() {
   const out = [];
-  try { if (recs('faccounts').length) { const st = fState(); out.push(`<button type="button" class="bd-chip" data-act="go" data-v="money/today">${bi('wallet')}<span>${st.noBal ? 'Check balance' : moneyHidden() ? '€•••' : fSigned(st.perDay)} today</span></button>`); } } catch (e) { console.error(e); }
   try { const cy = recs('cycles').length ? cycleStats() : null; if (cy?.day) out.push(`<button type="button" class="bd-chip" data-act="go" data-v="care/cycle">${bi('sprout')}<span>Day ${cy.day}</span></button>`); } catch (e) { console.error(e); }
   return out.join('');
 }
@@ -15203,15 +15202,41 @@ function bdList() {
     ${pane('checks', `${extra}${quickN() ? `<button type="button" class="rd-row bd-row bd-quick" data-act="go" data-v="plan/quickfill"><span class="rd-ic bd-t-plan">${bi('zap')}</span><span class="rd-m"><b>Quick fill</b><span>${quickN()} things, card by card · about ${Math.max(1, Math.round(quickN() * 6 / 60))} min</span></span></button>` : ''}${checks.length ? `<div class="rd-rows bd-rows">${checks.map(c => `<button type="button" class="rd-row bd-row" data-act="go" data-v="${c.sec === 'inbox' ? 'wish/inbox' : c.sec + '/todo'}"><span class="rd-ic bd-t-plan">${bi(BD_SEC_IC[c.sec], 'list')}</span><span class="rd-m"><b>${esc(c.sec === 'inbox' ? 'Inbox' : (HUB_LABEL[c.sec] || c.sec).replace(/^[^\p{L}]+/u, ''))}</b><span>${c.sec === 'inbox' ? 'shared links to check' : 'things still missing something'}</span></span><span class="bd-n">${c.n}</span></button>`).join('')}</div>` : extra ? '' : '<p class="bd-empty">All checked. Nothing waits for you.</p>'}`)}
   </section>`;
 }
-// meals today next to safe to spend; a meal the app proposes stays an idea with Accept
+// meals today next to safe to spend. Planned meals show as they are; an empty slot gets an idea: the nightly round's
+// suggestion first, else one of her own recipes for that meal (favourites, often cooked, with a photo, what is at home).
+// Ideas stay ideas until Accept; nothing is planned before that.
+const BD_SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
+function bdMealIdeas(t, skip) {
+  const used = new Set(skip), out = {}, shift = L.bdMealN || {}, since = addDays(t, -10), meals = recs('meals');
+  const recent = new Set(meals.filter(m => m.date >= since && m.date <= t && m.recipe).map(m => m.recipe)), cnt = {};
+  for (const m of meals) if (m.recipe) cnt[m.recipe] = (cnt[m.recipe] || 0) + 1;
+  const fits = (r, sl) => r.category === sl || (sl === 'Dinner' && (!r.category || r.category === 'Soup')) || (sl === 'Lunch' && r.category === 'Soup');
+  const all = recs('recipes').filter(x => !x.archived && !x.noSug), sc = new Map();
+  const score = x => { if (!sc.has(x.id)) sc.set(x.id, (x.fav ? 50 : 0) + Math.min(20, (cnt[x.id] || 0) * 2) + (photoOf(x) ? 8 : 0) + (recHave(x).share || 0) * 10 - (recent.has(x.id) ? 40 : 0)); return sc.get(x.id); };
+  for (const sl of BD_SLOTS) {
+    const l = all.filter(x => fits(x, sl) && !used.has(x.id)).sort((a, b) => score(b) - score(a) || azCmp(titleOf(a), titleOf(b))).slice(0, 6);
+    if (!l.length) continue; const r = l[(shift[sl] || 0) % l.length]; used.add(r.id); out[sl] = { r, n: l.length };
+  }
+  return out;
+}
 function bdMeals() {
   if (!C) return '';
-  const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), ideas = sugsOf('meals').filter(m => m.date === t);
-  const slots = ['Breakfast', 'Lunch', 'Dinner'].map(sl => { const m = mine.find(x => x.slot === sl), s = !m && ideas.find(x => x.slot === sl), r = m || s; if (!r) return `<button type="button" class="bd-meal none" data-act="go" data-v="kitchen/today"><span><small>${esc(sl)}</small><b>Not planned</b></span>${bi('plus')}</button>`;
-    const n = relName(r.recipe) || r.what || relNames(r.ing).join(', ') || sl;
-    return s ? `<div class="bd-meal idea"><span><small>${esc(sl)} · idea</small><b>${esc(n)}</b></span><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button></div>`
-      : `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today"><span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }).filter(Boolean);
-  return `<section class="rd-card bd-meals"><div class="bd-h">${bi('utensils')} Meals</div>${slots.join('')}<button type="button" class="bd-link" data-act="go" data-v="kitchen/today">${mine.length ? 'Kitchen' : 'Plan meals'} ›</button></section>`;
+  const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), away = recs('meals').filter(m => m.date === t && m.away), sugs = sugsOf('meals').filter(m => m.date === t);
+  const ideas = bdMealIdeas(t, [...mine, ...sugs].map(m => m.recipe).filter(Boolean)), none = !mine.length && !away.length;
+  const pic = (ph, n, tone) => `<span class="bd-mpic">${kxPic(ph, n, tone)}</span>`;
+  const rows = BD_SLOTS.map(sl => {
+    const m = mine.find(x => x.slot === sl) || away.find(x => x.slot === sl);
+    if (m) { const n = kxMealName(m), r = m.recipe && L.byId[m.recipe];
+      return `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today">${pic(kxMealPh(m), n, toneOf(r || m))}<span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }
+    const s = sugs.find(x => x.slot === sl);
+    if (s) { const n = kxMealName(s), r = s.recipe && L.byId[s.recipe];
+      return `<div class="bd-meal idea">${pic(kxMealPh(s), n, toneOf(r || s))}<button type="button" class="bd-mn" data-act="open" data-id="${s.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button><button type="button" class="bd-x" data-sug="other" data-id="${s.id}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button></div>`; }
+    const i = ideas[sl];
+    if (i) { const n = titleOf(i.r);
+      return `<div class="bd-meal idea">${pic(photoOf(i.r), n, toneOf(i.r))}<button type="button" class="bd-mn" data-act="open" data-id="${i.r.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-bd="mealok" data-v="${sl}" data-id="${i.r.id}">Accept</button>${i.n > 1 ? `<button type="button" class="bd-x" data-bd="mealnext" data-v="${sl}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button>` : ''}</div>`; }
+    return `<button type="button" class="bd-meal none" data-act="slot" data-date="${t}" data-slot="${sl}"><span class="bd-mpic bd-madd">${bi('plus')}</span><span><small>${esc(sl)}</small><b>Not planned</b></span></button>`;
+  });
+  return `<section class="rd-card bd-meals"><div class="bd-h">${bi('utensils')} Meals${none ? '' : '<button type="button" class="bd-lk" data-act="go" data-v="kitchen/today">Kitchen</button>'}</div>${rows.join('')}${none ? `<button type="button" class="bd-plan" data-act="go" data-v="kitchen/meals">${bi('calendar')} Plan today's meals</button>` : ''}</section>`;
 }
 function bdSafe() {
   if (!C || !recs('faccounts').length) return '';
@@ -15246,6 +15271,10 @@ document.addEventListener('click', async e => {
   const k = b.dataset.bd, x = L.dpMap?.[b.dataset.v];
   if (k === 'more') { const r = b.previousElementSibling; r?.classList.remove('bd-cut'); b.remove(); return; }
   if (k === 'drinks') return bdDrinksSheet();
+  if (k === 'mealnext') { L.bdMealN = { ...(L.bdMealN || {}), [b.dataset.v]: ((L.bdMealN || {})[b.dataset.v] || 0) + 1 }; return C.render(); }
+  if (k === 'mealok') { const sl = b.dataset.v, r = L.byId[b.dataset.id]; if (!r) return; b.disabled = true;
+    try { await create('meals', { date: today(), slot: sl, recipe: r.id }); C.toast(`✓ ${titleOf(r)} for ${sl.toLowerCase()}`); } catch (err) { failed(err); }
+    return C.render(); }
   if (k === 'checks') { L.bdTab = 'checks'; const w = document.querySelector('[data-bdlist]'); if (w) { w.querySelector('[data-bdtab="checks"]')?.click(); w.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
   if (!x) return;
   if (k === 'start') return dpSheet(x.key);
