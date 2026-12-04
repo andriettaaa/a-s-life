@@ -519,14 +519,131 @@ const ING_VARIANTS = {
   Brood: ['Wit', 'Volkoren', 'Meergranen', 'Zuurdesem', 'Stokbrood', 'Bolletjes', 'Glutenvrij'],
   Noten: ['Amandelen', 'Cashew', 'Walnoten', 'Hazelnoten', 'Pinda’s', 'Pecan', 'Pistache', 'Gemengd'],
   Koffie: ['Bonen', 'Gemalen', 'Oploskoffie', 'Cups'],
-  Thee: ['Zwart', 'Groen', 'Kruiden', 'Rooibos', 'Matcha', 'Chai']
+  Thee: ['Zwart', 'Groen', 'Kruiden', 'Rooibos', 'Matcha', 'Chai'],
+  Aardappelen: ['Krieltjes', 'Vastkokend', 'Kruimig', 'Bloemig', 'Zoete aardappel', 'Roseval', 'Opperdoezer', 'Nieuwe oogst'],
+  Eieren: ['Scharrel', 'Vrije uitloop', 'Biologisch', 'Maat M', 'Maat L', 'Kwarteleitjes'],
+  'Uien & knoflook': ['Gele ui', 'Rode ui', 'Sjalot', 'Lente-ui', 'Knoflook', 'Zilveruitjes'],
+  Tomaten: ['Trostomaat', 'Cherrytomaat', 'Pruimtomaat', 'Vleestomaat', 'Snoeptomaat'],
+  Paprika: ['Rood', 'Geel', 'Groen', 'Oranje', 'Puntpaprika', 'Mini'],
+  Bladgroente: ['Spinazie', 'Rucola', 'IJsbergsla', 'Veldsla', 'Andijvie', 'Boerenkool', 'Romaine', 'Little gem', 'Gemengde sla'],
+  'Kool & broccoli': ['Broccoli', 'Bloemkool', 'Spitskool', 'Witte kool', 'Rode kool', 'Savooiekool', 'Spruitjes', 'Paksoi', 'Bimi'],
+  Wortels: ['Winterpeen', 'Bospeen', 'Waspeen', 'Worteltjes'],
+  'Courgette & pompoen': ['Courgette', 'Butternut', 'Hokkaido', 'Flespompoen', 'Spaghettipompoen'],
+  Paddenstoelen: ['Champignons', 'Kastanjechampignons', 'Oesterzwammen', 'Shiitake', 'Portobello', 'Gemengd'],
+  'Verse kruiden': ['Peterselie', 'Koriander', 'Basilicum', 'Bieslook', 'Munt', 'Dille', 'Rozemarijn', 'Tijm'],
+  'Appels & peren': ['Elstar', 'Jonagold', 'Pink Lady', 'Granny Smith', 'Conference', 'Doyenné', 'Gieser Wildeman'],
+  Bessen: ['Aardbeien', 'Blauwe bessen', 'Frambozen', 'Bramen', 'Rode bessen', 'Diepvriesmix'],
+  Citrus: ['Citroen', 'Limoen', 'Sinaasappel', 'Mandarijn', 'Grapefruit'],
+  Bananen: ['Groen', 'Rijp', 'Bakbanaan'], 'Tropisch fruit': ['Mango', 'Ananas', 'Kiwi', 'Passievrucht', 'Avocado'],
+  Rund: ['Biefstuk', 'Riblap', 'Sukade', 'Entrecote', 'Stoofvlees', 'Rosbief'],
+  Gehakt: ['Rundergehakt', 'Half-om-half', 'Kipgehakt', 'Varkensgehakt', 'Plantaardig'],
+  Varken: ['Karbonade', 'Haas', 'Speklap', 'Procureur', 'Schnitzel', 'Hamlap'],
+  Zalm: ['Filet', 'Gerookt', 'Moot', 'Diepvries'], Witvis: ['Kabeljauw', 'Koolvis', 'Pangasius', 'Tilapia', 'Schol', 'Heek'],
+  Garnalen: ['Gamba’s', 'Hollandse garnalen', 'Gepeld', 'Diepvries'], Vis: ['Makreel', 'Haring', 'Forel', 'Sardines'],
+  Bonen: ['Kidneybonen', 'Zwarte bonen', 'Witte bonen', 'Bruine bonen', 'Edamame'],
+  'Linzen & kikkererwten': ['Rode linzen', 'Groene linzen', 'Beluga', 'Kikkererwten'],
+  'Couscous & quinoa': ['Couscous', 'Parelcouscous', 'Quinoa', 'Bulgur'],
+  Havermout: ['Grof', 'Fijn', 'Instant', 'Glutenvrij'], Wraps: ['Tarwe', 'Volkoren', 'Maïs', 'Spinazie', 'Glutenvrij']
 };
 const FORM_GUESS = [[/diepvries|bevroren|frozen/, 'Diepvries'], [/gerasp|grated|rasp/, 'Geraspt'], [/plak|slice/, 'Plakken'], [/gemalen|poeder|powder|ground/, 'Gemalen of poeder'], [/gedroogd|dried|droog/, 'Gedroogd'],
   [/blokjes|cubes|dobbelst/, 'Blokjes'], [/pasta\b|puree|paste|purée/, 'Pasta of puree'], [/blik|\bpot\b|\bcan\b|in pot/, 'Blik of pot'], [/smeer|spread|roomkaas|smeerkaas/, 'Smeerbaar'],
   [/\bheel\b|hele\b|whole/, 'Heel'], [/\bvers\b|verse\b|fresh/, 'Vers'], [/olie|saus|azijn|melk\b|sap\b|siroop/, 'Vloeibaar']];
 // the label variant you typed ("Oud 48+", "Gemalen") helps the guess too
 function ingForm(r) { if (r.form) return r.form; const n = norm((r.name || '') + ' ' + (r.variant || '')); for (const [re, f] of FORM_GUESS) if (re.test(n)) return f; return ''; }
-function ingVariant(r) { if (r.variety) return r.variety; const vs = ING_VARIANTS[ingType(r)] || [], n = deUml((r.name || '') + ' ' + (r.variant || '')); return vs.filter(v => n.includes(deUml(v))).sort((a, b) => b.length - a.length)[0] || ''; }
+// several varieties per item (krieltjes and vastkokend); older records hold one as text and still read fine
+const ingVariants = r => { const own = [].concat(r?.variety || []).filter(Boolean); if (own.length) return own; const vs = ING_VARIANTS[ingType(r)] || [], n = deUml((r.name || '') + ' ' + (r.variant || '')); const hit = vs.filter(v => n.includes(deUml(v))).sort((a, b) => b.length - a.length)[0]; return hit ? [hit] : []; };
+function ingVariant(r) { return ingVariants(r)[0] || ''; }
+// a list per pantry type with a general list for every other type, so a choice that follows the type always has suggestions
+const byType = (map, fb) => new Proxy(map, { get: (t, k) => typeof k !== 'string' || k in t ? t[k] : k ? fb : undefined });
+const WAYS_VEG = ['Rauw', 'Gestoomd', 'Gekookt', 'Geroosterd', 'Gegrild', 'Gewokt', 'Gebakken', 'Soep', 'Puree', 'Salade', 'Airfryer', 'Ovenschotel', 'Saus'];
+const WAYS_FISH = ['Gebakken', 'Gegrild', 'Uit de oven', 'Gestoomd', 'Gepocheerd', 'Airfryer', 'Curry', 'Salade', 'Pasta', 'Visstoof', 'Rauw (sushi)'];
+const WAYS_MEAT = ['Gebakken', 'Gegrild', 'Gestoofd', 'Uit de oven', 'Airfryer', 'Wok', 'Ovenschotel', 'Soep', 'Pulled', 'Spiesjes', 'Salade'];
+const WAYS_FRUIT = ['Vers', 'Smoothie', 'Ontbijt', 'Fruitsalade', 'Compote', 'Bakken', 'Diepvries', 'Toetje'];
+const WAYS_LEG = ['Gekookt', 'Stoof', 'Curry', 'Soep', 'Salade', 'Dip of hummus', 'Burger', 'Geroosterd', 'Chili', 'Ovenschotel'];
+const ING_WAYS = byType({
+  Aardappelen: ['Gekookt', 'Gebakken', 'Geroosterd', 'Puree', 'Schijfjes', 'Partjes', 'Frites', 'Wedges', 'Rösti', 'Gratin', 'Stamppot', 'Airfryer', 'Ovenschotel', 'Salade', 'Gepoft', 'Soep'],
+  Rijst: ['Gekookt', 'Gestoomd', 'Gebakken (nasi)', 'Risotto', 'Pilav', 'Sushi', 'Bowl', 'Rijstsalade', 'Ovenschotel', 'Rijstpap'],
+  Pasta: ['Met saus', 'Ovenschotel', 'Lasagne', 'Eenpansgerecht', 'Pastasalade', 'Soep', 'Gevuld', 'Koud'],
+  Noedels: ['Wokken', 'Soep', 'Bowl', 'Koud', 'Gebakken'],
+  'Couscous & quinoa': ['Wellen', 'Gekookt', 'Salade', 'Bowl', 'Bijgerecht', 'Gevuld'],
+  Havermout: ['Pap', 'Overnight oats', 'Granola', 'Bakken', 'Smoothie', 'Pannenkoeken'],
+  Kip: ['Gebakken', 'Geroosterd', 'Gegrild', 'Gestoofd', 'Airfryer', 'Wok', 'Curry', 'Ovenschotel', 'Soep', 'Pulled', 'Spiesjes', 'Gepaneerd', 'Salade'],
+  Kalkoen: WAYS_MEAT, Rund: [...WAYS_MEAT, 'Rosbief', 'Stoofpot'], Varken: WAYS_MEAT, Lam: WAYS_MEAT,
+  Gehakt: ['Gehaktballen', 'Saus (bolognese)', 'Burger', 'Chili', 'Lasagne', 'Ovenschotel', 'Wraps', 'Gevulde groente', 'Kofta'],
+  Worst: ['Gebakken', 'Gegrild', 'Airfryer', 'Stamppot', 'Soep', 'Pasta'], Spek: ['Krokant gebakken', 'Blokjes', 'Om groente gewikkeld', 'Pasta', 'Soep'],
+  Eieren: ['Zachtgekookt', 'Hardgekookt', 'Gebakken', 'Roerei', 'Omelet', 'Gepocheerd', 'Shakshuka', 'Frittata', 'Eiersalade', 'Airfryer', 'Bakken'],
+  Brood: ['Vers', 'Geroosterd', 'Tosti', 'Wentelteefjes', 'Bruschetta', 'Croutons', 'Paneermeel', 'Sandwich'],
+  Wraps: ['Gevuld', 'Gerold', 'Tosti', 'Pizza', 'Chips uit de oven', 'Quesadilla'],
+  Zalm: WAYS_FISH, Tonijn: ['Salade', 'Pasta', 'Bowl', 'Gegrild', 'Rauw (sushi)', 'Sandwich'], Witvis: WAYS_FISH, Vis: WAYS_FISH, Garnalen: ['Gebakken', 'Gegrild', 'Wok', 'Pasta', 'Curry', 'Salade', 'Spiesjes', 'Soep'],
+  Tomaten: ['Rauw', 'Salade', 'Geroosterd', 'Saus', 'Soep', 'Gevuld', 'Bruschetta', 'Salsa'],
+  Paprika: ['Rauw', 'Geroosterd', 'Gegrild', 'Gewokt', 'Gevuld', 'Saus', 'Soep', 'Salade'],
+  Bladgroente: ['Rauw', 'Salade', 'Geslonken', 'Gestoomd', 'Stamppot', 'Smoothie', 'Soep', 'Pesto'],
+  'Kool & broccoli': ['Gestoomd', 'Gekookt', 'Geroosterd', 'Gewokt', 'Rauw', 'Soep', 'Puree', 'Stamppot', 'Ovenschotel', 'Airfryer'],
+  Wortels: ['Rauw', 'Geraspt', 'Gekookt', 'Geroosterd', 'Gestoofd', 'Soep', 'Puree', 'Stamppot', 'Airfryer', 'Bakken'],
+  'Courgette & pompoen': ['Geroosterd', 'Gegrild', 'Gebakken', 'Soep', 'Puree', 'Ovenschotel', 'Courgetti', 'Gevuld', 'Airfryer'],
+  Paddenstoelen: ['Gebakken', 'Geroosterd', 'Gegrild', 'Soep', 'Saus', 'Risotto', 'Rauw', 'Gevuld'],
+  'Uien & knoflook': ['Gefruit', 'Gekarameliseerd', 'Rauw', 'Geroosterd', 'Ingelegd', 'Soep', 'Saus'],
+  'Verse kruiden': ['Vers erover', 'Pesto', 'Dressing', 'Saus', 'Thee', 'Invriezen'],
+  Bonen: WAYS_LEG, 'Linzen & kikkererwten': WAYS_LEG, 'Bonen in blik': WAYS_LEG, 'Groente in pot': WAYS_VEG,
+  Kaas: ['Vers', 'Gesmolten', 'Gegratineerd', 'Tosti', 'Salade', 'Saus', 'Gebakken', 'Op de plank'],
+  'Appels & peren': WAYS_FRUIT, Bessen: WAYS_FRUIT, Citrus: ['Vers', 'Sap', 'Rasp', 'Dressing', 'Marinade', 'Bakken', 'Toetje'], Bananen: [...WAYS_FRUIT, 'Bananenbrood', 'Pannenkoeken'], 'Tropisch fruit': WAYS_FRUIT,
+  Plantaardig: ['Gebakken', 'Krokant uit de oven', 'Wok', 'Curry', 'Airfryer']
+}, ['Vers', 'Rauw', 'Gekookt', 'Gebakken', 'Geroosterd', 'Uit de oven', 'Airfryer', 'Gestoomd', 'Gegrild', 'Soep', 'Salade', 'Saus', 'Ovenschotel']);
+// what goes well with it: a few classic matches per type, as suggestions
+const ING_PAIRS = byType({
+  Aardappelen: ['Rozemarijn', 'Boter', 'Knoflook', 'Prei', 'Spinazie', 'Kip', 'Vis', 'Room', 'Bieslook'],
+  Rijst: ['Kip', 'Curry', 'Ei', 'Sojasaus', 'Bonen', 'Groente', 'Kokosmelk'],
+  Pasta: ['Tomaat', 'Parmezaan', 'Basilicum', 'Knoflook', 'Olijfolie', 'Pesto', 'Room', 'Champignons'],
+  Noedels: ['Sojasaus', 'Gember', 'Knoflook', 'Lente-ui', 'Ei', 'Pindasaus', 'Paksoi'],
+  Kip: ['Citroen', 'Knoflook', 'Paprika', 'Rijst', 'Honing', 'Gember', 'Yoghurt', 'Tijm'],
+  Gehakt: ['Tomaat', 'Ui', 'Knoflook', 'Pasta', 'Paprika', 'Komijn'], Rund: ['Peper', 'Rozemarijn', 'Aardappelen', 'Ui', 'Rode wijn'],
+  Eieren: ['Spinazie', 'Kaas', 'Tomaat', 'Avocado', 'Brood', 'Bieslook', 'Zalm'],
+  Zalm: ['Citroen', 'Dille', 'Rijst', 'Sojasaus', 'Avocado', 'Komkommer', 'Aardappelen'], Witvis: ['Citroen', 'Dille', 'Boter', 'Aardappelen', 'Prei'], Garnalen: ['Knoflook', 'Chili', 'Citroen', 'Pasta', 'Rijst'],
+  Tomaten: ['Basilicum', 'Mozzarella', 'Knoflook', 'Olijfolie', 'Ui'], Paprika: ['Ui', 'Knoflook', 'Feta', 'Rijst', 'Kip'],
+  Bladgroente: ['Knoflook', 'Citroen', 'Feta', 'Ei', 'Noten'], 'Kool & broccoli': ['Knoflook', 'Sojasaus', 'Kaas', 'Citroen', 'Nootmuskaat'],
+  Wortels: ['Gember', 'Komijn', 'Honing', 'Sinaasappel', 'Koriander'], 'Courgette & pompoen': ['Feta', 'Salie', 'Knoflook', 'Citroen', 'Kokosmelk'],
+  Paddenstoelen: ['Knoflook', 'Tijm', 'Room', 'Peterselie', 'Ei'], Brood: ['Boter', 'Kaas', 'Ei', 'Avocado', 'Tomaat', 'Soep'],
+  Bonen: ['Rijst', 'Tomaat', 'Ui', 'Komijn', 'Koriander'], 'Linzen & kikkererwten': ['Komijn', 'Tomaat', 'Spinazie', 'Kokosmelk', 'Citroen'],
+  Kaas: ['Brood', 'Druiven', 'Honing', 'Noten', 'Tomaat'], 'Appels & peren': ['Kaneel', 'Havermout', 'Kaas', 'Noten', 'Yoghurt'], Bessen: ['Yoghurt', 'Havermout', 'Munt', 'Chocolade'],
+  Bananen: ['Pindakaas', 'Havermout', 'Kaneel', 'Chocolade', 'Yoghurt']
+}, ['Knoflook', 'Ui', 'Citroen', 'Olijfolie', 'Verse kruiden']);
+// what can stand in for it when it is out
+const ING_SWAPS = byType({
+  Aardappelen: ['Zoete aardappel', 'Rijst', 'Pasta', 'Couscous', 'Knolselderij'], Rijst: ['Quinoa', 'Couscous', 'Bulgur', 'Bloemkoolrijst', 'Aardappelen'],
+  Pasta: ['Noedels', 'Rijst', 'Gnocchi', 'Courgetti'], Noedels: ['Spaghetti', 'Rijstnoedels', 'Rijst'], 'Couscous & quinoa': ['Bulgur', 'Rijst', 'Parelcouscous'],
+  Kip: ['Kalkoen', 'Tofu', 'Kikkererwten', 'Tempeh'], Gehakt: ['Linzen', 'Plantaardig gehakt', 'Kipgehakt'], Rund: ['Varken', 'Kip', 'Paddenstoelen'],
+  Zalm: ['Forel', 'Makreel', 'Witvis'], Witvis: ['Kabeljauw', 'Koolvis', 'Zalm'], Garnalen: ['Kip', 'Witvis', 'Tofu'],
+  Melk: ['Havermelk', 'Sojamelk', 'Water'], Room: ['Kookroom', 'Crème fraîche', 'Kokosmelk', 'Griekse yoghurt'], Boter: ['Olijfolie', 'Margarine', 'Ghee'],
+  'Yoghurt & kwark': ['Skyr', 'Kwark', 'Griekse yoghurt', 'Zure room'], Kaas: ['Parmezaan', 'Pecorino', 'Edelgistvlokken'], Eieren: ['Lijnzaad-ei', 'Banaan (bij bakken)', 'Kikkererwtenmeel'],
+  Brood: ['Wraps', 'Crackers', 'Rijstwafels'], Wraps: ['Brood', 'Pita', 'Slabladeren'], 'Uien & knoflook': ['Sjalot', 'Lente-ui', 'Knoflookpoeder', 'Uienpoeder'],
+  Citrus: ['Citroen', 'Limoen', 'Azijn'], Sojasaus: ['Tamari', 'Ketjap', 'Vissaus', 'Miso'], 'Bouillon & jus': ['Miso', 'Sojasaus'], Suiker: ['Honing', 'Ahornsiroop', 'Dadels'],
+  'Bloem & meel': ['Speltmeel', 'Volkorenmeel', 'Maizena (binden)'], 'Verse kruiden': ['Gedroogde kruiden', 'Diepvrieskruiden'], Tomaten: ['Tomaat in blik', 'Passata', 'Zongedroogde tomaat'],
+  Bladgroente: ['Spinazie', 'Boerenkool', 'Rucola', 'Snijbiet'], 'Kool & broccoli': ['Bloemkool', 'Broccoli', 'Spitskool', 'Bimi'], Bonen: ['Kikkererwten', 'Linzen', 'Andere bonen'],
+  'Linzen & kikkererwten': ['Bonen', 'Spliterwten'], Kokosmelk: ['Room', 'Kookroom', 'Yoghurt'], Olie: ['Boter', 'Andere olie']
+}, []);
+const ING_TASTES = ['Zoet', 'Hartig', 'Pittig', 'Zuur', 'Umami', 'Bitter', 'Fris'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* when fresh produce is in season in the Netherlands: from SEASONAL (by name) or else per pantry type. Estimates after the
+   Milieu Centraal groente- en fruitkalender (2023) and Voedingscentrum (2021); offered as a suggestion, never saved by itself */
+const ING_SEASON = { Aardappelen: [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4], 'Uien & knoflook': [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5], Tomaten: [7, 8, 9], Paprika: [7, 8, 9], Bladgroente: [5, 6, 7, 8, 9, 10],
+  'Kool & broccoli': [6, 7, 8, 9, 10, 11, 12, 1, 2, 3], Wortels: [7, 8, 9, 10, 11, 12, 1, 2, 3], 'Courgette & pompoen': [6, 7, 8, 9, 10, 11, 12], Paddenstoelen: [9, 10, 11, 12],
+  'Verse kruiden': [5, 6, 7, 8, 9], 'Appels & peren': [8, 9, 10, 11, 12, 1, 2, 3], Bessen: [6, 7, 8, 9], Citrus: [11, 12, 1, 2, 3] };
+const monthNames = ms => [...new Set(ms)].sort((a, b) => a - b).map(m => MONTHS[m - 1]);
+function seasonGuess(name, type) {
+  const t = [name, type].filter(Boolean).join(' '); if (!t.trim()) return [];
+  const hit = SEASONAL.filter(x => x[2].test(t));
+  return hit.length ? monthNames(hit.flatMap(x => x[3])) : ING_SEASON[type] ? monthNames(ING_SEASON[type]) : [];
+}
+// a recipe is in season in the months when all its seasonal produce is
+function recSeasonGuess(r) {
+  const t = recipeWords(r), hit = SEASONAL.filter(x => x[2].test(t)); if (!hit.length) return [];
+  return monthNames([...Array(12)].map((_, i) => i + 1).filter(m => hit.every(x => x[3].includes(m))));
+}
+const REC_LABELS = ['Freezer friendly', 'Prep ahead', 'One pot', 'Batch cooking', 'Lunchbox'];
+const REC_KEEPS = ['1 day', '2 days', '3 days', '5 days', '1 week', '2 weeks', '1 month', 'Freezer 3 months'];
+const KEEP_DAYS = { '1 day': 1, '2 days': 2, '3 days': 3, '5 days': 5, '1 week': 7, '2 weeks': 14, '1 month': 30 };
+const MAKES_UNITS = ['brood', 'stuks', 'porties', 'potten', 'bakjes', 'plakken', 'repen', 'muffins', 'koekjes'];
+const HOME_PLACES = [['Broodtrommel', '🍞'], ['Koelkast', '🧊'], ['Vriezer', '❄️'], ['Voorraadkast', '🗄️']];
 const ROOMS = ['Entree', 'Woonkamer', 'Keuken', 'Slaapkamer', 'Werkkamer', 'Badkamer', 'Toilet', 'Wasruimte', 'Balkon', 'Schoonmaak', 'Overig'];
 const PRIO = ['Must-have', 'Binnen 3 maanden', 'Handig', 'Kan later'];
 // the home inventory is a move list in Dutch: an idea, then options to choose from, then ordered and bought
@@ -761,7 +878,12 @@ const KINDS = {
     fields: [F('link', 'Paste a link · TikTok, Instagram, a website', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }),
       F('prep', 'Prep time', 'num', { unit: 'min', half: 1, main: 1 }), F('servings', 'Servings', 'num', { half: 1, main: 1 }),
       F('category', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Side Dish', 'Appetizer', 'Soup', 'Baking', 'Drink', 'Sauce & Condiment'], keep: 1, tiles: o => REC_EMO[o] || '🍽', tilesTop: 5, main: 1 }),
-      F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }), F('summary', 'Short description', 'long', { rows: 2 }),
+      F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }),
+      F('costinfo', 'Cost', 'info', { main: 1, html: D => recCostLine(D), when: D => !!recCost(D) }),
+      F('summary', 'Short description', 'long', { rows: 2 }),
+      F('makes', 'Makes', 'num', { half: 1 }), F('makesUnit', 'Makes what', 'select', { options: MAKES_UNITS, keep: 1, half: 1 }),
+      F('keeps', 'Keeps for', 'select', { options: REC_KEEPS, keep: 1 }), F('labels', 'Recipe labels', 'multi', { options: REC_LABELS, keep: 1 }),
+      F('taste', 'Taste', 'multi', { options: ING_TASTES, keep: 1 }), F('season', 'In season', 'multi', { options: MONTHS, keep: 1, sugg: D => recSeasonGuess(D) }),
       F('dish', 'Type', 'select', { options: [...new Set(Object.values(DISH_TYPES).flat())], dep: 'category', depOpts: DISH_TYPES }),
       F('rating', 'Rating', 'rating'), F('fav', 'Favourite', 'check', { half: 1 }), F('totry', 'Still to try', 'check', { half: 1 }),
       F('cuisine', 'Cuisine', 'select', { options: CUISINES, half: 1 }), F('good', 'Good to know', 'multi', { options: GOOD_LABELS }),
@@ -775,15 +897,23 @@ const KINDS = {
       F('ingredients', 'Linked to your pantry', 'rel', { to: 'ingredients', multi: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }), F('feel', 'Feels like', 'multi', { options: FEELS }),
       F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-rating', 'Best rated'], ['-created', 'Newest'], ['time', 'Quickest']],
-    filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezes well'], ['office', 'Office lunch'], ['now', 'Can make now']],
-    filter: (r, f) => f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? [].concat(r.good || []).includes('Meal prep') : f === 'freeze' ? [].concat(r.good || []).includes('Freezes well') : f === 'office' ? [].concat(r.good || []).includes('Office lunch') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true,
+    filters: [['all', 'All'], ['fav', 'Favourites'], ['try', 'Still to try'], ['quick', '30 min or less'], ['prep', 'Meal prep'], ['freeze', 'Freezer friendly'], ['onepot', 'One pot'], ['batch', 'Batch cooking'], ['office', 'Lunchbox'], ['now', 'Can make now']],
+    // her recipe labels count too: Prep ahead is meal prep, Freezer friendly freezes well, Lunchbox is an office lunch
+    filter: (r, f) => { const g = [].concat(r.good || []), lb = [].concat(r.labels || []);
+      return f === 'fav' ? !!r.fav : f === 'try' ? !!r.totry : f === 'quick' ? totalTime(r) > 0 && totalTime(r) <= 30 : f === 'prep' ? g.includes('Meal prep') || lb.includes('Prep ahead') : f === 'freeze' ? g.includes('Freezes well') || lb.includes('Freezer friendly')
+        : f === 'onepot' ? lb.includes('One pot') : f === 'batch' ? lb.includes('Batch cooking') : f === 'office' ? g.includes('Office lunch') || lb.includes('Lunchbox') || r.category === 'Lunch' : f === 'now' ? canMakeNow(r) : true; },
     sub: r => [mins(totalTime(r)), r.cuisine, r.dish || r.category, [].concat(r.good || []).filter(g => NUTRI.includes(g)).join(', ')].filter(Boolean).join(' · ')
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
     fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1 }), F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
       F('type', 'Type', 'select', { options: [...new Set(Object.values(ING_TYPES).flat())], dep: 'category', depOpts: ING_TYPES }),
-      F('variety', 'Variety', 'select', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
+      F('variety', 'Variety', 'multi', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
+      F('ways', 'Ways to make', 'multi', { options: [...new Set([...Object.values(ING_WAYS).flat(), ...ING_WAYS._])], dep: 'type', depOpts: ING_WAYS, depHint: 'Pick a type first.' }),
+      F('pairs', 'Pairs well with', 'multi', { options: [...new Set([...Object.values(ING_PAIRS).flat(), ...ING_PAIRS._])], dep: 'type', depOpts: ING_PAIRS, depHint: 'Pick a type first.' }),
+      F('taste', 'Taste', 'multi', { options: ING_TASTES, keep: 1 }), F('season', 'In season', 'multi', { options: MONTHS, keep: 1, sugg: D => seasonGuess(D.name, D.type) }),
+      F('swap', 'Swap with', 'multi', { options: [...new Set(Object.values(ING_SWAPS).flat())], dep: 'type', depOpts: ING_SWAPS, depHint: 'Pick a type first.' }),
+      F('homemade', 'Homemade', 'check', { half: 1 }),
       F('location', 'Kept in', 'select', { options: ['Koelkast', 'Vriezer', 'Voorraadkast', 'Keukenkast', 'Fruitmand', 'Broodtrommel', 'Kelder / Berging', 'Overig'] }),
       F('stock', 'In stock', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('list', 'On grocery list', 'check', { half: 1 }),
       F('expires', 'Best before', 'date', { half: 1 }), F('frozen', 'Frozen on', 'date', { half: 1 }), F('portions', 'Portions', 'num', { half: 1 }), F('shop', 'Buy at', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('amount', 'How much is left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('staple', 'Basic: always keep in stock', 'check', { half: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }),
@@ -2615,13 +2745,88 @@ function cookFollow(rec, meal) {
   // once per dish and day: "I made this" and ticking the planned meal as eaten ask the same
   const d = meal?.date || today(), key = rec.id + '|' + d; if ((L.fuCook ||= new Set()).has(key)) return; L.fuCook.add(key);
   const ings = [].concat(rec.ingredients || []).map(i => L.byId[i]).filter(i => i && i.stock).slice(0, 6);
-  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => C.toast(`${i.name} is on your shopping list`));
+  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => swapToast(i, `${i.name} is on your shopping list`));
   const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
-  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: k ? '' : 'From your pantry. How much is left?', chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
+  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: [k ? '' : 'From your pantry. How much is left?', swapText(i)].filter(Boolean).join(' · '), chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
   const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
-  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
+  fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...homemadeCards(rec), ...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
 }
+
+/* Swap with: what can stand in for a pantry item that ran out. The first swap she has in stock, else one in her pantry, else the word she typed */
+function swapFor(i) {
+  const names = [].concat(i?.swap || []).filter(Boolean); if (!names.length) return null;
+  const pantry = recs('ingredients').filter(x => x.id !== i.id && !x.archived);
+  const find = n => { const k = norm(n); return pantry.filter(x => { const nm = norm(x.name || ''); return nm === k || (k.length > 2 && nm.includes(k)) || norm(ingType(x)) === k; }).sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0))[0]; };
+  const hits = names.map(n => ({ name: n, item: find(n) }));
+  return hits.find(h => h.item?.stock) || hits.find(h => h.item) || hits[0];
+}
+const swapName = s => s.item ? titleOf(s.item) : s.name;
+const swapText = i => { const s = swapFor(i); return s ? `Out? Swap with ${swapName(s)}` : ''; };
+// after "Used up": the toast says what to use instead, and opens it when it is in the pantry
+const swapToast = (i, msg) => { const s = swapFor(L.byId[i.id] || i); if (!s) return C.toast(msg); C.toast(`${msg} · Out? Swap with ${swapName(s)}`, s.item ? { label: 'Open', run: () => openRecord(s.item.id) } : undefined); };
+// on the grocery list, under something that is out
+const swapNote = i => { const s = !i.stock && swapFor(i); return s ? `<small class="altfor swapfor"${s.item ? ` data-act="open" data-id="${s.item.id}" role="link"` : ''}>🔁 Out? Swap with ${esc(swapName(s))}</small>` : ''; };
+
+/* Made at home: a recipe that makes something to keep (2 broden, 6 muffins, 4 potten) lands in the pantry as homemade after "I made this".
+   She picks how many and where; each place gets its own pantry item with a best-before date from Keeps for. Nothing is saved until she taps a place. */
+const breadish = rec => rec.category === 'Baking' || /brood|bread|\bbol|baguette|focaccia|muffin|cake|koek|cookie|wafel|scone|bagel/i.test([rec.name, rec.makesUnit].join(' '));
+async function homeToPantry(rec, parts) {
+  const name = titleOf(rec), t = today(), meal = /porti/.test(rec.makesUnit || ''), unit = meal ? 'portie' : 'stuks';
+  const cat = breadish(rec) ? 'Brood & bakkerij' : rec.makesUnit === 'potten' ? 'Blik & pot' : 'Restjes';
+  for (const [place, n] of parts) {
+    if (!(n > 0)) continue;
+    const frz = place === 'Vriezer', exp = frz ? addMonths(t, 3) : addDays(t, KEEP_DAYS[rec.keeps] || 3);
+    const ex = recs('ingredients').find(i => i.homemade && !i.archived && i.location === place && (i.recipe === rec.id || i.fromRecipe === rec.id || norm(i.name) === norm(name)));
+    const cnt = Math.round(((ex?.stock ? cntOf(ex) || 0 : 0) + n) * 100) / 100;
+    // portions of a meal in the freezer also show up as a ready meal
+    const data = { name, homemade: true, [meal ? 'recipe' : 'fromRecipe']: rec.id, location: place, stock: true, low: false, list: false, amount: cnt, unit, expires: exp,
+      ...(meal || frz ? { portions: cnt } : {}), ...(frz ? { frozen: t } : {}), ...(rec.photo && !ex?.photo ? { photo: rec.photo } : {}), ...(ex ? {} : { category: cat }) };
+    if (ex) await save(L.byId[ex.id] || ex, data); else await create('ingredients', data);
+  }
+}
+function homemadeCards(rec) {
+  const makes = num(rec.makes); if (!(makes > 0)) return [];
+  const u = rec.makesUnit || 'stuks', fresh = breadish(rec) ? 'Broodtrommel' : 'Koelkast'; let cnt = makes;
+  const done = parts => homeToPantry(rec, parts).then(() => C.toast(`🏡 ${parts.filter(p => p[1] > 0).map(([p, n]) => `${n} in the ${p.toLowerCase()}`).join(', ')}: in your pantry as homemade`));
+  return [
+    { t: '🧺 How many did you make?', sub: `The recipe makes ${makes} ${u}. Skip this when that is right.`, chips: [...[...new Set([1, 2, 3, 4, makes])].sort((a, b) => a - b).map(n => [`${n} ${u}`, () => { cnt = n; }]), ['Other…', () => { const v = num(prompt('How many did you make?', String(cnt))); if (v > 0) cnt = v; }]] },
+    { t: '📦 Where do they go?', sub: `Into your pantry as homemade, with a best-before date${rec.keeps ? ` (keeps for ${rec.keeps.toLowerCase()})` : ''}.`,
+      chips: [...HOME_PLACES.map(([p, e]) => [`${e} ${p}`, () => done([[p, cnt]])]),
+        ['✂️ Split with the freezer…', () => { const v = num(prompt(`How many of the ${cnt} go in the freezer? The rest go in the ${fresh.toLowerCase()}.`, String(Math.floor(cnt / 2)))); if (v == null || v < 0) return; const f = Math.min(cnt, v); return done([[fresh, cnt - f], ['Vriezer', f]]); }]] }
+  ];
+}
+
+/* cost per portion: from the last price of the pantry items linked to a recipe and the amount the recipe uses of a pack.
+   A pack size comes from the item's Amount ("500 g", "6 stuks"), its variant or its name; items without one are left out */
+const PACK_RE = /(\d+(?:[.,]\d+)?)\s*(kg|kilo|gram|gr|g|liter|ltr|l|cl|ml|stuks|stuk|st|x)(?![a-z])/i;
+function packOf(i) {
+  for (const s of [i.qty, i.variant, i.name]) {
+    const m = String(s || '').match(PACK_RE); if (!m) continue; const n = Number(m[1].replace(',', '.')), u = m[2].toLowerCase(); if (!(n > 0)) continue;
+    return /^k/.test(u) ? { g: n * 1000 } : /^(g|gr|gram)$/.test(u) ? { g: n } : /^(l|liter|ltr)$/.test(u) ? { g: n * 1000 } : u === 'cl' ? { g: n * 10 } : u === 'ml' ? { g: n } : { pc: n };
+  }
+  return null;
+}
+const costWords = s => norm(s || '').split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2);
+function costLineFor(lines, i) {
+  const nm = norm(i.name || ''), ty = ingType(i);
+  return lines.find(x => { const n = norm(x.n || ''); return n && nm && (n.includes(nm) || nm.includes(n)); }) || (ty ? lines.find(x => ingGuess(x.n) === ty) : null)
+    || lines.find(x => { const a = costWords(x.n); return costWords(i.name).some(w => a.includes(w)); });
+}
+function recCost(r) {
+  const ids = [].concat(r?.ingredients || []), items = ids.map(id => L.byId[id]).filter(i => i && num(i.price) > 0); if (!items.length) return null;
+  const lines = Array.isArray(r.ilines) && r.ilines.length ? r.ilines.filter(x => x && x.h == null && String(x.n || '').trim()) : parseText(r).lines.map(ilineParse).filter(x => x.n);
+  let sum = 0, n = 0;
+  for (const i of items) {
+    const x = costLineFor(lines, i), pk = packOf(i); if (!x || !pk) continue;
+    const u = String(x.u || '').toLowerCase(), q = qtyNum(x.q);
+    const part = u === 'snufje' || u === 'naar smaak' ? 0 : pk.pc ? (!u || /^stuk/.test(u)) && q != null ? q / pk.pc : null : (g => g != null ? g / pk.g : null)(nutriGrams(x, nutriFind(x.n) || []));
+    if (part == null) continue; sum += num(i.price) * Math.min(part, 20); n++;
+  }
+  if (!n || sum <= 0) return null;
+  return { whole: sum, per: sum / Math.max(1, num(r.servings) || 1), counted: n, total: ids.length };
+}
+const recCostLine = r => { const c = recCost(r); return c ? `<b>${eur(c.per)} per portion</b> · ${eur(c.whole)} whole recipe${c.counted < c.total ? ` <small>(from ${c.counted} of ${c.total} pantry items)</small>` : ''}` : ''; };
 
 async function put(kind, id, data) {
   data = stampWish(kind, id, applyRule(kind, id, data));
@@ -2837,7 +3042,7 @@ function leftSheet(id) {
   sh.addEventListener('click', e => {
     const b = e.target.closest('[data-pct]'); if (b) { p = b.dataset.v === '' ? null : Number(b.dataset.v); re(); store(); return; }
     const k = e.target.closest('[data-bk]'); if (k) { const cur = L.byId[id]; if (!cur) return; save(cur, { [bkKey(cur)]: Math.max(0, bkOf(cur) + Number(k.dataset.v)) }); re(); return; }
-    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) C.toast(pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'); }
+    if (e.target.closest('[data-lpused]')) { const cur = L.byId[id]; if (!cur) return; p = 0; const n = bkOf(cur), pa = leftPatch(cur, 0); save(cur, pa); C.closeSheet(); if (!n) { const msg = pa.list ? `${titleOf(cur)} is on your grocery list` : pa.low ? `Used up: ${titleOf(cur)} is on your running low list` : 'Used up'; cur.kind === 'ingredients' ? swapToast(cur, msg) : C.toast(msg); } }
   });
 }
 // a product tile looks like a closet piece: the whole photo on a soft stage, name and price under it
@@ -4681,7 +4886,7 @@ function ingTypeView(items, line, ctx) {
   if (fs) items = items.filter(r => (ingForm(r) || 'No form') === fs);
   if (!items.length) return kindSel + formBar + quiet('Nothing with this type and form.');
   // a row with its variant and form next to the name
-  const tagged = r => { const t = [ingVariant(r), ingForm(r)].filter(Boolean).join(' · '); return t ? line(r).replace('</b>', ` <span class="itag">${esc(t)}</span></b>`) : line(r); };
+  const tagged = r => { const t = [ingVariants(r).join(', '), ingForm(r)].filter(Boolean).join(' · '); return t ? line(r).replace('</b>', ` <span class="itag">${esc(t)}</span></b>`) : line(r); };
   const cats = new Map();
   for (const r of items) { const c = ingCat(r); if (!cats.has(c)) cats.set(c, new Map()); const t = ingType(r) || 'No type', m = cats.get(c); m.has(t) ? m.get(t).push(r) : m.set(t, [r]); }
   const ck = [...cats.keys()].sort((a, b) => ((ING_CAT_ORDER.indexOf(a) + 1) || 99) - ((ING_CAT_ORDER.indexOf(b) + 1) || 99) || a.localeCompare(b));
@@ -7437,7 +7642,7 @@ function groceryFill(fill) {
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
   const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -7775,7 +7980,8 @@ function openRecipe(r) {
     title: titleOf(r), wide: true,
     body: `<div class="lrecipe">${r.photo ? `<img referrerpolicy="no-referrer" class="lrimg" src="${esc(C.photoURL(r.photo))}" alt="" onerror="this.remove()">` : ''}
       <div class="lrbody">
-        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : ''].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
+        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : '', num(r.makes) ? `makes ${num(r.makes)} ${r.makesUnit || ''}`.trim() : '', r.keeps ? 'keeps ' + r.keeps.toLowerCase() : '', ...[].concat(r.labels || [])].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
+        ${recCost(r) ? `<p class="lmeta rcost">💶 ${recCostLine(r)}</p>` : ''}
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
@@ -10386,6 +10592,9 @@ function fieldGuess(kind, k, val, D, self) {
   // 2. her sort rules, then words the app knows
   if (kind === 'ftx' && k === 'name') put('category', ruleFor(val)?.category);
   if (kind === 'ingredients' && k === 'name') { const ty = ingGuess(val), cat = ty && Object.values(CAT_NL.ingredients).find(c => (ING_TYPES[c] || []).includes(ty)); if (cat) { put('category', cat); if ((out.category || D.category) === cat) put('type', ty); } }
+  // fresh produce: the months it is usually in season here, as a suggestion
+  if (kind === 'ingredients' && k === 'name') { const ms = seasonGuess(val, out.type || D.type || ingGuess(val)); if (ms.length && ms.length < 12) put('season', ms); }
+  if (kind === 'recipes' && k === 'name') { const ms = recSeasonGuess({ ...D, name: val }); if (ms.length && ms.length < 12) put('season', ms); }
   if (kind === 'beauty') {
     const by = k === 'brand' ? recs('beauty').filter(x => x.id !== self && norm(x.brand) === t && x.type) : [];
     const ty = k === 'name' ? BEAUTY_GUESS.find(([re]) => re.test(t))?.[1] : by.length && by.every(x => x.type === by[0].type) ? by[0].type : '';
@@ -10393,7 +10602,14 @@ function fieldGuess(kind, k, val, D, self) {
   }
   return Object.entries(out).slice(0, 3).map(([kk, v]) => ({ k: kk, v }));
 }
-const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.v}`; };
+const guessLabel = (kind, g) => { const f = KINDS[kind].fields.find(x => x.k === g.k); return `${f.label.split(' (')[0]}: ${f.type === 'rel' ? relName(g.v) : f.show ? f.show(g.v) : g.k === 'season' ? monthsTxt(g.v) : [].concat(g.v).join(', ')}`; };
+// months as short ranges: Jun to Apr, or Apr to Jun and Sep to Oct
+function monthsTxt(ms) {
+  const on = new Set([].concat(ms || []).map(m => MONTHS.indexOf(m)).filter(i => i >= 0)); if (!on.size) return ''; if (on.size === 12) return 'all year';
+  const start = [...Array(12).keys()].find(i => on.has(i) && !on.has((i + 11) % 12)), out = [];
+  for (let k = 0, i = start; k < 12; k++, i = (i + 1) % 12) if (on.has(i) && !on.has((i + 11) % 12)) { let j = i; while (on.has((j + 1) % 12) && (j + 1) % 12 !== i) j = (j + 1) % 12; out.push(i === j ? MONTHS[i] : `${MONTHS[i]} to ${MONTHS[j]}`); }
+  return out.join(', ');
+}
 const guessChip = (kind, k, gs) => gs.length ? `<button type="button" class="chip lguessb" data-guessok="${k}">✨ ${esc(gs.map(g => guessLabel(kind, g)).join(' · '))}? <b>✓</b></button><button type="button" class="iconbtn small lguessx" data-guessx="${k}" aria-label="Not this">✕</button>` : '';
 
 /* her own form: per kind, each field Show (in front), More (in the fold) or Hide, in her own order. Saved in
@@ -10699,7 +10915,7 @@ function openEditor(kind, id, preset = {}) {
     const pl = e.target.closest('[data-picklook]'); if (pl) { D.look = pl.dataset.picklook; drawPostKit(); return; }
     if (e.target.closest('[data-lookx]')) { delete D.look; drawPostKit(); return; }
     if (kind === 'posts' && e.target.closest('[data-opt="format"], [data-relpick="pillar"], [data-relx="pillar"]')) setTimeout(drawPostKit);
-    const dop = e.target.closest('[data-opt]'); if (dop) for (const df of (KINDS[kind]?.fields || []).filter(x => x.dep === dop.dataset.opt)) setTimeout(() => { const ok = (df.depOpts?.[D[df.dep]] || []).includes(D[df.k]) || recs(kind).some(r => r[df.dep] === D[df.dep] && r[df.k] === D[df.k]); if (D[df.k] && !ok) delete D[df.k]; redraw(df.k); });
+    const dop = e.target.closest('[data-opt]'); if (dop) for (const df of (KINDS[kind]?.fields || []).filter(x => x.dep === dop.dataset.opt)) setTimeout(() => { const ok = x => (df.depOpts?.[D[df.dep]] || []).includes(x) || recs(kind).some(r => r[df.dep] === D[df.dep] && [].concat(r[df.k] || []).includes(x)); if (Array.isArray(D[df.k])) D[df.k] = D[df.k].filter(ok); else if (D[df.k] && !ok(D[df.k])) delete D[df.k]; redraw(df.k); });
   });
   sh.addEventListener('click', e => {
     if (e.target.closest('[data-iladd], [data-iladdh]')) { const h = !!e.target.closest('[data-iladdh]'); D.ilines = [...(D.ilines || []), h ? { h: '' } : { q: '', u: '', n: '', note: '' }]; redraw('ilines'); sh.querySelector(`[data-il="${D.ilines.length - 1}"][data-ik="${h ? 'h' : 'q'}"]`)?.focus(); return; }
@@ -10799,7 +11015,7 @@ function openEditor(kind, id, preset = {}) {
         const out = {}; for (const [k, v] of Object.entries(D)) if (!k.startsWith('_') && v !== '' && v != null && !(Array.isArray(v) && !v.length && !['amDays', 'pmDays'].includes(k))) out[k] = v;
         if (out.name) out.name = String(out.name).trim();
         if (kind === 'ingredients' && !out.type && ingGuess(out.name)) out.type = ingGuess(out.name);
-        if (kind === 'ingredients') { if (!out.form && ingForm(out)) out.form = ingForm(out); if (!out.variety && ingVariant(out)) out.variety = ingVariant(out); }
+        if (kind === 'ingredients') { if (typeof out.variety === 'string') out.variety = [out.variety]; if (!out.form && ingForm(out)) out.form = ingForm(out); if (![].concat(out.variety || []).filter(Boolean).length && ingVariant(out)) out.variety = [ingVariant(out)]; }
         if (kind === 'recipes') recipeBeforeSave(out);
         if (kind === 'ftx') await buysBeforeSave(out);
         // a receipt photo with no products yet: the night round reads it into products and prices
