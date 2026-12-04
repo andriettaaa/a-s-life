@@ -2115,7 +2115,7 @@ const SECTIONS = [
       ['fit/routine', 'Routine', P.list, 'body', 'train'], ['fit/log', 'Logbook', P.pen, 'body', 'train'], ['fit/workouts', 'Workouts', P.run, 'body', 'train'], ['fit/library', 'Videos', P.star, 'body', 'train'], ['fit/plans', 'Plans', P.list, 'body', 'train'], ['fit/exercises', 'Exercises', P.dumbbell, 'body', 'train'], ['fit/fgoals', 'Goals', P.target, 'body', 'train'], ['fit/body', 'Body', P.scale, 'body', 'train'], ['fit/stats', 'Analysis', P.trend, 'body', 'train'], ['fit/res', 'Resources', P.book, 'body', 'train'], ['fit/gear', 'Gear', P.box, 'body', 'train'],
       ['care/beauty', 'Products', P.drop, 'body', 'beauty'], ['care/skin', 'Skincare', P.flask, 'body', 'beauty'], ['care/skinmonth', 'Month', P.calendar, 'body', 'beauty'], ['care/skinstats', 'Skin stats', P.trend, 'body', 'beauty'], ['care/skinres', 'Resources', P.book, 'body', 'beauty'], ['care/hair', 'Hair', P.drop, 'body', 'beauty'], ['care/nails', 'Nails', P.sparkle, 'body', 'beauty'], ['care/perfume', 'Perfume', P.star, 'body', 'beauty'], ['care/diary', 'Skin diary', P.camera, 'body', 'beauty'], ['care/bdeals', 'Deals', P.tag, 'body', 'beauty'], ['body/stats', 'Analysis', P.trend, 'body'],
       ['plan/plans', 'Overview', P.grid, 'plans'], ['care/trips', 'Trips', P.plane, 'plans'], ['care/docs', 'Documents', P.doc, 'plans'], ['care/ideas', 'Ideas', P.star, 'plans'], ['care/saved', 'Saved links', P.link, 'plans'], ['care/gifts', 'Gifts', P.gift, 'plans'], ['plan/planstats', 'Analysis', P.trend, 'plans'],
-      ['wish/today', 'Overview', P.grid, 'wish'], ['wish/inbox', 'Inbox', P.inbox, 'wish'], ['wish/master', 'Master', P.heart, 'wish'], ['wish/orders', 'Orders', P.box, 'wish'], ['wish/stats', 'Analysis', P.trend, 'wish'], ['weekplan', 'Plan my week', P.list], ['reports', 'Reports', P.trend], ['todo', 'To do', P.check]] },
+      ['wish/today', 'Overview', P.grid, 'wish'], ['wish/other', 'Other wishes', P.heart, 'wish'], ['wish/inbox', 'Inbox', P.inbox, 'wish'], ['wish/master', 'Master', P.heart, 'wish'], ['wish/orders', 'Orders', P.box, 'wish'], ['wish/stats', 'Analysis', P.trend, 'wish'], ['weekplan', 'Plan my week', P.list], ['reports', 'Reports', P.trend], ['todo', 'To do', P.check]] },
   { key: 'kitchen', label: 'Kitchen', icon: P.pot, tile: kitchenTile,
     groups: { food: ['Food', P.book], shop: ['Shop', P.cart] },
     views: [['today', 'Overview', P.grid], ['recipes', 'Recipes', P.book, 'food'], ['meals', 'Meal plan', P.calendar, 'food'], ['foodlog', 'Food log', P.pen, 'food'], ['drinks', 'Drinks', P.drop, 'food'], ['cooked', 'Cooking log', P.camera, 'food'], ['pantry', 'Pantry', P.jar, 'food'], ['groceries', 'Groceries', P.cart, 'shop'], ['deals', 'Deals', P.tag, 'shop'], ['gear', 'Gear', P.spoon, 'shop'], ['shops', 'Shops', P.house, 'shop'], ['stats', 'Analysis', P.trend], ['todo', 'To do', P.check]] },
@@ -2149,7 +2149,7 @@ const NAV_FIX = {
     order: ['overview', 'care/checkin', 'care/journal', 'care/habits', 'care/growth', 'care/discover', 'care/learn', 'today', 'care/vision', 'care/mindful', 'care/learned',
       'care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/hair', 'care/nails', 'care/bodycare', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'care/perfume', 'care/beauty', 'body/clean', 'care/bdeals',
       'care/routines', 'fit/routine', 'fit/log', 'fit/workouts', 'fit/library', 'fit/plans', 'fit/exercises', 'fit/fgoals', 'fit/body', 'fit/gear', 'fit/res', 'care/skinres',
-      'wish/inbox', 'wish/master', 'wish/orders', 'care/trips', 'care/docs', 'care/ideas', 'care/saved', 'care/gifts'],
+      'wish/other', 'wish/inbox', 'wish/master', 'wish/orders', 'care/trips', 'care/docs', 'care/ideas', 'care/saved', 'care/gifts'],
     set: { 'today': ['My year', 'mind', 'visie'], 'care/vision': ['Vision board', 'mind', 'visie'], 'care/checkin': ['Check-in', 'mind', 'dagboek'], 'care/journal': ['Writing', 'mind', 'dagboek'], 'care/habits': ['Habits', 'mind'], 'care/mindful': ['Mindfulness', 'mind'],
       'care/growth': ['Goals', 'mind', 'groei'], 'care/learn': ['Learning', 'mind', 'groei'], 'care/discover': ['Self discovery', 'mind', 'groei'],
       'care/sleep': ['Sleep'], 'body/clean': ['Smoke-free'], 'care/health': ['Health'], 'care/cycle': ['Cycle'], 'care/supplements': ['Supplements'],
@@ -2267,6 +2267,7 @@ const PAGES = {
   'social/projects': { title: 'Projects', segs: [{ kind: 'projects' }] },
   'social/today': { render: socialToday, adds: ['tasks', 'projects', 'posts', 'cideas', 'stips', 'deals', 'sgoals'] },
   'wish/today': { render: wishToday, adds: ['wishes', 'winbox'] },
+  'wish/other': { render: wishOther, adds: ['wishes', 'winbox'] },
   'wish/master': { title: 'All wishes', segs: [{ key: 'all', label: 'Everything', kind: 'wishes', fill: masterFill, tools: false }, { kind: 'wishes', label: 'Other wishes' }] },
   'wish/inbox': { render: inboxPage, adds: ['winbox'] },
   'care/saved': { title: 'Saved links', segs: [{ kind: 'inbox', fill: savedFill, tools: false }, { kind: 'reslinks', label: 'Resources' }] },
@@ -8914,6 +8915,80 @@ function wishToday(host) {
   <div class="wrow2">${panel('Brands and shops', bs)}</div>
   <div class="wtables">${groups.map(([src]) => { const list = all.filter(w => w.source === src).sort((a, b) => (a.since || '9').localeCompare(b.since || '9')), page = list[0].page; return `<section class="panel wtable" style="--n:${Math.min(6, list.length)};--m:${Math.min(3, list.length)}"><div class="lph3"><h3>${esc(src)}</h3><button class="chip link" data-act="wishgo" data-v="${esc(page)}" data-src="${esc(src)}">All ${list.length} →</button></div><div class="lgrid wgrid">${list.slice(0, 6).map(w => `<div class="wcard">${prodCard(w.closet ? w : { ...L.byId[w.id] }, w.closet ? 'openitem' : 'open')}${recs('faccounts').length ? `<button class="chip wbuy" data-wact="buy" data-kind="${w.kind}" data-id="${esc(w.id)}">Bought</button>` : ''}</div>`).join('')}</div></section>`; }).join('')}</div>`;
 }
+/* ---------- Other wishes (DESIGN.md › Whole-app redesign › Wishes): clothes live in Closet › Wishes, everything else (tech, home, books ...)
+   apart here under Sections › Wishes. The two lists link to each other at the top. Inbox, all wishes, orders and analysis stay one tap away. ---------- */
+const woLive = () => recs('wishes').filter(r => WISHY.wishes(r));
+const woGone = () => recs('wishes').filter(r => !WISHY.wishes(r)).sort((a, b) => (b.wishOutOn || '').localeCompare(a.wishOutOn || '') || (b.created || 0) - (a.created || 0));
+const woSince = r => r.since || (r.created ? iso(new Date(r.created)) : '');
+const woPct = (from, to) => Math.max(1, Math.round(100 * (from - to) / from));
+// what the price is doing, only from what the app already knows: your target, the weekly price check, this week's deals and the was-price
+function woDrop(r) {
+  const p = num(r.price), live = WISHY.wishes(r), hit = live ? atPrice(r) : null;
+  if (hit) return { cls: 'whit', badge: 'Your price', line: `${fEur0(hit.price)} · ${hit.where}` };
+  const now = num(r.nowPrice); if (live && p && now != null && now > 0 && now < p) return { cls: 'wdn', badge: `−${woPct(p, now)}%`, line: `now ${eur(now)}, was ${eur(p)}` };
+  const deal = live && p ? wishDeals(r).filter(d => num(d.price) < p).sort((a, b) => num(a.price) - num(b.price))[0] : null;
+  if (deal) return { cls: 'wdn', badge: `−${woPct(p, num(deal.price))}%`, line: `${eur(num(deal.price))} at ${deal.store || 'a shop'}` };
+  const was = num(r.origPrice); if (p && was && was > p) return { cls: 'wdn', badge: `−${woPct(was, p)}%`, line: `was ${eur(was)}` };
+  return null;
+}
+function woCard(r) {
+  const ph = photoOf(r), p = num(r.price), d = woDrop(r), live = WISHY.wishes(r), since = woSince(r), days = since ? daysSince(since) : null;
+  const left = live ? wishWaitLeft(r) : null, full = num(r.wait) ?? WAIT_DAYS * 24;
+  const tag = !live ? `<span class="wotag out">${r.status === 'Bought' || r.wishOut === 'bought' ? 'Bought' : 'Let go'}</span>`
+    : left != null && left > 0 ? `<span class="wowait" title="${esc(`decide in ${left} h`)}"><i style="width:${Math.min(100, Math.max(4, Math.round(100 * (1 - left / full))))}%"></i></span><small class="wosm">decide in ${left >= 48 ? Math.ceil(left / 24) + ' days' : left + ' h'}</small>`
+    : days != null && days >= 7 ? `<span class="wotag">waited ${plural(days, 'day')}</span>` : days != null ? `<small class="wosm">new</small>` : '';
+  const q = norm([titleOf(r), r.brand, r.shop, r.type, r.category, r.color].filter(Boolean).join(' '));
+  return `<div class="wocard${live ? '' : ' gone'}" data-woq="${esc(q)}">
+    <button type="button" class="wophoto" data-act="open" data-id="${r.id}" aria-label="${esc(titleOf(r))}">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${d ? `<span class="wobadge ${d.cls}">${esc(d.badge)}</span>` : ''}${r.planBuy && live ? `<span class="woplan">${svg(P.calendar)}${esc(shortDate(r.planBuy))}</span>` : ''}</button>
+    <button type="button" class="wofav" data-act="wofav" data-id="${r.id}" aria-pressed="${!!r.fav}" aria-label="${r.fav ? 'Remove from favourites' : 'Favourite'}">${svg(P.heart)}</button>
+    <button type="button" class="wometa" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc([r.shop || r.brand, p ? eur(p) : ''].filter(Boolean).join(' · '))}</span>${d ? `<span class="woline ${d.cls}">${esc(d.line)}</span>` : ''}${tag}</button></div>`;
+}
+const woOrder = (l, s) => [...l].sort(s === 'rank' ? (a, b) => (num(a.rank) || 999) - (num(b.rank) || 999) || woSince(b).localeCompare(woSince(a)) : s === 'old' ? (a, b) => (woSince(a) || '9').localeCompare(woSince(b) || '9') : s === 'price' ? (a, b) => (num(b.price) || 0) - (num(a.price) || 0) : s === 'drop' ? (a, b) => (woDrop(b) ? 1 : 0) - (woDrop(a) ? 1 : 0) || woSince(b).localeCompare(woSince(a)) : (a, b) => woSince(b).localeCompare(woSince(a)) || (b.created || 0) - (a.created || 0));
+// the other list as a card with a few photos: from clothes to the rest and back
+function woSwap(title, sub, photos, go) {
+  return `<button type="button" class="woswap" data-act="go" data-v="${go}"><span class="wothumbs">${photos.slice(0, 3).map(ph => `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><span class="wosw"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="rd-btn woopen">Open</span></button>`;
+}
+function wishOther(host) {
+  const u = uiOf('wish/other'), live = woLive(), clothes = C.closetWish?.() || [];
+  const cats = [...new Set(live.map(r => r.category || 'Other'))].sort((a, b) => WISH_CATS.indexOf(a) - WISH_CATS.indexOf(b));
+  if (u.cat && !cats.includes(u.cat)) u.cat = '';
+  if (!u.wsort || (u.wsort === 'drop' && !live.some(woDrop))) u.wsort = live.some(r => num(r.rank)) ? 'rank' : 'new';
+  const list = woOrder(live.filter(r => !u.cat || (r.category || 'Other') === u.cat), u.wsort), gone = woGone();
+  const total = fSum(live, 'price'), drops = live.filter(woDrop).length, saved = fSum(wishHistory().filter(h => h.out === 'dropped'), 'price');
+  const inboxN = inboxOpen().length, way = recs('orders').filter(r => ['Ordered', 'Shipped'].includes(r.status || 'Ordered')).length;
+  const others = allWishes().filter(w => !w.closet && w.kind !== 'wishes'), groups = [...new Set(others.map(w => w.source))].map(s => [s, others.filter(w => w.source === s)]);
+  const links = [['wish/inbox', 'Inbox', P.inbox, inboxN ? `${inboxN} to check` : 'links to sort'], ['wish/master', 'All wishes', P.heart, 'moodboard, this or that'], ['wish/orders', 'Orders', P.box, way ? `${way} on the way` : 'online orders'], ['wish/stats', 'Analysis', P.trend, 'bought and let go'], ['wish/today', 'Overview', P.grid, 'money per list']];
+  host.innerHTML = `<div class="viewhead"><h1>Other wishes</h1><span class="sub">${live.length ? `${plural(live.length, 'wish', 'wishes')}${total ? ` · ${eur(total)} together` : ''}` : 'Tech, home, books and more'}</span></div>
+  <div class="wopage">
+    ${live.length ? `<div class="rd-nums wonums"><div class="rd-num"><b>${live.length}</b><small>${live.length === 1 ? 'wish' : 'wishes'} on your list</small></div><div class="rd-num"><b>${fEur0(Math.round(total))}</b><small>all together</small></div>${drops ? `<button type="button" class="rd-num" data-act="wosort" data-v="drop"><b>${drops}</b><small>price ${drops === 1 ? 'drop' : 'drops'}</small></button>` : `<div class="rd-num"><b>${fEur0(Math.round(saved))}</b><small>saved by letting go</small></div>`}</div>` : ""}
+    <div class="wishtop">${woSwap(`Clothing wishes · ${clothes.length}`, 'In your closet › Wishes', clothes.filter(w => w.photo).map(w => w.photo), 'wishlist')}
+    ${stillWantCard()}</div>
+    ${live.length ? `<div class="wotools"><label class="search wosearch">${svg(P.search)}<input type="search" data-woq-in placeholder="Search ${plural(live.length, 'wish', 'wishes')}" aria-label="Search wishes" value="${esc(u.q || '')}"></label>
+      <div class="seg wosort" role="group" aria-label="Sort">${[['rank', 'My order'], ['new', 'Newest'], ['old', 'Longest'], ['price', 'Price'], ...(drops ? [['drop', 'Drops']] : [])].map(([k, l]) => `<button type="button" data-act="wosort" data-v="${k}" aria-pressed="${u.wsort === k}">${l}</button>`).join('')}</div></div>` : ''}
+    ${cats.length > 1 ? `<div class="rd-chips wochips">${['', ...cats].map(c => `<button type="button" class="chip" data-act="wocat" data-v="${esc(c)}" aria-pressed="${(u.cat || '') === c}">${esc(c || 'All')} <span class="n">${live.filter(r => !c || (r.category || 'Other') === c).length}</span></button>`).join('')}</div>` : ''}
+    ${list.length ? `<div class="wogrid" data-wogrid>${list.map(woCard).join('')}</div><p class="lnone" data-wonone hidden>No wishes match. Try another word.</p>`
+      : `<div class="rd-card woempty"><span class="woemic">${svg(P.heart)}</span><b>Nothing on this list yet</b><p class="lnone">Paste a link from any shop: the photo, name, price and shop fill themselves. Clothes go to your closet wishes.</p><div class="rd-btns"><button type="button" class="btn primary" data-act="new" data-v="wishes">Add a wish</button><button type="button" class="btn" data-act="go" data-v="wish/inbox">Open the inbox</button></div></div>`}
+    ${list.length ? `<div class="woadd"><button type="button" class="btn" data-act="new" data-v="wishes">${svg(P.plus)} Add a wish</button>${gone.length ? `<button type="button" class="chip" data-act="wogone" aria-pressed="${!!u.gone}">Bought and let go · ${gone.length}</button>` : ''}</div>` : ''}
+    ${u.gone && gone.length ? `<p class="rd-lab">Bought and let go</p><div class="wogrid">${gone.map(woCard).join('')}</div>` : ''}
+    <p class="rd-lab">Wishes, one tap away</p>
+    <div class="wolinks">${links.map(([go, l, ic, s]) => `<button type="button" class="rd-tile wolink" data-act="go" data-v="${go}"><span class="woic">${svg(ic)}</span><b>${esc(l)}</b><small>${esc(s)}</small></button>`).join('')}</div>
+    ${groups.length ? `<p class="rd-lab">Also on your wishlists</p><div class="rd-rows wogroups">${groups.map(([s, l]) => `<button type="button" class="rd-row" data-act="wishgo" data-v="${esc(l[0].page)}" data-src="${esc(s)}"><span class="rd-ic">${l.find(w => w.photo) ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(l.find(w => w.photo).photo))}" alt="" loading="lazy" onerror="this.remove()">` : svg(P.heart)}</span><span class="rd-m"><b>${esc(s)} · ${l.length}</b><span>${esc(l.slice(0, 3).map(w => w.name).join(', '))}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
+  </div>`;
+  if (u.q) woFilter(host, u.q);
+}
+function woFilter(root, q) {
+  const w = norm(q).split(/\s+/).filter(Boolean); let n = 0;
+  root.querySelectorAll('[data-wogrid] [data-woq]').forEach(c => { const on = w.every(x => c.dataset.woq.includes(x)); c.hidden = !on; if (on) n++; });
+  const none = root.querySelector('[data-wonone]'); if (none) none.hidden = !!n;
+}
+document.addEventListener('input', e => { const i = e.target.closest?.('[data-woq-in]'); if (!i || !C) return; uiOf('wish/other').q = i.value; woFilter(i.closest('.wopage') || document, i.value); });
+// the Wishes quick button: clothes (in the closet) or the other wishes, with a few photos of each
+function wishChooser() {
+  const cl = C.closetWish?.() || [], ot = woLive();
+  const face = (title, sub, photos, go) => `<button type="button" class="wochoose" data-wochoose="${go}"><span class="wochph">${photos.slice(0, 2).map(ph => `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" onerror="this.remove()">`).join('') || `<span class="woemic">${svg(P.heart)}</span>`}</span><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
+  const sh = C.sheet({ title: 'Wishes', body: `<div class="wochooser">${face(`Clothes · ${cl.length}`, 'In your closet', cl.filter(w => w.photo).map(w => w.photo), 'wishlist')}${face(`Other wishes · ${ot.length}`, 'Tech, home and more', ot.map(photoOf).filter(Boolean), 'wish/other')}</div>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-wochoose]'); if (!b) return; C.closeSheet(); C.go(b.dataset.wochoose); });
+}
 function wishFromInbox(r) {
   const link = /^https?:/.test(r.name || '') ? r.name : '';
   save(r, { status: 'Done' });
@@ -12720,6 +12795,10 @@ document.addEventListener('click', async e => {
     case 'mday': mealDay(d.v); break;
     case 'mealclean': mealClean(); break;
     case 'mallsrc': uiOf('wish/master').allSrc = d.v; C.render(); break;
+    case 'wosort': uiOf('wish/other').wsort = d.v; C.render(); break;
+    case 'wocat': uiOf('wish/other').cat = d.v; C.render(); break;
+    case 'wogone': { const u = uiOf('wish/other'); u.gone = !u.gone; C.render(); break; }
+    case 'wofav': { const r = L.byId[d.id]; if (r) await save(r, { fav: !r.fav }); break; }
     case 'mview': uiOf('wish/master').mview = d.v; C.render(); break;
     case 'totgo': thisOrThat(); break;
     case 'wmopen': { const w = allWishes().find(x => x.id === d.id); if (!w) break; if (w.closet) C.openItem?.(w.id); else openRecord(w.id); break; }
@@ -21109,6 +21188,10 @@ return {
   // everything the Inbox asks her to check (suggestions, plan suggestions, links, purchases): the badge in the bottom bar
   inboxCount: () => inboxCount(),
   inboxItems: () => { try { return C && L.status === 'ok' ? inboxItems().map(({ key, grp, tab, title }) => ({ key, grp, tab, title })) : []; } catch { return []; } },
+  // Wishes (redesign): the quick-button choice, the other wishes for the closet's link card, and the price-drop line per wish
+  wishChooser: () => { try { if (C) wishChooser(); } catch (e) { console.error(e); } },
+  otherWishes: () => { try { return C && L.status !== 'loading' ? woLive().map(r => ({ id: r.id, name: titleOf(r), photo: photoOf(r) || '', price: num(r.price) || 0 })) : []; } catch { return []; } },
+  stillWant: () => { try { return C ? stillWantCard() : ''; } catch (e) { console.error(e); return ''; } },
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : IC[n] ? svg(IC[n]) : '',
   // one part's card for 'Your top 4' on Today
