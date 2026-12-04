@@ -648,6 +648,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 <link rel="stylesheet" href="rd.css">
 <link rel="stylesheet" href="rd-board.css">
 <link rel="stylesheet" href="rd-care.css">
+<link rel="stylesheet" href="rd-closet.css">
 <link rel="stylesheet" href="rd-home-social.css">
 <link rel="stylesheet" href="rd-kitchen.css">
 <link rel="stylesheet" href="rd-mind-admin-trips.css">
@@ -1367,6 +1368,7 @@ function render() {
   if (!host || host.dataset.view !== S.view) {
     host?.remove(); host = document.createElement('div'); host.id = 'viewHost'; host.dataset.view = S.view; m.appendChild(host);
   }
+  closetTop(m, host);
   if (isSecSettings(S.view)) renderSettings(host);
   else if (isLife(S.view)) window.LIFE.render(host, S.view);
   else if (SHELL_VIEWS.includes(S.view)) window.RDSHELL?.page(host, S.view);
@@ -1790,7 +1792,21 @@ function renderRail(host) {
   const view = S.view, f = FV();
   if (!host.dataset.built) {
     host.dataset.built = '1';
-    host.innerHTML = `
+    // Pieces (DESIGN.md › Closet): search and a Filters button; sort, view and filter by fold away, the category chips stay
+    if (view === 'closet') host.innerHTML = `<div id="trayHost"></div>${window.LIFE?.listSpent?.('closet') || ''}
+      <div class="clwrap closet rdc"><div class="cltools"><div class="clbar">
+        <div class="search">${I.search}<input id="q" type="search" placeholder="Search pieces" aria-label="Search name, brand, size, article no., tag"></div>
+        <button type="button" class="clfbtn" data-clfold aria-expanded="${!!S.clFold}">${CLI.filter}<span>Filters</span><i class="clfn" hidden></i>${I.down}</button></div>
+        <div class="clfold" id="clFold" ${S.clFold ? '' : 'hidden'}>
+          <div class="clfcol"><span class="rd-lab">Sort</span><div class="chips" id="clSort"></div></div>
+          <div class="clfcol"><span class="rd-lab">View</span><div class="seg cview" role="group" aria-label="View">${[['grid', 'Photo grid'], ['shelves', 'Shelves'], ['rail', 'Rail']].map(([k, l]) => `<button type="button" data-cview="${k}" aria-pressed="${closetView() === k}">${l}</button>`).join('')}</div></div>
+          <div class="clfcol wide"><span class="rd-lab">Filter by</span><div class="chips facets" id="facetTabs" role="group" aria-label="Filter by"></div><div class="chips" id="facetVals" role="group"></div></div>
+          <div class="clfoot"><button type="button" class="btn" data-selmode>Select</button><span class="spacer"></span><button type="button" class="btn" data-clearall>Clear</button></div>
+        </div></div>
+        <div class="chips clchips" id="catChips" role="group" aria-label="Category"></div><div id="activeF" hidden></div><span id="railSub" hidden></span>
+        <div id="railGrid"></div></div>
+      <nav class="clstatsnav"><button type="button" class="statslink" data-view="stats">${lico('trend')}<b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>`;
+    else host.innerHTML = `
       ${view === 'closet' ? '<div id="trayHost"></div>' : ''}
       <div class="viewhead"><h1>${view === 'wishlist' ? 'Wishes' : 'Closet'}</h1><span class="sub" id="railSub"></span></div>${view === 'wishlist' ? '<div id="wishTop" class="wishtop"></div>' : window.LIFE?.listSpent?.('closet') || ''}
       <div class="clwrap ${view}"><aside class="clside">${view === 'closet' ? '<div class="story ofhost" id="ofHost"></div><p class="wxline" id="wxLine" hidden></p>' : ''}<div id="clStats"></div></aside>
@@ -1807,10 +1823,12 @@ function renderRail(host) {
       <div id="railGrid"></div></div>${view === 'closet' ? '<nav class="clstatsnav"><button type="button" class="statslink" data-view="stats"><span>📊</span><b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>' : ''}`;
     const q = $('#q', host); q.value = f.q;
     q.addEventListener('input', () => { f.q = q.value; fillRail(host); });
-    const so = $('#sort', host); so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
-    so.addEventListener('change', () => { f.sort = so.value; pref.set('sort:' + view, so.value); fillRail(host); });
+    const so = $('#sort', host); if (so) { so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
+    so.addEventListener('change', () => { f.sort = so.value; pref.set('sort:' + view, so.value); fillRail(host); }); }
     host.addEventListener('click', async e => {
       const t = e.target;
+      if (t.closest('[data-clfold]')) { S.clFold = !S.clFold; $('#clFold', host).hidden = !S.clFold; t.closest('[data-clfold]').setAttribute('aria-expanded', S.clFold); return; }
+      const csb = t.closest('[data-clsort]'); if (csb) { f.sort = csb.dataset.clsort; pref.set('sort:' + view, f.sort); return fillRail(host); }
       const hf = t.closest('[data-cfav]'); if (hf) { e.stopPropagation(); e.preventDefault(); const x = S.byId[hf.dataset.cfav]; if (!x) return; const on = !x.fav; hf.textContent = on ? '♥' : '♡'; hf.setAttribute('aria-pressed', on); await DB.put('items', x.id, { ...noId(x), fav: on, updated: Date.now() }); return; }
       if (t.closest('[data-selmode]') || t.closest('[data-rseldone]')) { S.rsel = S.rsel ? null : new Set(); return fillRail(host); }
       if (t.closest('[data-wfold]')) { const w = host.querySelector('.clwrap'), on = !w.classList.contains('fopen'); w.classList.toggle('fopen', on); t.closest('[data-wfold]').setAttribute('aria-expanded', on); return; }
@@ -1882,6 +1900,16 @@ function fillRail(host) {
   const live = view === 'wishlist' ? base : S.items.filter(inCloset);
   const total = live.reduce((a, i) => a + (Number(i.price) || 0), 0);
   const ofh = $('#ofHost', host); if (ofh) { ofh.innerHTML = outfitBlock(); if (!ofh.dataset.wired) { ofh.dataset.wired = '1'; ofh.addEventListener('click', e => { if (ofClick(e)) return; const d = e.target.closest('[data-overday]'); if (d) openDay(d.dataset.overday); }); } }
+  // Pieces: the active filters as chips in front of the categories (Black ×), the rest folds away behind Filters
+  if (view === 'closet') {
+    $('#activeF', host).hidden = true;
+    const cc = $('#catChips', host), ed = $('[data-editcats]', cc);
+    cc.insertAdjacentHTML('afterbegin', active.map(a => `<button class="chip on" data-unf="${a.fc.k}" data-fval="${esc(a.v)}" aria-label="Remove filter ${esc(a.label)}">${a.fc.k === 'colors' ? `<i class="dot" style="background:${swatchBg(a.label)}"></i>` : ''}${esc(a.label)} ×</button>`).join('') + (f.showGone ? '<button class="chip on" data-gone>Sold &amp; donated ×</button>' : ''));
+    if (ed) cc.appendChild(ed);
+    const so = $('#clSort', host); if (so) so.innerHTML = SORTS.closet.map(([k, l]) => `<button type="button" class="chip" data-clsort="${k}" aria-pressed="${f.sort === k}">${l}</button>`).join('');
+    const n = active.length + (f.showGone ? 1 : 0), fb = $('[data-clfold]', host); if (fb) { fb.classList.toggle('on', !!n); const i = fb.querySelector('.clfn'); i.hidden = !n; i.textContent = n; }
+    $('#q', host).placeholder = live.length ? `Search ${live.length} pieces` : 'Search pieces';
+  }
   $('#railSub', host).textContent = view === 'wishlist' && f.showGone ? `${base.length} archived · no longer wanted` : live.length ? (view === 'wishlist' ? `${live.length} pieces${total > 0 ? ` · ${eur0(total)} in total` : ''}` : `${live.length} pieces${total > 0 ? ` · ${eur0(total)} on the rail` : ''}`) : '';
   if (view === 'wishlist') { wishTop(host); const qi = $('#q', host); if (qi) qi.placeholder = f.showGone ? 'Search the archive' : !base.length ? 'Search wishes' : `Search ${base.length} ${base.length === 1 ? 'wish' : 'wishes'}`;
     const nb = host.querySelector('[data-wfold] .n'), nf = active.length + (f.sort !== 'new' ? 1 : 0) + (f.showGone ? 1 : 0); if (nb) { nb.hidden = !nf; nb.textContent = nf; } }
@@ -1922,6 +1950,150 @@ function emptyWishlist() {
   return `<div class="empty">${HANGER}<h2>Nothing on your wishlist yet</h2>
     <p>Add pieces you're thinking about. When you buy one, tap "I bought it" and it moves into your closet with its photo and details.</p>
     <button class="btn primary" data-add>${I.plus} Add to wishlist</button></div>`;
+}
+
+/* ---------- closet top (DESIGN.md › Whole-app redesign › Closet) ----------
+   Pieces, Outfits, Wishes and Trips share one top: three numbers and a slide toggle. The clothing wishes are the wishlist view. */
+const CL_TABS = [['closet', 'Pieces'], ['outfits', 'Outfits'], ['wishlist', 'Wishes'], ['trips', 'Trips']];
+const CLI = {
+  refresh: icon('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  filter: icon('<path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
+};
+function closetNums() {
+  const mine = S.items.filter(i => inCloset(i) && !isInbox(i) && !isWishAll(i)), t = today(), m0 = t.slice(0, 8) + '01', old = addDaysIso(t, -90);
+  const bags = mine.filter(i => catKey(i.cat) === 'bags').length, log = hasWearLog();
+  return { n: mine.length, bags, worn: mine.filter(i => (S.lastWorn[i.id] || '') >= m0).length, idle: log ? mine.filter(i => S.lastWorn[i.id] ? S.lastWorn[i.id] < old : !(csOwnedSince(i) >= old)).length : null };
+}
+function closetTopHTML() {
+  const n = closetNums();
+  return `<div class="viewhead cltoph"><h1>Closet</h1></div>
+    <div class="rd-nums clnums">
+      <button type="button" class="rd-num" data-clnum="all"><b>${n.n}</b><small>pieces${n.bags ? ` · ${n.bags} bags` : ''}</small></button>
+      <button type="button" class="rd-num" data-clnum="worn"><b>${n.worn}</b><small>worn this month</small></button>
+      <button type="button" class="rd-num" data-clnum="idle"><b>${n.idle ?? '–'}</b><small>${n.idle == null ? 'log what you wear' : 'waiting 90 days, wear one?'}</small></button>
+    </div>
+    <div class="seg cltabs" role="group" aria-label="Closet">${CL_TABS.map(([k, l]) => `<button type="button" data-cltab="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('')}</div>`;
+}
+// the top sits right above the page itself, so every closet page keeps its own render
+function closetTop(m, host) {
+  let ct = $('#clTop');
+  if (!CL_TABS.some(x => x[0] === S.view)) { ct?.remove(); return; }
+  if (!ct) { ct = document.createElement('div'); ct.id = 'clTop'; ct.className = 'cltop'; }
+  if (ct.nextElementSibling !== host) host.before(ct);
+  ct.innerHTML = closetTopHTML();
+}
+document.addEventListener('click', e => {
+  const tb = e.target.closest('#clTop [data-cltab]'); if (tb) { if (tb.dataset.cltab !== S.view) go(tb.dataset.cltab); return; }
+  const nb = e.target.closest('#clTop [data-clnum]'); if (!nb) return;
+  const k = nb.dataset.clnum, f = S.fv.closet;
+  if (k === 'worn') return go('stats');
+  Object.assign(f, { cat: 'All', q: '', sel: {}, showGone: false }); if (k === 'idle' && hasWearLog()) { f.sort = 'idle'; toast('Longest not worn first'); }
+  if (S.view === 'closet') { $('#main').innerHTML = ''; render(); window.scrollTo(0, 0); } else go('closet');
+});
+
+/* ---------- outfit ideas for the week (rules, no AI) ----------
+   Per day: an outfit for her agenda first (dress code from appointments), then her own saved outfits that fit the weather
+   (worn longest ago first) taking turns with a full outfit around a piece she has not worn for 60+ days. A piece or outfit
+   is used once a week where it can be. They stay suggestions: only Wear puts one on the day. */
+function clDayIdeas(d, i, only) {
+  const c = csCtx(d), t = today(), out = [], seen = new Set();
+  const okP = it => csUsable(it) && csFits(it, c) && (!only || only.has(it.id));
+  const wx = c.wet ? 'rain' : c.hi != null && c.hi < 8 ? 'cold' : c.hi != null && c.hi >= 22 ? 'warm day' : '';
+  const add = (p, why) => {
+    const ids = (p.ids || []).filter(id => S.byId[id]); if (ids.length < 2) return;
+    const key = p.outfit || [...ids].sort().join(','); if (seen.has(key)) return; seen.add(key);
+    const layers = (c.wet || (c.hi != null && c.hi < 12)) && ids.some(id => catKey(S.byId[id].cat) === 'outerwear');
+    out.push({ ...p, ids, key, why: [why, wx && (layers ? (c.wet ? 'rain, warm layers' : 'warm layers') : wx)].filter(Boolean).slice(0, 2).join(' · ') });
+  };
+  const ev = csEvents(d)[0];
+  if (ev) for (const p of csOccasionPicks(ev).picks) if (!only || p.ids.every(id => only.has(id))) add(p, String(ev.t || '').toLowerCase().slice(0, 22));
+  const free = !ev && [0, 6].includes(fromISO(d).getDay()) && !csKind('appts').some(a => !a.done && a.date === d);
+  const last = {}; for (const [k, v] of Object.entries(S.days)) if (v.outfit && k < d && (!last[v.outfit] || k > last[v.outfit])) last[v.outfit] = k;
+  const own = S.outfits.filter(o => (o.pieces || []).length >= 2 && o.pieces.every(p => okP(S.byId[p.id])))
+    .sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') || csPalShare(b) - csPalShare(a)).slice(0, 12)
+    .map(o => ({ p: { outfit: o.id, ids: o.pieces.map(p => p.id), name: o.name || outfitPieceNames(o) }, why: !last[o.id] ? (o.source === 'video' ? 'new from your video' : 'your outfit, not worn yet') : last[o.id] < addDaysIso(t, -30) ? `your outfit · last ${shortDate(last[o.id])}` : 'your favourites' }));
+  const old = addDaysIso(t, -60), main = ['tops', 'knitwear', 'bottoms', 'dresses', 'outerwear'];
+  const bases = !hasWearLog() ? [] : S.items.filter(it => okP(it) && it.photo && main.includes(catKey(it.cat)) && (S.lastWorn[it.id] ? S.lastWorn[it.id] < old : !(csOwnedSince(it) >= old)))
+    .sort((a, b) => (S.lastWorn[a.id] || '').localeCompare(S.lastWorn[b.id] || '') || csPalBonus(b) - csPalBonus(a)).slice(0, 10);
+  const idle = [];
+  for (const b of bases) { const ids = csCompose(b, c, { fresh: true }); if (!ids || (only && !ids.every(id => only.has(id)))) continue; const lw = S.lastWorn[b.id]; idle.push({ p: { ids, name: csNames(ids.slice(0, 2)).join(' + ') }, why: lw ? `not worn ${Math.round((fromISO(t) - fromISO(lw)) / 864e5)} days` : 'never worn yet' }); }
+  const a = i % 2 ? idle : own, b = i % 2 ? own : idle;
+  for (let k = 0; k < Math.max(a.length, b.length); k++) { if (a[k]) add(a[k].p, a[k].why); if (b[k]) add(b[k].p, b[k].why); }
+  // nothing yet (a new closet, no wear log): a full outfit around what was worn longest ago
+  if (out.length < 3) for (const it of S.items.filter(x => okP(x) && ['tops', 'knitwear', 'dresses'].includes(catKey(x.cat))).sort((x, y) => (S.lastWorn[x.id] || '').localeCompare(S.lastWorn[y.id] || '')).slice(0, 6)) { const ids = csCompose(it, c, {}); if (ids) add({ ids, name: csNames(ids.slice(0, 2)).join(' + ') }, 'from your closet'); }
+  if (free) out.forEach(p => { p.why = 'free day · ' + p.why.split(' · ')[0]; });
+  return { c, list: out };
+}
+const CL_MAIN = new Set(['tops', 'knitwear', 'bottoms', 'dresses', 'outerwear']);
+function clWeek() {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDaysIso(t, i));
+  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap), only = cap ? new Set(cap.ids) : null;
+  const shift = S.weekShift ||= {}, seed = S.wkSeed || 0, usedK = new Set(), usedP = new Set();
+  return days.map((d, i) => {
+    const rec = S.days[d];
+    if (rec && (rec.outfit || dayItems(rec).length)) { const o = rec.outfit && S.outById[rec.outfit]; return { d, i, planned: true, ids: o ? o.pieces.map(p => p.id) : dayItems(rec), c: csCtx(d) }; }
+    const { c, list } = clDayIdeas(d, i, only);
+    const fresh = list.filter(p => !usedK.has(p.key) && p.ids.filter(id => usedP.has(id) && CL_MAIN.has(catKey(S.byId[id]?.cat))).length <= 1);
+    const pool = fresh.length ? fresh : list, pick = pool.length ? pool[((shift[d] || 0) + seed) % pool.length] : null;
+    if (pick) { usedK.add(pick.key); pick.ids.forEach(id => usedP.add(id)); }
+    return { d, i, c, pick, n: pool.length };
+  });
+}
+const clCol = ids => { const ps = ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ps.length ? `<span class="ocol n${ps.length}">${ps.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</span>` : `<span class="ocol none">${HANGER}</span>`; };
+function clWeekHTML() {
+  const wk = clWeek(); S.wkShown = {};
+  const lbl = x => x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : fromISO(x.d).toLocaleDateString('en-GB', { weekday: 'short' });
+  const deg = c => c.w ? `<span title="${esc(wmo(c.w.c)[2] || '')}">${c.hi}°</span>` : '';
+  return wk.map(x => {
+    if (x.planned) return `<div class="owd on"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${x.d <= today() && x.i === 0 ? 'wearing this ✓' : 'planned ✓'}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="Open ${esc(lbl(x))}">${clCol(x.ids)}</button><div class="owb"><button type="button" class="obtn" data-overday="${x.d}">Change</button></div></div>`;
+    if (!x.pick) return `<div class="owd"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${x.c.w ? 'no idea fits yet' : 'no weather yet'}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="Pick yourself"><span class="ocol none">${I.plus}</span></button><div class="owb"><button type="button" class="obtn" data-overday="${x.d}">Pick myself</button></div></div>`;
+    S.wkShown[x.d] = x.pick;
+    return `<div class="owd"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${esc(x.pick.why || x.c.why || '')}</small>
+      <button type="button" class="owth" data-overday="${x.d}" aria-label="${esc(x.pick.name || 'Outfit idea')}">${clCol(x.pick.ids)}</button>
+      <div class="owb"><button type="button" class="obtn p" data-wkwear="${x.d}">Wear</button>${x.n > 1 ? `<button type="button" class="obtn ic" data-wkre="${x.d}" aria-label="Another idea for ${esc(lbl(x))}" title="Another idea">${CLI.refresh}</button>` : ''}</div></div>`;
+  }).join('');
+}
+function clWeekClick(e) {
+  const q = s => e.target.closest(s); let b;
+  if (q('[data-wkideas]')) { S.wkSeed = (S.wkSeed || 0) + 1; render(); return true; }
+  if ((b = q('[data-wkre]'))) { const sh = S.weekShift ||= {}; sh[b.dataset.wkre] = (sh[b.dataset.wkre] || 0) + 1; render(); return true; }
+  if ((b = q('[data-wkwear]'))) { const d = b.dataset.wkwear, p = S.wkShown?.[d]; if (!p) return true; b.disabled = true; csPlan(d, p, d === today() ? '👗 Wearing it today' : `👗 Planned for ${csWday(d)}`); return true; }
+  if ((b = q('[data-wkcap]'))) { S.weekCap = b.dataset.wkcap || null; render(); return true; }
+  if ((b = q('[data-overday]'))) { openDay(b.dataset.overday); return true; }
+  return false;
+}
+/* all outfits: found by piece, never by name; sort and filters fold away like on Pieces */
+const OUT_SORTS = [['new', 'Newest first'], ['worn', 'Most worn'], ['idle', 'Longest not worn']];
+const outLast = () => { const l = {}; for (const [d, v] of Object.entries(S.days)) if (v.outfit && d <= today() && (!l[v.outfit] || d > l[v.outfit])) l[v.outfit] = d; return l; };
+function outList() {
+  const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }, q = norm(f.q), last = outLast();
+  const txt = o => [o.name, o.occasion, ...(o.pieces || []).flatMap(p => { const i = S.byId[p.id]; return i ? [i.name, i.brand, i.cat, i.sub, ...(i.colors || [])] : []; })].join(' ').toLowerCase();
+  const l = S.outfits.filter(o => (!q || q.split(/\s+/).every(w => txt(o).includes(w))) && (f.show === 'all' || (f.show === 'worn' ? !!last[o.id] : !last[o.id])) && (!f.occ || o.occasion === f.occ));
+  const w = new Map(l.map(o => [o.id, outfitWears(o)]));
+  return l.sort(f.sort === 'worn' ? (a, b) => w.get(b.id) - w.get(a.id) : f.sort === 'idle' ? (a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') : (a, b) => (b.created || 0) - (a.created || 0));
+}
+function outCard(o, last) {
+  const w = outfitWears(o), lw = last[o.id];
+  const line = w ? `worn ${w}×${lw ? ' · last ' + shortDate(lw) : ''}` : o.source === 'video' ? 'new · from your video' : 'not worn yet';
+  return `<button class="card ocard2" data-outfit="${esc(o.id)}">${clCol((o.pieces || []).map(p => p.id))}<span class="meta"><b>${esc(o.name || outfitPieceNames(o) || 'Outfit')}</b><span>${o.occasion ? esc(o.occasion) + ' · ' : ''}${esc(line)}</span></span></button>`;
+}
+function fillOutGrid(host) {
+  const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }, g = $('#outGrid', host); if (!g) return;
+  const n = (f.show !== 'all') + !!f.occ, fb = $('[data-ofold] .clfn', host); if (fb) { fb.hidden = !n; fb.textContent = n; }
+  $('[data-ofold]', host)?.classList.toggle('on', !!n);
+  const fold = $('#oFold', host);
+  if (fold) { const occs = [...new Set(S.outfits.map(o => o.occasion).filter(Boolean))].sort(azSort);
+    fold.innerHTML = `<div class="clfcol"><span class="rd-lab">Sort</span><div class="chips">${OUT_SORTS.map(([k, l]) => `<button type="button" class="chip" data-osort="${k}" aria-pressed="${f.sort === k}">${l}</button>`).join('')}</div></div>
+      <div class="clfcol"><span class="rd-lab">Show</span><div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['worn', 'Worn'], ['never', 'Not worn yet']].map(([k, l]) => `<button type="button" data-oshow="${k}" aria-pressed="${f.show === k}">${l}</button>`).join('')}</div></div>
+      ${occs.length ? `<div class="clfcol wide"><span class="rd-lab">Occasion</span><div class="chips">${occs.map(o => `<button type="button" class="chip" data-oocc="${esc(o)}" aria-pressed="${f.occ === o}">${esc(o)}</button>`).join('')}</div></div>` : ''}
+      <div class="clfoot"><button type="button" class="btn" data-addlook>${I.camera} Add a look</button><span class="spacer"></span><button type="button" class="btn" data-oclear>Clear</button></div>`; }
+  if (!S.outfits.length) { g.className = ''; g.innerHTML = `<div class="empty">${HANGER}<h2>No outfits yet</h2><p>Drag pieces from your closet onto a board, resize and layer them, then save the look. Shuffle picks a combination for ${seasonNow().toLowerCase()} for you.</p><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div>`; return; }
+  const l = outList(), last = outLast();
+  $('#outN', host).textContent = '· ' + l.length;
+  g.className = l.length ? 'ogrid' : '';
+  g.innerHTML = l.length ? l.map(o => outCard(o, last)).join('') : `<p class="muted">No outfit with that piece. <button type="button" class="chip ghost" data-oclear>Clear</button></p>`;
 }
 
 /* ---------- outfits ---------- */
@@ -1971,29 +2143,7 @@ function capsClick(e) {
     const ids = [...(pick('tops').length ? pick('tops') : pick('knitwear')), ...pick('bottoms'), ...pick('shoes'), ...pick('outerwear')]; openBuilder(null, autoLayout(ids), c.name + ' look'); return true; }
   return false;
 }
-/* outfits for the week: 7 days with the weather, a planned outfit or a suggestion, pieces you haven't worn in 60 days first,
-   and optionally only from one capsule */
-function weekOutfitsHTML() {
-  const t = today(), days = Array.from({ length: 7 }, (_, i) => iso(new Date(fromISO(t).getFullYear(), fromISO(t).getMonth(), fromISO(t).getDate() + i)));
-  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap), only = cap ? new Set(cap.ids) : null, shift = S.weekShift ||= {};
-  const old = iso(new Date(Date.now() - 60 * 864e5)), idle = S.items.filter(i => inCloset(i) && i.photo && (!S.lastWorn[i.id] || S.lastWorn[i.id] < old) && (!only || only.has(i.id))).slice(0, 14);
-  const card = (d, i) => { const rec = S.days[d], w = wxDay(d) || wxDay(d, 'alm'), lbl = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
-    if (rec && (rec.outfit || dayItems(rec).length)) { const o = rec.outfit && S.outById[rec.outfit]; return `<div class="wkday planned"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div><button type="button" class="wkth" data-overday="${d}">${o ? boardHTML(o.pieces) : pickThumb({ ids: dayItems(rec).filter(id => S.byId[id]) })}</button><span class="wkn">✓ ${esc(dayName(d) || 'Planned')}</span><div class="ofbtns"><button type="button" class="chip small" data-overday="${d}">Change</button></div></div>`; }
-    const p = weatherPick(d, (shift[d] || 0) + i, only);
-    return `<div class="wkday"><div class="wkh"><b>${lbl}</b>${wxBadge(w)}</div>${p ? `<button type="button" class="wkth" data-overday="${d}">${pickThumb(p)}</button><span class="wkn">${esc(p.name)}</span><div class="ofbtns"><button type="button" class="chip small primary" data-wkplan="${d}">Plan</button>${p.count > 1 ? `<button type="button" class="chip small" data-wknext="${d}">Another</button>` : ''}</div>` : `<button type="button" class="wkth empty" data-overday="${d}">${I.plus}</button><span class="wkn muted">${w ? 'Pick yourself' : 'No weather yet'}</span>`}</div>`; };
-  return `${caps.length ? `<div class="seg wkcap" role="group" aria-label="Capsule"><button type="button" data-wkcap="" aria-pressed="${!cap}">Whole closet</button>${caps.slice(0, 3).map(c => `<button type="button" data-wkcap="${esc(c.id)}" aria-pressed="${cap?.id === c.id}">${esc(c.name || 'Capsule')}</button>`).join('')}</div>` : ''}
-    <div class="wkgrid">${days.map(card).join('')}</div>
-    ${idle.length ? `<section class="wkidle"><div class="viewhead" style="margin:14px 0 8px"><h2 style="font-size:18px">Not worn in 60 days</h2><span class="sub">plan one of these in this week</span></div><div class="row">${idle.map(i => `<button type="button" class="look" data-wkidle="${esc(i.id)}" title="${esc(i.name)}">${pimg(i.photo, i.name, 'loading="lazy"')}<span>${esc(i.name || '')}</span></button>`).join('')}</div></section>` : ''}`;
-}
-function weekClick(e) {
-  const q = s => e.target.closest(s); let b;
-  if ((b = q('[data-wkcap]'))) { S.weekCap = b.dataset.wkcap || null; render(); return true; }
-  if ((b = q('[data-wknext]'))) { const sh = S.weekShift ||= {}; sh[b.dataset.wknext] = (sh[b.dataset.wknext] || 0) + 1; render(); return true; }
-  if ((b = q('[data-wkplan]'))) { const d = b.dataset.wkplan, i = Math.round((fromISO(d) - fromISO(today())) / 864e5), cap = capsAll().find(c => c.id === S.weekCap), p = weatherPick(d, ((S.weekShift || {})[d] || 0) + i, cap ? new Set(cap.ids) : null); if (p) wearPick(d, p, '👗 Planned'); return true; }
-  if ((b = q('#weekHost [data-overday]'))) { openDay(b.dataset.overday); return true; }
-  if ((b = q('[data-wkidle]'))) { const d = Object.keys(S.days).includes(today()) ? iso(new Date(Date.now() + 864e5)) : today(); openDay(d); return true; }
-  return false;
-}
+
 /* outfits from a video (sent by the offers function as drafts with pieceIds): she checks them one by one.
    Keep lays the pieces out on a board and saves it as a normal outfit; Edit keeps it and opens the board; Remove deletes it.
    No names: she finds outfits by piece, so a card shows the pieces instead. */
@@ -2031,53 +2181,62 @@ function draftReview() {
   });
   draw();
 }
+// Outfits (DESIGN.md › Whole-app redesign › Outfits): this week on top, then all outfits searchable by piece.
+// Your looks and Capsules open as their own pane from the All outfits header; Board is New outfit.
 function renderOutfits(host) {
   if (!host.dataset.built) {
     host.dataset.built = '1';
-    host.innerHTML = `<div class="viewhead"><h1>Outfits</h1><span class="sub" id="outSub"></span><div class="spacer"></div>
-      <div class="tools" style="margin:0"><button class="btn" data-shuffle>${I.shuffle} Shuffle an outfit</button><button class="btn primary" data-newoutfit>${I.plus} New outfit</button></div></div>
-      <div class="seg outseg" role="group" aria-label="Outfits">${[['week', 'This week'], ['looks', 'Looks'], ['caps', 'Capsules'], ['board', 'Board']].map(([k, l]) => `<button type="button" data-outt="${k}" aria-pressed="${(S.outT || 'week') === k}">${l}</button>`).join('')}</div>
-      <div id="draftHost"></div><div id="capsHost" hidden></div><div id="weekHost" hidden></div>
-      <div data-lookspane><div id="wxHost"></div>
-      <div id="looksHost"></div>
-      <div id="pnHost"></div>
-      <div id="outGrid"></div></div>`;
+    host.innerHTML = `<div id="draftHost"></div><div id="outPane"></div>`;
     host.addEventListener('click', e => {
-      const ot = e.target.closest('[data-outt]'); if (ot) { if (ot.dataset.outt === 'board') return openBuilder(); S.outT = ot.dataset.outt; host.querySelectorAll('[data-outt]').forEach(b => b.setAttribute('aria-pressed', b === ot)); return renderOutfits(host); }
+      const ot = e.target.closest('[data-outt]'); if (ot) { S.outT = ot.dataset.outt; host.dataset.pane = ''; window.scrollTo(0, 0); return renderOutfits(host); }
       if (e.target.closest('[data-draftgo]')) return draftReview();
       if (capsClick(e)) return;
-      if (weekClick(e)) return;
+      if (clWeekClick(e)) return;
+      if (e.target.closest('[data-ofold]')) { S.oFold = !S.oFold; $('[data-ofold]', host).setAttribute('aria-expanded', S.oFold); $('#oFold', host).hidden = !S.oFold; return; }
+      const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }; let b;
+      if ((b = e.target.closest('[data-osort]'))) { f.sort = b.dataset.osort; return fillOutGrid(host); }
+      if ((b = e.target.closest('[data-oshow]'))) { f.show = b.dataset.oshow; return fillOutGrid(host); }
+      if ((b = e.target.closest('[data-oocc]'))) { f.occ = f.occ === b.dataset.oocc ? '' : b.dataset.oocc; return fillOutGrid(host); }
+      if (e.target.closest('[data-oclear]')) { Object.assign(f, { q: '', show: 'all', occ: '' }); const q = $('#oq', host); if (q) q.value = ''; return fillOutGrid(host); }
       if (e.target.closest('[data-shuffle]')) return shuffleOutfit();
       if (e.target.closest('[data-newoutfit]')) return openBuilder();
       if (e.target.closest('[data-addlook]')) return openDay(today(), { addPhoto: true });
       const d = e.target.closest('[data-day]'); if (d) return openDay(d.dataset.day);
       const o = e.target.closest('[data-outfit]'); if (o) openOutfit(o.dataset.outfit);
     });
+    host.addEventListener('input', e => { if (e.target.id !== 'oq') return; (S.of ||= { q: '', sort: 'new', show: 'all', occ: '' }).q = e.target.value; fillOutGrid(host); });
   }
-  $('#outSub', host).textContent = S.outfits.length ? `${S.outfits.length} saved` : '';
   $('#draftHost', host).innerHTML = draftBanner();
-  const tab = S.outT || 'week', capsOn = tab === 'caps', weekOn = tab === 'week'; $('#capsHost', host).hidden = !capsOn; $('#weekHost', host).hidden = !weekOn; host.querySelector('[data-lookspane]').hidden = capsOn || weekOn;
-  if (capsOn) { $('#capsHost', host).innerHTML = capsHTML(); return; }
-  if (weekOn) { $('#weekHost', host).innerHTML = weekOutfitsHTML(); return; }
-  $('#wxHost', host).innerHTML = wxStrip();
-  const looks = lookPhotos().slice(0, 24);
-  $('#looksHost', host).innerHTML = `<div class="looks"><div class="viewhead" style="margin-bottom:8px"><h2 style="font-size:20px">Your looks</h2><span class="sub">${looks.length ? `${lookPhotos().length} photos of you wearing it` : 'a mirror selfie or any photo of you in an outfit'}</span></div>
-    <div class="row"><button class="look add" data-addlook>${I.camera}<span>Add a look</span></button>${looks.map(l => `<button class="look" data-day="${l.date}">${pimg(l.path, 'Your look', 'loading="lazy"')}<span>${shortDate(l.date)}${l.outfit && S.outById[l.outfit] ? ' · ' + esc(S.outById[l.outfit].name) : ''}</span></button>`).join('')}</div></div>`;
-  const pnH = $('#pnHost', host); if (pnH) pnH.innerHTML = window.LIFE?.pnStrip?.('pnCloset', 'Outfit inspiration from Pinterest') || '';
-  const g = $('#outGrid', host);
-  if (!S.outfits.length) {
-    g.className = '';
-    g.innerHTML = `<div class="empty">${HANGER}<h2>No outfits yet</h2><p>Drag pieces from your closet onto a board, resize and layer them, then save the look. Shuffle picks a combination for ${seasonNow().toLowerCase()} for you.</p></div>`;
-    return;
+  const pane = ['looks', 'caps'].includes(S.outT) ? S.outT : 'main', P = $('#outPane', host);
+  const back = t => `<div class="osubh"><button type="button" class="btn small ghost" data-outt="main">${I.left} All outfits</button><h2 class="oh2">${t}</h2></div>`;
+  if (pane === 'caps') { P.innerHTML = back('Capsules') + capsHTML(); host.dataset.pane = pane; return; }
+  if (pane === 'looks') {
+    const looks = lookPhotos().slice(0, 48);
+    P.innerHTML = back('Your looks') + `<div id="wxHost">${wxStrip()}</div><div class="looks"><p class="muted">${looks.length ? `${lookPhotos().length} photos of you wearing it` : 'A mirror selfie or any photo of you in an outfit'}</p>
+      <div class="row"><button class="look add" data-addlook>${I.camera}<span>Add a look</span></button>${looks.map(l => `<button class="look" data-day="${l.date}">${pimg(l.path, 'Your look', 'loading="lazy"')}<span>${shortDate(l.date)}${l.outfit && S.outById[l.outfit]?.name ? ' · ' + esc(S.outById[l.outfit].name) : ''}</span></button>`).join('')}</div></div>
+      <div id="pnHost">${window.LIFE?.pnStrip?.('pnCloset', 'Outfit inspiration from Pinterest') || ''}</div>`;
+    host.dataset.pane = pane; return;
   }
-  g.className = 'grid';
-  g.innerHTML = [...S.outfits].sort((a, b) => (b.created || 0) - (a.created || 0)).map(o => {
-    const w = outfitWears(o), ph = outfitPhotos(o.id)[0];
-    return `<button class="card ocard" data-outfit="${esc(o.id)}">${ph ? `<div class="photo">${pimg(ph.path, '', 'loading="lazy"')}${boardHTML(o.pieces)}</div>` : boardHTML(o.pieces)}
-      <div class="meta"><b>${esc(o.name || outfitPieceNames(o) || 'Outfit')}</b><span>${o.occasion ? `<span class="occ">${esc(o.occasion)}</span> · ` : ''}${w ? `worn ${w}×` : 'not worn yet'}</span></div></button>`;
-  }).join('');
+  if (host.dataset.pane !== 'main') {
+    host.dataset.pane = 'main';
+    const f = S.of ||= { q: '', sort: 'new', show: 'all', occ: '' };
+    P.innerHTML = `<section class="owk"><div class="ohead"><h2 class="oh2">This week</h2><span class="spacer"></span><button type="button" class="obtn" data-wkideas>${CLI.refresh} New ideas</button><button type="button" class="obtn p" data-shuffle>${I.shuffle} Shuffle</button></div>
+        <div id="wkCap"></div><div class="owkrow" id="weekHost"></div></section>
+      <div id="clStylist" class="clstylist"></div>
+      <section class="oall"><div class="ohead"><h2 class="oh2">All outfits <span id="outN"></span></h2><span class="spacer"></span><button type="button" class="olink" data-outt="looks">Looks ›</button><button type="button" class="olink" data-outt="caps">Capsules ›</button></div>
+        <div class="clbar"><div class="search">${I.search}<input id="oq" type="search" placeholder="Search by piece" aria-label="Search outfits by piece"></div>
+          <button type="button" class="clfbtn" data-ofold aria-expanded="${!!S.oFold}">${CLI.filter}<span>Filters</span><i class="clfn" hidden></i>${I.down}</button>
+          <button type="button" class="clfbtn add" data-newoutfit aria-label="New outfit" title="New outfit">${I.plus}<span>New</span></button></div>
+        <div class="clfold" id="oFold" ${S.oFold ? '' : 'hidden'}></div>
+        <div id="outGrid"></div></section>`;
+    $('#oq', host).value = f.q;
+  }
+  const caps = capsAll().filter(c => !c.proposed && c.ids?.length), cap = caps.find(c => c.id === S.weekCap);
+  $('#wkCap', host).innerHTML = caps.length ? `<div class="seg wkcap" role="group" aria-label="Capsule"><button type="button" data-wkcap="" aria-pressed="${!cap}">Whole closet</button>${caps.slice(0, 3).map(c => `<button type="button" data-wkcap="${esc(c.id)}" aria-pressed="${cap?.id === c.id}">${esc(c.name || 'Capsule')}</button>`).join('')}</div>` : '';
+  $('#weekHost', host).innerHTML = S.items.some(i => inCloset(i) && !isInbox(i)) ? clWeekHTML() : '<p class="muted owempty">Add a few pieces and an idea for every day of the week shows up here.</p>';
+  $('#clStylist', host).innerHTML = csClosetPanel();
+  fillOutGrid(host);
 }
-
 /* ---------- weather (Open-Meteo: free, no key) ---------- */
 // the standard pair (Almere and Amsterdam), or the one city picked in Settings › You (prefs.place {name, lat, lon})
 const BASE_CITIES = [{ k: 'alm', name: 'Almere', lat: 52.37, lon: 5.22 }, { k: 'ams', name: 'Amsterdam', lat: 52.37, lon: 4.90 }];
