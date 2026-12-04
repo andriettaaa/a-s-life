@@ -140,3 +140,5 @@
 .fx-icpick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .fx-icpick button { display: grid; place-items: center; padding: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
 .fx-icpick button[aria-pressed="true"] { border: 2px solid var(--accent); padding: 5px 0; }
+.fxdate { isolation: isolate; } /* its chips and date input stay under the sheet footer */
+.sheet .sf { z-index: 5; } /* the footer stays above the cards that scroll under it */
