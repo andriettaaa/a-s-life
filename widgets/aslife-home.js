@@ -1,4 +1,4 @@
-// version 8 (Dec 2026)
+// version 10 (Dec 2026)
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner, your outfit, your 3 latest cards, Wallet and quick buttons
@@ -15,12 +15,15 @@ const col = (h, a = 1) => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? S
 const SOFT = 0.5, TINT = 0.16;
 const part = (args.widgetParameter || 'top').trim().toLowerCase();
 // the large widget's size on this iPhone, so tiles fill the width and blocks fill the height
-const SW = Device.screenSize().width; let WW = SW >= 428 ? 364 : SW >= 390 ? 338 : SW >= 375 ? 329 : 292;
-let WH = SW >= 428 ? 382 : SW >= 390 ? 354 : SW >= 375 ? 345 : 311;
+const SW = Math.round(Device.screenSize().width);
+// the large widget's width per iPhone screen width (points); measured on her screenshots for 402
+const WTAB = { 320: 292, 375: 329, 390: 338, 393: 338, 402: 346, 414: 360, 428: 364, 430: 364, 440: 376 };
+let WW = WTAB[SW] || Math.round(SW * 0.86);
+let WH = Math.round(WW * 1.047);
 // the tall widget (the extra size next to Large): everything in one, top and bottom
 const FAM = String(config.widgetFamily || ''), TALL = /extraLarge|Portrait|tall/i.test(FAM) || part === 'full';
-if (TALL) WH = Math.round(WW * 1.6);
-const IN = WW - 24, Q4 = Math.floor((IN - 15) / 4), Q3 = Math.floor((IN - 10) / 3);
+if (TALL) WH = Math.round(WW * 1.615);
+const IN = WW - 24, Q4 = (IN - 15) / 4, Q3 = (IN - 10) / 3, QB = (IN - 17) / 6; // exact widths, so every row ends on the same line
 // height of the bottom part when both parts share one tall widget (the dinner row is lower without a dinner)
 const BOTH = () => (d?.dinner ? 66 : 38) + Q4 + 40 + 46 + 21;
 
@@ -52,7 +55,7 @@ async function img(url) {
 }
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function text(st, s, size, color = C.ink, weight = 'semibold') { const t = st.addText(String(s)); t.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'regular' ? Font.systemFont(size) : Font.semiboldSystemFont(size); t.textColor = col(color); t.lineLimit = 1; return t; }
-function box(parent, bg, r = 14, pad = 8, a = SOFT) { const s = parent.addStack(); s.backgroundColor = col(bg, a); s.cornerRadius = r; s.setPadding(pad, pad + 2, pad, pad + 2); return s; }
+function box(parent, bg, r = 14, pad = 8, a = SOFT) { const s = parent.addStack(); s.backgroundColor = col(bg, a); s.cornerRadius = r; s.setPadding(pad, 12, pad, 12); return s; }
 const ic = (n, size = 15, color = C.brown) => { const s = SFSymbol.named(n); s.applyFont(Font.systemFont(size)); return { img: s.image, color }; };
 
 const w = new ListWidget(); w.backgroundColor = col(C.bg); w.setPadding(12, 12, 12, 12); w.url = APP + '#overview';
@@ -98,8 +101,8 @@ async function drawTop(w, WH) {
 }
 async function drawBottom(w) {
   // tonight
-  if (d.dinner) { const r = box(w, C.card, 14, 0); r.centerAlignContent(); r.url = APP + '#kitchen/today'; const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(96, 66); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
-  else { const r = box(w, C.card, 14, 10); r.url = APP + '#kitchen/today'; text(r, 'No dinner planned yet · tap to plan', 12, C.muted, 'regular'); r.addSpacer(); }
+  if (d.dinner) { const r = box(w, C.card, 14, 0); r.setPadding(0, 0, 0, 12); r.size = new Size(IN, 66); r.centerAlignContent(); r.url = APP + '#kitchen/today'; const p = await img(d.dinner.photo); if (p) { const im = r.addImage(p); im.imageSize = new Size(96, 66); im.applyFillingContentMode(); } r.addSpacer(10); const l = r.addStack(); l.layoutVertically(); text(l, 'TONIGHT', 9, C.muted, 'bold'); text(l, d.dinner.name, 13, C.ink, 'bold'); text(l, [d.dinner.time, d.dinner.mins ? d.dinner.mins + ' min' : ''].filter(Boolean).join(' · ') || 'dinner', 10, C.muted, 'regular'); r.addSpacer(); }
+  else { const r = box(w, C.card, 14, 10); r.size = new Size(IN, 38); r.centerAlignContent(); r.url = APP + '#kitchen/today'; text(r, 'No dinner planned yet · tap to plan', 12, C.muted, 'regular'); r.addSpacer(); }
   w.addSpacer(7);
   // outfit
   const o = w.addStack(); o.url = APP + '#closet';
@@ -110,8 +113,8 @@ async function drawBottom(w) {
   const cr = w.addStack(); cards.forEach((c, i) => { const s = box(cr, c.color || C.brown, 11, 9, 0.2); s.size = new Size(Q3, 40); s.url = APP + '#money/cards?open=' + c.id; text(s, c.name, 12, /^#?(f|e)/i.test(c.color || '') ? C.ink : (c.color || C.brown), 'bold'); s.addSpacer(); if (i < cards.length - 1) cr.addSpacer(5); });
   w.addSpacer(7);
   // Wallet and quick buttons
-  const q = w.addStack(); const wl = box(q, C.brown, 12, 10, TINT); wl.size = new Size(IN - 4 * (Math.floor((IN - 4 * 4 - 5) / 6)) - 4 * 4 - 5, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, C.brown, 'bold'); q.addSpacer(5);
-  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(Math.floor((IN - 4 * 4 - 5) / 6), 46); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
+  const q = w.addStack(); const wl = box(q, C.brown, 12, 10, TINT); wl.size = new Size(QB * 2, 46); wl.centerAlignContent(); wl.url = APP + '#money/cards'; text(wl, 'Wallet', 13, C.brown, 'bold'); q.addSpacer(5);
+  [['creditcard', 'Spend', 'do=spend'], ['link', 'Link', 'do=link'], ['cup.and.saucer', 'Drink', 'do=drink'], ['heart', 'Wish', 'do=wish']].forEach(([sym, l, a], i) => { const b = box(q, C.card, 12, 5); b.size = new Size(QB, 46); b.setPadding(5, 2, 5, 2); b.layoutVertically(); b.centerAlignContent(); b.url = APP + '#' + a; const x = ic(sym, 13); const im = b.addImage(x.img); im.tintColor = col(C.brown); im.imageSize = new Size(15, 15); text(b, l, 9, C.brown, 'bold'); if (i < 3) q.addSpacer(4); });
 }
 if (config.runsInWidget) Script.setWidget(w); else if (TALL && w.presentExtraLarge) await w.presentExtraLarge(); else await w.presentLarge();
 Script.complete();
