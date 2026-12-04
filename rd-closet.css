@@ -9,6 +9,13 @@
 .cltop .cltoph { margin-bottom: 0; }
 .cltop .clnums .rd-num { cursor: pointer; font: inherit; align-content: start; }
 .cltop .clnums .rd-num small { line-height: 1.3; }
+/* the third tile is a button: log what she wears today */
+.cltop .clnums .cllog { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.cltop .clnums .cllog b { color: var(--accent); display: flex; align-items: center; height: 25px; }
+.cltop .clnums .cllog b svg { width: 22px; height: 22px; display: block; }
+.cltop .clnums .cllog small { color: var(--ink); font-weight: 650; }
+/* Pieces: only the photo on each card; the name shows when she taps it (and as the card's title) */
+.clwrap.closet.rdc #railGrid .card .meta { display: none; }
 .seg.cltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
 .seg.cltabs button { border-radius: 11px; padding: 9px 4px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #clTop + #viewHost[data-view="wishlist"] .viewhead h1, #clTop + #viewHost[data-view="trips"] .viewhead h1 { font-size: 22px; }
@@ -102,3 +109,23 @@
 .osubh .btn svg { width: 15px; height: 15px; }
 .rdc .clchips .chip.on .dot { box-shadow: 0 0 0 1.5px var(--bg); }
 .clstatsnav .statslink svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+/* the Pieces / Outfits / Wishes / Trips toggle replaces the closet's phone tabs; the "still to fill in" count (opens Quick fill)
+   and the gear sit on the right of the Closet title row, so the phone tab row above the closet top goes */
+body:has(#clTop) #secBar.mobtabs, body:has(#clTop) #subBar.mobsub, body:not(.side):has(#clTop) #secBar, body:not(.side):has(#clTop) #subBar { display: none !important; }
+.cltop .cltoph { align-items: center; flex-wrap: nowrap; }
+.cltopx { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.cltopx button { display: inline-flex; align-items: center; gap: 5px; height: 36px; min-width: 36px; justify-content: center; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.cltopx button svg { width: 18px; height: 18px; display: block; }
+.cltopx .cltodo i { font-style: normal; background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; font-weight: 750; line-height: 20px; }
+
+/* Quick fill: the To do one by one, the missing fields as tap choices */
+.tdqhead { align-items: center; }
+.tdqtools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.tdone .tdchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.tdone .tdchips .chip { margin: 0; }
+.tdone .tdchips .chip .dot { width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; }
+.tdone .tdchips .chip.sugg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 650; }
+.tdone .tdchips .chip.sugg small { color: var(--muted); font-weight: 500; font-size: 12px; }
+.tdone .tdchips + .tdin { margin-top: 2px; }
+.tdquick { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+@media (max-width: 760px) { .tdquick { grid-template-columns: minmax(0, 1fr); } }
