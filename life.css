@@ -4149,3 +4149,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sgdupsel .sgdupcopy.stay { border-color: var(--accent); } .sgdupsel .sgdupcopy.go { opacity: .62; }
 .sgdupcap { font-size: 12px; font-weight: 700; } .sgdupcopy.stay .sgdupcap { color: var(--accent); } .sgdupcopy.go .sgdupcap { color: var(--muted); }
 .sgdupph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; } .sgdupph > span { font-size: 13px; color: var(--muted); } .sgdupph .seg { flex: 1; min-width: 180px; }
+
+/* emoji as a last resort: tinted in the app's accent, so it follows every colour choice and dark mode */
+.emot { color: transparent !important; text-shadow: 0 0 0 var(--accent); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-style: normal; }
+.rd-hero .emot, .mnhero .emot, [class*="hero"] .emot { text-shadow: 0 0 0 rgba(255, 255, 255, .92); }

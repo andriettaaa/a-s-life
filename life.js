@@ -237,7 +237,60 @@ const IC = {
   stretch: '<circle cx="12" cy="4.5" r="1.8"/><path d="m6 3.5 6 4.5 6-4.5M12 8v5.5M8 21l4-7.5 4 7.5"/>',
   ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.3 2.4-1.3 3.9h-4l-1.3-3.9ZM12 8V3.5M15.3 10.4l4.4-1.4M14 14.3l2.7 3.7M10 14.3 7.3 18M8.7 10.4 4.3 9"/>',
   puzzle: '<path d="M19.4 7.3a1 1 0 0 0 .3.7l1.6 1.6c.5.5.7 1 .7 1.7s-.3 1.2-.7 1.7l-1.6 1.6a1 1 0 0 1-.9.3 1 1 0 0 1-.8-.6 2.5 2.5 0 1 0-3.2 3.2 1 1 0 0 1 .6.8 1 1 0 0 1-.3.9l-1.6 1.6c-.5.5-1 .7-1.7.7s-1.2-.3-1.7-.7l-1.6-1.6a1 1 0 0 0-.9-.3 1 1 0 0 0-.8.6 2.5 2.5 0 1 1-3.2-3.2 1 1 0 0 0 .6-.8 1 1 0 0 0-.3-.9l-1.6-1.6C2.3 13.2 2 12.7 2 12s.3-1.2.7-1.7l1.6-1.6a1 1 0 0 1 .9-.3 1 1 0 0 1 .8.6 2.5 2.5 0 1 0 3.2-3.2 1 1 0 0 1-.6-.8 1 1 0 0 1 .3-.9l1.6-1.6C10.8 2.3 11.3 2 12 2s1.2.3 1.7.7l1.6 1.6a1 1 0 0 0 .9.3 1 1 0 0 0 .8-.6 2.5 2.5 0 1 1 3.2 3.2 1 1 0 0 0-.6.8Z"/>',
-  zzz: '<path d="M4 9.5h5l-5 6h5M13 4.5h4l-4 5h4M15 15.5h5l-5 5h5"/>'
+  zzz: '<path d="M4 9.5h5l-5 6h5M13 4.5h4l-4 5h4M15 15.5h5l-5 5h5"/>',
+  // clothing, fabrics and food (Dec 2026: icons everywhere, emoji only as a last resort)
+  shirt: '<path d="M8 3 3.5 5.5 2 10l3.5 1.5V21h13v-9.5L22 10l-1.5-4.5L16 3c-.6 1.7-2.1 2.8-4 2.8S8.6 4.7 8 3Z"/>',
+  trousers: '<path d="M6.5 3h11l1.5 18h-5L12 10.5 10 21H5Z"/><path d="M6.3 6.5h11.4"/>',
+  shorts: '<path d="M5.5 4h13l1 11h-6L12 10l-1.5 5h-6Z"/><path d="M5.3 7.2h13.4"/>',
+  coat: '<path d="M8.5 3 4.5 5.5 3 21h5.5M15.5 3l4 2.5L21 21h-5.5M8.5 3 12 8l3.5-5M12 8v13M8.5 21h7M7 14h2.5M14.5 14H17"/>',
+  skirt: '<path d="M8 3.5h8v3l3.5 14h-15L8 6.5Z"/><path d="M8 6.5h8"/>',
+  shoe: '<path d="M2.5 18v-6.5l4.5-1 3 2.5 4 1 5 1.5a2.5 2.5 0 0 1 2.5 2.4V18Z"/><path d="M2.5 18h19v2h-19ZM9 12.5l1.2-2M12 13.5l1.2-2"/>',
+  boot: '<path d="M7 3h6v10l5.5 2.6a2.5 2.5 0 0 1 1.5 2.3V19H7Z"/><path d="M7 19h13v2H7Z"/>',
+  hat: '<path d="M3 16.5c0 1.5 4 2.7 9 2.7s9-1.2 9-2.7c0-1-1.6-1.7-4-2.1V10a5 5 0 0 0-10 0v4.4c-2.4.4-4 1.1-4 2.1Z"/><path d="M7 13.5c3 .8 7 .8 10 0"/>',
+  glasses: '<circle cx="6.8" cy="14" r="3.6"/><circle cx="17.2" cy="14" r="3.6"/><path d="M10.4 14h3.2M3.2 14 2 9.5M20.8 14 22 9.5"/>',
+  ring: '<circle cx="12" cy="15" r="6"/><path d="M9.5 6.5 12 9.2l2.5-2.7-1-2.5h-3Z"/>',
+  purse: '<path d="M4 9h16l-1.4 11.5H5.4Z"/><path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2"/>',
+  glove: '<path d="M8 21v-3.5L4.3 12a1.4 1.4 0 0 1 2.2-1.7l2 2.2V5a1.3 1.3 0 0 1 2.6 0v6-7a1.3 1.3 0 0 1 2.6 0v7-5.5a1.3 1.3 0 0 1 2.6 0V12V8.5a1.3 1.3 0 0 1 2.6 0V15a6 6 0 0 1-3.5 5.5V21"/>',
+  swim: '<path d="M5 5c1.5 2.5 4 4 7 4s5.5-1.5 7-4M5 5l1.2 5.5c1.8.8 3.8 1.2 5.8 1.2s4-.4 5.8-1.2L19 5M7 15h10l-2.2 5H9.2Z"/>',
+  spool: '<path d="M6.5 3h11M6.5 21h11M8 3v18M16 3v18M8 7l8 3M8 11.5l8 3M8 16l8 3"/>',
+  yarn: '<circle cx="12" cy="12" r="8.5"/><path d="M5 8.5c4.5 0 9.5 3.5 12.3 9.5M3.8 13c4.2 0 8 2.3 9.2 7.3M9.5 3.8c2.8 2 6.5 5.8 10.2 6.7"/>',
+  feather: '<path d="M20 4C12 4 6 9.2 6 18v2.5M6 18l3.2-3.2h5.3M9.2 14.8C15.5 14.8 20 10 20 4M8.5 10.8h6"/>',
+  wool: '<path d="M7 18a3 3 0 0 1-1.3-5.7 3 3 0 0 1 3.6-4.1 3.6 3.6 0 0 1 6.6-.4 3 3 0 0 1 3 4.4A3 3 0 0 1 17 18Z"/><path d="M9 18v3M15 18v3"/>',
+  hide: '<path d="M7 4c1.2 1 3 1.5 5 1.5S15.8 5 17 4l2.2 3-1.2 3 1.2 4-2.2 3 1.2 3.2-3.2-1.1c-1 .9-2 1.4-3 1.4s-2-.5-3-1.4L5.8 20.2 7 17l-2.2-3 1.2-4-1.2-3Z"/>',
+  fur: '<path d="M4 9c2-1 3-3 3-5 1.5 1.5 3.5 2 5 2s3.5-.5 5-2c0 2 1 4 3 5-1 1.5-1 3 0 4.5-2 .5-3 2-3 4-1.5-.5-3 0-4 1.5-1-1.5-2.5-2-4-1.5 0-2-1-3.5-3-4 1-1.5 1-3 0-4.5Z"/>',
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8 3l2.6 7M16 3l-2.6 7M12 12.8v4.4"/>',
+  dot: '<circle cx="12" cy="12" r="7"/>',
+  wheat: '<path d="M12 21V7M12 7c-1.8-.9-2.8-2.6-2.8-4.5 1.8.9 2.8 2.6 2.8 4.5Zm0 0c1.8-.9 2.8-2.6 2.8-4.5-1.8.9-2.8 2.6-2.8 4.5ZM12 12c-2-.9-3.3-2.8-3.3-5 2 .9 3.3 2.8 3.3 5Zm0 0c2-.9 3.3-2.8 3.3-5-2 .9-3.3 2.8-3.3 5ZM12 17c-2-.9-3.3-2.8-3.3-5 2 .9 3.3 2.8 3.3 5Zm0 0c2-.9 3.3-2.8 3.3-5-2 .9-3.3 2.8-3.3 5Z"/>',
+  tree: '<path d="M12 21v-6M7.5 15h9a4 4 0 0 0 1.2-7.8A5.5 5.5 0 0 0 7.3 6.4 4.3 4.3 0 0 0 7.5 15Z"/>',
+  apple: '<path d="M12 7.3c-1.6-1.1-5.2-1.6-6.6 1.5S5.2 16.2 7.2 19s3.4 2 4.8 1.3c1.4.7 2.8 1.7 4.8-1.3s3-7.1 1.8-10.2S13.6 6.2 12 7.3Z"/><path d="M12 7.3c0-2 1-3.6 3-4.3"/>',
+  carrot: '<path d="M15 9 4.6 19.4c-.7.7 0 1.8.9 1.4 3.6-1.6 7-4.6 9.5-7.8a3 3 0 0 0 0-4Z"/><path d="M15 9c1-2 3-3 5.2-3M15 9c2-1 3-3 3-5.2M15 9c2 0 3.9.9 5 2.2M8.2 15.3l1.5 1.5M11 12.5l1.5 1.5"/>',
+  bread: '<path d="M6 10.5A3.5 3.5 0 1 1 9 4.5h6a3.5 3.5 0 1 1 3 6V20H6Z"/>',
+  egg: '<path d="M12 3c3.6 0 6.5 6 6.5 11a6.5 6.5 0 0 1-13 0C5.5 9 8.4 3 12 3Z"/>',
+  cheese: '<path d="M3 18.5v-7l12-6 6 6v7Z"/><path d="M3 11.5h18"/><circle cx="9" cy="15" r="1.3"/><circle cx="15.5" cy="15.5" r="1"/>',
+  fish: '<path d="M2.5 12c3-4.5 9-6 13.6-2L20 7v10l-3.9-3c-4.6 4-10.6 2.5-13.6-2Z"/><circle cx="8" cy="11" r=".8"/>',
+  meat: '<path d="M15.5 13.5a5.5 5.5 0 1 0-5-5c0 1 .3 2 .8 2.8L5.6 17a2 2 0 1 0 1.4 1.4l5.7-5.7c.8.5 1.8.8 2.8.8Z"/>',
+  milk: '<path d="M8 2.5h8M9 2.5v3L7 8.5v13h10v-13l-2-3v-3M7 12.5h10"/>',
+  wine: '<path d="M7.7 2.5h8.6l.5 5a4.8 4.8 0 0 1-9.6 0ZM12 12.3V21M8 21h8M7.4 6.5h9.2"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0ZM8.5 21h7M12 8c0-2 1.4-3.4 3.2-4.2"/>',
+  pizza: '<path d="M12 3 3 19.5c6 3 12 3 18 0Z"/><path d="M5.2 15.6c4.4 1.9 9.2 1.9 13.6 0"/><circle cx="12" cy="11" r="1"/><circle cx="10" cy="15" r="1"/><circle cx="14" cy="14.5" r=".9"/>',
+  burger: '<path d="M4 11.5a8 6.5 0 0 1 16 0ZM3 15h18M5.5 18.5h13a1 1 0 0 1-1 2h-11a1 1 0 0 1-1-2Z"/>',
+  cookie: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="9" r=".9"/><circle cx="15" cy="10" r=".9"/><circle cx="10" cy="15" r=".9"/><circle cx="15.2" cy="15.2" r=".9"/>',
+  face5: '<circle cx="12" cy="12" r="9"/><path d="M7.8 13.2a4.4 4.4 0 0 0 8.4 0ZM9 9.2v.8M15 9.2v.8"/>',
+  face4: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.2a4.2 4.2 0 0 0 7 0M9 9.2v.8M15 9.2v.8"/>',
+  face3: '<circle cx="12" cy="12" r="9"/><path d="M8.5 15h7M9 9.2v.8M15 9.2v.8"/>',
+  face2: '<circle cx="12" cy="12" r="9"/><path d="M8.5 16.2a4.2 4.2 0 0 1 7 0M9 9.2v.8M15 9.2v.8"/>',
+  face1: '<circle cx="12" cy="12" r="9"/><path d="M8.5 16.5a4.2 4.2 0 0 1 7 0M7.8 8.6l2.2 1.2M16.2 8.6 14 9.8"/>',
+  facezz: '<circle cx="12" cy="12" r="9"/><path d="M7.8 10.2h2.4M13.8 10.2h2.4M10 15.5h4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M15.8 4.6a3.5 3.5 0 0 1 0 6.8M17.8 14.3A6.2 6.2 0 0 1 21.2 20"/>',
+  butterfly: '<path d="M12 8.5V20M12 11c-2-4-8.5-6.5-8.5-2.5 0 3 3 4.5 6 4.5-3 1-3.8 4.2-1.5 5S12 15.5 12 13.5c0 2 1.7 5.3 4 4.5s1.5-4-1.5-5c3 0 6-1.5 6-4.5 0-4-6.5-1.5-8.5 2.5Z"/>',
+  bird: '<path d="M16 7.2h.01M3.5 19H11a8 8 0 0 0 8-8V7.5a3 3 0 0 0-5.6-1.6L3 20.5M19 7l2.5.7-2.5.8"/>',
+  hook: '<circle cx="14" cy="3.8" r="1.3"/><path d="M14 5.1V14a5 5 0 1 1-10 0v-1.5l2.5 2.3"/>',
+  toilet: '<path d="M6.5 3h5.5v8H6.5ZM4 11h14.5a7 7 0 0 1-6.3 7l.8 3H7.5l.7-3.3A7 7 0 0 1 4 11Z"/>',
+  knife: '<path d="M3 21 15 9l3 3-6.6 6.6M15 9l3.8-3.8a2.1 2.1 0 0 1 3 3L18 12"/>',
+  window: '<rect x="4" y="3" width="16" height="18" rx="1.2"/><path d="M12 3v18M4 12h16"/>',
+  mirror: '<ellipse cx="12" cy="10" rx="6" ry="7.5"/><path d="M12 17.5V21M8 21h8"/>',
+  arrows: '<path d="M7 8 3 12l4 4M17 8l4 4-4 4M3 12h18"/>',
+  circle: '<circle cx="12" cy="12" r="8.5"/>'
 };
 // which emoji becomes which icon. Variation selectors (FE0F) and skin tones are matched too.
 const EMO_IC = {
@@ -259,28 +312,35 @@ const EMO_IC = {
   bike: '🚲 🚴', ruler: '📏 📐', microscope: '🔬', clip: '📎', balance: '⚖', wind: '🌬 💨', cloud: '☁ 🌫', rain: '🌧 ☔', snowcloud: '🌨',
   storm: '⛈', save: '💾', dna: '🧬', music: '🎵 🎶', mic: '🎙', bookmark: '🔖', globe: '🌐', ticket: '🎫 🎟', truck: '🚚',
   rocket: '🚀', printer: '🖨', bandage: '🩹', train: '🚆', thermo: '🌡', keyboard: '⌨', key: '🗝 🔑', tv: '📺', hash: '🔢', store: '🏪',
-  hammer: '🔨', backpack: '🎒', cake: '🎂', video: '🎥 📹', waves: '🌊', phoneoff: '📵', zzz: '💤', list: '☰'
+  hammer: '🔨', backpack: '🎒', cake: '🎂 🍰 🧁 🍩', video: '🎥 📹', waves: '🌊', phoneoff: '📵', zzz: '💤', list: '☰',
+  shirt: '👚 👕 👔 🥻 🎽', trousers: '👖', shorts: '🩳', coat: '🧥 🥼', skirt: '👘', shoe: '👟 👞 🩴 👠 👡 🥿', boot: '🥾 👢', hat: '👒 🎩 🧢', glasses: '🕶 👓 🥽', ring: '💍 💎 📿',
+  purse: '👜 👛', glove: '🧤 🧦', swim: '👙 🩱', spool: '🧵 🪡 🧷', yarn: '🧶', feather: '🪶 🪽', wool: '🐑 🐐 🦙', hide: '🐄 🦌 🐂', fur: '🦊 🧸 🐻', medal: '🥇 🥈 🥉 🏅', dot: '⚫ 🖤',
+  wheat: '🌾 🎋', tree: '🌳 🌲 🌵 🎄', apple: '🍎 🍏 🍐 🍊 🍋 🍒 🍇 🍓 🫐 🍌 🥝 🥭 🍍 🍈 🍑 🥥 🍉', carrot: '🥕 🥬 🥦 🥒 🫑 🍅 🥔 🌽 🍆 🫛 🧅 🧄 🍠 🥑 🫒 🍄 🥗',
+  bread: '🍞 🥐 🥖 🥞 🫓 🧇 🥯', egg: '🥚', cheese: '🧀 🧈', fish: '🐟 🍣 🐠 🦐 🍤', meat: '🍗 🥩 🐷 🐖 🥓 🍖 🌭', milk: '🥛 🍼', wine: '🍷 🍸 🥂 🍹 🍾 🍺',
+  bowl: '🥣 🍛 🍜 🍚 🥡 🍝 🥘 🫕 🍘 🥫', pizza: '🍕 🌮 🌯 🥙', burger: '🍔 🥪 🥟', cookie: '🍪 🍫 🍦 🍯 🍿 🥜 🌰 🍬 🍭',
+  face5: '😄 🤩 😍 😁 🥳 😆', face4: '🙂 😊 😌 🥰 😇 ☺', face3: '😐 😶 🤔 😏 🧐 😮 🤫 😬', face2: '😕 😞 😔 🙁 ☹ 😟 🥀 💔', face1: '😣 😖 😩 😫 😱 🤯 😢 😭 😤 🥶 😰 🤒', facezz: '😴 😪 🥱',
+  users: '👯 🫂 👨 👧 👪 👭 👫 💆 🤷 💁', butterfly: '🦋', bird: '🕊 🐦', hook: '🪝', toilet: '🚽', knife: '🔪 🪒 🗡', window: '🪟', mirror: '🪞', arrows: '↔ ↕ ⇄', circle: '⭕ ⚪ ⬜ ⬭'
 };
 const EMO2IC = new Map(); for (const [k, v] of Object.entries(EMO_IC)) for (const e of v.split(' ')) EMO2IC.set(e, k);
+for (const [e, k] of [['🙅', 'ban'], ['🙈', 'eye'], ['🐾', 'steps'], ['🐛', 'sparkles'], ['👏', 'hand'], ['🕐', 'clock'], ['🎀', 'gift'], ['🪑', 'sofa'], ['🧱', 'box'], ['🛢', 'jar'], ['📡', 'globe'], ['🔮', 'sparkles'], ['🧃', 'cup'], ['🧋', 'cup'], ['🫖', 'coffee'], ['🦵', 'run'], ['🦶', 'steps'], ['⚔', 'scissors'], ['⛓', 'link'], ['🚿', 'shower']]) if (!EMO2IC.has(e)) EMO2IC.set(e, k);
 const ICO_LABEL = { checkc: 'done', xc: 'no', alert: 'warning', euro: 'money', cash: 'money', polish: 'nails', lotion: 'beauty', spray: 'cleaning', bulb: 'idea', note: 'note', mappin: 'place', pin: 'pinned', thumb: 'like', thumbdown: 'dislike', party: 'celebrate' };
 // ic('calendar') or ic('📅'): an inline line icon, 1em, in the text colour
 const ic = (name, label) => { const k = IC[name] ? name : EMO2IC.get(String(name).replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, '')); if (!k) return esc(name);
   return `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${G(IC[k])}</svg>`; };
 if (typeof window !== 'undefined') window.LIFE_ICONS = { IC, ic }; // index.html can use the same set
 // after every render: UI emoji in text become line icons. Product tiles, emoji pickers, fields and option lists keep theirs.
-const ICO_SKIP = 'script, style, textarea, input, select, option, svg, [contenteditable="true"], .noico, .lemo, .lemofill, .lticon, .ocph, .wmemo, .clogo, .emo';
+// emoji are a last resort (Dec 2026): what has no icon gets the app's accent tint (.emot), also in the emoji picker (.lemo), so colours always match
+const ICO_SKIP = 'script, style, textarea, input, select, option, svg, [contenteditable="true"], .noico, .clogo, .emot';
+const EMO_PRES = /\p{Emoji_Presentation}|\uFE0F/u;
 const ICO_RE = /(?:\p{Extended_Pictographic}|[☀-➿⬅-⭕⏩-⏺↔-↪])(?:️|[\u{1F3FB}-\u{1F3FF}]|‍(?:\p{Extended_Pictographic}|[♀♂])️?)*/gu;
 const icKey = m => EMO2IC.get(m.replace(/[️\u{1F3FB}-\u{1F3FF}]|‍.*$/gu, ''));
-function icoTiles(el) { // a row of option tiles turns into icons only when every tile in it has one, so a row never mixes
-  const row = el.closest('.ltiles'); if (!row) return true;
-  if (row._ico == null) row._ico = [...row.querySelectorAll('.ltile > span')].every(s => { const t = s.textContent.trim(); return !t || [...t.matchAll(ICO_RE)].every(m => icKey(m[0])) && !t.replace(ICO_RE, '').trim(); });
-  return row._ico;
-}
 function icoText(n) {
   const t = n.data; if (!t || !/[^\x00- ]/.test(t)) return; ICO_RE.lastIndex = 0; if (!ICO_RE.test(t)) return;
-  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return; if (el.closest('.ltile') && !icoTiles(el)) return;
+  const el = n.parentElement; if (!el || el.closest(ICO_SKIP)) return; const pick = !!el.closest('.lemo');
   ICO_RE.lastIndex = 0; let last = 0, hit = false; const frag = document.createDocumentFragment();
-  for (const m of t.matchAll(ICO_RE)) { const k = icKey(m[0]); if (!k) continue; hit = true;
+  for (const m of t.matchAll(ICO_RE)) { const k = pick ? null : icKey(m[0]);
+    if (!k) { if (!EMO_PRES.test(m[0])) continue; hit = true; if (m.index > last) frag.append(t.slice(last, m.index)); const sp = document.createElement('span'); sp.className = 'emot'; sp.textContent = m[0]; frag.append(sp); last = m.index + m[0].length; continue; }
+    hit = true;
     if (m.index > last) frag.append(t.slice(last, m.index));
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'ico'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('focusable', 'false'); s.innerHTML = G(IC[k]);
     // an icon on its own (no words next to it and no label on the button) still gets a name for screen readers
@@ -289,8 +349,10 @@ function icoText(n) {
     frag.append(s); last = m.index + m[0].length; }
   if (!hit) return; if (last < t.length) frag.append(t.slice(last)); n.replaceWith(frag);
 }
+// a dropdown option cannot hold an icon or a tint, so its emoji is left out
+const icoOpts = root => { for (const o of root.matches?.('option') ? [root] : root.querySelectorAll?.('option') || []) { if (!o.hasAttribute('value')) continue; const t = o.textContent; ICO_RE.lastIndex = 0; if (ICO_RE.test(t)) { const c = t.replace(ICO_RE, m => EMO_PRES.test(m) ? '' : m).replace(/\s{2,}/g, ' ').trim(); if (c && c !== t) o.textContent = c; } } };
 function icoScan(root) {
-  if (root.nodeType === 3) return icoText(root); if (root.nodeType !== 1 || root.closest?.(ICO_SKIP)) return;
+  if (root.nodeType === 3) return icoText(root); if (root.nodeType !== 1) return; icoOpts(root); if (root.closest?.(ICO_SKIP)) return;
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; let n; while ((n = tw.nextNode())) if (/[^\x00- ]/.test(n.data)) list.push(n);
   list.forEach(icoText);
 }
