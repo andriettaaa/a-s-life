@@ -634,6 +634,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .setfold > summary small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
 .setfold > summary i { font-style: normal; color: var(--muted); font-size: 20px; transition: transform .15s; }
 .setfold[open] > summary i { transform: rotate(90deg); }
+/* an open fold says its title once (in the summary) and its help once (the full line inside) */
+.setfold[open] > summary small { display: none; }
+.setfold > section > h3, .setfold > section > .lph3 > h3 { display: none !important; }
 .fsetgrid > .setfold { margin-bottom: 10px; }
 .setfold > section.setpanel, .setfold > section.mpanel { border: 0; background: none; margin: 0; padding-top: 0; box-shadow: none; }
 
