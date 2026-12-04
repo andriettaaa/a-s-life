@@ -645,6 +645,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 </style>
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="rd.css">
+<link rel="stylesheet" href="rd-plan-inbox.css">
 </head>
 <body>
 <header class="top">
@@ -1295,7 +1296,8 @@ function openPending() {
   const tries = (n) => { if (PENDING_OPEN !== id) return; if (id.startsWith('new-')) { if (window.LIFE?.newForToday?.(id.slice(4))) { PENDING_OPEN = ''; return; } } if (S.items.some(i => i.id === id)) { PENDING_OPEN = ''; return openItem(id); } if (window.LIFE?.openRecord?.(id)) { PENDING_OPEN = ''; return; } if (n > 0) setTimeout(() => tries(n - 1), 500); else PENDING_OPEN = ''; };
   tries(40);
 }
-const MOVED = { 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
+// short, stable routes: #plan opens the Plan page (the week board), #inbox the Inbox
+const MOVED = { plan: 'plan/week', inbox: 'wish/inbox', 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
 function go(v) {
   v = MOVED[v] || v; // pages that moved
   if (!okView(v)) v = 'overview';
@@ -1304,7 +1306,7 @@ function go(v) {
   $('#main').innerHTML = ''; render(); window.scrollTo(0, 0);
 }
 // a typed or pasted #page link opens that page without a reload
-window.addEventListener('hashchange', () => { const [v, oid] = splitOpen((location.hash || '').slice(1)), q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
+window.addEventListener('hashchange', () => { const [v0, oid] = splitOpen((location.hash || '').slice(1)), v = MOVED[v0] || v0, q = /^do=(\w+)/.exec(v); if (oid) { PENDING_OPEN = oid; if (okView(v) && v !== S.view) go(v); else try { history.replaceState(null, '', '#' + S.view); } catch {} openPending(); return; } if (q) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(q[1]); return; } if (v && v !== S.view && okView(v)) go(v); });
 // only the tab buttons: the view container carries data-view too
 document.addEventListener('click', e => { const b = e.target.closest('nav [data-view]'); if (b) go(b.dataset.view); });
 // the ☰ menu: what isn't in the bar you're looking at (hidden sections, or on a phone what's not in the bottom bar), then Settings
