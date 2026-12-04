@@ -6467,7 +6467,7 @@ async function rtnIdeaAct(act, id) {
   C.render();
 }
 function routinesPage(host) {
-  setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
+  setTimeout(() => { sugShift(); rtnMigrate().then(() => rtnRepairPlans()); }, 0);
   const area = L.rtnArea || '', off = L.rtnWk || 0, ws = addDays(weekMon(today()), 7 * off), rs = recs('rtn').filter(r => !area || r.area === area);
   const ideas = rtnIdeas(), sugN = sugsOf('rplan').filter(p => [].concat(p.dates || []).some(d => d >= ws && d <= addDays(ws, 6))).length, tpls = recs('rtpl');
   const card = r => `<div class="rcard"><button type="button" class="rcm" data-rtnedit="${r.id}"><span class="rce">${rtnEmo(r)}</span><span class="rsm"><b>${esc(titleOf(r))}</b><small>${esc([r.area, plural([].concat(r.steps || []).length, 'step'), `±${rtnMins(r)} min`].join(' · '))}</small><small class="rsecs">${esc(rtnSecs(r.area).filter(s => [].concat(r.steps || []).some(x => (x.s || RTN_OTHER) === s)).join(' › '))}</small></span>${r.check ? '<span class="chip small on">Check this</span>' : ''}</button>
@@ -6516,7 +6516,7 @@ document.addEventListener('click', e => {
 // a morning or afternoon routine at night is missed: from the evening on it offers Tomorrow instead of Start
 const rtnMissed = o => { const m = hmToMin(o.time); return m != null && dpPart(nowMin()) === 'evening' && dpPart(m) !== 'evening'; };
 function rtnToday() {
-  setTimeout(() => { sugShift(); rtnMigrate(); }, 0);
+  setTimeout(() => { sugShift(); rtnMigrate().then(() => rtnRepairPlans()); }, 0);
   const t = today(), l = rtnOn(t, true), sm = sugsOf('meals').filter(m => m.date === t), skipM = C.prefs().rtnSugSkip || [];
   const mg = rtnMerges().filter(m => !skipM.includes(m.inner.id + '|' + m.outer.id) && l.some(o => o.r.id === m.inner.id) && l.some(o => o.r.id === m.outer.id));
   if (!l.length && !sm.length) return '';
@@ -6529,6 +6529,25 @@ function rtnToday() {
 /* converting what you already had, once: nail routines, skincare per day, workout plans and the video week, day routines.
    The old records stay as they are; each new routine says "Check this" until you open and save it. */
 let rtnMigDone = false;
+/* one-time repair (her OK, 4 Dec 2026): workout routines converted from a plan lost the exercises that were not loaded yet,
+   and a plan could miss its routine. Each plan's routine gets its missing exercises back in plan order; a missing one is made. */
+let rtnFixDone = false;
+async function rtnRepairPlans() {
+  if (rtnFixDone || !C || !L.all.length || C.prefs().rtnFixPlans) return; rtnFixDone = true;
+  const plans = recs('plans'); if (!plans.length) { try { await C.savePrefs({ rtnFixPlans: today() }); } catch {} return; }
+  if (plans.some(pl => [].concat(pl.exercises || []).some(x => !L.byId[x]))) { rtnFixDone = false; return; } // not everything loaded yet: try again later
+  const rows = []; let fixed = 0, made = 0;
+  for (const pl of plans) {
+    const ex = [].concat(pl.exercises || []).filter(x => L.byId[x]); if (!ex.length) continue;
+    const r = recs('rtn').find(x => x.area === 'Workout' && norm(x.name) === norm(titleOf(pl)));
+    if (!r) { rows.push({ id: C.uuid(), kind: 'rtn', data: { check: true, from: 'converted', remind: 'bundle', created: Date.now(), name: titleOf(pl), area: 'Workout', notes: pl.notes || '', steps: ex.map(x => newStep({ s: 'Main', t: 'item', ref: x })) } }); made++; continue; }
+    const steps = [].concat(r.steps || []), have = new Set(steps.map(st => st.ref)); if (ex.every(x => have.has(x))) continue;
+    const byRef = new Map(steps.filter(st => st.ref).map(st => [st.ref, st]));
+    const next = [...ex.map(x => byRef.get(x) || newStep({ s: 'Main', t: 'item', ref: x })), ...steps.filter(st => !st.ref || !ex.includes(st.ref))];
+    rows.push({ id: r.id, kind: 'rtn', data: { ...dataOf(r), steps: next } }); fixed++;
+  }
+  try { if (rows.length) await putMany(rows, null, 'Workout routines repaired'); await C.savePrefs({ rtnFixPlans: today() }); if (rows.length) C.toast(`🏋️ ${plural(fixed + made, 'workout routine')} repaired`); } catch (e) { rtnFixDone = false; console.error(e); }
+}
 async function rtnMigrate() {
   if (rtnMigDone || !C || !L.all.length) return; rtnMigDone = true;
   if (C.prefs().rtnMig) return;
