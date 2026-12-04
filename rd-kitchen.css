@@ -1,0 +1,105 @@
+/* Kitchen Today (whole-app redesign, choice B): week strip with a photo per day, tonight as a big photo card,
+   today's meals with photos, Use first and small tiles. Built on rd.css and the app tokens (light, dark, accent). */
+.kx-pic { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.kx-pic > i { font-style: normal; font-size: 22px; filter: var(--emo-tint); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.kx-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rd-lab .kx-wsub { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; }
+.kx-week .rd-lab > .kx-wsub + button { margin-left: 12px; }
+.kx-week .rd-lab { margin-top: 6px; }
+
+/* the week strip: seven days, a small photo per dinner; today outlined, a suggestion dashed with a sparkle */
+.kx-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kx-day { display: grid; gap: 3px; justify-items: stretch; background: none; border: 0; padding: 0; color: var(--ink); text-align: center; cursor: pointer; min-width: 0; font: inherit; }
+.kx-dn { display: grid; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.kx-dn b { font-size: 15px; letter-spacing: 0; color: var(--ink); font-weight: 700; }
+.kx-day.on .kx-dn, .kx-day.on .kx-dn b { color: var(--accent); }
+.kx-dph { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--stage); }
+.kx-dph .kx-pic > i { font-size: 18px; }
+.kx-day.on .kx-dph { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+.kx-day.empty .kx-dph { background: var(--surface); border: 1.5px dashed var(--line); }
+.kx-day.empty .kx-dph > i { font-style: normal; font-size: 18px; color: var(--muted); }
+.kx-day.sug .kx-dph { border: 2px dashed var(--accent); }
+.kx-day.sug .kx-dph img { opacity: .72; }
+.kx-dph > em { position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); color: var(--accent); display: grid; place-items: center; }
+.kx-dph > em svg { width: 11px; height: 11px; }
+.kx-day.past { opacity: .6; }
+.kx-day > small { display: none; font-size: 11.5px; line-height: 1.25; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* tonight: the chosen recipe as a big photo card */
+.kx-grid { display: grid; gap: 4px; }
+.kx-l, .kx-r { min-width: 0; display: flex; flex-direction: column; }
+.kx-hero { position: relative; border-radius: 22px; overflow: hidden; min-height: 300px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; box-shadow: var(--shadow); flex: 1; }
+.kx-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kx-hemo { position: absolute; inset: 0 0 35% 0; display: grid; place-items: center; font-style: normal; font-size: 72px; filter: var(--emo-tint); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.kx-hov { position: relative; padding: 70px 16px 16px; background: linear-gradient(180deg, rgba(30,18,10,0), rgba(30,18,10,.55) 35%, rgba(30,18,10,.86)); display: grid; gap: 4px; }
+.kx-hov small { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .88; font-weight: 600; }
+.kx-hov h3 { margin: 0; font-family: var(--display); font-size: 26px; line-height: 1.15; color: #fff; }
+.kx-hov p { margin: 0; font-size: 13.5px; opacity: .92; }
+.kx-hov .platechk.mini { justify-self: start; background: rgba(255,255,255,.16); border-radius: 99px; padding: 2px 8px; }
+.kx-hov .rd-btns { margin-top: 8px; }
+.kx-hov .rd-btn { background: #fff; color: #2a1d14; }
+.kx-hov .rd-btn.ghost { background: rgba(255,255,255,.2); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.kx-hero.sug { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 3px; }
+.kx-hero.kx-plain { background: var(--surface); border: 1px solid var(--line); color: var(--ink); min-height: 0; justify-content: center; box-shadow: none; }
+.kx-hb { padding: 18px 16px; display: grid; gap: 6px; }
+.kx-hb > small { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.kx-hb h3 { margin: 0; font-family: var(--display); font-size: 22px; }
+.kx-hb p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.kx-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 2px; }
+.kx-idea { display: grid; gap: 4px; background: none; border: 0; padding: 0; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
+.kx-idea .kx-pic { aspect-ratio: 4 / 3; border-radius: 14px; }
+.kx-idea .kx-pic > i { font-size: 30px; }
+.kx-idea small { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-solid { background: var(--accent); color: var(--accent-ink); }
+.kx-soft { background: var(--surface-2); color: var(--ink); }
+
+/* today's meals with photos */
+.kx-mrow .rd-ic.kx-ic { width: 48px; height: 48px; border-radius: 12px; }
+.kx-mrow .rd-ic.kx-add { background: var(--surface-2); color: var(--muted); }
+.kx-mrow .rd-m small { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.kx-mrow .rd-m b.kx-none { color: var(--muted); font-weight: 500; }
+.kx-mrow.sug { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.kx-mrow.sug .rd-ic { outline: 1.5px dashed var(--accent); outline-offset: 1px; }
+.kx-pill { flex: none; border: 0; border-radius: 11px; padding: 7px 13px; font: inherit; font-size: 13px; font-weight: 700; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.kx-pill.on { background: var(--accent); color: var(--accent-ink); }
+.kx-x, .kx-tick { flex: none; width: 34px; height: 34px; border-radius: 11px; border: 0; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.kx-x svg, .kx-tick svg { width: 16px; height: 16px; }
+.kx-tick.on { background: var(--rd-ok); color: #fff; }
+
+/* use first */
+.kx-usec { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--ink); text-align: left; cursor: pointer; font: inherit; min-width: 0; }
+.kx-uph { width: 62px; height: 62px; border-radius: 13px; overflow: hidden; flex: none; }
+.kx-ut { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kx-ut b { font-size: 14.5px; line-height: 1.25; }
+.kx-ut small { font-size: 12.5px; color: var(--muted); }
+.kx-chev { color: var(--muted); display: grid; } .kx-chev svg { width: 16px; height: 16px; }
+
+/* Drinks, most cooked and friends */
+.kx-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.kx-tiles.n1 > :first-child, .kx-tiles.n3 > :last-child { grid-column: 1 / -1; }
+.kx-tile { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer; font: inherit; min-width: 0; }
+.kx-tile > span:last-child { display: grid; min-width: 0; }
+.kx-tile b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-tile small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-tic { width: 42px; height: 42px; border-radius: 11px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--surface-2); color: var(--accent); }
+.kx-tic > svg { width: 20px; height: 20px; }
+.kx-tic.water { background: color-mix(in srgb, #4A90C8 16%, var(--surface)); color: #4A90C8; }
+.kx-tic .kx-pic > i { font-size: 18px; }
+
+/* the panels below start a little lower */
+.kx-grid + .panels.kpanels { margin-top: 18px; }
+
+/* wider: tonight left, today's list right, and the strip shows the dish names */
+@media (min-width: 760px) {
+  .kx-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 16px; }
+  .kx-hero { min-height: 340px; }
+  .kx-hero.kx-plain { justify-content: center; }
+  .kx-dph { aspect-ratio: auto; height: 92px; }
+  .kx-day > small { display: block; }
+  .kx-days { gap: 8px; }
+}
+@media (min-width: 1200px) {
+  .kx-dph { height: 116px; }
+  .kx-hov h3 { font-size: 30px; }
+  .kx-hov { padding: 90px 20px 20px; }
+}
