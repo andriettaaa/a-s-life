@@ -4153,3 +4153,8 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 /* emoji as a last resort: tinted in the app's accent, so it follows every colour choice and dark mode */
 .emot { color: transparent !important; text-shadow: 0 0 0 var(--accent); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-style: normal; }
 .rd-hero .emot, .mnhero .emot, [class*="hero"] .emot { text-shadow: 0 0 0 rgba(255, 255, 255, .92); }
+
+/* Quick fill: the suggested answer stands out, all choices wrap */
+.tdday { flex-wrap: wrap; }
+.tdday .chip.sugg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tdday .chip small { color: var(--muted); font-size: 11px; margin-left: 4px; }

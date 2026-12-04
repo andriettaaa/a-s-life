@@ -2992,7 +2992,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v315';
+const APP_VERSION = 'hangtag-v316';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3727,7 +3727,8 @@ const TODO_CHECKS = [
   ['check', 'Double-check', it => /twijfelgeval|waarschijnlijk/i.test(it.notes || '')],
   ['new', 'Not checked yet', it => it.source === 'video' && (!it.updated || it.updated === it.created)]
 ];
-const todoSkip = () => new Set(S.prefs.closetTodoSkip || []);
+// what you paid is only asked when you turn it on in Quick fill (Dec 2026)
+const todoSkip = () => new Set([...(S.prefs.closetTodoSkip || []), ...(S.prefs.askPrice ? [] : ['price'])]);
 const todoMissing = it => { const sk = todoSkip(); return TODO_CHECKS.filter(c => !sk.has(c[0]) && c[2](it)); };
 /* the fields you can fill straight from To do: in the table, one by one, or for a selection at once */
 const TD_FIELDS = [
