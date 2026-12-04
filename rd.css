@@ -56,7 +56,8 @@
 .fx-photo { margin-bottom: 4px; }
 .fx-photo .lflabel { display: none; }
 .fx-photo .lphoto:has(> img) > .lphnote { display: none; }
-.fx-photo .lphoto { display: grid; gap: 8px; }
+.fx-photo .lphoto { display: grid; gap: 8px; min-width: 0; }
+.fx-photo .lphb label, .fx-photo .lphb { position: relative; overflow: hidden; }
 .fx-photo .lphoto > img, .fx-photo .lphoto > video { width: 100%; height: clamp(190px, 46vw, 300px); max-width: none; max-height: none; object-fit: contain; border-radius: 20px; background: #F6F1EA; border: 0; }
 /* DETAILS: cards with an icon, the label small above the value */
 .fx-det { gap: 8px; }
