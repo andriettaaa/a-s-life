@@ -139,9 +139,19 @@ document.addEventListener('click', e => {
 /* ---------- Me ---------- */
 const userName = () => { const n = String(LF()?.userName?.() || '').trim(); if (n) return n; const e = A()?.userEmail?.() || ''; return e ? e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Me'; };
 const initial = () => (userName().trim()[0] || 'M').toUpperCase();
+// her profile photo (prefs.avatar, a storage path) in place of the initial, everywhere the J shows
+const avatarPath = () => A()?.S?.prefs?.avatar || '';
+const avatar = () => avatarPath() ? `<img src="${esc(A().photoURL(avatarPath()))}" alt="" referrerpolicy="no-referrer">` : esc(initial());
+// a square, small copy of the photo she picks, so it loads fast
+const squareBlob = file => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { const n = 400, c = document.createElement('canvas'); c.width = c.height = n; const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, n, n); c.toBlob(b => b ? ok(b) : bad(new Error('No image')), 'image/jpeg', 0.88); URL.revokeObjectURL(im.src); }; im.onerror = bad; im.src = URL.createObjectURL(file); });
+async function pickAvatar() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { const path = await A().uploadPhoto(await squareBlob(f)); await A().savePrefs({ avatar: path }); A().toast('Profile photo saved'); A().render(); } catch (e) { console.error(e); A().toast('Could not save the photo. Try again.'); } };
+  inp.click();
+}
 function mePage(host) {
   const row = (k, icn, t, s) => `<button type="button" class="rd-row rdme-row" data-rdmore="${k}"><span class="rd-ic">${icn}</span><span class="rd-m"><b>${esc(t)}</b><span>${esc(s)}</span></span>${CHEV}</button>`;
-  host.innerHTML = `<div class="rdme-head"><span class="rdme-av">${esc(initial())}</span><span><h1>${esc(userName())}</h1><small>Me</small></span></div>
+  host.innerHTML = `<div class="rdme-head"><button type="button" class="rdme-av" data-rdavatar aria-label="Change your profile photo">${avatar()}<i class="rdme-cam">${ic('camera')}</i></button><span><h1>${esc(userName())}</h1><small>Me</small>${avatarPath() ? '<button type="button" class="rdme-avx" data-rdavatarx>Remove photo</button>' : '<button type="button" class="rdme-avx" data-rdavatar>Add a profile photo</button>'}</span></div>
     <div class="rdme-grid">
       <section class="rdme-back"><div class="rd-lab">Look back</div><div class="rd-rows">${row('stats', ic('chart'), 'Stats and reports', 'Week · Month · Year')}${row('year', ic('calendar'), 'Your year', 'Closet, money, food and more')}</div></section>
       <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and their order per device')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}</div></section>
@@ -193,5 +203,6 @@ function openAdd() {
   });
 }
 
-return { bar, sideTop, page, openAdd, editBar, initial };
+document.addEventListener('click', e => { if (e.target.closest('[data-rdavatar]')) return pickAvatar(); if (e.target.closest('[data-rdavatarx]')) A().savePrefs({ avatar: '' }).then(() => { A().toast('Photo removed'); A().render(); }); });
+return { bar, sideTop, page, openAdd, editBar, initial, avatar };
 })();

@@ -1405,7 +1405,7 @@ function render() {
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
   $('#addBtn').hidden = $('#findBtn').hidden = !signedIn;
-  { const me = $('#meBtn'); if (me) { me.hidden = !signedIn || !window.RDSHELL; if (signedIn && window.RDSHELL) { me.querySelector('.meinit').textContent = RDSHELL.initial(); me.setAttribute('aria-current', S.view === 'me' ? 'page' : 'false'); } } }
+  { const me = $('#meBtn'); if (me) { me.hidden = !signedIn || !window.RDSHELL; if (signedIn && window.RDSHELL) { me.querySelector('.meinit').innerHTML = RDSHELL.avatar ? RDSHELL.avatar() : RDSHELL.initial(); me.setAttribute('aria-current', S.view === 'me' ? 'page' : 'false'); } } }
   { const n = signedIn ? (window.LIFE?.dupCount?.() || 0) : 0, b = $('#dupBtn'); if (b) { b.hidden = !n; b.querySelector('b').textContent = n > 99 ? '99+' : n; } }
   if (!signedIn) return;
   renderTabs();
@@ -6029,7 +6029,7 @@ const addHereLabel = () => { const sec = secOf(S.view); if (['overview', 'settin
 $('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() : addHere());
 $('#meBtn')?.addEventListener('click', () => go('me'));
 // what the shell (rd-shell.js) needs from here
-window.ASL = { S, go, render, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
+window.ASL = { S, go, render, uploadPhoto, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
   savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, deviceName, secOf, navHidden: () => NAV().hidden || [], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
   closet: () => { const t = today(), m = t.slice(0, 8) + '01', pieces = S.items.filter(inCloset).filter(it => !isWish(it) && !isInbox(it)), worn = new Set(); for (const [d, v] of Object.entries(S.days)) if (d >= m && d <= t) for (const id of dayItems(v)) worn.add(id);
     const last = id => S.lastWorn?.[id] || ''; const withPh = pieces.filter(p => p.photo).sort((a, b) => last(b.id).localeCompare(last(a.id)) || (b.created || 0) - (a.created || 0));

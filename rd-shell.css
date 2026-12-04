@@ -121,3 +121,10 @@ body.side.folded nav.tabs .rdside span:not(.badge) { display: none; }
 .rds-pics .rds-fallic { display: none; color: var(--accent); }
 .rds-pics .rds-fallic svg { width: 32px; height: 32px; }
 .rds-pics:not(:has(img)) .rds-fallic { display: grid; place-items: center; flex: 1; }
+/* profile photo in place of the initial */
+.mebtn .meinit, .rdme-av { overflow: hidden; }
+.mebtn .meinit img, .rdme-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rdme-av { position: relative; border: 0; padding: 0; cursor: pointer; }
+.rdme-cam { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow); font-style: normal; }
+.rdme-cam svg { width: 14px; height: 14px; }
+.rdme-avx { display: block; border: 0; background: none; padding: 2px 0 0; color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
