@@ -2203,18 +2203,18 @@ function mergeChips(host, view) {
   const sec = sectionOf(view); if (!sec) return; const v = sec.views.find(x => vkey(sec, x) === view), m = v?.[5]; if (!m) return;
   try { localStorage.setItem('merge:' + m, view); } catch {}
   const sibs = sec.views.filter(x => x[5] === m && !x[6]); if (sibs.length < 2) return;
-  // the same slide toggle as the page slider in the header: at most four pages, the rest under More (DESIGN.md › Page slider)
-  const many = sibs.length > 4, segs = many ? sibs.slice(0, 4) : sibs, rest = many ? sibs.slice(4) : [], on = x => vkey(sec, x) === view;
-  const btn = x => `<button type="button" data-mgo="${vkey(sec, x)}" aria-pressed="${on(x)}">${esc(x[1])}</button>`;
-  // in the flat parts (Kitchen, Finance, Home, Social) the header slider holds these pages one by one; the row only shows next to the laptop side bar
-  host.insertAdjacentHTML('afterbegin', `<div class="mergechips pnavin${['kitchen', 'money', 'home', 'social'].includes(sec.key) ? ' pflat' : ''}"><div class="seg pnav" role="group" aria-label="${esc(MERGES[m]?.[0] || 'Pages')}">${segs.map(btn).join('')}${many ? `<button type="button" class="pnmore" data-pmore="mg:${m}" aria-pressed="${rest.some(on)}" aria-expanded="false">More</button>` : ''}</div>${many ? `<div class="pnav-more" hidden>${rest.map(btn).join('')}</div>` : ''}</div>`);
+  // on phone and iPad the header rows already hold these pages, unless the merge sits inside a sub-group (Care › Health: Cycle, Sleep…)
+  host.insertAdjacentHTML('afterbegin', `<div class="mergechips${sibs[0][4] ? '' : ' inhdr'}" role="tablist">${sibs.map(x => `<button type="button" role="tab" data-mgo="${vkey(sec, x)}" aria-selected="${vkey(sec, x) === view}">${svg(x[2])}<span>${esc(x[1])}</span></button>`).join('')}</div>`);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b && C) C.go(b.dataset.mgo); });
 /* the tidy menu: fewer tabs, the rest one tap away. Per view: a new label, another group or sub-group, a "merge" (views that share
    one tab, with chips on top of the page to switch) or hidden from the menu (the page itself still works). */
 const MERGES = { fnow: ['Now', P.sun], fwo: ['Workouts', P.run], fprog: ['Progress', P.trend], huid: ['Skin', P.flask], kennis: ['Learn', P.book],
-  kpan: ['Pantry', P.jar], kshop: ['Shop', P.cart], klog: ['Log', P.pen], uit: ['Spending', P.coins], fgoal: ['Goals', P.target], wallet: ['Wallet', P.card],
-  clean: ['Cleaning', P.broom], move: ['Moving', P.box], screate: ['Create', P.phone], swork: ['Work', P.check], searn: ['Earn', P.coins], slib: ['Library', P.book] };
+  kpan: ['Pantry', P.jar], kshop: ['Shop', P.cart], klog: ['Log', P.list], uit: ['Spending', P.coins], fgoal: ['Goals', P.target], wallet: ['Wallet', P.card],
+  clean: ['Cleaning', P.broom], move: ['Moving', P.box], screate: ['Create', P.phone], swork: ['Work', IC.briefcase], searn: ['Earn', P.coins], slib: ['Library', P.book],
+  // the menu of 4 Dec 2026 (see NAV_4DEC below)
+  kcook: ['Recipes', P.pot], kstock: ['Stock', P.box], hfix: ['Repairs', P.wrench], smake: ['Make', P.pen], sgrow: ['Grow', P.trend],
+  aidea: ['Ideas', IC.bulb], cface: ['Face & body', IC.lotion], chealth: ['Health', P.pulse], cprod: ['Products', IC.bag] };
 // the menu as one tree (DESIGN.md › Menu as one tree): Today alone in every part, stats out of the tabs (a link under Today)
 const STATS_VIEWS = ['reports', 'plan/mindstats', 'body/stats', 'fit/stats', 'care/skinstats', 'plan/planstats', 'wish/stats'];
 const NAV_FIX = {
@@ -16897,8 +16897,7 @@ function mindOverview(host) {
   const pl = recs('pillars'), vs = myValues();
   const pillars = matLab('Your pillars', pl.length ? ['social/brand', 'Edit'] : ['care/vision', vs.length ? 'Change' : 'Pick']) + `<div class="rd-chips matpills">${pl.length ? pl.map(r => `<button type="button" class="chip" data-act="open" data-id="${r.id}">${esc(r.name || 'Pillar')}</button>`).join('')
     : vs.length ? vs.map(v => `<button type="button" class="chip" data-act="go" data-v="care/vision">${VALUE[v][1]} ${esc(v)}</button>`).join('') : '<button type="button" class="chip" data-act="go" data-v="care/vision">+ Pick the 5 values that matter most</button>'}</div>`;
-  const more = matLab('More in Mind') + `<div class="rd-chips matmore">${[['care/checkin', 'Check-in', P.heart], ['plan/today', 'My year', P.target], ['care/mindful', 'Mindfulness', P.moon], ['care/learn', 'Learning', P.book], ['care/learned', 'What I learned', P.star], ['care/vision', 'Vision', P.sparkle], ['care/discover', 'Self discovery', P.user], ['plan/mindstats', 'Analysis', P.trend]].map(([v, l, ic]) => `<button type="button" class="chip" data-act="go" data-v="${v}">${svg(ic)}${esc(l)}</button>`).join('')}</div>`;
-  host.innerHTML = `${head('Mind')}<div class="matgrid matmind"><div class="matcol">${check}${habits}${journal}</div><div class="matcol">${vision}${pillars}</div><div class="matfull">${more}</div></div>`;
+  host.innerHTML = `${head('Mind')}<div class="matgrid matmind"><div class="matcol">${check}${habits}${journal}</div><div class="matcol">${vision}${pillars}</div></div>`;
 }
 // one tap on a face saves this morning's or tonight's check-in; the full check-in keeps energy, stress and the rest
 document.addEventListener('click', async e => {
@@ -20392,6 +20391,28 @@ LINKFILL.gifted = 'url';
 KIND_EMO.gifted = '🎁'; KIND_EMO.pitches = '📩';
 PAGES['social/gifted'] = { title: 'Gifted', segs: [{ kind: 'gifted', top: () => sxGiftTop() }] };
 { const sec = SECTIONS.find(s => s.key === 'social'); if (sec && !sec.views.some(v => v[0] === 'gifted')) { const i = sec.views.findIndex(v => v[0] === 'income'); sec.views.splice(i < 0 ? sec.views.length : i + 1, 0, ['gifted', 'Gifted', P.gift, '', '', 'searn']); } }
+/* The menu per part (DESIGN.md › Navigation, 4 Dec 2026): at most five groups per part and five pages per group. Per page:
+   [label, merge] (a merge is a group of pages in one tab); an order per part; Life gets its Mind and Admin "Today" back as pages. */
+const NAV_4DEC = {
+  kitchen: { order: ['today', 'recipes', 'meals', 'foodlog', 'drinks', 'cooked', 'pantry', 'groceries', 'deals', 'gear', 'shops'],
+    set: { recipes: ['Recipes', 'kcook'], meals: ['Meal plan', 'kcook'], foodlog: ['Food', 'klog'], drinks: ['Drinks', 'klog'], cooked: ['Cooked', 'klog'],
+      pantry: ['Pantry', 'kstock'], groceries: ['Groceries', 'kstock'], deals: ['Deals', 'kstock'], gear: ['Gear', 'kstock'], shops: ['Shops', 'kstock'] } },
+  home: { order: ['today', 'chores', 'houselog', 'inventory', 'mood', 'plants', 'repairs', 'valuables'], set: { repairs: ['Repairs', 'hfix'], valuables: ['Valuables', 'hfix'] } },
+  social: { order: ['today', 'ideas', 'plan', 'posts', 'feed', 'tasks', 'projects', 'collabs', 'gifted', 'goals', 'income', 'shop', 'inspo', 'tips', 'kit', 'brand', 'mediakit'],
+    set: { ideas: ['Ideas', 'smake'], plan: ['Planning', 'smake'], posts: ['Posts', 'smake'], feed: ['Feed', 'smake'], tasks: ['Tasks', 'swork'], projects: ['Projects', 'swork'], collabs: ['Deals', 'swork'], gifted: ['Gifted', 'swork'],
+      goals: ['Goals', 'sgrow'], income: ['Income', 'sgrow'], shop: ['LTK shop', 'sgrow'], inspo: ['Inspiration', 'slib'], tips: ['Tips', 'slib'], kit: ['Toolkit', 'slib'], brand: ['Brand', 'slib'], mediakit: ['Media kit', 'slib'] } },
+  plan: { order: ['plan/overview', 'plan/mind', 'care/checkin', 'care/journal', 'care/mindful', 'care/habits', 'care/growth', 'care/discover', 'care/learn', 'care/learned', 'plan/today', 'care/vision',
+      'care/overview', 'care/skin', 'care/skinmonth', 'care/diary', 'care/nails', 'care/bodycare', 'care/hair', 'care/cycle', 'care/sleep', 'care/health', 'care/supplements', 'body/clean', 'care/beauty', 'care/perfume', 'care/bdeals',
+      'care/routines', 'fit/routine', 'fit/log', 'fit/workouts', 'fit/library', 'fit/plans', 'fit/exercises', 'fit/fgoals', 'fit/body', 'fit/gear', 'fit/res', 'care/skinres',
+      'wish/other', 'wish/inbox', 'wish/master', 'wish/orders', 'plan/plans', 'care/docs', 'care/gifts', 'care/ideas', 'care/saved', 'care/trips'],
+    set: { 'plan/mind': ['Today', '', 1], 'plan/plans': ['Today', '', 1], 'care/mindful': ['Mindfulness', '', 0, 'dagboek'], 'care/learned': ['What I learned', '', 0, 'groei'],
+      'care/skin': ['Skin', 'cface'], 'care/skinmonth': ['Skin month', 'cface'], 'care/diary': ['Skin journal', 'cface'], 'care/nails': ['Nails', 'cface'], 'care/bodycare': ['Teeth & body', 'cface'],
+      'care/cycle': ['Cycle', 'chealth'], 'care/sleep': ['Sleep', 'chealth'], 'care/health': ['Health', 'chealth'], 'care/supplements': ['Supplements', 'chealth'], 'body/clean': ['Smoke-free', 'chealth'],
+      'care/beauty': ['Products', 'cprod'], 'care/perfume': ['Perfume', 'cprod'], 'care/bdeals': ['Deals', 'cprod'], 'care/ideas': ['Ideas', 'aidea'], 'care/saved': ['Saved links', 'aidea'] } }
+};
+for (const sec of SECTIONS) { const f = NAV_4DEC[sec.key]; if (!f) continue;
+  for (const v of sec.views) { const x = f.set[v[0]]; if (!x) continue; v[1] = x[0]; v[5] = x[1]; if (x[2]) v[6] = 0; if (x[3]) v[4] = x[3]; }
+  const pos = v => { const i = f.order.indexOf(v[0]); return i < 0 ? 1e4 : i; }, idx = new Map(sec.views.map((v, i) => [v, i])); sec.views.sort((a, b) => pos(a) - pos(b) || idx.get(a) - idx.get(b)); }
 
 /* 7 · Your life as content: app events become content ideas she accepts or skips (max 5, skipped ones never come back) */
 function sxLife() {

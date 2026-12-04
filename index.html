@@ -1203,98 +1203,56 @@ function applySide() {
 }
 SIDE_MQ.addEventListener?.('change', () => { applySide(); renderTabs(); });
 document.addEventListener('click', e => { if (!e.target.closest('#sideFold')) return; try { localStorage.setItem('dev:side', sideFolded() ? 'open' : 'fold'); } catch {} renderTabs(); });
-/* The pages of a section as ONE slide toggle (DESIGN.md › Page slider, 4 Dec 2026): at most four pages and More. More opens the
-   other pages as chips right under the slider (tap More again or pick a page to close); on a More page, More is selected and that
-   page's chip is highlighted. A group (Life › Mind, Body…) gets its own slider under it. Phone and iPad portrait; the laptop side
-   bar keeps its tree. Pages with their own top toggle (Closet, Mind, Admin, Trips) show no second row. */
-const PNAV = {
-  closet: { flat: 1, top: ['closet', 'outfits', 'wishlist', 'trips'], label: { closet: 'Pieces', outfits: 'Outfits', calendar: 'Diary', trips: 'Trips' } },
-  kitchen: { flat: 1, top: ['kitchen/today', 'kitchen/recipes', 'kitchen/meals', 'kitchen/groceries'], more: ['kitchen/pantry', 'kitchen/gear', 'kitchen/deals', 'kitchen/shops', 'kitchen/foodlog', 'kitchen/drinks', 'kitchen/cooked'],
-    label: { 'kitchen/foodlog': 'Food log', 'kitchen/cooked': 'Cooking log' } },
-  money: { flat: 1, top: ['money/today', 'money/spending', 'money/repeats', 'money/plan'], label: { 'money/spending': 'Spending' } },
-  home: { flat: 1, top: ['home/today', 'home/chores', 'home/valuables', 'home/inventory'], more: ['home/plants', 'home/repairs', 'home/houselog', 'home/mood'],
-    label: { 'home/chores': 'Chores', 'home/valuables': 'Rooms', 'home/inventory': 'Moving', 'home/houselog': 'Cleaning log' } },
-  social: { flat: 1, top: ['social/today', 'social/ideas', 'social/posts', 'social/insights'], more: ['social/collabs', 'social/income', 'social/tips', 'social/inspo', 'social/goals', 'social/brand'],
-    label: { 'social/collabs': 'Collabs', 'social/brand': 'Brand kit' } },
-  plan: { top: ['plan/overview', 'g:mind', 'g:body', 'g:wish'],
-    g: { mind: { first: 'plan/mind', top: ['plan/mind', 's:dagboek', 'care/habits', 's:groei'], label: { 'plan/mind': 'Today' } },
-      plans: { first: 'plan/plans', top: ['plan/plans', 'care/docs', 'care/gifts', 'care/ideas'], label: { 'plan/plans': 'Today', 'care/docs': 'Docs' } },
-      body: { top: ['s:care', 'care/routines', 's:train', 'm:kennis'] },
-      wish: { label: { 'wish/other': 'Other', 'wish/master': 'All' } } },
-    s: { care: { top: ['care/overview', 'm:huid', 'care/hair', 'care/nails'] }, train: { top: ['m:fnow', 'm:fwo', 'fit/exercises', 'm:fprog'] } } }
-};
-// these pages carry their own top toggle between the pages of their group: no second navigation row above them
-const PNAV_OWN = ['plan/mind', 'care/journal', 'care/habits', 'care/growth', 'plan/plans', 'care/docs', 'care/gifts', 'care/ideas', 'care/trips'];
-const PNAV_OPEN = new Set();
-// one level: pages that share a key (a group, sub-group or merge) are one item; the item opens the page you last had open there
-function pnavItems(sec, vs, keyOf, labelOf, cfg) {
-  const items = [];
-  for (const v of vs) { const k = keyOf(v); let it = items.find(x => x.k === k); if (!it) items.push(it = { k, v, vs: [] }); it.vs.push(v); }
-  for (const it of items) {
-    const id = it.k.replace(/^v:/, ''), last = pref.get('pn:' + sec + ':' + it.k, ''), first = cfg?.g?.[it.k.slice(2)]?.first;
-    it.label = cfg?.label?.[id] || labelOf(it);
-    it.on = it.vs.some(v => v[0] === S.view);
-    it.to = it.vs.some(v => v[0] === last) ? last : it.vs.some(v => v[0] === first) ? first : it.vs[0][0];
-    if (it.on) pref.set('pn:' + sec + ':' + it.k, S.view);
-  }
-  const at = (l, it) => { const i = (l || []).findIndex(k => k === it.k || 'v:' + k === it.k); return i < 0 ? 1e4 : i; }, idx = new Map(items.map((x, i) => [x, i]));
-  return items.sort((a, b) => at(cfg?.top, a) - at(cfg?.top, b) || at(cfg?.more, a) - at(cfg?.more, b) || idx.get(a) - idx.get(b));
+/* Phone and iPad portrait (DESIGN.md › Navigation, 4 Dec 2026): the GROUPS of a part as an icon slide toggle (line icon above a short
+   label, at most five), the PAGES of the open group as an underlined row below, a third row where a group has sub-groups (Life › Body ›
+   Care). To do sits as a red count and Settings as a gear on the right of the group row. The laptop and iPad landscape side bar keeps its tree. */
+function navTree(sec) {
+  const sc = SECTIONS.find(x => x.key === sec) || {}, G = sc.groups || {}, SUBS = sc.subs || {}, M = window.LIFE?.merges || {}, hid = NAV().views?.[sec]?.hidden || [];
+  const add = (list, k, label, ic, v) => { let n = list.find(x => x.k === k); if (!n) list.push(n = { k, label, ic, vs: [] }); n.vs.push(v); return n; };
+  const topKey = v => G[v[3]] ? ['g:' + v[3], G[v[3]][0], G[v[3]][1]] : v[5] && M[v[5]] ? ['m:' + v[5], M[v[5]][0], M[v[5]][1]] : ['v:' + v[0], v[1], v[2]];
+  const top = [];
+  for (const v of viewsAll(sec)) if (!v[6] && !hid.includes(v[0]) && !/(^|\/)(settings|todo)$/.test(v[0])) add(top, ...topKey(v), v);
+  // Today always leads, also when an older saved order put it elsewhere
+  const ti = top.findIndex(n => n.k.startsWith('v:') && /(^|\/)(today|overview)$/.test(n.vs[0][0])); if (ti > 0) top.unshift(...top.splice(ti, 1));
+  // what sits under a node: a group holds sub-groups, merges and pages; a sub-group merges and pages (their merges open in the page); a merge its pages
+  const kids = n => {
+    if (n.k.startsWith('m:')) return n.vs.map(v => ({ k: 'v:' + v[0], label: v[1], vs: [v] }));
+    if (n.k.startsWith('v:')) return [];
+    const out = [], subs = n.k.startsWith('g:') ? SUBS[n.k.slice(2)] || {} : {};
+    for (const v of n.vs) { if (subs[v[4]]) add(out, 's:' + v[4], subs[v[4]][0], subs[v[4]][1], v); else if (v[5] && M[v[5]]) add(out, 'm:' + v[5], M[v[5]][0], M[v[5]][1], v); else add(out, 'v:' + v[0], v[1], v[2], v); }
+    return out;
+  };
+  // a page outside the menu (a group's overview, Stats) still lights up the group it belongs to
+  const curV = viewsAll(sec).find(v => v[0] === S.view), on = n => n.vs.some(v => v[0] === S.view) || (!!curV && n.k === topKey(curV)[0]);
+  return { top, kids, on };
 }
-function pnavHTML(id, items, extras = [], badge = '') {
-  const many = items.length > 4 || extras.length > 0, segs = many ? items.slice(0, 4) : items, rest = many ? items.slice(4) : [];
-  const inMore = rest.some(x => x.on), open = PNAV_OPEN.has(id);
-  return `<div class="seg pnav" role="group" aria-label="Pages">${segs.map(x => `<button type="button" data-view="${x.to}" aria-pressed="${x.on}"${x.on ? ' aria-current="page"' : ''}>${esc(x.label)}</button>`).join('')}${many ? `<button type="button" class="pnmore" data-pmore="${esc(id)}" aria-pressed="${inMore}" aria-expanded="${open}">More${badge}</button>` : ''}</div>`
-    + (many ? `<div class="pnav-more"${open ? '' : ' hidden'}>${rest.map(x => `<button type="button" data-view="${x.to}" aria-pressed="${x.on}">${esc(x.label)}</button>`).join('')}${extras.join('')}</div>` : '');
-}
-function pageNav(sec, views, bar, sub, sub2) {
+function mobTabs(sec, views, bar, sub, sub2) {
   if (document.body.classList.contains('side')) return false;
-  for (const b of [bar, sub, sub2]) b.className = 'pnavbar';
-  const cfg = PNAV[sec] || {}, sc = SECTIONS.find(x => x.key === sec) || {}, groups = sc.groups || {}, mg = window.LIFE?.merges || {};
-  // pages hidden from the menu still count when this map names them (Insights, the Mind and Admin overviews)
-  const listed = new Set(); (function walk(o) { if (Array.isArray(o)) o.forEach(x => typeof x === 'string' ? listed.add(x) : walk(x)); else if (o && typeof o === 'object') for (const [k, x] of Object.entries(o)) { if (k === 'first') listed.add(x); else if (k !== 'label') walk(x); } })(cfg);
-  const hid = NAV().views?.[sec]?.hidden || [];
-  const vs = views.length ? viewsAll(sec).filter(v => !/(^|\/)(settings|todo)$/.test(v[0]) && !hid.includes(v[0]) && (!v[6] || listed.has(v[0]))) : [];
-  const mkey = v => v[5] && mg[v[5]] ? 'm:' + v[5] : 'v:' + v[0], mlabel = it => it.k.startsWith('m:') ? mg[it.k.slice(2)][0] : it.v[1];
-  const L1 = pnavItems(sec, vs, cfg.flat ? v => 'v:' + v[0] : v => groups[v[3]] ? 'g:' + v[3] : 'v:' + v[0], it => it.k.startsWith('g:') ? groups[it.k.slice(2)][0] : it.v[1], cfg);
-  // the section's own settings and what still misses info stay one tap away: as chips under More, with the count on More
+  bar.className = 'secbar navg'; sub.className = 'subbar navp'; sub2.className = 'subbar sub2 navp';
+  // pages without a menu of their own (Calendar is its own part in the bottom bar) show no rows
+  if (!views.length || SECTIONS.some(s => s.to === S.view)) { bar.hidden = sub.hidden = sub2.hidden = true; return true; }
+  const { top, kids, on } = navTree(sec);
+  // each item opens the page you last had open in it
+  const to = n => { const last = pref.get('nav:' + sec + ':' + n.k, ''); return n.vs.some(v => v[0] === last) ? last : n.vs[0][0]; };
+  const mark = n => { if (n && n.vs.some(v => v[0] === S.view)) pref.set('nav:' + sec + ':' + n.k, S.view); };
+  const c1 = top.find(on), L2 = c1 ? kids(c1) : [], c2 = L2.find(on), L3 = c2 && !c2.k.startsWith('v:') ? kids(c2) : [], c3 = L3.find(on);
+  [c1, c2, c3].forEach(mark);
+  // the section's own settings (gear) and what still misses info (red number) stay on the right of the group row
   const gear = views.find(v => /\/settings$/.test(v[0]));
   let tdn = 0; try { tdn = sec === 'closet' ? S.items.filter(inCloset).filter(it => todoMissing(it).length).length : window.LIFE?.todoCount?.(sec) || 0; } catch {}
   const sgc = sec === 'closet' ? clSuggCount() : window.LIFE?.suggCount?.(sec) || 0;
   const tdv = sec === 'closet' ? 'todo' : sec + '/todo', hasTd = (tdn || sgc) && (sec === 'closet' || window.LIFE?.has?.(tdv));
-  const extras = [hasTd ? `<button type="button" data-view="${tdv}" class="pnx" aria-pressed="${S.view === tdv}">${lico('check')}<span>${tdn ? 'To fill in' : 'Suggestions'}</span><i>${tdn ? (tdn > 99 ? '99+' : tdn) : sgc}</i></button>` : '',
-    gear ? `<button type="button" data-view="${gear[0]}" class="pnx" aria-pressed="${S.view === gear[0]}">${lico('gear')}<span>Settings</span></button>` : ''].filter(Boolean);
-  const badge = tdn ? `<i class="pnbadge" aria-label="${tdn} to fill in">${tdn > 99 ? '99+' : tdn}</i>` : '';
-  if (sec === 'closet' && CL_TABS.some(x => x[0] === S.view)) {
-    // the closet's own Pieces / Outfits / Wishes / Trips toggle is the navigation here: only the small to-do and settings buttons stay
-    bar.innerHTML = `<div class="pnav-x">${hasTd ? `<button type="button" data-view="${tdv}" class="todobadge" aria-label="${tdn ? tdn + ' to fill in' : sgc + ' suggestions to check'}">${lico('check')}<i>${tdn ? (tdn > 99 ? '99+' : tdn) : '✨'}</i></button>` : ''}${gear ? `<button type="button" data-view="${gear[0]}" aria-label="Settings" title="Settings">${lico('gear')}</button>` : ''}</div>`;
-    bar.hidden = !hasTd && !gear;
-  } else {
-    bar.hidden = L1.length < 2 && !extras.length;
-    bar.innerHTML = bar.hidden ? '' : pnavHTML(sec, L1, extras, badge);
-  }
-  let L2 = [], L3 = [], id2 = '', id3 = '';
-  const c1 = L1.find(x => x.on);
-  if (c1 && c1.k.startsWith('g:') && !PNAV_OWN.includes(S.view)) {
-    const g = c1.k.slice(2), subs = sc.subs?.[g] || {}; id2 = sec + '/' + g;
-    L2 = pnavItems(sec, c1.vs, v => subs[v[4]] ? 's:' + v[4] : mkey(v), it => it.k.startsWith('s:') ? subs[it.k.slice(2)][0] : mlabel(it), cfg.g?.[g]);
-    const c2 = L2.find(x => x.on);
-    if (c2 && c2.k.startsWith('s:')) { const sg = c2.k.slice(2); id3 = id2 + '/' + sg; L3 = pnavItems(sec, c2.vs, mkey, mlabel, cfg.s?.[sg]); }
-  }
-  sub.hidden = L2.length < 2; sub.innerHTML = sub.hidden ? '' : pnavHTML(id2, L2);
-  sub2.hidden = L3.length < 2; sub2.innerHTML = sub2.hidden ? '' : pnavHTML(id3, L3);
-  pnavFit();
+  const extras = (hasTd ? `<button type="button" data-view="${tdv}" class="navx navtodo" aria-current="${S.view === tdv}" aria-label="${tdn ? tdn + ' to fill in' : sgc + ' suggestions to check'}" title="${tdn ? 'Still to fill in' : 'Suggestions to check'}">${lico('check')}<i>${tdn ? (tdn > 99 ? '99+' : tdn) : '✨'}</i></button>` : '')
+    + (gear ? `<button type="button" data-view="${gear[0]}" class="navx" aria-current="${S.view === gear[0]}" aria-label="Settings" title="Settings">${lico('gear')}</button>` : '');
+  const groups = top.length > 1 ? `<div class="seg navseg n${top.length}" role="group" aria-label="${esc(SECTIONS.find(x => x.key === sec)?.label || 'Groups')}">${top.map(n => { const a = n === c1; return `<button type="button" data-view="${to(n)}" aria-pressed="${a}" aria-current="${a}">${icon(n.ic)}<span>${esc(n.label)}</span></button>`; }).join('')}</div>` : '';
+  bar.hidden = !groups && !extras; bar.innerHTML = groups + extras; bar.classList.toggle('xonly', !groups);
+  const row = (list, cur) => list.map(n => `<button type="button" data-view="${to(n)}" aria-current="${n === cur}">${esc(n.label)}</button>`).join('');
+  sub.hidden = L2.length < 2; sub.innerHTML = sub.hidden ? '' : row(L2, c2);
+  sub2.hidden = L3.length < 2; sub2.innerHTML = sub2.hidden ? '' : row(L3, c3);
+  // labels never get cut: a group row whose labels don't fit gets a smaller type
+  requestAnimationFrame(() => { const sg = bar.querySelector('.navseg'); if (!sg) return; sg.classList.remove('tight'); if ([...sg.querySelectorAll('span')].some(x => x.scrollWidth > x.clientWidth + 1)) sg.classList.add('tight'); });
   return true;
 }
-// labels never get cut: a slider whose labels don't fit gets a smaller type
-function pnavFit(root = document) {
-  for (const s of root.querySelectorAll('.seg.pnav')) { s.classList.remove('tight'); if ([...s.children].some(b => b.scrollWidth > b.clientWidth + 1)) s.classList.add('tight'); }
-}
-addEventListener('resize', () => pnavFit());
-// More opens and closes its chips; going to any page closes them again (in go())
-document.addEventListener('click', e => {
-  const m = e.target.closest('[data-pmore]');
-  if (m) { const id = m.dataset.pmore, box = m.closest('.seg')?.nextElementSibling, open = !PNAV_OPEN.has(id); if (open) PNAV_OPEN.add(id); else PNAV_OPEN.delete(id); m.setAttribute('aria-expanded', open); if (box) box.hidden = !open; return; }
-}, true);
 function renderTabs() {
   applySide();
   const sw = document.querySelector('.secwrap'); if (sw && sw.parentElement !== document.querySelector('header.top')) document.querySelector('header.top').appendChild(sw);
@@ -1324,7 +1282,7 @@ function renderTabs() {
   if (curGrp) pref.set('grp:' + sec + '/' + curGrp, S.view);
   const grpTarget = t => { const last = pref.get('grp:' + sec + '/' + t.g, ''); return t.vs.some(v => v[0] === last) ? last : t.vs[0][0]; };
   const sub2 = $('#sub2Bar');
-  if (!pageNav(sec, views, bar, sub, sub2)) {
+  if (!mobTabs(sec, views, bar, sub, sub2)) {
   bar.className = 'secbar'; sub.className = 'subbar'; sub2.className = 'subbar sub2';
   bar.innerHTML = row.map(t => {
     if (!t.g || t.vs.length === 1) { const [k, label, path] = t.v || t.vs[0]; if (/\/settings$/.test(k)) return `<button data-view="${k}" class="gearbtn" aria-current="${S.view === k}" aria-label="Settings" title="Settings">${icon(path)}</button>`; return `<button data-view="${k}" aria-current="${S.view === k}">${icon(path)}<span>${label}</span>${k === 'closet' && n ? `<span class="badge">${n}</span>` : ''}</button>`; }
@@ -1372,7 +1330,6 @@ function openPending() {
 // short, stable routes: #plan opens the Plan page (the week board), #inbox the Inbox
 const MOVED = { plan: 'plan/week', inbox: 'wish/inbox', 'inbox/review': 'wish/inbox', 'inbox/saved': 'care/saved', 'wish/saved': 'care/saved', 'care/today': 'body/today', 'fit/today': 'body/today', 'kitchen/quit': 'body/clean', 'care/settings': 'plan/settings', 'fit/settings': 'plan/settings', 'body/settings': 'plan/settings', 'wish/settings': 'plan/settings', 'care/todo': 'plan/todo', 'fit/todo': 'plan/todo', 'body/todo': 'plan/todo', 'wish/todo': 'plan/todo' };
 function go(v) {
-  PNAV_OPEN.clear();
   v = MOVED[v] || v; // pages that moved
   if (!okView(v) && SEC_LINKS[v]) v = SEC_LINKS[v];
   if (!okView(v)) v = 'overview';
