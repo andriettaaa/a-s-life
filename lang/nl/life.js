@@ -1,5 +1,8 @@
 /* Dutch for Mind, Admin, Wishlist, Plan, Calendar and Inbox. Same format as lang/nl/shell.js: 'English exactly as it shows': 'Nederlands'; patterns in I18N_NL_RX. */
 Object.assign((window.I18N_NL ||= {}), {
+  // money places use tl('Saved', 'Gespaard') in the code
+  'Saved': 'Opgeslagen',
+  'Amount': 'Bedrag',
   'Mind': 'Mind',
   'Plans': 'Plannen',
   'Wishlists': 'Wensen',
