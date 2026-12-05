@@ -1684,7 +1684,7 @@ function renderWelcome(step = 0, msg = '') {
     <div class="wnav">${step ? `<button type="button" class="btn ghost" data-wstep="${step - 1}">Back</button>` : `<a class="btn ghost" href="?demo#overview">Look around first</a>`}<div class="spacer"></div>${last ? '' : `<button type="button" class="btn primary" data-wstep="${step + 1}">${step ? 'Done, next' : 'Start'}</button>`}</div>
     ${step ? '' : `<button type="button" class="linkbtn" data-wback>I already have an account</button>`}</div>`;
   $$('[data-wstep]').forEach(b => b.onclick = () => renderWelcome(+b.dataset.wstep));
-  $('[data-wback]')?.addEventListener('click', () => renderLogin());
+  $('[data-wback]')?.addEventListener('click', () => CFG.none && !sb ? renderWelcome(WELCOME.length - 1) : renderLogin());
   $('[data-wcopy]')?.addEventListener('click', async () => {
     try { const sql = await (await fetch('supabase/setup.sql', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(sql); $('#w-msg').textContent = '✓ Copied. Paste it in the SQL Editor and tap Run.'; }
     catch { $('#w-msg').innerHTML = 'Copying did not work here. <a href="supabase/setup.sql" target="_blank" rel="noopener">Open the setup</a>, select all and copy it.'; }
@@ -3320,7 +3320,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v344';
+const APP_VERSION = 'hangtag-v345';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -6755,7 +6755,7 @@ if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key))
   if (!window.supabase && CFG.url && !/YOUR-/.test(CFG.url) && (UID = pref.get('lastUid', null))) {
     // offline first launch of the day: show the cached closet without the sync library
     S.status = cacheLoad() ? 'offline' : 'connecting'; derive(); render();
-  } else renderSetupMissing();
+  } else if (CFG.none) renderWelcome(0); else renderSetupMissing();
 } else {
   sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'hangtag-auth' } });
   sb.auth.onAuthStateChange((event, session) => {
