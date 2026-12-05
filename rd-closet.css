@@ -16,7 +16,7 @@
 .cltop .clnums .cllog small { color: var(--ink); font-weight: 650; }
 /* Pieces: only the photo on each card; the name shows when she taps it (and as the card's title) */
 .clwrap.closet.rdc #railGrid .card .meta { display: none; }
-.seg.cltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
+.seg.cltabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
 .seg.cltabs button { border-radius: 11px; padding: 9px 4px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #clTop + #viewHost[data-view="wishlist"] .viewhead h1, #clTop + #viewHost[data-view="trips"] .viewhead h1 { font-size: 22px; }
 #clTop + #viewHost[data-view="wishlist"] > .viewhead, #clTop + #viewHost[data-view="trips"] > .viewhead { margin-bottom: 10px; }
@@ -203,3 +203,10 @@ body:has(#clTop) #secBar.mobtabs, body:has(#clTop) #subBar.mobsub, body:not(.sid
 .selmore button span { color: var(--muted); }
 .selmore button.danger { color: var(--danger); border-bottom: 0; }
 @media (max-width: 499px) { .selfsheet .sf { flex-wrap: wrap; } .selfsheet .sf .seg { flex: 1 1 100%; } .selfsheet .sf .btn.primary { flex: 1 1 100%; } }
+/* Outfit and Screenshots share the third tile (her choice 3, 5 Dec 2026) */
+.cltop .clnums .cladd { display: grid; gap: 4px; padding: 6px; align-content: center; }
+.cltop .clnums .cladd button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 5px 4px; min-width: 0; overflow: hidden; white-space: nowrap; border-radius: 10px; font-weight: 650; font-size: 13.5px; color: var(--ink); }
+.cltop .clnums .cladd button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cltop .clnums .cladd button svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.cltop .clnums .cladd { min-width: 0; overflow: hidden; } .cltop .clnums .cladd span { overflow: hidden; text-overflow: ellipsis; } @media (max-width: 420px) { .cltop .clnums .cladd button { font-size: 12.5px; } }
+@media (max-width: 480px) { .cltop .clnums { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); } }

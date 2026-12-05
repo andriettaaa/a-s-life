@@ -709,3 +709,7 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 
 ## Settings arrange (5 December 2026)
 - Settings has an Arrange button next to the search field. In Arrange she drags the six groups into her own order and drags tiles into another group. Saved in prefs.setArr.
+
+## Screenshots in Closet (5 December 2026)
+- The third tile at the top of Closet holds two buttons: Outfit and Screenshots (her choice 3).
+- A screenshot or link of a piece she already owns shows in the Inbox as "Already in your closet" with the matched piece. Add photo asks the label (Back, Detail, Side, Front, On me, Label) and adds it to that piece. Other piece lets her pick the right one. Matched on the shop link or the name.

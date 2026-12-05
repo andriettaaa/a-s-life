@@ -3408,6 +3408,37 @@ const IB_TABS = [['all', 'All'], ['sugg', 'Suggest'], ['buy', 'Buy'], ['links', 
 const ibLaterMap = () => { try { return JSON.parse(localStorage.getItem('ibLater') || '{}') || {}; } catch { return {}; } };
 const ibLater = keys => { const m = ibLaterMap(), t = today(), until = addDays(t, 1); for (const k of Object.keys(m)) if (m[k] <= t) delete m[k]; for (const k of keys) m[k] = until; try { localStorage.setItem('ibLater', JSON.stringify(m)); } catch {} };
 const ibLinkPhoto = r => r.photo || r.draft?.photo || r.shot || '';
+/* a screenshot or link of a piece she already has (her wish, 5 Dec 2026): not a new wish but one more photo of that piece,
+   with a label she picks (Back, Detail, ...). Matched on the shop link, or on the name. */
+const OWN_STOP = new Set(['met', 'van', 'voor', 'and', 'the', 'with', 'een', 'top', 'size', 'maat']);
+const ownWords = t => new Set(norm(t).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !OWN_STOP.has(w)));
+function ownMatch(r) {
+  if (!['closet', 'wishes', 'keep'].includes(r.target) && !r.shot) return null;
+  const d = r.draft || {}, link = String(d.url || r.url || '').split('?')[0], name = r.title || d.name || '', a = ownWords(name); if (!name && !link) return null;
+  let best = null, bs = 0;
+  for (const it of closetPieces()) {
+    if (link && it.link && String(it.link).split('?')[0] === link) return it;
+    const b = ownWords(it.name); if (!a.size || !b.size) continue; let n = 0; for (const w of a) if (b.has(w)) n++;
+    const sc = n / Math.min(a.size, b.size); if (n >= 2 && sc >= 0.75 && sc > bs) { bs = sc; best = it; }
+  }
+  return best;
+}
+const OWN_LABELS = ['Back', 'Detail', 'Side', 'Front', 'On me', 'Label'];
+function ownPhoto(rid, pid) {
+  const r = L.byId[rid], it = closetPieces().find(x => x.id === pid); if (!r || !it) return;
+  const path = r.shot || r.photo || r.draft?.photo; if (!path) { C.toast('This card has no photo'); return; }
+  const sh = C.sheet({ title: `Photo for ${it.name || 'your piece'}`, body: `<p class="lnone">What does this photo show?</p><div class="rdq-tiles ownlabs">${OWN_LABELS.map(l => `<button type="button" class="rdq-tile" data-ownlab="${l}"><b>${l}</b></button>`).join('')}</div>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-ownlab]'); if (!b) return; C.closeSheet();
+    try { if (!(await C.addItemPhoto?.(pid, path, b.dataset.ownlab))) throw new Error('no piece'); await save(L.byId[rid], { status: 'Done', target: 'closetphoto', made: pid, doneAt: Date.now() }); C.toast(`✓ ${b.dataset.ownlab} photo added to ${it.name}`); C.render(); }
+    catch (err) { console.error(err); C.toast('Could not save. Try again.'); } });
+}
+// "Other piece": pick the right one from her closet
+function ownPick(rid) {
+  const all = closetPieces(), list = q => all.filter(x => !q || norm([x.name, x.brand].join(' ')).includes(norm(q))).slice(0, 40).map(x => `<button type="button" class="rd-row ownrow" data-ownpick="${x.id}"><span class="rd-ic ibic">${x.photo ? `<img src="${esc(C.photoURL(x.photo))}" alt="" loading="lazy">` : ''}</span><span class="rd-m"><b>${esc(x.name || 'Piece')}</b><span>${esc(x.brand || '')}</span></span></button>`).join('');
+  const sh = C.sheet({ title: 'Which piece is it?', body: `<input class="finp" data-ownq placeholder="Search your closet" aria-label="Search your closet"><div class="rd-rows ownlist">${list('')}</div>` });
+  sh.querySelector('[data-ownq]').addEventListener('input', e => { sh.querySelector('.ownlist').innerHTML = list(e.target.value); });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-ownpick]'); if (!b) return; C.closeSheet(); setTimeout(() => ownPhoto(rid, b.dataset.ownpick), 120); });
+}
 const ibLinkName = r => r.title || r.draft?.name || hostOf(r.url) || r.text || 'Link';
 // every item to check, newest kind first; ok / no / edit run the same steps as the buttons elsewhere in the app
 function inboxItems() {
@@ -3443,6 +3474,9 @@ function inboxItems() {
   for (const r of inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0))) {
     const to = INBOX_TO[r.target], d = r.draft || {}, ph = ibLinkPhoto(r), ready = r.status === 'Ready' && to;
     const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
+    const own = ready ? ownMatch(r) : null;
+    if (own) { push({ key: `own:${r.id}`, grp: 'own', tab: 'links', img: ph ? C.photoURL(ph) : '', was: own.photo ? C.photoURL(own.photo) : '', icon: 'hanger', eyebrow: 'Already in your closet', title: own.name || 'Your piece', sub: 'Add as an extra photo',
+      labels: ['Remove', 'Other piece', 'Add photo'], ok: () => ownPhoto(r.id, own.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ownPick(r.id) }); continue; }
     push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: ready ? `${r.shot ? 'Screenshot' : 'New link'} · ${to[0]}` : r.shot ? 'Being read' : 'Being sorted', url: r.url,
       title: ibLinkName(r), sub: [ready ? [d.date && niceDate(d.date), d.time, d.place, d.number].filter(Boolean).join(' · ') || facts || r.why || '' : r.shot ? 'read within the hour' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
       labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) });
@@ -3451,11 +3485,11 @@ function inboxItems() {
 }
 // what still asks for her: the Inbox badge in the bottom bar
 const inboxCount = () => { try { return C && L.status === 'ok' ? inboxItems().reduce((n, x) => n + (x.go ? x.n || 1 : x.ok ? 1 : 0), 0) : 0; } catch { return 0; } };
-const IB_GRP = { sugg: ['Suggestions', 'Use all'], plan: ['Plan suggestions', 'Accept all'], buy: ['Purchases', 'All fine'], wait: ['Being sorted', ''] };
+const IB_GRP = { own: ['Already in your closet', ''], sugg: ['Suggestions', 'Use all'], plan: ['Plan suggestions', 'Accept all'], buy: ['Purchases', 'All fine'], wait: ['Being sorted', ''] };
 const ibGrpName = g => IB_GRP[g]?.[0] || (g.startsWith('ln:') ? (k => k === 'keep' ? 'Links to keep' : k === 'closet' ? 'Closet wishes' : KINDS[k]?.many || INBOX_TO[k]?.[0] || 'Links')(g.slice(3)) : g);
 const ibGrpAll = g => g.startsWith('ln:') ? 'Keep all' : IB_GRP[g]?.[1] || '';
 const ibThumb = x => `<span class="rd-ic ibic">${x.img ? `<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span>`;
-const ibSelectable = x => !x.go && x.ok && !x.key.startsWith('ret:');
+const ibSelectable = x => !x.go && x.ok && !x.key.startsWith('ret:') && !x.key.startsWith('own:');
 // a choice of where a link goes, when the sorting got it wrong
 function ibPutIn(id) {
   const sh = C.sheet({ title: 'Put it in', body: `<div class="ibputs">${Object.entries(INBOX_TO).map(([k, [l]]) => `<button type="button" class="chip" data-ibto="${k}" aria-pressed="${L.byId[id]?.target === k}">${esc(l)}</button>`).join('')}</div>` });
@@ -3467,7 +3501,7 @@ function inboxPage(host) {
   const list = all.filter(x => u.tab === 'all' || x.tab === u.tab), sel = u.sel, todo = inboxCount();
   const hero = sel ? null : list.find(x => x.ok && !x.go && x.img) || list.find(x => x.ok && !x.go); // a photo first: the big card is the visual one
   const groups = []; for (const x of list) { if (x === hero) continue; let g = groups.find(z => z[0] === x.grp); if (!g) groups.push(g = [x.grp, []]); g[1].push(x); }
-  const ord = g => g === 'sugg' ? 0 : g === 'plan' ? 1 : g.startsWith('ln:') ? 2 : g === 'buy' ? 3 : 4; groups.sort((a, b) => ord(a[0]) - ord(b[0]));
+  const ord = g => g === 'own' ? -1 : g === 'sugg' ? 0 : g === 'plan' ? 1 : g.startsWith('ln:') ? 2 : g === 'buy' ? 3 : 4; groups.sort((a, b) => ord(a[0]) - ord(b[0]));
   const yn = x => `<span class="ibyn">${x.no ? `<button type="button" class="n" data-ib="no" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[0] || 'Remove')}: ${esc(x.title)}" title="${esc(x.labels?.[0] || 'Remove')}">${svg(P.x)}</button>` : ''}${x.ok ? `<button type="button" class="y" data-ib="ok" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[2] || 'Keep')}: ${esc(x.title)}" title="${esc(x.labels?.[2] || 'Keep')}">${svg(P.check)}</button>` : ''}</span>`;
   const ibRow = x => x.go ? `<div class="rd-row ibrow">${ibThumb(x)}<button type="button" class="rd-m" data-sggo="${x.go}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button><button type="button" class="rd-btn ibcheck" data-sggo="${x.go}">Check ›</button></div>`
     : sel && ibSelectable(x) ? `<button type="button" class="rd-row ibrow ibsel" data-ibtick="${esc(x.key)}" aria-pressed="${sel.has(x.key)}">${ibThumb(x)}<span class="rd-m"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></span><span class="ibtick">${svg(P.check)}</span></button>`

@@ -1,5 +1,5 @@
 // Keeps A’s Life opening offline: the app itself and your photos are cached; sign-in and data always go to Supabase.
-const VERSION = 'hangtag-v339';
+const VERSION = 'hangtag-v340';
 const SHELL = ['./', './index.html', './config.js', './known.js', './life.js', './demo.js', './life.css', './rd.css', './rd-admin-more.css', './rd-board.css', './rd-care.css', './rd-closet.css', './rd-home-social.css', './rd-kitchen.css', './rd-meal.css', './rd-plate.css', './rd-mind-admin-trips.css', './rd-money.css', './rd-nav.css', './rd-plan-inbox.css', './rd-shell.css', './rd-wishes.css', './rd-shell.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './logo-mark.png', './logo.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js'];
 

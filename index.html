@@ -2266,7 +2266,7 @@ function closetTopHTML() {
     <div class="rd-nums clnums">
       <button type="button" class="rd-num" data-clnum="all"><b>${n.n}</b><small>pieces${n.bags ? ` · ${n.bags} bags` : ''}</small></button>
       <button type="button" class="rd-num" data-clnum="worn"><b>${n.worn}</b><small>worn this month</small></button>
-      <button type="button" class="rd-num cllog" data-clnum="log"><b>${lico('plus') || '+'}</b><small>Log an outfit</small></button>
+      <div class="rd-num cllog cladd"><button type="button" data-clnum="log">${lico('plus') || '+'}<span>Outfit</span></button><button type="button" data-dropshots>${lico('image') || ''}<span>Screenshots</span></button></div>
     </div>
     <div class="seg cltabs" role="group" aria-label="Closet">${CL_TABS.map(([k, l]) => `<button type="button" data-cltab="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('')}</div>`;
 }
@@ -3296,7 +3296,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v339';
+const APP_VERSION = 'hangtag-v340';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -6684,6 +6684,8 @@ async function start(session) {
     // a closet wish from the inbox; hands back null, so undo removes it again
     // linking a purchase in Finance to pieces: the pieces to pick from, a change to one, and a new one
     closetCats: () => cats(),
+    // a screenshot of a piece she has: one more photo with its label (Back, Detail, ...)
+    addItemPhoto: async (id, path, label) => { const it = S.items.find(x => x.id === id); if (!it || !path) return false; const photos = [...(Array.isArray(it.photos) ? it.photos : []), { path, label: label || '' }]; await DB.put('items', id, { ...noId(it), photos }); return true; },
     closetItems: () => S.items.map(i => ({ id: i.id, name: i.name, brand: i.brand, status: i.status, sugg: i.sugg || [], suggNo: i.suggNo || [], where: i.where || '', loanTo: i.loanTo || '', photo: i.photo || '', link: i.link || '', shop: i.shop || '', price: i.price, ltk: i.ltk || '', ltkOn: !!i.ltkOn, cat: i.cat || '', bought: i.bought || '', created: i.created || 0 })),
     // Plan my week: the weather of a day, and the outfit planned on a day
     wxDay: d => { const w = wxDay(d); return w ? { ...w, icon: wmo(w.c)[1], word: wmo(w.c)[2] } : null; },
