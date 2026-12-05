@@ -2022,14 +2022,17 @@ const KINDS = {
   },
   insurance: {
     one: 'insurance', ones: 'insurances', many: 'Insurances', facet: 'type',
-    fields: [F('name', 'Insurance'), F('type', 'Type', 'select', { options: INS_TYPES, half: 1 }), F('company', 'Company', 'text', { half: 1 }),
-      F('amount', 'Premium', 'money', { half: 1 }), F('billing', 'Paid', 'select', { options: ['Monthly', 'Quarterly', 'Yearly'], half: 1 }),
-      F('deductible', 'Excess', 'money', { half: 1 }), F('status', 'Status', 'select', { options: ['Active', 'Stopped'], half: 1 }),
-      F('start', 'Started', 'date', { half: 1 }), F('renews', 'Renews or ends', 'date', { half: 1 }), F('notice', 'Notice period', 'text', { half: 1 }), F('policy', 'Policy number', 'text', { half: 1 }),
-      F('covers', 'What it covers', 'long'), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
+    fields: [F('name', 'Verzekering'), F('type', 'Soort', 'select', { options: INS_TYPES, half: 1 }), F('company', 'Maatschappij', 'text', { half: 1 }),
+      F('amount', 'Prijs', 'money', { half: 1 }), F('billing', 'Betaald', 'select', { options: ['Monthly', 'Quarterly', 'Yearly'], show: v => ({ Monthly: 'Per maand', Quarterly: 'Per kwartaal', Yearly: 'Per jaar' })[v] || v, half: 1 }),
+      // the policy sheet (polisblad) as a photo or PDF, right under the price (her wish, 5 Dec 2026)
+      F('policyDoc', 'Polisblad', 'doc'),
+      F('status', 'Status', 'select', { options: ['Active', 'Stopped'], show: v => ({ Active: 'Actief', Stopped: 'Gestopt' })[v] || v, half: 1 }), F('policy', 'Polisnummer', 'text', { half: 1 }),
+      F('start', 'Ingegaan', 'date', { half: 1 }), F('renews', 'Verlengt of stopt', 'date', { half: 1 }), F('notice', 'Opzegtermijn', 'text', { half: 1 }),
+      F('deductible', 'Eigen risico', 'money', { half: 1 }),
+      F('covers', 'Wat het dekt', 'long'), F('url', 'Link', 'url'), F('notes', 'Notities', 'long')],
     sorts: [['type', 'Type'], ['-amount', 'Priciest'], ['renews', 'Renews first']],
     hide: r => r.status === 'Stopped', hideLabel: 'Show stopped',
-    sub: r => [r.type !== r.name ? r.type : '', r.company, insMonthly(r) ? eur(insMonthly(r)) + ' a month' : '', num(r.deductible) ? 'excess ' + eur(num(r.deductible)) : ''].filter(Boolean).join(' · '),
+    sub: r => [r.type !== r.name ? r.type : '', r.company, insMonthly(r) ? eur(insMonthly(r)) + ' per maand' : '', num(r.deductible) ? 'eigen risico ' + eur(num(r.deductible)) : ''].filter(Boolean).join(' · '),
     side: r => r.renews && r.status !== 'Stopped' && r.renews >= today() && diffDays(today(), r.renews) <= 60 ? 'renews ' + shortDate(r.renews) : ''
   },
   orders: {
