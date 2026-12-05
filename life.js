@@ -705,7 +705,14 @@ const SOCIAL_STAGES = ['Idea', 'Planned', 'Scripting', 'Filming', 'Editing', 'Sc
 // the steps of making a post, each with its own date; a step is done once the stage has moved past it
 const POST_STEPS = [['scriptOn', 'Write the script', 'Filming'], ['filmOn', 'Film', 'Editing'], ['editOn', 'Edit', 'Scheduled'], ['date', 'Post', 'Posted']];
 const stepDone = (r, upto) => SOCIAL_STAGES.indexOf(r.stage) >= SOCIAL_STAGES.indexOf(upto);
-const TIP_CATS = ['Poses', 'Outfits & styling', 'Filming', 'Lighting', 'Storytelling & scripts', 'Hooks & captions', 'Editing', 'Software & apps', 'Thumbnails & covers', 'Branding', 'Growth & algorithm', 'Trends', 'Gear', 'Collabs & money', 'Mindset & planning', 'Other'];
+// a list of tutorials to learn from: a folder per topic, what it is, the steps, level and time
+function tipKind(one, many) {
+  return { one, many, facet: 'folder', display: 'list',
+    fields: [F('name', 'Tutorial'), F('folder', 'Folder', 'text', { half: 1 }), F('level', 'Level', 'select', { options: ['Beginner', 'Intermediate', 'Advanced'], half: 1 }), F('time', 'Takes', 'text', { half: 1 }),
+      F('summary', 'What it is', 'long', { rows: 3 }), F('steps', 'Steps', 'long', { rows: 8 }), F('link', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('tried', 'Tried it', 'check', { half: 1 }), F('fav', 'Favourite', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
+    sorts: [['folder', 'By folder'], ['name', 'A to Z']], sub: r => [r.folder, r.level, r.time].filter(Boolean).join(' · ') };
+}
+const TIP_CATS = ['Photography', 'Poses', 'Outfits & styling', 'Filming', 'Lighting', 'Storytelling & scripts', 'Hooks & captions', 'Editing', 'Software & apps', 'Thumbnails & covers', 'Branding', 'Growth & algorithm', 'Trends', 'Gear', 'Collabs & money', 'Mindset & planning', 'Other'];
 // which tips fit the stage a post is in
 const STAGE_TIPS = { Planned: ['Storytelling & scripts', 'Mindset & planning', 'Trends'], Scripting: ['Storytelling & scripts', 'Hooks & captions'], Filming: ['Poses', 'Outfits & styling', 'Filming', 'Lighting', 'Gear'], Editing: ['Editing', 'Software & apps', 'Thumbnails & covers'], Scheduled: ['Hooks & captions', 'Growth & algorithm', 'Thumbnails & covers'] };
 const tipSteps = r => String(r.steps || '').split('\n').map(x => x.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
@@ -1203,8 +1210,8 @@ const KINDS = {
     quick: r => ({ on: !!r.done, label: 'Done', act: () => save(r, { done: !r.done }) })
   },
   ideas: {
-    one: 'idea', many: 'Ideas', facet: 'area',
-    fields: [F('name', 'Name'), F('area', 'For', 'select', { options: ['Hair', 'Beauty', 'Nails', 'Skin', 'Body', 'Other'], half: 1 }),
+    one: 'idea', many: 'Ideas', facet: 'area', facet2: 'folder',
+    fields: [F('name', 'Name'), F('area', 'For', 'select', { options: ['Hair', 'Beauty', 'Nails', 'Skin', 'Body', 'Other'], half: 1 }), F('folder', 'Folder', 'text', { half: 1 }),
       F('what', 'What', 'select', { options: ['Tutorial', 'Product', 'Look', 'Tip'], half: 1 }),
       F('level', 'Level', 'select', { options: ['Beginner', 'Intermediate', 'Advanced'], half: 1 }), F('time', 'Takes', 'text', { half: 1 }),
       F('summary', 'What it is', 'long'), F('tried', 'Tried it', 'check', { half: 1 }), F('fav', 'Favourite', 'check', { half: 1 }),
@@ -1254,8 +1261,8 @@ const KINDS = {
     sub: r => [r.type !== 'Post idea' && r.type, r.status, relName(r.pillar), r.format, r.source].filter(Boolean).join(' · ')
   },
   stips: {
-    one: 'tip', many: 'Social media tips', facet: 'category', photo: 'photo', display: 'cards',
-    fields: [F('name', 'Tip'), F('category', 'Category', 'select', { options: TIP_CATS, half: 1 }), F('platforms', 'Platforms', 'multi', { options: SOCIAL_PLATFORMS, half: 1 }),
+    one: 'tip', many: 'Social media tips', facet: 'category', facet2: 'folder', photo: 'photo', display: 'cards',
+    fields: [F('name', 'Tip'), F('category', 'Category', 'select', { options: TIP_CATS, half: 1 }), F('folder', 'Folder', 'text', { half: 1 }), F('platforms', 'Platforms', 'multi', { options: SOCIAL_PLATFORMS, half: 1 }),
       F('summary', 'What it is', 'long', { rows: 3 }), F('steps', 'Steps', 'long', { rows: 8 }), F('tools', 'Apps or gear', 'text', { half: 1 }), F('creator', 'From', 'text', { half: 1 }),
       F('link', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('tried', 'Tried it', 'check', { half: 1 }), F('fav', 'Favourite', 'check', { half: 1 }),
       F('worked', 'Did it work?', 'rating', { half: 1 }), F('result', 'How it went', 'long', { rows: 2 }), F('notes', 'Notes', 'long')],
@@ -1781,6 +1788,10 @@ const KINDS = {
     title: r => `${r.time || 'Check-in'} ${emoOf('mood', r.mood)}`, sorts: [['-date', 'Newest']],
     sub: r => [niceDate(r.date), emoOf('mood', r.mood), emoOf('energy', r.energy), emoOf('stress', r.stress), [].concat(r.feelings || []).slice(0, 3).join(', ')].filter(Boolean).join(' · ')
   },
+  learntips: tipKind('tip', 'Tech & handy tips'),
+  styletips: tipKind('style tip', 'Style tips'),
+  hometips: tipKind('home tip', 'Home tips'),
+  kitchentips: tipKind('kitchen tip', 'Kitchen tips'),
   books: {
     one: 'book', many: 'Books', facet: 'status', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('author', 'Author', 'text', { half: 1 }), F('status', 'Status', 'select', { options: ['To read', 'Reading', 'Read'], half: 1 }),
@@ -2370,11 +2381,11 @@ const SECTIONS = [
       ['wish/today', 'Overview', P.grid, 'wish'], ['wish/other', 'Other wishes', P.heart, 'wish'], ['plan/quickfill', 'Quick fill', P.grid, 'wish'], ['wish/inbox', 'Inbox', P.inbox, 'wish'], ['wish/master', 'Master', P.heart, 'wish'], ['wish/orders', 'Orders', P.box, 'wish'], ['wish/stats', 'Analysis', P.trend, 'wish'], ['weekplan', 'Plan my week', P.list], ['reports', 'Reports', P.trend], ['todo', 'To do', P.check]] },
   { key: 'kitchen', label: 'Kitchen', icon: P.pot, tile: kitchenTile,
     groups: { food: ['Food', P.book], shop: ['Shop', P.cart] },
-    views: [['today', 'Overview', P.grid], ['recipes', 'Recipes', P.book, 'food'], ['meals', 'Meal plan', P.calendar, 'food'], ['foodlog', 'Food log', P.pen, 'food'], ['drinks', 'Drinks', P.drop, 'food'], ['cooked', 'Cooking log', P.camera, 'food'], ['pantry', 'Pantry', P.jar, 'food'], ['groceries', 'Groceries', P.cart, 'shop'], ['deals', 'Deals', P.tag, 'shop'], ['gear', 'Gear', P.spoon, 'shop'], ['shops', 'Shops', P.house, 'shop'], ['stats', 'Analysis', P.trend], ['todo', 'To do', P.check]] },
+    views: [['today', 'Overview', P.grid], ['recipes', 'Recipes', P.book, 'food'], ['tips', 'Kitchen tips', P.list, 'food'], ['meals', 'Meal plan', P.calendar, 'food'], ['foodlog', 'Food log', P.pen, 'food'], ['drinks', 'Drinks', P.drop, 'food'], ['cooked', 'Cooking log', P.camera, 'food'], ['pantry', 'Pantry', P.jar, 'food'], ['groceries', 'Groceries', P.cart, 'shop'], ['deals', 'Deals', P.tag, 'shop'], ['gear', 'Gear', P.spoon, 'shop'], ['shops', 'Shops', P.house, 'shop'], ['stats', 'Analysis', P.trend], ['todo', 'To do', P.check]] },
   { key: 'money', label: 'Finance', icon: P.wallet, tile: moneyTile,
     groups: { plan: ['Plan', P.target], look: ['Review', P.trend] },
     views: [['today', 'Today', P.sun], ['spending', 'Spending', P.coins], ['repeats', 'Repeats', P.repeat], ['impulse', 'Impulses', P.heart], ['cards', 'Cards', P.card], ['plan', 'Goals', P.target, 'plan'], ['debt', 'Debt', P.card, 'plan'], ['insurance', 'Insurance', P.doc], ['forecast', 'Forecast', P.trend, 'plan'], ['year', 'Year', P.calendar, 'look'], ['networth', 'Net worth', P.wallet, 'look'], ['reviews', 'Reviews', P.doc, 'look'], ['todo', 'To do', P.check]] },
-  { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['valuables', 'Valuables', P.box], ['todo', 'To do', P.check]] },
+  { key: 'home', label: 'Home', icon: P.house, tile: homeTile, views: [['today', 'Overview', P.grid], ['chores', 'Chores', P.broom], ['tips', 'Tips', P.list], ['houselog', 'Cleaning log', P.pen], ['plants', 'Plants', P.leaf], ['inventory', 'Moving list', P.box], ['mood', 'Moodboard', P.heart], ['repairs', 'Repairs', P.wrench], ['valuables', 'Valuables', P.box], ['todo', 'To do', P.check]] },
   { key: 'social', label: 'Social', icon: P.phone, tile: socialTile,
     groups: { work: ['Work', P.check], create: ['Create', P.phone], grow: ['Grow', P.trend], library: ['Library', P.book] },
     views: [['today', 'Overview', P.grid], ['tasks', 'Tasks', P.check, 'work'], ['projects', 'Projects', P.list, 'work'], ['ideas', 'Ideas', P.star, 'create'], ['posts', 'Posts', P.phone, 'create'], ['plan', 'Planning', P.calendar, 'create'], ['feed', 'Feed', P.grid, 'create'], ['shop', 'Shop my stuff', P.tag, 'create'], ['insights', 'Insights', P.trend, 'grow'], ['goals', 'Goals', P.target, 'grow'], ['collabs', 'Collabs', P.handshake, 'grow'], ['income', 'Income', P.coins, 'grow'], ['tips', 'Tips', P.star, 'library'], ['inspo', 'Inspiration', P.heart, 'library'], ['kit', 'Toolkit', P.list, 'library'], ['brand', 'Brand', P.user, 'library'], ['todo', 'To do', P.check]] },
@@ -2475,7 +2486,10 @@ const PAGES = {
   'care/nails': { render: nailsPage, adds: ['naillog', 'nbits', 'ncolors', 'nsets', 'nprods', 'nroutines', 'nsteps', 'ntuts', 'ideas', 'reslinks'] },
   'care/sleep': { render: sleepPage, adds: ['sleep', 'reslinks'] },
   'care/checkin': { render: checkinPage, adds: ['checkin', 'journal', 'worries', 'reslinks'] },
-  'care/learn': { title: 'Learning', segs: [{ kind: 'books', top: learnTop }, { kind: 'learnlog' }, { kind: 'courses' }] },
+  'care/learn': { title: 'Learning', segs: [{ kind: 'books', top: learnTop }, { kind: 'learntips', label: 'Tech & handy' }, { kind: 'learnlog' }, { kind: 'courses' }] },
+  'closet/tips': { title: 'Style tips', segs: [{ kind: 'styletips' }] },
+  'home/tips': { title: 'Home tips', segs: [{ kind: 'hometips' }] },
+  'kitchen/tips': { title: 'Kitchen tips', segs: [{ kind: 'kitchentips' }] },
   'money/impulse': { title: 'Impulses', segs: [{ kind: 'impulse', top: impulseTop }] },
   'home/houselog': { title: 'Cleaning log', segs: [{ kind: 'houselog', top: houseTop }] },
   'kitchen/stats': { render: h => { kitchenAnalysis(h); anaAdd(h, kitchenExtra()); }, adds: ['recipes', 'meals'] },
@@ -2693,6 +2707,14 @@ async function cleanAutoNotes() {
 // a list of books from Albo (her collection, 5 Dec 2026) waits on one record as bookImport; the app turns it into books once,
 // skipping titles she already has, and then clears the list
 async function bookImport() {
+  const q = L.all.find(r => Array.isArray(r.importRows) && r.importRows.length);
+  if (q) { const now = Date.now(), byName = new Map(L.all.map(r => [r.kind + '|' + norm(titleOf(r)), r])), have = new Set(byName.keys()), rows = [];
+    q.importRows.forEach((x, i) => { if (!x?.kind || !KINDS[x.kind] || !x.data?.name) return; const old = byName.get(x.kind + '|' + norm(x.data.name));
+      // already there: it only gets its folder
+      if (old) { if (x.data.folder && !old.folder) rows.push({ id: old.id, kind: old.kind, data: { ...dataOf(old), folder: x.data.folder } }); return; }
+      if (have.has(x.kind + '|' + norm(x.data.name))) return; have.add(x.kind + '|' + norm(x.data.name)); rows.push({ id: C.uuid(), kind: x.kind, data: { ...x.data, created: now - i } }); });
+    const { importRows: _, ...rest } = dataOf(q); rows.push({ id: q.id, kind: q.kind, data: rest });
+    await putMany(rows, null, `Added ${plural(rows.length - 1, 'tutorial')} from Albo`); }
   const carrier = L.all.find(r => Array.isArray(r.bookImport) && r.bookImport.length); if (!carrier) return;
   const have = new Set(recs('books').map(b => norm(b.name))), now = Date.now(), rows = [];
   carrier.bookImport.forEach((b, i) => { if (!b?.name || have.has(norm(b.name))) return; have.add(norm(b.name)); rows.push({ id: C.uuid(), kind: 'books', data: { status: 'To read', ...b, created: now - i } }); });
