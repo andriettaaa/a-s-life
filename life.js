@@ -36,7 +36,7 @@ const shortDate = s => s ? fromISO(s).toLocaleDateString(LOCALE(), { day: 'numer
 const dayName = s => fromISO(s).toLocaleDateString(LOCALE(), { weekday: 'short' });
 // amounts follow the currency in Finance settings (display only, nothing is converted)
 let moneyFmt = null, moneyCur = '';
-const money = { format: n => { const c = (L.all.find(r => r.kind === 'fset')?.currency) || 'EUR'; if (c !== moneyCur) { moneyCur = c; moneyFmt = new Intl.NumberFormat('en-IE', { style: 'currency', currency: c }); } return masked() ? moneyFmt.format(0).replace(/[\d.,\s]+/, '•••') : moneyFmt.format(n); } };
+const money = { format: n => { const c = (L.all.find(r => r.kind === 'fset')?.currency) || 'EUR', key = c + MONEY_LOCALE(); if (key !== moneyCur) { moneyCur = key; moneyFmt = new Intl.NumberFormat(MONEY_LOCALE(), { style: 'currency', currency: c }); } return masked() ? moneyFmt.format(0).replace(/[\d.,\s]+/, '•••') : moneyFmt.format(n); } };
 // the eye in Finance: amounts hidden on Finance pages and on the Finance card on Today (remembered on this device)
 const hideMoneyKey = 'hangtag:hidemoney';
 const moneyHidden = () => { try { return localStorage.getItem(hideMoneyKey) === '1'; } catch { return false; } };
@@ -11202,7 +11202,7 @@ function vfHook() {
 }
 if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) vfHook(); }).observe(document.documentElement, { childList: true, subtree: true });
 // amounts: a big field with the currency in front and quick amounts under it
-const vfCur = () => { const c = L.all.find(r => r.kind === 'fset')?.currency || 'EUR'; try { return new Intl.NumberFormat('en-IE', { style: 'currency', currency: c }).formatToParts(0).find(p => p.type === 'currency')?.value || '€'; } catch { return '€'; } };
+const vfCur = () => { const c = L.all.find(r => r.kind === 'fset')?.currency || 'EUR'; try { return new Intl.NumberFormat(MONEY_LOCALE(), { style: 'currency', currency: c }).formatToParts(0).find(p => p.type === 'currency')?.value || '€'; } catch { return '€'; } };
 function moneyHTML({ id = '', k = '', value = '', attrs = '', chips = [5, 10, 20, 50], ph = '0,00' } = {}) {
   const s = vfCur();
   return `<div class="vmoney"><label class="vmbig"><span aria-hidden="true">${esc(s)}</span><input${id ? ` id="${esc(id)}"` : ''} type="text" inputmode="decimal" autocomplete="off"${k ? ` data-k="${esc(k)}" data-num` : ''} value="${esc(value ?? '')}" placeholder="${esc(ph)}" ${attrs}></label>${chips.length && !/\bdisabled\b/.test(attrs) ? `<div class="vmchips">${chips.map(n => `<button type="button" class="chip" data-vamt="${n}">${esc(s)}${n}</button>`).join('')}</div>` : ''}</div>`;
@@ -15660,7 +15660,7 @@ const QDAYS = { maandag: 1, ma: 1, dinsdag: 2, di: 2, woensdag: 3, wo: 3, donder
 function quickAdd(q) {
   const t = String(q || '').trim(); if (t.length < 3) return null;
   { const tq = tpQuick(t); if (tq) return tq; }
-  let m = t.match(/^(.+?)\s+op\s+(?:de\s+|mijn\s+)?(?:boodschappen)?lijst(?:je)?$/i);
+  let m = t.match(/^(.+?)\s+op\s+(?:de\s+|mijn\s+)?(?:boodschappen)?lijst(?:je)?$/i) || t.match(/^(.+?)\s+on\s+(?:the\s+|my\s+)?(?:(?:grocery|shopping)\s+)?list$/i);
   if (m) { const name = m[1].trim().replace(/^./, c => c.toUpperCase()), hit = recs('ingredients').find(i => norm(i.name) === norm(name));
     return { label: `🛒 ${name} on your grocery list`, run: async () => { if (hit) await save(hit, { list: true }); else await create('ingredients', { name, list: true }); C.toast(`🛒 ${name} is on your list`); } }; }
   const words = t.split(/\s+/); let date = '', time = '', rest = [];
@@ -21935,7 +21935,7 @@ function sxBizPanel() {
 const sxDelivLines = d => String(d.deliverables || '').split(/\n|;/).map(s => s.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
 function sxInvHTML(d) {
   const b = d.invBiz || sxBiz(), rate = num(d.invVat ?? b.vat) ?? 21, ex = num(d.fee) || 0, vat = Math.round(ex * rate) / 100, tot = ex + vat, lines = sxDelivLines(d);
-  const m = n => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(n);
+  const m = n => new Intl.NumberFormat(MONEY_LOCALE(), { style: 'currency', currency: 'EUR' }).format(n);
   return `<article class="sxinv"><header class="sxinvh"><div><h1>Invoice</h1><p class="sxinvno">${esc(d.invNo || sxInvNo(b))}</p></div><div class="sxfrom"><b>${esc(b.name || 'Your business name')}</b>${esc(b.address || '').replace(/\n/g, '<br>')}${b.email ? `<br>${esc(b.email)}` : ''}${b.kvk ? `<br>KvK ${esc(b.kvk)}` : ''}${b.vatno ? `<br>VAT ${esc(b.vatno)}` : ''}</div></header>
     <div class="sxinvmeta"><div><small>Bill to</small><b>${esc(titleOf(d))}</b>${d.contact ? `<span>${esc(d.contact)}</span>` : ''}${d.email ? `<span>${esc(d.email)}</span>` : ''}</div><div><small>Invoice date</small><b>${esc(niceDate(d.invDate || today()))}</b><small>Due date</small><b>${esc(niceDate(d.payBy || addDays(d.invDate || today(), 14)))}</b></div></div>
     <table class="sxinvt"><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>${lines.length ? lines.map((l, i) => `<tr><td>${esc(l)}</td><td>${i === 0 ? m(ex) : ''}</td></tr>`).join('') : `<tr><td>Content collaboration${[].concat(d.platforms || []).length ? ' on ' + esc([].concat(d.platforms).join(' and ')) : ''}</td><td>${m(ex)}</td></tr>`}${d.rights ? `<tr><td>Usage rights: ${esc(d.rights)}</td><td></td></tr>` : ''}</tbody>

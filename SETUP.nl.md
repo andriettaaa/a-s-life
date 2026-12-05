@@ -16,6 +16,8 @@ A's Life is een planner voor je hele leven: kleding, keuken, geld, lichaam, huis
 
 De app heeft een welkomstscherm dat dit stap voor stap met je doet. Open de app-link die je hebt gekregen, tik op **New here? Make your own A's Life** en volg de stappen. Kort gezegd:
 
+0. **Kies je taal.** Bovenaan het welkomstscherm kies je **English** of **Nederlands**. De hele app volgt die keuze, ook de meldingen en alles wat er later bij komt. Staat je telefoon in het Nederlands, dan opent de app al in het Nederlands; de knoppen in deze gids heten dan zoals jij ze ziet. Wisselen kan altijd in **Settings › Language** (in het Nederlands: **Instellingen › Taal**).
+
 1. **Maak een gratis Supabase-account.** Open [supabase.com](https://supabase.com/dashboard/sign-up) en meld je aan (met GitHub of je e-mail). Je hebt geen betaalkaart nodig.
 2. **Maak een project.** Tik op **New project**, noem het `my-as-life`, tik op **Generate a password** (bewaar dat wachtwoord in je wachtwoordapp; de app zelf heeft het nooit nodig), kies de regio die het dichtst bij je is en tik op **Create new project**. Wacht ongeveer 2 minuten tot het klaar is.
 3. **Richt je ruimte in.** Tik in het welkomstscherm op **Copy the setup**. Open in Supabase de **SQL Editor**, tik op **New query**, plak de tekst en tik op **Run**. Je ziet dan *Success. No rows returned*. (Dezelfde tekst staat in [`supabase/setup.sql`](supabase/setup.sql).)

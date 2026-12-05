@@ -30,6 +30,8 @@
   }
   window.LANG = resolve(null);
   window.LOCALE = () => window.LANG === 'nl' ? 'nl-NL' : 'en-GB';
+  // amounts: Dutch style (€ 12,50) in Nederlands, the app's own style (€12.50) otherwise
+  window.MONEY_LOCALE = () => window.LANG === 'nl' ? 'nl-NL' : 'en-IE';
 
   /* ---------- the dictionary ---------- */
   const DICTS = { nl: () => [window.I18N_NL, window.I18N_NL_RX], en: () => [window.I18N_EN, window.I18N_EN_RX] };
