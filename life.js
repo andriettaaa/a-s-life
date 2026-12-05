@@ -3414,7 +3414,9 @@ const OWN_STOP = new Set(['met', 'van', 'voor', 'and', 'the', 'with', 'een', 'to
 const ownWords = t => new Set(norm(t).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !OWN_STOP.has(w)));
 function ownMatch(r) {
   if (!['closet', 'wishes', 'keep'].includes(r.target) && !r.shot) return null;
-  const d = r.draft || {}, link = String(d.url || r.url || '').split('?')[0], name = r.title || d.name || '', a = ownWords(name); if (!name && !link) return null;
+  const d = r.draft || {}; if (d.ownId) return closetPieces().find(x => x.id === d.ownId) || null; // the hourly run compared the photos
+  if (d.notOwn) return null;
+  const link = String(d.url || r.url || '').split('?')[0], name = r.title || d.name || '', a = ownWords(name); if (!name && !link) return null;
   let best = null, bs = 0;
   for (const it of closetPieces()) {
     if (link && it.link && String(it.link).split('?')[0] === link) return it;
