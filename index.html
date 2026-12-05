@@ -1963,13 +1963,83 @@ async function bulkItems(host, what) {
     });
   }
 }
+/* the types row and multi-select (DESIGN.md › Closet types row and multi-select, 5 Dec 2026) */
+const TYPE_FAM = {
+  bottoms: [['Jeans', /jeans/], ['Skirts', /skirt|skort/], ['Shorts', /shorts|jorts/], ['Leggings', /legging/], ['Sweatpants', /sweatpant|jogger|track ?pant/], ['Trousers', /trouser|pants|chino|straight|cargo|culotte|slacks/]],
+  tops: [['T-shirts', /t-?shirt|\btee\b/], ['Tanks & camis', /tank|cami/], ['Bodysuits', /body ?suit/], ['Crop tops', /crop/], ['Long sleeves', /long-?sleeve/], ['Shirts & blouses', /shirt|blouse|tunic/], ['Polos', /polo/]],
+  knitwear: [['Cardigans', /cardigan/], ['Hoodies & sweats', /hoodie|sweatshirt/], ['Knit tops', /knit(ted)? (top|shirt|polo)|short-sleeve|sleeveless/], ['Vests', /vest|gilet/], ['Jumpers', /jumper|sweater|turtleneck|pullover/]],
+  outerwear: [['Blazers', /blazer/], ['Coats', /coat|trench|parka/], ['Jackets', /jacket|bomber|puffer|gilet/]],
+  shoes: [['Boots', /boot/], ['Sneakers', /sneaker|trainer|runner/], ['Sandals', /sandal|slide|flip-?flop/], ['Heels', /heel|pump/], ['Flats', /flat|loafer|mule|clog|moccasin/]],
+  bags: [['Shoulder bags', /shoulder/], ['Totes', /tote/], ['Crossbody', /cross ?body/], ['Clutches', /clutch/], ['Backpacks', /backpack/]],
+  accessories: [['Jewellery', /earring|necklace|bracelet|\bring\b|jewel|pendant/], ['Sunglasses', /sunglass/], ['Hats & caps', /\bhat\b|\bcap\b|beanie|beret/], ['Belts', /belt/], ['Scarves', /scarf|scarves/]],
+  dresses: [['Jumpsuits', /jumpsuit|playsuit/]]
+};
+const plural = s => /(ss|x|ch|sh)$/i.test(s) ? s + 'es' : /s$/i.test(s) ? s : s + 's';
+const typeFam = it => { const s = String(it.sub || '').trim(); if (!s) return 'Other'; const l = s.toLowerCase(); for (const [n, re] of TYPE_FAM[catKey(it.cat)] || []) if (re.test(l)) return n; return plural(s[0].toUpperCase() + s.slice(1).toLowerCase()); };
+const SI = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const SEL_BAR = [['materials', 'Material', SI('<path d="m12 4 8 4-8 4-8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/>')], ['seasons', 'Season', SI('<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14Z"/><path d="M5 19 13 11"/>')],
+  ['care', 'Care', SI('<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z"/>')], ['tags', 'Tags', SI('<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3-8.7 8.7Z"/><circle cx="8" cy="8" r="1.4"/>')], ['more', 'More', SI('<circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/>')]];
+const SEL_STATUS = { closet: 'In my closet', sold: 'Sold', donated: 'Donated', wishlist: 'On my wishlist', passed: 'No longer want' };
+// most used first, so the chips she needs sit on top
+const byUse = (k, l) => { const n = {}; for (const it of S.items) for (const v of [].concat(it[k] || [])) n[norm(v)] = (n[norm(v)] || 0) + 1; return [...l].sort((a, b) => (n[norm(b)] || 0) - (n[norm(a)] || 0)); };
+const SEL_FIELDS = {
+  materials: { label: 'Material', multi: 1, opts: () => byUse('materials', optList('materials', MATERIALS)), show: nlMC },
+  seasons: { label: 'Season', multi: 1, opts: () => SEASONS },
+  care: { label: 'Care', care: 1 },
+  tags: { label: 'Tags', multi: 1, free: 1, opts: () => byUse('tags', [...new Set(S.items.flatMap(i => i.tags || []))]) },
+  occasions: { label: 'Occasion', multi: 1, opts: () => byUse('occasions', optList('occasions', OCCASIONS)) },
+  fits: { label: 'Fit', multi: 1, opts: () => byUse('fits', optList('fits', FITS)) },
+  colors: { label: 'Colour', multi: 1, opts: () => COLORS.map(c => c[0]), dot: 1 },
+  brand: { label: 'Brand', free: 1, opts: () => byUse('brand', valuesOf('brand')) },
+  status: { label: 'Status', opts: () => Object.keys(SEL_STATUS), show: v => SEL_STATUS[v] },
+  where: { label: 'Where is it', opts: () => [...new Set([...WHERE_TAGS, ...valuesOf('where')])] },
+  condition: { label: 'Condition', opts: () => optList('condition', CONDITIONS) }
+};
+function selFieldSheet(host, k) {
+  const ids = [...(S.rsel || [])].filter(id => S.byId[id]), n = ids.length; if (!n) return;
+  const pcs = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+  if (k === 'more') {
+    const sh = sheet({ title: `More for ${pcs}`, body: `<div class="selmore">${['occasions', 'fits', 'colors', 'brand', 'status', 'where', 'condition'].map(x => `<button type="button" data-selfield="${x}">${esc(SEL_FIELDS[x].label)}<span aria-hidden="true">›</span></button>`).join('')}
+      <button type="button" data-selact="${S.view === 'wishlist' ? 'arch' : 'cat'}">${S.view === 'wishlist' ? 'No longer want' : 'Move to category'}<span aria-hidden="true">›</span></button><button type="button" class="danger" data-selact="del">Delete</button></div>` });
+    sh.addEventListener('click', e => { const b = e.target.closest('[data-selfield]'); if (b) return selFieldSheet(host, b.dataset.selfield); const a = e.target.closest('[data-selact]'); if (a) { closeSheet(); bulkItems(host, a.dataset.selact); } });
+    return;
+  }
+  const F = SEL_FIELDS[k], pick = new Set(), care = {}; let mode = 'add';
+  const lab = v => esc(F.show ? F.show(v) : v), chip = (v, on) => `<button type="button" class="chip" data-sv="${esc(v)}" aria-pressed="${!!on}">${F.dot ? `<i class="dot" style="background:${swatchBg(v)}"></i>` : ''}${lab(v)}</button>`;
+  const body = F.care ? CARE.map(([ck, cl, vals]) => `<span class="rd-lab">${esc(nlMC(cl))}</span><div class="chips selchips" data-cg="${ck}">${vals.map(v => `<button type="button" class="chip" data-sv="${esc(v)}" aria-pressed="false">${esc(nlMC(v))}</button>`).join('')}</div>`).join('')
+    : `<div class="chips selchips">${F.opts().map(v => chip(v)).join('')}</div>${F.free ? `<input class="selnew" type="text" placeholder="${k === 'brand' ? 'Another brand' : 'A new tag'}, then Enter" aria-label="Add your own">` : ''}`;
+  const foot = `${F.multi ? `<div class="seg selmodeseg" role="group" aria-label="How"><button type="button" data-smode="add" aria-pressed="true">Add to what they have</button><button type="button" data-smode="rep" aria-pressed="false">Replace</button></div>` : '<span class="spacer"></span>'}<button type="button" class="btn primary" data-selapply disabled>Apply</button>`;
+  const sh = sheet({ title: `${F.label} for ${pcs}`, body: `<div class="selsheet">${body}</div>`, foot });
+  sh.classList.add('selfsheet');
+  const sync = () => { sh.querySelector('[data-selapply]').disabled = F.care ? !Object.keys(care).length : !pick.size; };
+  const ni = sh.querySelector('.selnew'); if (ni) ni.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const v = ni.value.trim(); if (!v) return; ni.value = ''; const row = sh.querySelector('.selchips');
+    if (!F.multi) { pick.clear(); row.querySelectorAll('[data-sv]').forEach(b => b.setAttribute('aria-pressed', 'false')); } pick.add(v); row.insertAdjacentHTML('afterbegin', chip(v, true)); sync(); });
+  sh.addEventListener('click', async e => {
+    const m = e.target.closest('[data-smode]'); if (m) { mode = m.dataset.smode; sh.querySelectorAll('[data-smode]').forEach(b => b.setAttribute('aria-pressed', b === m)); return; }
+    const c = e.target.closest('[data-sv]');
+    if (c) { const v = c.dataset.sv, on = c.getAttribute('aria-pressed') !== 'true';
+      if (F.care) { const g = c.closest('[data-cg]'); g.querySelectorAll('[data-sv]').forEach(b => b.setAttribute('aria-pressed', 'false')); if (on) care[g.dataset.cg] = v; else delete care[g.dataset.cg]; }
+      else { if (!F.multi) { pick.clear(); sh.querySelectorAll('[data-sv]').forEach(b => b.setAttribute('aria-pressed', 'false')); } on ? pick.add(v) : pick.delete(v); }
+      c.setAttribute('aria-pressed', on); return sync(); }
+    if (!e.target.closest('[data-selapply]')) return;
+    const vals = [...pick], t = today();
+    const list = ids.map(id => { const it = S.byId[id]; let patch;
+      if (F.care) patch = { care: { ...(it.care || {}), ...care } };
+      else if (F.multi) { const cur = [].concat(it[k] || []), v = mode === 'rep' ? vals : [...cur, ...vals.filter(p => !cur.some(x => norm(x) === norm(p)))]; patch = { [k]: v };
+        if (k === 'materials' && it.matPct) patch.matPct = Object.fromEntries(Object.entries(it.matPct).filter(([mm]) => v.includes(mm))); }
+      else { patch = { [k]: vals[0] }; if (k === 'status') { if (['sold', 'donated'].includes(vals[0]) && !it.goneDate) patch.goneDate = t; if (vals[0] === 'passed' && !it.passedDate) patch.passedDate = t; } }
+      return [id, patch]; });
+    S.rsel = null; closeSheet();
+    try { await tdBulk(list, `${F.label} set on ${pcs}`); } catch (err) { saveErr(err, 'Could not save them all. Try again.'); }
+  });
+}
 function renderRail(host) {
   const view = S.view, f = FV();
   if (!host.dataset.built) {
     host.dataset.built = '1';
     // Pieces (DESIGN.md › Closet): search and a Filters button; sort, view and filter by fold away, the category chips stay
     if (view === 'closet') host.innerHTML = `<div id="trayHost"></div>${window.LIFE?.listSpent?.('closet') || ''}
-      <div class="clwrap closet rdc"><div class="cltools"><div class="clbar">
+      <div class="clwrap closet rdc"><div class="cltools"><div class="selhead" id="selHead" hidden></div><div class="clbar">
         <div class="search">${I.search}<input id="q" type="search" placeholder="Search pieces" aria-label="Search name, brand, size, article no., tag"></div>
         <button type="button" class="clfbtn" data-clfold aria-expanded="${!!S.clFold}">${CLI.filter}<span>Filters</span><i class="clfn" hidden></i>${I.down}</button></div>
         <div class="clfold" id="clFold" ${S.clFold ? '' : 'hidden'}>
@@ -1978,20 +2048,20 @@ function renderRail(host) {
           <div class="clfcol wide"><span class="rd-lab">Filter by</span><div class="chips facets" id="facetTabs" role="group" aria-label="Filter by"></div><div class="chips" id="facetVals" role="group"></div></div>
           <div class="clfoot"><button type="button" class="btn" data-selmode>Select</button><span class="spacer"></span><button type="button" class="btn" data-clearall>Clear</button></div>
         </div></div>
-        <div class="chips clchips" id="catChips" role="group" aria-label="Category"></div><div id="activeF" hidden></div><span id="railSub" hidden></span>
+        <div class="chips clchips" id="catChips" role="group" aria-label="Category"></div><div class="cltypes" id="typeRow" role="group" aria-label="Type" hidden></div><div id="activeF" hidden></div><span id="railSub" hidden></span>
         <div id="railGrid"></div></div>
       <nav class="clstatsnav"><button type="button" class="statslink" data-view="stats">${lico('trend')}<b>Closet stats</b><span class="spacer"></span><span aria-hidden="true">›</span></button></nav>`;
     else host.innerHTML = `
       ${view === 'closet' ? '<div id="trayHost"></div>' : ''}
       <div class="viewhead"><h1>${view === 'wishlist' ? 'Wishes' : 'Closet'}</h1><span class="sub" id="railSub"></span></div>${view === 'wishlist' ? '<div id="wishTop" class="wishtop"></div>' : window.LIFE?.listSpent?.('closet') || ''}
       <div class="clwrap ${view}"><aside class="clside">${view === 'closet' ? '<div class="story ofhost" id="ofHost"></div><p class="wxline" id="wxLine" hidden></p>' : ''}<div id="clStats"></div></aside>
-      <div class="cltools"><div class="tools">
+      <div class="cltools"><div class="selhead" id="selHead" hidden></div><div class="tools">
         <div class="search">${I.search}<input id="q" type="search" placeholder="Search name, brand, size, article no., tag" aria-label="Search"></div>
         <select class="pill" id="sort" aria-label="Sort">${SORTS[view].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
         <button class="btn" data-selmode>Select</button>${view === 'wishlist' ? `<button type="button" class="btn wfold" data-wfold aria-expanded="false">${FOLD_IC}<span>Filters</span><i class="n" hidden></i></button>` : ''}
       </div>
       ${view === 'closet' ? `<div class="seg cview" role="group" aria-label="View">${[['grid', 'Photo grid'], ['shelves', 'Shelves'], ['rail', 'Rail']].map(([k, l]) => `<button type="button" data-cview="${k}" aria-pressed="${closetView() === k}">${l}</button>`).join('')}</div>` : ''}</div>
-      <aside class="clfilters"><div class="chips" id="catChips" role="group" aria-label="Category"></div>
+      <aside class="clfilters"><div class="chips" id="catChips" role="group" aria-label="Category"></div><div class="cltypes" id="typeRow" role="group" aria-label="Type" hidden></div>
       <div class="chips facets" id="facetTabs" role="group" aria-label="Filter by"></div>
       <div class="chips" id="facetVals" role="group"></div>
       <div class="chips" id="activeF" role="group" aria-label="Active filters"></div></aside>
@@ -2000,8 +2070,17 @@ function renderRail(host) {
     q.addEventListener('input', () => { f.q = q.value; fillRail(host); });
     const so = $('#sort', host); if (so) { so.value = SORTS[view].some(s => s[0] === f.sort) ? f.sort : 'new';
     so.addEventListener('change', () => { f.sort = so.value; pref.set('sort:' + view, so.value); fillRail(host); }); }
+    // long-press a piece to start selecting (pointer events; moving or scrolling cancels it)
+    let lp = null; const lpEnd = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+    host.addEventListener('pointerdown', e => { if (S.rsel || e.button > 0) return; const c = e.target.closest('#railGrid [data-item]'); if (!c || e.target.closest('[data-cfav]')) return;
+      lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; S.rsel = new Set([c.dataset.item]); S.lpAt = Date.now(); S.lpArm = true; try { navigator.vibrate?.(10); } catch {} fillRail(host); }, 450) }; });
+    host.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) lpEnd(); });
+    for (const ev of ['pointerup', 'pointercancel']) host.addEventListener(ev, () => { lpEnd(); S.lpAt = S.lpArm ? Date.now() : 0; S.lpArm = false; });
+    host.addEventListener('contextmenu', e => { if (e.target.closest('#railGrid [data-item]') && (lp || (S.lpAt && Date.now() - S.lpAt < 1200))) e.preventDefault(); });
     host.addEventListener('click', async e => {
       const t = e.target;
+      if (S.lpAt && Date.now() - S.lpAt < 350) { S.lpAt = 0; if (t.closest('[data-item]')) return; } S.lpAt = 0;
+      const ct = t.closest('[data-ctype]'); if (ct) { (S.ctype ||= {})[view + ':' + f.cat] = ct.dataset.ctype; return fillRail(host); }
       if (t.closest('[data-clfold]')) { S.clFold = !S.clFold; $('#clFold', host).hidden = !S.clFold; t.closest('[data-clfold]').setAttribute('aria-expanded', S.clFold); return; }
       const csb = t.closest('[data-clsort]'); if (csb) { f.sort = csb.dataset.clsort; pref.set('sort:' + view, f.sort); return fillRail(host); }
       const hf = t.closest('[data-cfav]'); if (hf) { e.stopPropagation(); e.preventDefault(); const x = S.byId[hf.dataset.cfav]; if (!x) return; const on = !x.fav; hf.textContent = on ? '♥' : '♡'; hf.setAttribute('aria-pressed', on); await DB.put('items', x.id, { ...noId(x), fav: on, updated: Date.now() }); return; }
@@ -2013,6 +2092,7 @@ function renderRail(host) {
       if (S.rsel) {
         const si = t.closest('[data-item]'); if (si) { toggleSet(S.rsel, si.dataset.item); return fillRail(host); }
         if (t.closest('[data-rselall]')) { const vis = [...host.querySelectorAll('#railGrid [data-item]')].map(b => b.dataset.item); const allOn = vis.every(id => S.rsel.has(id)); vis.forEach(id => allOn ? S.rsel.delete(id) : S.rsel.add(id)); return fillRail(host); }
+        const sf = t.closest('[data-selfield]'); if (sf) return selFieldSheet(host, sf.dataset.selfield);
         if (t.closest('[data-rseldel]')) return bulkItems(host, 'del');
         if (t.closest('[data-rselcat]')) return bulkItems(host, 'cat');
         if (t.closest('[data-rselarch]')) return bulkItems(host, 'arch');
@@ -2022,7 +2102,7 @@ function renderRail(host) {
       const ft = t.closest('[data-facet]'); if (ft) { f.facet = ft.dataset.facet; return fillRail(host); }
       const fv = t.closest('[data-fval]'); if (fv) { const k = fv.dataset.fk; f.sel[k] = f.sel[k] || []; toggleIn(f.sel[k], fv.dataset.fval); return fillRail(host); }
       const un = t.closest('[data-unf]'); if (un) { const k = un.dataset.unf; if (k === 'cat') f.cat = 'All'; else toggleIn(f.sel[k], un.dataset.fval); return fillRail(host); }
-      if (t.closest('[data-clearall]')) { f.sel = {}; f.cat = 'All'; return fillRail(host); }
+      if (t.closest('[data-clearall]')) { f.sel = {}; f.cat = 'All'; S.ctype = {}; return fillRail(host); }
       if (t.closest('[data-gone]')) { f.showGone = !f.showGone; return fillRail(host); }
       const it = t.closest('[data-item]'); if (it) { const x = S.byId[it.dataset.item]; return x && isInbox(x) ? openEditor(x.id) : openItem(it.dataset.item); }
       if (t.closest('[data-add]')) openEditor(null, view === 'wishlist' ? { wish: true } : {});
@@ -2095,7 +2175,17 @@ function fillRail(host) {
   if (S.status === 'connecting' && !S.items.length) { grid.className = ''; grid.innerHTML = `<p class="busy">Loading…</p>`; return; }
   if (!base.length && view === 'wishlist' && f.showGone) { f.showGone = false; return fillRail(host); }
   if (!base.length) { grid.className = ''; grid.innerHTML = view === 'wishlist' ? emptyWishlist() : emptyCloset(); return; }
-  const list = base.filter(it => matches(it, f)).sort(SORTFN[f.sort] || SORTFN.new);
+  let list = base.filter(it => matches(it, f)).sort(SORTFN[f.sort] || SORTFN.new);
+  // the types row: the chosen category's pieces grouped into friendly families, All first, the biggest next
+  const tr = $('#typeRow', host);
+  if (tr) { const fams = new Map(), tk = view + ':' + f.cat; let ts = f.cat === 'All' ? 'All' : (S.ctype ||= {})[tk] || 'All';
+    if (f.cat !== 'All') for (const it of list) { const n = typeFam(it); fams.set(n, (fams.get(n) || 0) + 1); }
+    if (ts !== 'All' && !fams.has(ts)) fams.set(ts, 0);
+    tr.hidden = fams.size < 2;
+    if (fams.size < 2) ts = 'All';
+    else { const fl = [...fams.entries()].sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1] - a[1] || azSort(a[0], b[0]));
+      tr.innerHTML = `<button type="button" data-ctype="All" aria-pressed="${ts === 'All'}">All</button>` + fl.map(([n, c]) => `<button type="button" data-ctype="${esc(n)}" aria-pressed="${ts === n}">${esc(n)} <span>${c}</span></button>`).join(''); }
+    if (ts !== 'All') list = list.filter(it => typeFam(it) === ts); }
   // the closet three ways: a photo grid with times worn and price per wear, shelves per category, or a rail
   const cv = view === 'closet' && !S.rsel ? closetView() : 'grid', none = `<p class="muted">No pieces match these filters. <button class="chip ghost" data-clearall>Clear all</button></p>`;
   if (cv === 'grid' || !list.length) { grid.className = list.length ? 'grid' + (view === 'closet' ? ' wearbadges' : '') : ''; grid.innerHTML = list.length ? list.map(it => itemCard(it)).join('') : none; }
@@ -2110,10 +2200,13 @@ function fillRail(host) {
   if (S.rsel) {
     for (const id of [...S.rsel]) if (!S.byId[id]) S.rsel.delete(id);
     grid.querySelectorAll('[data-item]').forEach(b => b.setAttribute('aria-selected', S.rsel.has(b.dataset.item)));
-    if (!bar) { bar = document.createElement('div'); bar.id = 'rselBar'; bar.className = 'selbar'; host.appendChild(bar); }
-    const k = S.rsel.size;
-    bar.innerHTML = `<b>${k} selected</b><button class="btn small" data-rselall>Select all</button><div class="spacer"></div>${view === 'wishlist' ? `<button class="btn small" data-rselarch ${k ? '' : 'disabled'}>No longer want</button>` : `<button class="btn small" data-rselcat ${k ? '' : 'disabled'}>Category…</button>`}<button class="btn small danger" data-rseldel ${k ? '' : 'disabled'}>Delete</button><button class="btn small" data-rseldone>Done</button>`;
+    if (!bar) { bar = document.createElement('div'); bar.id = 'rselBar'; bar.className = 'clselbar'; host.appendChild(bar); }
+    const k = S.rsel.size, vis = [...grid.querySelectorAll('[data-item]')].map(b => b.dataset.item), allOn = vis.length && vis.every(id => S.rsel.has(id));
+    bar.innerHTML = SEL_BAR.map(([fk, l, ic]) => `<button type="button" data-selfield="${fk}" ${k ? '' : 'disabled'}>${ic}<span>${l}</span></button>`).join('');
+    const sh = $('#selHead', host); if (sh) sh.innerHTML = `<button type="button" class="sellink" data-rseldone>Cancel</button><b>${k} selected</b><button type="button" class="sellink" data-rselall>${allOn ? 'None' : 'All'}</button>`;
   } else if (bar) bar.parentNode.removeChild(bar);
+  const shd = $('#selHead', host), top = host.querySelector('.clbar, .cltools .tools'); if (shd) shd.hidden = !S.rsel; if (top) top.hidden = !!S.rsel;
+  host.classList.toggle('selpad', !!S.rsel);
 }
 function emptyCloset() {
   return `<div class="empty">${HANGER}<h2>Your rail is empty</h2>
@@ -3183,7 +3276,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v333';
+const APP_VERSION = 'hangtag-v334';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
