@@ -17,6 +17,18 @@ const DEF: Record<string, { on: boolean; time?: string }> = {
   budget: { on: true }, applepay: { on: true }, progress: { on: true, time: '08:00' }, period: { on: true, time: '08:00' }, sleepask: { on: true, time: '10:00' }, routines: { on: true, time: '07:15' }, bodycare: { on: true, time: '08:00' }, keepup: { on: true, time: '12:45' }
 };
 type Rec = Record<string, any> & { id: string; kind: string };
+// AI helpers (Settings › AI helpers): prefs.ai = { on, helpers: [...] }. No prefs.ai at all is the original owner's
+// app: AI on with every helper. Her own fallbacks below (Almere weather, office days, gym days, move month) follow her project.
+// Anyone with prefs.ai set gets no fallbacks from her life: no place means no weather line, no office days by default.
+const legacy = (prefs: any) => prefs?.ai == null || typeof prefs.ai !== 'object';
+// her own fallbacks follow her project, not her AI choice: they stay when she saves an AI setting herself, and never
+// reach a fork's project (the project ref is public, it is in config.js too)
+const OWNER_PROJECT = (Deno.env.get('SUPABASE_URL') || '').includes('lrmfsuqbewrelpeozneg');
+const mine = (_prefs?: any) => OWNER_PROJECT;
+const aiOn = (prefs: any, key: string) => legacy(prefs) || (prefs.ai.on === true && (!Array.isArray(prefs.ai.helpers) || prefs.ai.helpers.includes(key)));
+// slots that only make sense with an AI helper. fillstep is the owner's own dated fill-in plan ("Let Claude fill in",
+// the night round): only on her own project, while her fill helper is on.
+const AI_SLOTS: Record<string, (prefs: any) => boolean> = { fillstep: prefs => mine(prefs) && aiOn(prefs, 'fill') };
 // a notification about exactly one thing opens that thing; about more, the page with all of them
 const openUrl = (page: string, ids: string[]) => { const u = [...new Set(ids.filter(Boolean))]; return u.length === 1 ? `./#${page}?open=${u[0]}` : `./#${page}`; };
 
@@ -91,10 +103,12 @@ function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
   return out.filter(Boolean);
 }
 // today's weather (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched.
-// Your city from Settings (prefs.place {name, lat, lon}); without one, Almere as before.
-async function weatherLine(today: string, place?: any) {
+// Your city from Settings (prefs.place {name, lat, lon}). Without one: no weather line, except in the original owner's
+// app (her own project), which keeps Almere as before.
+async function weatherLine(today: string, place?: any, fallback = false) {
   try {
     const own = place && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon));
+    if (!own && !fallback) return '';
     const loc = own ? `latitude=${Number(place.lat).toFixed(4)}&longitude=${Number(place.lon).toFixed(4)}&timezone=auto` : 'latitude=52.37&longitude=5.22&timezone=Europe%2FAmsterdam';
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?${loc}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&start_date=${today}&end_date=${today}`);
     if (!r.ok) return ''; const d = (await r.json())?.daily; if (!d) return '';
@@ -271,7 +285,8 @@ function period(recs: Rec[], today: string) {
 function progress(recs: Rec[], prefs: any, today: string) {
   const mon = weekMon(today), WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const fw = prefs?.fitweek || {}, byName = (re: RegExp) => recs.find(r => r.kind === 'plans' && re.test(String(r.name || '')))?.id || '';
-  const days = fw.days || { Mon: byName(/^Gym C/i), Wed: byName(/^Gym A/i), Fri: byName(/^Gym B/i) };
+  // her own gym days (Gym C, A, B) as a fallback only in the original owner's app (no prefs.ai)
+  const days = fw.days || (mine(prefs) ? { Mon: byName(/^Gym C/i), Wed: byName(/^Gym A/i), Fri: byName(/^Gym B/i) } : {});
   const planOn = (d: string) => { const w = recs.find(r => r.kind === 'workouts' && r.date === d && !r.skipped && (r.plan || r.type === 'Rest')); return w ? (w.type === 'Rest' ? '' : w.plan) : days[WD[(new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7]] || ''; };
   let first = ''; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (planOn(d)) { first = d; break; } }
   if (first !== today) return null;
@@ -345,10 +360,12 @@ function movelist(recs: Rec[], today: string, prefs: any) {
   const open = items.filter(r => ['Idee', 'Kiezen', 'Besteld'].includes(st(r))), done = items.length - open.length;
   const need = open.reduce((n, r) => n + (r.budget != null ? Number(r.budget) : avg(r.id)), 0) + recs.filter(r => r.kind === 'movecosts' && !r.paid).reduce((n, r) => n + (Number(r.budget) || 0), 0);
   const goal = recs.find(r => r.kind === 'fgoals' && /verhuiz/i.test(r.name || '')), saved = Number(goal?.saved) || 0;
-  const m = String(prefs?.move?.month || '2027-07'), months = Math.max(1, (Number(m.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(m.slice(5, 7)) - Number(today.slice(5, 7)));
+  // the month of the move: her 2027-07 only as a fallback in the original owner's app (no prefs.ai); without a month, no saving tip
+  const mm = prefs?.move?.month || (mine(prefs) ? '2027-07' : '');
+  const m = String(mm || today.slice(0, 7)), months = Math.max(1, (Number(m.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(m.slice(5, 7)) - Number(today.slice(5, 7)));
   const first = open.filter(r => ['Eerste week', 'Must-have'].includes(r.priority)).map(r => r.name).slice(0, 4);
   const eur = (n: number) => '€' + Math.round(n).toLocaleString('nl-NL');
-  return { title: 'Your move list', body: `${done} of ${items.length} bought. Still needed: ${eur(need)}${saved ? `, ${eur(saved)} saved` : ''}. Put ${eur(Math.max(0, need - saved) / months)} aside per month.${first.length ? `\nEerst: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
+  return { title: 'Your move list', body: `${done} of ${items.length} bought. Still needed: ${eur(need)}${saved ? `, ${eur(saved)} saved` : ''}. ${mm ? `Put ${eur(Math.max(0, need - saved) / months)} aside per month.` : ''}${first.length ? `\nEerst: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
 }
 // Sundays: what has been in the freezer for 3 months or more
 function freezer(recs: Rec[], today: string) {
@@ -454,7 +471,8 @@ async function outfitToday(uid: string, day: string) {
 const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function dayTimes(prefs: any, day: string) {
   const c = { wakeOffice: '06:30', wakeHome: '07:30', wakeWeekend: '09:00', sleep: 8, ...(prefs?.day || {}) };
-  const office = ((Array.isArray(prefs?.food?.office) ? prefs.food.office : ['Mon', 'Tue', 'Thu']) as string[]).map(x => String(x).toLowerCase().slice(0, 3));
+  // office days from Kitchen settings; the original owner's Mon, Tue and Thu only in her own app (no prefs.ai)
+  const office = ((Array.isArray(prefs?.food?.office) ? prefs.food.office : mine(prefs) ? ['Mon', 'Tue', 'Thu'] : []) as string[]).map(x => String(x).toLowerCase().slice(0, 3));
   const wake = (d: string) => { const wd = WD[new Date(d + 'T12:00:00Z').getUTCDay()]; return toMins(['sat', 'sun'].includes(wd) ? c.wakeWeekend : office.includes(wd) ? c.wakeOffice : c.wakeHome); };
   const bed = Math.min(wake(addDays(day, 1)) + 1440 - (Number(c.sleep) || 8) * 60, 1470);
   return { wake: wake(day), bed, tomorrowOffice: office.includes(WD[new Date(addDays(day, 1) + 'T12:00:00Z').getUTCDay()]), wakeTomorrow: wake(addDays(day, 1)) };
@@ -569,7 +587,7 @@ const BUNDLES: Record<string, string[]> = {
 const SUNDAY = ['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask'];
 async function runUser(uid: string, prefs: any, force = false, only: string[] | null = null) {
   const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), now = localNow(tz);
-  const on = (k: string) => k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force);
+  const on = (k: string) => (!AI_SLOTS[k] || AI_SLOTS[k](prefs)) && (k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force));
   const inHour = (t: number) => force || (now.mins >= t && now.mins < t + 60);
   // quiet hours (Settings › Notifications): nothing goes out between from and to, except when you ask for a test
   const qm = (t: string) => { const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); }, qf = qm(cfg.quiet?.from), qt = qm(cfg.quiet?.to);
@@ -643,12 +661,12 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     if (m && await claim(uid, prepK, now.day)) await send(uid, m);
   }
   if (!full) return 0;
-  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place)) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
+  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place, mine(prefs))) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
     : k === 'routines' ? routinesMsg(recs, now.day) : k === 'bodycare' ? bodycare(recs, now.day)
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
     : k === 'reminders' ? reminders(recs, prefs, now.day) : k === 'content' ? content(recs, now.day) : k === 'socialweek' ? socialweek(recs, now.day) : k === 'skindiary' ? skindiary(recs, now.day) : k === 'progress' ? progress(recs, prefs, now.day) : k === 'period' ? period(recs, now.day) : k === 'sleepask' ? sleepask(recs, now.day) : k === 'freezer' ? freezer(recs, now.day)
     : k === 'shopday' ? shopday(recs, prefs, now.wd, now.day) : k === 'shopask' ? shopAsk(prefs, now.day) : k === 'eatbf' ? eatNudge(recs, now.day, 'Breakfast') : k === 'eatlunch' ? eatNudge(recs, now.day, 'Lunch') : k === 'eatsnack' ? eatNudge(recs, now.day, 'snack')
-    : k === 'foodweek' ? foodweek(recs, now.day, prefs) : k === 'movelist' ? movelist(recs, now.day, prefs) : k === 'bedtime' ? bedtime(recs, prefs, now.day, now.wd) : k === 'weekly' ? weekly(recs, now.day) : k === 'fillstep' ? fillstep(now.day) : k === 'keepup' ? keepup(recs, now.day) : null;
+    : k === 'foodweek' ? foodweek(recs, now.day, prefs) : k === 'movelist' ? movelist(recs, now.day, prefs) : k === 'bedtime' ? bedtime(recs, prefs, now.day, now.wd) : k === 'weekly' ? weekly(recs, now.day) : k === 'fillstep' ? (AI_SLOTS.fillstep(prefs) ? fillstep(now.day) : null) : k === 'keepup' ? keepup(recs, now.day) : null;
   let sent = 0;
   const recs = await recsOnce();
   if (bundled) {

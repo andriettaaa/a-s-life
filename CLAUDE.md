@@ -1,3 +1,5 @@
+> **In a fork, read this first.** Check `git remote get-url origin`. If this repository is not `andriettaaa/a-s-life` (its old name `andriettaaa/jettas-closet` counts as the same), everything below is the original owner's, not yours to follow. Instead follow [`AGENTS.md`](AGENTS.md) and the files of this fork's owner in `owners/<this repo's GitHub owner>/` (`CLAUDE.md` and `DESIGN.md`). Never edit this root `CLAUDE.md` or the root `DESIGN.md` in a fork: that causes conflicts when the fork's owner presses **Sync fork** to take in the original owner's updates.
+
 # Working on A's Life
 
 This repo is public. Never commit personal data, tokens or secrets, and never ask the owner to paste a secret in chat.

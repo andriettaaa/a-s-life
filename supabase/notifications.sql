@@ -1,6 +1,8 @@
 -- Notifications and Apple Pay for A’s Life. Run once in Supabase → SQL Editor.
--- Replace CRON_SECRET_HERE with your own cron secret (the same value you set as the CRON_SECRET secret
--- of the notify function). Never commit the real value.
+-- Before you run it, change two things below:
+-- - https://YOUR-PROJECT-REF.supabase.co becomes your own Project URL (Supabase › Project Settings › Data API)
+-- - CRON_SECRET_HERE becomes your own cron secret (the same value you set as the CRON_SECRET secret of the notify function)
+-- Never commit the real values.
 
 -- the devices that get notifications
 create table if not exists public.push_subs (
@@ -32,7 +34,7 @@ create extension if not exists pg_net;
 select cron.unschedule('as-life-notify') where exists (select 1 from cron.job where jobname = 'as-life-notify');
 select cron.schedule('as-life-notify', '*/5 * * * *', $$
   select net.http_post(
-    url := 'https://lrmfsuqbewrelpeozneg.supabase.co/functions/v1/notify',
+    url := 'https://YOUR-PROJECT-REF.supabase.co/functions/v1/notify',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'CRON_SECRET_HERE'),
     body := '{}'::jsonb
   );
