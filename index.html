@@ -1625,7 +1625,7 @@ function renderLogin(msg = '', mode = CFG.own ? 'new' : 'in') {
     <div class="loglinks">${own ? `<button type="button" class="linkbtn" data-ownoff>Use a different project</button>` : `<button type="button" class="linkbtn" data-welcome>New here? Make your own A’s Life</button>`}<a class="linkbtn" href="?demo#overview">Look around first</a></div></div>`;
   $$('[data-logmode]').forEach(b => b.onclick = () => renderLogin('', b.dataset.logmode));
   $('[data-welcome]')?.addEventListener('click', () => renderWelcome(0));
-  $('[data-ownoff]')?.addEventListener('click', () => { if (!confirm('Disconnect this device from your project? Your data stays safe in your own Supabase.')) return; ownForget(); location.reload(); });
+  $('[data-ownoff]')?.addEventListener('click', () => { if (!confirm(t('Disconnect this device from your project? Your data stays safe in your own Supabase.'))) return; ownForget(); location.reload(); });
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = e.target.querySelector('button'), email = $('#l-email').value.trim(), password = $('#l-pass').value; btn.disabled = true;

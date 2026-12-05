@@ -3,6 +3,7 @@
    several pieces: translate each piece. Patterns for text with numbers or names go in I18N_NL_RX as [/regex/, 'replacement'].
    Find what is missing: open ?demo in Dutch and run I18N_MISSING() in the console. */
 Object.assign((window.I18N_NL ||= {}), {
+  'Disconnect this device from your project? Your data stays safe in your own Supabase.': 'Dit apparaat loskoppelen van je project? Je gegevens blijven veilig in je eigen Supabase.',
   // menu and parts
   'Today': 'Vandaag', 'Calendar': 'Agenda', 'Closet': 'Kast', 'Settings': 'Instellingen', 'Life': 'Leven', 'Kitchen': 'Keuken', 'Finance': 'Financiën', 'Home': 'Huis', 'Social': 'Social',
   'Overview': 'Overzicht', 'Analysis': 'Analyse', 'To do': 'Te doen', 'Sections': 'Onderdelen', 'Search': 'Zoeken', 'More': 'Meer',
