@@ -3296,7 +3296,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v342';
+const APP_VERSION = 'hangtag-v343';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3516,7 +3516,7 @@ function foldSettings(host) {
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
 const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
-  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-backup', 'set-undo', 'set-sources']],
+  ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-conn', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
 // her own order of the groups and which group each tile is in (Settings › Arrange): prefs.setArr = [[group, [tile ids]], ...]
@@ -3698,6 +3698,7 @@ function renderSettings(host) {
       <p class="dsub">Back up</p><div class="setbtns"><button class="btn small" data-setexport>Closet and outfits (.json)</button><button class="btn small" data-act="export">All your lists (.json)</button><button class="btn small" data-fullbackup>Everything with photos (.zip)</button></div>
       <p class="dsub">Import</p><div class="setbtns"><button class="btn small" data-act="import">Lists from a file (Notion, Albo recipes)</button><button class="btn small" data-cimport>Closet from a backup file</button><input type="file" class="vh" data-cimportfile accept=".json,application/json"></div><p class="busy" data-cimportmsg></p><p class="busy" data-fullmsg></p>
 </section>
+    ${window.LIFE?.connHTML ? `<section class="panel setpanel" id="set-conn" data-hint="Instagram, TikTok and Pinterest" data-tic="phone"><h3>Connections</h3><p class="muted">Instagram, TikTok and Pinterest: what is linked, when it last synced, and Refresh.</p>${window.LIFE.connHTML()}</section>` : ''}
     <section class="panel setpanel" id="set-sources"><h3>Sources</h3><p class="muted">Where the app's advice comes from: studies, official guidance and experts, with how strong the evidence is.</p>
       <div class="setbtns"><button class="btn small" data-mgo="plan/sources">📚 Open sources</button></div></section>
     ${undoPanel}

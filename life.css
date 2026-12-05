@@ -4152,3 +4152,20 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sagrip { all: unset; cursor: grab; touch-action: none; display: grid; place-items: center; width: 22px; height: 28px; color: var(--muted); }
 .sagrip svg { width: 10px; height: 16px; }
 .sadrag, .sadrag > .sarow { box-shadow: 0 8px 22px rgba(60,40,20,.18); position: relative; z-index: 2; background: var(--seg-on, #fff); border-radius: 12px; }
+/* the feed: a slide toggle for Instagram, TikTok and Pinterest with Refresh next to it; Pinterest boards as a grid */
+.feedbar { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+.feedbar .seg.feednets { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.feedbar > .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.feedbar > .btn svg { width: 16px; height: 16px; }
+.feedwarn { margin: 0 0 12px; }
+.pnfeed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+.pnboard { display: grid; gap: 2px; color: inherit; text-decoration: none; min-width: 0; }
+.pnboard img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--surface); display: block; }
+.pnboard b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.pnboard small { font-size: 11.5px; color: var(--muted); padding: 0 2px; }
+@media (min-width: 820px) { .pnfeed { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.conn .connrow { flex-wrap: wrap; }
+.conn .conndot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: block; }
+.conn .connrow.ok .conndot { background: #5a9a5a; } .conn .connrow.bad .conndot { background: #c0563f; }
+.connhelp { margin-top: 8px; }
+.conn .connrow .rd-m { flex: 1 1 calc(100% - 60px); min-width: 0; } .conn .connrow > .rd-btn { margin-left: auto; } @media (max-width: 600px) { .conn .connrow > .rd-btn:first-of-type { margin-left: 52px; } .conn .connrow > .rd-btn ~ .rd-btn { margin-left: 0; } }

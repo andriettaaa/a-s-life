@@ -9482,9 +9482,9 @@ async function netSync(net, quiet) {
   try {
     let j = await C.callFn('offers', { action: act }), added = j.added || 0;
     for (let n = 0; j.photosWaiting && n < 14; n++) { if (!quiet) C.toast(`Copying pictures… ${j.photosWaiting} to go`); j = await C.callFn('offers', { action: act }); added += j.added || 0; }
-    await load(); C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
+    if (L.netErr) delete L.netErr[net]; await load(); C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
   }
-  catch (e) { if (!quiet) C.toast(/IG_TOKEN.*not set/.test(e.message) ? 'Add IG_TOKEN in Supabase first.' : `${net} sync did not work: ${e.message}`); }
+  catch (e) { (L.netErr ||= {})[net] = e.message; if (!quiet) C.toast(/blocked/i.test(e.message) ? `${net} is blocked by Meta. See Settings › Connections.` : /IG_TOKEN.*not set/.test(e.message) ? 'Add IG_TOKEN in Supabase first.' : `${net} sync did not work: ${e.message}`); }
   finally { L[busy] = false; }
 }
 const igSync = quiet => netSync('Instagram', quiet);
@@ -9624,14 +9624,38 @@ async function ttPostNow(id) {
   try { await C.callFn('offers', { action: 'ttpost', id }); await load(); C.toast('In your TikTok inbox: open TikTok to finish and post it'); }
   catch (e) { C.toast('TikTok did not take it: ' + e.message); }
 }
+/* ---------- connections (her wish, 5 Dec 2026): where Instagram, TikTok and Pinterest are linked, with Refresh ---------- */
+const NETS = [['Instagram', 'igSync', 'netsync'], ['TikTok', 'ttSync', 'netsync'], ['Pinterest', 'pnSync', 'pnsync']];
+function connHTML() {
+  const row = ([net, key, act]) => { const a = recs('accounts').find(x => x.platform === net), last = a?.[key], err = L.netErr?.[net], old = last && Date.now() - last > 3 * 864e5;
+    const st = err ? (/blocked/i.test(err) ? 'Meta blocks the access: make a new token (see below)' : err) : last ? `${old ? 'Not synced since' : 'Synced'} ${relDay(iso(new Date(last)))}` : 'Not linked yet';
+    const conn = net === 'TikTok' ? 'ttconnect' : net === 'Pinterest' ? 'pnconnect' : '';
+    return `<div class="rd-row connrow${err || old ? ' bad' : last ? ' ok' : ''}"><span class="rd-ic"><i class="conndot"></i></span><span class="rd-m"><b>${net}${a?.handle ? ` · ${esc(a.handle.startsWith('@') ? a.handle : '@' + a.handle)}` : ''}</b><span>${esc(st)}</span></span>
+      ${last || net === 'Instagram' ? `<button type="button" class="rd-btn" data-act="${act}" data-v="${net}">Refresh</button>` : ''}${conn ? `<button type="button" class="rd-btn ghost" data-act="${conn}">${last ? 'Reconnect' : 'Connect'}</button>` : ''}
+      <button type="button" class="rd-btn ghost" data-act="feedgo" data-v="${net}">Feed</button></div>`; };
+  const ig = recs('accounts').find(x => x.platform === 'Instagram'), igBad = L.netErr?.Instagram || (ig?.igSync && Date.now() - ig.igSync > 3 * 864e5);
+  return `<div class="rd-rows conn">${NETS.map(row).join('')}</div>${igBad ? `<p class="lnone connhelp">Instagram stopped on ${ig?.igSync ? esc(niceDate(iso(new Date(ig.igSync)))) : 'an earlier day'}: Meta blocks the token the app has. A new token from Meta fixes it. Ask Claude for the steps.</p>` : ''}`;
+}
+// Pinterest in the feed: your boards like on your profile, with the covers Pinterest gives
+function pinFeedHTML() {
+  const a = pnAcc(), boards = (a?.pnBoardList || []).filter(b => b.img), st = a?.pnStats, n = v => v == null ? '–' : kfmt(v);
+  if (!a?.pnSync) return `<div class="empty lempty"><h2>Link Pinterest</h2><p>Link your Pinterest business account to see your boards here.</p><button class="btn primary" data-act="pnconnect">Connect Pinterest</button></div>`;
+  return `<section class="igphone"><div class="ighead"><span class="igav"><span>${esc((a.handle || 'P').replace('@', '').slice(0, 1).toUpperCase())}</span></span><div class="igstats"><div class="igstat"><b>${boards.length}</b><span>boards</span></div><div class="igstat"><b>${n(a.followers)}</b><span>followers</span></div><div class="igstat"><b>${n(st?.impressions)}</b><span>views</span></div></div></div>
+    <div class="igbio"><b>${esc(a.handle || 'Pinterest')}</b></div>
+    <div class="pnfeed">${boards.map(b => `<a class="pnboard" href="${esc((a.url || 'https://www.pinterest.com/').replace(/\/?$/, '/') + encodeURIComponent(String(b.name).toLowerCase().replace(/\s+/g, '-')) + '/')}" target="_blank" rel="noopener"><img src="${esc(b.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>${esc(b.name)}</b><small>${b.pins != null ? plural(b.pins, 'pin') : ''}</small></a>`).join('')}</div></section>`;
+}
 function socialFeed(host) {
   const net = L.feedNet || 'Instagram', tt = net === 'TikTok', acc = recs('accounts').find(a => a.platform === net) || null, tab = L.feedTab || 'grid';
-  const last = tt ? acc?.ttSync : acc?.igSync;
-  if (last && Date.now() - last > 6 * 36e5 && !L['tried' + net]) { L['tried' + net] = true; netSync(net, true); }
+  const pn = net === 'Pinterest', last = pn ? pnAcc()?.pnSync : tt ? acc?.ttSync : acc?.igSync;
+  if (!pn && last && Date.now() - last > 6 * 36e5 && !L['tried' + net]) { L['tried' + net] = true; netSync(net, true); }
+  const nets = `<div class="seg feednets" role="group" aria-label="Network">${['Instagram', 'TikTok', 'Pinterest'].map(n => `<button data-act="feednet" data-v="${n}" aria-pressed="${net === n}">${n}</button>`).join('')}</div>`;
+  const refresh = `<button class="btn small" data-act="${pn ? 'pnsync' : 'netsync'}" data-v="${net}">${svg(P.repeat || IC.repeat || '')} Refresh</button>`;
+  const warn = L.netErr?.[net] || (last && Date.now() - last > 3 * 864e5) ? `<div class="banner feedwarn"><p class="lnone">${esc(net)} ${L.netErr?.[net] && /blocked/i.test(L.netErr[net]) ? 'is blocked by Meta: the app needs a new token.' : `has not synced since ${esc(niceDate(iso(new Date(last || Date.now()))))}.`} <a href="#settings" data-act="go" data-v="settings">Connections ›</a></p></div>` : '';
+  if (pn) { host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">${last ? `Pinterest · synced ${esc(relDay(iso(new Date(last))))}` : 'Pinterest'}</span></div><div class="feedbar">${nets}${refresh}</div>${warn}${pinFeedHTML()}`; return; }
   const all = feedList(net), list = tab === 'reels' && !tt ? all.filter(isReel) : all, hl = sortList(recs('highlights'), KINDS.highlights, 'order');
   const ph = (path, cls) => path ? `<img class="${cls}" referrerpolicy="no-referrer" src="${esc(C.photoURL(path))}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : '';
   const stat = (n, l) => `<div class="igstat"><b>${n == null || n === '' ? '–' : (num(n) || 0).toLocaleString('en-GB')}</b><span>${l}</span></div>`;
-  host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">Drag tiles to plan how your profile looks${last ? ` · synced ${esc(relDay(iso(new Date(last))))}` : ''}</span><div class="spacer"></div><div class="seg" role="group" aria-label="Network">${['Instagram', 'TikTok'].map(n => `<button data-act="feednet" data-v="${n}" aria-pressed="${net === n}">${n}</button>`).join('')}</div>${tt && !last ? '<button class="btn small primary" data-act="ttconnect">Connect TikTok</button>' : `<button class="btn small" data-act="netsync" data-v="${net}">Sync ${net}</button>${tt ? '<button class="chip link" data-act="ttconnect">Reconnect TikTok</button>' : ''}`}<button class="btn small" data-act="new" data-v="highlights">+ Highlight</button><button class="btn small primary" data-act="feednew">+ Post</button></div>
+  host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">Drag tiles to plan how your profile looks${last ? ` · synced ${esc(relDay(iso(new Date(last))))}` : ''}</span><div class="spacer"></div>${tt && !last ? '<button class="btn small primary" data-act="ttconnect">Connect TikTok</button>' : `${tt ? '<button class="chip link" data-act="ttconnect">Reconnect TikTok</button>' : ''}`}<button class="btn small" data-act="new" data-v="highlights">+ Highlight</button><button class="btn small primary" data-act="feednew">+ Post</button></div><div class="feedbar">${nets}${refresh}</div>${warn}
   <section class="igphone">
     <div class="ighead"><button class="igav" data-act="${acc ? 'open' : 'feedacc'}" ${acc ? `data-id="${acc.id}"` : ''} aria-label="Edit profile">${ph(acc?.avatar, '') || `<span>${esc((acc?.handle || 'A').replace('@', '').slice(0, 1).toUpperCase())}</span>`}</button>
       <div class="igstats">${stat(all.length, tt ? 'videos' : 'posts')}${stat(acc?.followers, 'followers')}${stat(acc?.following, 'following')}${tt ? stat(acc?.likesTotal, 'likes') : ''}</div></div>
@@ -14294,6 +14318,7 @@ document.addEventListener('click', async e => {
     case 'feedtab': L.feedTab = d.v; C.render(); break;
     case 'feednew': openEditor('posts', null, { platforms: [L.feedNet || 'Instagram'], stage: 'Planned', ...(L.feedNet === 'TikTok' ? { format: 'Short Video' } : {}) }); break;
     case 'feednet': L.feedNet = d.v; C.render(); break;
+    case 'feedgo': L.feedNet = d.v; C.closeSheet?.(); C.go('social/feed'); break;
     case 'netsync': netSync(d.v, false); break;
     case 'ttconnect': ttConnect(); break;
     case 'feedacc': openEditor('accounts', null, { platform: 'Instagram', active: true }); break;
@@ -17345,7 +17370,7 @@ async function pnReturn(code) {
 async function pnSync(quiet) {
   if (L.pnBusy) return; L.pnBusy = true; if (!quiet) C.toast('Refreshing Pinterest…');
   try { const j = await C.callFn('offers', { action: 'pnsync' }); await load(); if (!quiet) C.toast(`Pinterest refreshed${j.added ? `: ${plural(j.added, 'new pin', 'new pins')}` : ''}${j.affirmations ? ` · ${j.affirmations} affirmations` : ''}${j.closet ? ` · ${j.closet} outfit-pins` : ''}${j.travel ? ` · ${j.travel} reispins` : ''}`); }
-  catch (e) { if (!quiet) C.toast('Could not refresh Pinterest: ' + e.message); }
+  catch (e) { (L.netErr ||= {}).Pinterest = e.message; if (!quiet) C.toast('Could not refresh Pinterest: ' + e.message); }
   finally { L.pnBusy = false; }
 }
 async function pnSetRole(id, role) {
@@ -23021,6 +23046,7 @@ return {
   shopPick: () => shopPick(),
   // everything the Inbox asks her to check (suggestions, plan suggestions, links, purchases): the badge in the bottom bar
   inboxCount: () => inboxCount(),
+  connHTML: () => { try { return C ? connHTML() : ''; } catch (e) { console.error(e); return ''; } },
   inboxItems: () => { try { return C && L.status === 'ok' ? inboxItems().map(({ key, grp, tab, title }) => ({ key, grp, tab, title })) : []; } catch { return []; } },
   // Wishes (redesign): the quick-button choice, the other wishes for the closet's link card, and the price-drop line per wish
   wishChooser: () => { try { if (C) wishChooser(); } catch (e) { console.error(e); } },
