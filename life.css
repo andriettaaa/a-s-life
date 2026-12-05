@@ -4135,3 +4135,6 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .tdday { flex-wrap: wrap; }
 .tdday .chip.sugg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tdday .chip small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+/* what the app or an import wrote: a quiet line, never in her own notes */
+.rvauto { margin: 0 18px; color: var(--muted); font-size: 13px; line-height: 1.45; display: grid; gap: 2px; }
+.rvauto small { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
