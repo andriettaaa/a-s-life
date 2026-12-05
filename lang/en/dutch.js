@@ -61,3 +61,14 @@ Object.assign(window.I18N_EN, {
   'Dutch or English: a day, a time and bij or at a place. “melk op lijst” goes on your grocery list.': 'Dutch or English: a day, a time and at a place. “milk on list” goes on your grocery list.',
   'From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.': 'From your iPhone: share any page with your A’s Life shortcut and it lands here.',
 });
+/* Insurance (Finance): the owner's app uses Dutch labels and types here */
+Object.assign(window.I18N_EN, {
+  'Verzekering': 'Insurance', 'Soort': 'Type', 'Maatschappij': 'Company', 'Prijs': 'Price', 'Betaald': 'Paid',
+  'Polisblad': 'Policy document', 'Polisblad link': 'Policy document link', 'Polisnummer': 'Policy number', 'Ingegaan': 'Started',
+  'Verlengt of stopt': 'Renews or ends', 'Opzegtermijn': 'Notice period', 'Eigen risico': 'Deductible', 'Wat het dekt': 'What it covers',
+  'Notities': 'Notes', 'Actief': 'Active', 'Gestopt': 'Stopped',
+  'Polisnummer, Opzegtermijn, Eigen risico, Wat het dekt…': 'Policy number, Notice period, Deductible, What it covers…',
+  'Zorgverzekering': 'Health insurance', 'Aansprakelijkheid': 'Liability', 'Inboedel': 'Contents', 'Opstal': 'Buildings', 'Reis': 'Travel',
+  'Rechtsbijstand': 'Legal aid', 'Fiets': 'Bike', 'Auto': 'Car', 'Telefoon': 'Phone', 'Uitvaart': 'Funeral', 'Overlijdensrisico': 'Life insurance',
+});
+Object.assign(window.I18N_EN, { 'Groente': 'Vegetables', 'Vitamine C': 'Vitamin C' });

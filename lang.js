@@ -184,7 +184,9 @@
     const isDate = s => { const w = s.toLowerCase().match(/\p{L}+/gu) || []; return w.length > 0 && w.every(x => dw.has(x)); };
     // text that already is a translation (a node the app re-drew after it was translated) is not missing
     const done = new Set(Object.values((DICTS[window.LANG]?.() || [])[0] || {}).map(x => String(x).replace(/\s+/g, ' ').trim()));
-    const want = s => { s = s.replace(/\s+/g, ' ').trim(); if (!/[A-Za-z]{2,}/.test(s) || isDate(s) || done.has(s)) return; if (window.LANG === 'en' && !DUTCHY.test(s)) return; if (tr(s) != null) return; out.add(s); };
+    // in an English app: also a known Dutch word or label (a value of the Dutch dictionaries) left on screen
+    const nlv = window.LANG === 'en' ? new Set(Object.entries(window.I18N_NL || {}).filter(([k, v]) => k.trim().toLowerCase() !== String(v).trim().toLowerCase()).map(([, v]) => String(v).trim())) : new Set();
+    const want = s => { s = s.replace(/\s+/g, ' ').trim(); if (!/[A-Za-z]{2,}/.test(s) || isDate(s) || done.has(s)) return; if (window.LANG === 'en' && !DUTCHY.test(s) && !nlv.has(s)) return; if (tr(s) != null) return; out.add(s); };
     const vis = el => !!el && (el.offsetParent !== null || el.getClientRects().length > 0) && getComputedStyle(el).visibility !== 'hidden';
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
