@@ -5155,7 +5155,7 @@ function dealsNow() {
 }
 const dealNorm = s => deUml(s).replace(/[^a-z]+/g, ' ').trim();
 // names that mean the same in a deal: kipfilet and kip, krieltjes and aardappelen, gehakt and rundergehakt
-const DEAL_SYN = [['kipfilet', 'kip filet', 'kippenfilet', 'kipfiletblokjes', 'kipreepjes', 'kip'], ['kipdij', 'kippendij', 'kipdijfilet', 'kippendijen'], ['kipdrumstick', 'drumsticks', 'kippenpoten'],
+const DEAL_SYN = [['kipfilet', 'kip filet', 'kippenfilet', 'kipfiletblokjes', 'kipreepjes', 'kipfiletreepjes'], ['kipdij', 'kippendij', 'kipdijfilet', 'kippendijen'], ['kipdrumstick', 'drumsticks', 'kippenpoten'],
   ['gehakt', 'rundergehakt', 'half om half', 'kipgehakt'], ['aardappel', 'aardappelen', 'krieltjes', 'kriel', 'krielaardappelen'], ['zoete aardappel', 'zoete aardappelen', 'bataat'],
   ['zalm', 'zalmfilet', 'zalmmoot'], ['kabeljauw', 'kabeljauwfilet'], ['garnalen', 'gamba', 'gambas', 'scampi'], ['eieren', 'scharreleieren', 'vrije uitloop eieren'],
   ['sperziebonen', 'haricots verts', 'boontjes'], ['paprika', 'paprikas', 'puntpaprika'], ['spinazie', 'bladspinazie'], ['broccoli', 'broccoliroosjes'], ['rijst', 'basmatirijst', 'basmati', 'jasmijnrijst', 'zilvervliesrijst'],
@@ -5823,7 +5823,7 @@ function mealIdeas(opts = {}) {
   const ate = {}; for (const m of recs('meals')) if (m.recipe && m.date <= t) ate[m.recipe] = m.date > (ate[m.recipe] || '') ? m.date : ate[m.recipe];
   const work = num(P.work) || 0, phase = q.goal === 'Cycle phase' ? phaseOn(date) : null, ex = q.exclude || new Set();
   const prof = tasteProfile(), likes = new Set(prof.likes.map(deUml)), dislikes = new Set(prof.dislikes.map(deUml));
-  const w = { have: q.from === 'My pantry first' ? 6 : 2, deal: q.from === 'On sale' ? 2.5 : .7, soon: q.from === 'Use it up soon' ? 4 : 1.2 };
+  const w = { have: q.from === 'My pantry first' ? 6 : q.from === 'Anything' ? 2 : 4, deal: q.from === 'On sale' ? 2.5 : .7, soon: q.from === 'Use it up soon' ? 4 : 1.2 };
   const out = [];
   for (const r of recs('recipes')) {
     if (r.archived || r.noSug || ex.has(r.id)) continue;
@@ -5853,7 +5853,7 @@ function mealIdeas(opts = {}) {
     if (q.effort === 'I like to cook' && [].concat(r.steps || []).length > 7) s += 1;
     if (work && mfEffortful(r) && q.effort !== 'I like to cook') s -= Math.min(3, work * .5);
     const por = batch ? Math.max(4, num(r.servings) || 4) : portions, c = mfCheck(r, por), tot = c.lines.length;
-    if (tot) s += w.have * c.have.length / tot;
+    if (tot) { s += w.have * c.have.length / tot; if (q.from !== 'Anything' && c.have.length / tot < .4) s -= 1.5; } // mostly from her own pantry first, unless she asks for anything
     if (c.deals.length) s += w.deal * Math.min(3, c.deals.length);
     if (c.soon.length) { s += w.soon * Math.min(2, c.soon.length); why.push('uses ' + c.soon[0].toLowerCase()); }
     if (c.shortages.length) s -= .5 * c.shortages.length;
@@ -5862,7 +5862,7 @@ function mealIdeas(opts = {}) {
     else if (q.budget === 'Treat') s += (num(r.rating) || 0) > 4 ? 1 : 0;
     // her taste: reviews, her own rating, favourites and the taste model
     const vs = reviewsOf(r.id), sc = vs.filter(v => num(v.score)), avg = sc.length ? sc.reduce((n, v) => n + num(v.score), 0) / sc.length : 0;
-    if (avg) s += (avg - 3) * 1.2; else if (num(r.rating)) s += (num(r.rating) - 3) * .8;
+    if (avg) s += ((avg > 5 ? avg / 2 : avg) - 3) * 1.2; /* review scores are out of 10: weigh them like a 5-point rating */ else if (num(r.rating)) s += (num(r.rating) - 3) * .8;
     if (r.fav) s += 2; if (tasteFit(r)) s += 1.5;
     const ln = c.lines.map(l => deUml(l.it ? l.it.name : l.n)), lk = ln.filter(n => likes.has(n)).length, dk = ln.filter(n => dislikes.has(n)).length;
     if (lk) { s += Math.min(2, lk); why.push('things you like'); } if (dk) s -= 3 * dk;
