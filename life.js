@@ -7,6 +7,22 @@ window.LIFE = (() => {
 let C = null;
 const L = { all: [], byId: {}, status: 'idle', missing: false, ui: {}, week: 0 };
 
+/* ---------- AI helpers ---------- */
+// prefs.ai = { on, helpers: [keys] }: whether your own Claude account runs the scheduled tasks behind these features.
+// No prefs.ai at all is the original app, where every helper runs; only an explicit off, or a key left out, turns a part off.
+const AI_HELPERS = [
+  ['fill', 'Fill in details', 'Looks up the details of your things at night, from a link, receipt or photo.'],
+  ['inbox', 'Sort the inbox and screenshots', 'Puts shared links and screenshots where they belong, a few times a day.'],
+  ['deals', 'Supermarket deals and meal ideas', 'Reads the weekly deals of your shops and plans meals around them.'],
+  ['beauty', 'Beauty deals', 'Checks your beauty shops for deals on your own products and wishes.'],
+  ['perfume', 'Perfume suggestions', 'Suggests perfumes that match the scents you love.'],
+  ['nails', 'Nail tutorials and collections', 'Reads the steps of a nail video and the colours of a collection.'],
+  ['video', 'From videos', 'Turns a video into workout steps, outfits or closet pieces.'],
+  ['move', 'Moving list prices and photos', 'Finds photos and price drops for your moving list.']
+];
+const aiOn = (key, p = C?.prefs?.()) => { const a = p?.ai; if (!a || typeof a !== 'object') return true; if (a.on === false) return false; return !key || !Array.isArray(a.helpers) || a.helpers.includes(key); };
+window.aiOn = aiOn; window.AI_HELPERS = AI_HELPERS;
+
 /* ---------- small helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
@@ -960,17 +976,17 @@ const KINDS = {
     one: 'shop', many: 'Shops', facet: 'type',
     fields: [F('name', 'Name'), F('type', 'Type', 'select', { options: SHOP_TYPES, half: 1 }), F('address', 'Address', 'text', { half: 1 }),
       F('website', 'Website', 'url'), F('dealsUrl', 'Deals or folder page', 'url'),
-      F('readDeals', 'Read the deals every week', 'check', { half: 1 }), F('mine', 'My regular shop', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
+      F('readDeals', 'Read the deals every week', 'check', { half: 1, when: () => aiOn('deals') }), F('mine', 'My regular shop', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['type', 'Type']],
-    sub: r => [r.type, r.address, r.readDeals ? 'deals read weekly' : '', r.mine ? 'my regular' : ''].filter(Boolean).join(' · ')
+    sub: r => [r.type, r.address, r.readDeals && aiOn('deals') ? 'deals read weekly' : '', r.mine ? 'my regular' : ''].filter(Boolean).join(' · ')
   },
   bshops: {
     one: 'shop', many: 'Beauty shops', facet: 'type',
     fields: [F('name', 'Name'), F('type', 'Type', 'select', { options: SHOP_TYPES, half: 1 }), F('address', 'Address', 'text', { half: 1 }),
       F('website', 'Website', 'url'), F('dealsUrl', 'Deals or folder page', 'url'),
-      F('readDeals', 'Read the deals every week', 'check', { half: 1 }), F('mine', 'My regular shop', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
+      F('readDeals', 'Read the deals every week', 'check', { half: 1, when: () => aiOn('beauty') }), F('mine', 'My regular shop', 'check', { half: 1 }), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['type', 'Type']],
-    sub: r => [r.type, r.address, r.readDeals ? 'deals read weekly' : '', r.mine ? 'my regular' : ''].filter(Boolean).join(' · ')
+    sub: r => [r.type, r.address, r.readDeals && aiOn('beauty') ? 'deals read weekly' : '', r.mine ? 'my regular' : ''].filter(Boolean).join(' · ')
   },
   bdeals: {
     one: 'deal', many: 'Beauty deals', facet: 'store', photo: 'photo', display: 'cards',
@@ -1733,7 +1749,7 @@ const KINDS = {
   ncolls: {
     one: 'collection', many: 'Colour collections',
     fields: [F('name', 'Name'), F('url', 'Collection link', 'url'), F('set', 'Add to set', 'rel', { to: 'nsets', half: 1 }), F('notes', 'Notes', 'long')],
-    sub: r => [hostOf(r.url || ''), (r.found || []).length ? plural(r.found.length, 'colour', 'colours') + ' found' : r.collDone ? '' : 'read tonight'].filter(Boolean).join(' · ')
+    sub: r => [hostOf(r.url || ''), (r.found || []).length ? plural(r.found.length, 'colour', 'colours') + ' found' : r.collDone || !aiOn('nails') ? '' : 'read tonight'].filter(Boolean).join(' · ')
   },
   cyclelog: {
     one: 'day', many: 'Cycle diary', facet: 'flow',
@@ -2156,9 +2172,9 @@ const inSeason = (m = monthNow()) => SEASONAL.filter(x => x[3].includes(m));
 // the words of a recipe that say what is in it: its name, ingredient lines and linked pantry items
 const recipeWords = r => [r.name, ...[].concat(r.ilines || []).map(x => typeof x === 'string' ? x : x?.n || ''), ...[].concat(r.ingredients || []).map(id => L.byId[id]?.name || ''), String(r.instructions || '').split(/bereiding|method|steps/i)[0]].join(' \n ');
 const seasonHits = (r, m = monthNow()) => { const t = recipeWords(r); return inSeason(m).filter(x => x[2].test(t)); };
-// a recipe from photos or screenshots of cookbook pages: the photos go up now, the next run (every hour until 6 December, then at night) reads them and fills in the recipe
-// when the round that reads photos and links runs: every few minutes during the day until 6 December, after that at night
-const fillWhen = () => { const t = today(), h = new Date().getHours(); return t <= '2026-12-06' && h >= 7 ? 'in a few minutes' : 'tonight'; };
+// a recipe from photos or screenshots of cookbook pages: the photos go up now, the night round reads them and fills in the recipe (only with the fill helper on)
+// the round that reads photos and links runs at night
+const fillWhen = () => 'tonight';
 const RECPAGE_HOW = g => { const n = g.length; return `This recipe comes from ${n === 1 ? 'a photo of a cookbook page' : `${n} photos of cookbook pages, in reading order`}: ${g.map(p => C.photoURL(p)).join(' , ')} . Download each with curl and look at it. Read ${n === 1 ? 'the page' : 'all pages together as ONE recipe'} and fill name, ilines, steps, servings, prep, cook, category, summary, notes (tips from the page, in the page's language) and page (the page numbers shown, like "134-135"); also book when the page shows the book title and book is empty. Keep the language of the page. Leave photo empty unless the page shows a photo of the dish.`; };
 async function recipeFromPages(files, one, book) {
   try {
@@ -2368,7 +2384,7 @@ function mergeChips(host, view) {
   // her own names, icons, order and hidden pages from Settings › Navigation (nav.views[part], keyed v:page)
   const nv = C?.prefs?.()?.nav?.views?.[sec.key] || {}, hid = nv.hidden || [], ord = nv.v2 ? nv.order || [] : [], own = (x, i) => { const k = 'v:' + vkey(sec, x); return i ? P[nv.icons?.[k]] || x[2] : String(nv.names?.[k] || '').trim() || x[1]; };
   const pos = x => { const i = ord.indexOf(vkey(sec, x)); return i < 0 ? 1e4 + sec.views.indexOf(x) : i; };
-  const sibs = sec.views.filter(x => x[5] === m && !x[6] && (!hid.includes(vkey(sec, x)) || vkey(sec, x) === view)).sort((a, b) => pos(a) - pos(b)).map(x => [x[0], own(x, 0), own(x, 1), x[3], x[4], x[5]]); if (sibs.length < 2) return;
+  const sibs = sec.views.filter(x => x[5] === m && !x[6] && aiView(vkey(sec, x)) && (!hid.includes(vkey(sec, x)) || vkey(sec, x) === view)).sort((a, b) => pos(a) - pos(b)).map(x => [x[0], own(x, 0), own(x, 1), x[3], x[4], x[5]]); if (sibs.length < 2) return;
   // on phone and iPad the header rows already hold these pages, unless the merge sits inside a sub-group (Care › Health: Cycle, Sleep…)
   host.insertAdjacentHTML('afterbegin', `<div class="mergechips${sibs[0][4] ? '' : ' inhdr'}" role="tablist">${sibs.map(x => `<button type="button" role="tab" data-mgo="${vkey(sec, x)}" aria-selected="${vkey(sec, x) === view}">${svg(x[2])}<span>${esc(x[1])}</span></button>`).join('')}</div>`);
 }
@@ -2439,13 +2455,16 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-stat
 const statsLink = sec => `<button type="button" class="statslink" data-statsgo="${STATS_HUB.some(x => x[0] === sec) ? sec : 'all'}"><span>📊</span><b>Stats and reports</b><span class="spacer"></span><span aria-hidden="true">›</span></button>`;
 // a view is "page" for this section, or a full key when it borrows a page from another area
 const vkey = (s, v) => v[0].includes('/') ? v[0] : s.key + '/' + v[0];
+// pages that only an AI helper fills: out of the menu and tabs while that helper is off (the page itself still opens)
+const AI_VIEWS = { 'kitchen/deals': 'deals', 'care/bdeals': 'beauty' };
+const aiView = view => !AI_VIEWS[view] || aiOn(AI_VIEWS[view]);
 const TODO_ADDS = { plan: ['ideas', 'gifts', 'documents', 'wishes', 'orders', 'vision', 'discover', 'beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], body: ['beauty', 'supplements', 'exercises', 'vworkouts', 'fitgear', 'plans'], kitchen: ['recipes', 'ingredients', 'gear'], care: ['beauty', 'supplements', 'ideas', 'gifts', 'courses', 'documents'], social: ['posts', 'cideas', 'stips', 'inspo', 'deals'], wish: ['wishes'], money: ['fbills', 'fdebts', 'fgoals', 'insurance'], home: ['plants', 'inventory', 'chores', 'moodboard'], fit: ['exercises', 'vworkouts', 'fitgear', 'plans'] };
 const PAGES = {
   ...Object.fromEntries(['plan', 'body', 'kitchen', 'care', 'money', 'home', 'wish', 'social', 'fit'].map(sec => [sec + '/todo', { render: host => sectionTodo(host, sec), adds: TODO_ADDS[sec] }])),
   'kitchen/today': { render: kitchenToday, adds: ['meals', 'recipes', 'ingredients', 'mealprep'] },
   'kitchen/deals': { render: dealsPage, adds: ['recipes'] },
   'kitchen/quit': { render: quitPage, adds: ['recipes', 'ingredients'] },
-  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd"><label class="btn small primary">📷 Add from photos or screenshots<input type="file" accept="image/*" multiple class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span></div>` + seasonTop() }] },
+  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd">${aiOn('fill') ? '<label class="btn small primary">📷 Add from photos or screenshots<input type="file" accept="image/*" multiple class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span>' : '<span class="lnone">Paste a link (also TikTok or a reel) in a new recipe and it fills itself.</span>'}</div>` + seasonTop() }] },
   'kitchen/foodlog': { render: foodLog, adds: ['meals', 'nlog', 'rreviews'] },
   'kitchen/drinks': { render: drinksPage, adds: ['drinklog'] },
   'kitchen/cooked': { title: 'Cooking log', segs: [{ kind: 'rreviews' }] },
@@ -3386,15 +3405,17 @@ const INBOX_TO = { recipes: ['Recipe', 'kitchen/recipes'], wishes: ['Wish', 'wis
   gear: ['Kitchen gear', 'kitchen/gear'], fitgear: ['Fitness gear', 'fit/gear'], inventory: ['Home', 'home/inventory'], ideas: ['Self-care idea', 'care/ideas'], cideas: ['Content idea', 'social/ideas'], stips: ['Social tip', 'social/tips'], vworkouts: ['Workout video', 'fit/library'], reslinks: ['Resource', 'care/saved'], inspo: ['Inspiration', 'social/inspo'], orders: ['Online order', 'wish/orders'], appts: ['Appointment', 'plan/week'], lcards: ['Loyalty card', 'money/cards'], insights: ['Social insights', 'social'], gifts: ['Gift idea', 'care/gifts'], trip: ['Trip idea', 'care/trips'], stays: ['Saved stay', 'care/trips'], keep: ['Saved link', 'care/saved'] };
 const INBOX_EXTRA = { orders: () => ({ status: 'Ordered', ordered: today() }), stays: () => ({ status: 'Saved' }), wishes: () => ({ status: 'Wish', since: today() }), beauty: () => ({ wish: true }), supplements: () => ({ wish: true }), gear: () => ({ own: false }), fitgear: () => ({ own: false }), inventory: () => ({ status: 'Idee' }), cideas: () => ({ status: 'Idea', source: 'Inbox' }), gifts: () => ({ status: 'Idea' }) };
 const inboxOpen = () => recs('inbox').filter(r => ['New', 'Ready'].includes(r.status));
+// a link nobody sorted yet: the inbox helper is on it, or without it she sorts it herself
+const ibWait = () => aiOn('inbox') ? 'being sorted' : 'to sort';
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // a short preview of inbox cards, with Accept where a card is ready
-const inboxMini = l => l.length ? `<div class="ibstrip">${l.map(r => { const to = INBOX_TO[r.target], ph = r.photo || r.draft?.photo, name = r.title || r.draft?.name || hostOf(r.url) || 'Link'; return `<div class="ibmini"><button class="ibstage" data-act="go" data-v="wish/inbox" aria-label="${esc(name)}"><span class="pini">${esc(name.slice(0, 1))}</span>${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><b>${esc(name)}</b><span>${esc(r.status === 'Ready' && to ? '→ ' + to[0] : 'being sorted')}</span>${r.status === 'Ready' && to ? `<button class="chip" data-act="ibxok" data-id="${r.id}">Accept</button>` : ''}</div>`; }).join('')}</div>` : '';
+const inboxMini = l => l.length ? `<div class="ibstrip">${l.map(r => { const to = INBOX_TO[r.target], ph = r.photo || r.draft?.photo, name = r.title || r.draft?.name || hostOf(r.url) || 'Link'; return `<div class="ibmini"><button class="ibstage" data-act="go" data-v="wish/inbox" aria-label="${esc(name)}"><span class="pini">${esc(name.slice(0, 1))}</span>${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><b>${esc(name)}</b><span>${esc(r.status === 'Ready' && to ? '→ ' + to[0] : ibWait())}</span>${r.status === 'Ready' && to ? `<button class="chip" data-act="ibxok" data-id="${r.id}">Accept</button>` : ''}</div>`; }).join('')}</div>` : '';
 function inboxCard(r) {
   const to = INBOX_TO[r.target], d = r.draft || {}, ph = r.photo || d.photo;
   const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type || d.area, d.servings ? plural(d.servings, 'portion') : '', d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
   const name = r.title || d.name || hostOf(r.url) || 'Link';
   return `<div class="ibcard">${r.url ? `<a class="ibstage" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(name)}">` : '<div class="ibstage">'}<span class="pini">${esc(name.slice(0, 1))}</span>${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.status === 'Ready' && to ? `<span class="ibto">→ ${esc(to[0])}</span>` : ''}${r.url ? '</a>' : '</div>'}
-    <div class="ibmeta"><b>${esc(name)}</b><span>${esc([r.status === 'Ready' ? facts : 'being sorted', r.source, hostOf(r.url)].filter(Boolean).join(' · '))}</span>
+    <div class="ibmeta"><b>${esc(name)}</b><span>${esc([r.status === 'Ready' ? facts : ibWait(), r.source, hostOf(r.url)].filter(Boolean).join(' · '))}</span>
     ${r.why ? `<p>${esc(r.why)}</p>` : ''}${r.note ? `<p>Your note: ${esc(r.note)}</p>` : ''}${r.problem ? `<p>${esc(r.problem)}</p>` : ''}
     <div class="dbtns">${r.status === 'Ready' && to ? `<button class="btn small primary" data-act="ibxok" data-id="${r.id}">Accept</button>` : ''}
       <select class="pill ibxto" data-ibxto="${r.id}" aria-label="Put it somewhere else"><option value="">${r.status === 'Ready' ? 'Somewhere else…' : 'Put it in…'}</option>${Object.entries(INBOX_TO).map(([k, [l]]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
@@ -3479,6 +3500,10 @@ function inboxItems() {
     const own = ready ? ownMatch(r) : null;
     if (own) { push({ key: `own:${r.id}`, grp: 'own', tab: 'links', img: ph ? C.photoURL(ph) : '', was: own.photo ? C.photoURL(own.photo) : '', icon: 'hanger', eyebrow: 'Already in your closet', title: own.name || 'Your piece', sub: 'Add as an extra photo',
       labels: ['Remove', 'Other piece', 'Add photo'], ok: () => ownPhoto(r.id, own.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ownPick(r.id) }); continue; }
+    // without the inbox helper nothing sorts a new link: a plain card she puts somewhere herself (Edit), keeps (✓) or removes (✕)
+    if (!ready && !aiOn('inbox')) { push({ key: `ln:${r.id}`, grp: 'new', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: r.shot ? 'Screenshot' : 'New link', url: r.url,
+      title: ibLinkName(r), sub: [r.note, hostOf(r.url)].filter(Boolean).join(' · ') || 'Edit to put it somewhere',
+      labels: ['Remove', 'Put it in', 'Keep'], ln: r.id, ok: () => inboxAccept(r.id, 'keep'), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) }); continue; }
     push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: ready ? `${r.shot ? 'Screenshot' : 'New link'} · ${to[0]}` : r.shot ? 'Being read' : 'Being sorted', url: r.url,
       title: ibLinkName(r), sub: [ready ? [d.date && niceDate(d.date), d.time, d.place, d.number].filter(Boolean).join(' · ') || facts || r.why || '' : r.shot ? 'read within the hour' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
       labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) });
@@ -3487,7 +3512,7 @@ function inboxItems() {
 }
 // what still asks for her: the Inbox badge in the bottom bar
 const inboxCount = () => { try { return C && L.status === 'ok' ? inboxItems().reduce((n, x) => n + (x.go ? x.n || 1 : x.ok ? 1 : 0), 0) : 0; } catch { return 0; } };
-const IB_GRP = { own: ['Already in your closet', ''], sugg: ['Suggestions', 'Use all'], plan: ['Plan suggestions', 'Accept all'], buy: ['Purchases', 'All fine'], wait: ['Being sorted', ''] };
+const IB_GRP = { own: ['Already in your closet', ''], sugg: ['Suggestions', 'Use all'], plan: ['Plan suggestions', 'Accept all'], buy: ['Purchases', 'All fine'], wait: ['Being sorted', ''], new: ['New links', ''] };
 const ibGrpName = g => IB_GRP[g]?.[0] || (g.startsWith('ln:') ? (k => k === 'keep' ? 'Links to keep' : k === 'closet' ? 'Closet wishes' : KINDS[k]?.many || INBOX_TO[k]?.[0] || 'Links')(g.slice(3)) : g);
 const ibGrpAll = g => g.startsWith('ln:') ? 'Keep all' : IB_GRP[g]?.[1] || '';
 const ibThumb = x => `<span class="rd-ic ibic">${x.img ? `<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span>`;
@@ -3524,7 +3549,7 @@ function inboxPage(host) {
     ${done.length ? `<div class="ibblock ibrecent"><p class="rd-lab"><span>Recently sorted</span></p><div class="rd-rows">${done.map(r => `<div class="rd-row">${ibThumb({ img: ibLinkPhoto(r) ? C.photoURL(ibLinkPhoto(r)) : '', icon: 'checkc' })}<button type="button" class="rd-m" ${r.made && L.byId[r.made] ? `data-act="open" data-id="${r.made}"` : ''}><b>${esc(ibLinkName(r))}</b><span>${esc(INBOX_TO[r.target]?.[0] || '')}</span></button></div>`).join('')}</div></div>` : ''}</div>`;
   host.innerHTML = `<div class="ibpage${sel ? ' selecting' : ''}"><div class="plhead"><div class="plti"><small>${todo ? `${todo} to handle` : 'All clear'}${sel ? ` · ${sel.size} selected` : ''}</small><h1>Inbox</h1></div>${list.some(ibSelectable) || sel ? `<button type="button" class="rd-btn ibselbtn${sel ? ' on' : ''}" data-ibsel>${sel ? 'Done' : 'Select'}</button>` : ''}</div>
     ${all.length ? `<div class="seg ibseg" role="group" aria-label="Show">${IB_TABS.map(([k, l]) => `<button data-ibtab="${k}" aria-pressed="${u.tab === k}">${l}${cnt(k) ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>` : ''}
-    <div class="ibmain">${hero ? heroHTML(hero) : ''}${groups.length ? `<div class="ibgroups">${groups.map(grpHTML).join('')}</div>` : hero ? '' : `<div class="rd-card ibclear"><span class="ibbig">${svg(P.inbox)}</span><b>${all.length ? 'Nothing here' : 'All clear'}</b><span>${all.length ? 'Nothing of this kind to check. The other tabs may have something.' : 'Nothing to check. Suggestions from the helpers, shared links and purchases to sort show up here.'}</span></div>`}</div>
+    <div class="ibmain">${hero ? heroHTML(hero) : ''}${groups.length ? `<div class="ibgroups">${groups.map(grpHTML).join('')}</div>` : hero ? '' : `<div class="rd-card ibclear"><span class="ibbig">${svg(P.inbox)}</span><b>${all.length ? 'Nothing here' : 'All clear'}</b><span>${all.length ? 'Nothing of this kind to check. The other tabs may have something.' : `Nothing to check. ${aiOn() ? 'Suggestions from the helpers, shared links' : 'Shared links, plan suggestions'} and purchases to sort show up here.`}</span></div>`}</div>
     ${extra}
     ${sel ? `<div class="ibbulk" role="toolbar" aria-label="Selected"><b>${sel.size} selected</b><button type="button" data-ibbulk="skip" ${sel.size ? '' : 'disabled'}>Skip</button><button type="button" data-ibbulk="later" ${sel.size ? '' : 'disabled'}>Later</button><button type="button" class="on" data-ibbulk="ok" ${sel.size ? '' : 'disabled'}>${svg(P.check)} Accept</button></div>` : ''}</div>`;
 }
@@ -4054,7 +4079,7 @@ function sectionTodo(host, sec) {
   if (T.kind !== 'all' && !kinds.some(([k]) => k === T.kind)) T.kind = 'all';
   const cmp = { most: (a, b) => b.miss.length - a.miss.length || norm(titleOf(a.r)).localeCompare(norm(titleOf(b.r))), almost: (a, b) => a.miss.length - b.miss.length || norm(titleOf(a.r)).localeCompare(norm(titleOf(b.r))), new: (a, b) => (b.r.created || 0) - (a.r.created || 0), old: (a, b) => (a.r.created || 0) - (b.r.created || 0), az: (a, b) => norm(titleOf(a.r)).localeCompare(norm(titleOf(b.r))) };
   const shown = all.filter(x => T.kind === 'all' || x.kind === T.kind).sort(cmp[T.sort] || cmp.most);
-  const night = shown.filter(nightCan), waiting = shown.filter(x => x.r.needsFill).length;
+  const night = aiOn('fill') ? shown.filter(nightCan) : [], waiting = aiOn('fill') ? shown.filter(x => x.r.needsFill).length : 0;
   const total = Object.entries(cfg).reduce((n, [k, c]) => n + recs(k).filter(r => !c.when || c.when(r)).length, 0);
   // groups: per list (always for the table, which needs one kind of record), per missing field, or none
   const groups = [];
@@ -4065,7 +4090,7 @@ function sectionTodo(host, sec) {
   // the amount (or what else the list shows on the right) next to each thing, so a purchase shows what it cost
   // a picture next to every thing to do: its own photo, else its emoji on a soft colour, so you see at a glance what it is
   const tdPic = (r, big) => { const p = photoOf(r) || (typeof r.photo === 'string' ? r.photo : ''); return `<button class="tdpic${big ? ' big' : ''}" data-act="open" data-id="${r.id}" aria-label="Open">${p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'lemofill',textContent:'${esc(itemEmo(r))}'}))">` : phFill(r)}</button>`; };
-  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop">${tdPic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
+  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop">${tdPic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill && aiOn('fill') ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
   let body = '';
   if (T.view === 'sugg') body = suggListHTML(sec, tdPic);
   else if (!all.length) body = quiet('Nothing is missing here. Only the suggestions are left to check.');
@@ -4149,7 +4174,7 @@ function suggCardHTML(r, s, i, pic) {
 function suggListHTML(sec, pic) {
   const rs = suggRecs(sec), n = rs.reduce((a, r) => a + suggOf(r).length, 0);
   if (!n) return quiet('No suggestions to check. Nice.');
-  return `<div class="sgtop"><p class="muted">Helpers looked these up. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-sgall>✓ Use all ${n}</button>` : ''}</div>
+  return `<div class="sgtop"><p class="muted">${aiOn() ? 'Helpers looked these up.' : 'Suggestions to check.'} Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-sgall>✓ Use all ${n}</button>` : ''}</div>
     <div class="sglist">${rs.flatMap(r => suggOf(r).map((s, i) => suggCardHTML(r, s, i, pic))).join('')}</div>`;
 }
 // the data for using some of a record's suggestions: new values in, old ones kept in prevVals, the rest stays open
@@ -4182,7 +4207,7 @@ function suggCardToday(where, sec) {
   const secs = Object.entries(per).sort((a, b) => b[1] - a[1]), label = k => k === 'closet' ? 'Closet' : SECTIONS.find(x => x.key === k)?.label || k;
   const prev = [...rs.map(r => `${titleOf(r)}: ${suggOf(r).map(s => suggLabel(suggField(r.kind, s.k)).toLowerCase()).join(', ')}`), ...cl.map(i => `${i.name || 'Piece'}: ${suggOf(i).map(s => s.k === 'photo' ? 'photo' : s.k).join(', ')}`)];
   const more = prev.length - 2;
-  return `<div class="sortwrap suggwrap ${where}"><div class="sortcard suggcard"><small>✨ ${plural(items.length + cln, 'suggestion')} to check</small><b>${esc(prev.slice(0, 2).join(' · '))}${more > 0 ? ` <span class="muted">+${more} more</span>` : ''}</b><span>Found by helpers. Nothing changes until you say so.</span>
+  return `<div class="sortwrap suggwrap ${where}"><div class="sortcard suggcard"><small>✨ ${plural(items.length + cln, 'suggestion')} to check</small><b>${esc(prev.slice(0, 2).join(' · '))}${more > 0 ? ` <span class="muted">+${more} more</span>` : ''}</b><span>${aiOn() ? 'Found by helpers.' : 'Suggestions to check.'} Nothing changes until you say so.</span>
     <div class="sortbtns"><button type="button" class="btn small sortgo" data-sggo="${secs[0][0]}">Check${secs.length > 1 || secs[0][0] === 'closet' ? ' ' + esc(label(secs[0][0])) : ''}</button>${secs.slice(1).map(([k, n]) => `<button type="button" class="btn small" data-sggo="${k}">${esc(label(k))} · ${n}</button>`).join('')}</div></div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-sggo]'); if (!b || !C) return; const sec = b.dataset.sggo; L.suggGo = sec; if (L.todo?.[sec]) L.todo[sec].view = 'sugg'; C.go(sec === 'closet' ? 'todo' : sec + '/todo'); });
@@ -4686,7 +4711,7 @@ function beautyReviews(r) {
   const wk = r.opened ? Math.floor(diffDays(r.opened, today()) / 7) : null, has = a => vs.some(v => v.after === a);
   const due = wk == null ? (vs.length ? '' : 'First use') : wk >= 8 && !has('8 weeks') ? '8 weeks' : wk >= 4 && !has('4 weeks') ? '4 weeks' : wk >= 1 && !has('1 week') ? '1 week' : !vs.length ? 'First use' : '';
   const fillRow = `<div class="lwrap bfill"><span class="lnone">Open one:</span>${leftChip(r)}</div>`;
-  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.'}</span></div>`;
+  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${aiOn('beauty') ? r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.' : r.low ? 'On your running low list.' : 'Tap when it is almost empty, and it goes on your running low list.'}</span></div>`;
   return lowBtn + `<section class="ltipsteps"><div class="lph3"><h3>Reviews</h3><button type="button" class="chip ${due ? 'on' : ''}" data-act="newreview" data-id="${r.id}" data-v="${esc(due || 'Later')}">${due ? `Write your ${esc(due.toLowerCase())} review` : 'Add a review'}</button></div>
     ${vs.length ? `<div class="lrows">${vs.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.after || 'Review')}${reviewAvg(v) ? ` · ${reviewAvg(v).toFixed(1)} / 5` : ''}</b><span>${esc([v.date && niceDate(v.date), v.again && 'buy again: ' + v.again.toLowerCase(), v.reason].filter(Boolean).join(' · '))}</span></button></div>`).join('')}</div>` : '<p class="lnone">No reviews yet. Rate how your skin reacts, how it feels, and whether you would buy it again.</p>'}</section>`;
 }
@@ -8710,8 +8735,8 @@ function comboRecipe(name, parts, slot) {
     cuisine: main?.cuisine || cnt('cuisine')[0] || undefined, good: cnt('good').filter(g => real.length && real.every(r => [].concat(r.good || []).includes(g)) || g === 'High protein' && [].concat(main?.good || []).includes(g)),
     ingredients: [...new Set([...real.flatMap(r => [].concat(r.ingredients || [])), ...parts.map(p => p.ing).filter(id => id && L.byId[id])])], ilines, steps, prep: maxOf('prep'), cook: maxOf('cook'),
     servings: Math.min(...real.map(r => num(r.servings) || 99), 99) === 99 ? undefined : Math.min(...real.map(r => num(r.servings) || 99)),
-    photo: main?.photo || real.find(r => r.photo)?.photo, created: Date.now(), needsFill: true,
-    fillNote: `No link: this recipe is a meal made of these recipes: ${parts.map(p => (p.recipe && L.byId[p.recipe] ? titleOf(L.byId[p.recipe]) : p.what)).join(', ')}. Fill summary, dish, good labels and nutrition per serving from its ingredients and steps.` };
+    photo: main?.photo || real.find(r => r.photo)?.photo, created: Date.now(),
+    ...(aiOn('fill') ? { needsFill: true, fillNote: `No link: this recipe is a meal made of these recipes: ${parts.map(p => (p.recipe && L.byId[p.recipe] ? titleOf(L.byId[p.recipe]) : p.what)).join(', ')}. Fill summary, dish, good labels and nutrition per serving from its ingredients and steps.` } : {}) };
 }
 const comboRecipes = () => recs('recipes').filter(r => r.combo && (r.parts || []).length);
 // combinations saved before they became recipes turn into recipes once
@@ -8804,7 +8829,7 @@ function openRecipe(r) {
         ${r.link ? `<a class="btn small" href="${esc(r.link)}" target="_blank" rel="noopener">${svg(P.link)} Open the recipe</a>` : ''}
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${srcCard(r)}
-        ${r.needsFill && (r.pagePhotos || r.pagePhoto) ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
+        ${r.needsFill && (r.pagePhotos || r.pagePhoto) && aiOn('fill') ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
         ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
@@ -9634,7 +9659,7 @@ function connHTML() {
       ${last || net === 'Instagram' ? `<button type="button" class="rd-btn" data-act="${act}" data-v="${net}">Refresh</button>` : ''}${conn ? `<button type="button" class="rd-btn ghost" data-act="${conn}">${last ? 'Reconnect' : 'Connect'}</button>` : ''}
       <button type="button" class="rd-btn ghost" data-act="feedgo" data-v="${net}">Feed</button></div>`; };
   const ig = recs('accounts').find(x => x.platform === 'Instagram'), igBad = L.netErr?.Instagram || (ig?.igSync && Date.now() - ig.igSync > 3 * 864e5);
-  return `<div class="rd-rows conn">${NETS.map(row).join('')}</div>${igBad ? `<p class="lnone connhelp">Instagram stopped on ${ig?.igSync ? esc(niceDate(iso(new Date(ig.igSync)))) : 'an earlier day'}: Meta blocks the token the app has. A new token from Meta fixes it. Ask Claude for the steps.</p>` : ''}`;
+  return `<div class="rd-rows conn">${NETS.map(row).join('')}</div>${igBad ? `<p class="lnone connhelp">Instagram stopped on ${ig?.igSync ? esc(niceDate(iso(new Date(ig.igSync)))) : 'an earlier day'}: Meta blocks the token the app has. A new token from Meta fixes it. ${aiOn() ? 'Ask Claude for the steps.' : 'The Meta developer pages (developers.facebook.com) have the steps.'}</p>` : ''}`;
 }
 // Pinterest in the feed: your boards like on your profile, with the covers Pinterest gives
 function pinFeedHTML() {
@@ -9989,7 +10014,7 @@ function wishTile() {
   const l = inboxOpen().sort((a, b) => (a.status === 'Ready' ? 0 : 1) - (b.status === 'Ready' ? 0 : 1) || (b.created || 0) - (a.created || 0)), ready = l.filter(r => r.status === 'Ready').length;
   if (partsOff('wish').includes('inbox')) l.length = 0;
   return tileBody([part('wish', 'count', `<p class="dline"><span>On your wishlists</span><b>${plural(all.length, 'wish', 'wishes')}</b></p>`), part('wish', 'total', `<p class="dline"><span>All together</span><b>${eur(all.reduce((n, w) => n + w.price, 0))}</b></p>`),
-    partsOff('wish').includes('inbox') ? '' : l.length ? `<p class="dline"><span>Inbox</span><b>${plural(ready, 'card')} to check${l.length - ready ? ` · ${l.length - ready} being sorted` : ''}</b></p>` : inbox ? `<p class="dline"><span>Old inbox</span><b>${plural(inbox, 'link')} to sort</b></p>` : '',
+    partsOff('wish').includes('inbox') ? '' : l.length ? `<p class="dline"><span>Inbox</span><b>${plural(ready, 'card')} to check${l.length - ready ? ` · ${l.length - ready} ${ibWait()}` : ''}</b></p>` : inbox ? `<p class="dline"><span>Old inbox</span><b>${plural(inbox, 'link')} to sort</b></p>` : '',
     inboxMini(l.slice(0, 3)), l.length ? `<button class="chip link" data-act="go" data-v="wish/inbox">Open the inbox</button>` : '']);
 }
 // every wish that left a list: bought or let go, with its price and date (older ones without a date only count in totals)
@@ -10412,7 +10437,7 @@ const invTools = () => { const l = recs('inventory'), opts = l.filter(r => (r.ph
 async function invPhotoClear() {
   const l = recs('inventory').filter(r => r.photo && !r.photoOk); if (!l.length) return;
   if (!confirm(`Remove the photo of ${plural(l.length, 'product', 'products')}? You can undo it straight away.`)) return;
-  try { await putMany(l.map(r => { const { photo, ...d } = dataOf(r); return { id: r.id, kind: 'inventory', data: d }; }), null, `Photos removed from ${plural(l.length, 'product', 'products')}`); C.toast("Photos removed. Shop photos are ready to pick."); }
+  try { await putMany(l.map(r => { const { photo, ...d } = dataOf(r); return { id: r.id, kind: 'inventory', data: d }; }), null, `Photos removed from ${plural(l.length, 'product', 'products')}`); C.toast(aiOn('move') ? "Photos removed. Shop photos are ready to pick." : "Photos removed."); }
   catch { C.toast('Could not save. Please try again.'); }
 }
 // approve shop photos one product at a time: pick one, none of these (the search tries other shops next time), or skip
@@ -11935,8 +11960,8 @@ function openEditor(kind, id, preset = {}) {
     let info = {}; try { info = await C.callFn('offers', { action: 'linkinfo', url, kind }); } catch { info = {}; }
     const f = linkFields(kind, info), done = [];
     for (const [k, v] of Object.entries(f)) { const cur = D[k]; if (cur == null || cur === '' || (Array.isArray(cur) && !cur.filter(x => x && (x.n || x.h || typeof x === 'string')).length)) { D[k] = v; done.push(k); redraw(k); } }
-    D.needsFill = true;
-    if (note) note.textContent = done.length ? `Filled in ${done.length} field${done.length > 1 ? 's' : ''} from the page. Claude adds the rest tonight.` : 'The page gave nothing to fill in. Claude looks it up tonight and fills it in.';
+    const ai = aiOn('fill'); if (ai) D.needsFill = true;
+    if (note) note.textContent = done.length ? `Filled in ${done.length} field${done.length > 1 ? 's' : ''} from the page.${ai ? ' Claude adds the rest tonight.' : ''}` : ai ? 'The page gave nothing to fill in. Claude looks it up tonight and fills it in.' : 'The page gave nothing to fill in. Fill in the rest yourself.';
   };
   sh.addEventListener('paste', e => { const t = e.target; if (t.dataset?.k && t.dataset.k === LINKFILL[kind]) setTimeout(() => linkFill(t), 30); });
   // scan a product barcode: the camera opens inside the form, then Open Beauty Facts (or Open Food Facts) fills in name, brand, size and photo
@@ -12116,7 +12141,7 @@ function openEditor(kind, id, preset = {}) {
         if (kind === 'recipes') recipeBeforeSave(out);
         if (kind === 'ftx') await buysBeforeSave(out);
         // a receipt photo with no products yet: the night round reads it into products and prices
-        if (kind === 'ftx' && out.receipt && !(out.items || []).length && !out.receiptRead) Object.assign(out, { needsFill: true, fillMiss: ['items'], fillAsked: today(), fillHow: `Read the receipt photo at ${C.photoURL(out.receipt)}. Turn each line into items: [{k, n, q, p}] where k is one of ${BUY_KINDS.map(x => x[0]).join(', ')} (link an existing record by id when the name matches one in that list, else leave id out so the app creates it), n a clear English product name, q the count and p the price in euros. Then set receiptRead: true.` });
+        if (kind === 'ftx' && out.receipt && !(out.items || []).length && !out.receiptRead && aiOn('fill')) Object.assign(out, { needsFill: true, fillMiss: ['items'], fillAsked: today(), fillHow: `Read the receipt photo at ${C.photoURL(out.receipt)}. Turn each line into items: [{k, n, q, p}] where k is one of ${BUY_KINDS.map(x => x[0]).join(', ')} (link an existing record by id when the name matches one in that list, else leave id out so the app creates it), n a clear English product name, q the count and p the price in euros. Then set receiptRead: true.` });
         const sid = r ? r.id : C.uuid();
         await put(kind, sid, out);
         if (kind === 'ftx') await buysApply(r ? [].concat(r.items || []) : [], out);
@@ -12269,7 +12294,7 @@ function todayExtras() {
   try { if (recs('faccounts').length && L.snapDay !== t) { L.snapDay = t; const sf = Math.round(fState().perDay * 100) / 100, sn = C.prefs().snap; if (!sn || sn.day !== t || sn.safe !== sf) setTimeout(() => C.savePrefs({ snap: { day: t, safe: sf } }).catch(() => {}), 1500); } } catch {}
   // wishes and inbox: the links still to check, then your wishes as a photo strip
   try { const l = inboxOpen(), ready = l.filter(r => r.status === 'Ready' && r.target), ws = allWishes().filter(w => w.photo).sort((a, b) => (a.rank || 99) - (b.rank || 99) || (b.since || '').localeCompare(a.since || '')).slice(0, 12);
-    const ib = l.length ? `<div class="twinbox"><span class="tico">${svg(P.inbox)}</span><div><b>${plural(l.length, 'link')} to check</b><small class="muted">${ready.length ? `${ready.length} ready to accept` : 'being sorted'}${l.length - ready.length && ready.length ? ` · ${l.length - ready.length} being sorted` : ''}</small></div><span class="twbtns">${ready.length ? `<button class="btn small primary" data-act="ibxall">Accept all</button>` : ''}<button class="btn small" data-act="go" data-v="wish/inbox">Open</button></span></div>` : '';
+    const ib = l.length ? `<div class="twinbox"><span class="tico">${svg(P.inbox)}</span><div><b>${plural(l.length, 'link')} to check</b><small class="muted">${ready.length ? `${ready.length} ready to accept` : ibWait()}${l.length - ready.length && ready.length ? ` · ${l.length - ready.length} ${ibWait()}` : ''}</small></div><span class="twbtns">${ready.length ? `<button class="btn small primary" data-act="ibxall">Accept all</button>` : ''}<button class="btn small" data-act="go" data-v="wish/inbox">Open</button></span></div>` : '';
     const strip = ws.length ? `<div class="twstrip">${ws.map(w => `<button type="button" class="twish" ${w.closet ? `data-act="go" data-v="wishlist"` : `data-act="open" data-id="${w.id}"`} aria-label="${esc(w.name)}"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" loading="lazy" onerror="this.parentNode.remove()"><small>${w.price && !hid ? fEur0(w.price) : esc(w.source)}</small></button>`).join('')}</div>` : '';
     out.wishin = ib || strip ? `<section class="panel tblk" data-tblk="wishin"><div class="lph3"><h3 class="mh">Wishes and inbox</h3><button class="chip link" data-act="go" data-v="wish/master">All wishes</button></div>${ib}${strip}</section>` : ''; } catch (e) { console.error(e); out.wishin = ''; }
   // keep up: training and home, each with a week ring, a soft nudge after 3 quiet days and one tap to start
@@ -12310,7 +12335,7 @@ function moneyFocus() {
 }
 // a link to your inbox: paste it, the nightly round sorts it to the right list
 function addLinkSheet() {
-  const sh = C.sheet({ title: 'Add a link', body: `<p class="muted">Paste a link from a shop, TikTok, Pinterest or a recipe. It goes to your inbox and gets sorted to the right list.</p><div class="field"><label for="alUrl">Link</label><input id="alUrl" type="url" inputmode="url" placeholder="https://" data-alurl></div><div class="field"><label for="alNote">Note (optional)</label><input id="alNote" data-alnote placeholder="For the bedroom, in black…"></div>`, foot: `<button class="btn" data-alpaste>Paste</button><div class="spacer"></div><button class="btn primary" data-aladd>Add to inbox</button>` });
+  const sh = C.sheet({ title: 'Add a link', body: `<p class="muted">Paste a link from a shop, TikTok, Pinterest or a recipe. It goes to your inbox${aiOn('inbox') ? ' and gets sorted to the right list' : ', where you put it in the right list'}.</p><div class="field"><label for="alUrl">Link</label><input id="alUrl" type="url" inputmode="url" placeholder="https://" data-alurl></div><div class="field"><label for="alNote">Note (optional)</label><input id="alNote" data-alnote placeholder="For the bedroom, in black…"></div>`, foot: `<button class="btn" data-alpaste>Paste</button><div class="spacer"></div><button class="btn primary" data-aladd>Add to inbox</button>` });
   setTimeout(() => sh.querySelector('[data-alurl]')?.focus(), 60);
   sh.addEventListener('click', async e => {
     if (e.target.closest('[data-alpaste]')) { try { const v = await navigator.clipboard.readText(); sh.querySelector('[data-alurl]').value = (v.match(/https?:\/\/\S+/) || [v])[0].trim(); } catch { C.toast('Paste with a long press in the field.'); } return; }
@@ -12318,7 +12343,7 @@ function addLinkSheet() {
     const raw = sh.querySelector('[data-alurl]').value.trim(), url = (raw.match(/https?:\/\/\S+/) || [''])[0]; if (!url) { C.toast('Paste a link first.'); sh.querySelector('[data-alurl]').focus(); return; }
     if (recs('inbox').some(r => r.url === url && r.status !== 'Done')) { C.toast('That link is already in your inbox.'); C.closeSheet(); return; }
     b.disabled = true; const note = sh.querySelector('[data-alnote]').value.trim();
-    try { await create('inbox', { url, ...(note ? { note } : {}), status: 'New', source: 'App', created: Date.now() }); C.toast('In your inbox. It gets sorted soon.'); C.closeSheet(); } catch { b.disabled = false; C.toast('Could not save. Please try again.'); }
+    try { await create('inbox', { url, ...(note ? { note } : {}), status: 'New', source: 'App', created: Date.now() }); C.toast(aiOn('inbox') ? 'In your inbox. It gets sorted soon.' : 'In your inbox.'); C.closeSheet(); } catch { b.disabled = false; C.toast('Could not save. Please try again.'); }
   });
 }
 /* ---------- Shop my stuff: everything you own in one place, ready for LTK and posts ----------
@@ -12518,7 +12543,7 @@ function savesImport() {
       const have = new Set(recs('inbox').map(r => String(r.url || '').replace(/\/$/, ''))), fresh = urls.filter(u => !have.has(u)).slice(0, 400);
       if (!fresh.length) { note.textContent = urls.length ? 'All of these are already in your inbox.' : 'No Instagram or TikTok links found in this file.'; return; }
       const now = Date.now(); await putMany(fresh.map((u, i) => ({ id: C.uuid(), kind: 'inbox', data: { url: u, status: 'New', source: /tiktok/.test(u) ? 'TikTok saved' : 'Instagram saved', note: 'from my saves', created: now - i } })), null, `Read in ${plural(fresh.length, 'save')}`);
-      note.textContent = `${plural(fresh.length, 'save')} added to your inbox. The nightly round sorts them.`; C.toast(`${fresh.length} saves added`);
+      note.textContent = `${plural(fresh.length, 'save')} added to your inbox.${aiOn('inbox') ? ' The nightly round sorts them.' : ' Sort them there.'}`; C.toast(`${fresh.length} saves added`);
     } catch (err) { console.error(err); note.textContent = 'Could not read this file. Pick the JSON file from the download.'; }
   });
 }
@@ -12680,7 +12705,8 @@ function reportHTML(r) {
     <div class="rptop">${list('Went well', r.good, 'good')}${list('Worth watching', r.watch, 'bad')}${list('For next ' + (r.type === 'month' ? 'month' : 'week'), r.tips, '')}</div>
     ${(r.secs || []).filter(sec => sec.stats.some(st => st.v)).map(sec => panel(sec.t, `<div class="rpstats">${sec.stats.map(stat).join('')}</div>${sec.top3?.length ? `<p class="lnone">Top 3: ${esc(sec.top3.join(', '))}</p>` : ''}${sec.chart?.length && sec.chart.some(x => x[1]) ? `<p class="dsub">${esc(sec.chartT || '')}</p>${aBars(sec.chart)}` : ''}`)).join('')}
     ${r.type === 'month' ? (() => { const mo = addDays(r.to || today(), 1).slice(0, 7), l = fragSugsFor(recs('fragsugs').some(x => x.month === mo) ? mo : undefined), bd = recs('bdeals').filter(o => (!o.until || o.until >= today()) && o.match !== 'Brand you use').slice(0, 6);
-      return panel('Deals', `${bd.length ? `<p class="dsub">Beauty deals on your own products · ${bd.length}</p><div class="lrows">${bd.map(o => `<button class="lrow" data-act="open" data-id="${o.id}"><span class="lmain"><b>${esc(o.name)}</b><span>${esc(KINDS.bdeals.sub(o))}</span></span></button>`).join('')}</div>` : ''}<p class="dsub">Perfume for you</p>${fragSugsHTML(l) || quiet('Perfume suggestions come on the 1st of the month.')}`); })() : ''}
+      if (!aiOn('perfume') && !bd.length) return '';
+      return panel('Deals', `${bd.length ? `<p class="dsub">Beauty deals on your own products · ${bd.length}</p><div class="lrows">${bd.map(o => `<button class="lrow" data-act="open" data-id="${o.id}"><span class="lmain"><b>${esc(o.name)}</b><span>${esc(KINDS.bdeals.sub(o))}</span></span></button>`).join('')}</div>` : ''}${aiOn('perfume') ? `<p class="dsub">Perfume for you</p>${fragSugsHTML(l) || quiet('Perfume suggestions come on the 1st of the month.')}` : ''}`); })() : ''}
     ${r.extra ? panel('You wanted to add', `<p class="lpre">${esc(r.extra)}</p>`) : ''}
     ${panel('My reflection', `<textarea class="finp" rows="4" data-repnote="${r.id}" placeholder="What went well? What do you take with you?">${esc(r.note || '')}</textarea>`)}`;
 }
@@ -12878,7 +12904,7 @@ async function ckNewAdd(key, place, v) {
       else if (key === 'beauty') await create('beauty', { name, type: place, qty: Math.max(0, q - 1), checked: t0 });
       else if (key === 'nails') await create('nprods', { name, cat: place, checked: t0 });
       else if (key === 'things') await create(place === 'fitgear' ? 'fitgear' : 'gear', { name, own: true, checked: t0 });
-      else if (key === 'closet') await C.closetNew?.(C.uuid(), { name, cat: place, isNew: true, needsFill: true, fillHow: 'Added during a closet check: find the product photo, brand and colour online by its name.' });
+      else if (key === 'closet') await C.closetNew?.(C.uuid(), { name, cat: place, isNew: true, ...(aiOn('fill') ? { needsFill: true, fillHow: 'Added during a closet check: find the product photo, brand and colour online by its name.' } : {}) });
       out.push(`${q > 1 ? q + '× ' : ''}${name}`);
     }
   } finally { L.noFollow = false; }
@@ -13866,7 +13892,7 @@ function eatSheet(txId) {
       <div class="seg fseg2 eatseg" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-eatslot="${s}" aria-pressed="${S.slot === s}">${s}</button>`).join('')}</div>
       ${before.length ? `<p class="dsub">Before at ${esc(place)}</p><div class="lrows">${before.slice(0, 6).map(x => row(x, [x.usual ? '⭐ your usual' : '', x.n > 1 ? `${x.n}×` : x.n ? 'once' : '', x.last ? 'last ' + niceDate(x.last) : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''}
       ${menu.length ? `<p class="dsub">On the menu</p><div class="lrows">${menu.slice(0, 30).map(x => row({ w: x.n, kcal: num(x.kcal) }, [num(x.p) ? eur(num(x.p)) : '', kcalTxt(x.kcal)].filter(Boolean).join(' · ') || 'from the menu')).join('')}</div>`
-        : pl?.needsFill ? '<p class="lnone">🔎 The night round looks up the menu of this place. Its dishes show up here.</p>' : '<div class="dbtns"><button type="button" class="btn small" data-eatmenu>🔎 Look up the menu</button></div>'}
+        : !aiOn('fill') ? '' : pl?.needsFill ? '<p class="lnone">🔎 The night round looks up the menu of this place. Its dishes show up here.</p>' : '<div class="dbtns"><button type="button" class="btn small" data-eatmenu>🔎 Look up the menu</button></div>'}
       <p class="dsub">Type something else</p>
       <input class="finp" type="search" data-eatq value="${esc(S.q)}" placeholder="A bagel with salmon, a poke bowl…" autocomplete="off" aria-label="What did you eat">
       <div data-eatres>${res()}</div>
@@ -13909,7 +13935,7 @@ function buysEditor(D) {
     <span class="lcount"><button type="button" class="iconbtn small" data-buystep="-1" data-i="${i}" aria-label="One less">${svg(P.minus)}</button><b>${num(e.q) || 1}×</b><button type="button" class="iconbtn small" data-buystep="1" data-i="${i}" aria-label="One more">${svg(P.plus)}</button></span>
     <input class="finp buyp" data-buyp="${i}" inputmode="decimal" placeholder="€ optional" value="${e.p != null ? esc(String(e.p).replace('.', ',')) : ''}" aria-label="Price of ${esc(e.n)}">
     <button type="button" class="iconbtn small" data-buyx="${i}" aria-label="Remove ${esc(e.n)}">${svg(P.x)}</button>
-    ${e.k === 'closet' && !e.id ? `<div class="buycl"><div class="lwrap">${ccats.slice(0, 10).map(c => `<button type="button" class="chip" data-buyt="${i}" data-v="${esc(c)}" aria-pressed="${e.t === c}">${esc(c)}</button>`).join('')}</div><input class="finp" data-buyurl="${i}" type="url" inputmode="url" placeholder="🔗 Product link (fills photo, brand, colour)" value="${esc(e.url || '')}"><small class="muted">✨ No link? The night round finds the photo and details.</small></div>` : ''}</div>`).join('');
+    ${e.k === 'closet' && !e.id ? `<div class="buycl"><div class="lwrap">${ccats.slice(0, 10).map(c => `<button type="button" class="chip" data-buyt="${i}" data-v="${esc(c)}" aria-pressed="${e.t === c}">${esc(c)}</button>`).join('')}</div><input class="finp" data-buyurl="${i}" type="url" inputmode="url" placeholder="${aiOn('fill') ? '🔗 Product link (fills photo, brand, colour)' : '🔗 Product link'}" value="${esc(e.url || '')}">${aiOn('fill') ? '<small class="muted">✨ No link? The night round finds the photo and details.</small>' : ''}</div>` : ''}</div>`).join('');
   const sum = items.reduce((n, e) => n + (num(e.p) || 0), 0), tot = num(D.amount);
   // her usual products at this shop, and what is on her shopping list
   const shop = norm(shopOfTx(D.name) || D.name || ''), usual = {};
@@ -13921,7 +13947,7 @@ function buysEditor(D) {
     ${eatBoxHTML(D)}<div class="buykinds" role="group" aria-label="Which list">${BUY_KINDS.filter(([x]) => x !== 'wishes').flatMap(([x, l]) => [`<button type="button" class="chip" data-buyk="${x}" aria-pressed="${k === x}">${BUY_EMO[x]} ${esc(l)}</button>`, ...(x === 'supplements' ? [`<button type="button" class="chip" data-buyk="eatout" aria-pressed="false">${EAT_EMO} ${esc(EAT_LABEL)}</button>`] : [])]).join('')}</div>
     ${us.length ? `<p class="dsub">Your usual here</p><div class="lwrap">${us.map(e => `<button type="button" class="chip" data-buyadd="${e.k}" data-id="${e.id}" data-v="${esc(e.n)}">${esc(foodEmoOr(e))} ${esc(e.n)}</button>`).join('')}</div>` : ''}
     ${list.length ? `<p class="dsub">On your shopping list</p><div class="lwrap">${list.map(r => `<button type="button" class="chip" data-buyadd="ingredients" data-id="${r.id}" data-v="${esc(titleOf(r))}">☐ ${esc(titleOf(r))}</button>`).join('')}</div>` : ''}
-    ${rows ? `<div class="lrows">${rows}</div>` : '<p class="lnone">Tap what you bought, type it in one line, or add a receipt photo and the night round reads it.</p>'}
+    ${rows ? `<div class="lrows">${rows}</div>` : `<p class="lnone">${aiOn('fill') ? 'Tap what you bought, type it in one line, or add a receipt photo and the night round reads it.' : 'Tap what you bought or type it in one line.'}</p>`}
     ${tot && items.length ? `<div class="buybar"><i style="width:${pct}%"></i></div><p class="lnone">${eur(sum)} of ${eur(tot)} has a product${tot - sum > 0.005 ? `, ${eur(tot - sum)} not split` : ''}. ${items.length > 1 ? '<button type="button" class="chip" data-buysplit>⚖️ Split evenly</button>' : ''}</p>` : ''}
     <div class="buyline"><input class="finp" type="search" data-buyq placeholder="${esc(`Type: 2 oat milk, spinach…`)}" value="${esc(D._buyq || '')}" autocomplete="off" aria-label="What you bought"><button type="button" class="btn small" data-buyline>Add</button></div>
     <div class="lwrap" data-buyres>${buysResults(D)}</div></div>`;
@@ -13961,7 +13987,7 @@ async function buysBeforeSave(out) {
   for (const e of [].concat(out.items || [])) {
     if (e.id) continue;
     const base = { name: e.n, ...(e.p != null ? { price: e.p } : {}), bought: date };
-    if (e.k === 'closet') { e.id = C.uuid(); await C.closetNew?.(e.id, { name: e.n, price: e.p ?? null, shop, bought: date, isNew: true, ...(e.t ? { cat: e.t } : {}), ...(e.url ? { url: e.url } : {}), ...(out.returnBy ? { returnBy: out.returnBy } : {}), needsFill: true, fillHow: e.url ? 'Open the product link and fill in the photo, brand, colour and details.' : `Bought at ${shop || out.name}: find the product photo, brand and colour online by its name.` }); continue; }
+    if (e.k === 'closet') { e.id = C.uuid(); await C.closetNew?.(e.id, { name: e.n, price: e.p ?? null, shop, bought: date, isNew: true, ...(e.t ? { cat: e.t } : {}), ...(e.url ? { url: e.url } : {}), ...(out.returnBy ? { returnBy: out.returnBy } : {}), ...(aiOn('fill') ? { needsFill: true, fillHow: e.url ? 'Open the product link and fill in the photo, brand, colour and details.' : `Bought at ${shop || out.name}: find the product photo, brand and colour online by its name.` } : {}) }); continue; }
     const extra = { ingredients: { stock: true, ...(shop ? { shop } : {}) }, beauty: { qty: 0 }, supplements: {}, inventory: { status: 'Idee', ...(shop ? { shop } : {}) }, gear: { own: false }, fitgear: { own: true }, gifts: { status: 'Received' } }[e.k] || {};
     e.id = await create(e.k, { ...base, ...extra });
   }
@@ -14357,7 +14383,7 @@ document.addEventListener('click', async e => {
     case 'jblink': await linkBought(d.id); break;
     case 'jbpick': pickBoughtTx(); break;
     case 'jbclear': setJustBought([]); C.render(); break;
-    case 'blow': { const r = L.byId[d.id]; if (r) save(r, { low: !r.low }).then(() => C.toast(r.low ? 'Taken off the running low list' : 'On the running low list: the weekly task looks for deals')); break; }
+    case 'blow': { const r = L.byId[d.id]; if (r) save(r, { low: !r.low }).then(() => C.toast(r.low ? 'Taken off the running low list' : aiOn('beauty') ? 'On the running low list: the weekly task looks for deals' : 'On the running low list')); break; }
     case 'freeze': { const o = L.byId[d.id]; openEditor('ingredients', null, { name: o?.name || '', category: 'Vlees & vis', location: 'Vriezer', stock: true, frozen: today(), notes: o ? [o.store, o.deal, num(o.price) ? eur(num(o.price)) : ''].filter(Boolean).join(' · ') : '' }); break; }
     case 'freezeuse': { const r = L.byId[d.id]; if (!r) break; const n = num(r.portions); if (n > 1) save(r, { portions: n - 1 }); else { save(r, { portions: null, stock: false, frozen: null }); C.toast(`${r.name} is out of the freezer`); } break; }
     case 'butcherlist': { const r = ingRow(d.v, { list: true, notes: myButcher() ? 'Butcher: ' + myButcher().name : 'Butcher' }); putMany([r], null, `Put ${d.v} on the grocery list`).then(() => C.toast('On your grocery list, for the butcher')).catch(() => C.toast('Could not save. Try again.')); break; }
@@ -14507,7 +14533,7 @@ document.addEventListener('submit', e => {
   if (!e.target.matches('[data-winbox]')) return; e.preventDefault();
   const inp = e.target.querySelector('input'), v = inp.value.trim(); if (!v) return;
   const url = (v.match(/https?:\/\/\S+/) || [''])[0];
-  create('inbox', { url, text: url === v ? '' : v, source: 'App', status: 'New' }).then(() => C.toast('In your inbox. It gets sorted within a few hours.')).catch(() => {});
+  create('inbox', { url, text: url === v ? '' : v, source: 'App', status: 'New' }).then(() => C.toast(aiOn('inbox') ? 'In your inbox. It gets sorted within a few hours.' : 'In your inbox.')).catch(() => {});
   inp.value = '';
 });
 
@@ -15777,7 +15803,7 @@ function tidyPanel() {
   const t = tidyPlan(), any = t.gone.length || t.changes.length;
   return `<section class="panel setpanel"><h3>Tidy up the pantry</h3><p class="muted">Pantry items that accepted recipes added by themselves, doubles, and English names and categories.</p>
     <div class="lrows">${[[t.auto, 'made by accepted recipes, removed'], [t.merged, 'doubles, merged into one'], [t.renamed, 'get a Dutch name'], [t.cats, 'get a Dutch category']].map(([n, l]) => `<p class="dline"><span>${esc(l)}</span><b>${n}</b></p>`).join('')}</div>
-    ${t.proposed ? '' : '<p class="muted">Dutch names follow once Claude has suggested them.</p>'}
+    ${t.proposed || !aiOn('fill') ? '' : '<p class="muted">Dutch names follow once Claude has suggested them.</p>'}
     <div class="setbtns"><button class="btn small ${any ? 'primary' : ''}" data-act="tidy" ${any ? '' : 'disabled'}>${any ? 'Tidy up now' : 'All tidy'}</button></div></section>`;
 }
 
@@ -17121,7 +17147,7 @@ function bulkShots(prefer) {
         let path = ''; try { path = await C.uploadPhoto(await C.photoToJpeg(r.file)); } catch (err) { console.error(err); }
         try {
           if (r.type === 'lcards') { const name = r.name.trim() || 'New card'; await create('lcards', { name, number: r.number, format: r.format || (r.number ? 'Streepjescode' : 'Alleen nummer'), website: bulkSite(name), ...((KNOWN_CARDS.find(([n]) => norm(n) === norm(name)) || [])[2] ? { color: KNOWN_CARDS.find(([n]) => norm(n) === norm(name))[2] } : BRAND_COLORS[norm(name)] ? { color: BRAND_COLORS[norm(name)] } : {}), ...(path ? { front: path } : {}) }); }
-          else if (r.type === 'orders') { const d = r.order || {}; await create('orders', { status: 'Ordered', ...d, ...(r.name && !d.name ? { name: r.name } : {}), ...(path ? { shot: path } : {}), needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today() }); }
+          else if (r.type === 'orders') { const d = r.order || {}; await create('orders', { status: 'Ordered', ...d, ...(r.name && !d.name ? { name: r.name } : {}), ...(path ? { shot: path } : {}), ...(aiOn('inbox') ? { needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today() } : {}) }); }
           else if (r.type === 'insights') { const a = accOf(r.net); if (a && r.ins) { const patch = { ...r.ins, ...(r.ins.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: r.ins.followers } } : {}) }; delete patch.reach; await save(a, patch); } }
           done++;
         } catch (err) { console.error(err); }
@@ -17191,7 +17217,8 @@ async function dropShots(files) {
     else { later++; await save(cur, { text }); }
     C.render();
   }
-  C.toast(placed && later ? `✓ ${placed} ready to check · ${later} read within the hour` : placed ? `✓ ${plural(placed, 'screenshot')} ready to check in your inbox` : `${plural(later, 'screenshot')} in your inbox · read within the hour`);
+  const soon = aiOn('inbox') ? 'read within the hour' : 'sort it yourself';
+  C.toast(placed && later ? `✓ ${placed} ready to check · ${later} ${soon}` : placed ? `✓ ${plural(placed, 'screenshot')} ready to check in your inbox` : `${plural(later, 'screenshot')} in your inbox · ${soon}`);
 }
 function pickShots() {
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true }); inp.className = 'vh'; document.body.appendChild(inp);
@@ -17218,10 +17245,10 @@ async function orderFromDraft(d, extra = {}) {
 }
 async function orderFromShot(file) {
   C.toast('📷 Reading your screenshot…');
-  let text = ''; try { text = await ocrImage(file); } catch { C.toast('Could not read it here. The night round reads it tonight.'); }
+  let text = ''; try { text = await ocrImage(file); } catch { C.toast(aiOn('inbox') ? 'Could not read it here. The night round reads it tonight.' : 'Could not read it here. Fill in the order yourself.'); }
   const d = parseOrder(text); let shot = '';
   try { shot = await C.uploadPhoto(await C.photoToJpeg(file)); } catch {}
-  const id = await orderFromDraft(d, { ...(shot ? { shot } : {}), needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today(), fillHow: `Read the order screenshot at ${shot ? C.photoURL(shot) : '(no photo)'}: fill shop, orderNo, ordered, expected, price (total), items (one line per item: name, price with comma, size) and track (track and trace link) when they are missing, and photo (the main product photo from the shop site).` });
+  const id = await orderFromDraft(d, { ...(shot ? { shot } : {}), ...(aiOn('inbox') ? { needsFill: true, fillMiss: ['items', 'photo'], fillAsked: today(), fillHow: `Read the order screenshot at ${shot ? C.photoURL(shot) : '(no photo)'}: fill shop, orderNo, ordered, expected, price (total), items (one line per item: name, price with comma, size) and track (track and trace link) when they are missing, and photo (the main product photo from the shop site).` } : {}) });
   C.render(); if (id) setTimeout(() => openRecord(id), 300);
 }
 // one typed line: "Zalando coat 89,95"
@@ -17267,7 +17294,7 @@ function payLaterPanel() {
 }
 async function orderDecide(r, i, how) {
   const keep = { ...(r.keep || {}) }; keep[i] = keep[i] === how ? '' : how; const its = orderItems(r), x = its.find(y => y.i === i);
-  if (how === 'keep' && keep[i] === 'keep' && x && !(r.keptIds || {})[i]) { const cid = C.uuid(); await C.closetNew?.(cid, { name: x.n, price: x.p, shop: r.shop || '', bought: r.received || today(), isNew: true, size: x.s || '', ...(r.returnBy ? { returnBy: r.returnBy } : {}), needsFill: true, fillHow: `Bought online at ${r.shop || 'a web shop'}: find the product photo, brand and colour by its name.` }); r = { ...r, keptIds: { ...(r.keptIds || {}), [i]: cid } }; }
+  if (how === 'keep' && keep[i] === 'keep' && x && !(r.keptIds || {})[i]) { const cid = C.uuid(); await C.closetNew?.(cid, { name: x.n, price: x.p, shop: r.shop || '', bought: r.received || today(), isNew: true, size: x.s || '', ...(r.returnBy ? { returnBy: r.returnBy } : {}), ...(aiOn('fill') ? { needsFill: true, fillHow: `Bought online at ${r.shop || 'a web shop'}: find the product photo, brand and colour by its name.` } : {}) }); r = { ...r, keptIds: { ...(r.keptIds || {}), [i]: cid } }; }
   const vals = its.map(y => keep[y.i]), all = vals.length && vals.every(Boolean);
   await save(L.byId[r.id], { keep, ...(r.keptIds ? { keptIds: r.keptIds } : {}), ...(all ? { status: vals.includes('return') ? 'Returning' : 'Kept' } : {}) });
   C.toast(how === 'keep' && keep[i] ? '👗 In your closet, new and not worn yet' : how === 'return' && keep[i] ? '↩️ On your return list' : 'Changed');
@@ -17721,7 +17748,7 @@ function calPage(host) {
     console.error(err);
     // a stored view or date that no longer works: start again on this month
     L.cal = null; try { localStorage.removeItem('calView'); } catch {}
-    try { calPageInner(host); } catch (err2) { console.error(err2); host.innerHTML = `<div class="viewhead"><h1>Calendar</h1></div><div class="note">The Calendar could not load: ${esc(String(err2?.message || err2))}. Send a screenshot of this to Claude.</div>`; return; }
+    try { calPageInner(host); } catch (err2) { console.error(err2); host.innerHTML = `<div class="viewhead"><h1>Calendar</h1></div><div class="note">The Calendar could not load: ${esc(String(err2?.message || err2))}. ${aiOn() ? 'Send a screenshot of this to Claude.' : 'Reload the app, or send a screenshot of this to your AI helper.'}</div>`; return; }
   }
   cvAfter(host);
   if (L.calBad?.length) host.querySelector('.calcats')?.insertAdjacentHTML('afterend', `<div class="note calbad">A few items from ${esc(L.calBad.join(', '))} could not go in the Calendar. The rest is there.</div>`);
@@ -18724,7 +18751,7 @@ function planWeek(host, current = false) {
     ${panel('Groceries', shopPickAll(), ['kitchen/groceries', 'Groceries'])}
     ${panel('🧭 Values compass', valuesWeekHTML(last, false))}
     ${panel('Focus for next week', `<input class="finp" data-intent value="${esc(it.text || '')}" placeholder="E.g. breakfast every day" aria-label="Focus for the week"><p class="lnone">Your focus stays at the top of Today all week.</p>`)}
-    ${panel('Sunday reset', `<div class="lrows">${RESET.map(([k, l, go]) => `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-reset="${key}:${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(l)}</b></span>${go ? `<button class="chip link" data-act="go" data-v="${go}">Open</button>` : ''}</label>`).join('')}</div>`)}
+    ${panel('Sunday reset', `<div class="lrows">${RESET.map(([k, l, go]) => (go = aiView(go) ? go : 'kitchen/meals', `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-reset="${key}:${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(l)}</b></span>${go ? `<button class="chip link" data-act="go" data-v="${go}">Open</button>` : ''}</label>`)).join('')}</div>`)}
   </div>`;
 }
 document.addEventListener('change', e => { const c = e.target; if (C && c.matches?.('[data-ingkind]')) { (L.ingKind ||= {})[c.dataset.ingkind] = c.value; C.render(); } });
@@ -19819,7 +19846,7 @@ function colorsBody() {
   const l = all.filter(c => (!F2.finish || (F2.finish === 'wil' ? c.wanted : c.finish === F2.finish)) && (!F2.set || c.set === F2.set)).sort(colorSort);
   const chips = `<div class="nchips"><button class="chip ${!F2.finish ? 'on' : ''}" data-ncf="">All ${all.length}</button>${NFINISH.filter(f => all.some(c => c.finish === f)).map(f => `<button class="chip ${F2.finish === f ? 'on' : ''}" data-ncf="${esc(f)}">${esc(f)}</button>`).join('')}${all.some(c => c.wanted) ? `<button class="chip ${F2.finish === 'wil' ? 'on' : ''}" data-ncf="wil">🛒 Want</button>` : ''}</div>
     ${sets.length ? `<div class="nchips">${sets.map(s => `<button class="chip nsetchip ${F2.set === s.id ? 'on' : ''}" style="--sc:${hexOk(s.color) || '#6b4a3c'}" data-ncs="${s.id}"><i></i>${esc(nSetCode(s))}</button>`).join('')}</div>` : ''}`;
-  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button><button class="btn small" data-ncollnew>+ From a collection link</button><button class="btn small" data-ncompare>Compare</button></div>`;
+  const tools = `<div class="ntools">${tabsHTML('data-ncv', v, [['wall', 'Wall'], ['bottles', 'Bottles'], ['wheel', 'Wheel'], ['sets', 'Sets']])}<span class="spacer"></span><button class="btn small primary" data-lnew="ncolors" data-pre="{}">+ Colour</button><button class="btn small" data-nsetnew>+ Set</button>${aiOn('nails') ? '<button class="btn small" data-ncollnew>+ From a collection link</button>' : ''}<button class="btn small" data-ncompare>Compare</button></div>`;
   if (!all.length && v !== 'sets') return tools + collCards() + `<div class="emptyx"><p class="ebig">🎨</p><p><b>No colours yet.</b> Paste a link of a colour, or add a whole set with a photo of the colour chart.</p><button class="btn primary" data-nsetnew>+ Add a set</button></div>`;
   // almost the same colour in two different sets
   const ok = new Set(nailPrefs().okPairs || []), pairs = [];
@@ -19843,7 +19870,7 @@ function setNewSheet() {
     <form class="nsetform" data-nsetform><input class="finp" name="name" placeholder="Name (e.g. Born Pretty set A)" required><input class="finp" name="code" placeholder="Code (e.g. BP-A)" maxlength="6"><input class="finp" name="size" type="number" min="1" max="200" placeholder="Number of colours"><input class="finp" name="url" type="url" placeholder="Set link (optional)"><label class="nsetcol">Label colour <input type="color" name="color" value="#c4646a"></label><button class="btn primary">Next</button></form>` });
   sh.addEventListener('click', e => { const b = e.target.closest('[data-nsetfill]'); if (b) { C.closeSheet(); setFillSheet(b.dataset.nsetfill); } });
   sh.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target), url = String(f.get('url') || '').trim();
-    const id = await create('nsets', { name: f.get('name'), code: String(f.get('code') || '').toUpperCase(), size: Number(f.get('size')) || null, color: f.get('color'), url, ...(url ? { needsFill: true, fillHow: 'Lees de kleuren van deze set van de pagina: zet ze in het veld list, één per regel als "01 Naam #hex".' } : {}) });
+    const id = await create('nsets', { name: f.get('name'), code: String(f.get('code') || '').toUpperCase(), size: Number(f.get('size')) || null, color: f.get('color'), url, ...(url && aiOn('nails') ? { needsFill: true, fillHow: 'Lees de kleuren van deze set van de pagina: zet ze in het veld list, één per regel als "01 Naam #hex".' } : {}) });
     C.closeSheet(); setFillSheet(id); });
 }
 function setFillSheet(setId) {
@@ -19908,19 +19935,19 @@ function tutsBody() {
   const cats = [...new Set([...NTUT_CATS.map(c => c[0]), ...all.flatMap(r => [].concat(r.cats || []))])];
   const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(C.photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
   const tools = `<div class="ntools">${tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid']])}<span class="spacer"></span><button class="btn small primary" data-ntutlink>+ Link</button></div>`;
-  if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🎬</p><p><b>No tutorials yet.</b> Paste a link from TikTok, YouTube or Instagram. The app adds it straight away, and overnight the steps and category are added.</p><button class="btn primary" data-ntutlink>+ Paste a link</button></div>`;
+  if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🎬</p><p><b>No tutorials yet.</b> Paste a link from TikTok, YouTube or Instagram. The app adds it straight away${aiOn('nails') ? ', and overnight the steps and category are added' : '; add the steps and category yourself'}.</p><button class="btn primary" data-ntutlink>+ Paste a link</button></div>`;
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
     + (() => { const l = all.filter(r => ![].concat(r.cats || []).length); return l.length ? `<div class="nrowt"><b>No category yet</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; })();
   const l = all.filter(r => (!F2.cat || [].concat(r.cats || []).includes(F2.cat)) && (!F2.st || r.status === F2.st));
   return tools + `<div class="nchips"><button class="chip ${!F2.cat && !F2.st ? 'on' : ''}" data-ntc="">All</button>${cats.filter(c => all.some(r => [].concat(r.cats || []).includes(c))).map(c => `<button class="chip ${F2.cat === c ? 'on' : ''}" data-ntc="${esc(c)}">${esc(c)}</button>`).join('')}${['Bewaard', 'Nog proberen', 'Gedaan'].map(s => `<button class="chip ${F2.st === s ? 'on' : ''}" data-nts="${s}">${s === 'Bewaard' ? '⭐ ' : ''}${optEn(s)}</button>`).join('')}</div><div class="ngrid">${l.map(card).join('')}</div>`;
 }
 function tutLinkSheet(makeRoutine = false) {
-  const sh = C.sheet({ title: makeRoutine ? 'Routine from a video' : 'Add a tutorial', body: `<form data-ntlform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the link here" required autofocus><select class="pill" name="cat"><option value="">Category (otherwise the night run picks one)</option>${NTUT_CATS.map(c => `<option>${esc(c[0])}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">The video is added straight away. Overnight the night run reads the description and adds the steps${makeRoutine ? ', and tomorrow you turn it into a routine with one tap' : ''}.</p>` });
+  const sh = C.sheet({ title: makeRoutine ? 'Routine from a video' : 'Add a tutorial', body: `<form data-ntlform class="nsetform"><input class="finp" type="url" name="url" placeholder="Paste the link here" required autofocus><select class="pill" name="cat"><option value="">${aiOn('nails') ? 'Category (otherwise the night run picks one)' : 'Category'}</option>${NTUT_CATS.map(c => `<option>${esc(c[0])}</option>`).join('')}</select><button class="btn primary">Add</button></form><p class="lnone">${aiOn('nails') ? `The video is added straight away. Overnight the night run reads the description and adds the steps${makeRoutine ? ', and tomorrow you turn it into a routine with one tap' : ''}.` : 'The video is added straight away. Open it to add its steps yourself.'}</p>` });
   sh.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target), url = String(f.get('url')).trim(); let meta = {};
     try { const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(url)); meta = await r.json(); } catch {}
-    await create('ntuts', { url, name: String(meta.title || '').slice(0, 140) || tutSource(url) + ' video', photo: meta.thumbnail_url || '', creator: meta.author_name || '', cats: f.get('cat') ? [f.get('cat')] : [], status: 'Nog proberen', needsFill: true, makeRoutine: makeRoutine || undefined,
-      fillHow: 'Nagel-tutorial: zet in "steps" de stappen uit de video, één per regel als "Onderdeel: stap" (Removal, Prep, Application, Finish of Aftercare), vul cats en subs uit de vaste lijst en creator in.' });
-    C.closeSheet(); C.toast('🎬 Added. The steps come in overnight.'); C.render(); });
+    await create('ntuts', { url, name: String(meta.title || '').slice(0, 140) || tutSource(url) + ' video', photo: meta.thumbnail_url || '', creator: meta.author_name || '', cats: f.get('cat') ? [f.get('cat')] : [], status: 'Nog proberen', ...(aiOn('nails') ? { needsFill: true, makeRoutine: makeRoutine || undefined,
+      fillHow: 'Nagel-tutorial: zet in "steps" de stappen uit de video, één per regel als "Onderdeel: stap" (Removal, Prep, Application, Finish of Aftercare), vul cats en subs uit de vaste lijst en creator in.' } : {}) });
+    C.closeSheet(); C.toast(aiOn('nails') ? '🎬 Added. The steps come in overnight.' : '🎬 Added'); C.render(); });
 }
 // the steps the nightly run read from a video become a routine with one tap
 async function tutToRoutine(id) {
@@ -19972,7 +19999,7 @@ function collCards() {
     <div class="lbar2"><button class="btn small primary" data-ncolladd="${c.id}">Add selected</button><button class="btn small" data-ncollskip="${c.id}">Skip</button></div></div>`; };
   return (found.length ? `<div class="ndrafts">${found.map(card).join('')}</div>` : '')
     + fail.map(c => `<div class="nwarn">🎨 <b>${esc(c.name || hostOf(c.url || ''))}</b>: no colours found${c.problem ? ' (' + esc(c.problem) + ')' : ''}. <button class="chip small" data-ncollskip="${c.id}">OK</button></div>`).join('')
-    + (wait.length ? `<p class="lnone nwait">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
+    + (wait.length && aiOn('nails') ? `<p class="lnone nwait">⏳ Tonight the night round reads ${wait.map(c => `<b>${esc(c.name || hostOf(c.url || ''))}</b>`).join(', ')}.</p>` : '');
 }
 async function collAdd(id, box) {
   const c = L.byId[id]; if (!c) return; const pick = [...box.querySelectorAll('[data-ncsw]:checked')].map(i => c.found[+i.dataset.ncsw]).filter(Boolean);
@@ -19991,6 +20018,7 @@ function collLinkSheet() {
 // a tutorial's detail: ask the nightly round for a draft routine
 function tutMagic(r) {
   const d = nDrafts().find(x => x.fromTut === r.id);
+  if (!aiOn('nails')) return d ? `<p class="lnone">✨ A draft routine from this video waits in Routines.</p>` : '';
   if (d) return `<p class="lnone">✨ A draft routine from this video waits in Routines.</p>`;
   if (!r.draftDone) return `<p class="lnone">🪄 Tonight the night round reads this video${r.draftProblem ? '' : ' and can draft a routine'}.</p>`;
   return `<button class="btn small" data-ntutdraft="${r.id}">🪄 Make a routine from this</button>${r.draftProblem ? `<p class="lnone">Last time: ${esc(r.draftProblem)}</p>` : ''}`;
@@ -20003,7 +20031,7 @@ const stepsFor = (rt, part) => L.all.filter(s => s.kind === 'nsteps' && (rt.sug 
 const routineSteps = rt => [].concat(rt.parts || []).flatMap(p => stepsFor(rt, p));
 function routinesBody() {
   const all = recs('nroutines');
-  const tools = `<div class="ntools"><span class="spacer"></span><button class="btn small primary" data-lnew="nroutines" data-pre='${esc(JSON.stringify({ parts: NPARTS.map(p => p[0]), emoji: '💅' }))}'>+ Routine</button><button class="btn small" data-ntutlink="routine">+ From a video</button></div>`;
+  const tools = `<div class="ntools"><span class="spacer"></span><button class="btn small primary" data-lnew="nroutines" data-pre='${esc(JSON.stringify({ parts: NPARTS.map(p => p[0]), emoji: '💅' }))}'>+ Routine</button>${aiOn('nails') ? '<button class="btn small" data-ntutlink="routine">+ From a video</button>' : ''}</div>`;
   const fromVid = recs('ntuts').filter(t => t.steps && t.makeRoutine && !recs('nroutines').some(r => r.url === t.url) && !nDrafts().some(d => d.fromTut === t.id));
   const ask = fromVid.map(t => `<div class="nwarn">🎬 <b>New routine from video:</b> ${esc(titleOf(t))}. Is this right? <button class="chip small primary" data-ntut2r="${t.id}">Make routine</button></div>`).join('');
   const drafts = nDrafts(), dr = drafts.length ? `<div class="ndrafts">${drafts.map(draftCard).join('')}</div>` : '';
@@ -21292,7 +21320,7 @@ function fragPage(host) {
       ${panel('Notes you love', likedNotes.length ? `<div class="lwrap">${likedNotes.map(([n, c]) => `<span class="chip">${esc(n)} <span class="n">${c}</span></span>`).join('')}</div><p class="lnone">From fragrances you rate 4 or 5 stars or mark as favourite.</p>` : quiet('Rate your fragrances and add their notes; the notes you love show up here.'))}
       ${panel('Families in your collection', fams.length ? aBars(fams.slice(0, 8)) : quiet('Add a family to each fragrance.'))}
       ${noNotes.length || fp?.dislikes ? panel('Not for you', `${noNotes.length ? `<div class="lwrap">${noNotes.map(([n]) => `<span class="chip">${esc(n)}</span>`).join('')}</div>` : ''}${fp?.dislikes ? `<p class="lnone">${esc(fp.dislikes)}</p>` : ''}`) : ''}
-      ${panel('Suggestions this month', fragSugsHTML(fragSugsFor()) || quiet('New perfume suggestions come on the 1st of every month, based on your scent profile. They also show in your month report.'))}
+      ${aiOn('perfume') ? panel('Suggestions this month', fragSugsHTML(fragSugsFor()) || quiet('New perfume suggestions come on the 1st of every month, based on your scent profile. They also show in your month report.')) : ''}
     </div>`;
   if (host.dataset.frwired) return; host.dataset.frwired = '1';
   host.addEventListener('click', async e => { const n = e.target.closest('[data-fragnew]'); if (n) openEditor('beauty', null, { type: 'Fragrance', ...(n.dataset.fragnew === 'wish' ? { wish: true } : {}) });
@@ -23014,6 +23042,7 @@ return {
   sortCard: where => { try { return C && L.status === 'ok' ? sortCardHTML(where) : ''; } catch (e) { console.error(e); return ''; } },
   merges: Object.fromEntries(Object.entries(MERGES).map(([k, [l, ic]]) => [k, [l, G(ic)]])),
   has: view => !!PAGES[view],
+  aiView: view => aiView(view),
   count: () => L.all.length,
   dupCount: () => { try { return dupCount(); } catch { return 0; } },
   allDups: () => { try { allDups(); } catch (e) { console.error(e); } },
