@@ -68,3 +68,13 @@
 .pl-day:hover { border-color: var(--accent); }
 .pl-note { margin: 0; color: var(--muted); font-size: 13px; }
 @media (max-width: 420px) { .pl-cols { gap: 6px; } .pl-opt { font-size: 13px; padding: 8px 8px; } .pl-opt[aria-pressed="true"] { padding: 7px 7px; } .pl-whenb .btn { font-size: 13.5px; padding: 0 6px; } }
+/* the plate: a white plate with a soft rim, the food as small piles of icons (her choice 1/2, 6 Dec 2026) */
+.plv { display: grid; place-items: center; padding: 14px 0 6px; }
+.plv-plate { position: relative; width: min(260px, 72vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #fff 0 58%, #f3eee8 59% 64%, #fff 65% 70%, #e9e2da 71%); box-shadow: 0 16px 28px rgba(60, 40, 20, .22); }
+.plv-pile { position: absolute; display: block; }
+.plv-pile { font-size: calc(min(260px, 72vw) * .15); } .plv-pile i { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; position: absolute; font-style: normal; line-height: 1; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .2)); }
+.plv-pile.p { left: 18%; top: 20%; } .plv-pile.p i { font-size: 1.75em; transform: rotate(-12deg) !important; }
+.plv-pile.c { left: 20%; top: 52%; } .plv-pile.c i { font-size: 1em; }
+.plv-pile.v { left: 55%; top: 24%; } .plv-pile.v i { font-size: 1em; }
+.plv-dish { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(min(260px, 72vw) * .48); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .18)); }
+.plv-pile.side { right: 12%; left: auto; bottom: 14%; top: auto; width: 1.5em; height: 1.2em; }
