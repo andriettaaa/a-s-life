@@ -31,3 +31,11 @@ body:not(.side) .subbar.sub2.navp button { font-size: 13px; padding: 7px 0 8px !
 body:not(.side) .mergechips.inhdr { display: none; }
 /* Mind and Admin: the header rows hold their pages, so their own page toggle only shows next to the side bar */
 body:not(.side) .matbar > .seg.rdseg { display: none; }
+
+/* the back arrow left of a page title (DESIGN.md › Back, 5 Dec 2026, picture mk/back A) */
+.bkwrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bkwrap > h1 { min-width: 0; margin: 0; }
+.bkbtn { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: none; cursor: pointer; }
+.bkbtn svg { width: 20px; height: 20px; display: block; }
+.bkbtn:hover { border-color: var(--muted); }
+.bkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
