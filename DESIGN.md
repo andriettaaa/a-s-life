@@ -708,4 +708,4 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - From now on the app never writes its own text in Notes.
 
 ## Settings arrange (5 December 2026)
-- Settings has an Arrange button under the group toggle. In Arrange she drags the six groups into her own order and drags tiles into another group. Saved in prefs.setArr.
+- Settings has an Arrange button next to the search field. In Arrange she drags the six groups into her own order and drags tiles into another group. Saved in prefs.setArr.

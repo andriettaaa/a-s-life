@@ -3296,7 +3296,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v337';
+const APP_VERSION = 'hangtag-v338';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3508,7 +3508,7 @@ function foldSettings(host) {
     host.querySelectorAll('[data-setgrp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setgrp === g[0])); };
   if (groups.length) { const bar = document.createElement('div'); bar.className = 'setgroups'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Settings groups');
     bar.innerHTML = groups.map(([k, e, l]) => `<button data-setgrp="${k}" aria-pressed="false"><span>${e}</span>${esc(l)}</button>`).join(''); box.before(bar);
-    const ar = document.createElement('div'); ar.className = 'setarrbar'; ar.innerHTML = '<button type="button" class="btn small" data-setarr>Arrange</button>'; bar.after(ar); if (SET.arr) queueMicrotask(() => ar.querySelector('[data-setarr]')?.click());
+    const ar = document.createElement('div'); ar.className = 'setfindrow'; f.before(ar); ar.appendChild(f); ar.insertAdjacentHTML('beforeend', '<button type="button" class="btn setarrbtn" data-setarr>Arrange</button>'); if (SET.arr) queueMicrotask(() => ar.querySelector('[data-setarr]')?.click());
     bar.addEventListener('click', e => { const b = e.target.closest('[data-setgrp]'); if (!b) return; SET.grp = b.dataset.setgrp; f.querySelector('input').value = ''; showGroup(); }); showGroup(); }
   f.querySelector('input').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
     if (!q && groups.length) { bar_on(true); return showGroup(); } bar_on(!q);
@@ -3537,7 +3537,7 @@ function setArrHTML() {
 }
 document.addEventListener('click', e => {
   const host = e.target.closest?.('.setpanels')?.parentElement || document.querySelector('.setgroups')?.parentElement;
-  if (e.target.closest?.('[data-setarr]')) { SET.arr = true; const bar = document.querySelector('.setarrbar'); if (!bar || document.querySelector('.setarr')) return; bar.insertAdjacentHTML('afterend', setArrHTML()); document.querySelector('.settiles')?.setAttribute('hidden', ''); document.querySelector('.setfind')?.setAttribute('hidden', ''); bar.hidden = true; return; }
+  if (e.target.closest?.('[data-setarr]')) { SET.arr = true; const bar = document.querySelector('.setgroups'); if (!bar || document.querySelector('.setarr')) return; bar.insertAdjacentHTML('afterend', setArrHTML()); document.querySelector('.settiles')?.setAttribute('hidden', ''); document.querySelector('.setfindrow')?.setAttribute('hidden', ''); return; }
   if (e.target.closest?.('[data-setarrdone]')) { SET.arr = false; document.querySelector('.setarr')?.remove(); render(); }
 });
 let SAD = null;
