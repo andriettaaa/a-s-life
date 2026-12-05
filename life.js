@@ -1784,7 +1784,7 @@ const KINDS = {
   books: {
     one: 'book', many: 'Books', facet: 'status', photo: 'photo', display: 'cards',
     fields: [F('name', 'Title'), F('author', 'Author', 'text', { half: 1 }), F('status', 'Status', 'select', { options: ['To read', 'Reading', 'Read'], half: 1 }),
-      F('pages', 'Pages', 'num', { half: 1 }), F('page', 'At page', 'num', { half: 1 }), F('start', 'Started', 'date', { half: 1 }), F('end', 'Finished', 'date', { half: 1 }),
+      F('genre', 'Genre', 'text', { half: 1 }), F('pages', 'Pages', 'num', { half: 1 }), F('page', 'At page', 'num', { half: 1 }), F('about', 'About', 'long', { rows: 2 }), F('start', 'Started', 'date', { half: 1 }), F('end', 'Finished', 'date', { half: 1 }),
       F('rating', 'Rating', 'rating'), F('highlights', 'Highlights', 'long', { rows: 4 }), F('lessons', 'What I take with me', 'long', { rows: 3 }), F('photo', 'Cover', 'photo'), F('url', 'Link', 'url')],
     sorts: [['status', 'By status'], ['-end', 'Finished last'], ['name', 'A to Z']],
     sub: r => [r.author, r.status, num(r.pages) && num(r.page) ? Math.round(100 * num(r.page) / num(r.pages)) + '%' : '', r.rating ? stars(r.rating) : ''].filter(Boolean).join(' · ')
@@ -2690,6 +2690,16 @@ async function cleanAutoNotes() {
   if (rows.length) await putMany(rows, null, `Cleared ${rows.length} notes the app wrote`);
   await C.savePrefs({ notesClean2: true });
 }
+// a list of books from Albo (her collection, 5 Dec 2026) waits on one record as bookImport; the app turns it into books once,
+// skipping titles she already has, and then clears the list
+async function bookImport() {
+  const carrier = L.all.find(r => Array.isArray(r.bookImport) && r.bookImport.length); if (!carrier) return;
+  const have = new Set(recs('books').map(b => norm(b.name))), now = Date.now(), rows = [];
+  carrier.bookImport.forEach((b, i) => { if (!b?.name || have.has(norm(b.name))) return; have.add(norm(b.name)); rows.push({ id: C.uuid(), kind: 'books', data: { status: 'To read', ...b, created: now - i } }); });
+  const { bookImport: _, ...rest } = dataOf(carrier);
+  rows.push({ id: carrier.id, kind: carrier.kind, data: rest });
+  await putMany(rows, null, `Added ${plural(rows.length - 1, 'book')} from Albo`);
+}
 async function load() {
   const rows = [];
   for (let from = 0; ; from += 1000) {
@@ -2706,6 +2716,7 @@ async function load() {
   stylingHairFix().catch(console.error);
   srcAuto().catch(console.error);
   setTimeout(() => cleanAutoNotes().catch(console.error), 2500);
+  setTimeout(() => bookImport().catch(console.error), 3000);
   setTimeout(() => widgetSave().catch(console.error), 4000);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
