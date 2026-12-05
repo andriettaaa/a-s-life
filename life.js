@@ -3356,7 +3356,7 @@ function emptyList(K, any) {
    times a day, works out what it is (recipe, wish, closet piece, beauty, supplement, gear, home, idea, content,
    gift) and fills in a card. You accept it, send it somewhere else, keep it as a saved link, or skip it. */
 const INBOX_TO = { recipes: ['Recipe', 'kitchen/recipes'], wishes: ['Wish', 'wish/master'], closet: ['Closet wishlist', 'wishlist'], beauty: ['Beauty', 'care/beauty'], supplements: ['Supplement', 'care/supplements'],
-  gear: ['Kitchen gear', 'kitchen/gear'], fitgear: ['Fitness gear', 'fit/gear'], inventory: ['Home', 'home/inventory'], ideas: ['Self-care idea', 'care/ideas'], cideas: ['Content idea', 'social/ideas'], stips: ['Social tip', 'social/tips'], vworkouts: ['Workout video', 'fit/library'], reslinks: ['Resource', 'care/saved'], inspo: ['Inspiration', 'social/inspo'], orders: ['Online order', 'wish/orders'], gifts: ['Gift idea', 'care/gifts'], trip: ['Trip idea', 'care/trips'], stays: ['Saved stay', 'care/trips'], keep: ['Saved link', 'care/saved'] };
+  gear: ['Kitchen gear', 'kitchen/gear'], fitgear: ['Fitness gear', 'fit/gear'], inventory: ['Home', 'home/inventory'], ideas: ['Self-care idea', 'care/ideas'], cideas: ['Content idea', 'social/ideas'], stips: ['Social tip', 'social/tips'], vworkouts: ['Workout video', 'fit/library'], reslinks: ['Resource', 'care/saved'], inspo: ['Inspiration', 'social/inspo'], orders: ['Online order', 'wish/orders'], appts: ['Appointment', 'plan/week'], lcards: ['Loyalty card', 'money/cards'], insights: ['Social insights', 'social'], gifts: ['Gift idea', 'care/gifts'], trip: ['Trip idea', 'care/trips'], stays: ['Saved stay', 'care/trips'], keep: ['Saved link', 'care/saved'] };
 const INBOX_EXTRA = { orders: () => ({ status: 'Ordered', ordered: today() }), stays: () => ({ status: 'Saved' }), wishes: () => ({ status: 'Wish', since: today() }), beauty: () => ({ wish: true }), supplements: () => ({ wish: true }), gear: () => ({ own: false }), fitgear: () => ({ own: false }), inventory: () => ({ status: 'Idee' }), cideas: () => ({ status: 'Idea', source: 'Inbox' }), gifts: () => ({ status: 'Idea' }) };
 const inboxOpen = () => recs('inbox').filter(r => ['New', 'Ready'].includes(r.status));
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
@@ -3380,7 +3380,7 @@ function inboxCard(r) {
 const IB_TABS = [['all', 'All'], ['sugg', 'Suggest'], ['buy', 'Buy'], ['links', 'Links']];
 const ibLaterMap = () => { try { return JSON.parse(localStorage.getItem('ibLater') || '{}') || {}; } catch { return {}; } };
 const ibLater = keys => { const m = ibLaterMap(), t = today(), until = addDays(t, 1); for (const k of Object.keys(m)) if (m[k] <= t) delete m[k]; for (const k of keys) m[k] = until; try { localStorage.setItem('ibLater', JSON.stringify(m)); } catch {} };
-const ibLinkPhoto = r => r.photo || r.draft?.photo || '';
+const ibLinkPhoto = r => r.photo || r.draft?.photo || r.shot || '';
 const ibLinkName = r => r.title || r.draft?.name || hostOf(r.url) || r.text || 'Link';
 // every item to check, newest kind first; ok / no / edit run the same steps as the buttons elsewhere in the app
 function inboxItems() {
@@ -3416,8 +3416,8 @@ function inboxItems() {
   for (const r of inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0))) {
     const to = INBOX_TO[r.target], d = r.draft || {}, ph = ibLinkPhoto(r), ready = r.status === 'Ready' && to;
     const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
-    push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: 'link', eyebrow: ready ? `New link · ${to[0]}` : 'Being sorted', url: r.url,
-      title: ibLinkName(r), sub: [ready ? facts || r.why || '' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
+    push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: ready ? `${r.shot ? 'Screenshot' : 'New link'} · ${to[0]}` : r.shot ? 'Being read' : 'Being sorted', url: r.url,
+      title: ibLinkName(r), sub: [ready ? [d.date && niceDate(d.date), d.time, d.place, d.number].filter(Boolean).join(' · ') || facts || r.why || '' : r.shot ? 'read within the hour' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
       labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) });
   }
   return out;
@@ -3456,7 +3456,7 @@ function inboxPage(host) {
       <div class="ibhbtns"><button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button><button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button><button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
   // what the old inbox page had stays below: add a link, older links and what was sorted lately
   const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6), old = recs('winbox').filter(r => r.status !== 'Done'), kept = recs('inbox').filter(r => r.status === 'Kept').length;
-  const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
+  const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Drop screenshots</span></p><button type="button" class="rd-card ibdrop" data-dropshots>${svg(P.image || IC.image || P.inbox)}<span><b>Drop or pick screenshots</b><small>Clothes, recipes, products, orders, appointments. The app sorts them here for you to check.</small></span></button></div><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
     ${old.length ? `<div class="ibblock"><p class="rd-lab"><span>Older links</span><button type="button" data-act="go" data-v="wish/oldinbox">All ${old.length} ›</button></p><div class="lrows">${old.slice(0, 5).map(row).join('')}</div></div>` : ''}
     ${done.length ? `<div class="ibblock ibrecent"><p class="rd-lab"><span>Recently sorted</span></p><div class="rd-rows">${done.map(r => `<div class="rd-row">${ibThumb({ img: ibLinkPhoto(r) ? C.photoURL(ibLinkPhoto(r)) : '', icon: 'checkc' })}<button type="button" class="rd-m" ${r.made && L.byId[r.made] ? `data-act="open" data-id="${r.made}"` : ''}><b>${esc(ibLinkName(r))}</b><span>${esc(INBOX_TO[r.target]?.[0] || '')}</span></button></div>`).join('')}</div></div>` : ''}</div>`;
   host.innerHTML = `<div class="ibpage${sel ? ' selecting' : ''}"><div class="plhead"><div class="plti"><small>${todo ? `${todo} to handle` : 'All clear'}${sel ? ` · ${sel.size} selected` : ''}</small><h1>Inbox</h1></div>${list.some(ibSelectable) || sel ? `<button type="button" class="rd-btn ibselbtn${sel ? ' on' : ''}" data-ibsel>${sel ? 'Done' : 'Select'}</button>` : ''}</div>
@@ -3602,6 +3602,7 @@ function savedFill(fill) {
 async function inboxAccept(id, target) {
   const r = L.byId[id]; if (!r) return;
   target = target || r.target; const d = { ...(r.draft || {}) }, now = Date.now();
+  if (target === 'insights') { const a = accOf(d.net); if (!a || !d.ins) { C.toast(`Add your ${d.net || 'social'} account first`); return; } const patch = { ...d.ins, ...(d.ins.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: d.ins.followers } } : {}) }; delete patch.reach; await save(a, patch); await save(L.byId[id], { status: 'Done', target, doneAt: now }); C.toast(`✓ ${d.net} numbers updated`); return; }
   if (target === 'trip') {
     const t = nextTrip(); if (!t) { C.toast('Add a trip first in Life › Trips'); return; }
     const before = JSON.parse(JSON.stringify(t)), idea = { id: C.uuid().slice(0, 8), t: d.name || r.title || hostOf(r.url) || 'Idea', url: r.url || '', note: r.note || d.notes || '' };
@@ -3658,7 +3659,7 @@ async function inboxAcceptAll(only, ids) {
   if (!list.length) return;
   if (list.length > 20 && !confirm(`Accept ${list.length} cards and put each where it was sorted?`)) return;
   const now = Date.now(), made = new Map(), rows = [], later = [];
-  for (const r of list) { if (r.target === 'closet' || r.target === 'trip') { later.push(r); continue; } if (r.target === 'keep') { rows.push({ id: r.id, kind: 'inbox', data: { ...dataOf(r), status: 'Kept', doneAt: now } }); continue; } const rr = inboxRows(r, r.target, now, made); if (rr) rows.push(...rr); }
+  for (const r of list) { if (r.target === 'closet' || r.target === 'trip' || r.target === 'insights') { later.push(r); continue; } if (r.target === 'keep') { rows.push({ id: r.id, kind: 'inbox', data: { ...dataOf(r), status: 'Kept', doneAt: now } }); continue; } const rr = inboxRows(r, r.target, now, made); if (rr) rows.push(...rr); }
   C.toast(`Accepting ${plural(list.length, 'card')}…`);
   try {
     if (rows.length) await putMany(rows, null, `Accepted ${plural(list.length - later.length, 'inbox card')}`);
@@ -17042,6 +17043,76 @@ function bulkShots(prefer) {
   inp.click();
 }
 document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-bulkshots]'); if (!b) return; if (b.closest('.sheet')) C.closeSheet(); bulkShots(b.dataset.bulkshots || ''); });
+/* ---------- drop screenshots (her design, 5 Dec 2026) ----------
+   Drop or pick screenshots of anything: clothes, recipes, products, orders, appointments, loyalty cards.
+   Each one goes up first (so nothing is lost) and lands in the Inbox as a card. The phone then reads it for free
+   (barcode and text) and guesses where it belongs. What the phone can't place, the hourly run reads within the hour.
+   Nothing lands anywhere until she accepts the card with ✓. */
+const SHOT_APPT = [[/tandarts|dentist|mondhygi/, 'Dentist'], [/huisarts|doctor|dokter|arts\b|ziekenhuis|kliniek|clinic/, 'Doctor'], [/kapper|kapsalon|hair|haar/, 'Hair'], [/nagel|nail/, 'Nails'], [/fysio|physio/, 'Physio'], [/massage/, 'Massage'], [/therap|psycholo|coach/, 'Therapy'], [/beauty|schoonheid|salon|wax|brow|lash|facial/, 'Beauty']];
+const SHOT_PRODUCT = [['closet', /\b(maat|size|xs|s\/m|eu \d{2}|jurk|dress|broek|trousers|jeans|top|blouse|trui|sweater|knit|jas|coat|jacket|schoen|shoe|sneaker|boot|laars|tas\b|bag|rok|skirt|vest|cardigan)\b/],
+  ['beauty', /\b(serum|crème|cream|moisturi|cleanser|toner|spf|foundation|mascara|lipstick|lip|parfum|perfume|eau de|shampoo|conditioner|masker|mask|skincare|huid)\b/], ['supplements', /\b(vitamine?|vitamin|magnesium|omega|capsules|tabletten|tablets|supplement|protein|eiwit|creatine|collageen|collagen)\b/],
+  ['gear', /\b(pan|koekenpan|airfryer|blender|mixer|keuken|kitchen|mes\b|knife|ovenschaal|bakvorm)\b/], ['fitgear', /\b(dumbbell|halter|kettlebell|yoga ?mat|resistance band|weerstandsband|fitness)\b/],
+  ['inventory', /\b(bank|sofa|kast|lamp|kussen|cushion|plaid|dekbed|vaas|vase|spiegel|mirror|stoel|chair|tafel|table|rek|opberg|storage|gordijn)\b/]];
+const priceIn = t => { const m = String(t).match(/€\s?(\d{1,4}(?:[.,]\d{2})?)|(\d{1,4}[.,]\d{2})\s?€/); return m ? num((m[1] || m[2]).replace(',', '.')) : null; };
+const timeIn = t => { const m = String(t).match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b(?!\s?€)/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+// a readable title: the first line that looks like a name, not a menu, price or clock
+const SHOT_SKIP = /€|\d{1,2}:\d{2}|^\d|www\.|http|zoek|search|menu|winkelwagen|cart|login|inloggen|bevestig|confirm|geboekt|booked|afspraak|appointment|ingredi|bereiding|personen|servings|^(maat|size)\b/i;
+const shotTitle = (text, skip) => { const ls = String(text).split('\n').map(l => l.trim()), ok = l => l.length > 3 && l.length < 60 && /\p{L}{3,}/u.test(l) && !SHOT_SKIP.test(l) && !(skip && skip.test(norm(l)) && norm(l).length < 16);
+  const i = ls.findIndex(ok); if (i < 0) return ''; const nx = ls[i + 1] || ''; return /^\p{Ll}/u.test(nx) && !SHOT_SKIP.test(nx) && (ls[i] + nx).length < 60 ? `${ls[i]} ${nx}` : ls[i]; };
+function shotGuess(r) {
+  const text = r.text || '', n = norm(text);
+  if (r.type === 'lcards' && (r.number || !priceIn(text))) return { target: 'lcards', title: r.name || 'Loyalty card', draft: { name: r.name || 'New card', number: r.number, format: r.format || (r.number ? 'Streepjescode' : 'Alleen nummer'), website: bulkSite(r.name), ...((KNOWN_CARDS.find(([x]) => norm(x) === norm(r.name)) || [])[2] ? { color: KNOWN_CARDS.find(([x]) => norm(x) === norm(r.name))[2] } : {}) }, local: true };
+  if (r.type === 'insights') return { target: 'insights', title: r.name, draft: { net: r.net, ins: r.ins }, local: true };
+  if (r.type === 'orders') return { target: 'orders', title: r.name, draft: { ...r.order } };
+  const date = (() => { const m = text.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/) || text.match(/(\d{1,2})\s+(jan|feb|mrt|mar|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?/i); if (!m) return '';
+    const MON = { jan: 1, feb: 2, mar: 3, mrt: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12 }, mo = /\d/.test(m[2]) ? +m[2] : MON[m[2].toLowerCase()], y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear());
+    return mo >= 1 && mo <= 12 && +m[1] >= 1 && +m[1] <= 31 ? `${y}-${String(mo).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}` : ''; })(), time = timeIn(text);
+  if (date && time && /afspraak|appointment|booking|geboekt|reservering|bevestig|confirm|behandeling|treatment|consult/.test(n)) {
+    const type = SHOT_APPT.find(([re]) => re.test(n))?.[1] || 'Other', place = (text.match(/\n([^\n]*(?:straat|laan|weg|plein|gracht|kade|singel|street)[^\n]*)/i) || [])[1]?.trim() || '';
+    const what = shotTitle(text); return { target: 'appts', title: what || (type === 'Other' ? 'Appointment' : type), draft: { name: what || type, type, ...(what ? { what, provider: what } : {}), date, time, ...(place ? { place } : {}) }, local: true };
+  }
+  const recipeHits = (n.match(/ingredi|bereiding|werkwijze|method|instructions|personen|porties|serves|servings|\b\d+\s?(g|gr|gram|ml|el|tl|tbsp|tsp|cup)\b/g) || []).length;
+  if (recipeHits >= 3) return { target: 'recipes', title: shotTitle(text) || 'Recipe', draft: { name: shotTitle(text) || 'Recipe' } };
+  const price = priceIn(text);
+  if (price) {
+    const shopRe = SHOP_GUESS.find(([re]) => re.test(n)), shop = shopRe ? (n.match(shopRe[0]) || [''])[0] : '';
+    const target = (shopRe && shopRe[1] !== 'ingredients' && shopRe[1] !== 'nbits' && INBOX_TO[shopRe[1]] ? shopRe[1] : '') || SHOT_PRODUCT.find(([, re]) => re.test(n))?.[0] || 'wishes';
+    const name = shotTitle(text, new RegExp(KNOWN_CARDS.map(c => c[3]).join('|') + (shopRe ? '|' + shopRe[0].source : ''), 'i')) || 'Product';
+    return { target, title: name, draft: { name, price, ...(shop ? { shop: shop.replace(/(^|\s)\S/g, c => c.toUpperCase()) } : {}) } };
+  }
+  return null;
+}
+async function dropShots(files) {
+  files = [...files].filter(f => /^image\//.test(f.type || 'image/')).slice(0, 30); if (!files.length) return;
+  if (!document.getElementById('dropscan')) document.body.insertAdjacentHTML('beforeend', '<div id="dropscan" hidden></div>');
+  C.toast(`📸 ${plural(files.length, 'screenshot')} going in your inbox…`);
+  const now = Date.now(); let placed = 0, later = 0;
+  for (const [i, f] of files.entries()) {
+    let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); }
+    if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
+    // first in the inbox as "being read", so nothing is lost when she closes the app
+    const id = await create('inbox', { source: 'Screenshot', shot, status: 'New', created: now - i, title: 'Screenshot' }); C.render();
+    let r = { type: 'skip', text: '' }; try { r = await bulkRead(f, 'dropscan'); } catch (err) { console.error(err); }
+    URL.revokeObjectURL(r.url || '');
+    const g = (() => { try { return shotGuess(r); } catch (err) { console.error(err); return null; } })(), cur = L.byId[id]; if (!cur) continue;
+    // the hourly run gets this text: the link to the screenshot first, then what the phone read
+    const text = `Screenshot, open and read this image (for a product find the official packshot online, never use the screenshot as its photo): ${C.photoURL(shot)}\n` + String(r.text || '').replace(/\n{2,}/g, '\n').trim().slice(0, 2000);
+    if (g) { placed++; if (g.target === 'lcards') g.draft.front = shot; if (g.target === 'orders') g.draft.shot = shot;
+      await save(cur, { text, status: 'Ready', target: g.target, title: g.title, draft: g.draft, why: 'Read on your phone', ...(g.local ? {} : { quick: true }) }); }
+    else { later++; await save(cur, { text }); }
+    C.render();
+  }
+  C.toast(placed && later ? `✓ ${placed} ready to check · ${later} read within the hour` : placed ? `✓ ${plural(placed, 'screenshot')} ready to check in your inbox` : `${plural(later, 'screenshot')} in your inbox · read within the hour`);
+}
+function pickShots() {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true }); inp.className = 'vh'; document.body.appendChild(inp);
+  inp.addEventListener('change', () => { const f = [...inp.files]; inp.remove(); if (f.length > 30) C.toast('The first 30 screenshots go in'); dropShots(f); }); inp.click();
+}
+document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-dropshots]'); if (!b) return; if (b.closest('.sheet')) C.closeSheet(); pickShots(); });
+// drag screenshots anywhere on the Inbox page (laptop and iPad)
+document.addEventListener('dragover', e => { if (!e.target.closest?.('.ibpage') || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); document.querySelector('.ibpage')?.classList.add('dropping'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget || !e.relatedTarget.closest?.('.ibpage')) document.querySelector('.ibpage')?.classList.remove('dropping'); });
+document.addEventListener('drop', e => { if (!e.target.closest?.('.ibpage') || !e.dataTransfer?.files?.length) return; e.preventDefault(); document.querySelector('.ibpage')?.classList.remove('dropping'); if (C) dropShots(e.dataTransfer.files); });
 // an order she might already have: same order number, or the same shop with the same amount within two days
 const sameOrder = d => recs('orders').find(o => (d.orderNo && o.orderNo && norm(o.orderNo) === norm(d.orderNo)) || (d.shop && norm(o.shop || '') === norm(d.shop) && Math.abs(diffDays(o.ordered || '2000-01-01', d.ordered || today())) <= 2 && (!d.price || !num(o.price) || Math.abs(num(o.price) - d.price) < 1)));
 async function orderFromDraft(d, extra = {}) {
@@ -22937,6 +23008,7 @@ return {
   hasPinAffirm: () => { try { return !!(C && pnAffirmToday()); } catch { return false; } },
   check: key => checkRun(key),
   bulkShots: prefer => { try { if (C) bulkShots(prefer); } catch (e) { console.error(e); } },
+  dropShots: () => { try { if (C) pickShots(); } catch (e) { console.error(e); } },
   tripSpend: (from, to) => { try { return C ? fSum(recs('ftx').filter(x => x.date >= from && x.date <= to && !x.bill && !x.transfer && !x.income)) : null; } catch { return null; } },
   pnStrip: (key, title) => { try { return C ? pnStripHTML(key, title) : ''; } catch (e) { console.error(e); return ''; } },
   render(host, view) {
@@ -22960,7 +23032,7 @@ return {
   add(view) {
     const cfg = PAGES[view]; if (!cfg || L.missing) return;
     if (cfg.render) {
-      C.sheet({ title: 'Add', body: `${tpTypeBox()}<div class="lrows"><button class="lrow lmain bulkadd" data-bulkshots><b>🖼️ From screenshots</b><span>Pick up to 20 at once: loyalty cards, orders, insights</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
+      C.sheet({ title: 'Add', body: `${tpTypeBox()}<div class="lrows"><button class="lrow lmain bulkadd" data-dropshots><b>🖼️ Drop screenshots</b><span>Anything at once: the app sorts them into your inbox</span></button>${cfg.adds.map(k => `<button class="lrow lmain" data-act="new" data-v="${k}"><b>${esc(KINDS[k].one[0].toUpperCase() + KINDS[k].one.slice(1))}</b><span>${esc(KINDS[k].many)}</span></button>`).join('')}</div>` });
       return;
     }
     const seg = curSeg(view);
