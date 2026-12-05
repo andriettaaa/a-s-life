@@ -61,6 +61,9 @@ Deno.serve(async req => {
 
     const { data: p } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
     const cfg = p?.data?.notify || {}, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), day = localDay(tz);
+    // the language of the app (Settings › Language); none saved is the original owner's app, which keeps its texts
+    const lg = p?.data?.lang === 'nl' ? 'nl' : p?.data?.lang === 'en' ? 'en' : '';
+    const L = (en: string, nl: string, mixed?: string) => lg === 'nl' ? nl : lg === '' && mixed !== undefined ? mixed : en;
     const { data: rows, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).in('kind', ['ftx', 'fcats', 'fset', 'faccounts', 'frules', 'eatplaces']);
     if (error) throw error;
     const recs: Rec[] = (rows || []).map((r: any) => ({ ...(r.data || {}), id: r.id, kind: r.kind }));
@@ -95,13 +98,13 @@ Deno.serve(async req => {
       if (typeof pd === 'string' && pd) { for (let i = 0; pd <= day && i < 600; i++) pd = addMonths(pd, 1); start = addMonths(pd, -1); }
       const spent = [...tx, data as any].filter(x => x.category === category && !x.bill && !x.debt && x.date >= start && x.date <= day).reduce((n, x) => n + (num(x.amount) || 0), 0);
       const budget = num(cat.budget)!, pct = spent / budget;
-      left = `${[cat.emoji, cat.name].filter(Boolean).join(' ')}: ${spent <= budget ? eur(budget - spent) + ' left' : eur(spent - budget) + ' over'} of ${eur(budget)}`;
+      left = `${[cat.emoji, cat.name].filter(Boolean).join(' ')}: ` + L(`${spent <= budget ? eur(budget - spent) + ' left' : eur(spent - budget) + ' over'} of ${eur(budget)}`, `${spent <= budget ? eur(budget - spent) + ' over' : eur(spent - budget) + ' te veel'} van ${eur(budget)}`);
       // a warning held back by quiet hours is not marked as sent, so it comes with the next purchase in this category
       if (cfg.budget?.on !== false && !hush) for (const lvl of [1, 0.8]) {
         if (pct < lvl) continue;
         const slot = `budget${lvl * 100}:${category}`;
         const { data: had } = await sb.from('push_log').select('slot').eq('user_id', uid).eq('slot', slot).eq('day', start).limit(1);
-        if (!had?.length) { warn = lvl === 1 ? `You've used all of ${cat.name || 'this category'} this pay.` : `${cat.name || 'This category'} is at ${Math.round(pct * 100)}% of its budget.`; warnSlot = slot; warnDay = start; }
+        if (!had?.length) { warn = lvl === 1 ? L(`You've used all of ${cat.name || 'this category'} this pay.`, `Je hebt ${cat.name || 'deze categorie'} voor deze maand helemaal op.`) : L(`${cat.name || 'This category'} is at ${Math.round(pct * 100)}% of its budget.`, `${cat.name || 'Deze categorie'} zit op ${Math.round(pct * 100)}% van het budget.`); warnSlot = slot; warnDay = start; }
         break;
       }
     }
@@ -111,8 +114,8 @@ Deno.serve(async req => {
     const food = !!ep?.n || (!!catName && EAT_CAT.test(catName) && !/boodschap|grocer|supermarkt/i.test(catName)) || EAT_SHOP.test(merchant);
     let got = 0;
     if (hush) {}
-    else if (cfg.applepay?.on !== false && food) got = await send(uid, { title: `🥪 Wat at je bij ${ep?.name || place}?`, body: [`${eur(amount)} at ${merchant}`, ep?.usual ? `Your usual: ${ep.usual}. Tap to add it to your food log, or pick something else.` : 'Tap to add it to your food log.', category ? left : '', warn].filter(Boolean).join('\n'), url: `./#money/spending?open=eat-${id}`, tag: 'spend-' + id });
-    else if (cfg.applepay?.on !== false) got = await send(uid, { title: `${eur(amount)} at ${merchant}`, body: [category ? left : 'Saved. Tap to pick a category; next time it goes there by itself.', warn, cfg.sortNudge !== false ? '🛍 Tap to say what you bought.' : ''].filter(Boolean).join('\n'), url: `./#money/spending?open=${id}`, tag: 'spend-' + id });
+    else if (cfg.applepay?.on !== false && food) got = await send(uid, { title: L(`🥪 What did you eat at ${ep?.name || place}?`, `🥪 Wat at je bij ${ep?.name || place}?`, `🥪 Wat at je bij ${ep?.name || place}?`), body: [L(`${eur(amount)} at ${merchant}`, `${eur(amount)} bij ${merchant}`), ep?.usual ? L(`Your usual: ${ep.usual}. Tap to add it to your food log, or pick something else.`, `Je vaste keuze: ${ep.usual}. Tik om het in je eetlog te zetten, of kies iets anders.`) : L('Tap to add it to your food log.', 'Tik om het in je eetlog te zetten.'), category ? left : '', warn].filter(Boolean).join('\n'), url: `./#money/spending?open=eat-${id}`, tag: 'spend-' + id });
+    else if (cfg.applepay?.on !== false) got = await send(uid, { title: L(`${eur(amount)} at ${merchant}`, `${eur(amount)} bij ${merchant}`), body: [category ? left : L('Saved. Tap to pick a category; next time it goes there by itself.', 'Bewaard. Tik om een categorie te kiezen; de volgende keer gaat het er vanzelf heen.'), warn, cfg.sortNudge !== false ? L('🛍 Tap to say what you bought.', '🛍 Tik om te zeggen wat je kocht.') : ''].filter(Boolean).join('\n'), url: `./#money/spending?open=${id}`, tag: 'spend-' + id });
     else if (warn) got = await send(uid, { title: 'Budget', body: [warn, left].join('\n'), url: `./#money/spending?open=${id}`, tag: 'budget' });
     // only now, after a device really got it, the warning counts as sent
     if (warnSlot && got) await sb.from('push_log').insert({ user_id: uid, slot: warnSlot, day: warnDay });

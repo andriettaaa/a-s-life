@@ -31,9 +31,9 @@ const today = () => iso(new Date());
 const fromISO = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (s, n) => { const d = fromISO(s); d.setDate(d.getDate() + n); return iso(d); };
 const diffDays = (a, b) => Math.round((fromISO(b) - fromISO(a)) / 864e5);
-const niceDate = s => s ? fromISO(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-const shortDate = s => s ? fromISO(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-const dayName = s => fromISO(s).toLocaleDateString('en-GB', { weekday: 'short' });
+const niceDate = s => s ? fromISO(s).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const shortDate = s => s ? fromISO(s).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }) : '';
+const dayName = s => fromISO(s).toLocaleDateString(LOCALE(), { weekday: 'short' });
 // amounts follow the currency in Finance settings (display only, nothing is converted)
 let moneyFmt = null, moneyCur = '';
 const money = { format: n => { const c = (L.all.find(r => r.kind === 'fset')?.currency) || 'EUR'; if (c !== moneyCur) { moneyCur = c; moneyFmt = new Intl.NumberFormat('en-IE', { style: 'currency', currency: c }); } return masked() ? moneyFmt.format(0).replace(/[\d.,\s]+/, '•••') : moneyFmt.format(n); } };
@@ -389,7 +389,9 @@ const UNITS = ['stuks', 'gram', 'ml', 'portie'];
 const CLEAN_TRIGGERS = ['Na het eten', 'Stress', 'Verveling', 'Sociaal', 'Ochtend', 'Anders'];
 // some stored values are Dutch from before the app went English: they stay as they are in your data and show in English
 const OPT_EN = { 'Na het eten': 'After eating', Verveling: 'Boredom', Sociaal: 'Social', Ochtend: 'Morning', Anders: 'Other', Trek: 'Craving', Gebruikt: 'Smoked', Gekocht: 'Bought', 'Nog proberen': 'To try', Gedaan: 'Done', Bewaard: 'Saved', Precies: 'Exact', Bijna: 'Close', Ja: 'Yes', Misschien: 'Maybe', Nee: 'No' };
-const optEn = o => OPT_EN[o] || o;
+// a Dutch app (LANG 'nl') keeps them Dutch; an English one also gets them in English through lang/en (I18N_EN)
+const optEn = o => window.LANG === 'nl' ? o : OPT_EN[o] || o;
+Object.assign((window.I18N_EN ||= {}), OPT_EN);
 const CLEAN_HELPS = ['Snack of kauwgom', 'Thee', 'Wandeling', 'Ademhaling', 'Iemand appen', 'Journalen', 'Content bedenken', 'Douchen', 'Iets anders'];
 // what kind of dish a recipe is, per category: the suggestions in the editor and the second filter row
 const DISH_TYPES = {
@@ -480,6 +482,8 @@ const CAT_NL = {
   gear: { 'Kitchen Appliances': 'Keukenapparaten', 'Cookware & Bakeware': 'Pannen & bakvormen', 'Prep Tools & Essentials': 'Voorbereiden', 'Cooking Tools & Utensils': 'Kookgerei', 'Organizing Essentials': 'Opbergen', 'Cleaning Supplies': 'Schoonmaken' }
 };
 const catNL = (kind, v) => (CAT_NL[kind] || {})[v] || v;
+// an English app shows these stored Dutch categories in English
+for (const m of Object.values(CAT_NL)) for (const [en, nl] of Object.entries(m)) (window.I18N_EN ||= {})[nl] ??= en;
 // a kind of product inside a pantry category (Kip under Vlees & vis)
 const ING_TYPES = {
   'Vlees & vis': ['Kip', 'Rund', 'Gehakt', 'Varken', 'Kalkoen', 'Lam', 'Worst', 'Spek', 'Vleeswaren', 'Zalm', 'Tonijn', 'Witvis', 'Garnalen', 'Vis'],
@@ -2018,7 +2022,7 @@ const KINDS = {
       F('rating', 'Overall', 'rating'), ...STAY_SCORES.map(([k, l]) => F(k, l, 'rating')),
       F('again', 'Would stay again', 'check', { half: 1 }), F('pros', 'What was good', 'long', { rows: 3 }), F('cons', 'What could be better', 'long', { rows: 3 }), F('notes', 'Notes', 'long')],
     sorts: [['country', 'Country'], ['name', 'A to Z'], ['-created', 'Newest'], ['-score', 'Best reviewed']],
-    sub: r => [r.type, [r.city, r.country].filter(Boolean).join(', '), r.from ? 'stayed ' + fromISO(r.from).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : r.status && r.status !== 'Saved' ? r.status.toLowerCase() : '', stayScore(r) ? scFmt(sc10(stayScore(r))) + '/10' : ''].filter(Boolean).join(' · ')
+    sub: r => [r.type, [r.city, r.country].filter(Boolean).join(', '), r.from ? 'stayed ' + fromISO(r.from).toLocaleDateString(LOCALE(), { month: 'short', year: 'numeric' }) : r.status && r.status !== 'Saved' ? r.status.toLowerCase() : '', stayScore(r) ? scFmt(sc10(stayScore(r))) + '/10' : ''].filter(Boolean).join(' · ')
   },
   insurance: {
     one: 'insurance', ones: 'insurances', many: 'Insurances', facet: 'type',
@@ -2201,7 +2205,7 @@ function recipePagesSheet(files) {
 }
 document.addEventListener('change', e => { const t = e.target; if (t.matches?.('[data-recpage]') && t.files?.length) { const fs = [...t.files].slice(0, 12); t.value = ''; recipePagesSheet(fs); } });
 function seasonTop() {
-  const m = monthNow(), now = inSeason(m), month = new Date(today() + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
+  const m = monthNow(), now = inSeason(m), month = new Date(today() + 'T12:00:00').toLocaleDateString(LOCALE(), { month: 'long' });
   const picks = recs('recipes').map(r => ({ r, h: seasonHits(r, m) })).filter(x => x.h.length).sort((a, b) => b.h.length - a.h.length || (b.r.fav ? 1 : 0) - (a.r.fav ? 1 : 0) || (num(b.r.rating) || 0) - (num(a.r.rating) || 0) || Math.random() - .5);
   const open = (() => { try { return localStorage.getItem('seasonOpen') === '1'; } catch { return false; } })();
   return `<details class="panel lpanel seasonpanel" data-seasonbox ${open ? 'open' : ''}><summary class="lph3 seasonsum foldsum"><span class="foldtt"><h3>🍂 In season in ${esc(month)}</h3><span class="lnone">${picks.length} of your recipes use it</span></span><span class="seasonchev" aria-hidden="true">${svg(P.right)}</span></summary><div class="seasonbody">
@@ -3060,7 +3064,7 @@ async function countStep(id, dir) {
 function row(r) {
   const K = KINDS[r.kind], q = K.quick?.(r), side = K.side?.(r);
   const ph = photoOf(r);
-  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b>${useTag(r)}${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
+  return `<div class="lrow ${K.hide?.(r) ? 'gone' : ''}">${ph ? `<button class="lthumb" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : `<button class="lthumb lticon" data-act="open" data-id="${r.id}" tabindex="-1" aria-hidden="true" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</button>`}<button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b>${useTag(r)}${(() => { const t = [K.sub?.(r), WISHY[r.kind] ? wishLine(r.kind, r.id) : '', savedText(r)].filter(Boolean).join(' · '); return t ? `<span>${esc(t)}</span>` : ''; })()}</button>${ringOf(r)}${side ? `<span class="lside ${/overdue|expired|today/.test(side) ? 'hot' : ''}">${esc(side)}</span>` : ''}${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : q ? tick(q.label, q.on, `data-act="quick" data-id="${r.id}"`) : ''}</div>`;
 }
 function leftChip(r) {
   const p = leftOf(r), n = bkOf(r);
@@ -3165,7 +3169,7 @@ const phFill = r => `<span class="lemofill" style="background:linear-gradient(16
 function card(r) {
   if (PRODUCTS.has(r.kind)) return prodCard(r);
   const K = KINDS[r.kind], ph = photoOf(r);
-  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b>${esc(titleOf(r))}</b>${useTag(r)}${tasteTag(r)}<span>${esc(K.sub?.(r) || '')}</span></div></button>`;
+  return `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${r.fav ? '<i class="lfav" aria-label="Favourite">★</i>' : ''}${ringOf(r, 'sm onph')}</div><div class="meta"><b translate="no">${esc(titleOf(r))}</b>${useTag(r)}${tasteTag(r)}<span>${esc(K.sub?.(r) || '')}</span></div></button>`;
 }
 const listHTML = (list, K) => !list.length ? '' : viewMode(K) === 'cards' ? `<div class="lgrid">${list.map(r => COUNTED.has(r.kind) || LEFT_KINDS.has(r.kind) ? `<div class="lcw">${card(r)}<div class="lcwc">${LEFT_KINDS.has(r.kind) ? leftChip(r) : ''}${COUNTED.has(r.kind) ? stepper(r) : ''}</div></div>` : card(r)).join('')}</div>` : `<div class="lrows">${list.map(row).join('')}</div>`;
 /* every block folds: the first two on a page start open, the rest closed; what you open or close is remembered per page on this device */
@@ -3246,7 +3250,7 @@ function cellIn(r, f) {
 const cellParse = (f, el) => { if (f.type === 'check') return el.checked; const s = el.value.trim(); if (f.type === 'multi') return s ? [...new Set(s.split(/\s*,\s*/).filter(Boolean))] : []; if (['num', 'money'].includes(f.type)) { if (!s) return null; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : null; } return s; };
 function tableHTML(list, K, keys) {
   const cols = tableCols(K, keys);
-  return `<div class="tdtablewrap"><table class="tdtable lvtable"><thead><tr><th></th><th>${esc(K.one[0].toUpperCase() + K.one.slice(1))}</th>${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr><td>${photoOf(r) ? `<button class="tdthumb" data-act="open" data-id="${r.id}"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(photoOf(r)))}" alt="" loading="lazy" onerror="this.remove()"></button>` : `<button class="chip link" data-act="open" data-id="${r.id}">Open</button>`}</td><td class="ltname"><button class="tdmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b></button></td>${cols.map(f => `<td class="${empty(r[f.k]) && f.type !== 'check' ? 'miss' : ''}">${cellIn(r, f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tdtablewrap"><table class="tdtable lvtable"><thead><tr><th></th><th>${esc(K.one[0].toUpperCase() + K.one.slice(1))}</th>${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr><td>${photoOf(r) ? `<button class="tdthumb" data-act="open" data-id="${r.id}"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(photoOf(r)))}" alt="" loading="lazy" onerror="this.remove()"></button>` : `<button class="chip link" data-act="open" data-id="${r.id}">Open</button>`}</td><td class="ltname"><button class="tdmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b></button></td>${cols.map(f => `<td class="${empty(r[f.k]) && f.type !== 'check' ? 'miss' : ''}">${cellIn(r, f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 // save a cell without redrawing the page, so you keep your place in the table
 async function cellSave(el) {
@@ -4090,7 +4094,7 @@ function sectionTodo(host, sec) {
   // the amount (or what else the list shows on the right) next to each thing, so a purchase shows what it cost
   // a picture next to every thing to do: its own photo, else its emoji on a soft colour, so you see at a glance what it is
   const tdPic = (r, big) => { const p = photoOf(r) || (typeof r.photo === 'string' ? r.photo : ''); return `<button class="tdpic${big ? ' big' : ''}" data-act="open" data-id="${r.id}" aria-label="Open">${p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'lemofill',textContent:'${esc(itemEmo(r))}'}))">` : phFill(r)}</button>`; };
-  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop">${tdPic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill && aiOn('fill') ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
+  const row = ({ r, kind, miss }) => `<div class="ltodo"><div class="tdtop">${tdPic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(KINDS[kind].many)}${KINDS[kind].sub?.(r) ? ' · ' + esc(KINDS[kind].sub(r)) : ''}</span></button>${tdSide(r, kind) ? `<b class="tdside">${esc(tdSide(r, kind))}</b>` : ''}</div><p class="todomiss">${r.needsFill && aiOn('fill') ? '<span class="tdwait">🌙 Tonight</span>' : ''}${miss.map(m => `<span>${esc(m[1])}</span>`).join('')}</p></div>`;
   let body = '';
   if (T.view === 'sugg') body = suggListHTML(sec, tdPic);
   else if (!all.length) body = quiet('Nothing is missing here. Only the suggestions are left to check.');
@@ -4160,7 +4164,7 @@ const suggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test
 // one card per suggestion; a photo shows hers and the new one side by side
 function suggCardHTML(r, s, i, pic) {
   const f = suggField(r.kind, s.k), K = KINDS[r.kind], id = `${r.id}|${i}`;
-  const head = `<div class="sghead">${pic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(K.many)} · ${esc(suggLabel(f))}</span></button></div>`;
+  const head = `<div class="sghead">${pic(r)}<button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(K.many)} · ${esc(suggLabel(f))}</span></button></div>`;
   const why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${suggSrc(s)}</p>` : '';
   if (f.type === 'photo' || s.k === 'photo') {
     const cur = photoOf(r) || (typeof r.photo === 'string' ? r.photo : '');
@@ -4261,7 +4265,7 @@ function socialPlan(host) {
     // a column per step: an idea moves to script, film and post by dragging the card (or with the arrow)
     const col = p => { const i = SOCIAL_STAGES.indexOf(p.stage || 'Idea'); return i <= 1 ? 0 : i === 2 ? 1 : i <= 4 ? 2 : 3; };
     const posts = recs('posts').filter(p => p.stage !== 'Posted' || (p.date && p.date >= addDays(t, -7))), ideas = postIdeas();
-    const card = (r, c) => `<div class="kbcard" draggable="true" data-kbid="${r.id}">${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<button class="kbopen" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${esc([[].concat(r.platforms || []).join(', '), r.format, r.date ? shortDate(r.date) : ''].filter(Boolean).join(' · '))}</small></button>${c < 3 ? `<button class="iconbtn small" data-kbnext="${r.id}" aria-label="Next step">${svg(P.right)}</button>` : ''}</div>`;
+    const card = (r, c) => `<div class="kbcard" draggable="true" data-kbid="${r.id}">${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<button class="kbopen" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><small>${esc([[].concat(r.platforms || []).join(', '), r.format, r.date ? shortDate(r.date) : ''].filter(Boolean).join(' · '))}</small></button>${c < 3 ? `<button class="iconbtn small" data-kbnext="${r.id}" aria-label="Next step">${svg(P.right)}</button>` : ''}</div>`;
     const cols = [['💡', 'Idea'], ['✍️', 'Script'], ['🎥', 'Film and edit'], ['📤', 'Post']];
     body = `<div class="kboard">${cols.map(([e, h], c) => { const l = [...(c === 0 ? ideas : []), ...posts.filter(p => col(p) === c)]; return `<section class="kbcol" data-kbcol="${c}"><div class="kbh"><b>${e} ${h}</b><small>${l.length}</small></div>${l.map(r => card(r, c)).join('') || '<p class="lnone">Drop a card here</p>'}</section>`; }).join('')}</div>`;
   } else if (P2.mode === 'week') {
@@ -4271,7 +4275,7 @@ function socialPlan(host) {
   } else {
     const m0 = addMonths(t.slice(0, 7) + '-01', P2.off), first = fromISO(m0), lead = (first.getDay() + 6) % 7, n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const cells = [...Array(lead).fill(''), ...Array.from({ length: n }, (_, i) => addDays(m0, i))], es = postEvents(m0, addDays(m0, n - 1));
-    body = `<div class="lweeknav"><button class="iconbtn" data-splanmove="-1" aria-label="Previous month">${svg(P.left)}</button><b>${esc(first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</b><button class="iconbtn" data-splanmove="1" aria-label="Next month">${svg(P.right)}</button>${P2.off ? '<button class="chip" data-splanmove="0">This month</button>' : ''}</div>
+    body = `<div class="lweeknav"><button class="iconbtn" data-splanmove="-1" aria-label="Previous month">${svg(P.left)}</button><b>${esc(first.toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}</b><button class="iconbtn" data-splanmove="1" aria-label="Next month">${svg(P.right)}</button>${P2.off ? '<button class="chip" data-splanmove="0">This month</button>' : ''}</div>
       <div class="mcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${cells.map(d => { if (!d) return '<span></span>'; const de = es.filter(e => e.d === d);
         return `<div class="mday ${d < t ? 'past' : ''} ${d === t ? 'now' : ''}"><span>${fromISO(d).getDate()}</span>${de.slice(0, 4).map(e => `<button class="mstep ${STEP_CLS[e.k]} ${e.done ? 'done' : ''}" data-act="open" data-id="${e.p.id}" title="${esc(e.label + ': ' + titleOf(e.p))}"><i></i><em>${esc(titleOf(e.p))}</em></button>`).join('')}${de.length > 4 ? `<small>+${de.length - 4}</small>` : ''}</div>`; }).join('')}</div>`;
   }
@@ -4375,7 +4379,7 @@ function socialInsights(host) {
   const maxV = Math.max(1, ...per.map(x => x.views)), withViews = posted.filter(p => reach(p) > 0);
   const W = 600, H = 220, padB = 34, padT = 30, bw = W / per.length;
   const chart = `<svg class="lchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Views per month">${[0.5, 1].map(f => `<line x1="0" x2="${W}" y1="${padT + (H - padT - padB) * (1 - f)}" y2="${padT + (H - padT - padB) * (1 - f)}" class="lgrid"/>`).join('')}<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" class="laxis"/>${per.map((x, i) => { const h = Math.round((H - padT - padB) * x.views / maxV), xx = i * bw + bw * 0.22, w = bw * 0.56;
-    return `<g><title>${esc(fromISO(x.m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}: ${kfmt(x.views)} views, ${kfmt(x.eng)} likes, comments and shares, ${plural(x.n, 'post')}</title><rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${h ? `<path class="lbarv" d="M${xx},${H - padB} V${H - padB - h + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - padB} Z"/>` : ''}${x.views ? `<text x="${xx + w / 2}" y="${H - padB - h - 6}" text-anchor="middle" class="lval">${kfmt(x.views)}</text>` : ''}<text x="${xx + w / 2}" y="${H - 9}" text-anchor="middle" class="ltick">${esc(fromISO(x.m + '-01').toLocaleDateString('en-GB', { month: 'short' }))}</text></g>`; }).join('')}</svg>`;
+    return `<g><title>${esc(fromISO(x.m + '-01').toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}: ${kfmt(x.views)} views, ${kfmt(x.eng)} likes, comments and shares, ${plural(x.n, 'post')}</title><rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${h ? `<path class="lbarv" d="M${xx},${H - padB} V${H - padB - h + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - padB} Z"/>` : ''}${x.views ? `<text x="${xx + w / 2}" y="${H - padB - h - 6}" text-anchor="middle" class="lval">${kfmt(x.views)}</text>` : ''}<text x="${xx + w / 2}" y="${H - 9}" text-anchor="middle" class="ltick">${esc(fromISO(x.m + '-01').toLocaleDateString(LOCALE(), { month: 'short' }))}</text></g>`; }).join('')}</svg>`;
   const top = [...withViews].sort((a, b) => reach(b) - reach(a)).slice(0, 5);
   const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const byDay = groupAvg(withViews, p => WD[(fromISO(p.date).getDay() + 6) % 7]);
@@ -4522,7 +4526,7 @@ function scNums() {
   return { l, all, er: views ? 100 * eng / views : 0, views: { Reel: reel, TikTok: tt, 'Story set': story * 3, 'Static post': stat } };
 }
 const scRound = x => x >= 100 ? Math.round(x / 25) * 25 : Math.max(5, Math.round(x / 5) * 5);
-const scEur = n => '€' + Math.round(n).toLocaleString('en-GB');
+const scEur = n => '€' + Math.round(n).toLocaleString(LOCALE());
 function scMonths(s) { s = String(s || '').toLowerCase(); if (!s.trim() || /\b(none|no|organic|geen|nee)\b/.test(s)) return 0; const y = /(\d+)\s*(year|jaar)/.exec(s); if (y) return 12 * +y[1]; const m = /(\d+)\s*(months?|maand|mnd|mo)\b/.exec(s); if (m) return +m[1]; if (/\b(a|one|1)\s*year\b/.test(s)) return 12; return /\b(month|maand)\b/.test(s) ? 1 : 0; }
 const scExcl = s => !!String(s || '').trim() && !/^(no|none|nee|geen|-)$/i.test(String(s).trim());
 function scRate(k, n, extra = {}) {
@@ -4731,7 +4735,7 @@ function skinDiary(host) {
     body = withP.length ? `<div class="lplanhead"><span>Before</span>${pick('a', D2.a)}<span>After</span>${pick('b', D2.b)}<div class="seg">${ANG.map(([k, l]) => `<button data-sdang="${k}" aria-pressed="${D2.ang === k}">${l}</button>`).join('')}</div></div><div class="sdcompare">${side(D2.a)}${side(D2.b)}</div>` : quiet('Add entries with photos to compare them.');
   } else if (D2.mode === 'grid') {
     const months = [...new Set(list.map(x => x.date.slice(0, 7)))];
-    body = months.map(m => { const xs = list.filter(x => x.date.startsWith(m) && ANG.some(([k]) => x[k])); return xs.length ? `<h3 class="sdmonth">${esc(fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</h3><div class="sdgrid">${xs.flatMap(x => ANG.filter(([k]) => x[k]).map(([k]) => `<button data-act="open" data-id="${x.id}" title="${esc(niceDate(x.date))}">${thumb(x, k)}</button>`)).join('')}</div>` : ''; }).join('') || quiet('No photos yet.');
+    body = months.map(m => { const xs = list.filter(x => x.date.startsWith(m) && ANG.some(([k]) => x[k])); return xs.length ? `<h3 class="sdmonth">${esc(fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}</h3><div class="sdgrid">${xs.flatMap(x => ANG.filter(([k]) => x[k]).map(([k]) => `<button data-act="open" data-id="${x.id}" title="${esc(niceDate(x.date))}">${thumb(x, k)}</button>`)).join('')}</div>` : ''; }).join('') || quiet('No photos yet.');
   } else {
     const pts = [...list].reverse(), W = 600, H = 120, pad = 14;
     const mini = (k, l) => { const v = pts.filter(x => x[k]); if (v.length < 2) return ''; const xs = i => pad + (W - 2 * pad) * i / (v.length - 1), ys = x => H - 22 - (H - 40) * lvl(x[k]) / 3;
@@ -4854,12 +4858,12 @@ async function toggleAway(d) {
 }
 function awayRow() {
   const days = Array.from({ length: 10 }, (_, k) => addDays(today(), k));
-  return `<div class="dday"><span class="rowlbl">Not cooking</span><div class="lwrap">${days.map(d => { const on = !!awayOn(d), dt = fromISO(d); return `<button class="chip ${on ? 'on' : ''}" data-act="away" data-v="${d}" aria-pressed="${on}">${dt.toLocaleDateString('en-GB', { weekday: 'short' })} ${dt.getDate()}</button>`; }).join('')}</div><span class="lnone">Tap the evenings you eat out or get something. The plan cooks fewer dinners.</span></div>`;
+  return `<div class="dday"><span class="rowlbl">Not cooking</span><div class="lwrap">${days.map(d => { const on = !!awayOn(d), dt = fromISO(d); return `<button class="chip ${on ? 'on' : ''}" data-act="away" data-v="${d}" aria-pressed="${on}">${dt.toLocaleDateString(LOCALE(), { weekday: 'short' })} ${dt.getDate()}</button>`; }).join('')}</div><span class="lnone">Tap the evenings you eat out or get something. The plan cooks fewer dinners.</span></div>`;
 }
 // Sunday prep from the week plan: tick tasks off on this device
 function prepPanel(plan, compact) {
   const list = plan?.prep || []; if (!list.length) return '';
-  const done = new Set(L.prepDone?.[plan.id] || []), day = plan.prepDay ? fromISO(plan.prepDay).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) : 'Sunday';
+  const done = new Set(L.prepDone?.[plan.id] || []), day = plan.prepDay ? fromISO(plan.prepDay).toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'short' }) : 'Sunday';
   const mins = list.reduce((n, x) => n + (num(x.mins) || 0), 0);
   return panel(compact ? 'Prep day' : `Prep on ${day}`, `<p class="lnone">${plural(list.length, 'task')}${mins ? `, about ${mins} min` : ''}. Do these once and cook faster all week.</p><div class="lrows">${list.map((x, k) => `<label class="lrow dpick ${done.has(k) ? 'gone' : ''}"><input type="checkbox" data-prep="${plan.id}:${k}" ${done.has(k) ? 'checked' : ''}><span class="lmain"><b>${esc(x.task)}</b><span>${esc([x.for, num(x.mins) ? x.mins + ' min' : ''].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>`);
 }
@@ -4875,7 +4879,7 @@ const STEP_GOALS = { office: 10000, home: 6000, off: 8000, weekend: 8000 };
 const stepGoals = () => ({ ...STEP_GOALS, ...(C?.prefs?.().stepGoals || {}) });
 const stepsOn = d => num(nlOn(d)?.steps);
 const stepGoal = d => num((C?.prefs?.().stepGoals || {})[dayType(d)]) || stepGoalMain();
-const fmtSteps = n => n == null ? '–' : Math.round(n).toLocaleString('en-GB');
+const fmtSteps = n => n == null ? '–' : Math.round(n).toLocaleString(LOCALE());
 function stepsPanel() {
   const t = today(), y = addDays(t, -1), days = [...Array(7).keys()].map(i => addDays(t, i - 6));
   const box = (d, label) => { const v = stepsOn(d), g = stepGoal(d), pct = v == null ? 0 : Math.min(100, Math.round(100 * v / g)); return `<div class="stepbox"><span>${label} · ${esc(DAYTYPE_LABEL[dayType(d)] || '')}</span><b>${fmtSteps(v)}</b><div class="stepbar"><i style="width:${pct}%"></i></div><small>${v == null ? 'not in yet' : `${fmtSteps(v)} of ${fmtSteps(g)}`}</small></div>`; };
@@ -4914,7 +4918,7 @@ function foodCheckPanel() {
   const t = today(), r = nlOn(t) || {}, m = new Set([].concat(r.meals || [])), wg = Number(C.prefs().waterGoal) || 8, wn = waterOn(t)?.glasses || 0, veg = num(r.veg) || 0, fr = num(r.fruit) || 0;
   const chip = (k, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="nl" data-v="${k}" aria-pressed="${on}">${on ? svg(P.check) : ''}${label}</button>`;
   const st = (k, label, val, goal) => `<div class="nlstep"><span>${label}</span><span class="stepper"><button type="button" data-act="nlstep" data-v="${k}" data-d="-1" aria-label="Less">−</button><b class="${goal && val >= goal ? 'ok' : ''}">${esc(val)}${goal ? ` / ${goal}` : ''}</b><button type="button" data-act="nlstep" data-v="${k}" data-d="1" aria-label="More">+</button></span></div>`;
-  const days = Array.from({ length: 7 }, (_, k) => addDays(dealWeekStart(), k)).map(d => { const sc = nlScore(nlOn(d), d), pct = Math.round(100 * sc / NL_MAX); return `<span class="nldot ${d === t ? 'now' : ''} ${d > t ? 'later' : ''}" title="${esc(niceDate(d))}: ${sc} of ${NL_MAX}" style="--p:${d > t ? 0 : pct}%"><i></i><small>${fromISO(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</small></span>`; }).join('');
+  const days = Array.from({ length: 7 }, (_, k) => addDays(dealWeekStart(), k)).map(d => { const sc = nlScore(nlOn(d), d), pct = Math.round(100 * sc / NL_MAX); return `<span class="nldot ${d === t ? 'now' : ''} ${d > t ? 'later' : ''}" title="${esc(niceDate(d))}: ${sc} of ${NL_MAX}" style="--p:${d > t ? 0 : pct}%"><i></i><small>${fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'narrow' })}</small></span>`; }).join('');
   const ideas = !r.snack && new Date().getHours() >= 13 ? snackIdeas() : [];
   return panel('Food today', `<div class="nlweek">${days}</div>
     <div class="lwrap">${chip('Breakfast', 'Breakfast', m.has('Breakfast'))}${chip('Lunch', 'Lunch', m.has('Lunch'))}${chip('Dinner', 'Dinner', m.has('Dinner'))}${chip('snack', 'Snack', !!r.snack)}${chip('nosoda', 'No sugary drinks', !!r.nosoda)}</div>
@@ -5319,7 +5323,7 @@ function useFirstTop() {
     .sort((a, b) => b[2].length - a[2].length || b[1].share - a[1].share || azCmp(titleOf(a[0]), titleOf(b[0]))).slice(0, 3);
   const when = i => { if (!i.expires) return 'marked use first'; const n = diffDays(t, i.expires); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
   const rec = ([r, h, u]) => { const s = sugMealFor(r.id);
-    return `<div class="ufrec"><button class="ufmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc('Uses ' + u.map(id => titleOf(L.byId[id]).toLowerCase()).join(', '))}</span><span>${esc([h.total ? `${h.have} of ${h.total} at home` : '', mins(totalTime(r))].filter(Boolean).join(' · '))}</span></button>${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-ufplan="${r.id}">Plan one</button>`}</div>`; };
+    return `<div class="ufrec"><button class="ufmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc('Uses ' + u.map(id => titleOf(L.byId[id]).toLowerCase()).join(', '))}</span><span>${esc([h.total ? `${h.have} of ${h.total} at home` : '', mins(totalTime(r))].filter(Boolean).join(' · '))}</span></button>${s ? `<span class="ufdone">✨ ${esc(sugWhen(s.date))}</span>` : `<button class="btn small" data-ufplan="${r.id}">Plan one</button>`}</div>`; };
   return `<section class="panel usefirst"><div class="lph3"><h3 class="mh">⏳ Use first</h3></div><p class="lnone">${plural(soon.length, 'thing')} to use in the next 3 days, and what you can make with ${soon.length === 1 ? 'it' : 'them'}.</p>
     <div class="ufitems">${soon.slice(0, 10).map(i => `<button class="chip ${i.expires === t ? 'hot' : ''}" data-act="open" data-id="${i.id}">${esc(titleOf(i))} <small>${when(i)}</small></button>`).join('')}</div>
     ${rs.length ? `<div class="ufrecs">${rs.map(rec).join('')}</div>` : '<p class="lnone">No recipe of yours uses these yet. Link them under Ingredients in a recipe.</p>'}</section>`;
@@ -5425,7 +5429,7 @@ function dealsPage(host) {
   const saved = fSum(offers.filter(o => num(o.was) > num(o.price)).map(o => ({ amount: num(o.was) - num(o.price) })));
   host.innerHTML = `${head('Deals')}<div class="ldeals">
   ${offers.length ? myDealsPanel(offers) + allDealsPanel(offers, saved) : ''}
-  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan for this week yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString('en-GB', { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
+  <div class="tiles">${fTile('Deals', String(offers.length), byStore.map(([s, l]) => `${s} ${l.length}`).join(' · ') || 'none yet')}${fTile('Dinners', String((plan?.dinners || []).length), plan ? `each for 2 days · ${esc(shortDate(plan.start))} to ${esc(shortDate(plan.end))}` : 'no plan for this week yet')}${fTile('Shared', String((plan?.shared || []).length), 'deal ingredients used in more than one recipe')}${bud ? fTile('Budget this week', fEur0(bud.week), `${eur(bud.spentWeek)} spent since ${dealWeekStart() === today() ? 'today' : fromISO(dealWeekStart()).toLocaleDateString(LOCALE(), { weekday: 'long' })}${cost ? ` · plan about ${eur(cost)}` : ''}`, '', 'money/spending') : fTile('Plan costs', cost ? eur(cost) : '–', saved ? `${eur(saved)} saved with deals` : 'from the shopping list', '', 'kitchen/groceries')}</div>
   ${shopPickAll()}<div class="dday"><span class="rowlbl">Usually I shop on</span><div class="seg fseg" role="group">${[['Wed', 'Wednesday'], ['Fri', 'Friday'], ['Sat', 'Saturday']].map(([k, l]) => `<button data-act="shopday" data-v="${k}" aria-pressed="${food().shopDay === k}">${l}</button>`).join('')}</div><span class="lnone">${mkt ? `Fruit and vegetables go on the ${esc(mktName)} list: buy small amounts.` : sday ? 'No market today: fruit and vegetables stay at the shop.' : 'On Wednesday and Saturday fruit and vegetables move to the market list.'}</span></div>
   ${awayRow()}
   ${bud ? `<div class="dbudget"><div class="dbar"><i style="width:${Math.min(100, bud.week ? 100 * (bud.spentWeek + (cost || 0)) / bud.week : 0)}%" class="${bud.spentWeek + cost > bud.week ? 'over' : ''}"></i></div><p class="lnone">${esc(bud.cat.name)} in Finance: ${eur(bud.spentPeriod)} of ${eur(bud.period)} this ${fMode() === 'month' ? 'month' : 'pay'}. ${bud.spentWeek + cost > bud.week ? `The plan goes ${eur(bud.spentWeek + cost - bud.week)} over this week's share.` : `${eur(bud.week - bud.spentWeek - cost)} left this week after the plan.`}${saved ? ` Deals save you ${eur(saved)}.` : ''}</p></div>` : (recs('fcats').length ? `<p class="lnone">Pick your groceries envelope under Kitchen › Settings to see your budget here.</p>` : '')}
@@ -5439,7 +5443,7 @@ function dealsPage(host) {
   ${block('quit', 'Helps you quit smoking', 'Something for the hands and mouth, or to get through a craving.')}
   <div class="mrow2 dmrow">${plan?.shared?.length ? panel('Used in several recipes', `<div class="lrows">${plan.shared.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.name)}</b><span>${esc([x.store, x.deal, num(x.price) ? eur(num(x.price)) : '', (x.in || []).length ? 'in ' + x.in.join(', ') : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div>`) : ''}
     ${shopping.length ? panel('Shopping list', `${shopBy.map(([s, l]) => `<p class="dsub">${esc(s)}</p><div class="lrows">${l.map(x => { const k = shopping.indexOf(x), on = dealPicked(x, k); return `<label class="lrow dpick ${x.have ? 'gone' : ''}"><input type="checkbox" data-dpick="${k}" ${on ? 'checked' : ''} aria-label="Put ${esc(x.name)} on the list"><span class="lmain"><b>${esc(x.name)}</b><span>${esc([x.qty, x.deal, num(x.price) ? eur(num(x.price)) : '', x.have ? 'you have this' : '', x.left ? 'left over: ' + x.left : ''].filter(Boolean).join(' · '))}</span></span></label>`; }).join('')}</div>`).join('')}<p class="lnone">Untick what you don't want.</p><button class="btn small primary" data-act="dgroc">Put ${plural(shopping.filter(dealPicked).length, 'thing')} on my grocery list</button>`) : ''}</div>
-  ${mine.length ? panel('Your recipes with deals', `<div class="lrows">${mine.map(({ r, hits }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(hits.slice(0, 4).map(o => `${o.name} (${o.store})`).join(', '))}${hits.length > 4 ? ` and ${hits.length - 4} more` : ''}</span></button><span class="lside">${plural(hits.length, 'deal')}</span></div>`).join('')}</div>`) : ''}
+  ${mine.length ? panel('Your recipes with deals', `<div class="lrows">${mine.map(({ r, hits }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(hits.slice(0, 4).map(o => `${o.name} (${o.store})`).join(', '))}${hits.length > 4 ? ` and ${hits.length - 4} more` : ''}</span></button><span class="lside">${plural(hits.length, 'deal')}</span></div>`).join('')}</div>`) : ''}
 </div>`;
 }
 // All deals: grouped per shop or per product group, with filter chips and a button on each deal that puts it on your grocery list
@@ -5661,7 +5665,7 @@ function kxWeekHTML() {
   const planned = days.filter(d => d >= t && recs('meals').some(m => m.date === d && m.slot === 'Dinner')).length;
   return `<section class="kx-week"><div class="rd-lab"><span>This week</span><span class="kx-wsub">${planned} of 6 dinners planned</span><button type="button" data-mf="week">Plan the week ›</button></div>
     <div class="kx-days">${days.map(d => { const m = kxDinner(d), f = fromISO(d), name = m ? kxMealName(m) : '';
-      const lab = `<span class="kx-dn">${esc(f.toLocaleDateString('en-GB', { weekday: 'short' }))}<b>${f.getDate()}</b></span>`;
+      const lab = `<span class="kx-dn">${esc(f.toLocaleDateString(LOCALE(), { weekday: 'short' }))}<b>${f.getDate()}</b></span>`;
       if (!m) return `<button type="button" class="kx-day empty ${d === t ? 'on' : ''} ${d < t ? 'past' : ''}" ${d < t ? 'data-act="go" data-v="kitchen/meals"' : `data-mf="slot" data-date="${d}" data-slot="Dinner"`} aria-label="${d < t ? 'Meal plan' : 'Find a meal for dinner on ' + esc(dayName(d))}">${lab}<span class="kx-dph"><i aria-hidden="true">${d < t ? '' : '+'}</i></span><small>${d < t ? 'Nothing' : 'Plan'}</small></button>`;
       return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m))}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
 }
@@ -5714,7 +5718,7 @@ function kxUseFirstHTML() {
   if (!soon.length) return '';
   const i = soon[0], ids = new Set(soon.map(x => x.id)), rs = recs('recipes').filter(r => !r.noSug && recHave(r).soon.some(id => ids.has(id)));
   const top = rs.find(r => photoOf(r)), ph = photoOf(i) || (top && photoOf(top)) || '';
-  const by = i.expires ? (i.expires < t ? 'past its date' : i.expires === t ? 'today' : i.expires === addDays(t, 1) ? 'by tomorrow' : 'by ' + fromISO(i.expires).toLocaleDateString('en-GB', { weekday: 'long' })) : 'first';
+  const by = i.expires ? (i.expires < t ? 'past its date' : i.expires === t ? 'today' : i.expires === addDays(t, 1) ? 'by tomorrow' : 'by ' + fromISO(i.expires).toLocaleDateString(LOCALE(), { weekday: 'long' })) : 'first';
   const what = titleOf(i).toLowerCase() + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
   return `<section class="kx-use"><div class="rd-lab"><span>Use first</span></div><button type="button" class="kx-usec" data-act="go" data-v="kitchen/pantry"><span class="kx-uph">${kxPic(ph, titleOf(i), toneOf(i))}</span><span class="kx-ut"><b>${i.expires && i.expires < t ? `Check your ${esc(what)}: ${by}` : `Use your ${esc(what)} ${esc(by)}`}</b><small>${rs.length ? `${plural(rs.length, 'recipe')} you can cook with ${soon.length === 1 ? 'it' : 'them'}` : 'See what you can make in Pantry'}</small></span><span class="kx-chev" aria-hidden="true">${svg(P.right)}</span></button></section>`;
 }
@@ -5754,7 +5758,7 @@ function kxBalHTML() {
   const chip = (k, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="nl" data-v="${k}" aria-pressed="${on}">${on ? svg(P.check) : ''}${label}</button>`;
   // a meal with a row in Today gets its tick there; only the others get a chip here
   const chips = [...['Breakfast', 'Lunch', 'Dinner'].filter(x => !planned.has(x)).map(x => chip(x, x, ate.has(x))), chip('snack', 'Snack', !!nl.snack), chip('nosoda', 'No sugary drinks', !!nl.nosoda)].join('');
-  const days = Array.from({ length: 7 }, (_, k) => addDays(dealWeekStart(), k)).map(d => { const sc = nlScore(nlOn(d), d), pct = Math.round(100 * sc / NL_MAX); return `<span class="nldot ${d === t ? 'now' : ''} ${d > t ? 'later' : ''}" title="${esc(niceDate(d))}: ${sc} of ${NL_MAX}" style="--p:${d > t ? 0 : pct}%"><i></i><small>${fromISO(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</small></span>`; }).join('');
+  const days = Array.from({ length: 7 }, (_, k) => addDays(dealWeekStart(), k)).map(d => { const sc = nlScore(nlOn(d), d), pct = Math.round(100 * sc / NL_MAX); return `<span class="nldot ${d === t ? 'now' : ''} ${d > t ? 'later' : ''}" title="${esc(niceDate(d))}: ${sc} of ${NL_MAX}" style="--p:${d > t ? 0 : pct}%"><i></i><small>${fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'narrow' })}</small></span>`; }).join('');
   const ideas = !nl.snack && new Date().getHours() >= 13 ? snackIdeas() : [];
   return `<section class="kx-bal"><div class="rd-lab"><span>Balance today</span><button type="button" data-act="go" data-v="kitchen/drinks">Drinks ›</button></div>
     <div class="kx-bcard"><div class="kx-brings">${rings.join('')}</div><div class="kx-bfoot"><div class="lwrap kx-bchips">${chips}</div><div class="nlweek kx-bweek" aria-label="Your week">${days}</div></div>${ideas.length ? `<p class="lnone kx-bidea">Snack idea from what you have: ${esc(ideas.join(', '))}</p>` : ''}</div></section>`;
@@ -6055,7 +6059,7 @@ function mfTaste(x) {
 
 /* ---------- the sheet: steps, cards, after ✓, and the week ---------- */
 let MF = null;
-const mfLabel = (d, slot) => { const t = today(); return `${d === t ? (slot === 'Dinner' ? 'Tonight' : 'Today') : d === addDays(t, 1) ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' })}${d === t && slot === 'Dinner' ? '' : ' ' + slot.toLowerCase()}`; };
+const mfLabel = (d, slot) => { const t = today(); return `${d === t ? (slot === 'Dinner' ? 'Tonight' : 'Today') : d === addDays(t, 1) ? 'Tomorrow' : fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' })}${d === t && slot === 'Dinner' ? '' : ' ' + slot.toLowerCase()}`; };
 function findMeal(o = {}) {
   if (!C) return;
   const P = mfP(), usual = P.usual || {}, q = { ...Object.fromEntries(MF_STEPS.slice(1).map(([k]) => [k, usual[k] || ''])), meal: o.slot?.slot || o.meal || mfSlotNow() };
@@ -6153,7 +6157,7 @@ function mfWhenOpts() {
   if (h < late) out.push([`${t}|${meal}`, mfLabel(t, meal)]);
   if (meal === 'Dinner' || meal === 'Lunch') out.push([`${addDays(t, 1)}|Lunch`, 'Tomorrow lunch']);
   if (meal !== 'Lunch' && meal !== 'Dinner') out.push([`${addDays(t, 1)}|${meal}`, mfLabel(addDays(t, 1), meal)]);
-  const fr = freeSlot(meal, addDays(t, 2)); out.push([`${fr}|${meal}`, `${fromISO(fr).toLocaleDateString('en-GB', { weekday: 'short' })} ${meal.toLowerCase()}`]);
+  const fr = freeSlot(meal, addDays(t, 2)); out.push([`${fr}|${meal}`, `${fromISO(fr).toLocaleDateString(LOCALE(), { weekday: 'short' })} ${meal.toLowerCase()}`]);
   return out;
 }
 // the plan for this pick: portions after her choices, what to hold and what to buy
@@ -6269,7 +6273,7 @@ function mfWeekSum(days) {
   return out;
 }
 const mfRow = (d, s, withDay) => {
-  const m = mfMealAt(d, s), past = d < today(), dl = `<span class="mf-wd">${esc(withDay ? fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' }) : s)}</span>`;
+  const m = mfMealAt(d, s), past = d < today(), dl = `<span class="mf-wd">${esc(withDay ? fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' }) : s)}</span>`;
   if (!m) return past ? `<div class="mf-wrow past">${dl}<span class="mf-wn muted">Nothing planned</span></div>` : `<button type="button" class="mf-wrow empty" data-mf="slot" data-date="${d}" data-slot="${s}" aria-label="Find a meal for ${esc(mfLabel(d, s))}">${dl}<span class="mf-wn">Swipe to fill</span><span class="mf-wgo" aria-hidden="true">${bi('right')}</span></button>`;
   const n = kxMealName(m), r = m.recipe && L.byId[m.recipe], left = !!m.fromLeft;
   return `<button type="button" class="mf-wrow ${m.sug === true ? 'sug' : ''}" data-act="open" data-id="${m.id}">${dl}<span class="mf-wph">${left ? `<span class="kx-pic mf-wlo">${bi('repeat')}</span>` : kxPic(kxMealPh(m), n, toneOf(r || m))}</span><span class="mf-wn">${esc(n)}${m.sug === true ? '<small>suggestion</small>' : ''}</span></button>`;
@@ -6282,8 +6286,8 @@ function mfWeekHTML(wk, where) {
   const seg = where === 'sheet' ? `<div class="seg mf-seg" role="group" aria-label="Week or one day"><button type="button" data-mfwv="week" aria-pressed="${view === 'week'}">Week</button><button type="button" data-mfwv="day" aria-pressed="${view === 'day'}">One day</button></div>` : '';
   const sum = mfWeekSum(days);
   const body = view === 'day'
-    ? `<div class="seg mf-days" role="group" aria-label="Which day">${days.map(d => `<button type="button" data-mfday="${d}" aria-pressed="${d === day}" ${d < t ? 'disabled' : ''}>${esc(fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' }))}</button>`).join('')}</div>
-      <p class="mf-lab">${esc(fromISO(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }))} · suggestions until you accept</p><div class="mf-wlist">${MEAL_SLOTS.map(s => mfRow(day, s, false)).join('')}</div>
+    ? `<div class="seg mf-days" role="group" aria-label="Which day">${days.map(d => `<button type="button" data-mfday="${d}" aria-pressed="${d === day}" ${d < t ? 'disabled' : ''}>${esc(fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' }))}</button>`).join('')}</div>
+      <p class="mf-lab">${esc(fromISO(day).toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'short' }))} · suggestions until you accept</p><div class="mf-wlist">${MEAL_SLOTS.map(s => mfRow(day, s, false)).join('')}</div>
       ${mfDayEmpty(day).length && day >= t ? `<button type="button" class="mf-btn solid wide" data-mf="fillday" data-date="${day}">Fill this day</button>` : ''}`
     : slots.map(s => `<p class="mf-lab">${esc(s === 'Lunch' ? 'Lunches' : s === 'Breakfast' ? 'Breakfasts' : 'Dinners')}${s === 'Dinner' ? ' · suggestions until you accept' : ''}</p><div class="mf-wlist">${days.map(d => mfRow(d, s, true)).join('')}</div>`).join('');
   return `${seg}${body}${sum.length ? `<div class="mf-tags mf-wsum">${sum.map(([l, c]) => `<span class="mf-tag ${c}">${esc(l)}</span>`).join('')}</div>` : ''}
@@ -6473,7 +6477,7 @@ function billEstHTML(D) {
   const dom = b.anchor ? fromISO(b.anchor).getDate() : 1, lab = off => b.cadence === 'Weekly' ? (off === 0 ? 'planned' : (off > 0 ? '+' : '') + off) : ordDay(((dom + off - 1) % 31 + 31) % 31 + 1);
   const rel = off => off === 0 ? 'on the planned day' : `${plural(Math.abs(off), 'day')} ${off > 0 ? 'after' : 'before'} the planned day`;
   const usual = b.cadence === 'Weekly' ? (e.lo === e.hi ? 'Usually ' + rel(e.lo) : `Usually ${rel(e.lo)}, up to ${rel(e.hi)}`) : e.lo === e.hi ? `Usually on the ${lab(e.lo)}` : `Usually between the ${lab(e.lo)} and the ${lab(e.hi)}`;
-  return `<div class="bestc">${nx ? `<div class="besth"><span class="bestcal"><i>${esc(A.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</i><b>${A.getDate()}${nx[0] !== nx[1] ? '–' + Z.getDate() : ''}</b></span><p class="bestt"><b>Next around ${esc(dayName(nx[0]))} ${nx[0] === nx[1] ? esc(shortDate(nx[0])) : `${A.getDate()}${A.getMonth() === Z.getMonth() ? '' : ' ' + esc(A.toLocaleDateString('en-GB', { month: 'short' }))} to ${esc(dayName(nx[1]))} ${esc(shortDate(nx[1]))}`}</b><span>${esc(usual)} · ${esc(e.sure)}</span></p></div>` : ''}
+  return `<div class="bestc">${nx ? `<div class="besth"><span class="bestcal"><i>${esc(A.toLocaleDateString(LOCALE(), { month: 'short' }).toUpperCase())}</i><b>${A.getDate()}${nx[0] !== nx[1] ? '–' + Z.getDate() : ''}</b></span><p class="bestt"><b>Next around ${esc(dayName(nx[0]))} ${nx[0] === nx[1] ? esc(shortDate(nx[0])) : `${A.getDate()}${A.getMonth() === Z.getMonth() ? '' : ' ' + esc(A.toLocaleDateString(LOCALE(), { month: 'short' }))} to ${esc(dayName(nx[1]))} ${esc(shortDate(nx[1]))}`}</b><span>${esc(usual)} · ${esc(e.sure)}</span></p></div>` : ''}
     <p class="bestsub">Learned from ${plural(e.n, 'payment')}</p>
     <div class="bestbars" role="img" aria-label="Payments per day">${days.map(off => { const c = e.hist.get(off) || 0; return `<span class="${off === e.mid ? 'on' : ''}" title="${c} on the ${esc(lab(off))}"><i style="height:${c ? Math.max(14, Math.round(100 * c / mx)) : 6}%"></i><small>${esc(lab(off))}</small></span>`; }).join('')}</div>
     ${last ? `<p class="bestsub">Last payments</p><div class="bestl">${last}</div>` : ''}</div>`;
@@ -6669,9 +6673,9 @@ function savedPanel() {
   const top = [...all].sort((a, b) => savedOf(b) - savedOf(a)).slice(0, 5);
   const bar = (l, v) => `<div class="savem"><span>${esc(l)}</span><i class="leftbar savebar" style="--p:${Math.round(100 * v / max)}%"></i><b>${esc(eur(v))}</b></div>`;
   return MP('🏷️ Saved on sales', `<p class="lnone">The difference between the original price and what you paid. ${esc(eur(sumOf(all.map(savedOf))))} in total.</p>
-    <p class="dsub">Per month</p><div class="savems">${per.map(([m, v]) => bar(new Date(m + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), v)).join('')}</div>
+    <p class="dsub">Per month</p><div class="savems">${per.map(([m, v]) => bar(new Date(m + '-01T12:00:00').toLocaleDateString(LOCALE(), { month: 'short', year: '2-digit' }), v)).join('')}</div>
     <p class="dsub">Per part of your life</p><div class="lrows">${[...byArea.entries()].sort((a, b) => b[1] - a[1]).map(([l, v]) => `<div class="lrow"><span class="lmain"><b>${esc(l)}</b></span><span class="lside">${esc(eur(v))}</span></div>`).join('')}</div>
-    <p class="dsub">Biggest savings</p><div class="lrows">${top.map(r => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(savedText(r))}</span></button></div>`).join('')}</div>`, '', 'saved');
+    <p class="dsub">Biggest savings</p><div class="lrows">${top.map(r => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(savedText(r))}</span></button></div>`).join('')}</div>`, '', 'saved');
 }
 const mLink = (label, v) => `<button class="chip link" data-act="go" data-v="${v}">${esc(label)}</button>`;
 const TYPE_COL = { Bill: 'var(--c8)', Subscription: 'var(--c6)', Debt: 'var(--c7)', Pay: 'var(--c5)', Wish: 'var(--c3)' };
@@ -6690,7 +6694,7 @@ function fDonut(parts) {
 }
 /* ---------- money: forecast, year, plan, debt, net worth, reviews ---------- */
 const fMonth = s => s.slice(0, 7);
-const fMonthName = (m, opts = { month: 'long', year: 'numeric' }) => fromISO(m + '-01').toLocaleDateString('en-GB', opts);
+const fMonthName = (m, opts = { month: 'long', year: 'numeric' }) => fromISO(m + '-01').toLocaleDateString(LOCALE(), opts);
 const fPrevMonth = (m, n = 1) => addMonths(m + '-01', -n).slice(0, 7);
 // a tile that leads somewhere: tap it (or press Enter) and the app opens the page with the details behind the number
 const goAttr = go => go ? ` data-act="go" data-v="${go}" role="link" tabindex="0"` : '';
@@ -6767,13 +6771,13 @@ function moneyYear(host) {
   for (let k = 0; k <= 12; k++) {
     const from = k ? addMonths(t.slice(0, 8) + '01', k) : t; if (from > end) break;
     const mEnd = addDays(addMonths(from.slice(0, 8) + '01', 1), -1), to = mEnd < end ? mEnd : end;
-    const os = occ.filter(o => o.date >= from && o.date <= to), m = fromISO(from).toLocaleDateString('en-GB', { month: 'short' });
+    const os = occ.filter(o => o.date >= from && o.date <= to), m = fromISO(from).toLocaleDateString(LOCALE(), { month: 'short' });
     buckets.push({ label: k === 0 ? `${m} (rest)` : to < mEnd ? `${m} 1–${fromISO(to).getDate()}` : m, reg: fSum(os.filter(o => fMonthly(o.bill))), odd: fSum(os.filter(o => !fMonthly(o.bill))), from });
   }
   const max = Math.max(1, ...buckets.map(b => b.reg + b.odd)), avg = fSum(occ) / 12, big = buckets.reduce((m, b) => b.reg + b.odd > m.reg + m.odd ? b : m, buckets[0]);
   host.innerHTML = `<div class="viewhead dviewhead"><div><p class="mh mkick">The next 365 days</p><h1>Year</h1></div><div class="spacer"></div><button class="btn small primary" data-act="new" data-v="fbills">+ Add a yearly cost</button></div>
   <div class="tiles lt3">${fTile('Costs that don’t come monthly', eur(oddSum), 'in the next 365 days', '', 'money/repeats')}${fTile('Put aside each month', eur(oddSum / 12), 'covers every yearly cost on time')}${fTile('Already in pots', fEur0(inPots), 'kept out of safe to spend', 'mgood')}</div>
-  ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span><em class="mlong">${esc(b.label)}</em><em class="mshort">${esc(fromISO(b.from).toLocaleDateString('en-GB', { month: 'narrow' }))}</em></span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
+  ${MP('What goes out each month', `<div class="myear">${buckets.map(b => `<div class="mcol"><div class="mbox"><div class="mstack" style="height:${(100 * (b.reg + b.odd) / max).toFixed(1)}%" title="${esc(b.label)}: ${eur(b.reg + b.odd)}"><i class="odd" style="flex:${b.odd}"></i><i style="flex:${b.reg}"></i></div></div><span><em class="mlong">${esc(b.label)}</em><em class="mshort">${esc(fromISO(b.from).toLocaleDateString(LOCALE(), { month: 'narrow' }))}</em></span></div>`).join('')}<div class="mavg" style="bottom:${(28 + 200 * avg / max).toFixed(0)}px"></div></div>
     <p class="mlegend"><span><i style="background:var(--c8)"></i>Every month</span><span><i style="background:var(--c7)"></i>Once in a while</span><span>- - - Average month, yearly costs included: ${eur(avg)}</span></p>
     <p class="mmuted">Your repeats come to about <b>${fEur0(Math.round(avg))} a month</b>: bills, subscriptions and yearly costs spread out, before everyday spending.</p>`, `<span class="lnone">Biggest: <b>${esc(fMonthName(fMonth(big.from)))}</b>, ${eur(big.reg + big.odd)}</span>`)}
   ${mLinkLine(P.jar, bills.length ? `<b>${plural(bills.length, 'pot')}</b> for the big ones${inPots ? ` · ${fEur0(inPots)} saved` : ''}` : 'Pots for the big ones', 'In Repeats ›', 'money/repeats')}`;
@@ -7264,7 +7268,7 @@ function winAct(act, k) {
    Can I afford it?, then bills coming up, worth a look (one short row each, ✓ and ✕), the pots that need you and last spending.
    What the old Details overview showed now lives on its logical page: budgets and big spending on Spending, pots, subscriptions
    and recently paid on Repeats, small wins and savings on Goals, the forecast, months and calendar on their own pages. */
-const moneyHead = () => `<div class="viewhead dviewhead mnhead"><div class="mnht"><h1>Money</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div></div>`;
+const moneyHead = () => `<div class="viewhead dviewhead mnhead"><div class="mnht"><h1>Money</h1><span class="sub">${new Date().toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })}</span></div></div>`;
 const mnJar = (pct, c) => `<span class="mnjar" style="--c:${c}"><i style="height:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></span>`;
 const relDayShort = s => { const d = diffDays(today(), s); return d === 0 ? 'Today' : d === -1 ? 'Yesterday' : `${dayName(s)} ${shortDate(s)}`; };
 // a link to a part of another Money page: opens the page (on the right tab) and scrolls to the part
@@ -7348,7 +7352,7 @@ function moneyNow(host) {
   /* the safe-to-spend card */
   const [whole, cents] = Math.abs(st.perDay).toFixed(2).split('.');
   const span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = st.pay ? Math.min(span, Math.max(0, diffDays(st.start, t))) : 0;
-  const big = st.noBal ? '<p class="mnbig mnbigtxt">Check your balance</p>' : hid ? '<p class="mnbig">€•••</p>' : `<p class="mnbig">${st.perDay < 0 ? '−' : ''}€${Number(whole).toLocaleString('en-GB')}<small>.${cents}</small></p>`;
+  const big = st.noBal ? '<p class="mnbig mnbigtxt">Check your balance</p>' : hid ? '<p class="mnbig">€•••</p>' : `<p class="mnbig">${st.perDay < 0 ? '−' : ''}€${Number(whole).toLocaleString(LOCALE())}<small>.${cents}</small></p>`;
   const hero = `<section class="rd-hero mnhero" id="m-safe"><div class="mnhtop"><small>Safe to spend today</small><button class="mnchk" data-act="fcheck">${svg(P.wallet)}<span>Check my money</span></button></div>${big}
     <p>${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? `${hid ? '€•••' : fSigned(st.until)} left until payday, ${esc(dayName(st.pay))} ${esc(shortDate(st.pay))}` : `${hid ? '€•••' : fSigned(st.until)} for the next 30 days`}</p>
     ${st.pay ? `<span class="mnbar" role="img" aria-label="${gone} of ${span} days of this pay gone"><i style="width:${Math.round(100 * gone / span)}%"></i></span><p class="mnpay"><span>Paid ${esc(shortDate(st.start))}</span><span>${plural(st.days, 'day')} to go</span></p>` : `<button class="mnlink" ${mnGo('money/networth', '', 'fset')}>Set your payday to count until payday ›</button>`}
@@ -7403,7 +7407,7 @@ function mnPaidPanel() {
   const t = today(), tx = recs('ftx'), hid = moneyHidden(), m = v => hid ? '€•••' : eur(v);
   const paid = tx.filter(x => x.date >= addDays(t, -30) && x.date <= t && !fEveryday(x) && !fMoved(x) && !x.transfer).sort((a, b) => (b.date + fSeq(b)).localeCompare(a.date + fSeq(a))).slice(0, 8);
   const w0 = addDays(t, -6), w7 = tx.filter(x => x.date >= w0 && x.date <= t);
-  return MP('Recently paid', `<div class="mpair m3"><p><span>Bills paid, last 7 days</span><b>${m(fSum(w7.filter(x => !fEveryday(x) && !fMoved(x) && !x.transfer)))}</b></p><p><span>Money in, last 7 days</span><b class="mgood">${m(fSum(recs('fincome').filter(i => i.date >= w0 && i.date <= t && !i.transfer)))}</b></p><p><span>Last 30 days</span><b>${m(fSum(paid))}</b></p></div>${paid.length ? `<div class="mlist">${paid.map(x => `<button class="mup" data-act="open" data-id="${x.id}"><span class="mdate"><b>${fromISO(x.date).getDate()}</b>${esc(fromISO(x.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><span class="lmain"><b>${esc(x.name || 'Bill')}</b><span>${esc([x.category && L.byId[x.category] ? relName(x.category) : '', relDay(x.date)].filter(Boolean).join(' · '))}</span></span><b class="mamt">${m(num(x.amount))}</b></button>`).join('')}</div>` : quiet('Bills you pay show up here.')}`, '', 'paid');
+  return MP('Recently paid', `<div class="mpair m3"><p><span>Bills paid, last 7 days</span><b>${m(fSum(w7.filter(x => !fEveryday(x) && !fMoved(x) && !x.transfer)))}</b></p><p><span>Money in, last 7 days</span><b class="mgood">${m(fSum(recs('fincome').filter(i => i.date >= w0 && i.date <= t && !i.transfer)))}</b></p><p><span>Last 30 days</span><b>${m(fSum(paid))}</b></p></div>${paid.length ? `<div class="mlist">${paid.map(x => `<button class="mup" data-act="open" data-id="${x.id}"><span class="mdate"><b>${fromISO(x.date).getDate()}</b>${esc(fromISO(x.date).toLocaleDateString(LOCALE(), { month: 'short' }))}</span><span class="lmain"><b>${esc(x.name || 'Bill')}</b><span>${esc([x.category && L.byId[x.category] ? relName(x.category) : '', relDay(x.date)].filter(Boolean).join(' · '))}</span></span><b class="mamt">${m(num(x.amount))}</b></button>`).join('')}</div>` : quiet('Bills you pay show up here.')}`, '', 'paid');
 }
 // Spending: the last 7 days, the largest purchases and the shops where most goes this pay
 function mnBigPanel() {
@@ -7581,7 +7585,7 @@ function batchPool() {
 }
 // time for the session: all the hands-on time, plus the longest cooking that runs alongside
 const batchMins = rs => Math.round((rs.reduce((n, r) => n + (num(r.prep) || 20), 0) + Math.max(...rs.map(r => num(r.cook) || 30))) / 5) * 5;
-const longDay = d => fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+const longDay = d => fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'long' });
 function batchPlan() {
   const wk = weekMon(), st = (C.prefs().batch || {})[wk] || {};
   if (st.state === 'skip') return null;
@@ -7997,7 +8001,7 @@ function routinesPage(host) {
   setTimeout(() => { sugShift(); rtnMigrate().then(() => rtnRepairPlans()); }, 0);
   const area = L.rtnArea || '', off = L.rtnWk || 0, ws = addDays(weekMon(today()), 7 * off), rs = recs('rtn').filter(r => !area || r.area === area);
   const ideas = rtnIdeas(), sugN = sugsOf('rplan').filter(p => [].concat(p.dates || []).some(d => d >= ws && d <= addDays(ws, 6))).length, tpls = recs('rtpl');
-  const card = r => `<div class="rcard"><button type="button" class="rcm" data-rtnedit="${r.id}"><span class="rce">${rtnEmo(r)}</span><span class="rsm"><b>${esc(titleOf(r))}</b><small>${esc([r.area, plural([].concat(r.steps || []).length, 'step'), `±${rtnMins(r)} min`].join(' · '))}</small><small class="rsecs">${esc(rtnSecs(r.area).filter(s => [].concat(r.steps || []).some(x => (x.s || RTN_OTHER) === s)).join(' › '))}</small></span>${r.check ? '<span class="chip small on">Check this</span>' : ''}</button>
+  const card = r => `<div class="rcard"><button type="button" class="rcm" data-rtnedit="${r.id}"><span class="rce">${rtnEmo(r)}</span><span class="rsm"><b translate="no">${esc(titleOf(r))}</b><small>${esc([r.area, plural([].concat(r.steps || []).length, 'step'), `±${rtnMins(r)} min`].join(' · '))}</small><small class="rsecs">${esc(rtnSecs(r.area).filter(s => [].concat(r.steps || []).some(x => (x.s || RTN_OTHER) === s)).join(' › '))}</small></span>${r.check ? '<span class="chip small on">Check this</span>' : ''}</button>
     <div class="rcb"><button type="button" class="btn small primary" data-rtnrun="${r.id}">▶ Start</button><button type="button" class="btn small" data-rtnplan="${r.id}">📅 Plan</button><button type="button" class="btn small" data-rtndup="${r.id}">Duplicate</button></div></div>`;
   host.innerHTML = `<div class="viewhead"><h1>Routines</h1><span class="sub">Build, plan and copy</span><div class="spacer"></div><button class="btn primary" data-rtnnew>+ New routine</button></div>
     <div class="seg rareas" role="group" aria-label="Kind"><button type="button" data-rtnarea="" aria-pressed="${!area}">All</button>${RTN_AREAS.map(([a, e]) => `<button type="button" data-rtnarea="${a}" aria-pressed="${area === a}">${e} ${a}</button>`).join('')}</div>
@@ -8140,7 +8144,7 @@ function bodyCarePage(host) {
     <div class="rcb"><button type="button" class="btn small primary" data-bchead="${v.id}">New head fitted</button>${sp != null && sp <= 1 ? `<button type="button" class="btn small" data-bclist="${v.id}">Spare heads on my list</button>` : ''}</div></section>`; };
   const prodRow = b => `<button type="button" class="bcprod" data-act="open" data-id="${b.id}">${photoOf(b) || b.photo ? `<img src="${esc(C.photoURL(photoOf(b) || b.photo))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="rsic">${bodyEmo(b)}</span>`}<span class="rsm"><b>${esc(titleOf(b))}</b><small>${esc([b.bodyKind || b.type, b.brand, (b.opened || b.bought) && diffDays(b.opened || b.bought, t) <= 30 ? 'new' : ''].filter(Boolean).join(' · '))}</small></span>${b.low ? '<span class="chip small on">running low</span>' : ''}</button>`;
   const dn = dentistNext(), rev = toReview(types);
-  const next = [T !== 'Body' ? (dn.planned ? `<div class="trrow"><span>🦷 <b>${esc(titleOf(dn.planned))}</b><small>${esc(dayName(dn.planned.date))} ${esc(shortDate(dn.planned.date))}</small></span></div>` : `<div class="trrow"><span>🦷 <b>Dentist or hygienist</b><small>${dn.due ? (dn.due <= t ? 'check-up due now' : 'due ' + esc(fromISO(dn.due).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))) : 'every 6 months'}</small></span><button type="button" class="btn small" data-bcdent>Plan it</button></div>`) : '',
+  const next = [T !== 'Body' ? (dn.planned ? `<div class="trrow"><span>🦷 <b>${esc(titleOf(dn.planned))}</b><small>${esc(dayName(dn.planned.date))} ${esc(shortDate(dn.planned.date))}</small></span></div>` : `<div class="trrow"><span>🦷 <b>Dentist or hygienist</b><small>${dn.due ? (dn.due <= t ? 'check-up due now' : 'due ' + esc(fromISO(dn.due).toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))) : 'every 6 months'}</small></span><button type="button" class="btn small" data-bcdent>Plan it</button></div>`) : '',
     ...rev.map(b => `<div class="trrow"><span>⭐ <b>How do you like ${esc(titleOf(b))}?</b><small>${plural(diffDays(b.opened || b.bought, t), 'day')} in use</small></span><button type="button" class="btn small" data-act="open" data-id="${b.id}">Rate</button></div>`)].filter(Boolean);
   host.innerHTML = `<div class="viewhead"><h1>Teeth & body</h1><span class="sub">Body care and hygiene</span></div>
     <div class="seg" role="group" aria-label="Part">${[['Teeth', '🦷 Teeth'], ['Body', '🚿 Shower & body'], ['All', 'All']].map(([k, l]) => `<button type="button" data-bct="${k}" aria-pressed="${T === k}">${l}</button>`).join('')}</div>
@@ -8450,7 +8454,7 @@ function monthFill(fill) {
   const lead = (first.getDay() + 6) % 7, n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const cells = [...Array(lead).fill(''), ...Array.from({ length: n }, (_, i) => addDays(m0, i))];
   const away = meals.filter(x => x.away && x.date?.startsWith(m0.slice(0, 7))).length;
-  fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="mmonth" data-v="-1" aria-label="Previous month">${svg(P.left)}</button><b>${esc(fromISO(m0).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</b><button class="iconbtn" data-act="mmonth" data-v="1" aria-label="Next month">${svg(P.right)}</button>${mealCleanBtn()}</div>
+  fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="mmonth" data-v="-1" aria-label="Previous month">${svg(P.left)}</button><b>${esc(fromISO(m0).toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}</b><button class="iconbtn" data-act="mmonth" data-v="1" aria-label="Next month">${svg(P.right)}</button>${mealCleanBtn()}</div>
   <p class="lnone">Tap a day to mark the meals you eat out. ${away ? plural(away, 'meal') + ' away this month.' : ''}</p>
   <div class="mcal mealcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${cells.map(d => { if (!d) return '<span></span>'; const ms = meals.filter(x => x.date === d).sort((a, b) => MEALS.indexOf(a.slot) - MEALS.indexOf(b.slot));
     return `<button class="mday ${d < t ? 'past' : ''} ${d === t ? 'now' : ''} ${ms.some(x => x.away) ? 'away' : ''}" data-act="mday" data-v="${d}" aria-label="${esc(niceDate(d))}: ${esc(ms.map(x => x.slot + ' ' + titleOf(x)).join(', ') || 'nothing planned')}"><span>${fromISO(d).getDate()}</span>${ms.slice(0, 3).map(x => `<em class="${x.away ? 'aw' : ''}">${esc(x.away ? (x.slot || 'Meal').slice(0, 1) + ' · out' : titleOf(x))}</em>`).join('')}${ms.length > 3 ? `<em>+${ms.length - 3}</em>` : ''}</button>`; }).join('')}</div>`;
@@ -9415,7 +9419,7 @@ function drinkTotals(d = today()) {
 }
 const drinkOfOld = (d, k) => k === 'water' ? num(waterOn(d)?.glasses) || 0 : num(nlOn(d)?.[k]) || 0;
 async function legBump(drink, delta, d = today()) { const k = DK_LEG[drink]; if (!k) return; const v = Math.max(0, drinkOfOld(d, k) + delta); try { await drinkSet(d, k, v); } catch {} }
-const liters = ml => (Math.round(ml / 100) / 10).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const liters = ml => (Math.round(ml / 100) / 10).toLocaleString(LOCALE(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 async function drinkAdd(drink, ml) {
   const n = new Date(), t = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
   let id; try { id = await create('drinklog', { date: today(), time: t, drink, ml }); await legBump(drink, 1); } catch { C.toast('Could not save. Please try again.'); return; }
@@ -9608,7 +9612,7 @@ function ideaMoveBar() {
 function ideaMoveSheet() {
   const list = ideaMoveList(); if (!list.length) { C.toast('No content ideas here'); return; }
   const sh = C.sheet({ title: 'Move to Social › Ideas', body: `<p class="lnone">These look like content you want to make. Untick what is for yourself: it stays here.</p>
-    <div class="lrows" data-iml>${list.map(r => `<label class="lrow lbatch"><input type="checkbox" value="${r.id}" checked><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc(contentWhy(r))}</span></span></label>`).join('')}</div>`,
+    <div class="lrows" data-iml>${list.map(r => `<label class="lrow lbatch"><input type="checkbox" value="${r.id}" checked><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc(contentWhy(r))}</span></span></label>`).join('')}</div>`,
     foot: `<span class="busy" data-imm></span><div class="spacer"></div><button class="btn" data-close>Close</button><button class="btn primary" data-imok>Move ${list.length} to Social</button>` });
   const ok = sh.querySelector('[data-imok]'), ticked = () => [...sh.querySelectorAll('[data-iml] input:checked')].map(i => i.value);
   sh.querySelector('[data-iml]').addEventListener('change', () => { const n = ticked().length; ok.textContent = n ? `Move ${n} to Social` : 'Keep them here'; });
@@ -9679,7 +9683,7 @@ function socialFeed(host) {
   if (pn) { host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">${last ? `Pinterest · synced ${esc(relDay(iso(new Date(last))))}` : 'Pinterest'}</span></div><div class="feedbar">${nets}${refresh}</div>${warn}${pinFeedHTML()}`; return; }
   const all = feedList(net), list = tab === 'reels' && !tt ? all.filter(isReel) : all, hl = sortList(recs('highlights'), KINDS.highlights, 'order');
   const ph = (path, cls) => path ? `<img class="${cls}" referrerpolicy="no-referrer" src="${esc(C.photoURL(path))}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : '';
-  const stat = (n, l) => `<div class="igstat"><b>${n == null || n === '' ? '–' : (num(n) || 0).toLocaleString('en-GB')}</b><span>${l}</span></div>`;
+  const stat = (n, l) => `<div class="igstat"><b>${n == null || n === '' ? '–' : (num(n) || 0).toLocaleString(LOCALE())}</b><span>${l}</span></div>`;
   host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">Drag tiles to plan how your profile looks${last ? ` · synced ${esc(relDay(iso(new Date(last))))}` : ''}</span><div class="spacer"></div>${tt && !last ? '<button class="btn small primary" data-act="ttconnect">Connect TikTok</button>' : `${tt ? '<button class="chip link" data-act="ttconnect">Reconnect TikTok</button>' : ''}`}<button class="btn small" data-act="new" data-v="highlights">+ Highlight</button><button class="btn small primary" data-act="feednew">+ Post</button></div><div class="feedbar">${nets}${refresh}</div>${warn}
   <section class="igphone">
     <div class="ighead"><button class="igav" data-act="${acc ? 'open' : 'feedacc'}" ${acc ? `data-id="${acc.id}"` : ''} aria-label="Edit profile">${ph(acc?.avatar, '') || `<span>${esc((acc?.handle || 'A').replace('@', '').slice(0, 1).toUpperCase())}</span>`}</button>
@@ -9924,7 +9928,7 @@ function momentStory() {
   const byM = new Map(); for (const m of l) { const k = String(m.date).slice(0, 7); byM.set(k, [...(byM.get(k) || []), m]); }
   const photos = l.filter(m => m.photo).length;
   const cards = [`<div class="mscard intro"><span class="memo">✨</span><h2>Your ${y}</h2><p>${plural(l.length, 'moment')} in your jar${photos ? `, ${plural(photos, 'photo')}` : ''}.</p><small>Tap to go on</small></div>`,
-    ...[...byM].map(([k, ms]) => `<div class="mscard"><h2>${esc(fromISO(k + '-01').toLocaleDateString('en-GB', { month: 'long' }))}</h2><small>${plural(ms.length, 'moment')}</small><div class="msgrid n${Math.min(ms.length, 4)}">${ms.slice(0, 6).map(m => `<figure>${m.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(m.photo))}" alt="" onerror="this.remove()">` : ''}<figcaption><b>${esc(m.text || '✨')}</b><small>${esc(shortDate(m.date))}</small></figcaption></figure>`).join('')}</div>${ms.length > 6 ? `<p>and ${plural(ms.length - 6, 'more')}</p>` : ''}</div>`),
+    ...[...byM].map(([k, ms]) => `<div class="mscard"><h2>${esc(fromISO(k + '-01').toLocaleDateString(LOCALE(), { month: 'long' }))}</h2><small>${plural(ms.length, 'moment')}</small><div class="msgrid n${Math.min(ms.length, 4)}">${ms.slice(0, 6).map(m => `<figure>${m.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(m.photo))}" alt="" onerror="this.remove()">` : ''}<figcaption><b>${esc(m.text || '✨')}</b><small>${esc(shortDate(m.date))}</small></figcaption></figure>`).join('')}</div>${ms.length > 6 ? `<p>and ${plural(ms.length - 6, 'more')}</p>` : ''}</div>`),
     `<div class="mscard outro"><span class="memo">💛</span><h2>What a year</h2><p>Keep saving the small things. They are the year.</p><button class="btn primary" data-msclose>Close</button></div>`];
   let i = 0; const el = document.createElement('div'); el.className = 'mystory'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Your ${y}`);
   const draw = () => { el.innerHTML = `<div class="msbars">${cards.map((c, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div><button class="iconbtn msx" data-msclose aria-label="Close">${svg(P.x)}</button>${cards[i]}<button class="msnav prev" data-msgo="-1" aria-label="Back"></button><button class="msnav next" data-msgo="1" aria-label="Next"></button>`; };
@@ -9991,7 +9995,7 @@ const vHBars = (rows, { fmt = fEur0, color = 'var(--c1)', max } = {}) => {
   return `<div class="vhbars">${rows.map(r => `<div class="vhrow" title="${esc(`${r.label}: ${fmt(r.v)}${r.sub ? ' · ' + r.sub : ''}`)}"><span class="vhl"><b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><svg width="100%" height="12" aria-hidden="true"><rect x="0" y="1" width="${Math.max(r.v > 0 ? 1.5 : 0, 100 * r.v / m).toFixed(2)}%" height="10" rx="4" fill="${r.color || color}"/></svg><b class="vhv">${fmt(r.v)}</b></div>`).join('')}</div>`;
 };
 // the last n months as { key, label }
-const lastMonths = (n = 12) => { const d = new Date(), out = []; for (let k = n - 1; k >= 0; k--) { const m = new Date(d.getFullYear(), d.getMonth() - k, 1); out.push({ key: iso(m).slice(0, 7), label: m.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3), title: String(m.getFullYear()) }); } return out; };
+const lastMonths = (n = 12) => { const d = new Date(), out = []; for (let k = n - 1; k >= 0; k--) { const m = new Date(d.getFullYear(), d.getMonth() - k, 1); out.push({ key: iso(m).slice(0, 7), label: m.toLocaleDateString(LOCALE(), { month: 'short' }).slice(0, 3), title: String(m.getFullYear()) }); } return out; };
 
 /* ---------- wishlists ----------
    Every wish in the app, wherever it lives: the master list here plus the wishlists of the closet, beauty,
@@ -10233,7 +10237,7 @@ function wishToday(host) {
     ${panel('How long on the list', ages)}
   </div>
   <div class="mrow2 wrow2">${panel('Bought and let go', flow)}${panel('Priority and budget', prio)}</div>
-  <div class="wrow2">${panel(`This month, ${new Date().toLocaleDateString('en-GB', { month: 'long' })}`, wishReview(today().slice(0, 7), 'this month'), ['money/reviews', 'Monthly reviews'])}</div>
+  <div class="wrow2">${panel(`This month, ${new Date().toLocaleDateString(LOCALE(), { month: 'long' })}`, wishReview(today().slice(0, 7), 'this month'), ['money/reviews', 'Monthly reviews'])}</div>
   <div class="wrow2">${panel('Brands and shops', bs)}</div>
   ${all.length ? `<button type="button" class="statslink wall" data-act="go" data-v="wish/master"><span>♡</span><b>All ${plural(all.length, 'wish', 'wishes')}</b><span class="spacer"></span><span aria-hidden="true">›</span></button>` : ''}`;
 }
@@ -10263,7 +10267,7 @@ function woCard(r) {
   return `<div class="wocard${live ? '' : ' gone'}" data-woq="${esc(q)}">
     <button type="button" class="wophoto" data-act="open" data-id="${r.id}" aria-label="${esc(titleOf(r))}">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${d ? `<span class="wobadge ${d.cls}">${esc(d.badge)}</span>` : ''}${r.planBuy && live ? `<span class="woplan">${svg(P.calendar)}${esc(shortDate(r.planBuy))}</span>` : ''}</button>
     <button type="button" class="wofav" data-act="wofav" data-id="${r.id}" aria-pressed="${!!r.fav}" aria-label="${r.fav ? 'Remove from favourites' : 'Favourite'}">${svg(P.heart)}</button>
-    <button type="button" class="wometa" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc([r.shop || r.brand, p ? eur(p) : ''].filter(Boolean).join(' · '))}</span>${d ? `<span class="woline ${d.cls}">${esc(d.line)}</span>` : ''}${tag}</button></div>`;
+    <button type="button" class="wometa" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc([r.shop || r.brand, p ? eur(p) : ''].filter(Boolean).join(' · '))}</span>${d ? `<span class="woline ${d.cls}">${esc(d.line)}</span>` : ''}${tag}</button></div>`;
 }
 const woOrder = (l, s) => [...l].sort(s === 'rank' ? (a, b) => (num(a.rank) || 999) - (num(b.rank) || 999) || woSince(b).localeCompare(woSince(a)) : s === 'old' ? (a, b) => (woSince(a) || '9').localeCompare(woSince(b) || '9') : s === 'price' ? (a, b) => (num(b.price) || 0) - (num(a.price) || 0) : s === 'drop' ? (a, b) => (woDrop(b) ? 1 : 0) - (woDrop(a) ? 1 : 0) || woSince(b).localeCompare(woSince(a)) : (a, b) => woSince(b).localeCompare(woSince(a)) || (b.created || 0) - (a.created || 0));
 // the other list as a card with a few photos: from clothes to the rest and back
@@ -10340,7 +10344,7 @@ function choreWeekFill(fill) {
   const days = [...Array(7)].map((_, i) => addDays(today(), i)), view = ingViewOf('choreView', 'day'), all = recs('chores');
   const plan = days.map(d => [d, all.filter(r => choreWeek(r, days).includes(d))]), mins = l => l.reduce((n, r) => n + (num(r.mins) || 10), 0);
   const pick = L.chorePick, chip = (r, d) => `<button class="cwchip ${pick === r.id ? 'on' : ''} ${r.last === d ? 'done' : ''}" draggable="true" data-cwid="${r.id}" data-cwfrom="${d}"><span>${roomEmo([].concat(r.space || [])[0])}</span><b>${esc(r.name || 'Chore')}</b><small>${num(r.mins) || 10}′</small></button>`;
-  const dayName = d => d === today() ? 'Today' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
+  const dayName = d => d === today() ? 'Today' : fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric' });
   const seg = ingViewSeg('choreView', view, [['day', 'By day'], ['room', 'By room']]);
   if (view === 'room') {
     const rooms = new Map(); for (const [d, l] of plan) for (const r of l) { const k = [].concat(r.space || ['Hele huis'])[0]; if (!rooms.has(k)) rooms.set(k, []); rooms.get(k).push([r, d]); }
@@ -10505,7 +10509,7 @@ function invAnalysis(fill) {
   const usedSaved = done.filter(r => r.chosen && L.byId[r.chosen]?.used && invBudget(r) != null && num(r.price) != null).reduce((n, r) => n + Math.max(0, invBudget(r) - num(r.price)), 0);
   const rooms = [...new Set(l.map(r => r.room || 'Overig'))].sort((a, b) => ROOMS.indexOf(a) - ROOMS.indexOf(b));
   const bar = (a, b) => `<div class="dbar"><i style="width:${b ? Math.min(100, 100 * a / b) : 0}%"></i></div>`;
-  const monthName = fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const monthName = fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' });
   fill.innerHTML = `${!l.length ? invEmpty() : ''}<div class="tiles">${fTile('Still needed', fEur0(toGo), noBudget ? `${plural(noBudget, 'thing', 'things')} without a budget` : 'everything has a budget')}${fTile('Already spent', fEur0(spent), `${done.length} of ${l.length} products bought`)}${fTile('Save per month', fEur0(perMonth), `until ${monthName}${saved ? `, ${eur(saved)} already saved` : ''}`)}${fTile('Budget vs paid', (over > 0 ? '+' : over < 0 ? '−' : '') + fEur0(Math.abs(over)), over > 0 ? 'over budget on what you bought' : over < 0 ? 'under budget on what you bought' : diff.length ? 'exactly on budget' : 'nothing bought with a budget yet')}</div>
   <div class="panels">
     ${panel('By room', `<div class="lrows">${rooms.map(room => { const rs = l.filter(r => (r.room || 'Overig') === room), d = rs.filter(r => invStatus(r) === 'Gekocht'); return `<div class="lrow iroom"><span class="lmain"><b>${esc(room)}</b><span>${d.length} of ${rs.length} bought · ${eur(invSum(d, 'price'))} paid · ${eur(rs.filter(r => INV_WANT.includes(invStatus(r))).reduce((n, r) => n + (invBudget(r) || 0), 0))} still needed</span>${bar(d.length, rs.length)}</span></div>`; }).join('')}</div>`)}
@@ -10533,7 +10537,7 @@ const rdhRoomIc = rm => svg(IC[(RDH_ROOM_IC.find(([re]) => re.test(rm || '')) ||
 const rdhOpen = (t = today()) => recs('chores').filter(c => c.last !== t && choreDue(c) <= t);
 const rdhNow = (t = today()) => rdhOpen(t).sort((a, b) => hmOver(b, t) - hmOver(a, t) || hmMinsOf(a) - hmMinsOf(b))[0] || null;
 const rdhAgo = d => { const n = diffDays(d, today()); return n >= 60 ? plural(Math.round(n / 30.4), 'month') : n >= 14 ? plural(Math.round(n / 7), 'week') : plural(n, 'day'); };
-const rdhDay = d => fromISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const rdhDay = d => fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short' });
 const rdhNum = (v, l, go) => `<button type="button" class="rd-num" data-act="go" data-v="${go}"><b>${v}</b><small>${esc(l)}</small></button>`;
 function rdhNums(t) {
   const open = rdhOpen(t), wk = weekMon(t), days = diffDays(wk, t) + 1;
@@ -10675,7 +10679,7 @@ function hmDryDays(t = today()) {
     if (!rain && (wind == null || wind >= 10) && (w.hi >= 10 || sunny)) out.push({ d, w, sunny, wind, score: (wind || 10) + w.hi + (sunny ? 5 : 0) - (w.p || 0) / 10 }); }
   return out.sort((a, b) => b.score - a.score);
 }
-const hmDayWord = d => d === today() ? 'Today' : d === addDays(today(), 1) ? 'Tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+const hmDayWord = d => d === today() ? 'Today' : d === addDays(today(), 1) ? 'Tomorrow' : fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'long' });
 const HM_BED_RE = /bedding|bed ?sheets|change the bed|beddengoed|lakens|bed verschonen|bed verschonen/i;
 function hmBedding() {
   const c = recs('chores').find(x => HM_BED_RE.test(x.name || '')), t = today();
@@ -10769,7 +10773,7 @@ function hmDeclutterCard() {
   const sell = all.filter(r => r.what === 'sell' && !r.sold).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const head = todays.length ? `<p class="hmbig">✓ Today: ${esc(todays.map(titleOf).join(', '))}</p>` : `<p class="lnone">One thing out of the house each day. It adds up.</p>`;
   const nums = `<div class="hmnums"><div><b>${month.length}</b><small>this month</small></div><div><b>${esc(fEur0(earned))}</b><small>from selling</small></div><div><b>${sell.length}</b><small>to sell</small></div></div>`;
-  const list = sell.length ? `<p class="dsub">Sell list</p><div class="hmrows">${sell.slice(0, 5).map(r => `<div class="hmrow"><button class="hmmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${num(r.price) ? esc(eur(num(r.price))) : 'no price yet'} · since ${esc(shortDate(r.date))}</small></button><button class="btn small" data-hmsold="${r.id}">Sold ✓</button></div>`).join('')}</div>` : '';
+  const list = sell.length ? `<p class="dsub">Sell list</p><div class="hmrows">${sell.slice(0, 5).map(r => `<div class="hmrow"><button class="hmmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><small>${num(r.price) ? esc(eur(num(r.price))) : 'no price yet'} · since ${esc(shortDate(r.date))}</small></button><button class="btn small" data-hmsold="${r.id}">Sold ✓</button></div>`).join('')}</div>` : '';
   return hmCard('hmdecl', '📦 One thing a day', head + nums + `<div class="hmfoot"><span class="spacer"></span><button class="btn small primary" data-hmdecl>+ Add today's thing</button></div>` + list);
 }
 function hmDeclSheet() {
@@ -10934,7 +10938,7 @@ function rdsBest() {
 }
 function rdsNums() {
   const posted = rdsPosted(), last = posted.filter(p => num(p.likes) != null).slice(0, 10), avg = last.length ? Math.round(last.reduce((n, p) => n + num(p.likes), 0) / last.length) : null, best = rdsBest();
-  return `<div class="rd-nums">${rdhNum(posted.length.toLocaleString('en-GB'), posted.length === 1 ? 'post' : 'posts', 'social/feed')}${rdhNum(avg == null ? '–' : avg.toLocaleString('en-GB'), `avg likes · last ${last.length || 10}`, 'social/insights')}${rdhNum(best || '–', 'your best time', 'social/insights')}</div>`;
+  return `<div class="rd-nums">${rdhNum(posted.length.toLocaleString(LOCALE()), posted.length === 1 ? 'post' : 'posts', 'social/feed')}${rdhNum(avg == null ? '–' : avg.toLocaleString(LOCALE()), `avg likes · last ${last.length || 10}`, 'social/insights')}${rdhNum(best || '–', 'your best time', 'social/insights')}</div>`;
 }
 function rdsNextOf(t = today()) {
   const open = recs('posts').filter(p => p.stage !== 'Posted');
@@ -10961,7 +10965,7 @@ function rdsPipe(t) {
   const fd = posts.filter(p => p.stage !== 'Posted' && p.filmOn && p.filmOn >= t).sort((a, b) => a.filmOn.localeCompare(b.filmOn))[0];
   const st = [['Idea', IC.bulb, ideas.length, names(ideas) || 'save an idea', 'social/ideas', 'var(--rdh-amber)'], ['Script', P.pen, script.length, names(script) || 'nothing to write', 'social/posts', 'var(--rds-rose)'],
     ['Film', IC.video, film.length, fd ? `film day ${dayName(fd.filmOn)}` : names(film) || 'nothing to film', 'social/posts', 'var(--rds-violet)'], ['Posted', P.check, posted.length, posted[0] ? `last: ${relDay(posted[0].date)}` : 'nothing yet', 'social/feed', 'var(--rd-ok)']];
-  return `<div class="rd-lab"><span>Pipeline</span><button type="button" data-act="go" data-v="social/posts">Board ›</button></div><div class="rds-pipe">${st.map(([l, ic, n, sub, go, col]) => `<button type="button" class="rds-pc" data-act="go" data-v="${go}" style="--c:${col}"><span class="rds-ph">${svg(ic)}${l}</span><b>${n.toLocaleString('en-GB')}</b><i></i><small>${esc(sub)}</small></button>`).join('')}</div>`;
+  return `<div class="rd-lab"><span>Pipeline</span><button type="button" data-act="go" data-v="social/posts">Board ›</button></div><div class="rds-pipe">${st.map(([l, ic, n, sub, go, col]) => `<button type="button" class="rds-pc" data-act="go" data-v="${go}" style="--c:${col}"><span class="rds-ph">${svg(ic)}${l}</span><b>${n.toLocaleString(LOCALE())}</b><i></i><small>${esc(sub)}</small></button>`).join('')}</div>`;
 }
 function rdsWeek(t) {
   const wk = weekMon(t), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), posts = recs('posts');
@@ -11016,7 +11020,7 @@ function socialToday(host) {
   <div class="rds-id">${rdsIdeas(nx.idea ? nx.p?.id : '')}</div><div class="rds-ls">${rdsLast()}</div></div>
   <div class="rd-lab rds-morelab" data-rdmore><span>More for your content</span></div>
   <div class="tiles lt3"><div class="tile tlink"${goAttr('social/plan')}><div class="k">This week</div><div class="v">${week.length}</div><div class="h">${posted} posted</div></div>
-    ${accs.slice(0, 2).map(a => `<div class="tile tlink"${goAttr('social/insights')}><div class="k">${esc(a.platform || 'Account')}</div><div class="v">${(num(a.followers) || 0).toLocaleString('en-GB')}</div><div class="h">followers${a.freq ? ' · ' + esc(a.freq) : ''}</div></div>`).join('') || '<div class="tile tlink" data-act="go" data-v="social/brand" role="link" tabindex="0"><div class="k">Followers</div><div class="v">–</div><div class="h">add your accounts under Brand</div></div>'}</div>
+    ${accs.slice(0, 2).map(a => `<div class="tile tlink"${goAttr('social/insights')}><div class="k">${esc(a.platform || 'Account')}</div><div class="v">${(num(a.followers) || 0).toLocaleString(LOCALE())}</div><div class="h">followers${a.freq ? ' · ' + esc(a.freq) : ''}</div></div>`).join('') || '<div class="tile tlink" data-act="go" data-v="social/brand" role="link" tabindex="0"><div class="k">Followers</div><div class="v">–</div><div class="h">add your accounts under Brand</div></div>'}</div>
   <div class="panels rds-panels">
     ${panel('Tasks', due.length || nextTasks.length ? `${due.length ? `<div class="lrows">${due.map(row).join('')}</div>` : quiet('Nothing due today.')}${nextTasks.length ? `<p class="dsub">Next</p><div class="lrows">${nextTasks.map(row).join('')}</div>` : ''}` : `${quiet('No open tasks with a date.')}<button class="btn small" data-act="new" data-v="tasks">Add a task</button>`, ['social/tasks', 'All tasks'])}
     ${projs.length ? panel('Projects', `<div class="lrows">${projs.slice(0, 5).map(pbar).join('')}</div>`, ['social/projects', 'All projects']) : ''}
@@ -11107,7 +11111,7 @@ function bodyTop() {
 
 /* ---------- overview helpers ---------- */
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const head = title => `<div class="viewhead"><h1>${esc(title)}</h1><span class="sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>`;
+const head = title => `<div class="viewhead"><h1>${esc(title)}</h1><span class="sub">${new Date().toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>`;
 const dataTools = () => `<div class="ltools"><button class="chip link" data-act="export">Back up these lists</button></div>`;
 
 /* ---------- editing a record ---------- */
@@ -11161,9 +11165,9 @@ const sortOpts = (kind, f, opts) => optCfg(kind, f.k).list || ORDERED.has(f.k) ?
    counts with − and +, times as Morning, Afternoon and Evening, colours as dots. Each keeps a real input that
    carries the value (id, data-k and other attributes), so the save code around it keeps working. */
 const VF_ISO = /^\d{4}-\d{2}-\d{2}$/;
-const vfDay = s => fromISO(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + (s.slice(0, 4) !== today().slice(0, 4) ? ' ' + s.slice(0, 4) : '');
+const vfDay = s => fromISO(s).toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' }) + (s.slice(0, 4) !== today().slice(0, 4) ? ' ' + s.slice(0, 4) : '');
 const vfRel = s => { const n = diffDays(today(), s), a = Math.abs(n); if (a < 14) return relDay(s); const t = a < 60 ? plural(Math.round(a / 7), 'week') : a < 548 ? plural(Math.round(a / 30.4), 'month') : plural(Math.round(a / 365), 'year'); return n > 0 ? 'in ' + t : t + ' ago'; };
-const vdInner = (v, ph) => VF_ISO.test(v || '') ? `<span class="vdcal" aria-hidden="true"><small>${fromISO(v).toLocaleDateString('en-GB', { month: 'short' })}</small><b>${+v.slice(8, 10)}</b></span><span class="vdtxt"><b>${esc(vfDay(v))}</b><small>${esc(vfRel(v))}</small></span><span class="vdchev" aria-hidden="true">▾</span>`
+const vdInner = (v, ph) => VF_ISO.test(v || '') ? `<span class="vdcal" aria-hidden="true"><small>${fromISO(v).toLocaleDateString(LOCALE(), { month: 'short' })}</small><b>${+v.slice(8, 10)}</b></span><span class="vdtxt"><b>${esc(vfDay(v))}</b><small>${esc(vfRel(v))}</small></span><span class="vdchev" aria-hidden="true">▾</span>`
   : `<span class="vdplus" aria-hidden="true">+</span><span class="vdtxt"><b>${esc(ph || 'Add a date')}</b></span>`;
 // one date tile; attrs go on the hidden input that holds the value (YYYY-MM-DD)
 function dateTileHTML({ id = '', k = '', value = '', attrs = '', ph = 'Add a date', label = '' } = {}) {
@@ -11184,7 +11188,7 @@ function vdPop(box) {
   const cells = [...Array(lead).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'); return `<button type="button" class="${d === t ? 'tdy' : ''}" data-vdday="${d}" aria-pressed="${d === v}"${vdOk(inp, d) ? '' : ' disabled'} aria-label="${esc(vfDay(d))}">${i + 1}</button>`; })];
   while (cells.length % 7) cells.push('<span></span>');
   box.querySelector('.vdpop').innerHTML = `<div class="vdquick">${q.map(([l, d]) => `<button type="button" class="chip" data-vdday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}${v ? '<button type="button" class="chip ghost" data-vdday="">Clear</button>' : ''}</div>
-    <div class="vdmonth"><button type="button" class="iconbtn" data-vdm="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" class="iconbtn" data-vdm="1" aria-label="Next month">›</button></div>
+    <div class="vdmonth"><button type="button" class="iconbtn" data-vdm="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' })}</b><button type="button" class="iconbtn" data-vdm="1" aria-label="Next month">›</button></div>
     <div class="vdgrid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<i>${x}</i>`).join('')}${cells.join('')}</div>`;
 }
 const vfFire = inp => { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -11421,7 +11425,7 @@ const FX_FUT = /expir|best|\bdue\b|until|\bend\b|pay ?by|trial|remind|deadline|\
 const fxQuick = f => FX_FUT.test(norm(`${f.k} ${f.label}`).replace(/([a-z])([A-Z])/g, '$1 $2')) ? 'future' : 'today';
 const fxdView = (v, label, q) => {
   const t = today(), chips = q === 'future' ? [['Today', t], ['+1 week', addDays(t, 7)]] : v ? [] : [['Today', t]];
-  const cal = v ? `<span class="fxd-cal"><i>${esc(fromISO(v).toLocaleDateString('en-GB', { month: 'short' }).toUpperCase())}</i><b>${+v.slice(8, 10)}</b></span>` : `<span class="fxd-cal none"><i></i><b>${svg(IC.calendar)}</b></span>`;
+  const cal = v ? `<span class="fxd-cal"><i>${esc(fromISO(v).toLocaleDateString(LOCALE(), { month: 'short' }).toUpperCase())}</i><b>${+v.slice(8, 10)}</b></span>` : `<span class="fxd-cal none"><i></i><b>${svg(IC.calendar)}</b></span>`;
   return `${cal}<span class="fxd-t">${label ? `<em>${esc(label)}</em>` : ''}<b>${v ? esc(vfDay(v)) : 'Pick a date'}</b></span>${chips.length ? `<span class="fxd-q">${chips.map(([l, d]) => `<button type="button" class="fxd-chip" data-fxday="${d}" aria-pressed="${d === v}">${l}</button>`).join('')}</span>` : ''}`;
 };
 function fxDateHTML({ id = '', k = '', value = '', label = '', quick = 'today', attrs = '' } = {}) {
@@ -11598,7 +11602,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-mic]'); if (!b) return; e.preventDefault();
   if (micRec) { micRec.stop(); return; }
   const ta = b.parentElement.querySelector('textarea'); if (!ta) return; const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const r = micRec = new SR(); r.lang = navigator.language?.startsWith('en') ? 'en-GB' : 'nl-NL'; r.interimResults = true; r.continuous = true;
+  const r = micRec = new SR(); r.lang = window.LANG === 'nl' ? 'nl-NL' : window.LANG === 'en' ? 'en-GB' : navigator.language?.startsWith('en') ? 'en-GB' : 'nl-NL'; r.interimResults = true; r.continuous = true;
   const base = ta.value ? ta.value.replace(/\s*$/, ' ') : ''; b.classList.add('on');
   r.onresult = ev => { let t = ''; for (const x of ev.results) t += x[0].transcript; ta.value = base + t; ta.dispatchEvent(new Event('input', { bubbles: true })); };
   r.onend = r.onerror = () => { micRec = null; b.classList.remove('on'); };
@@ -12258,7 +12262,7 @@ const BANK_GRAD = [[/ing\b/, '#ff8a00,#ff5e3a'], [/rabo/, '#0a3a8c,#ff7a00'], [/
 const bankGrad = a => (BANK_GRAD.find(([re]) => re.test(norm((a?.name || '') + ' ' + (a?.bank || ''))))?.[1]) || '#6b3f22,#a8673d';
 function payCard(r) {
   const accs = fAccs().filter(a => !a.archived), cur = L.byId[r.account], cats = recs('fcats').filter(c => !c.nospend).sort((a, b) => (r.category === b.id) - (r.category === a.id) || (num(b.budget) || 0) - (num(a.budget) || 0)).slice(0, 8);
-  const t = r.created ? new Date(r.created) : null, time = t ? t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  const t = r.created ? new Date(r.created) : null, time = t ? t.toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' }) : '';
   const order = cur ? [cur, ...accs.filter(a => a.id !== cur.id)] : accs;
   const stack = order.slice(0, 3).map((a, i) => `<button type="button" class="pccard${i ? ' back' : ''}" data-act="payacc" data-id="${r.id}" data-v="${a.id}" style="--g:${bankGrad(a)};--i:${i}" aria-label="Paid with ${esc(a.name)}"><b>${esc(a.name)}</b><small>${i ? 'Tap to switch' : r.card ? esc(r.card) : 'Paid with this'}</small></button>`).reverse().join('');
   const shop = shopOfTx(r.name) || r.name || 'Purchase', items = [].concat(r.items || []);
@@ -12412,7 +12416,7 @@ function learnCard() {
   const r = learnPick(); if (!r) return '';
   const sun = fromISO(today()).getDay() === 0, picks = sun ? [0, 1, 2, 3, 4, 5].map(k => learnPick(today(), k)).filter((x, i, a) => x && a.findIndex(y => learnArea(y) === learnArea(x)) === i).slice(0, 3) : [];
   const done = (learnLog()[today()] || []).includes(r.id), tk = takeOf(r);
-  return `<section class="panel tblk learncard"><div class="lchead"><small>📖 Today’s read${r.mins ? ` · ${r.mins} min` : ''} · ${esc(learnArea(r))}</small>${learnDots()}</div><b>${esc(titleOf(r))}</b>${r.notes ? `<small class="lcnote">${esc(String(r.notes).slice(0, 140))}</small>` : ''}
+  return `<section class="panel tblk learncard"><div class="lchead"><small>📖 Today’s read${r.mins ? ` · ${r.mins} min` : ''} · ${esc(learnArea(r))}</small>${learnDots()}</div><b translate="no">${esc(titleOf(r))}</b>${r.notes ? `<small class="lcnote">${esc(String(r.notes).slice(0, 140))}</small>` : ''}
     <div class="dbtns">${r.url ? `<a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener" data-learnread="${r.id}">${done ? '✓ Read' : 'Read'}</a>` : `<button class="btn small" data-learnread="${r.id}">${done ? '✓ Done' : 'Done'}</button>`}${tk.length ? `<button class="btn small" data-learncards="${r.id}">${tk.length} cards</button>` : ''}<button class="chip link" data-learnlater>Later</button></div>
     ${picks.length ? `<div class="lcsun"><small>☕ Sunday slow read</small>${picks.map(p => `<a class="trow" href="${esc(p.url || '#')}" target="_blank" rel="noopener" data-learnread="${p.id}"><span>${esc(learnArea(p))} · ${esc(titleOf(p))}</span><span class="muted">${p.mins ? p.mins + ' min' : ''}</span></a>`).join('')}</div>` : ''}</section>`;
 }
@@ -12469,7 +12473,7 @@ if (typeof document !== 'undefined') { let ft = 0; new MutationObserver(() => { 
 function plantsTop() {
   const t = today(), due = recs('plants').filter(r => plantDue(r) && plantDue(r) <= t).sort((a, b) => plantDue(a).localeCompare(plantDue(b)));
   if (!due.length) return recs('plants').length ? `<div class="ptop ok"><b>💧 All plants are fine today</b></div>` : '';
-  return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b>${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
+  return `<section class="panel ptop"><div class="lph3"><h3 class="mh">Water today</h3><button class="btn small primary" data-act="waterall">💧 Water all</button></div><div class="ptiles">${due.map(r => { const ph = photoOf(r), late = diffDays(plantDue(r), t); return `<button class="ptile" data-act="waterone" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">🪴</span>`}<b translate="no">${esc(titleOf(r))}</b><small>${late > 0 ? `late ${plural(late, 'day')}` : 'today'}</small></button>`; }).join('')}</div></section>`;
 }
 /* the next time a gift date comes round: a birthday is saved with the birth year, so it rolls to this or next year
    (from `from` on); 29 February lands on the 28th in other years. Any other occasion keeps its own date. */
@@ -12664,7 +12668,7 @@ async function makeReport(type, from, to, key) {
   const pf = type === 'week' ? addDays(from, -7) : addMonths(from, -1).slice(0, 8) + '01', pt = type === 'week' ? addDays(from, -1) : addDays(from, -1);
   const secs = repSections(from, to), prev = repSections(pf, pt);
   for (const sec of secs) for (const st of sec.stats) st.prev = prev.find(x => x.k === sec.k)?.stats.find(x => x.label === st.label)?.v ?? null;
-  const name = type === 'week' ? `Week ${niceDate(from)} to ${niceDate(to)}` : fromISO(from).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const name = type === 'week' ? `Week ${niceDate(from)} to ${niceDate(to)}` : fromISO(from).toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' });
   const old = recs('reports').find(r => r.key === key);
   const data = { name, type, key, from, to, made: today(), v: REP_V, secs, ...repInsights(secs, prev), extra: WK(from).extra || '', ...(old?.note ? { note: old.note } : {}) };
   if (old) await put('reports', old.id, { ...dataOf(old), ...data }); else await create('reports', data);
@@ -12922,7 +12926,7 @@ const checkBtn = (key, label) => `<button class="btn small primary" data-act="ch
 // the usual suspects first: basics, what you marked before, what you bought in the last two months
 const usual = r => !!r.staple || !!r.low || !!r.list || (r.bought && r.bought >= addDays(today(), -60)) || num(cntOf(r)) === 0;
 const thumb = r => { const p = photoOf(r); return p ? `<img class="wpthumb" referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="wpthumb wpinit">${esc((titleOf(r)[0] || '?').toUpperCase())}</span>`; };
-const stockRow = r => { const out = isOut(r), low = !!r.low && !out; return `<div class="lrow wprow">${thumb(r)}<span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([r.brand, r.variant].filter(Boolean).join(' · '))}</span></span>
+const stockRow = r => { const out = isOut(r), low = !!r.low && !out; return `<div class="lrow wprow">${thumb(r)}<span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc([r.brand, r.variant].filter(Boolean).join(' · '))}</span></span>
   <span class="wpbtns"><button class="chip ${low ? 'on' : ''}" data-wpmark="low" data-id="${r.id}" aria-pressed="${low}">Almost out</button><button class="chip ${out ? 'on' : ''}" data-wpmark="out" data-id="${r.id}" aria-pressed="${out}">Out</button></span></div>`; };
 function stockScreen([k, cat, label]) {
   const q = norm(L.wpQ || ''), key = k === 'ingredients' ? 'category' : 'type';
@@ -12946,7 +12950,7 @@ function weekStrip(wk, inner) {
 }
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
 // a tile to pick from, with photo or first letter
-const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b>${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
+const pickTile = (r, attr, sub, mark) => { const ph = photoOf(r); return `<button class="lcard wptile" ${attr}="${r.id}"><div class="lph">${phFill(r)}${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}${mark ? `<i class="lfav">${mark}</i>` : ''}</div><div class="meta"><b translate="no">${esc(titleOf(r))}</b><span>${esc(sub || '')}</span></div></button>`; };
 const pickFilters = (attr, cur, opts) => `<div class="lwrap">${opts.map(([v, l]) => `<button class="chip small ${cur === v ? 'on' : ''}" ${attr}="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 /* ---------- ingredient filter: only recipes with what you pick (rijst finds rice too) ---------- */
 const ING_SYN = { rijst: ['rice'], kip: ['chicken'], kipfilet: ['chicken breast'], ei: ['egg'], eieren: ['eggs', 'egg'], ui: ['onion'], uien: ['onions', 'onion'], knoflook: ['garlic'], tomaat: ['tomato'], tomaten: ['tomatoes', 'tomato'],
@@ -13354,7 +13358,7 @@ function wpBody(step, wk) {
       ${bills.length ? panel('Bills this week', `<div class="lrows">${bills.map(x => `<div class="lrow"><span class="lmain"><b>${esc(x.b.name)}</b><span>${esc(niceDate(x.d))}</span></span><span class="lside">${eur(num(x.b.amount))}</span></div>`).join('')}</div>`) : ''}
       ${panel('Last week', cats.length ? `<p class="lnone">You spent ${eur(tot)}.</p><div class="lrows">${cats.map(([c, v]) => `<div class="lrow"><span class="lmain"><b>${esc(c)}</b></span><span class="lside">${eur(v)}</span></div>`).join('')}</div>` : quiet('No purchases last week.'))}
       ${panel('Pots and goals', goals.length || pots.length ? `<div class="lrows">${goals.map(g => { const t = num(g.target) || 0, s = num(g.saved) || 0; return `<div class="lrow wpgoal"><span class="lmain"><b>${esc(titleOf(g))}</b><span>${eur(s)}${t ? ` of ${eur(t)} (${Math.round(100 * s / t)}%)` : ''}</span></span><input class="finp" inputmode="decimal" data-wpsave="${g.id}" placeholder="€ put aside"><button class="btn small" data-wpsavego="${g.id}">Add</button></div>`; }).join('')}${pots.map(a => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(a))}</b><span>${eur(fBalance(a) || 0)} of ${eur(num(a.potGoal))}</span></span></div>`).join('')}</div>` : quiet('No savings goals yet.'))}
-      ${panel('Wishlist check', wishReady.length ? `<p class="lnone">The wait is over for these. Still want them?</p><div class="lrows">${wishReady.slice(0, 8).map(r => `<div class="lrow wprow"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([r.brand, num(r.price) ? eur(num(r.price)) : ''].filter(Boolean).join(' · '))}</span></span><span class="wpbtns"><button class="chip ${r.planBuy ? 'on' : ''}" data-wpwish="buy" data-id="${r.id}" aria-pressed="${!!r.planBuy}">${r.planBuy ? `Buying ${esc(wdShort(r.planBuy))} ✓` : 'Buy this week'}</button><button class="chip" data-wpwish="wait" data-id="${r.id}">Wait a week</button><button class="chip" data-wpwish="drop" data-id="${r.id}">Let go</button></span></div>`).join('')}</div>${wishReady.length > 8 ? `<p class="lnone">And ${wishReady.length - 8} more. You see them here once you choose for these.</p>` : ''}` : quiet('Nothing on your wishlist is done waiting.'))}
+      ${panel('Wishlist check', wishReady.length ? `<p class="lnone">The wait is over for these. Still want them?</p><div class="lrows">${wishReady.slice(0, 8).map(r => `<div class="lrow wprow"><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc([r.brand, num(r.price) ? eur(num(r.price)) : ''].filter(Boolean).join(' · '))}</span></span><span class="wpbtns"><button class="chip ${r.planBuy ? 'on' : ''}" data-wpwish="buy" data-id="${r.id}" aria-pressed="${!!r.planBuy}">${r.planBuy ? `Buying ${esc(wdShort(r.planBuy))} ✓` : 'Buy this week'}</button><button class="chip" data-wpwish="wait" data-id="${r.id}">Wait a week</button><button class="chip" data-wpwish="drop" data-id="${r.id}">Let go</button></span></div>`).join('')}</div>${wishReady.length > 8 ? `<p class="lnone">And ${wishReady.length - 8} more. You see them here once you choose for these.</p>` : ''}` : quiet('Nothing on your wishlist is done waiting.'))}
       ${panel('✅ Your money check', `<p class="lnone">A few minutes each week keeps your money calm.</p>${MONEY_CHECK.map((x, i) => `<label class="settog setrow"><input type="checkbox" data-wpmc="${i}" ${W.mcheck.includes(i) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}<p class="lnone">🚫💸 ${noSpend().month} no-spend days this month · 💪 ${eur(recs('impulse').filter(r => r.bought !== 'Bought' && wpIn(r.date, addDays(wk, -7))).reduce((n, r) => n + (num(r.price) || 0), 0))} not spent on impulses last week</p>`)}
       `;
   }
@@ -13377,8 +13381,8 @@ function wpBody(step, wk) {
     const bins = binsIn(wk), pl = recs('plants').filter(r => plantDue(r) && plantDue(r) <= end);
     const hh = recs('ingredients').filter(r => HOUSE_CATS.includes(r.category) && (r.low || isOut(r) || usual(r)));
     return `${weekStrip(wk, d => `<span class="muted">${perDay(d) ? perDay(d) + ' min' : 'free'}</span>${bins.filter(b => b.date === d).map(b => `<span class="chip small">🗑 ${esc(b.name)}</span>`).join('')}<button class="chip small ${W.laundry.includes(d) ? 'on' : ''}" data-wplaundry="${d}">Laundry</button>`)}
-      ${panel('Chores', ch.length ? `<div class="lrows">${ch.map(r => `<div class="lrow wptodo"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([[].concat(r.space || []).join(', '), mins(r) + ' min'].join(' · '))}</span></span>${dayChips('data-wpchore', r.id, at(r), wk)}<span class="wpbtns"><button class="chip small" data-wpchoredone="${r.id}">Done</button><button class="chip small" data-wpchoreskip="${r.id}">Skip this week</button></span></div>`).join('')}</div>` : quiet('No chores due this week.'))}
-      ${pl.length ? panel('Plants', `<div class="lrows">${pl.map(r => `<div class="lrow"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc(r.location || '')}</span></span><span class="lside">${esc(shortDate(plantDue(r)))}</span></div>`).join('')}</div>`) : ''}
+      ${panel('Chores', ch.length ? `<div class="lrows">${ch.map(r => `<div class="lrow wptodo"><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc([[].concat(r.space || []).join(', '), mins(r) + ' min'].join(' · '))}</span></span>${dayChips('data-wpchore', r.id, at(r), wk)}<span class="wpbtns"><button class="chip small" data-wpchoredone="${r.id}">Done</button><button class="chip small" data-wpchoreskip="${r.id}">Skip this week</button></span></div>`).join('')}</div>` : quiet('No chores due this week.'))}
+      ${pl.length ? panel('Plants', `<div class="lrows">${pl.map(r => `<div class="lrow"><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc(r.location || '')}</span></span><span class="lside">${esc(shortDate(plantDue(r)))}</span></div>`).join('')}</div>`) : ''}
       ${panel('Household supplies', hh.length ? `<div class="lrows">${hh.map(stockRow).join('')}</div>` : quiet('Add cleaning things and toilet paper to your pantry under Huishouden to see them here.'))}
       ${WPCFG().bins.length ? '' : `<p class="lnone">Add your waste calendar in Settings › Plan my week.</p>`}`;
   }
@@ -13401,8 +13405,8 @@ function wpBody(step, wk) {
     const ideas = recs('cideas').filter(r => !['Dropped', 'Planned'].includes(r.status)).slice(0, 12), posts = recs('posts').filter(r => wpIn(r.date, wk));
     const away = (C.closetItems?.() || []).filter(i => ['Uitgeleend', 'Kleermaker', 'Stomerij'].includes(i.where));
     return `${panel('Outfits', days.length ? `<div class="lrows">${days.map(d => `<div class="lrow wptodo"><span class="lmain"><b>${esc(wdShort(d))} ${esc(shortDate(d))}</b><span>${esc([DAYTYPE_LABEL[dayType(d)], wxText(wxOn(d))].filter(Boolean).join(' · '))}</span></span><select class="finp wpsel" data-wpoutfit="${d}" aria-label="Outfit"><option value="">Pick an outfit</option>${outfits.map(o => `<option value="${o.id}" ${planned(d) === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>`).join('')}</div>${outfits.length ? '' : '<p class="lnone">Save outfits in your closet to pick them here.</p>'}` : quiet('No office days or appointments this week.'))}
-      ${panel('Posts this week', `${posts.length ? `<div class="lrows">${posts.map(r => `<button class="lrow" data-act="open" data-id="${r.id}"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([niceDate(r.date), r.stage].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : ''}
-        ${ideas.length ? `<p class="lnone">Put an idea on a day:</p><div class="lrows">${ideas.map(r => `<div class="lrow wptodo"><span class="lmain"><b>${esc(titleOf(r))}</b><span>${esc([r.type, r.format].filter(Boolean).join(' · '))}</span></span>${dayChips('data-wppost', r.id, '', wk)}</div>`).join('')}</div>` : quiet('No content ideas waiting.')}`)}
+      ${panel('Posts this week', `${posts.length ? `<div class="lrows">${posts.map(r => `<button class="lrow" data-act="open" data-id="${r.id}"><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc([niceDate(r.date), r.stage].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : ''}
+        ${ideas.length ? `<p class="lnone">Put an idea on a day:</p><div class="lrows">${ideas.map(r => `<div class="lrow wptodo"><span class="lmain"><b translate="no">${esc(titleOf(r))}</b><span>${esc([r.type, r.format].filter(Boolean).join(' · '))}</span></span>${dayChips('data-wppost', r.id, '', wk)}</div>`).join('')}</div>` : quiet('No content ideas waiting.')}`)}
       ${away.length ? panel('Away from your closet', `<div class="lrows">${away.map(i => `<div class="lrow"><span class="lmain"><b>${esc(i.name)}</b><span>${esc([i.where, i.loanTo].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div>`) : ''}`;
   }
   if (k === 'own') {
@@ -13698,12 +13702,12 @@ function sortCardHTML(where) {
 // a purchase at a food place asks what you ate: your usual in one tap, or the sheet
 function eatCardHTML(x, l) {
   const place = eatPlaceName(x), u = eatUsual(x);
-  return `<div class="sortcard eatcard"><small>${EAT_EMO} ${plural(l.length, 'purchase')} to sort</small><b>Wat at je bij ${esc(place)}?</b><span>${esc(eur(num(x.amount)))} · ${esc(dayName(x.date))} ${esc(niceDate(x.date))}${u ? ` · usually ${esc(u.w)}` : ''}</span>
+  return `<div class="sortcard eatcard"><small>${EAT_EMO} ${plural(l.length, 'purchase')} to sort</small><b>${esc(watAt(place))}</b><span>${esc(eur(num(x.amount)))} · ${esc(dayName(x.date))} ${esc(niceDate(x.date))}${u ? ` · usually ${esc(u.w)}` : ''}</span>
     <div class="sortbtns">${u ? `<button type="button" class="btn small sortgo" data-act="eatusual" data-id="${x.id}">${EAT_EMO} ${esc(u.w)}${u.kcal != null ? ` · ${esc(kcalTxt(u.kcal))}` : ''}</button>` : ''}<button type="button" class="btn small sortgo" data-act="eatgo" data-id="${x.id}">${u ? 'Something else' : `${EAT_EMO} Pick what you ate`}</button><button type="button" class="btn small sortskip" data-act="sortgo" data-id="${x.id}">Products instead</button><button type="button" class="btn small sortskip" data-act="sortskip" data-id="${x.id}">Skip</button>${l.length > 1 ? '<button type="button" class="btn small sortskip" data-act="sortall">⚡ Sort all at once</button>' : ''}</div></div>`;
 }
 // all purchases to sort on one sheet: tap the list it belongs to (that opens it with the list chosen), or Not a product
 function sortAllSheet() {
-  const draw = () => { const l = buySortList(); return l.length ? `<div class="lrows">${l.map(x => { const k = guessKind(x), shop = shopOfTx(x.name) || x.name || 'Purchase', eat = !(x.items || []).length && eatPlaceOf(x); return `<div class="lrow sortrow"><span class="lmain"><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(niceDate(x.date))}${eat ? ' · food on the go' : k ? ' · probably ' + esc(buyLabel(k).toLowerCase()) : ''}</span></span>${eat ? `<button type="button" class="chip" data-salleat="${x.id}">${EAT_EMO} Wat at je?</button>` : k ? `<button type="button" class="chip" data-sallgo="${x.id}" data-v="${k}">${BUY_EMO[k]} ${esc(buyLabel(k))}</button>` : `<button type="button" class="chip" data-sallgo="${x.id}">What?</button>`}<button type="button" class="chip" data-sallskip="${x.id}" aria-label="Not a product">✕</button></div>`; }).join('')}</div>` : '<p class="lnone">✓ All sorted.</p>'; };
+  const draw = () => { const l = buySortList(); return l.length ? `<div class="lrows">${l.map(x => { const k = guessKind(x), shop = shopOfTx(x.name) || x.name || 'Purchase', eat = !(x.items || []).length && eatPlaceOf(x); return `<div class="lrow sortrow"><span class="lmain"><b>${esc(shop)} · ${esc(eur(num(x.amount)))}</b><span>${esc(niceDate(x.date))}${eat ? ' · food on the go' : k ? ' · probably ' + esc(buyLabel(k).toLowerCase()) : ''}</span></span>${eat ? `<button type="button" class="chip" data-salleat="${x.id}">${EAT_EMO} ${watAt()}</button>` : k ? `<button type="button" class="chip" data-sallgo="${x.id}" data-v="${k}">${BUY_EMO[k]} ${esc(buyLabel(k))}</button>` : `<button type="button" class="chip" data-sallgo="${x.id}">What?</button>`}<button type="button" class="chip" data-sallskip="${x.id}" aria-label="Not a product">✕</button></div>`; }).join('')}</div>` : '<p class="lnone">✓ All sorted.</p>'; };
   const sh = C.sheet({ title: `🛍 ${plural(buySortList().length, 'purchase')} to sort`, body: `<div data-sall>${draw()}</div>`, foot: '<button class="btn" data-sallold>Skip older than 7 days</button><div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
   sh.addEventListener('click', async e => {
     const ea = e.target.closest('[data-salleat]'); if (ea) { C.closeSheet(); setTimeout(() => eatSheet(ea.dataset.salleat), 30); return; }
@@ -13772,7 +13776,7 @@ function followHTML(D, fk) {
   const seg = `<div class="seg" role="group" aria-label="What was it">${[['meal', `${EAT_EMO} ${EAT_LABEL}`], ['drink', '☕ A drink'], ['ingredients', '🛒 Groceries'], ['other', 'Other']].map(([k, l]) => `<button type="button" data-mealk="${k}" aria-pressed="${m.k === k}">${l}</button>`).join('')}</div>`;
   if (m.k === 'drink') return `${seg}<p class="dsub">What did you drink?</p><div class="lwrap">${DRINKS_GO.map(x => `<button type="button" class="chip" data-mealwhat="${x}" aria-pressed="${m.what === x}">${esc(x)}</button>`).join('')}${us}</div>
     <button type="button" class="chip lcheck" data-mealdo="drinks" aria-pressed="${m.do.includes('drinks')}">${m.do.includes('drinks') ? svg(P.check) : ''}💧 Count it in today’s drinks</button>`;
-  if (m.k === 'meal') return `${seg}${eatBoxHTML(D) || `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} Wat at je?</b><span>Your usual, earlier dishes or the menu, into your food log</span></span><button type="button" class="btn small primary" data-buyk="eatout">Wat at je?</button></div>`}${more}`;
+  if (m.k === 'meal') return `${seg}${eatBoxHTML(D) || `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} ${watAt()}</b><span>Your usual, earlier dishes or the menu, into your food log</span></span><button type="button" class="btn small primary" data-buyk="eatout">${watAt()}</button></div>`}${more}`;
   return `${seg}<p class="dsub">What did you eat?</p><input class="finp" data-mealin value="${esc(m.what || '')}" placeholder="A wrap and a smoothie" aria-label="What did you eat">${us ? `<div class="lwrap">${us}</div>` : ''}
     <div class="seg fseg2" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-mealslot="${s}" aria-pressed="${m.slot === s}">${s}</button>`).join('')}</div>
     <p class="dsub">What do you want to do with it?</p><div class="lwrap">${MEAL_DO.map(([k, l]) => `<button type="button" class="chip" data-mealdo="${k}" aria-pressed="${m.do.includes(k)}">${l}</button>`).join('')}</div>
@@ -13810,6 +13814,8 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-go
    with your usual there one tap away, earlier dishes, the place's menu when the night round found it, or your own words.
    It becomes a meal in your food log (away, place, amount paid, calories when known), linked both ways (meal.tx, ftx.eatMeal). */
 const EAT_EMO = '🥪', EAT_LABEL = 'Eten buiten de deur';
+// her app asks in Dutch (LANG 'mixed'); everyone else gets English, and Dutch through lang/nl
+const watAt = place => window.LANG === 'mixed' ? (place ? `Wat at je bij ${place}?` : 'Wat at je?') : place ? `What did you eat at ${place}?` : 'What did you eat?';
 const EAT_CAT = /lunch|\beten\b|uit eten|eating out|restaurant|take.?away|afhaal|food on the go|ontbijt|breakfast|dinner|diner|coffee|koffie|caf[eé]/i, EAT_NOT = /boodschap|grocer|supermarkt/i;
 const EAT_SHOP = /\bcaf[eé]\b|bagel|lunch|bakker|restaurant|pizz|sushi|starbucks|mc ?donald|burger king|\bkfc\b|subway|anne ?& ?max|coffee company|thuisbezorgd|uber ?eats|deliveroo|la place|friteshuis|febo|domino|new york pizza|wagamama|doppio/i;
 // the place of a bank line: the line without the card terminal prefix when it reads as a name, else one of your shops in it
@@ -13899,7 +13905,7 @@ function eatSheet(txId) {
       <div class="eatkcal"><label for="eat-kcal">Calories (if you know)</label><input id="eat-kcal" class="finp" type="number" inputmode="numeric" min="0" step="10" data-eatkcal value="${S.kcal != null ? Math.round(S.kcal) : ''}" placeholder="kcal"></div>
       <p class="lnone" data-eatmsg>${msg()}</p>`;
   };
-  const sh = C.sheet({ title: 'Wat at je?', body: `<div class="eatsheet" data-eatbody>${draw()}</div>`, foot: `${cur ? '<button class="btn" data-eatdel>Remove</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Not now</button><button class="btn primary" data-eatok>${cur ? 'Save' : 'Add to my food log'}</button>` });
+  const sh = C.sheet({ title: watAt(), body: `<div class="eatsheet" data-eatbody>${draw()}</div>`, foot: `${cur ? '<button class="btn" data-eatdel>Remove</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Not now</button><button class="btn primary" data-eatok>${cur ? 'Save' : 'Add to my food log'}</button>` });
   const box = sh.closest('#scrim') || sh, body = sh.querySelector('[data-eatbody]'), redraw = () => { body.innerHTML = draw(); };
   box.addEventListener('input', e => {
     // calories that came with a picked dish go when you type another one; calories you typed stay
@@ -13924,7 +13930,7 @@ function eatSheet(txId) {
 function eatBoxHTML(D) {
   const id = D._id || D.id, m = id ? eatMealOf({ ...D, id }) : null;
   if (m) return `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} ${esc(m.slot || 'Meal')}: ${esc(m.what || titleOf(m))}</b><span>In your food log${num(m.kcal) != null ? ' · ' + kcalTxt(m.kcal) : ''}</span></span><button type="button" class="btn small" data-buyk="eatout">Edit</button></div>`;
-  return eatPlaceOf(D) ? `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} Food on the go?</b><span>Wat at je bij ${esc(eatPlaceName(D))}?</span></span><button type="button" class="btn small primary" data-buyk="eatout">Wat at je?</button></div>` : '';
+  return eatPlaceOf(D) ? `<div class="eatbox"><span class="lmain"><b>${EAT_EMO} Food on the go?</b><span>${esc(watAt(eatPlaceName(D)))}</span></span><button type="button" class="btn small primary" data-buyk="eatout">${watAt()}</button></div>` : '';
 }
 function buysEditor(D) {
   const LISTS = ['ingredients', 'closet', 'beauty', 'fitgear'], fk = D._buyall || D._buyk ? '' : catFollow(D);
@@ -14564,7 +14570,7 @@ function fEveryList() {
     .filter(({ x }) => !words.length || words.every(w => norm([x.name, x.notes, x.importNote, relName(x.category), relName(x.account), num(x.amount)?.toFixed(2), String(num(x.amount) || '').replace('.', ',')].join(' ')).includes(w)))
     .sort((a, b) => (b.x.date + String(fSeq(b.x)).padStart(15, '0')).localeCompare(a.x.date + String(fSeq(a.x)).padStart(15, '0'))).slice(0, L.everyLim || 50);
   const groups = new Map(); for (const r of rows) { if (!groups.has(r.x.date)) groups.set(r.x.date, []); groups.get(r.x.date).push(r); }
-  return [...groups].map(([d, rs]) => `<div class="mdayhead"><b>${esc(fromISO(d).toLocaleDateString('en-GB', { weekday: 'long', month: 'long', day: 'numeric' }))}</b></div><div class="lrows">${rs.map(r => row(r.x)).join('')}</div>`).join('')
+  return [...groups].map(([d, rs]) => `<div class="mdayhead"><b>${esc(fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'long', month: 'long', day: 'numeric' }))}</b></div><div class="lrows">${rs.map(r => row(r.x)).join('')}</div>`).join('')
     + (rows.length >= (L.everyLim || 50) ? '<button class="btn small mmore" data-act="everymore">Show more</button>' : '') || quiet(q ? 'Nothing matches.' : 'Nothing logged yet.');
 }
 /* the budget coach: what she really spends per category, and how much to keep apart per pot.
@@ -14711,14 +14717,14 @@ function fComingFill(fill) {
   if (rv === 'cal') { fCalFill(fill); fill.insertAdjacentHTML('afterbegin', fDupNote() + sw); return; }
   const t = today(), os = fOpenOccs(70), sum = fSum(os.filter(o => o.date <= (fPayday() || addDays(t, 30))));
   fill.innerHTML = `${fDupNote()}${sw}${payLaterPanel()}${repTotalsHTML()}<div class="fcgrid"><div class="fcol">${fcSubPanel()}${subsPanel()}</div><div class="fcol">${fcSwitchPanel()}${mnPaidPanel()}${potsPanel().replace(mLink('Repeats', 'money/repeats'), '')}${bigPotsPanel()}</div></div><div class="tiles lt2">${fTile('Before payday', eur(sum), fPayday() ? 'still to go out until ' + shortDate(fPayday()) : 'in the next 30 days')}${fTile('Overdue', String(os.filter(o => o.date < t).length), 'tap Mark paid when they went out')}</div>
-  ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString('en-GB', { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${esc(occWhen(o))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
+  ${MP('Coming up', os.length ? `<div class="mlist">${os.map(o => `<div class="mup"><span class="mdate"><b>${fromISO(o.date).getDate()}</b>${esc(fromISO(o.date).toLocaleDateString(LOCALE(), { month: 'short' }))}</span><button class="lmain fcomemain" data-act="open" data-id="${o.bill.id}"><b>${esc(o.bill.name)}</b><span>${esc(o.type)} · ${esc(occWhen(o))}</span></button><b>${o.bill.vary ? '~' : ''}${eur(o.amount)}</b><button class="btn small primary" data-act="fpay" data-v="${o.key}">Mark paid</button></div>`).join('')}</div>` : quiet('Nothing coming up.'))}`;
 }
 function fCalFill(fill) {
   const off = L.calOff || 0, m0 = addMonths(today().slice(0, 7) + '-01', off), first = fromISO(m0), lead = (first.getDay() + 6) % 7;
   const start = addDays(m0, -lead), days = Array.from({ length: 42 }, (_, i) => addDays(start, i)), occ = fOccs(days[0], days[41]), t = today(), s = fset(), planC = plannedWishes(days[0], days[41]);
   const pays = fPays(days[0], days[41]);
   const chip = (txt, c, paid) => `<span class="mpay ${paid ? 'paid' : ''}" style="--c:${c}">${esc(txt)}</span>`;
-  fill.innerHTML = MP(fromISO(m0).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), `<div class="mcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${days.map(d => { const os = occ.filter(o => o.date === d); const items = [...(pays.includes(d) ? [chip('Payday', TYPE_COL.Pay)] : []), ...os.map(o => chip(`${o.bill.name} ${fEur0(o.amount)}`, TYPE_COL[o.type] || TYPE_COL.Bill, o.paid)), ...planC.filter(p => p.date === d).map(p => chip(`${p.name} ${fEur0(p.amount)}`, TYPE_COL.Wish))]; return `<div class="mday ${d === t ? 'now' : ''} ${d.slice(0, 7) !== m0.slice(0, 7) ? 'past' : ''}"><span>${fromISO(d).getDate()}</span>${items.slice(0, 3).join('')}${items.length > 3 ? `<em>+${items.length - 3}</em>` : ''}</div>`; }).join('')}</div>`,
+  fill.innerHTML = MP(fromISO(m0).toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }), `<div class="mcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<b class="mdow">${d}</b>`).join('')}${days.map(d => { const os = occ.filter(o => o.date === d); const items = [...(pays.includes(d) ? [chip('Payday', TYPE_COL.Pay)] : []), ...os.map(o => chip(`${o.bill.name} ${fEur0(o.amount)}`, TYPE_COL[o.type] || TYPE_COL.Bill, o.paid)), ...planC.filter(p => p.date === d).map(p => chip(`${p.name} ${fEur0(p.amount)}`, TYPE_COL.Wish))]; return `<div class="mday ${d === t ? 'now' : ''} ${d.slice(0, 7) !== m0.slice(0, 7) ? 'past' : ''}"><span>${fromISO(d).getDate()}</span>${items.slice(0, 3).join('')}${items.length > 3 ? `<em>+${items.length - 3}</em>` : ''}</div>`; }).join('')}</div>`,
     `<span class="mbtns"><button class="iconbtn small" data-act="calmove" data-v="-1" aria-label="Previous month">${svg(P.left)}</button><button class="chip link" data-act="calmove" data-v="0">Today</button><button class="iconbtn small" data-act="calmove" data-v="1" aria-label="Next month">${svg(P.right)}</button></span>`);
 }
 function fBillsOf(type) { return fill => { const list = sortList(recs('fbills').filter(b => (b.type || 'Bill') === type && b.active !== false), KINDS.fbills, 'name'); fill.innerHTML = `${fDupNote()}<div class="tiles lt3">${fTile(type === 'Bill' ? 'Bills' : 'Subscriptions', String(list.length), 'active')}${fTile('Per month', eur(list.reduce((n, b) => n + fPerMonth(b), 0)), 'spread over the year')}${fTile('Per year', eur(12 * list.reduce((n, b) => n + fPerMonth(b), 0)), '')}</div>${list.length ? `<div class="lrows">${list.map(row).join('')}</div>` : quiet(`No ${type === 'Bill' ? 'bills' : 'subscriptions'} yet.`)}<button class="btn small mmore" data-act="newbill" data-v="${type}">+ Add ${type === 'Bill' ? 'a bill' : 'a subscription'}</button>`; }; }
@@ -14728,7 +14734,7 @@ function fPerMonth(b) { const a = billAmount(b), n = Math.max(1, num(b.every) ||
    (DESIGN: Finance as money coach). ---------- */
 const fcM = v => moneyHidden() ? '€•••' : eur(v);
 const fcM0 = v => moneyHidden() ? '€•••' : fEur0(Math.round(v));
-const fcMonthLong = m => fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long' });
+const fcMonthLong = m => fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'long' });
 const fcSubs = () => { const t = today(); return recs('fbills').filter(b => b.type === 'Subscription' && b.active !== false && !b.paused && !(b.ends && b.ends < t)); };
 // purchases: a business cost for her content work, and splitting one with a friend, right in the purchase form
 if (KINDS.ftx && !KINDS.ftx.fields.some(f => f.k === 'fcx')) {
@@ -14881,7 +14887,7 @@ function fcSubPanel() {
 function fcReviewSheet() {
   const draw = () => { const l = fcSubs().filter(b => !b.checked || daysAgo(b.checked) > 90 || b.checked === today());
     return l.length ? l.map(b => { const ms = [0, 1, 2].map(k => fPrevMonth(today().slice(0, 7), k)), uses = ms.map(m => { const u = fcUses(b, m); return u ? String(u.n) : (b.useLog || {})[m] || '?'; }), done = b.checked === today();
-      return `<div class="fcrev${done ? ' done' : ''}"><div class="lmain"><b>${esc(b.emoji || itemEmo({ ...b, kind: 'fbills' }))} ${esc(b.name || 'Subscription')} · ${fcM(fPerMonth(b))} a month</b><span>Used ${ms.map((m, i) => `${uses[i]}× in ${fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'short' })}`).reverse().join(', ')} · ${fcM(fPerMonth(b) * 12)} a year</span></div>
+      return `<div class="fcrev${done ? ' done' : ''}"><div class="lmain"><b>${esc(b.emoji || itemEmo({ ...b, kind: 'fbills' }))} ${esc(b.name || 'Subscription')} · ${fcM(fPerMonth(b))} a month</b><span>Used ${ms.map((m, i) => `${uses[i]}× in ${fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'short' })}`).reverse().join(', ')} · ${fcM(fPerMonth(b) * 12)} a year</span></div>
         ${done ? `<p class="lnone">✓ ${b.paused ? 'Paused' : b.ends && b.ends <= addMonths(today(), 2) ? 'Set to stop, task added' : 'Kept'}</p>` : `<div class="seg fseg" role="group" aria-label="Keep, pause or cancel ${esc(b.name || '')}">${[['keep', 'Keep'], ['pause', 'Pause'], ['cancel', 'Cancel']].map(([k, lb]) => `<button type="button" data-fcrev="${b.id}" data-v="${k}" aria-pressed="false">${lb}</button>`).join('')}</div>`}</div>`; }).join('') : quiet('All reviewed. 🎉 See you in 3 months.'); };
   const sh = C.sheet({ title: 'Subscription review', body: `<p class="lnone">Cancel adds a to-do and sets the repeat to stop after the next payment. Pause keeps it, but leaves it out of your fixed costs.</p><div data-fcrevbody>${draw()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
   sh.addEventListener('click', async e => { const b = e.target.closest('[data-fcrev]'); if (!b) return; const r = L.byId[b.dataset.fcrev]; if (!r) return; const v = b.dataset.v;
@@ -15468,10 +15474,10 @@ function fClear() {
 function fPayDates(year = +today().slice(0, 4)) {
   const have = new Map(fPayList().map(d => [d.slice(0, 7), d])), ys = [year - 1, year, year + 1].filter(y => y >= +today().slice(0, 4) - 1);
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const wd = d => d ? fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' }) : '';
+  const wd = d => d ? fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' }) : '';
   const sh = C.sheet({ title: `Paydates ${year}`, body: `<div class="seg fseg" role="group" aria-label="Year">${ys.map(y => `<button data-py="${y}" aria-pressed="${y === year}">${y}</button>`).join('')}</div>
     <p class="lnone">${fPayDom() ? `Filled in from your usual payday, day ${fPayDom()} of the month. Change the dates that are different.` : 'Set your usual payday first, or fill in each date.'} Dates you save here always win.</p>
-    <div class="lrows fpaylist">${months.map(m => { const d = have.get(m) || fPayGuess(m) || ''; return `<label class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long' }))}</b><span data-wd>${esc(wd(d))}${have.has(m) ? '' : d ? ' · expected' : ''}</span></span><input class="finp" type="date" data-pm="${m}" value="${d}" min="${m}-01" max="${addDays(addMonths(m + '-01', 1), -1)}"></label>`; }).join('')}</div>`,
+    <div class="lrows fpaylist">${months.map(m => { const d = have.get(m) || fPayGuess(m) || ''; return `<label class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'long' }))}</b><span data-wd>${esc(wd(d))}${have.has(m) ? '' : d ? ' · expected' : ''}</span></span><input class="finp" type="date" data-pm="${m}" value="${d}" min="${m}-01" max="${addDays(addMonths(m + '-01', 1), -1)}"></label>`; }).join('')}</div>`,
     foot: '<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Save</button>' });
   sh.addEventListener('click', e => { const b = e.target.closest('[data-py]'); if (b) { C.closeSheet(); fPayDates(+b.dataset.py); } });
   sh.addEventListener('input', e => { const i = e.target.closest('[data-pm]'); if (i) i.closest('.lrow').querySelector('[data-wd]').textContent = wd(i.value); });
@@ -16672,7 +16678,7 @@ function bdDots(d) {
 function bdWeek() {
   const t = today(), mon = weekMon(t);
   return `<div class="bd-week" role="list">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(mon, i), x = fromISO(d), dots = bdDots(d);
-    return `<button type="button" role="listitem" class="bd-wd${d === t ? ' on' : ''}${d < t ? ' past' : ''}" data-act="calopenday" data-v="${d}" aria-label="${esc(x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(x.toLocaleDateString('en-GB', { weekday: 'short' }))}</small><b>${x.getDate()}</b><span class="bd-dots" aria-hidden="true">${dots.map(c => `<i class="${c}"></i>`).join('')}</span></button>`; }).join('')}</div>`;
+    return `<button type="button" role="listitem" class="bd-wd${d === t ? ' on' : ''}${d < t ? ' past' : ''}" data-act="calopenday" data-v="${d}" aria-label="${esc(x.toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(x.toLocaleDateString(LOCALE(), { weekday: 'short' }))}</small><b>${x.getDate()}</b><span class="bd-dots" aria-hidden="true">${dots.map(c => `<i class="${c}"></i>`).join('')}</span></button>`; }).join('')}</div>`;
 }
 // the chips under the week: the cycle day (the weather chip comes from the shell; safe to spend has its own big card)
 function bdChips() {
@@ -16781,8 +16787,8 @@ function bdMinis() {
   try { const tot = drinkTotals(t), g = drinkGoal(); out.push(`<button type="button" class="bd-mini" data-bd="drinks"><span class="ring bd-ring" style="--p:${Math.min(100, Math.round(100 * tot.all / g))}%">${bi('cup')}</span><b>${liters(tot.all)} L</b><small>Drinks</small></button>`); } catch (e) { console.error(e); }
   try { const cy = recs('cycles').length ? cycleStats() : null; if (cy?.day) { const ph = phaseOnDate(t) || ''; out.push(`<button type="button" class="bd-mini bd-cyc" data-act="go" data-v="care/cycle"><span class="ring bd-ring" style="--p:${Math.min(100, Math.round(100 * cy.day / cy.avg))}%"><b>${cy.day}</b></span><b>${esc(cy.late ? 'Late' : ph || 'Cycle')}</b><small>cycle day</small></button>`); } } catch (e) { console.error(e); }
   try { const a = recs('appts').filter(a => a.date >= t && !a.done).sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')))[0];
-    if (a) { const x = fromISO(a.date); out.push(`<button type="button" class="bd-mini" data-act="open" data-id="${a.id}"><span class="bd-cal"><small>${esc(x.toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${x.getDate()}</b></span><b>${esc(a.what || a.type || 'Appointment')}</b><small>${esc(a.date === t ? 'today' : relDay(a.date))}${a.time ? ' ' + esc(a.time) : ''}</small></button>`); }
-    else out.push(`<button type="button" class="bd-mini" data-act="go" data-v="plan/week"><span class="bd-cal"><small>${esc(new Date().toLocaleDateString('en-GB', { month: 'short' }))}</small><b>${new Date().getDate()}</b></span><b>No appointments</b><small>calendar</small></button>`); } catch (e) { console.error(e); }
+    if (a) { const x = fromISO(a.date); out.push(`<button type="button" class="bd-mini" data-act="open" data-id="${a.id}"><span class="bd-cal"><small>${esc(x.toLocaleDateString(LOCALE(), { month: 'short' }))}</small><b>${x.getDate()}</b></span><b>${esc(a.what || a.type || 'Appointment')}</b><small>${esc(a.date === t ? 'today' : relDay(a.date))}${a.time ? ' ' + esc(a.time) : ''}</small></button>`); }
+    else out.push(`<button type="button" class="bd-mini" data-act="go" data-v="plan/week"><span class="bd-cal"><small>${esc(new Date().toLocaleDateString(LOCALE(), { month: 'short' }))}</small><b>${new Date().getDate()}</b></span><b>No appointments</b><small>calendar</small></button>`); } catch (e) { console.error(e); }
   // checks: the Checks tab under the Now card is their one home (DESIGN.md › Duplicates removed)
   return `<div class="bd-minis n${out.length}">${out.join('')}</div>`;
 }
@@ -16913,7 +16919,7 @@ function dpSheet(key, mode = '') {
   if (mode === 'later') sh.querySelector('.dplater').hidden = false;
   if (mode === 'other') { const b = sh.querySelector('[data-dpother], [data-dpopen], [data-dpgo]'); if (b && x.type !== 'meal') setTimeout(() => b.click(), 0); }
   const toDay = async nd => {
-    if (x.move) { try { await x.move(nd); } catch (e) { failed(e); return; } close(`Moved to ${nd === addDays(d, 1) ? 'tomorrow' : fromISO(nd).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}`); }
+    if (x.move) { try { await x.move(nd); } catch (e) { failed(e); return; } close(`Moved to ${nd === addDays(d, 1) ? 'tomorrow' : fromISO(nd).toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'short' })}`); }
     else { await dpSave(d, { skip: [...new Set([...(dpState(d).skip || []), key])] }); close(nd === addDays(d, 1) ? 'Gone for today. It comes back tomorrow.' : 'Gone for today.'); }
   };
   sh.addEventListener('click', async e => {
@@ -17618,7 +17624,7 @@ function calEvents(from, to, all) {
 }
 const calCatName = k => CAL_CATS.find(c => c[0] === k)?.[1] || k;
 const calItem = (e, cls = '') => `<button class="calit cal-${e.cat} ${e.imp ? 'imp' : ''} ${e.done ? 'done' : ''} ${cls}" data-cal="${esc(e.id)}" ${e.color ? `style="--c:${esc(e.color)}"` : ''} ${e.move ? 'draggable="true"' : ''} title="${esc(calCatName(e.cat) + ': ' + e.title)}">${e.time ? `<i>${esc(e.time.slice(0, 5))}</i>` : ''}${e.imp ? '<span class="calstar" aria-hidden="true">★</span>' : ''}<span>${esc(e.title)}</span></button>`;
-const calDayLabel = d => { const x = fromISO(d); return `${NL_WD[(x.getDay() + 6) % 7]} ${x.getDate()} ${x.toLocaleDateString('en-GB', { month: 'short' })}`; };
+const calDayLabel = d => { const x = fromISO(d); return `${NL_WD[(x.getDay() + 6) % 7]} ${x.getDate()} ${x.toLocaleDateString(LOCALE(), { month: 'short' })}`; };
 function calRange(c) {
   const d = fromISO(c.date);
   if (c.view === 'month') { const first = iso(new Date(d.getFullYear(), d.getMonth(), 1)), start = weekMon(first); return [start, addDays(start, 41)]; }
@@ -17632,7 +17638,7 @@ function calGlance(c) {
   const t = today(), days = [...Array(7)].map((_, i) => addDays(t, i)); let ev = []; try { ev = calEvents(t, days[6]).filter(e => !c.off.has(e.cat)); } catch {}
   const free = l => { const busy = l.map(e => hmToMin(e.time)).filter(x => x != null && x >= 480 && x < 1320).length * 60; const h = Math.max(0, Math.round((840 - busy) / 60)); return h >= 12 ? 'free all day' : h ? `${h}h free` : 'full'; };
   return `<div class="calglance">${days.map(d => { const l = ev.filter(e => e.date === d), cats = [...new Set(l.map(e => e.cat))];
-    return `<button class="cgday ${d === t ? 'now' : ''}" data-act="calgo" data-v="${d}"><span class="cgstripe">${cats.map(k => `<i class="cal-${k}"></i>`).join('') || '<i></i>'}</span><b>${d === t ? 'Today' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' })}</b><small>${fromISO(d).getDate()}</small>
+    return `<button class="cgday ${d === t ? 'now' : ''}" data-act="calgo" data-v="${d}"><span class="cgstripe">${cats.map(k => `<i class="cal-${k}"></i>`).join('') || '<i></i>'}</span><b>${d === t ? 'Today' : fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' })}</b><small>${fromISO(d).getDate()}</small>
       <span class="cgev">${l.filter(e => e.imp || e.time).slice(0, 2).map(e => `<em class="cal-${e.cat}">${esc(e.title)}</em>`).join('') || (l.length ? `<em>${plural(l.length, 'thing')}</em>` : '')}</span><span class="cgfree">${free(l)}</span></button>`; }).join('')}</div>`;
 }
 /* Plan (whole-app redesign, 4 Dec 2026): opens on the week board, a row per day with morning, afternoon and evening
@@ -17691,10 +17697,10 @@ function calPageInner(host) {
   const cyc = d => cm[d] ? 'cy-' + cm[d].type : '';
   L.calMap = Object.fromEntries(ev.map(e => [e.id, e]));
   const byDay = {}; for (const e of ev) (byDay[e.date] ||= []).push(e);
-  const dt = fromISO(c.date), mo = dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  const sd = d => fromISO(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const dt = fromISO(c.date), mo = dt.toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' });
+  const sd = d => fromISO(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' });
   const [eyebrow, title] = c.view === 'week' ? [`Week ${isoWeekNo(from)} · ${sd(from)} to ${sd(to)}`, t >= from && t <= to ? 'This week' : t < from ? (from === addDays(weekMon(t), 7) ? 'Next week' : `Week of ${sd(from)}`) : (from === addDays(weekMon(t), -7) ? 'Last week' : `Week of ${sd(from)}`)]
-    : c.view === 'month' ? [mo, 'Plan'] : c.view === 'day' ? [mo, c.date === t ? 'Today' : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })]
+    : c.view === 'month' ? [mo, 'Plan'] : c.view === 'day' ? [mo, c.date === t ? 'Today' : dt.toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })]
     : c.view === '3day' ? [`${calDayLabel(from)} to ${calDayLabel(to)}`, 'Plan'] : ['Next 30 days', 'Plan'];
   const addBtn = d => `<button class="caladd" data-act="caladd" data-v="${d}" aria-label="Add something on ${esc(calDayLabel(d))}">+</button>`;
   let body = '';
@@ -17982,7 +17988,7 @@ async function cvRhSave(list, refill = true) {
 function cvSetHTML() {
   const cache = cvLoadLS('cvIcs') || { cals: {} }, cals = cvCals(), rh = cvRhythm().slice().sort((a, b) => WEEKDAYS.indexOf(a.wd) - WEEKDAYS.indexOf(b.wd) || (a.time || '').localeCompare(b.time || ''));
   const host = u => { try { return new URL(String(u).replace(/^webcals?:/i, 'https:')).hostname; } catch { return 'link'; } };
-  const st = c => { const x = cache.cals?.[c.id]; if (c.on === false) return 'off'; if (!x) return 'not read yet'; const n = (x.ev || []).length; return x.error ? '⚠️ ' + x.error : `${plural(n, 'event')} in the next 60 days${x.at ? ' · updated ' + new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}`; };
+  const st = c => { const x = cache.cals?.[c.id]; if (c.on === false) return 'off'; if (!x) return 'not read yet'; const n = (x.ev || []).length; return x.error ? '⚠️ ' + x.error : `${plural(n, 'event')} in the next 60 days${x.at ? ' · updated ' + new Date(x.at).toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' }) : ''}`; };
   const used = new Set(cals.map(c => c.color)), nextCol = CV_COLORS.find(x => !used.has(x)) || CV_COLORS[0];
   const opts = (l, v) => l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const names = [...new Set([...recs('rtn').filter(r => r.area === 'Workout').map(titleOf), ...recs('chores').map(c => c.name).filter(Boolean)])].slice(0, 40);
@@ -18193,7 +18199,7 @@ function aLine(days, vals, { label, unit = '', max } = {}) {
   const a = avgOf(pts.map(p => p[1]));
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
   const ticks = [0, Math.floor((days.length - 1) / 2), days.length - 1];
-  return `<svg class="achart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="agrid" x1="${pad}" x2="${W - pad}" y1="${y(a)}" y2="${y(a)}"/><text class="atick aavg" x="${pad}" y="12">average ${r1(a).toLocaleString('en-GB')}${esc(unit)} (dotted line)</text><path class="aline" d="${path}"/>${pts.map(p => `<circle class="adot" cx="${x(p[0])}" cy="${y(p[1])}" r="${days.length > 60 ? 2 : 3.5}"><title>${esc(calDayLabel(days[p[0]]))}: ${r1(p[1])}${esc(unit)}</title></circle>`).join('')}${ticks.map(i => `<text class="atick" x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}">${esc(calDayLabel(days[i]))}</text>`).join('')}</svg>`;
+  return `<svg class="achart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="agrid" x1="${pad}" x2="${W - pad}" y1="${y(a)}" y2="${y(a)}"/><text class="atick aavg" x="${pad}" y="12">average ${r1(a).toLocaleString(LOCALE())}${esc(unit)} (dotted line)</text><path class="aline" d="${path}"/>${pts.map(p => `<circle class="adot" cx="${x(p[0])}" cy="${y(p[1])}" r="${days.length > 60 ? 2 : 3.5}"><title>${esc(calDayLabel(days[p[0]]))}: ${r1(p[1])}${esc(unit)}</title></circle>`).join('')}${ticks.map(i => `<text class="atick" x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}">${esc(calDayLabel(days[i]))}</text>`).join('')}</svg>`;
 }
 // bars with a value on top: weekdays, weeks, categories
 function aBars(items, { unit = '' } = {}) {
@@ -18254,7 +18260,7 @@ function bodyAnalysis(host) {
   const veg = avgOf(days.map(d => num(nlOn(d)?.veg))), soda = avgOf(days.map(d => num(nlOn(d)?.soda))), water = avgOf(days.map(d => num(waterOn(d)?.glasses)));
   const links = [link(days, d => sleepOn(d) == null ? null : sleepOn(d) >= 7, energyOn, 'Energy after 7+ hours of sleep', 'after less sleep'), link(days, workedOut, d => sleepOn(addDays(d, 1)), 'Sleep after a training day', 'after other days', v => r1(v) + ' h'), link(days, d => stepsOn(d) == null ? null : stepsOn(d) >= 8000, moodOn, 'Mood on days with 8,000+ steps', 'on other days')].join('');
   host.innerHTML = `${anaHead('Body stats', `${calDayLabel(days[0])} to today`)}
-  <div class="tiles">${aTile('Sleep', avgOf(sl) != null ? r1(avgOf(sl)) + ' h' : '–', delta(avgOf(sl), avgOf(prev.map(sleepOn))), 'care/sleep')}${aTile('Steps', avgOf(st) != null ? Math.round(avgOf(st)).toLocaleString('en-GB') : '–', delta(avgOf(st), avgOf(prev.map(stepsOn))) || 'average per day', 'fit/stats')}${aTile('Workouts', String(wo), delta(wo, wop) || 'done', 'fit/log')}${aTile('Clean', cleanDays != null ? `${cleanDays}/${n}` : '–', cs.start && !cs.before ? eur(cs.saved) + ' saved' : 'no stop date yet', 'body/clean')}</div>
+  <div class="tiles">${aTile('Sleep', avgOf(sl) != null ? r1(avgOf(sl)) + ' h' : '–', delta(avgOf(sl), avgOf(prev.map(sleepOn))), 'care/sleep')}${aTile('Steps', avgOf(st) != null ? Math.round(avgOf(st)).toLocaleString(LOCALE()) : '–', delta(avgOf(st), avgOf(prev.map(stepsOn))) || 'average per day', 'fit/stats')}${aTile('Workouts', String(wo), delta(wo, wop) || 'done', 'fit/log')}${aTile('Clean', cleanDays != null ? `${cleanDays}/${n}` : '–', cs.start && !cs.before ? eur(cs.saved) + ' saved' : 'no stop date yet', 'body/clean')}</div>
   <div class="panels">
     ${panel('Workouts per week', aBars(byWeek(days, d => workedOut(d) ? 1 : 0)) + (wtypes.size ? `<div class="lwrap">${[...wtypes.entries()].sort((a, b) => b[1] - a[1]).map(([t, c]) => `<span class="chip">${esc(t)} <span class="n">${c}</span></span>`).join('')}</div>` : ''), ['fit/workouts', 'Workouts'])}
     ${bodyRows.length ? panel('Weight', aLine(days, bw, { label: 'Weight', unit: ' kg' }), ['fit/body', 'Body']) : ''}
@@ -18315,7 +18321,7 @@ function kitchenAnalysis(host) {
   const ing = recs('ingredients'), inStock = ing.filter(i => i.stock).length, low = ing.filter(i => i.low).length, soon = ing.filter(useSoon).length, onList = ing.filter(i => i.list).length;
   const quick = rs.filter(r => totalTime(r) > 0 && totalTime(r) <= 30).length, tried = rs.filter(hasCooked).length, totry = rs.filter(r => r.totry).length;
   const protein = est.slice().sort((a, b) => b.n.per.p - a.n.per.p).slice(0, 6), light = est.filter(x => x.n.per.kcal >= 150).sort((a, b) => a.n.per.kcal - b.n.per.kcal).slice(0, 6);
-  const rowR = (r, side) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(r.category || '')}</span></button><b class="lside">${side}</b></div>`;
+  const rowR = (r, side) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(r.category || '')}</span></button><b class="lside">${side}</b></div>`;
   host.innerHTML = `${anaHead('Kitchen stats', `${calDayLabel(from)} to today`)}
   <div class="tiles">${aTile('Cooked', String(cookedN), delta(withR.length, pR.length), 'kitchen/cooked')}${aTile('Eaten at home', String(home.length), `${plural(meals.length - home.length, 'time', 'times')} eating out`, 'kitchen/foodlog')}${aTile('Calories per day', kAvg != null ? Math.round(kAvg) + ' kcal' : '–', 'from your meal plan, estimated', 'kitchen/meals')}${aTile('Recipes', String(rs.length), `${newR} new · ${tried} cooked · ${totry} to try`, 'kitchen/recipes')}</div>
   <div class="panels">
@@ -18434,7 +18440,7 @@ function plansOverview(host) {
   const extra = (sun ? admQuarterHTML() : '') + (sun && admOn('links:' + t) ? admLinksCard('today') : '');
   const nt = nextTrip(), trip = matLab('Trips', ['care/trips', 'All trips']) + matTripHero(nt, true);
   const ideas = recs('ideas').filter(r => !r.tried && genIdea(r)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0)).slice(0, 3);
-  const ideaHTML = ideas.length ? matLab('Ideas to try', ['care/ideas', `All ${recs('ideas').filter(r => !r.tried && genIdea(r)).length}`]) + `<div class="matideas n${ideas.length}">${ideas.map(r => `<button type="button" class="matidea cal-${MAT_IDEA_C[r.area] || 'orders'}" data-act="open" data-id="${r.id}"><em>${esc(r.area || 'Idea')}</em><b>${esc(titleOf(r))}</b><small>${esc([r.time, r.level?.toLowerCase(), !r.time && !r.level ? (r.what || '').toLowerCase() : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '';
+  const ideaHTML = ideas.length ? matLab('Ideas to try', ['care/ideas', `All ${recs('ideas').filter(r => !r.tried && genIdea(r)).length}`]) + `<div class="matideas n${ideas.length}">${ideas.map(r => `<button type="button" class="matidea cal-${MAT_IDEA_C[r.area] || 'orders'}" data-act="open" data-id="${r.id}"><em>${esc(r.area || 'Idea')}</em><b translate="no">${esc(titleOf(r))}</b><small>${esc([r.time, r.level?.toLowerCase(), !r.time && !r.level ? (r.what || '').toLowerCase() : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '';
   // the Dutch admin year and birthdays, in the order they come
   const yr = admYearItems().filter(x => !x.off && x.due >= t && !(x.from <= t && admOn(x.key))).map(x => ({ d: x.from > t ? x.from : x.due, emo: x.emo, t: x.name, s: `${x.when}${x.from <= t ? ' · now' : ''}${x.nl ? ' · ' + x.nl : ''}`, open: x.rid }));
   const bd = recs('gifts').map(g => ({ g, date: nextBday(g, t) })).filter(x => x.date && x.date >= t && x.date <= addDays(t, 60)).map(({ g, date }) => ({ d: date, emo: '🎂', t: `${g.for || g.name || 'Birthday'}${g.occasion ? ' · ' + g.occasion : ''}`, s: `${calDayLabel(date)}${g.name ? ' · ' + g.name : ' · no gift yet'}`, open: g.id }));
@@ -18521,7 +18527,7 @@ function x5GiftsFill(fill, page) {
 // Ideas: the coloured cards from Admin › Today as the whole list, with a slide toggle per area
 function x5IdeaCard(r) {
   const ph = r.photo ? C.photoURL(r.photo) : '';
-  return `<button type="button" class="matidea x5idea cal-${MAT_IDEA_C[r.area] || 'orders'}${r.tried ? ' tried' : ''}" data-act="open" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<em>${esc(r.area || 'Idea')}${r.fav ? ' ★' : ''}${r.tried ? ' · tried' : ''}</em><b>${esc(titleOf(r))}</b><small>${esc([r.what, r.level?.toLowerCase(), r.time].filter(Boolean).join(' · '))}</small></button>`;
+  return `<button type="button" class="matidea x5idea cal-${MAT_IDEA_C[r.area] || 'orders'}${r.tried ? ' tried' : ''}" data-act="open" data-id="${r.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<em>${esc(r.area || 'Idea')}${r.fav ? ' ★' : ''}${r.tried ? ' · tried' : ''}</em><b translate="no">${esc(titleOf(r))}</b><small>${esc([r.what, r.level?.toLowerCase(), r.time].filter(Boolean).join(' · '))}</small></button>`;
 }
 // hair and nail ideas live on Hair and Nails; Admin › Ideas keeps the rest
 const CARE_IDEA = { Hair: ['care/hair', 'hairT', 'ideas'], Nails: ['care/nails', 'nailT', 'inspo'] };
@@ -18670,7 +18676,7 @@ function icalPanel() {
   return `<section class="panel setpanel"><h3>Calendar on your iPhone</h3><p class="muted">Every section as its own calendar on your iPhone, in the colours of your brand board. Your iPhone fetches it every hour; the app updates it when you open it.</p>
     ${tok ? `<div class="fset"><div><b>Your key</b><span>Put this in Supabase as the secret CAL_TOKEN.</span></div><button class="btn small" data-act="icalcopy" data-v="${esc(tok)}">Copy key</button></div>
       <div class="lrows">${[...CAL_CATS.filter(([k]) => k !== 'ext'), ['all', 'Everything together']].map(([k, l]) => `<div class="lrow"><span class="lmain"><b>${k === 'all' ? '' : `<span class="caldot cal-${k}"></span> `}${esc(l)}</b></span><a class="btn small" href="${esc(icalUrl(k))}">Subscribe</a><button class="chip link" data-act="icalcopy" data-v="${esc(icalUrl(k))}">Copy link</button></div>`).join('')}</div>
-      <p class="lnone">${feed?.at ? 'Last updated ' + esc(new Date(feed.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ', ' + plural((feed.items || []).length, 'item') + '.' : 'Not updated yet.'} <button class="chip link" data-act="icaltest">Test connection</button> <button class="chip link" data-act="icalsync">Update now</button></p><p class="lnone" data-icalmsg aria-live="polite"> <button class="chip link" data-act="icalnew">New key</button></p>`
+      <p class="lnone">${feed?.at ? 'Last updated ' + esc(new Date(feed.at).toLocaleString(LOCALE(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ', ' + plural((feed.items || []).length, 'item') + '.' : 'Not updated yet.'} <button class="chip link" data-act="icaltest">Test connection</button> <button class="chip link" data-act="icalsync">Update now</button></p><p class="lnone" data-icalmsg aria-live="polite"> <button class="chip link" data-act="icalnew">New key</button></p>`
     : `<p class="lnone">Make a key first. It stays private in your own database.</p><button class="btn small primary" data-act="icalnew">Make a key</button>`}</section>`;
 }
 
@@ -18722,7 +18728,7 @@ function planToday(host) {
     ${card('Moving out, summer 2027', P.house, [['Still needed', fEur0(toGo)], ['Saved', fEur0(saved)], ['Save per month', fEur0(Math.max(0, toGo - saved) / months)], ['To go', plural(months, 'month', 'months')]], [['Moving list', 'home/inventory'], ['Analysis', 'home/inventory'], ['Savings goals', 'money/plan']], toGo + saved ? 100 * saved / (toGo + saved) : 0)}
     ${card('Healthier living', P.leaf, [['Day check this week', `${avg} of ${NL_MAX} a day`], ['Breakfast eaten', `${bf} of ${days.length} days`], sodaAvg != null ? ['Soda and juice', `${sodaAvg} glasses a day`] : null, ['Clean', cs.start ? (cs.before ? `stop date ${shortDate(cs.start)}` : `${plural(cs.streak, 'day', 'days')} · ${eur(cs.saved)} saved`) : 'no stop date yet'], sleepAvg != null ? ['Sleep', `${sleepAvg} h on average`] : null, ['Workouts', `${wo} of 3 this week`]], [['Food', 'kitchen/today'], ['Clean', 'body/clean'], ['Body', 'body/today']], null)}
     ${card('Financially stable', P.wallet, [safe != null ? ['Safe to spend today', safe === 'check' ? 'Check your balance' : fSigned(safe)] : null, ['Repeats per month', fEur0(fixed)], ['Buffer (1 month)', buf ? `${fEur0(num(buf.saved) || 0)} of ${fEur0(num(buf.target) || fixed)}` : 'no buffer goal yet'], duo ? ['Student debt', fEur0(num(duo.balance) || 0)] : null], [['Finance', 'money/today'], ['Goals', 'money/plan'], ...(safe === 'check' ? [['Check your balance', 'act:fcheck']] : []), ...(buf ? [] : [['Make a buffer goal', 'act:buffer']])], buf && num(buf.target) ? 100 * (num(buf.saved) || 0) / num(buf.target) : null)}
-    ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString('en-GB')] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
+    ${card('Growing with content', P.phone, [['Posts this week', `${postedW} posted · ${posts} planned (goal 3)`], fol ? ['Followers', fol.toLocaleString(LOCALE())] : null, ['Income this month', fEur0(inc)]], [['Planning', 'social/plan'], ['Insights', 'social/insights'], ['Income', 'social/income']], Math.min(100, 100 * postedW / 3))}
   </div>${momentsYearHTML()}`;
   host.querySelectorAll('[data-v^="act:"]').forEach(b => { b.dataset.act = b.dataset.v.slice(4); delete b.dataset.v; });
 }
@@ -18770,7 +18776,7 @@ function socialIncome(host) {
   host.innerHTML = `${head('Income')}
   <div class="tiles">${fTile('This month', fEur0(tot(mo)), `${eur(coll(mo))} collabs · ${eur(ltk(mo))} LTK`)}${fTile('Set aside for tax', fEur0(tot(mo) * tax / 100), tax + '% of your income')}${fTile('Still to receive', fEur0(open.reduce((n, x) => n + num(x.fee), 0)), plural(open.length, 'collab', 'collabs'), '', 'social/collabs')}</div>
   <div class="ltools">${C.prefs().ltk ? `<a class="btn small" href="${esc(C.prefs().ltk)}" target="_blank" rel="noopener">My LTK</a>` : ''}<button class="btn small primary" data-act="new" data-v="ltk">+ LTK month</button><button class="btn small" data-act="new" data-v="deals">+ Collab</button><button class="btn small" data-act="incomefin" data-v="${mo}">Put ${esc(fMonthName(mo, { month: 'long' }))} in Finance</button></div>
-  <div class="panels">${panel('Per month', !months.some(m => tot(m)) ? quiet('No income from collabs or LTK in the last 6 months yet.') : `<div class="lrows">${months.filter(m => tot(m)).map(m => `<div class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</b><span>${eur(coll(m))} collabs · ${eur(ltk(m))} LTK</span></span><span class="lside">${eur(tot(m))}</span></div>`).join('')}</div>`)}
+  <div class="panels">${panel('Per month', !months.some(m => tot(m)) ? quiet('No income from collabs or LTK in the last 6 months yet.') : `<div class="lrows">${months.filter(m => tot(m)).map(m => `<div class="lrow"><span class="lmain"><b>${esc(fromISO(m + '-01').toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}</b><span>${eur(coll(m))} collabs · ${eur(ltk(m))} LTK</span></span><span class="lside">${eur(tot(m))}</span></div>`).join('')}</div>`)}
     ${panel('Invoice and payment', open.length ? `<div class="lrows">${open.map(row).join('')}</div>` : quiet('Confirmed collabs with an amount show here until they are paid.'))}${fcBizPanel(true)}</div>`;
 }
 async function incomeToFinance(mo) {
@@ -18914,7 +18920,7 @@ function readingHTML() {
   const now = recs('books').filter(b => b.status === 'Reading');
   const card = b => { const p = num(b.page) || 0, tot = num(b.pages), left = tot ? Math.max(0, tot - p) : null, fin = left ? addDays(t, Math.ceil(left / 10)) : null, ph = b.photo ? C.photoURL(b.photo) : '';
     return `<div class="mcbook">${ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : '<span class="mcbookph">📖</span>'}<div class="mcbookb"><button type="button" class="mcbookt" data-act="open" data-id="${b.id}"><b>${esc(titleOf(b))}</b>${b.author ? `<small class="muted">${esc(b.author)}</small>` : ''}</button>
-      ${tot ? `<span class="mcbar"><i style="width:${Math.min(100, Math.round(100 * p / tot))}%"></i></span><small>Page ${p} of ${tot} · ${Math.min(100, Math.round(100 * p / tot))}%</small><small class="muted">${left ? `10 pages a day finishes it on ${esc(fromISO(fin).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}` : 'You are on the last page'}</small>` : `<small class="muted">${p ? `Page ${p}. ` : ''}Add the number of pages to see when you finish.</small>`}
+      ${tot ? `<span class="mcbar"><i style="width:${Math.min(100, Math.round(100 * p / tot))}%"></i></span><small>Page ${p} of ${tot} · ${Math.min(100, Math.round(100 * p / tot))}%</small><small class="muted">${left ? `10 pages a day finishes it on ${esc(fromISO(fin).toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short' }))}` : 'You are on the last page'}</small>` : `<small class="muted">${p ? `Page ${p}. ` : ''}Add the number of pages to see when you finish.</small>`}
       <div class="dbtns">${left === 0 ? `<button type="button" class="btn small primary" data-mcfinish="${b.id}">✓ Finished</button>` : `<button type="button" class="btn small primary" data-mcpages="${b.id}">+10 pages</button>`}<button type="button" class="btn small" data-act="open" data-id="${b.id}">${tot ? 'Set page' : 'Add pages'}</button></div></div></div>`; };
   return `<section class="panel mcread"><div class="lph3"><h3>📚 ${n} of ${goal} books this year</h3><label class="mcgoal"><span>Goal</span><input class="finp" type="number" inputmode="numeric" min="1" max="365" data-mcreadgoal value="${goal}" aria-label="Books a year"></label></div>
     <span class="mcbar big"><i style="width:${Math.min(100, Math.round(100 * n / goal))}%"></i><em style="left:${Math.min(100, Math.round(100 * due / goal))}%" title="Where you would be on schedule"></em></span><small class="muted">${esc(pace)}${read.length ? ` · last: ${esc(titleOf(read.sort((a, b) => b.end.localeCompare(a.end))[0]))}` : ''}</small>
@@ -19356,7 +19362,7 @@ function skinMonth(host) {
     return `<button class="smday ${d.slice(0, 7) !== m0.slice(0, 7) ? 'out' : ''} ${d === t ? 'now' : ''}" data-smday="${d}"><b>${fromISO(d).getDate()}</b>${n ? `<i class="smn" style="--c:${NIGHT_COL[n] || 'var(--muted)'}">${esc(n.replace(' night', ''))}</i>` : ''}${te.map(x => `<i class="smt">${esc(x.name)}</i>`).join('')}${mk.map(b => `<i class="smt mk">${esc(b.name.split(' ').slice(0, 2).join(' '))}</i>`).join('')}${fresh.length ? '<i class="smnew">new</i>' : ''}</button>`;
   };
   const techs = recs('skintech');
-  host.innerHTML = `<div class="viewhead"><h1>Skincare month</h1><span class="sub">${esc(first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</span></div>
+  host.innerHTML = `<div class="viewhead"><h1>Skincare month</h1><span class="sub">${esc(first.toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }))}</span></div>
     <div class="lplanhead"><button class="iconbtn" data-smoff="-1" aria-label="Previous month">${svg(P.left)}</button><button class="btn small" data-smoff="0">This month</button><button class="iconbtn" data-smoff="1" aria-label="Next month">${svg(P.right)}</button><div class="spacer"></div><button class="btn small" data-act="go" data-v="care/skin">Week</button><button class="btn small" data-act="new" data-v="skintech">+ Technique</button></div>
     <div class="smcal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<b class="mdow">${w}</b>`).join('')}${days.map(cell).join('')}</div>
     <p class="mlegend">${Object.entries(NIGHT_COL).map(([k, c]) => `<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')}<span><i class="smlt"></i>Technique or mask</span></p>
@@ -19532,7 +19538,7 @@ const tabsHTML = (attr, cur, list) => `<div class="seg lseg" role="group">${list
 const newBtn = (kind, label, pre = {}) => `<button class="btn small" data-lnew="${kind}" data-pre="${esc(JSON.stringify(pre))}">${esc(label)}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-lnew]'); if (!b || !C) return; let pre = {}; try { pre = JSON.parse(b.dataset.pre || '{}'); } catch {} openEditor(b.dataset.lnew, null, { ...(KINDS[b.dataset.lnew]?.fields.some(f => f.k === 'date') ? { date: today() } : {}), ...pre }); });
 const thumbs = (r, keys) => `<div class="sdthumbs">${keys.map(k => r[k] ? `<img data-spath="${esc(r[k])}" alt="${esc(k)}" loading="lazy">` : '').join('')}</div>`;
-const logRows = (list, extra = () => '') => list.length ? `<div class="lrows">${list.map(r => `<div class="sdrow"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc(KINDS[r.kind].sub?.(r) || '')}</span>${r.notes ? `<span>${esc(String(r.notes).slice(0, 120))}</span>` : ''}</button>${extra(r)}</div>`).join('')}</div>` : '';
+const logRows = (list, extra = () => '') => list.length ? `<div class="lrows">${list.map(r => `<div class="sdrow"><button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc(KINDS[r.kind].sub?.(r) || '')}</span>${r.notes ? `<span>${esc(String(r.notes).slice(0, 120))}</span>` : ''}</button>${extra(r)}</div>`).join('')}</div>` : '';
 const byDate = kind => recs(kind).filter(r => r.date).sort((a, b) => b.date.localeCompare(a.date));
 const scoreAvg = (r, ks) => { const v = ks.map(k => num(r[k])).filter(x => x != null); return v.length ? avgOf(v) : null; };
 const daysAgo = d => d ? diffDays(d, today()) : null;
@@ -19800,7 +19806,7 @@ function bitsBody() {
     body = `<div class="nholder">${Array.from({ length: max + 1 }, (_, i) => cell(i + 1)).join('')}</div><div class="nleg">${GRITS.map(([g, c]) => `<span><i style="background:${c}"></i>${g}</span>`).join('')}</div>`;
   } else if (v === 'steps') {
     body = NPARTS.map(([p, ic]) => { const l = bits.filter(r => [].concat(r.steps || []).includes(p)); return l.length ? `<p class="nstep">${ic} ${esc(p)}</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(r.shape || titleOf(r))}</b>${pill(r)}${num(r.count) > 1 ? ` <em>×${num(r.count)}</em>` : ''}<small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></span></button>`).join('')}` : ''; }).join('')
-      + (() => { const l = bits.filter(r => ![].concat(r.steps || []).length); return l.length ? `<p class="nstep">• No step yet</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b>${esc(titleOf(r))}</b>${pill(r)}</span></button>`).join('')}` : ''; })();
+      + (() => { const l = bits.filter(r => ![].concat(r.steps || []).length); return l.length ? `<p class="nstep">• No step yet</p>${l.map(r => `<button class="nrow" data-nbit="${r.id}"><span class="nic">${bitGlyph(r)}</span><span><b translate="no">${esc(titleOf(r))}</b>${pill(r)}</span></button>`).join('')}` : ''; })();
   } else {
     body = `<div class="ncards">${bits.map(r => `<button class="ncard" data-nbit="${r.id}"><div class="nimg" style="background:color-mix(in srgb, ${gritCol(r.grit)} 18%, var(--surface))">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy">` : `<span>${bitGlyph(r)}</span>`}${num(r.count) > 1 ? `<em>×${num(r.count)}</em>` : ''}</div><div class="nbd"><b>${esc(r.shape || titleOf(r))}</b><div class="ntags">${pill(r)}${r.material ? `<span>${esc(r.material)}</span>` : ''}${[].concat(r.steps || []).map(s => `<span>${esc(s)}</span>`).join('')}</div><small>${esc(r.use || bitGuide(r.shape)?.[2] || '')}</small></div></button>`).join('')}</div>`;
   }
@@ -19926,14 +19932,14 @@ function thingsBody() {
   const all = recs('nprods'), grp = c => NPROD_CATS.find(g => g[1].includes(c))?.[0] || 'Overig';
   const tools = `<div class="ntools"><span class="spacer"></span>${NPROD_CATS.map(([g, l]) => `<button class="btn small" data-lnew="nprods" data-pre='${esc(JSON.stringify({ cat: l[0] }))}'>+ ${esc(g.split(' ')[0])}</button>`).join('')}</div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🧴</p><p><b>No supplies yet.</b> Add your base, top, builder, prep liquids, nail art and devices, and you see what is nearly empty.</p></div>`;
-  return tools + useFilterHTML(all, L.nUse, 'data-nailuse') + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g && (!L.nUse || useOf(r) === L.nUse)); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<div class="nrow"><button type="button" class="nrowm" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b>${esc(titleOf(r))}</b>${useTag(r)}<small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>${leftChip(r)}</div>`; }).join('')}` : ''; }).join('');
+  return tools + useFilterHTML(all, L.nUse, 'data-nailuse') + [...NPROD_CATS.map(g => g[0]), 'Overig'].map(g => { const l = all.filter(r => grp(r.cat) === g && (!L.nUse || useOf(r) === L.nUse)); return l.length ? `<p class="nstep">${esc(g)}</p>${l.map(r => { const left = num(r.left); return `<div class="nrow"><button type="button" class="nrowm" data-act="open" data-id="${r.id}"><span class="nic">${r.photo ? `<img src="${esc(C.photoURL(r.photo))}" alt="">` : '🧴'}</span><span><b translate="no">${esc(titleOf(r))}</b>${useTag(r)}<small>${esc([r.cat, r.brand, nStars(r.score)].filter(Boolean).join(' · '))}${r.warranty ? ' · warranty until ' + esc(niceDate(r.warranty)) : ''}</small>${left != null ? `<span class="nleft"><i style="width:${left}%;background:${left <= 20 ? '#d9707c' : 'var(--accent)'}"></i></span>` : ''}</span>${left != null && left <= 20 ? '<em class="nlow">nearly empty</em>' : ''}</button>${leftChip(r)}</div>`; }).join('')}` : ''; }).join('');
 }
 
 // tutorials: rows per category, a grid with chips, and on the steps of your routines
 function tutsBody() {
   const v = nView('tuts', 'rows'), F2 = L.nTutF ||= { cat: '', st: '' }, all = recs('ntuts');
   const cats = [...new Set([...NTUT_CATS.map(c => c[0]), ...all.flatMap(r => [].concat(r.cats || []))])];
-  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(C.photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b>${esc(titleOf(r))}</b></button>`;
+  const card = r => `<button class="ntut" data-act="open" data-id="${r.id}"><div class="ntim" ${r.photo ? `style="background-image:url('${esc(C.photoURL(r.photo))}')"` : ''}><span class="src">${esc(tutSource(r.url) || 'Video')}</span><span class="play">▶</span>${r.status === 'Gedaan' ? '<span class="done">Done</span>' : r.status === 'Bewaard' ? '<span class="done">⭐</span>' : ''}</div><b translate="no">${esc(titleOf(r))}</b></button>`;
   const tools = `<div class="ntools">${tabsHTML('data-ntv', v, [['rows', 'Rows'], ['grid', 'Grid']])}<span class="spacer"></span><button class="btn small primary" data-ntutlink>+ Link</button></div>`;
   if (!all.length) return tools + `<div class="emptyx"><p class="ebig">🎬</p><p><b>No tutorials yet.</b> Paste a link from TikTok, YouTube or Instagram. The app adds it straight away${aiOn('nails') ? ', and overnight the steps and category are added' : '; add the steps and category yourself'}.</p><button class="btn primary" data-ntutlink>+ Paste a link</button></div>`;
   if (v === 'rows') return tools + cats.map(c => { const l = all.filter(r => [].concat(r.cats || []).includes(c)); return l.length ? `<div class="nrowt"><b>${esc(c)}</b><small>${l.length}</small></div><div class="nstrip">${l.map(card).join('')}</div>` : ''; }).join('')
@@ -20102,7 +20108,7 @@ function nailsOverview() {
   const pickT = tryT.length ? tryT[new Date().getDate() % tryT.length] : null, worn60 = cols.filter(c => { const l = byDate('naillog').find(r => [].concat(r.colors || []).includes(c.id)); return !l || diffDays(l.date, today()) > 60; });
   const pickC = worn60.length ? worn60[new Date().getDate() % worn60.length] : null;
   const insp = pickT || pickC ? `<div class="ninsp">${pickT ? `<button class="nrow" data-act="open" data-id="${pickT.id}"><span class="nic">🎬</span><span><b>Try this: ${esc(titleOf(pickT))}</b><small>${esc(tutSource(pickT.url))}</small></span></button>` : ''}${pickC ? `<button class="nrow" data-act="open" data-id="${pickC.id}"><span class="nic"><i class="ndot big" style="background:${hexOk(pickC.hex) || '#ccc'}"></i></span><span><b>Not worn for a while: ${esc(nCode(pickC) || titleOf(pickC))}</b><small>${esc(titleOf(pickC))}</small></span></button>` : ''}</div>` : '';
-  const lowHTML = low.length ? `<p class="nstep">Nearly empty</p>${low.map(r => `<div class="nrow"><span class="nic">🧴</span><span><b>${esc(titleOf(r))}</b><small>${num(r.left)}% over</small></span><button class="chip small" data-nwish="${r.id}">+ Wishlist</button></div>`).join('')}` : '';
+  const lowHTML = low.length ? `<p class="nstep">Nearly empty</p>${low.map(r => `<div class="nrow"><span class="nic">🧴</span><span><b translate="no">${esc(titleOf(r))}</b><small>${num(r.left)}% over</small></span><button class="chip small" data-nwish="${r.id}">+ Wishlist</button></div>`).join('')}` : '';
   const dN = nDrafts().length, gN = nGuesses().length, cN = nCollsFound().length, sN = dN + gN + cN;
   const sug = sN ? `<div class="sugbar"><span>✨ <b>${plural(sN, 'draft', 'drafts')}</b> from the night round to check. Nothing counts until you accept it.</span><span class="lwrap">${dN ? `<button class="btn small" data-nailtab="routines">📋 ${plural(dN, 'routine', 'routines')}</button>` : ''}${gN ? `<button class="btn small" data-nailtab="bits">🔩 ${plural(gN, 'bit', 'bits')}</button>` : ''}${cN ? `<button class="btn small" data-nailtab="colors">🎨 ${plural(cN, 'collection', 'collections')}</button>` : ''}</span></div>` : '';
   return hero + sug + nailSetsHTML() + tiles + insp + lowHTML;
@@ -20110,11 +20116,11 @@ function nailsOverview() {
 function nailsPage(host) {
   const T = L.nailT ||= 'ov', l = byDate('naillog'), ins = recs('ideas').filter(r => r.area === 'Nails');
   const lasted = l.map(nailDays).filter(x => x != null), mins = l.map(r => num(r.minutes)).filter(x => x != null);
-  const card = r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>💅</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b><span>${esc(KINDS.naillog.sub(r))}</span>${[].concat(r.colors || []).length ? `<span class="nmini">${[].concat(r.colors).map(id => L.byId[id] ? `<i style="background:${hexOk(L.byId[id].hex) || '#ccc'}"></i>` : '').join('')}</span>` : ''}</div></button>`;
+  const card = r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>💅</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b translate="no">${esc(titleOf(r))}</b><span>${esc(KINDS.naillog.sub(r))}</span>${[].concat(r.colors || []).length ? `<span class="nmini">${[].concat(r.colors).map(id => L.byId[id] ? `<i style="background:${hexOk(L.byId[id].hex) || '#ccc'}"></i>` : '').join('')}</span>` : ''}</div></button>`;
   const body = T === 'ov' ? nailsOverview() : T === 'routines' ? routinesBody() : T === 'bits' ? bitsBody() : T === 'colors' ? colorsBody() : T === 'things' ? checkBanner('nails', 'nail supplies') + thingsBody() : T === 'tuts' ? tutsBody()
     : T === 'log' ? `<div class="tiles lt3"><div class="tile"><div class="k">💅 Sets</div><div class="v">${l.filter(r => ['Full set', 'Fill'].includes(r.what)).length}</div><div class="h">full sets and fills</div></div><div class="tile"><div class="k">⏳ Lasted</div><div class="v">${lasted.length ? Math.round(lasted.reduce((a, b) => a + b, 0) / lasted.length) : '–'}</div><div class="h">days on average</div></div><div class="tile"><div class="k">⏱ Time</div><div class="v">${mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : '–'}</div><div class="h">minutes on average</div></div></div>
       <div class="lplanhead">${newBtn('naillog', '+ Full set', { what: 'Full set' })}${newBtn('naillog', '+ Fill', { what: 'Fill' })}${newBtn('naillog', 'Off or broken', { what: 'Removed' })}</div>${l.length ? `<div class="lgrid">${l.map(card).join('')}</div>` : quiet('Log your sets, and you see how long they last and which colours work best.')}`
-    : T === 'inspo' ? `<div class="lplanhead">${newBtn('ideas', '+ Inspiration', { area: 'Nails', what: 'Look' })}</div>${ins.length ? `<div class="lgrid">${ins.map(r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>✨</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b>${esc(titleOf(r))}</b></div></button>`).join('')}</div>` : quiet('Save looks you want to try.')}`
+    : T === 'inspo' ? `<div class="lplanhead">${newBtn('ideas', '+ Inspiration', { area: 'Nails', what: 'Look' })}</div>${ins.length ? `<div class="lgrid">${ins.map(r => `<button class="lcard" data-act="open" data-id="${r.id}"><div class="lph"><span>✨</span>${r.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(r.photo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div><div class="lcb"><b translate="no">${esc(titleOf(r))}</b></div></button>`).join('')}</div>` : quiet('Save looks you want to try.')}`
     : `<div class="panels">${resTips(NAIL_RES, 'Nails')}</div>${resLinks('Nails')}`;
   host.innerHTML = `<div class="viewhead"><h1>Nails</h1><span class="sub">Your own nail studio</span></div><div class="ntabs">${tabsHTML('data-nailt', T, [['ov', 'Overview'], ['routines', 'Routines'], ['bits', 'Drill bits'], ['colors', 'Colours'], ['things', 'Products'], ['tuts', 'Tutorials'], ['log', 'Log'], ['inspo', 'Inspiration'], ['res', 'Tips']])}</div>${body}`;
   if (host.dataset.nailw) return; host.dataset.nailw = '1';
@@ -21331,7 +21337,7 @@ const fragSugsFor = mo => { const all = recs('fragsugs'); const m = mo || all.ma
 function fragSugsHTML(list) {
   if (!list.length) return '';
   const groups = ['On sale: one you love', 'Cheaper alternative', 'New for you'].map(k => [k, list.filter(r => (r.fit || 'New for you') === k)]).filter(([, l]) => l.length);
-  return groups.map(([k, l]) => `<p class="dsub">${esc(k)} · ${l.length}</p><div class="lrows">${l.map(r => `<div class="lrow fragsug"><button class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><span>${esc([r.brand, r.like ? 'like ' + r.like : '', [].concat(r.scent || []).slice(0, 4).join(', '), num(r.price) ? eur(num(r.price)) + (num(r.was) ? ` (was ${eur(num(r.was))})` : '') + (r.store ? ' at ' + r.store : '') : ''].filter(Boolean).join(' · '))}</span>${r.why ? `<span>${esc(r.why)}</span>` : ''}</button>
+  return groups.map(([k, l]) => `<p class="dsub">${esc(k)} · ${l.length}</p><div class="lrows">${l.map(r => `<div class="lrow fragsug"><button class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><span>${esc([r.brand, r.like ? 'like ' + r.like : '', [].concat(r.scent || []).slice(0, 4).join(', '), num(r.price) ? eur(num(r.price)) + (num(r.was) ? ` (was ${eur(num(r.was))})` : '') + (r.store ? ' at ' + r.store : '') : ''].filter(Boolean).join(' · '))}</span>${r.why ? `<span>${esc(r.why)}</span>` : ''}</button>
     <span class="wpbtns">${r.url ? `<a class="chip link" href="${esc(r.url)}" target="_blank" rel="noopener">Link</a>` : ''}<button class="chip ${r.status === 'On wishlist' ? 'on' : ''}" data-fragsug="wish" data-id="${r.id}">${r.status === 'On wishlist' ? 'On wishlist ✓' : 'Wishlist'}</button><button class="chip" data-fragsug="no" data-id="${r.id}">Not for me</button></span></div>`).join('')}</div>`).join('');
 }
 async function fragSugClick(e) {
@@ -21344,7 +21350,7 @@ async function fragSugClick(e) {
 
 /* ---------- Body: sleep rhythm, supplement timing, cycle week ahead, check-ups, heat and hair ----------
    Rules on her own data, no AI. Nothing is added to her lists, meal plan or workouts unless she taps. */
-const BOD_MONTH = d => fromISO(d).toLocaleDateString('en-GB', { month: 'long' });
+const BOD_MONTH = d => fromISO(d).toLocaleDateString(LOCALE(), { month: 'long' });
 const bodPrefs = k => { const v = C.prefs()[k]; return typeof v === 'string' ? { at: v } : v && typeof v === 'object' ? v : {}; };
 const bodSave = (patch, msg) => C.savePrefs(patch).then(() => { if (msg) C.toast(msg); C.render(); }).catch(() => C.toast('Could not save. Try again.'));
 
@@ -21455,7 +21461,7 @@ function bodCheckups() {
 }
 function bodCheckupPanel() {
   const t = today(), rows = bodCheckups();
-  const st = c => c.off ? 'off' : c.planned ? `planned ${shortDate(c.planned.date)}` : !c.last ? 'add the last date' : c.due <= t ? `due since ${BOD_MONTH(c.due)}` : c.soon ? `due in ${BOD_MONTH(c.due)}` : `next ${fromISO(c.due).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+  const st = c => c.off ? 'off' : c.planned ? `planned ${shortDate(c.planned.date)}` : !c.last ? 'add the last date' : c.due <= t ? `due since ${BOD_MONTH(c.due)}` : c.soon ? `due in ${BOD_MONTH(c.due)}` : `next ${fromISO(c.due).toLocaleDateString(LOCALE(), { month: 'short', year: 'numeric' })}`;
   return panel('🩺 Check-ups', `<div class="bodcus">${rows.map(c => `<button type="button" class="bodcu${c.off ? ' off' : c.soon ? ' due' : ''}" data-bod="cuset" data-k="${c.k}"><span class="bodem">${c.emo}</span><span class="lmain"><b>${esc(c.name)}</b><small>${c.last ? `last ${esc(niceDate(c.last))} · ` : ''}every ${c.every % 12 ? plural(c.every, 'month') : plural(c.every / 12, 'year')}</small></span><span class="bodst">${esc(st(c))}</span></button>`).join('')}</div>
     <p class="lnone">The last date comes from your appointments with a matching name, or tap one to set it. A month before one is due, Today asks you to make an appointment.</p>`);
 }
@@ -21784,7 +21790,7 @@ function stillSheet() {
   const mark = (id, done) => { const st = swState(); return C.savePrefs({ stillWant: { ...st, asked: [...new Set([...(st.asked || []), ...(id ? [id] : [])])], ...(done ? { done: asMonth() } : {}) } }).catch(() => {}); };
   const draw = () => {
     const l = stillWantList(), w = l[0], box = sh.querySelector('[data-swb]');
-    if (!w) { mark('', true); box.innerHTML = `<div class="swdone"><b>All done for ${new Date().toLocaleDateString('en-GB', { month: 'long' })} 🎉</b><p class="lnone">${[tally.keep && `kept ${tally.keep}`, tally.buy && `${tally.buy} to buy`, tally.go && `let go of ${tally.go}${tally.saved ? ` (${eur(tally.saved)} not spent)` : ''}`].filter(Boolean).join(' · ') || 'Nothing changed.'}</p><button type="button" class="btn primary" data-swclose>Close</button></div>`; return; }
+    if (!w) { mark('', true); box.innerHTML = `<div class="swdone"><b>All done for ${new Date().toLocaleDateString(LOCALE(), { month: 'long' })} 🎉</b><p class="lnone">${[tally.keep && `kept ${tally.keep}`, tally.buy && `${tally.buy} to buy`, tally.go && `let go of ${tally.go}${tally.saved ? ` (${eur(tally.saved)} not spent)` : ''}`].filter(Boolean).join(' · ') || 'Nothing changed.'}</p><button type="button" class="btn primary" data-swclose>Close</button></div>`; return; }
     box.innerHTML = `<div class="swone"><p class="dsub">${total - l.length + 1} of ${total}</p><div class="swpic">${w.photo ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(w.photo))}" alt="" onerror="this.remove()">` : ''}<span>${w.kind === 'closet' ? '👗' : '💝'}</span></div>
       <b class="swname">${esc(w.name)}</b><p class="lnone">${esc([w.price ? eur(w.price) : '', w.shop, `on your list for ${plural(daysSince(w.since), 'day')}`].filter(Boolean).join(' · '))}</p>${(() => { const x = wishAsstLine(w.kind, w.id); return x ? `<p class="lnone swhint">${esc(x)}</p>` : ''; })()}
       <div class="seg swbtns" role="group" aria-label="Still want it?"><button type="button" data-sw="keep">♡ Still want</button><button type="button" data-sw="buy">🛒 Buy</button><button type="button" data-sw="go">Let go</button></div></div>`;
@@ -21809,7 +21815,7 @@ function asstToday() {
   const parts = [], ms = giftMoments(today(), 21).slice(0, 3);
   if (ms.length) parts.push(`<section class="panel tblk" data-tblk="giftplan"><div class="lph3"><h3 class="mh">Gifts coming up</h3><button class="chip link" data-act="go" data-v="care/gifts">Gifts</button></div><div class="gplans">${ms.map(giftPlanRow).join('')}</div></section>`);
   const hits = recs('wishes').map(r => [r, atPrice(r)]).filter(x => x[1]).slice(0, 4);
-  if (hits.length) parts.push(`<section class="panel tblk" data-tblk="atprice"><div class="lph3"><h3 class="mh">🎯 At your price</h3><button class="chip link" data-act="go" data-v="wish/master">Wishes</button></div>${hits.map(([r, h]) => `<div class="tprow"><button type="button" class="lmain" data-act="open" data-id="${r.id}"><b>${esc(titleOf(r))}</b><small>${esc(`${fEur0(h.price)} (target ${fEur0(num(r.target))}) · ${h.where}`)}</small></button>${h.url ? `<a class="btn small" href="${esc(h.url)}" target="_blank" rel="noopener">Shop</a>` : ''}</div>`).join('')}</section>`);
+  if (hits.length) parts.push(`<section class="panel tblk" data-tblk="atprice"><div class="lph3"><h3 class="mh">🎯 At your price</h3><button class="chip link" data-act="go" data-v="wish/master">Wishes</button></div>${hits.map(([r, h]) => `<div class="tprow"><button type="button" class="lmain" data-act="open" data-id="${r.id}"><b translate="no">${esc(titleOf(r))}</b><small>${esc(`${fEur0(h.price)} (target ${fEur0(num(r.target))}) · ${h.where}`)}</small></button>${h.url ? `<a class="btn small" href="${esc(h.url)}" target="_blank" rel="noopener">Shop</a>` : ''}</div>`).join('')}</section>`);
   // "still want it?" lives only on the Wishlist overview (DESIGN.md › Duplicates removed)
   return parts.join('');
 }
@@ -22653,7 +22659,7 @@ function tpParse(q) {
   const type = (TP_TYPE.find(([re]) => re.test(title)) || [null, 'Other'])[1];
   return { kind: 'appt', title: title.replace(/^./, c => c.toUpperCase()), date, time, place, type };
 }
-const tpPreview = p => p.kind === 'grocery' ? `🛒 ${p.name} on your grocery list` : `${APPT_EMO[p.type] || '📅'} ${p.title} · ${fromISO(p.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${p.time ? ' ' + p.time : ''}${p.place ? ' · 📍 ' + p.place : ''}`;
+const tpPreview = p => p.kind === 'grocery' ? `🛒 ${p.name} on your grocery list` : `${APPT_EMO[p.type] || '📅'} ${p.title} · ${fromISO(p.date).toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short' })}${p.time ? ' ' + p.time : ''}${p.place ? ' · 📍 ' + p.place : ''}`;
 async function tpAdd(p) {
   if (p.kind === 'grocery') { const hit = recs('ingredients').find(i => norm(i.name) === norm(p.name)); if (hit) await save(hit, { list: true }); else await create('ingredients', { name: p.name, list: true }); C.toast(`🛒 ${p.name} is on your list`); return; }
   await create('appts', { type: p.type, what: p.title, date: p.date, ...(p.time ? { time: p.time } : {}), ...(p.place ? { place: p.place, travelBy: 'Bike' } : {}) });

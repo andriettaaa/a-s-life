@@ -18,6 +18,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="config.js"></script>
+<script src="lang.js"></script>
+<script src="lang/nl/shell.js"></script>
+<script src="lang/nl/closet.js"></script>
+<script src="lang/nl/kitchen.js"></script>
+<script src="lang/nl/care.js"></script>
+<script src="lang/nl/life.js"></script>
+<script src="lang/nl/finance.js"></script>
+<script src="lang/nl/home-social.js"></script>
+<script src="lang/en/dutch.js"></script>
 <script src="known.js"></script>
 <script src="life.js"></script>
 <script src="rd-shell.js"></script>
@@ -969,7 +978,7 @@ const eur0 = n => (n == null || n === '' || isNaN(n)) ? '—' : money0.format(n)
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const today = () => iso(new Date());
 const fromISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const niceDate = s => s ? fromISO(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const niceDate = s => s ? fromISO(s).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const photoURL = p => !p ? '' : /^https?:/.test(p) ? p : `${CFG.url}/storage/v1/object/public/photos/${p}`;
@@ -987,7 +996,7 @@ const I = {
   down: icon('<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   camera: icon('<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>')
 };
-const shortDate = s => fromISO(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const shortDate = s => fromISO(s).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' });
 function seasonNow() { const m = new Date().getMonth(); return m <= 1 || m === 11 ? 'Winter' : m <= 4 ? 'Spring' : m <= 7 ? 'Summer' : 'Autumn'; }
 function toast(msg, action) {
   document.querySelectorAll('.toast').forEach(x => x.remove());
@@ -1550,6 +1559,7 @@ document.addEventListener('click', e => { const b = e.target.closest('nav [data-
 
 /* ---------- main render ---------- */
 function render() {
+  if (UID) window.langSync?.(S.prefs); // a language chosen on another device
   applyNames(); applyBrand(); try { wxPlace(); } catch { }
   const signedIn = !!UID;
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
@@ -1575,6 +1585,7 @@ function render() {
   else ({ overview: renderOverview, settings: renderSettings, closet: renderRail, wishlist: renderRail, outfits: renderOutfits, calendar: renderCalendar, trips: renderTrips, stats: renderStats, todo: renderTodo })[S.view](host);
   if (S.view === 'settings' || isSecSettings(S.view)) setTimeout(() => decorateSettings(host), 0);
   S.sheetRefresh?.();
+  window.I18N_RUN?.(m);
 }
 // settings, visual: an icon in a soft colour before every block title, and switches instead of checkboxes (CSS)
 const SET_ICONS = [[/your city|weather/i, '📍', '#e1f3e5'], [/money|geld|budget|pay|salar/i, '💶', '#e1f3e5'], [/account|rekening|bank/i, '🏦', '#e2ecfa'], [/bill|vaste|repeat|subscri/i, '🧾', '#fbf3d6'], [/categor|pot|envelope/i, '🏷️', '#ece3f5'], [/import|backup|export|csv/i, '⬇️', '#efe7de'], [/rule|sort/i, '🪄', '#fbe3e3'], [/quick|chip/i, '⚡', '#fbf3d6'],
@@ -1650,6 +1661,14 @@ function aiPanel() {
     <p class="muted">${a.on ? `${a.helpers.length} of ${aiKeys().length} helpers on. A helper that is off hides its buttons and promises in the app.` : 'Off: the app hides everything that waits for an AI helper. Your own lists and the free reading on your phone keep working.'}</p></section>`;
 }
 
+/* ---------- language (lang.js): English or Nederlands for everyone; hers also has "As now" (LANG 'mixed', the app as it always was) ---------- */
+// a slide toggle; the names of the languages stay in their own language
+const langSeg = (cur, owner = false) => `<div class="seg aiseg langseg" role="group" aria-label="Language">${[...(owner ? [['mixed', 'As now']] : []), ['en', 'English'], ['nl', 'Nederlands']].map(([k, l]) => `<button type="button" data-lang="${k}" aria-pressed="${cur === k || (!owner && k === 'en' && cur !== 'nl')}"${k === 'mixed' ? '' : ' translate="no"'}>${l}</button>`).join('')}</div>`;
+function langPanel() {
+  const owner = !othersApp(), cur = owner ? (['en', 'nl'].includes(S.prefs.lang) ? S.prefs.lang : 'mixed') : window.LANG;
+  return `<section class="panel setpanel" id="set-lang" data-tic="globe" data-hint="English or Nederlands"><h3>Language</h3><span hidden data-raw>language taal english nederlands dutch engels</span><p class="muted">The whole app, your notifications and your calendar feed in one language.${owner ? ' As now keeps your app as it is: English, with Dutch for materials and care.' : ''}</p>${langSeg(cur, owner)}</section>`;
+}
+
 /* ---------- your own A's Life: a step-by-step welcome for someone with their own free Supabase project ---------- */
 // nobody else can see your data: the app talks straight to your own project, set up once per device
 const WELCOME = [
@@ -1669,7 +1688,7 @@ const WELCOME = [
   ['📬', 'Your sign-up email', () => `<p>Supabase sends you an email to confirm your account. Tell it to bring you back to this app:</p>
     <ol class="wsteps"><li>In Supabase, open <b>Authentication</b> and then <b>URL Configuration</b> (or <a href="https://supabase.com/dashboard/project/_/auth/url-configuration" target="_blank" rel="noopener">open it here</a>).</li>
     <li>Paste this link in <b>Site URL</b> and tap <b>Save changes</b>.</li></ol>
-    <div class="wlink"><span class="mono" data-wsite>${esc(location.origin + location.pathname)}</span><button type="button" class="btn small" data-wcopysite>📋 Copy</button></div>`],
+    <div class="wlink"><span class="mono" data-wsite translate="no">${esc(location.origin + location.pathname)}</span><button type="button" class="btn small" data-wcopysite>📋 Copy</button></div>`],
   ['🔌', 'Connect this app', `<ol class="wsteps"><li>In Supabase, open <b>Project Settings</b> (the gear) and then <b>Data API</b>: copy the <b>Project URL</b>.</li>
     <li>Then open <b>API Keys</b> and copy the <b>publishable</b> key (or the <i>anon public</i> key). Both are safe to give to the app.</li></ol>
     <div class="field"><label for="w-url">Project URL</label><input id="w-url" type="url" inputmode="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off"></div>
@@ -1679,11 +1698,12 @@ const WELCOME = [
 function renderWelcome(step = 0, msg = '') {
   render();
   const [ic, title, b0] = WELCOME[step], body = typeof b0 === 'function' ? b0() : b0, last = step === WELCOME.length - 1;
-  $('#main').innerHTML = `<div class="login welcome"><div class="wdots">${WELCOME.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>
+  $('#main').innerHTML = `<div class="login welcome">${step ? '' : `<div class="wlang">${langSeg(window.LANG)}</div>`}<div class="wdots">${WELCOME.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>
     <div class="wic">${ic}</div><h1>${title}</h1><div class="wbody">${body}</div><span class="busy" id="w-msg">${esc(msg)}</span>
     <div class="wnav">${step ? `<button type="button" class="btn ghost" data-wstep="${step - 1}">Back</button>` : `<a class="btn ghost" href="?demo#overview">Look around first</a>`}<div class="spacer"></div>${last ? '' : `<button type="button" class="btn primary" data-wstep="${step + 1}">${step ? 'Done, next' : 'Start'}</button>`}</div>
     ${step ? '' : `<button type="button" class="linkbtn" data-wback>I already have an account</button>`}</div>`;
   $$('[data-wstep]').forEach(b => b.onclick = () => renderWelcome(+b.dataset.wstep));
+  $$('[data-lang]', $('#main')).forEach(b => b.onclick = async () => { await window.setLang?.(b.dataset.lang, { save: false }); renderWelcome(step); });
   $('[data-wback]')?.addEventListener('click', () => CFG.none && !sb ? renderWelcome(WELCOME.length - 1) : renderLogin());
   $('[data-wcopy]')?.addEventListener('click', async () => {
     try { const sql = await (await fetch('supabase/setup.sql', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(sql); $('#w-msg').textContent = '✓ Copied. Paste it in the SQL Editor and tap Run.'; }
@@ -1737,9 +1757,9 @@ function wirePlace(root, onPick) {
 }
 function firstRun() {
   const parts = SECTIONS.filter(s => !['overview', 'settings', 'agenda'].includes(s.key));
-  const st = { step: 0, name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [], ai: false, aiHelpers: aiKeys() };
+  const st = { step: 0, lang: window.LANG === 'nl' ? 'nl' : 'en', name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [], ai: false, aiHelpers: aiKeys() };
   const all = [
-    ['Make it yours', () => `<p class="lnone">Welcome! A few small questions and you are in. You can change everything later in Settings.</p>
+    ['Make it yours', () => `<div class="field"><span class="lbl">Language</span>${langSeg(st.lang)}</div><p class="lnone">Welcome! A few small questions and you are in. You can change everything later in Settings.</p>
       <div class="field"><label for="fr-name">Your first name</label><input id="fr-name" type="text" autocomplete="given-name" value="${esc(st.name)}" placeholder="For the greeting on Today"></div>
       <div class="field"><label for="fr-app">What do you call your app?</label><input id="fr-app" type="text" value="${esc(st.app)}" placeholder="${esc(st.name ? st.name + '’s Life' : 'My Life')}" maxlength="24"></div>`],
     ['Your parts', () => `<p class="lnone">Which parts do you want? Tap to switch one off. Hidden parts stay in the menu under More, so nothing is lost.</p>
@@ -1758,7 +1778,7 @@ function firstRun() {
   ];
   // the categories step only shows while Finance is switched on
   const steps = () => all.filter(x => !x[2] || x[2]());
-  const sh = sheet({ title: all[0][0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true, cityAsk: true, ai: { on: st.ai, helpers: st.aiHelpers } }).catch(() => { }); } });
+  const sh = sheet({ title: all[0][0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true, cityAsk: true, lang: st.lang, ai: { on: st.ai, helpers: st.aiHelpers } }).catch(() => { }); } });
   const draw = () => { const L = steps(); st.step = Math.min(st.step, L.length - 1);
     $('[data-frbody]', sh).innerHTML = `<div class="wdots">${L.map((_, i) => `<i class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"></i>`).join('')}</div>${L[st.step][1]()}`; const h = sh.querySelector('h2, .sheethead h2, header h2'); if (h) h.textContent = L[st.step][0];
     $('[data-frback]', sh).hidden = !st.step; $('[data-frnext]', sh).textContent = st.step === L.length - 1 ? 'Start' : L[st.step][0] === 'Your city' && !st.place ? 'Skip' : 'Next'; };
@@ -1769,6 +1789,7 @@ function firstRun() {
     const c = e.target.closest('[data-frcat]'); if (c) { const k = c.dataset.frcat, i = st.cats.indexOf(k); i >= 0 ? st.cats.splice(i, 1) : st.cats.push(k); draw(); return; }
     if (e.target.closest('[data-frcatall]')) { st.cats = st.cats.length === START_CATS.length ? [] : START_CATS.map(x => x[0]); draw(); return; }
     if (e.target.closest('[data-frplace0]')) { st.place = null; draw(); $('[data-plq]', sh)?.focus(); return; }
+    const lg = e.target.closest('[data-lang]'); if (lg) { keep(); st.lang = lg.dataset.lang; await window.setLang?.(st.lang, { save: false }); draw(); return; }
     const ao = e.target.closest('[data-aion]'); if (ao) { st.ai = ao.dataset.aion === '1'; draw(); return; }
     const ah = e.target.closest('[data-aihelp]'); if (ah) { const k = ah.dataset.aihelp, i = st.aiHelpers.indexOf(k); i >= 0 ? st.aiHelpers.splice(i, 1) : st.aiHelpers.push(k); draw(); return; }
     const l = e.target.closest('[data-frlook]'); if (l) { st[l.dataset.frlook] = l.dataset.v; saveLook({ [l.dataset.frlook]: l.dataset.v }); draw(); return; }
@@ -1776,7 +1797,7 @@ function firstRun() {
     if (!e.target.closest('[data-frnext]')) return;
     keep();
     if (st.step < steps().length - 1) { st.step++; draw(); return; }
-    try { await DB.savePrefs({ setupDone: true, cityAsk: true, ai: { on: st.ai, helpers: st.aiHelpers }, ...(st.name ? { name: st.name } : {}), ...(st.place ? { place: st.place } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
+    try { await DB.savePrefs({ setupDone: true, cityAsk: true, lang: st.lang, ai: { on: st.ai, helpers: st.aiHelpers }, ...(st.name ? { name: st.name } : {}), ...(st.place ? { place: st.place } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
     // only for a fresh account, and only what was tapped
     if (st.cats.length && !st.hidden.includes('money')) try { await window.LIFE?.addCats?.(START_CATS.filter(x => st.cats.includes(x[0])).map(([name, emoji]) => ({ name, emoji, ...(name === 'Saving' ? { nospend: true } : {}) }))); } catch (err) { console.error(err); }
     closeSheet(); applyNames(); render();
@@ -1801,7 +1822,8 @@ const NL_MC = { Cotton: 'Katoen', Linen: 'Linnen', Wool: 'Wol', Merino: 'Merinow
   'Iron low': 'Strijken laag', 'Iron medium': 'Strijken middel', 'Iron high': 'Strijken hoog', 'Steam only': 'Alleen stomen', 'Do not iron': 'Niet strijken',
   'No bleach': 'Niet bleken', 'Bleach OK': 'Bleken mag', 'Dry clean': 'Chemisch reinigen', 'Dry clean only': 'Alleen chemisch reinigen', 'No dry clean': 'Niet chemisch reinigen',
   Washing: 'Wassen', Drying: 'Drogen', Ironing: 'Strijken', Bleach: 'Bleken', 'Dry cleaning': 'Chemisch reinigen' };
-const nlMC = v => NL_MC[v] || v;
+// an English app shows them in English, a Dutch one and hers (LANG 'mixed') in Dutch
+const nlMC = v => window.LANG === 'en' ? v : NL_MC[v] || v;
 // Ready-made options per category, so a piece is a tap away from its exact type
 const TYPES = {
   tops: ['T-shirt', 'Top', 'Tank top', 'Blouse', 'Shirt', 'Longsleeve', 'Bodysuit', 'Crop top', 'Polo', 'Corset top', 'Off-shoulder top'],
@@ -1965,7 +1987,7 @@ function itemCard(it, extraCls = '') {
   const tag = inbox ? `<div class="hangtag"><small>from</small>${esc((it.shop || 'link').slice(0, 14))}</div>` : '';
   return `<button class="card ${inCloset(it) || inbox || wish ? '' : 'gone'} ${wish ? 'wish' : ''} ${extraCls}" data-item="${esc(it.id)}" title="${esc(it.name || 'Untitled piece')}">
     <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div>${tag}${!inbox ? `<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>` : ''}${!inbox && !wish && !w && (it.isNew || (it.bought && it.bought >= addDaysIso(today(), -30))) ? '<span class="cnew">NEW</span>' : ''}${!inbox && !wish && w ? `<span class="wearb" title="Worn ${w}×${c != null ? ', ' + esc(eur(c)) + ' a wear' : ''}">${w}×</span><span class="wearbar" aria-hidden="true"><i style="width:${Math.min(100, Math.round(w / 30 * 100))}%"></i></span>` : ''}
-    <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span ${inbox ? '' : 'class="wrap"'}>${esc(sub)}</span></div>
+    <div class="meta"><b translate="no">${esc(it.name || 'Untitled piece')}</b><span ${inbox ? '' : 'class="wrap"'}>${esc(sub)}</span></div>
   </button>`;
 }
 /* a clothing wish (DESIGN.md › Whole-app redesign › Wishes): the shop photo big with the heart, name, shop and price,
@@ -1977,7 +1999,7 @@ function wishCard(it, extraCls = '') {
   const tag = pass ? '<span class="wotag out">Let go</span>' : d != null && d >= 7 ? `<span class="wotag">waited ${d} days</span>` : d != null ? '<small class="wosm">new</small>' : '';
   return `<button class="card wish wcl ${extraCls}" data-item="${esc(it.id)}">
     <div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}<span class="cfav" role="button" tabindex="0" data-cfav="${esc(it.id)}" aria-pressed="${!!it.fav}" aria-label="${it.fav ? 'Remove from favourites' : 'Favourite'}">${it.fav ? '♥' : '♡'}</span>${pct ? `<span class="wobadge wdn">−${pct}%</span>` : ''}${it.planBuy && !pass ? `<span class="woplan">${esc(shortDate(it.planBuy))}</span>` : ''}</div>
-    <div class="meta"><b>${esc(it.name || 'Untitled piece')}</b><span>${esc([it.shop || it.brand, it.price > 0 ? eur(it.price) : ''].filter(Boolean).join(' · '))}</span>${pct ? `<span class="woline wdn">was ${esc(eur0(it.origPrice))}</span>` : ''}${line ? `<span class="wosub">${esc(line)}</span>` : ''}${tag}</div>
+    <div class="meta"><b translate="no">${esc(it.name || 'Untitled piece')}</b><span>${esc([it.shop || it.brand, it.price > 0 ? eur(it.price) : ''].filter(Boolean).join(' · '))}</span>${pct ? `<span class="woline wdn">was ${esc(eur0(it.origPrice))}</span>` : ''}${line ? `<span class="wosub">${esc(line)}</span>` : ''}${tag}</div>
   </button>`;
 }
 // on top of the clothing wishes: still want it?, the other wishes (tech, home ...) one tap away, and what is on sale now
@@ -2366,7 +2388,7 @@ function clWeek() {
 const clCol = ids => { const ps = ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ps.length ? `<span class="ocol n${ps.length}">${ps.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</span>` : `<span class="ocol none">${HANGER}</span>`; };
 function clWeekHTML() {
   const wk = clWeek(); S.wkShown = {};
-  const lbl = x => x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : fromISO(x.d).toLocaleDateString('en-GB', { weekday: 'short' });
+  const lbl = x => x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : fromISO(x.d).toLocaleDateString(LOCALE(), { weekday: 'short' });
   const deg = c => c.w ? `<span title="${esc(wmo(c.w.c)[2] || '')}">${c.hi}°</span>` : '';
   return wk.map(x => {
     if (x.planned) return `<div class="owd on"><div class="owdh"><b>${lbl(x)}</b>${deg(x.c)}</div><small class="owhy">${x.d <= today() && x.i === 0 ? 'wearing this ✓' : 'planned ✓'}</small>
@@ -2449,7 +2471,7 @@ function capsHTML() {
 function capEdit(id) {
   const c = capsAll().find(x => x.id === id); if (!c) return; const sel = new Set(c.ids), pins = new Set(c.pins || []); let pinMode = false;
   const pool = S.items.filter(inCloset).sort((a, b) => azSort(a.cat || '', b.cat || '') || azSort(a.name, b.name));
-  const sh = sheet({ title: c.name || 'Capsule', body: `<input class="finp" data-capname value="${esc(c.name || '')}" placeholder="Name"><p class="muted" data-capcount>${sel.size} pieces · ${capsOutfits([...sel])} outfits</p><div class="seg" role="group" aria-label="Mode"><button type="button" data-capmode="pick" aria-pressed="true">Pick pieces</button><button type="button" data-capmode="pin" aria-pressed="false">📌 Basics</button></div><p class="muted" data-caphint hidden>Tap a piece to make it a basic: it always stays in this capsule.</p><div class="grid">${pool.map(it => `<button class="card ${sel.has(it.id) ? 'picked' : ''} ${pins.has(it.id) ? 'pinned' : ''}" data-cappick="${it.id}"><div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div><div class="meta"><b>${esc(it.name || '')}</b></div></button>`).join('')}</div>`,
+  const sh = sheet({ title: c.name || 'Capsule', body: `<input class="finp" data-capname value="${esc(c.name || '')}" placeholder="Name"><p class="muted" data-capcount>${sel.size} pieces · ${capsOutfits([...sel])} outfits</p><div class="seg" role="group" aria-label="Mode"><button type="button" data-capmode="pick" aria-pressed="true">Pick pieces</button><button type="button" data-capmode="pin" aria-pressed="false">📌 Basics</button></div><p class="muted" data-caphint hidden>Tap a piece to make it a basic: it always stays in this capsule.</p><div class="grid">${pool.map(it => `<button class="card ${sel.has(it.id) ? 'picked' : ''} ${pins.has(it.id) ? 'pinned' : ''}" data-cappick="${it.id}"><div class="stage">${it.photo ? pimg(it.photo, it.name, 'loading="lazy"') : PH}</div><div class="meta"><b translate="no">${esc(it.name || '')}</b></div></button>`).join('')}</div>`,
     foot: '<div class="spacer"></div><button class="btn primary" data-capsave>Save</button>' });
   sh.addEventListener('click', e => { const m = e.target.closest('[data-capmode]'); if (m) { pinMode = m.dataset.capmode === 'pin'; sh.querySelectorAll('[data-capmode]').forEach(x => x.setAttribute('aria-pressed', x === m)); sh.querySelector('[data-caphint]').hidden = !pinMode; return; }
     const b = e.target.closest('[data-cappick]'); if (b && pinMode) { const k = b.dataset.cappick; pins.has(k) ? pins.delete(k) : (pins.add(k), sel.add(k), b.classList.add('picked')); b.classList.toggle('pinned', pins.has(k)); return; }
@@ -2631,7 +2653,7 @@ function wxStrip() {
   const b = new Date(), next = [];
   for (let i = 1; i <= 7; i++) {
     const d = new Date(b.getFullYear(), b.getMonth(), b.getDate() + i), k = iso(d), w = wxDay(k);
-    if (w) next.push(`<button class="wxday" data-day="${k}" aria-label="${d.toLocaleDateString('en-GB', { weekday: 'long' })}: ${esc(wxText(w))}"><span class="lbl">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><span class="ic" aria-hidden="true">${wmo(w.c)[1]}</span><b>${w.hi}°</b><span>${w.lo}°</span></button>`);
+    if (w) next.push(`<button class="wxday" data-day="${k}" aria-label="${d.toLocaleDateString(LOCALE(), { weekday: 'long' })}: ${esc(wxText(w))}"><span class="lbl">${d.toLocaleDateString(LOCALE(), { weekday: 'short' })}</span><span class="ic" aria-hidden="true">${wmo(w.c)[1]}</span><b>${w.hi}°</b><span>${w.lo}°</span></button>`);
   }
   return `<div class="wxstrip">${now.map(([c, w]) => `<div class="wxnow"><span class="lbl">Today · ${c.name}</span><b><span aria-hidden="true">${wmo(w.c)[1]}</span> ${w.hi}°</b><span>${esc(wmo(w.c)[2])} · low ${w.lo}°${w.p != null ? ` · ${w.p}% rain` : ''}</span></div>`).join('')}${next.join('')}</div>`;
 }
@@ -2670,13 +2692,13 @@ function fillCalAlt(host, v) {
   const alt = $('#calAlt', host), t = today();
   if (v === 'week') {
     const ws = S.calWeek || weekStartIso(), days = Array.from({ length: 7 }, (_, i) => addDaysIso(ws, i));
-    $('#calTitle', host).textContent = 'Week of ' + new Date(ws + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    $('#calTitle', host).textContent = 'Week of ' + new Date(ws + 'T12:00:00').toLocaleDateString(LOCALE(), { day: 'numeric', month: 'long' });
     alt.innerHTML = `<div class="calweekbar"><button class="iconbtn" data-calw="-1" aria-label="Previous week">${I.left}</button><span class="spacer"></span><button class="iconbtn" data-calw="1" aria-label="Next week">${I.right}</button></div>
-      <div class="ocweek">${days.map(k => { const w = wxDay(k), th = dayThumb(k); return `<button class="cwday ${k === t ? 'today' : ''}" data-day="${k}"><span class="cwh"><b>${new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</b>${w ? `<i>${wmo(w.c)[1]} ${w.hi}°</i>` : ''}</span><div class="cwthumb">${th || '<span class="cwplus">+</span>'}</div><small>${esc(dayName(k) || (k > t ? 'Plan' : 'Nothing logged'))}</small></button>`; }).join('')}</div>`;
+      <div class="ocweek">${days.map(k => { const w = wxDay(k), th = dayThumb(k); return `<button class="cwday ${k === t ? 'today' : ''}" data-day="${k}"><span class="cwh"><b>${new Date(k + 'T12:00:00').toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric' })}</b>${w ? `<i>${wmo(w.c)[1]} ${w.hi}°</i>` : ''}</span><div class="cwthumb">${th || '<span class="cwplus">+</span>'}</div><small>${esc(dayName(k) || (k > t ? 'Plan' : 'Nothing logged'))}</small></button>`; }).join('')}</div>`;
   } else {
     const ks = Object.keys(S.days).filter(k => k <= addDaysIso(t, 14) && dayThumb(k)).sort().reverse().slice(0, 90);
     $('#calTitle', host).textContent = 'What you wore';
-    alt.innerHTML = ks.length ? `<div class="callist">${ks.map(k => `<button class="clrow" data-day="${k}"><div class="clthumb">${dayThumb(k)}</div><span><b>${esc(dayName(k) || 'Outfit')}</b><small>${new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${k > t ? ' · planned' : ''}</small></span></button>`).join('')}</div>` : '<p class="muted">Nothing logged yet.</p>';
+    alt.innerHTML = ks.length ? `<div class="callist">${ks.map(k => `<button class="clrow" data-day="${k}"><div class="clthumb">${dayThumb(k)}</div><span><b>${esc(dayName(k) || 'Outfit')}</b><small>${new Date(k + 'T12:00:00').toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })}${k > t ? ' · planned' : ''}</small></span></button>`).join('')}</div>` : '<p class="muted">Nothing logged yet.</p>';
   }
 }
 function fillCal(host) {
@@ -2684,7 +2706,7 @@ function fillCal(host) {
   host.querySelectorAll('.calhead [data-cal]').forEach(b => { b.hidden = cv !== 'month'; });
   if (grid && alt) { grid.hidden = cv !== 'month'; alt.hidden = cv === 'month'; if (cv !== 'month') { fillCalAlt(host, cv); return; } }
   const m = S.calMonth, y = m.getFullYear(), mo = m.getMonth();
-  $('#calTitle', host).textContent = m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  $('#calTitle', host).textContent = m.toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' });
   const start = new Date(y, mo, 1 - ((m.getDay() + 6) % 7));
   const t = today();
   let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="dow">${d}</div>`).join('');
@@ -2702,7 +2724,7 @@ function fillCal(host) {
     const tr = tripOn(k);
     if (!thumb && tr) thumb = thumbFor(tripDayPieces(tr, tripDates(tr).indexOf(k)));
     const w = wxDay(k);
-    html += `<button class="day ${d.getMonth() !== mo ? 'out' : ''} ${k === t ? 'today' : ''}" data-day="${k}" aria-label="${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${w ? ', ' + esc(wmo(w.c)[2]) + ' ' + w.hi + '°' : ''}${rec ? ', outfit logged' : ''}">
+    html += `<button class="day ${d.getMonth() !== mo ? 'out' : ''} ${k === t ? 'today' : ''}" data-day="${k}" aria-label="${d.toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })}${w ? ', ' + esc(wmo(w.c)[2]) + ' ' + w.hi + '°' : ''}${rec ? ', outfit logged' : ''}">
       <span class="num">${d.getDate()}</span>${w ? `<span class="wx" aria-hidden="true">${wmo(w.c)[1]}${w.hi}°</span>` : ''}${thumb ? `<div class="thumb">${thumb}</div>` : ''}${rec && k > t ? '<span class="plan">plan</span>' : ''}${tr ? `<span class="tripmark" title="${esc(tr.name || tr.dest?.name || 'Trip')}">✈︎</span>` : ''}</button>`;
   }
   $('#calGrid', host).innerHTML = html;
@@ -2731,7 +2753,7 @@ const trips = () => S.prefs.trips || [];
 const tripById = id => trips().find(t => t.id === id);
 const tripDates = t => { const d = fromISO(t.start); return Array.from({ length: Math.max(1, t.days | 0) }, (_, i) => iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i))); };
 const tripRange = t => { const ds = tripDates(t); return ds.length > 1 ? `${shortDate(ds[0])} – ${shortDate(ds[ds.length - 1])}` : shortDate(ds[0]); };
-const tripDayLabel = (t, i) => `Day ${i + 1} · ${fromISO(tripDates(t)[i]).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+const tripDayLabel = (t, i) => `Day ${i + 1} · ${fromISO(tripDates(t)[i]).toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short' })}`;
 const tripOn = date => trips().find(t => t.start && tripDates(t).includes(date));
 const slotPieces = s => [...new Set([...(s.pieces || []), ...((s.outfit && S.outById[s.outfit]?.pieces) || []).map(p => p.id)])];
 const tripDaySlots = (t, i) => t.plan?.[i]?.slots || [];
@@ -2841,7 +2863,7 @@ function tripHTML(t, ui) {
   if (!['plan', 'outfits', 'pack', 'money'].includes(ui.tab)) ui.tab = ui.tab === 'extras' ? 'pack' : ui.tab === 'buy' ? 'plan' : 'outfits';
   const tabs = [['plan', 'Plan'], ['outfits', 'Outfits'], ['pack', `Packing ${p.total ? `${tripProgress(t, ui.home).done}/${p.total}` : ''}`], ['money', 'Money']];
   const wx = tripDates(t).slice(0, 10).map(d => [d, tripWxDay(t, d)]).filter(x => x[1]);
-  const wxTop = wx.length ? `<div class="twxtop">${wx.map(([d, w]) => `<span class="twxd"><small>${fromISO(d).toLocaleDateString('en-GB', { weekday: 'short' })}</small><b>${wmo(w.c)[1]}</b><span>${w.hi}°<em>${w.lo}°</em></span></span>`).join('')}</div>` : '';
+  const wxTop = wx.length ? `<div class="twxtop">${wx.map(([d, w]) => `<span class="twxd"><small>${fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' })}</small><b>${wmo(w.c)[1]}</b><span>${w.hi}°<em>${w.lo}°</em></span></span>`).join('')}</div>` : '';
   return `<div style="margin-bottom:8px"><button class="btn small ghost" data-tback>${I.left} All trips</button></div>
     <div class="viewhead"><h1>${esc(t.name || t.dest?.name || 'Trip')}</h1><span class="sub">${tripRange(t)} · ${t.days} day${t.days > 1 ? 's' : ''}${(t.types || []).length ? ' · ' + esc(t.types.join(', ')) : ''}</span><div class="spacer"></div>
       <div class="tools" style="margin:0"><button class="btn small" data-tshare>Share list</button><button class="btn small" data-tedit>${I.pencil} Edit trip</button></div></div>
@@ -2875,7 +2897,7 @@ function tripPackHTML(t, ui, chk) {
     ${pack.length ? groups.map(([b, l]) => `<h3 class="tbag">${esc(b)} · ${l.length}</h3><div class="plist">${l.map(x => { const it = S.byId[x.id]; return `<div class="prow">
       <button class="pcheck" data-pk="${esc(x.id)}" aria-pressed="${!!x[k]}" aria-label="${x[k] ? 'Packed' : 'Not packed'}: ${esc(it.name)}">✓</button>
       <button class="pth" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button>
-      <div class="pname"><b>${esc(it.name)}</b><span>${esc([it.brand, it.cat].filter(Boolean).join(' · '))}</span></div>
+      <div class="pname"><b translate="no">${esc(it.name)}</b><span>${esc([it.brand, it.cat].filter(Boolean).join(' · '))}</span></div>
       ${bags.length > 1 ? `<button class="chip small" data-pbag="${esc(x.id)}" title="Move to another bag">${esc(bags.includes(x.bag) ? x.bag : bags[0])}</button>` : ''}
       <button class="iconbtn small" data-prm="${esc(x.id)}" aria-label="Take ${esc(it.name)} off the list">${I.x}</button></div>`; }).join('')}</div>`).join('')
     : `<p class="muted">Nothing on the list yet. Add pieces from your closet, or let the app suggest a capsule for the weather and the kind of trip.</p>`}`;
@@ -3143,7 +3165,7 @@ const rank = (list, val, sub = i => esc(i.brand || i.cat || ''), empty = 'Log so
 // the last 12 months as columns, filled by a per-item amount on a date field
 function monthCols(list, dateOf, amount) {
   const now = new Date(), months = [];
-  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: iso(d).slice(0, 7), label: d.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3), v: 0 }); }
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: iso(d).slice(0, 7), label: d.toLocaleDateString(LOCALE(), { month: 'short' }).slice(0, 3), v: 0 }); }
   for (const i of list) { const ds = dateOf(i), a = amount(i); if (!ds || !(a > 0)) continue; const m = months.find(x => x.key === ds.slice(0, 7)); if (m) m.v += a; }
   const max = Math.max(1, ...months.map(m => m.v));
   return { total: months.reduce((a, m) => a + m.v, 0), html: `<div class="months">${months.map(m => `<div class="col"><span class="amt">${m.v ? eur0(m.v) : ''}</span><div class="b ${m.v ? '' : 'zero'}" style="height:${Math.max(2, m.v / max * 120)}px"></div><span class="m">${m.label}</span></div>`).join('')}</div>` };
@@ -3381,10 +3403,10 @@ function foldChipRows(root) {
 let cfT = null; new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.closest?.('.sheet') || n.querySelector?.('.sheet'))))) { clearTimeout(cfT); cfT = setTimeout(() => document.querySelectorAll('.sheet').forEach(foldChipRows), 0); } }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('input', e => { const k = e.target.dataset?.sugk; if (!k) return; const box = e.target.closest('.sheet')?.querySelector(`[data-sugs="${k}"]`); if (box) box.classList.toggle('cftyping', !!e.target.value.trim()); });
 function greeting(now = new Date()) {
-  const hr = now.getHours(), wd = now.getDay(), name = myName(), day = now.toLocaleDateString('en-GB', { weekday: 'long' });
+  const hr = now.getHours(), wd = now.getDay(), name = myName(), day = now.toLocaleDateString(LOCALE(), { weekday: 'long' });
   const part = hr >= 22 || hr < 5 ? 'night' : hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening';
   const hello = { night: 'Good night', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }[part] + (name ? `, ${name}` : '');
-  const tomorrow = new Date(now.getTime() + 864e5).toLocaleDateString('en-GB', { weekday: 'long' });
+  const tomorrow = new Date(now.getTime() + 864e5).toLocaleDateString(LOCALE(), { weekday: 'long' });
   const md = `${now.getMonth() + 1}-${now.getDate()}`;
   const special = { '1-1': 'Happy New Year!', '12-24': 'Cosy Christmas Eve.', '12-25': 'Merry Christmas!', '12-31': 'Last day of the year. Make it a nice one.', '2-14': "Happy Valentine's Day.", '4-27': 'Happy King’s Day!' }[md];
   const line = special || {
@@ -3539,7 +3561,7 @@ function foldSettings(host) {
     let first = true; for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || (d.textContent + ' ' + (d._panel?.textContent || '')).toLowerCase().includes(q); d.hidden = !hit; if (q) { d.open = hit && first; if (hit) first = false; } else d.open = SET_OPEN.has(d.dataset.fold); } tileLayout(host); });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names', 'set-ai']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names', 'set-ai', 'set-lang']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
   ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-conn', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
@@ -3678,7 +3700,7 @@ function renderSettings(host) {
   const bottom = n.bottom?.length ? n.bottom : shownKeys.slice(0, BOTTOM_DEFAULT);
   const mv = (attr, k, i, len) => `<span class="setmv"><button class="iconbtn small" ${attr}="${esc(k)}" data-d="-1" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button class="iconbtn small" ${attr}="${esc(k)}" data-d="1" aria-label="Move down" ${i < len - 1 ? '' : 'disabled'}>↓</button></span>`;
   const undoPanel = `<section class="panel setpanel" id="set-undo"><h3>Undo</h3><p class="muted">Your last changes and imports on this device. Undo puts things back the way they were.</p>
-      ${UNDO.length ? UNDO.slice(0, 8).map((u, i) => `<div class="setrow"><b>${esc(u.label)}</b><div class="spacer"></div><span class="muted setwhen">${esc(new Date(u.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</span><button class="btn small" data-undo="${i}">Undo</button></div>`).join('') : '<p class="muted">Nothing to undo yet.</p>'}</section>`;
+      ${UNDO.length ? UNDO.slice(0, 8).map((u, i) => `<div class="setrow"><b>${esc(u.label)}</b><div class="spacer"></div><span class="muted setwhen">${esc(new Date(u.at).toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' }))}</span><button class="btn small" data-undo="${i}">Undo</button></div>`).join('') : '<p class="muted">Nothing to undo yet.</p>'}</section>`;
   // overview, forms, tabs and choice lists of one section: in Settings › Sections, with that section picked
   const general = gs => { SET.tabs = gs;
     const items = listCatalog().filter(g => g.key === gs).flatMap(g => g.items);
@@ -3714,6 +3736,7 @@ function renderSettings(host) {
     ${ownPushPanel()}
     ${placePanel()}
     ${aiPanel()}
+    ${langPanel()}
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}.</p>
       <div class="setbtns"><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
@@ -3777,6 +3800,7 @@ function renderSettings(host) {
   host.addEventListener('click', e => {
     const t = e.target;
     if (t.closest('[data-syncnow]')) return syncNow();
+    const lg = t.closest('[data-lang]'); if (lg) { SET_OPEN.add('set-lang'); return window.setLang?.(lg.dataset.lang); }
     const ao = t.closest('[data-aion]'), ah = t.closest('[data-aihelp]');
     if (ao || ah) { const a = aiNow(); if (ao) a.on = ao.dataset.aion === '1'; else { const k = ah.dataset.aihelp; a.helpers = a.helpers.includes(k) ? a.helpers.filter(x => x !== k) : [...a.helpers, k]; }
       SET_OPEN.add('set-ai'); return DB.savePrefs({ ai: { on: a.on, helpers: a.helpers } }).then(() => { if (ao) toast(a.on ? 'AI helpers on' : 'AI helpers off'); }).catch(err => saveErr(err, 'Could not save. Try again.')); }
@@ -4165,7 +4189,7 @@ function renderOverview(host) {
   const aff = S.prefs.affirm?.off && !pin ? '' : pin ? (pin.text || 'Affirmation') : affirmToday(S.affShift || 0);
   let XC = null; const X = () => XC || (XC = window.LIFE?.todayExtras?.() || {});
   const BLK = {
-    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="bd-left${st.cheer ? ' pop' : ''}${st.done >= st.total ? ' ok' : ''}" title="${st.done} of ${st.total} done today">${st.done >= st.total ? 'All done today' : `${st.total - st.done} left today`}</span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
+    greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="bd-left${st.cheer ? ' pop' : ''}${st.done >= st.total ? ' ok' : ''}" title="${st.done} of ${st.total} done today">${st.done >= st.total ? 'All done today' : `${st.total - st.done} left today`}</span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
     bdview: () => `<div class="seg bd-seg bd-view" role="group" aria-label="Day, week or month"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="week">Week</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="month">Month</button></div>`,
     bdweek: () => window.LIFE?.board?.('week') || '',
     bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : CITIES.length ? '' : `<button type="button" class="bd-chip" data-cityask>${lico('cloudsun')}<span>Pick your city for the weather</span></button>`) + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
@@ -4284,7 +4308,7 @@ function boughtPick(key, selY) {
 }
 const boughtPatch = (y, m, unk) => unk ? { boughtUnknown: true } : { bought: `${y}-${String(m || 1).padStart(2, '0')}-01`, boughtApprox: m ? 'month' : 'year', boughtUnknown: false };
 // the date as you know it: a day, a month or only a year
-const boughtText = it => it.boughtUnknown && !it.bought ? "Don't know" : !it.bought ? '—' : it.boughtApprox === 'year' ? it.bought.slice(0, 4) : it.boughtApprox === 'month' ? fromISO(it.bought).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : niceDate(it.bought);
+const boughtText = it => it.boughtUnknown && !it.bought ? "Don't know" : !it.bought ? '—' : it.boughtApprox === 'year' ? it.bought.slice(0, 4) : it.boughtApprox === 'month' ? fromISO(it.bought).toLocaleDateString(LOCALE(), { month: 'short', year: 'numeric' }) : niceDate(it.bought);
 // which editable field a To do check stands for
 const TD_OF = { sub: 'sub', model: 'model', brand: 'brand', size: 'size', colors: 'colors', material: 'material', price: 'price', bought: 'bought', seasons: 'seasons', occasions: 'occasions' };
 const tdVal = (it, k) => { const v = it[k]; return Array.isArray(v) ? v.join(', ') : k === 'price' ? (v == null || v === '' ? '' : String(v).replace('.', ',')) : (v ?? ''); };
@@ -4369,7 +4393,7 @@ const clSuggText = v => Array.isArray(v) ? v.join(', ') : v && typeof v === 'obj
 const clSuggSrc = s => { const src = String(s.src || ''); if (/^https?:\/\//i.test(src)) { let h = src; try { h = new URL(src).hostname.replace(/^www\./, ''); } catch {} return `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(h)}</a>`; } return src ? `<span>${esc(src)}</span>` : ''; };
 function clSuggCard(it, s, i) {
   const id = `${it.id}|${i}`, why = s.why || s.src ? `<p class="sgwhy">${s.why ? esc(s.why) : ''}${s.why && s.src ? ' · ' : ''}${clSuggSrc(s)}</p>` : '';
-  const head = `<div class="sghead"><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="lmain" data-item="${esc(it.id)}"><b>${esc(it.name || 'Piece')}</b><span>${esc([it.brand, clSuggLabel(s.k)].filter(Boolean).join(' · '))}</span></button></div>`;
+  const head = `<div class="sghead"><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="lmain" data-item="${esc(it.id)}"><b translate="no">${esc(it.name || 'Piece')}</b><span>${esc([it.brand, clSuggLabel(s.k)].filter(Boolean).join(' · '))}</span></button></div>`;
   if (s.k === 'remove') {
     // she chooses which copy stays and which photo it gets (4 Dec 2026): tap a copy, pick the photo
     const keep = S.byId[s.keep], ch = clDupChoice(id, it, keep), stays = ch.stay === 'this' ? it : keep;
@@ -4485,7 +4509,7 @@ function renderTodo(host) {
     body = groups.map(g => { const cols = T.onlyEmpty ? used.filter(k => k === 'name' || g.list.some(x => tdEmpty(x.it, k) && x.miss.some(m => TD_OF[m[0]] === k))) : TD_BASE;
       return `<section class="tdgroup">${groupHead(g)}<div class="tdtablewrap"><table class="tdtable"><thead><tr><th></th><th></th>${cols.map(k => `<th>${tdField(k)[1]}</th>`).join('')}</tr></thead><tbody>${g.list.map(({ it, miss }) => `<tr data-tdrow="${esc(it.id)}"><td>${chk(it.id)}</td><td><button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button></td>${cols.map(k => `<td class="${tdEmpty(it, k) && miss.some(m => TD_OF[m[0]] === k) ? 'miss' : ''}">${input(it, k)}${tdEmpty(it, k) ? sugBtn(it, k) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`; }).join('');
   } else if (T.view === 'list') {
-    body = groups.map(g => `<section class="tdgroup">${groupHead(g)}<div class="tdlist">${g.list.map(({ it, miss }) => `<div class="tdrow">${chk(it.id)}<button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="tdmain" data-item="${esc(it.id)}"><b>${esc(it.name || 'Piece')}</b><span>${esc([it.brand, it.model, it.sub || it.cat].filter(Boolean).join(' · '))}</span></button><p class="todomiss">${miss.map(m => `<span class="${m[0] === T.field ? 'on' : ''}">${m[1]}</span>`).join('')}</p></div>`).join('')}</div></section>`).join('');
+    body = groups.map(g => `<section class="tdgroup">${groupHead(g)}<div class="tdlist">${g.list.map(({ it, miss }) => `<div class="tdrow">${chk(it.id)}<button class="tdthumb" data-item="${esc(it.id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><button class="tdmain" data-item="${esc(it.id)}"><b translate="no">${esc(it.name || 'Piece')}</b><span>${esc([it.brand, it.model, it.sub || it.cat].filter(Boolean).join(' · '))}</span></button><p class="todomiss">${miss.map(m => `<span class="${m[0] === T.field ? 'on' : ''}">${m[1]}</span>`).join('')}</p></div>`).join('')}</div></section>`).join('');
   } else {
     body = groups.map(g => `<section class="tdgroup">${groupHead(g)}<div class="grid">${g.list.map(({ it, miss }) => `<div class="todocard">${chk(it.id)}${itemCard(it)}<p class="todomiss">${miss.map(m => `<span class="${m[0] === T.field ? 'on' : ''}">${m[1]}</span>`).join('')}</p></div>`).join('')}</div></section>`).join('');
   }
@@ -4624,11 +4648,11 @@ function statsSort(host) {
   const now = seasonNow(), d182 = iso(new Date(Date.now() - 182 * 864e5)), live = S.items.filter(inCloset);
   const off = live.filter(i => (!(i.seasons || []).length || (i.seasons || []).includes(now)) && (!S.lastWorn[i.id] || S.lastWorn[i.id] < d182) && (!i.created || i.created < Date.now() - 30 * 864e5));
   const vinted = live.filter(i => i.sell === 'Vinted'), give = live.filter(i => i.sell === 'Weggeven'), cb = clothesBudget(), m = new Date().getMonth();
-  const tile = i => `<button class="sorttile" data-item="${esc(i.id)}">${i.photo ? `<img src="${esc(photoURL(i.photo))}" alt="" loading="lazy">` : ''}<span>${esc(i.name || 'Piece')}${S.lastWorn[i.id] ? ' · ' + fromISO(S.lastWorn[i.id]).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : ' · never'}</span></button>`;
+  const tile = i => `<button class="sorttile" data-item="${esc(i.id)}">${i.photo ? `<img src="${esc(photoURL(i.photo))}" alt="" loading="lazy">` : ''}<span>${esc(i.name || 'Piece')}${S.lastWorn[i.id] ? ' · ' + fromISO(S.lastWorn[i.id]).toLocaleDateString(LOCALE(), { month: 'short', year: '2-digit' }) : ' · never'}</span></button>`;
   const sdl = csSellList();
   host.innerHTML = `<div class="ltools ckbar"><button class="btn small primary" data-closetcheck>✅ Check your closet</button></div><div class="panels">
     <div class="panel"><h3>Sell or donate · ${sdl.length}</h3><p class="hint">Not worn in a year, or never worn after six months. One by one: keep, sell with a price hint, or donate.</p><p class="dline"><span>From sold</span><b>${eur0(csSoldEur())}</b></p>${sdl.length ? `<button type="button" class="btn small primary" data-cs="sell">Go through ${sdl.length}</button>` : '<p class="muted">Nothing has sat for a year. Nice.</p>'}</div>
-    <div class="panel"><h3>Clothes money and one in, one out</h3><p class="hint">Since ${esc(fromISO(cb.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}: what you sold minus what you bought, and pieces out against pieces in.</p>
+    <div class="panel"><h3>Clothes money and one in, one out</h3><p class="hint">Since ${esc(fromISO(cb.start).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'long' }))}: what you sold minus what you bought, and pieces out against pieces in.</p>
       <p class="dline"><span>Clothes money</span><b>${eur(Math.max(0, cb.money))}</b></p><p class="dline"><span>Room for new pieces</span><b>${Math.max(0, cb.room)}</b></p>
       <p class="muted">${cb.outN} out (${cb.soldN} sold), ${cb.inN} in. ${cb.room <= 0 || cb.money <= 0 ? 'Sell or give something away first before you buy something new.' : 'You may buy something new from your wishlist.'}</p></div>
     ${csSwitchCard(csSwitch()) ? `<div class="panel"><h3>Season switch</h3>${csSwitchCard(csSwitch())}</div>` : ''}${false && (m === 3 || m === 9) ? `<div class="panel"><h3>Season swap</h3><div class="sortcheck">${['Wash and store last season\'s clothes', 'Bring out the new season', 'Try on what you\'re unsure about', 'Put what no longer fits on Vinted or give it away', 'Make a list of what is really missing'].map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}</div></div>` : ''}
@@ -4905,6 +4929,7 @@ const SET_SPOTS = [
   ['set-account', 'Account', 'Log in, sign out'], ['set-backup', 'Sync, update and backup', 'Sync and update the app, download a backup, import from your old app'],
   ['set-place', 'Your city', 'City, town, weather, place'],
   ['set-ai', 'AI helpers', 'AI, Claude, scheduled tasks, fill in details, sort the inbox, deals'],
+  ['set-lang', 'Language', 'Language, taal, English, Nederlands, Dutch, Engels'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
 // other words for a page, so "chores" finds Cleaning and "dentist" finds your appointments
@@ -5149,8 +5174,8 @@ function openItem(id) {
     const list = (k, vals) => (vals || []).map(v => fchip(k, v)).join(' ');
     // the tag row holds counts and dates only; prices go in the line under it
     const tagrow = wish
-      ? `<div><small>${sv ? 'Sale' : 'Saving'}</small><b>${sv ? '−' + Math.round(sv / cur.origPrice * 100) + '%' : '—'}</b></div><div><small>On list</small><b>${daysOn(cur) ?? '—'} days</b></div><div><small>Since</small><b>${cur.wishSince ? fromISO(cur.wishSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b></div><div><small>Outfits</small><b>${outfits.length}</b></div>`
-      : `<div><small>Worn</small><b>${w}×</b></div><div><small>Last worn</small><b>${S.lastWorn[id] ? fromISO(S.lastWorn[id]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b></div><div><small>Outfits</small><b>${outfits.length}</b></div><div><small>Owned</small><b>${cur.bought ? (m => m < 1 ? 'new' : m < 24 ? m + ' mo' : Math.floor(m / 12) + ' yr')(Math.floor((Date.now() - fromISO(cur.bought)) / 2629746e3)) : '—'}</b></div>`;
+      ? `<div><small>${sv ? 'Sale' : 'Saving'}</small><b>${sv ? '−' + Math.round(sv / cur.origPrice * 100) + '%' : '—'}</b></div><div><small>On list</small><b>${daysOn(cur) ?? '—'} days</b></div><div><small>Since</small><b>${cur.wishSince ? fromISO(cur.wishSince).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }) : '—'}</b></div><div><small>Outfits</small><b>${outfits.length}</b></div>`
+      : `<div><small>Worn</small><b>${w}×</b></div><div><small>Last worn</small><b>${S.lastWorn[id] ? fromISO(S.lastWorn[id]).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }) : '—'}</b></div><div><small>Outfits</small><b>${outfits.length}</b></div><div><small>Owned</small><b>${cur.bought ? (m => m < 1 ? 'new' : m < 24 ? m + ' mo' : Math.floor(m / 12) + ' yr')(Math.floor((Date.now() - fromISO(cur.bought)) / 2629746e3)) : '—'}</b></div>`;
     const priceLine = wish
       ? [cur.price > 0 ? `Price ${eur(cur.price)}` : '', cur.origPrice > 0 ? `original ${eur(cur.origPrice)}` : ''].filter(Boolean).join(' · ')
       : [cur.price > 0 ? `Paid ${eur(cur.price)}` : '', c != null ? `${eur(c)} per wear` : ''].filter(Boolean).join(' · ');
@@ -5158,7 +5183,7 @@ function openItem(id) {
     $('#itemBody', sh).innerHTML = `<div class="detail">
       ${xgHTML(cur)}
       <div style="display:grid;gap:14px;align-content:start;min-width:0">
-        <div><h2 style="font-size:24px">${esc(cur.name || 'Untitled piece')}</h2><span class="muted">${cur.brand ? fchip('brand', cur.brand) + ' · ' : ''}${cur.model ? fchip('model', cur.model) + ' · ' : ''}${cur.where && cur.where !== 'In de kast' ? `<b class="wheretag">${esc(cur.where)}${cur.where === 'Uitgeleend' && cur.loanTo ? ' to ' + esc(cur.loanTo) : ''}${cur.whereSince ? ' · since ' + esc(fromISO(cur.whereSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</b> · ` : ''}${cur.sub ? fchip('sub', cur.sub) : esc(cur.cat || '')}${inCloset(cur) || wish ? '' : ` · <b>${cur.status === 'sold' ? 'Sold' : 'Donated'}</b>`}</span></div>
+        <div><h2 style="font-size:24px">${esc(cur.name || 'Untitled piece')}</h2><span class="muted">${cur.brand ? fchip('brand', cur.brand) + ' · ' : ''}${cur.model ? fchip('model', cur.model) + ' · ' : ''}${cur.where && cur.where !== 'In de kast' ? `<b class="wheretag">${esc(cur.where)}${cur.where === 'Uitgeleend' && cur.loanTo ? ' to ' + esc(cur.loanTo) : ''}${cur.whereSince ? ' · since ' + esc(fromISO(cur.whereSince).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' })) : ''}</b> · ` : ''}${cur.sub ? fchip('sub', cur.sub) : esc(cur.cat || '')}${inCloset(cur) || wish ? '' : ` · <b>${cur.status === 'sold' ? 'Sold' : 'Donated'}</b>`}</span></div>
         ${(() => { if (!cur.model) return ''; const same = S.items.filter(i => i.id !== cur.id && i.model && norm(i.model) === norm(cur.model) && norm(i.brand) === norm(cur.brand) && !isInbox(i)); return same.length ? `<div class="samemodel"><span class="lbl">Same model, other colours (${same.length + 1} in total)</span><div class="samerow">${same.map(i => `<button class="sameit" data-item="${esc(i.id)}" title="${esc(i.name || '')}">${i.photo ? pimg(i.photo, '', 'loading="lazy"') : '<span></span>'}<small>${esc((i.colors || []).join(', ') || i.name || '')}</small></button>`).join('')}</div></div>` : ''; })()}
         <div class="tagrow">${tagrow}</div>
         ${priceLine ? `<p class="priceline">${priceLine}</p>` : ''}
@@ -6019,7 +6044,7 @@ function openOutfit(id) {
     $('#outBody', sh).innerHTML = `<div class="detail"><div>${boardHTML(cur.pieces, 'board')}</div>
       <div style="display:grid;gap:14px;align-content:start;min-width:0">
         <div><h2 style="font-size:24px">${esc(cur.name || 'Untitled outfit')}</h2><span class="muted">${esc(cur.occasion || '')}</span></div>
-        <div class="tagrow"><div><small>Pieces</small><b>${pieces.length}</b></div><div><small>Value</small><b>${eur0(total)}</b></div><div><small>Worn</small><b>${outfitWears(cur)}×</b></div><div><small>Next</small><b>${next ? fromISO(next).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b></div></div>
+        <div class="tagrow"><div><small>Pieces</small><b>${pieces.length}</b></div><div><small>Value</small><b>${eur0(total)}</b></div><div><small>Worn</small><b>${outfitWears(cur)}×</b></div><div><small>Next</small><b>${next ? fromISO(next).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }) : '—'}</b></div></div>
         <div class="rank">${pieces.map(i => `<button class="rankrow" data-item="${esc(i.id)}"><div class="th">${i.photo ? pimg(i.photo) : ''}</div><div style="min-width:0"><b>${esc(i.name)}</b><span>${esc(i.brand || i.cat)}</span></div><span class="num">${wearCount(i)}×</span></button>`).join('')}</div>
         <div><span class="lbl" style="display:block;margin-bottom:6px">${looks.length ? `You wearing it · ${looks.length}` : 'You wearing it'}</span>
           ${looks.length ? `<div class="gallery">${looks.map(l => `<button data-day="${l.date}">${pimg(l.path, 'You wearing it', 'loading="lazy"')}<span>${shortDate(l.date)}</span></button>`).join('')}</div>` : ''}
@@ -6192,7 +6217,7 @@ function openDay(date, opts = {}) {
   D.mode = D.outfit || !D.items.length ? 'outfit' : 'pieces';
   const future = date > today();
   const sh = sheet({
-    title: fromISO(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+    title: fromISO(date).toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' }),
     body: `${csDayHTML(date)}${CITIES.some(c => wxDay(date, c.k)) ? `<div class="wxcities">${CITIES.map(c => { const w = wxDay(date, c.k); return w ? `<div><span class="lbl" style="display:block">${c.name}</span><span aria-hidden="true">${wmo(w.c)[1]}</span> ${esc(wmo(w.c)[2])} · <b>${w.hi}° / ${w.lo}°</b>${w.p != null ? ` · ${w.p}% rain` : ''}</div>` : ''; }).join('')}</div>` : ''}
       <div><span class="lbl">Your look</span><div class="daypics" id="dayPics"></div>
         <input type="file" id="lookFile" class="vh" accept="image/*" multiple>
@@ -6283,7 +6308,7 @@ const csP = () => S.prefs.stylist || {};
 const csSave = patch => DB.savePrefs({ stylist: { ...csP(), ...patch } }).catch(err => saveErr(err, 'Could not save. Try again.'));
 const csPut = (id, patch) => { const cur = S.byId[id]; if (!cur) return Promise.resolve(); return DB.put('items', id, { ...noId(cur), ...patch, updated: Date.now() }).catch(err => saveErr(err, 'Could not save. Try again.')); };
 const csTm = () => addDaysIso(today(), 1);
-const csWday = d => d === today() ? 'today' : d === csTm() ? 'tomorrow' : fromISO(d).toLocaleDateString('en-GB', { weekday: 'long' });
+const csWday = d => d === today() ? 'today' : d === csTm() ? 'tomorrow' : fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'long' });
 const csUsable = it => it && inCloset(it) && atHand(it) && !it.sell && !isInbox(it) && !isWishAll(it);
 const csOwnedSince = it => it.bought || (it.created ? iso(new Date(it.created)) : '');
 const csPick = (d, pick, msg) => { if (CS.n % 400 === 399) CS.picks = {}; const k = 'p' + (++CS.n); CS.picks[k] = { d, pick, msg }; return k; };
@@ -6396,7 +6421,7 @@ function csForgotten(d = csTm()) {
 }
 function csForgottenCard(f, compact) {
   if (!f) return ''; const k = csPick(f.d, { ids: f.ids, name: f.it.name }, `👗 ${f.it.name || 'It'} is planned for ${csWday(f.d)}`);
-  const since = f.last ? `not worn since ${fromISO(f.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'never worn yet';
+  const since = f.last ? `not worn since ${fromISO(f.last).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' })}` : 'never worn yet';
   return `<div class="cscard${compact ? ' compact' : ''}"><small>🕰️ Wear what you forgot · ${esc(f.c.why)}</small><div class="csrowin">${csThumbs(f.ids)}<div><b>${esc(f.it.name || 'A piece')}</b><span class="muted">${esc(since)} · with ${esc(csNames(f.ids.slice(1)).join(', '))}</span></div></div>
     <div class="csbtns"><button type="button" class="btn small primary" data-cs="plan" data-v="${k}">Plan for ${esc(csWday(f.d))}</button><button type="button" class="btn small" data-cs="snooze" data-v="${esc(f.it.id)}">Not now</button><button type="button" class="chip link" data-cs="open" data-v="${esc(f.it.id)}">Open</button></div></div>`;
 }
@@ -6484,7 +6509,7 @@ function csSwitchSheet() {
   const first = csSwitch(); if (!first) return;
   const sh = sheet({ title: 'Season switch', body: '<div id="csSw"></div>', foot: `<div class="spacer"></div><button type="button" class="btn primary" data-cs="switchdone" data-v="${first.start}" data-close>Done for this season</button>` });
   const ids = { out: first.out.map(i => i.id), back: first.back.map(i => i.id) }; // the lists stay put while she ticks
-  const row = (it, on, k) => `<button type="button" class="csswrow" data-cs="${k}" data-v="${esc(it.id)}" aria-pressed="${on}"><i aria-hidden="true"></i>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="csph"></span>'}<span><b>${esc(it.name || 'Piece')}</b><small>${esc((it.seasons || []).join(', ') || 'All year')}</small></span></button>`;
+  const row = (it, on, k) => `<button type="button" class="csswrow" data-cs="${k}" data-v="${esc(it.id)}" aria-pressed="${on}"><i aria-hidden="true"></i>${it.photo ? pimg(it.photo, '', 'loading="lazy"') : '<span class="csph"></span>'}<span><b translate="no">${esc(it.name || 'Piece')}</b><small>${esc((it.seasons || []).join(', ') || 'All year')}</small></span></button>`;
   const draw = () => {
     const box = $('#csSw', sh); if (!box) return;
     const out = ids.out.map(id => S.byId[id]).filter(Boolean), back = ids.back.map(id => S.byId[id]).filter(Boolean);
@@ -6596,7 +6621,7 @@ function csPackHTML(t, ui) {
   const ids = [...uses.keys()].sort((a, b) => order(S.byId[a].cat) - order(S.byId[b].cat) || uses.get(b) - uses.get(a)), done = ids.filter(id => pack.get(id)?.[k]).length;
   return `<section class="cspack"><div class="cspackh"><div><b>${ids.length} piece${ids.length > 1 ? 's' : ''} make${ids.length > 1 ? '' : 's'} ${n} outfit${n > 1 ? 's' : ''}</b><small class="muted">From your planned outfits · ${done} of ${ids.length} ${ui.home ? 'repacked' : 'packed'}</small></div>${done < ids.length ? `<button type="button" class="btn small" data-cs="packall">Tick all</button>` : '<span class="chip small on">All in ✓</span>'}</div>
     <div class="csplist">${ids.map(id => { const it = S.byId[id], on = !!pack.get(id)?.[k]; return `<div class="prow"><button type="button" class="pcheck" data-cs="pack" data-v="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'Packed' : 'Not packed'}: ${esc(it.name || '')}">✓</button>
-      <button type="button" class="pth" data-cs="open" data-v="${esc(id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><div class="pname"><b>${esc(it.name || 'Piece')}</b><span>${esc(it.cat || '')} · in ${uses.get(id)} outfit${uses.get(id) > 1 ? 's' : ''}</span></div></div>`; }).join('')}</div></section>`;
+      <button type="button" class="pth" data-cs="open" data-v="${esc(id)}">${it.photo ? pimg(it.photo, '', 'loading="lazy"') : ''}</button><div class="pname"><b translate="no">${esc(it.name || 'Piece')}</b><span>${esc(it.cat || '')} · in ${uses.get(id)} outfit${uses.get(id) > 1 ? 's' : ''}</span></div></div>`; }).join('')}</div></section>`;
 }
 const csPackLine = t => { const s = new Set(); let n = 0; tripDates(t).forEach((_, i) => tripDaySlots(t, i).forEach(x => { const ids = slotPieces(x).filter(id => S.byId[id]); if (ids.length) { n++; ids.forEach(id => s.add(id)); } })); return n ? `<p class="cspackline">🧳 <b>${s.size} piece${s.size > 1 ? 's' : ''} make${s.size > 1 ? '' : 's'} ${n} outfit${n > 1 ? 's' : ''}</b> <button type="button" class="chip link" data-ttab="pack">Pack them</button></p>` : ''; };
 
@@ -6673,6 +6698,8 @@ const addHere = () => isLife(S.view) ? window.LIFE.add(S.view) : S.view === 'tri
 const addHereLabel = () => { const sec = secOf(S.view); if (['overview', 'settings', ...SHELL_VIEWS].includes(sec) || isSecSettings(S.view)) return ''; if (sec === 'closet') return S.view === 'wishlist' ? 'Add a closet wish' : S.view === 'trips' ? 'Add a trip' : 'Add a closet piece'; const l = window.LIFE?.addLabel?.(S.view) || ''; if (l && l !== 'Add') return l; const t = $('#viewHost .viewhead h1')?.textContent.trim(); return t ? 'Add to ' + t : 'Add here'; };
 $('#addBtn').addEventListener('click', () => window.RDSHELL ? RDSHELL.openAdd() : addHere());
 $('#meBtn')?.addEventListener('click', () => go('me'));
+// what lang.js needs: who is signed in, how to save the choice and draw the page again
+window.LANG_HOOKS = { signedIn: () => !!UID, setLocal: v => { S.prefs = { ...S.prefs, lang: v }; }, save: patch => DB.savePrefs(patch), render: () => { if (UID) render(); } };
 // what the shell (rd-shell.js) needs from here
 window.ASL = { S, go, render, uploadPhoto, openSection, sheet, closeSheet, toast, photoURL, openEditor, openSearch, quickAction, openDay, addHere, addHereLabel, openSpot: id => { go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot(id))); },
   savePrefs: patch => DB.savePrefs(patch), saveErr, wiggleStart, devTodaySheet, deviceName, secOf, navHidden: () => NAV().hidden || [], navName: (sec, k, label) => navOwn(sec, k, label, '')[0], label: k => SECTIONS.find(s => s.key === k)?.label || '', userEmail: () => EMAIL,
@@ -6749,6 +6776,8 @@ async function start(session) {
   openPending();
   try { await loadAll(); await lifeLoad; purgePhotos(); } catch (e) { console.error(e); S.status = 'offline'; render(); }
   try { if (isFresh() && othersApp() && S.status !== 'offline') setTimeout(firstRun, 400); } catch (e) { console.error(e); }
+  // someone else's app from before the language choice: keep the language it shows now, so notifications follow it too
+  try { if (othersApp() && S.status !== 'offline' && !isFresh() && !['en', 'nl'].includes(S.prefs.lang)) DB.savePrefs({ lang: window.LANG === 'nl' ? 'nl' : 'en' }).catch(() => { }); } catch (e) { console.error(e); }
   const qd = /^#do=(\w+)/.exec(location.hash || ''); if (qd) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(qd[1]); }
 }
 if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key)) {
