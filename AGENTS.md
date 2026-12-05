@@ -13,6 +13,7 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 
 ## Setting it up
 - [`SETUP.md`](SETUP.md) is the plain step-by-step guide: using the app with your own free Supabase project, optional notifications, your own copy of the code (a fork) and what stays private. Point the person you help there first.
+- [`SETUP.nl.md`](SETUP.nl.md) is the Dutch version of the same guide. When you change `SETUP.md`, change `SETUP.nl.md` in the same way, so both stay in step.
 
 ## Files
 - `index.html`: the app shell (navigation, Today, settings, login, the welcome wizard) and the closet.
@@ -44,6 +45,7 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 - A change that would help everyone can be offered to the original repository as a pull request instead.
 
 ## Rules for changes
+- **Language: English or Nederlands, never mixed.** Each person picks a language in the welcome and in **Settings › Language**. Code keeps English source texts; every text that people see also gets its Dutch version in `lang/nl/<area>.js` in the same change (notifications too, in `supabase/functions`). People's own typed content is never translated. The original owner's app is deliberately mixed ("As now").
 - Never commit personal data, tokens, passwords or keys other than the public Supabase URL and publishable or anon key.
 - Keep it working on a phone (390 px wide), a tablet and a laptop, in light and dark mode, without horizontal scrolling.
 - Suggestions are never final: the app proposes, the user accepts.

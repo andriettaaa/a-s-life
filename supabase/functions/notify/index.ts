@@ -17,6 +17,13 @@ const DEF: Record<string, { on: boolean; time?: string }> = {
   budget: { on: true }, applepay: { on: true }, progress: { on: true, time: '08:00' }, period: { on: true, time: '08:00' }, sleepask: { on: true, time: '10:00' }, routines: { on: true, time: '07:15' }, bodycare: { on: true, time: '08:00' }, keepup: { on: true, time: '12:45' }
 };
 type Rec = Record<string, any> & { id: string; kind: string };
+// the language of the app (Settings › Language, prefs.lang 'en' or 'nl'). No language saved is the original owner's
+// app: her texts stay exactly as they were (mostly English, some Dutch). Set per user at the start of runUser.
+let LG = '';
+const useLang = (prefs: any) => { LG = prefs?.lang === 'nl' ? 'nl' : prefs?.lang === 'en' ? 'en' : ''; };
+// L(English, Nederlands, hers): the owner's app gets the third text when given, else the English one
+const L = (en: string, nl: string, mixed?: string) => LG === 'nl' ? nl : LG === '' && mixed !== undefined ? mixed : en;
+const LOC = () => LG === 'nl' ? 'nl-NL' : 'en-GB';
 // AI helpers (Settings › AI helpers): prefs.ai = { on, helpers: [...] }. No prefs.ai at all is the original owner's
 // app: AI on with every helper. Her own fallbacks below (Almere weather, office days, gym days, move month) follow her project.
 // Anyone with prefs.ai set gets no fallbacks from her life: no place means no weather line, no office days by default.
@@ -42,13 +49,13 @@ const SHOP_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const weekMon = (s: string) => addDays(s, -((fromISO(s).getUTCDay() + 6) % 7));
 const shopPicked = (prefs: any, wk: string) => (prefs?.food?.shopDates || {})[wk] || null;
 const shopDateIn = (prefs: any, wk: string) => { const d = shopPicked(prefs, wk); if (d) return d; const i = SHOP_WD.indexOf(prefs?.food?.shopDay); return i >= 0 ? addDays(wk, i) : null; };
-const dayName = (s: string) => fromISO(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayName = (s: string) => fromISO(s).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
 // Sunday evening: which day do you shop in the coming week? Asked until you picked one for that week
 function shopAsk(prefs: any, today: string) {
   const wk = addDays(today, 1);
   if (shopPicked(prefs, wk)) return null;
   const usual = shopDateIn(prefs, wk);
-  return { title: 'Shopping day', body: `Which day do you shop this week? Tap to pick.${usual ? ` Usually ${dayName(usual)}.` : ''}`, url: './#do=shopday', tag: 'shopask' };
+  return { title: L('Shopping day', 'Boodschappendag'), body: L(`Which day do you shop this week? Tap to pick.${usual ? ` Usually ${dayName(usual)}.` : ''}`, `Op welke dag doe je deze week boodschappen? Tik om te kiezen.${usual ? ` Meestal ${dayName(usual)}.` : ''}`), url: './#do=shopday', tag: 'shopask' };
 }
 const addMonths = (s: string, n: number) => { const d = fromISO(s), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return iso(d); };
 function localNow(tz: string) {
@@ -77,7 +84,7 @@ function payPeriod(recs: Rec[], today: string) {
   return { start: addMonths(p, -1), next: p };
 }
 const everyday = (x: Rec) => !x.bill && !x.debt && !x.transfer;
-const catName = (c?: Rec) => c ? [c.emoji, c.name].filter(Boolean).join(' ') : 'Other';
+const catName = (c?: Rec) => c ? [c.emoji, c.name].filter(Boolean).join(' ') : L('Other', 'Overig');
 
 /* ---------- what each notification says ---------- */
 const listOf = (a: string[], n = 4) => a.slice(0, n).join(', ') + (a.length > n ? ` +${a.length - n}` : '');
@@ -88,18 +95,18 @@ const wdOf = (day: string) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][
 // what you planned for today in Plan my week: day type, meals, workout, chores, laundry, bins, to-dos, top 3
 function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
   const mon = addDays(today, -((fromISO(today).getUTCDay() + 6) % 7)), W = prefs?.wplan?.weeks?.[mon] || {}, out: string[] = [];
-  const type = W.days?.[today]; if (type) out.push({ office: 'Office day', home: 'Home day', off: 'Free day' }[type as string] || '');
+  const type = W.days?.[today]; if (type) out.push(({ office: L('Office day', 'Kantoordag'), home: L('Home day', 'Thuiswerkdag'), off: L('Free day', 'Vrije dag') } as Record<string, string>)[type as string] || '');
   if (wdOf(today) === 'mon' && Array.isArray(W.top3) && W.top3.some(Boolean)) out.push('Top 3: ' + (W.top3 as string[]).filter(Boolean).join(', '));
-  const nameOf = (r: Rec) => r.recipe ? (recs.find(x => x.id === r.recipe)?.name || r.what || 'planned') : (r.what || (r.away ? 'out' : 'planned'));
-  for (const slot of ['Lunch', 'Dinner']) { const m = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === slot); if (m) out.push(`${slot}: ${nameOf(m)}`); }
-  const w = recs.find(r => r.kind === 'workouts' && r.date === today && !r.done); if (w) out.push(w.type === 'Rest' ? 'Rest day' : 'Workout: ' + (w.name || recs.find(x => x.id === (w.plan || w.video))?.name || w.type || 'planned'));
+  const planned = L('planned', 'gepland'), nameOf = (r: Rec) => r.recipe ? (recs.find(x => x.id === r.recipe)?.name || r.what || planned) : (r.what || (r.away ? L('out', 'buiten de deur') : planned));
+  for (const slot of ['Lunch', 'Dinner']) { const m = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === slot); if (m) out.push(`${slot === 'Dinner' ? L('Dinner', 'Avondeten') : 'Lunch'}: ${nameOf(m)}`); }
+  const w = recs.find(r => r.kind === 'workouts' && r.date === today && !r.done); if (w) out.push(w.type === 'Rest' ? L('Rest day', 'Rustdag') : L('Workout: ', 'Training: ') + (w.name || recs.find(x => x.id === (w.plan || w.video))?.name || w.type || planned));
   const chores = Object.entries(W.chores || {}).filter(([, d]) => d === today).map(([id]) => recs.find(r => r.id === id)?.name).filter(Boolean) as string[];
-  if (Array.isArray(W.laundry) && W.laundry.includes(today)) chores.push('laundry');
-  if (chores.length) out.push('Home: ' + listOf(chores, 3));
+  if (Array.isArray(W.laundry) && W.laundry.includes(today)) chores.push(L('laundry', 'was'));
+  if (chores.length) out.push(L('Home: ', 'Huis: ') + listOf(chores, 3));
   const bins = (Array.isArray(prefs?.wplan?.bins) ? prefs.wplan.bins : []).filter((b: any) => b?.wd && String(b.wd).toLowerCase().slice(0, 3) === wdOf(addDays(today, 1)) && (!b.from || Math.round((fromISO(addDays(today, 1)).getTime() - fromISO(b.from).getTime()) / 864e5 / 7) % (Number(b.every) || 1) === 0)).map((b: any) => b.name);
-  if (bins.length) out.push('Bin out tonight: ' + bins.join(', '));
+  if (bins.length) out.push(L('Bin out tonight: ', 'Vanavond de container buiten: ') + bins.join(', '));
   const todo = Object.entries(W.todo || {}).filter(([, d]) => d === today).map(([id]) => recs.find(r => r.id === id)?.name).filter(Boolean) as string[];
-  if (todo.length) out.push('To do: ' + listOf(todo, 3));
+  if (todo.length) out.push(L('To do: ', 'Te doen: ') + listOf(todo, 3));
   return out.filter(Boolean);
 }
 // today's weather (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched.
@@ -113,7 +120,7 @@ async function weatherLine(today: string, place?: any, fallback = false) {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?${loc}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&start_date=${today}&end_date=${today}`);
     if (!r.ok) return ''; const d = (await r.json())?.daily; if (!d) return '';
     const hi = Math.round(d.temperature_2m_max[0]), lo = Math.round(d.temperature_2m_min[0]), p = d.precipitation_probability_max?.[0];
-    return `Weather: ${lo}° to ${hi}°${p != null && p >= 30 ? `, ${p}% rain${p >= 60 ? ', take a coat' : ''}` : ''}`;
+    return L(`Weather: ${lo}° to ${hi}°${p != null && p >= 30 ? `, ${p}% rain${p >= 60 ? ', take a coat' : ''}` : ''}`, `Weer: ${lo}° tot ${hi}°${p != null && p >= 30 ? `, ${p}% kans op regen${p >= 60 ? ', neem een jas mee' : ''}` : ''}`);
   } catch { return ''; }
 }
 function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '') {
@@ -121,45 +128,45 @@ function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '
   // safe to spend as the app last worked it out (it saves a small snapshot each day you open Today)
   // today's read from her resources: the same pick as the card on Today (sorted by id, one step per day)
   { const pool = recs.filter(r => (r.kind === 'reslinks' || r.kind === 'skinlinks') && (r.url || r.notes || String(r.takeaways || '').trim())).sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    if (pool.length) { const n = Math.floor(fromISO(today).getTime() / 864e5), r = pool[((n % pool.length) + pool.length) % pool.length]; lines.push(`Today’s read: ${r.name || 'a resource'}${r.mins ? ` (${r.mins} min)` : ''}`); } }
-  const sn = prefs?.snap; if (sn && typeof sn.safe === 'number' && sn.day >= addDays(today, -1)) lines.push(`Safe to spend: ${sn.safe < 0 ? '-' : ''}${eur(Math.abs(sn.safe))} a day`);
+    if (pool.length) { const n = Math.floor(fromISO(today).getTime() / 864e5), r = pool[((n % pool.length) + pool.length) % pool.length]; lines.push(L(`Today’s read: ${r.name || 'a resource'}`, `Leestip van vandaag: ${r.name || 'een bron'}`) + (r.mins ? ` (${r.mins} min)` : '')); } }
+  const sn = prefs?.snap; if (sn && typeof sn.safe === 'number' && sn.day >= addDays(today, -1)) lines.push(L(`Safe to spend: ${sn.safe < 0 ? '-' : ''}${eur(Math.abs(sn.safe))} a day`, `Vrij te besteden: ${sn.safe < 0 ? '-' : ''}${eur(Math.abs(sn.safe))} per dag`));
   if (outfit) lines.push('Outfit: ' + outfit);
   const bf = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === 'Breakfast' && !r.away);
-  if (bf) { const rc = bf.recipe && recs.find(r => r.id === bf.recipe); lines.push('Breakfast: ' + (rc?.name || bf.what || 'planned')); }
+  if (bf) { const rc = bf.recipe && recs.find(r => r.id === bf.recipe); lines.push(L('Breakfast: ', 'Ontbijt: ') + (rc?.name || bf.what || L('planned', 'gepland'))); }
   const prep = recs.filter(r => r.kind === 'wplans' && r.prepDay === today && (r.prep || []).length)[0];
-  if (prep) lines.push(`Prep day: ${(prep.prep as any[]).length} ${(prep.prep as any[]).length === 1 ? 'task' : 'tasks'}`);
+  if (prep) lines.push(L(`Prep day: ${(prep.prep as any[]).length} ${(prep.prep as any[]).length === 1 ? 'task' : 'tasks'}`, `Prepdag: ${(prep.prep as any[]).length} ${(prep.prep as any[]).length === 1 ? 'taak' : 'taken'}`));
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times?.length ? r.times : ['AM']) as string[]).includes('AM')).map(r => r.name);
-  if (sups.length) lines.push('Supplements: ' + listOf(sups));
+  if (sups.length) lines.push(L('Supplements: ', 'Supplementen: ') + listOf(sups));
   const supLow = recs.filter(r => r.kind === 'supplements' && !r.finished && r.low).map(r => r.name);
-  if (supLow.length) lines.push('Almost out: ' + listOf(supLow));
+  if (supLow.length) lines.push(L('Almost out: ', 'Bijna op: ') + listOf(supLow));
   const rt = recs.filter(r => r.kind === 'routines' && r.routine === 'Morning' && onDay(r.onDays, wdOf(today)));
-  if (rt.length) lines.push(`Morning routine: ${rt.length} ${rt.length === 1 ? "step" : "steps"}`);
+  if (rt.length) lines.push(L(`Morning routine: ${rt.length} ${rt.length === 1 ? "step" : "steps"}`, `Ochtendroutine: ${rt.length} ${rt.length === 1 ? 'stap' : 'stappen'}`));
   const tasks = recs.filter(r => r.kind === 'tasks' && open(r) && r.date && r.date <= today);
-  if (tasks.length) lines.push(`Tasks: ${listOf(tasks.map(t => t.name + (t.date < today ? ' (late)' : '')), 3)}`);
+  if (tasks.length) lines.push(L('Tasks: ', 'Taken: ') + listOf(tasks.map(t => t.name + (t.date < today ? L(' (late)', ' (te laat)') : '')), 3));
   const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date === today).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
-  for (const a of appts.slice(0, 2)) lines.push(`${a.time ? a.time + ' ' : ''}${a.name || 'Appointment'}`);
-  return lines.length ? { title: 'Good morning', body: lines.join('\n'), url: './#overview', tag: 'morning' } : null;
+  for (const a of appts.slice(0, 2)) lines.push(`${a.time ? a.time + ' ' : ''}${a.name || L('Appointment', 'Afspraak')}`);
+  return lines.length ? { title: L('Good morning', 'Goedemorgen'), body: lines.join('\n'), url: './#overview', tag: 'morning' } : null;
 }
 function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   const lines: string[] = [];
   // what is still open today, and what you wear tomorrow
-  if (today) { const tasks = recs.filter(r => r.kind === 'tasks' && open(r) && !r.done && r.date && r.date <= today); if (tasks.length) lines.push(`Still open: ${listOf(tasks.map(t => t.name || 'Task'), 3)}`); }
-  lines.push(tomorrowOutfit ? `Tomorrow you wear: ${tomorrowOutfit}` : 'No outfit for tomorrow yet. Pick one tonight?');
+  if (today) { const tasks = recs.filter(r => r.kind === 'tasks' && open(r) && !r.done && r.date && r.date <= today); if (tasks.length) lines.push(L('Still open: ', 'Nog open: ') + listOf(tasks.map(t => t.name || L('Task', 'Taak')), 3)); }
+  lines.push(tomorrowOutfit ? L(`Tomorrow you wear: ${tomorrowOutfit}`, `Morgen draag je: ${tomorrowOutfit}`) : L('No outfit for tomorrow yet. Pick one tonight?', 'Nog geen outfit voor morgen. Kies je er vanavond een?'));
   const rt = recs.filter(r => r.kind === 'routines' && r.routine === 'Evening' && onDay(r.onDays, wd)).map(r => r.name);
   if (rt.length) lines.push('Routine: ' + listOf(rt, 5));
   const night = recs.find(r => r.kind === 'bsched')?.[wd];
   const pm = recs.filter(r => r.kind === 'beauty' && !r.finished && !r.archived && !r.wish && (Array.isArray(r.pmDays) ? onDay(r.pmDays, wd) && r.pmDays.length : r.pm));
-  if (night || pm.length) lines.push(`Skincare: ${night ? String(night).toLowerCase() : 'evening'}${pm.length ? `, ${pm.length} ${pm.length === 1 ? "product" : "products"}` : ''}`);
+  if (night || pm.length) lines.push(L('Skincare: ', 'Huidverzorging: ') + `${night ? String(night).toLowerCase() : L('evening', 'avond')}${pm.length ? `, ${pm.length} ${pm.length === 1 ? 'product' : L('products', 'producten')}` : ''}`);
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times || []) as string[]).includes('PM')).map(r => r.name);
-  if (sups.length) lines.push('Supplements: ' + listOf(sups));
-  return lines.length ? { title: 'This evening', body: lines.join('\n'), url: './#overview', tag: 'evening' } : null;
+  if (sups.length) lines.push(L('Supplements: ', 'Supplementen: ') + listOf(sups));
+  return lines.length ? { title: L('This evening', 'Vanavond'), body: lines.join('\n'), url: './#overview', tag: 'evening' } : null;
 }
 function bills(recs: Rec[], today: string) {
   const tom = addDays(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
   const due = recs.filter(r => r.kind === 'fbills').filter(b => billDates(b, tom, tom).length && !paid.has(b.id + '@' + tom));
   if (!due.length) return null;
   const total = due.reduce((n, b) => n + (num(b.amount) || 0), 0);
-  return { title: `Tomorrow: ${eur(total)} goes out`, body: due.map(b => `${b.name} ${eur(num(b.amount) || 0)}`).join('\n'), url: openUrl('money/repeats', due.map(b => b.id)), tag: 'bills' };
+  return { title: L(`Tomorrow: ${eur(total)} goes out`, `Morgen: ${eur(total)} gaat eraf`), body: due.map(b => `${b.name} ${eur(num(b.amount) || 0)}`).join('\n'), url: openUrl('money/repeats', due.map(b => b.id)), tag: 'bills' };
 }
 function payday(recs: Rec[], today: string) {
   const set = recs.find(r => r.kind === 'fset'); if (!set?.payday || typeof set.payday !== 'string') return null;
@@ -168,7 +175,7 @@ function payday(recs: Rec[], today: string) {
   const nextPay = addMonths(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
   const coming = recs.filter(r => r.kind === 'fbills').flatMap(b => billDates(b, today, addDays(nextPay, -1)).filter(d => !paid.has(b.id + '@' + d)).map(() => num(b.amount) || 0)).reduce((a, b) => a + b, 0);
   const pay = num(set.payAmount);
-  return { title: 'Payday', body: [pay ? `${eur(pay)} expected today` : 'Your pay comes in today', coming ? `${eur(coming)} in bills before next payday` : '', pay && coming ? `${eur(pay - coming)} left after bills` : ''].filter(Boolean).join('\n'), url: './#money/today', tag: 'payday' };
+  return { title: L('Payday', 'Betaaldag'), body: [pay ? L(`${eur(pay)} expected today`, `${eur(pay)} verwacht vandaag`) : L('Your pay comes in today', 'Je salaris komt vandaag binnen'), coming ? L(`${eur(coming)} in bills before next payday`, `${eur(coming)} aan vaste lasten voor de volgende betaaldag`) : '', pay && coming ? L(`${eur(pay - coming)} left after bills`, `${eur(pay - coming)} over na de vaste lasten`) : ''].filter(Boolean).join('\n'), url: './#money/today', tag: 'payday' };
 }
 function weekly(recs: Rec[], today: string) {
   const from = addDays(today, -6), cats = new Map(recs.filter(r => r.kind === 'fcats').map(c => [c.id, c]));
@@ -177,7 +184,7 @@ function weekly(recs: Rec[], today: string) {
   const by = new Map<string, number>();
   for (const x of tx) by.set(x.category || '', (by.get(x.category || '') || 0) + (num(x.amount) || 0));
   const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${catName(cats.get(k))} ${eur(v)}`);
-  return { title: `This week: ${eur(tx.reduce((n, x) => n + (num(x.amount) || 0), 0))} spent`, body: top.join('\n'), url: './#money/reviews', tag: 'weekly' };
+  return { title: L(`This week: ${eur(tx.reduce((n, x) => n + (num(x.amount) || 0), 0))} spent`, `Deze week: ${eur(tx.reduce((n, x) => n + (num(x.amount) || 0), 0))} uitgegeven`), body: top.join('\n'), url: './#money/reviews', tag: 'weekly' };
 }
 
 // Sundays: the week ahead, from meals and appointments to bills and a trip coming up
@@ -185,21 +192,21 @@ function weekahead(recs: Rec[], prefs: any, today: string) {
   const from = addDays(today, 1), to = addDays(today, 7), lines: string[] = [];
   const meals = recs.filter(r => r.kind === 'meals' && r.date >= from && r.date <= to);
   const dinners = meals.filter(m => m.slot === 'Dinner' && !m.away).length, away = meals.filter(m => m.away).length;
-  if (dinners || away) lines.push([dinners ? `${dinners} dinner${dinners === 1 ? '' : 's'} planned` : 'No dinners planned yet', away ? `${away} meal${away === 1 ? '' : 's'} out` : ''].filter(Boolean).join(', '));
-  else lines.push('No meals planned yet');
+  if (dinners || away) lines.push([dinners ? L(`${dinners} dinner${dinners === 1 ? '' : 's'} planned`, `${dinners} ${dinners === 1 ? 'diner' : 'diners'} gepland`) : L('No dinners planned yet', 'Nog geen diners gepland'), away ? L(`${away} meal${away === 1 ? '' : 's'} out`, `${away} ${away === 1 ? 'maaltijd' : 'maaltijden'} buiten de deur`) : ''].filter(Boolean).join(', '));
+  else lines.push(L('No meals planned yet', 'Nog geen maaltijden gepland'));
   const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date >= from && r.date <= to).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  if (appts.length) lines.push('Appointments: ' + appts.slice(0, 3).map(a => a.name || a.what || 'appointment').join(', ') + (appts.length > 3 ? ` +${appts.length - 3}` : ''));
+  if (appts.length) lines.push(L('Appointments: ', 'Afspraken: ') + appts.slice(0, 3).map(a => a.name || a.what || L('appointment', 'afspraak')).join(', ') + (appts.length > 3 ? ` +${appts.length - 3}` : ''));
   const paid = new Set(recs.filter(r => r.kind === 'fpaid').map(p => p.bill + '@' + p.date));
   const out = recs.filter(r => r.kind === 'fbills' && r.active !== false).flatMap(b => billDates(b, from, to).filter(d => !paid.has(b.id + '@' + d)).map(() => num(b.amount) || 0));
-  if (out.length) lines.push(`${out.length} bill${out.length === 1 ? '' : 's'} going out, ${eur(out.reduce((a, b) => a + b, 0))}`);
+  if (out.length) lines.push(L(`${out.length} bill${out.length === 1 ? '' : 's'} going out, ${eur(out.reduce((a, b) => a + b, 0))}`, `${out.length} ${out.length === 1 ? 'rekening gaat' : 'rekeningen gaan'} eraf, ${eur(out.reduce((a, b) => a + b, 0))}`));
   const trip = (Array.isArray(prefs?.trips) ? prefs.trips : []).filter((t: any) => typeof t?.start === 'string' && t.start > today && t.start <= addDays(today, 21)).sort((a: any, b: any) => a.start.localeCompare(b.start))[0];
-  if (trip) { const n = Math.round((fromISO(trip.start).getTime() - fromISO(today).getTime()) / 864e5); lines.push(`${trip.name || trip.dest?.name || 'Your trip'} in ${n} days`); }
+  if (trip) { const n = Math.round((fromISO(trip.start).getTime() - fromISO(today).getTime()) / 864e5); lines.push(L(`${trip.name || trip.dest?.name || 'Your trip'} in ${n} days`, `${trip.name || trip.dest?.name || 'Je reis'} over ${n} ${n === 1 ? 'dag' : 'dagen'}`)); }
   // the shopping day for the coming week, or the question when you haven't picked one
   const wk = addDays(today, 1), picked = shopPicked(prefs, wk);
-  lines.push(picked ? `Shopping on ${dayName(picked)}` : 'Which day do you shop this week? Tap to pick.');
+  lines.push(picked ? L(`Shopping on ${dayName(picked)}`, `Boodschappen op ${dayName(picked)}`) : L('Which day do you shop this week? Tap to pick.', 'Op welke dag doe je deze week boodschappen? Tik om te kiezen.'));
   // tapping it opens Plan my week: one step per screen, starting with this overview
-  lines.push('Tap to plan your week.');
-  return { title: 'Plan your week', body: lines.join('\n'), url: './#plan/weekplan', tag: 'weekahead' };
+  lines.push(L('Tap to plan your week.', 'Tik om je week te plannen.'));
+  return { title: L('Plan your week', 'Plan je week'), body: lines.join('\n'), url: './#plan/weekplan', tag: 'weekahead' };
 }
 // every morning, only when there is one: a smoke-free milestone, a free trial about to end, a warranty running out
 function reminders(recs: Rec[], prefs: any, today: string) {
@@ -207,47 +214,53 @@ function reminders(recs: Rec[], prefs: any, today: string) {
   let page = 'overview';
   if (typeof q?.date === 'string' && q.date) {
     const d = Math.round((fromISO(today).getTime() - fromISO(q.date).getTime()) / 864e5);
-    const ms: Record<number, string> = { 1: '1 day', 3: '3 days', 7: '1 week', 14: '2 weeks', 30: '1 month', 60: '2 months', 90: '3 months', 182: '6 months', 365: '1 year' };
-    if (ms[d]) { const saved = d * (num(q.perDay) || 0) / (num(q.perPack) || 20) * (num(q.packPrice) || 0); lines.push(`${ms[d]} smoke-free!${saved ? ` You saved ${eur(saved)}.` : ''}`); page = 'body/clean'; ids.push(''); }
+    const ms: Record<number, string> = LG === 'nl' ? { 1: '1 dag', 3: '3 dagen', 7: '1 week', 14: '2 weken', 30: '1 maand', 60: '2 maanden', 90: '3 maanden', 182: '6 maanden', 365: '1 jaar' } : { 1: '1 day', 3: '3 days', 7: '1 week', 14: '2 weeks', 30: '1 month', 60: '2 months', 90: '3 months', 182: '6 months', 365: '1 year' };
+    if (ms[d]) { const saved = d * (num(q.perDay) || 0) / (num(q.perPack) || 20) * (num(q.packPrice) || 0); lines.push(L(`${ms[d]} smoke-free!${saved ? ` You saved ${eur(saved)}.` : ''}`, `${ms[d]} rookvrij!${saved ? ` Je hebt ${eur(saved)} bespaard.` : ''}`)); page = 'body/clean'; ids.push(''); }
   }
   // a birthday in 2 weeks: time to pick or order a gift (from your gift ideas per person)
   const in14 = addDays(today, 14).slice(5), bdays = new Map<string, number>();
   for (const g of recs.filter(r => r.kind === 'gifts' && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) bdays.set(k, 0); if (!['Given', 'Bought'].includes(g.status)) bdays.set(k, (bdays.get(k) || 0) + 1); }
-  for (const g of recs.filter(r => r.kind === 'gifts' && r.occasion === 'Birthday' && String(r.date || '').slice(5) === in14 && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) continue; const n = bdays.get(k) || 0; bdays.delete(k); lines.push(`${k}'s birthday is in 2 weeks${n ? `: you have ${n} gift ${n === 1 ? 'idea' : 'ideas'}` : '. Time to think of a gift'}`); ids.push(g.id); page = 'care/gifts'; }
-  for (const b of recs.filter(r => r.kind === 'fbills' && r.trialEnds === addDays(today, 2))) { lines.push(`Free trial of ${b.name} ends in 2 days`); ids.push(b.id); page = 'money/repeats'; }
-  for (const i of recs.filter(r => r.kind === 'inventory' && r.warranty === addDays(today, 14))) { lines.push(`Warranty of ${i.name} ends in 2 weeks`); ids.push(i.id); page = 'home/inventory'; }
+  for (const g of recs.filter(r => r.kind === 'gifts' && r.occasion === 'Birthday' && String(r.date || '').slice(5) === in14 && r.for)) { const k = String(g.for).trim(); if (!bdays.has(k)) continue; const n = bdays.get(k) || 0; bdays.delete(k); lines.push(L(`${k}'s birthday is in 2 weeks${n ? `: you have ${n} gift ${n === 1 ? 'idea' : 'ideas'}` : '. Time to think of a gift'}`, `${k} is over 2 weken jarig${n ? `: je hebt ${n} ${n === 1 ? 'cadeau-idee' : 'cadeau-ideeën'}` : '. Tijd om aan een cadeau te denken'}`)); ids.push(g.id); page = 'care/gifts'; }
+  for (const b of recs.filter(r => r.kind === 'fbills' && r.trialEnds === addDays(today, 2))) { lines.push(L(`Free trial of ${b.name} ends in 2 days`, `De proefperiode van ${b.name} stopt over 2 dagen`)); ids.push(b.id); page = 'money/repeats'; }
+  for (const i of recs.filter(r => r.kind === 'inventory' && r.warranty === addDays(today, 14))) { lines.push(L(`Warranty of ${i.name} ends in 2 weeks`, `De garantie van ${i.name} loopt over 2 weken af`)); ids.push(i.id); page = 'home/inventory'; }
+  // closet places are stored in Dutch: an English app shows them in English, the owner's app as they are
+  const WHERE_EN: Record<string, string> = { Kleermaker: 'Tailor', Stomerij: 'Dry cleaner', Uitgeleend: 'Lent out', 'In de was': 'In the wash', 'In de koffer': 'In the suitcase' };
+  const WHERE_NL: Record<string, string> = { Kleermaker: 'bij de kleermaker', Stomerij: 'bij de stomerij', 'In de was': 'in de was', 'In de koffer': 'in de koffer' };
   for (const i of recs.filter(r => r.kind === 'item' && ['Kleermaker', 'Stomerij', 'Uitgeleend', 'In de was', 'In de koffer'].includes(r.where) && typeof r.whereSince === 'string' && r.whereSince)) {
-    const d = Math.round((fromISO(today).getTime() - fromISO(i.whereSince).getTime()) / 864e5);
-    if (d > 0 && d % 14 === 0) { ids.push(i.id); page = 'closet'; } if (d > 0 && d % 14 === 0) lines.push(i.where === 'Uitgeleend' ? `${i.name || 'A piece'} is lent out${i.loanTo ? ' to ' + i.loanTo : ''} for ${d / 7} weeks` : `${i.name || 'A piece'} has been "${i.where}" for ${d / 7} weeks`);
+    const d = Math.round((fromISO(today).getTime() - fromISO(i.whereSince).getTime()) / 864e5), w = d / 7, wk = `${w} ${w === 1 ? 'week' : 'weken'}`;
+    const where = LG === 'en' ? WHERE_EN[i.where] || i.where : i.where;
+    if (d > 0 && d % 14 === 0) { ids.push(i.id); page = 'closet'; } if (d > 0 && d % 14 === 0) lines.push(i.where === 'Uitgeleend' ? L(`${i.name || 'A piece'} is lent out${i.loanTo ? ' to ' + i.loanTo : ''} for ${d / 7} weeks`, `${i.name || 'Een stuk'} is al ${wk} uitgeleend${i.loanTo ? ' aan ' + i.loanTo : ''}`) : L(`${i.name || 'A piece'} has been "${where}" for ${d / 7} weeks`, `${i.name || 'Een stuk'} is al ${wk} ${WHERE_NL[i.where] || `"${i.where}"`}`));
   }
-  for (const o of recs.filter(r => r.kind === 'ftx' && r.returnBy === addDays(today, 2) && !r.returned && !r.kept)) { lines.push(`Last 2 days to return what you bought at ${String(o.name || 'a shop').split(/\s+/).slice(0, 2).join(' ')}`); ids.push(o.id); page = 'money/today'; }
-  for (const o of recs.filter(r => r.kind === 'orders' && r.status === 'Delivered' && r.returnBy === addDays(today, 2))) { lines.push(`Last 2 days to return ${o.name}${o.shop ? ' (' + o.shop + ')' : ''}`); ids.push(o.id); page = 'wish/orders'; }
-  for (const o of recs.filter(r => r.kind === 'orders' && ['Ordered', 'Shipped'].includes(r.status || 'Ordered') && r.expected === today)) { lines.push(`${o.name} should arrive today`); ids.push(o.id); page = 'wish/orders'; }
-  for (const i of recs.filter(r => r.kind === 'insurance' && r.status !== 'Stopped' && r.renews === addDays(today, 30))) { lines.push(`${i.name} renews in a month: check if you want to keep it`); ids.push(i.id); page = 'money/insurance'; }
-  if (['11-15', '12-15'].includes(today.slice(5)) && recs.some(r => r.kind === 'insurance' && r.type === 'Zorgverzekering' && r.status !== 'Stopped')) { lines.push('You can switch health insurance until 31 December: compare now'); ids.push(''); page = 'money/insurance'; }
-  return lines.length ? { title: lines.length === 1 ? 'Reminder' : `${lines.length} reminders`, body: lines.join('\n'), url: lines.length === 1 ? openUrl(page, ids) : './#overview', tag: 'reminders' } : null;
+  for (const o of recs.filter(r => r.kind === 'ftx' && r.returnBy === addDays(today, 2) && !r.returned && !r.kept)) { lines.push(L(`Last 2 days to return what you bought at ${String(o.name || 'a shop').split(/\s+/).slice(0, 2).join(' ')}`, `Nog 2 dagen om terug te brengen wat je kocht bij ${String(o.name || 'een winkel').split(/\s+/).slice(0, 2).join(' ')}`)); ids.push(o.id); page = 'money/today'; }
+  for (const o of recs.filter(r => r.kind === 'orders' && r.status === 'Delivered' && r.returnBy === addDays(today, 2))) { lines.push(L(`Last 2 days to return ${o.name}${o.shop ? ' (' + o.shop + ')' : ''}`, `Nog 2 dagen om ${o.name}${o.shop ? ' (' + o.shop + ')' : ''} terug te sturen`)); ids.push(o.id); page = 'wish/orders'; }
+  for (const o of recs.filter(r => r.kind === 'orders' && ['Ordered', 'Shipped'].includes(r.status || 'Ordered') && r.expected === today)) { lines.push(L(`${o.name} should arrive today`, `${o.name} komt vandaag als het goed is binnen`)); ids.push(o.id); page = 'wish/orders'; }
+  for (const i of recs.filter(r => r.kind === 'insurance' && r.status !== 'Stopped' && r.renews === addDays(today, 30))) { lines.push(L(`${i.name} renews in a month: check if you want to keep it`, `${i.name} wordt over een maand verlengd: check of je hem wilt houden`)); ids.push(i.id); page = 'money/insurance'; }
+  if (['11-15', '12-15'].includes(today.slice(5)) && recs.some(r => r.kind === 'insurance' && r.type === 'Zorgverzekering' && r.status !== 'Stopped')) { lines.push(L('You can switch health insurance until 31 December: compare now', 'Je kunt tot 31 december van zorgverzekering wisselen: vergelijk nu')); ids.push(''); page = 'money/insurance'; }
+  return lines.length ? { title: lines.length === 1 ? L('Reminder', 'Herinnering') : L(`${lines.length} reminders`, `${lines.length} herinneringen`), body: lines.join('\n'), url: lines.length === 1 ? openUrl(page, ids) : './#overview', tag: 'reminders' } : null;
 }
 
 const DEAL_DATES: [string, string][] = [['draftBy', 'Draft for'], ['postBy', 'Post for'], ['due', 'Due:'], ['payBy', 'Payment from']];
 // every morning, only when there is one: the steps of your posts for today (and any still open from before)
 const STAGES = ['Idea', 'Planned', 'Scripting', 'Filming', 'Editing', 'Scheduled', 'Posted'];
 const STEPS: [string, string, string][] = [['scriptOn', 'Write the script', 'Filming'], ['filmOn', 'Film', 'Editing'], ['editOn', 'Edit', 'Scheduled'], ['date', 'Post', 'Posted']];
+// the Dutch labels of the steps and collab dates above, by key
+const LABEL_NL: Record<string, string> = { scriptOn: 'Script schrijven', filmOn: 'Filmen', editOn: 'Bewerken', date: 'Posten', draftBy: 'Concept voor', postBy: 'Posten voor', due: 'Deadline:', payBy: 'Betaling van' };
 function content(recs: Rec[], today: string) {
   const lines: string[] = [], ids: string[] = [];
   for (const p of recs.filter(r => r.kind === 'posts' && r.stage !== 'Posted')) for (const [k, label, upto] of STEPS) {
     const d = p[k]; if (!d || d > today || STAGES.indexOf(p.stage) >= STAGES.indexOf(upto)) continue;
-    ids.push(p.id); lines.push(`${label}: ${p.name || 'a post'}${d < today ? ' (was due ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ')' : ''}`);
+    ids.push(p.id); lines.push(L(`${label}: ${p.name || 'a post'}${d < today ? ' (was due ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ')' : ''}`, `${LABEL_NL[k]}: ${p.name || 'een post'}${d < today ? ' (moest af op ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ')' : ''}`));
   }
   // collab deadlines today and tomorrow
   const tom = addDays(today, 1);
   for (const c of recs.filter(r => r.kind === 'deals' && !['Paid', 'Declined'].includes(r.status))) for (const [k, label] of DEAL_DATES) {
     const d = c[k]; if (d !== today && d !== tom) continue;
     if (k !== 'payBy' && c.status === 'Delivered') continue;
-    ids.push(c.id); lines.push(`${label} ${c.name || 'collab'} ${d === today ? 'today' : 'tomorrow'}`);
+    ids.push(c.id); lines.push(L(`${label} ${c.name || 'collab'} ${d === today ? 'today' : 'tomorrow'}`, `${LABEL_NL[k]} ${c.name || 'collab'} ${d === today ? 'vandaag' : 'morgen'}`));
   }
   // good posts from exactly 3 months ago, ready to use again
-  for (const p of recs.filter(r => r.kind === 'posts' && r.stage === 'Posted' && (r.repurpose || r.top) && r.date === addDays(today, -90))) { ids.push(p.id); lines.push(`Use again: ${p.name || 'a post'} (posted 3 months ago)`); }
-  return lines.length ? { title: lines.length === 1 ? 'Content today' : `Content today: ${lines.length} steps`, body: lines.slice(0, 6).join('\n') + (lines.length > 6 ? `\nand ${lines.length - 6} more` : ''), url: openUrl('social/plan', ids), tag: 'content' } : null;
+  for (const p of recs.filter(r => r.kind === 'posts' && r.stage === 'Posted' && (r.repurpose || r.top) && r.date === addDays(today, -90))) { ids.push(p.id); lines.push(L(`Use again: ${p.name || 'a post'} (posted 3 months ago)`, `Opnieuw gebruiken: ${p.name || 'een post'} (3 maanden geleden gepost)`)); }
+  return lines.length ? { title: lines.length === 1 ? L('Content today', 'Content vandaag') : L(`Content today: ${lines.length} steps`, `Content vandaag: ${lines.length} stappen`), body: lines.slice(0, 6).join('\n') + (lines.length > 6 ? L(`\nand ${lines.length - 6} more`, `\nen nog ${lines.length - 6}`) : ''), url: openUrl('social/plan', ids), tag: 'content' } : null;
 }
 
 // mid-morning, when last night has no rating yet: one tap on the Sleep page (the charger may already have the hours)
@@ -255,8 +268,8 @@ function sleepask(recs: Rec[], today: string) {
   const n = recs.find(r => r.kind === 'sleep' && r.date === today);
   if (n && (n.quality || (n.rested != null && n.rested !== ''))) return null;
   const hrs = n && n.hours != null && n.hours !== '' ? String(n.hours).replace('.', ',') : '';
-  const said = hrs && n.bed && n.up ? `You slept ${hrs} h (${n.bed} to ${n.up}). ` : n?.up ? `Up at ${n.up}. ` : '';
-  return { title: 'How did you sleep?', body: said + 'Tap to rate your night in one tap.', url: './#care/sleep', tag: 'sleepask' };
+  const said = hrs && n && n.bed && n.up ? L(`You slept ${hrs} h (${n.bed} to ${n.up}). `, `Je sliep ${hrs} uur (${n.bed} tot ${n.up}). `) : n?.up ? L(`Up at ${n.up}. `, `Op om ${n.up}. `) : '';
+  return { title: L('How did you sleep?', 'Hoe heb je geslapen?'), body: said + L('Tap to rate your night in one tap.', 'Tik om je nacht met één tik te beoordelen.'), url: './#care/sleep', tag: 'sleepask' };
 }
 
 // at 10, 12, 14, 16, 18 and 20 hours, only when you are behind on your drinks goal (Kitchen › Drinken)
@@ -268,7 +281,7 @@ function drinkNudge(recs: Rec[], prefs: any, today: string, hour: number) {
   const expected = goal * Math.min(1, (hour - 8) / 12);
   if (total >= expected * 0.85) return null;
   const l = (ml: number) => (Math.round(ml / 100) / 10).toFixed(1).replace('.', ',');
-  return { title: 'Time for a drink? 💧', body: `You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, url: './#kitchen/drinks', tag: 'drink' };
+  return { title: L('Time for a drink? 💧', 'Tijd om wat te drinken? 💧'), body: L(`You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, `Je zit op ${l(total)} van ${l(goal)} L. Tik om een glas toe te voegen.`), url: './#kitchen/drinks', tag: 'drink' };
 }
 
 // three days before your period is likely, from your own average cycle: once per cycle (only one day matches)
@@ -279,7 +292,7 @@ function period(recs: Rec[], today: string) {
   const recent = gaps.slice(-6), avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : 28;
   const next = addDays(starts[starts.length - 1], avg);
   if (addDays(today, 3) !== next) return null;
-  return { title: 'Your period is likely in 3 days', body: 'Check your pads or tampons, make the workouts lighter and plan a comfort meal: one tap each in Cycle.', url: './#care/cycle', tag: 'period' };
+  return { title: L('Your period is likely in 3 days', 'Je menstruatie komt waarschijnlijk over 3 dagen'), body: L('Check your pads or tampons, make the workouts lighter and plan a comfort meal: one tap each in Cycle.', 'Check je maandverband of tampons, maak je trainingen lichter en plan een troostmaaltijd: elk met één tik in Cyclus.'), url: './#care/cycle', tag: 'period' };
 }
 // on your first training day of the week: progress photos and measurements, once a week
 function progress(recs: Rec[], prefs: any, today: string) {
@@ -291,7 +304,7 @@ function progress(recs: Rec[], prefs: any, today: string) {
   let first = ''; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (planOn(d)) { first = d; break; } }
   if (first !== today) return null;
   if (recs.some(r => r.kind === 'body' && r.date >= mon && (r.front || r.side || r.back))) return null;
-  return { title: 'Progress photos', body: 'Your first training of the week: take a photo from the front, side and back, and measure yourself before you train.', url: './#fit/log?open=new-body', tag: 'progress' };
+  return { title: L('Progress photos', 'Voortgangsfoto’s'), body: L('Your first training of the week: take a photo from the front, side and back, and measure yourself before you train.', 'Je eerste training van de week: maak een foto van voren, van opzij en van achteren, en meet jezelf voor je traint.'), url: './#fit/log?open=new-body', tag: 'progress' };
 }
 // a soft midday nudge when you have not trained or cleaned for 3 days or more (once a day, only what applies)
 function keepup(recs: Rec[], today: string) {
@@ -302,26 +315,27 @@ function keepup(recs: Rec[], today: string) {
   const hasFit = recs.some(r => r.kind === 'workouts'), hasHome = recs.some(r => r.kind === 'chores');
   const f = hasFit && ago(fit) >= 3, h = hasHome && ago(home) >= 3;
   if (!f && !h) return null;
-  const lines = [f ? `${ago(fit) >= 99 ? 'No training logged yet' : `${ago(fit)} days since you trained`}. A short session counts too.` : '', h ? `${ago(home) >= 99 ? 'No cleaning logged yet' : `${ago(home)} days since you cleaned`}. 15 minutes is enough.` : ''].filter(Boolean);
-  return { title: f && h ? 'Keep up: training and home' : f ? 'Time to move' : 'A quick reset at home', body: lines.join('\n'), url: f ? './#fit/today' : './#home/chores', tag: 'keepup' };
+  const lines = [f ? L(`${ago(fit) >= 99 ? 'No training logged yet' : `${ago(fit)} days since you trained`}. A short session counts too.`, `${ago(fit) >= 99 ? 'Nog geen training gelogd' : `Al ${ago(fit)} dagen niet getraind`}. Een korte training telt ook.`) : '', h ? L(`${ago(home) >= 99 ? 'No cleaning logged yet' : `${ago(home)} days since you cleaned`}. 15 minutes is enough.`, `${ago(home) >= 99 ? 'Nog geen schoonmaak gelogd' : `Al ${ago(home)} dagen niet schoongemaakt`}. 15 minuten is genoeg.`) : ''].filter(Boolean);
+  return { title: f && h ? L('Keep up: training and home', 'Bijblijven: trainen en huis') : f ? L('Time to move', 'Tijd om te bewegen') : L('A quick reset at home', 'Even snel opruimen thuis'), body: lines.join('\n'), url: f ? './#fit/today' : './#home/chores', tag: 'keepup' };
 }
 // Sundays: a nudge for the skin diary when the last entry is 6 days old or more
 function skindiary(recs: Rec[], today: string) {
   const last = recs.filter(r => r.kind === 'skinlog' && r.date).map(r => r.date).sort().pop();
   if (last && last > addDays(today, -6)) return null;
-  return { title: 'Skin diary', body: last ? 'A week has passed. Take three photos and note how your skin is.' : 'Start your skin diary: three photos and how your skin is today.', url: './#care/diary?open=new-skinlog', tag: 'skindiary' };
+  return { title: L('Skin diary', 'Huiddagboek'), body: last ? L('A week has passed. Take three photos and note how your skin is.', 'Er is een week voorbij. Maak drie foto’s en schrijf op hoe je huid is.') : L('Start your skin diary: three photos and how your skin is today.', 'Begin je huiddagboek: drie foto’s en hoe je huid vandaag is.'), url: './#care/diary?open=new-skinlog', tag: 'skindiary' };
 }
 // on your shopping day (Kitchen › Deals): the grocery list per shop, fruit and veg at the market on Wed and Sat
 function shopday(recs: Rec[], prefs: any, wd: string, today: string) {
   if (shopDateIn(prefs, weekMon(today)) !== today) return null;
   const list = recs.filter(r => r.kind === 'ingredients' && r.list);
   if (!list.length) return null;
-  const mkt = wd === 'wed' || wd === 'sat', mname = recs.find(r => r.kind === 'shops' && r.type === 'Market')?.name || 'Market';
+  const mkt = wd === 'wed' || wd === 'sat', mname = recs.find(r => r.kind === 'shops' && r.type === 'Market')?.name || L('Market', 'Markt');
   const produce = (r: Rec) => /groente|fruit|vegetable|tomaat|komkommer|paprika|\bui\b|uien|wortel|appel|banaan|peer|citroen|limoen|gember|knoflook|courgette|broccoli|spinazie|paksoi|\bsla\b/i.test(`${r.category || ''} ${r.name || ''}`);
   const by: Record<string, string[]> = {};
-  for (const r of list) { const s = mkt && produce(r) ? mname : r.shop || 'Anywhere'; (by[s] ||= []).push(r.name); }
-  const lines = Object.entries(by).sort((a, b) => (a[0] === mname ? -1 : b[0] === mname ? 1 : a[0] === 'Anywhere' ? 1 : b[0] === 'Anywhere' ? -1 : a[0].localeCompare(b[0]))).map(([s, l]) => `${s}: ${l.slice(0, 8).join(', ')}${l.length > 8 ? ` +${l.length - 8}` : ''}`);
-  return { title: `Shopping today: ${list.length} things`, body: lines.slice(0, 6).join('\n'), url: './#kitchen/groceries', tag: 'shopday' };
+  const any = L('Anywhere', 'Overal');
+  for (const r of list) { const s = mkt && produce(r) ? mname : r.shop || any; (by[s] ||= []).push(r.name); }
+  const lines = Object.entries(by).sort((a, b) => (a[0] === mname ? -1 : b[0] === mname ? 1 : a[0] === any ? 1 : b[0] === any ? -1 : a[0].localeCompare(b[0]))).map(([s, l]) => `${s}: ${l.slice(0, 8).join(', ')}${l.length > 8 ? ` +${l.length - 8}` : ''}`);
+  return { title: L(`Shopping today: ${list.length} things`, `Vandaag boodschappen: ${list.length} dingen`), body: lines.slice(0, 6).join('\n'), url: './#kitchen/groceries', tag: 'shopday' };
 }
 // food check: a gentle nudge when a meal or the snack isn't ticked yet (only once you use the food check)
 function eatNudge(recs: Rec[], today: string, what: 'Breakfast' | 'Lunch' | 'snack') {
@@ -332,9 +346,9 @@ function eatNudge(recs: Rec[], today: string, what: 'Breakfast' | 'Lunch' | 'sna
   if (away) return null;
   const planned = recs.find(r => r.kind === 'meals' && r.date === today && r.slot === (what === 'snack' ? 'Snack' : what) && !r.away);
   const name = planned ? (recs.find(r => r.id === planned.recipe)?.name || planned.what) : '';
-  const t = what === 'Breakfast' ? { title: 'Breakfast time', body: name ? `On the plan: ${name}. Something small counts too.` : 'Something small counts too: bread with aged cheese or an egg.' }
-    : what === 'Lunch' ? { title: 'Lunch time', body: name ? `On the plan: ${name}.` : 'Time for lunch. A leftover or a sandwich is perfect.' }
-    : { title: 'Snack time', body: 'Something hearty in between: cheese and crackers, an egg, or whatever you fancy.' };
+  const t = what === 'Breakfast' ? { title: L('Breakfast time', 'Tijd voor ontbijt'), body: name ? L(`On the plan: ${name}. Something small counts too.`, `Op het plan: ${name}. Iets kleins telt ook.`) : L('Something small counts too: bread with aged cheese or an egg.', 'Iets kleins telt ook: brood met oude kaas of een ei.') }
+    : what === 'Lunch' ? { title: L('Lunch time', 'Tijd voor lunch'), body: name ? L(`On the plan: ${name}.`, `Op het plan: ${name}.`) : L('Time for lunch. A leftover or a sandwich is perfect.', 'Tijd voor lunch. Een restje of een boterham is perfect.') }
+    : { title: L('Snack time', 'Tijd voor een tussendoortje'), body: L('Something hearty in between: cheese and crackers, an egg, or whatever you fancy.', 'Iets hartigs tussendoor: kaas met crackers, een ei, of waar je zin in hebt.') };
   return { ...t, url: './#kitchen/today', tag: 'eat' + what.toLowerCase() };
 }
 // Sundays: how the food week went, kind and short
@@ -345,9 +359,9 @@ function foodweek(recs: Rec[], today: string, prefs: any) {
   const three = cnt(n => ([] as string[]).concat(n?.meals || []).length === 3), bf = cnt(n => ([] as string[]).concat(n?.meals || []).includes('Breakfast'));
   const veg = cnt(n => (Number(n?.veg) || 0) >= 250), fruit = cnt(n => (Number(n?.fruit) || 0) >= 1), soda = cnt(n => !!n?.nosoda), snack = cnt(n => !!n?.snack);
   const water = cnt((n, d) => (recs.find(r => r.kind === 'water' && r.date === d)?.glasses || 0) >= wg);
-  const lows: [number, string][] = [[bf, 'Next week: put bread and cheese ready the night before, so breakfast takes a minute.'], [veg, 'Next week: add a handful of veg to lunch or dinner, frozen veg counts too.'], [snack, 'Next week: keep cheese and crackers in reach for the afternoon.'], [fruit, 'Next week: put fruit on the table where you see it.'], [soda, 'Next week: keep sparkling water with lemon in the fridge.'], [water, 'Next week: a glass of water with every meal adds up fast.']];
+  const lows: [number, string][] = [[bf, L('Next week: put bread and cheese ready the night before, so breakfast takes a minute.', 'Volgende week: zet de avond ervoor brood en kaas klaar, dan kost ontbijt maar een minuut.')], [veg, L('Next week: add a handful of veg to lunch or dinner, frozen veg counts too.', 'Volgende week: doe een handje groente bij je lunch of avondeten, diepvriesgroente telt ook.')], [snack, L('Next week: keep cheese and crackers in reach for the afternoon.', 'Volgende week: houd kaas en crackers binnen handbereik voor de middag.')], [fruit, L('Next week: put fruit on the table where you see it.', 'Volgende week: zet fruit op tafel waar je het ziet.')], [soda, L('Next week: keep sparkling water with lemon in the fridge.', 'Volgende week: zet bruiswater met citroen in de koelkast.')], [water, L('Next week: a glass of water with every meal adds up fast.', 'Volgende week: een glas water bij elke maaltijd telt snel op.')]];
   const tip = lows.sort((a, b) => a[0] - b[0])[0][1];
-  return { title: 'Your food week', body: `3 meals on ${three} of 7 days, breakfast ${bf}×, veg goal ${veg}×, fruit ${fruit}×, snack ${snack}×, no sugary drinks ${soda}×.\n${tip}`, url: './#kitchen/today', tag: 'foodweek' };
+  return { title: L('Your food week', 'Je eetweek'), body: L(`3 meals on ${three} of 7 days, breakfast ${bf}×, veg goal ${veg}×, fruit ${fruit}×, snack ${snack}×, no sugary drinks ${soda}×.\n${tip}`, `3 maaltijden op ${three} van de 7 dagen, ontbijt ${bf}×, groentedoel ${veg}×, fruit ${fruit}×, tussendoortje ${snack}×, geen suikerdrankjes ${soda}×.\n${tip}`), url: './#kitchen/today', tag: 'foodweek' };
 }
 // the 1st of the month: how the move list stands
 function movelist(recs: Rec[], today: string, prefs: any) {
@@ -365,25 +379,25 @@ function movelist(recs: Rec[], today: string, prefs: any) {
   const m = String(mm || today.slice(0, 7)), months = Math.max(1, (Number(m.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(m.slice(5, 7)) - Number(today.slice(5, 7)));
   const first = open.filter(r => ['Eerste week', 'Must-have'].includes(r.priority)).map(r => r.name).slice(0, 4);
   const eur = (n: number) => '€' + Math.round(n).toLocaleString('nl-NL');
-  return { title: 'Your move list', body: `${done} of ${items.length} bought. Still needed: ${eur(need)}${saved ? `, ${eur(saved)} saved` : ''}. ${mm ? `Put ${eur(Math.max(0, need - saved) / months)} aside per month.` : ''}${first.length ? `\nEerst: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
+  return { title: L('Your move list', 'Je verhuislijst'), body: L(`${done} of ${items.length} bought. Still needed: ${eur(need)}${saved ? `, ${eur(saved)} saved` : ''}. ${mm ? `Put ${eur(Math.max(0, need - saved) / months)} aside per month.` : ''}`, `${done} van ${items.length} gekocht. Nog nodig: ${eur(need)}${saved ? `, ${eur(saved)} gespaard` : ''}. ${mm ? `Zet ${eur(Math.max(0, need - saved) / months)} per maand opzij.` : ''}`) + `${first.length ? `\n${L('First', 'Eerst', 'Eerst')}: ${first.join(', ')}.` : ''}`, url: './#home/inventory', tag: 'movelist' };
 }
 // Sundays: what has been in the freezer for 3 months or more
 function freezer(recs: Rec[], today: string) {
   const old = recs.filter(r => r.kind === 'ingredients' && r.location === 'Vriezer' && r.stock !== false && r.frozen && r.frozen <= addDays(today, -90)).sort((a, b) => String(a.frozen).localeCompare(String(b.frozen)));
   if (!old.length) return null;
-  return { title: old.length === 1 ? 'Use from the freezer' : `Use from the freezer: ${old.length} things`, body: 'In the freezer for 3 months or more: ' + old.slice(0, 6).map(r => r.name).join(', ') + (old.length > 6 ? ` and ${old.length - 6} more` : '') + '.', url: openUrl('kitchen/pantry', old.map(r => r.id)), tag: 'freezer' };
+  return { title: old.length === 1 ? L('Use from the freezer', 'Op te maken uit de vriezer') : L(`Use from the freezer: ${old.length} things`, `Op te maken uit de vriezer: ${old.length} dingen`), body: L('In the freezer for 3 months or more: ', 'Al 3 maanden of langer in de vriezer: ') + old.slice(0, 6).map(r => r.name).join(', ') + (old.length > 6 ? L(` and ${old.length - 6} more`, ` en nog ${old.length - 6}`) : '') + '.', url: openUrl('kitchen/pantry', old.map(r => r.id)), tag: 'freezer' };
 }
 // Sundays: your posts for the coming week, step by step, and collab deadlines
 function socialweek(recs: Rec[], today: string) {
   const from = addDays(today, 1), to = addDays(today, 7), lines: string[] = [];
-  const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(LOC(), { weekday: 'short', timeZone: 'UTC' });
   const ev: [string, string][] = [];
-  for (const p of recs.filter(r => r.kind === 'posts' && r.stage !== 'Posted')) for (const [k, label, upto] of STEPS) { const d = p[k]; if (d && d >= from && d <= to && STAGES.indexOf(p.stage) < STAGES.indexOf(upto)) ev.push([d, `${day(d)}: ${label.toLowerCase()} ${p.name || 'a post'}`]); }
-  for (const c of recs.filter(r => r.kind === 'deals' && !['Paid', 'Declined'].includes(r.status))) for (const [k, label] of DEAL_DATES) { const d = c[k]; if (d && d >= from && d <= to) ev.push([d, `${day(d)}: ${label.toLowerCase()} ${c.name || 'collab'}`]); }
+  for (const p of recs.filter(r => r.kind === 'posts' && r.stage !== 'Posted')) for (const [k, label, upto] of STEPS) { const d = p[k]; if (d && d >= from && d <= to && STAGES.indexOf(p.stage) < STAGES.indexOf(upto)) ev.push([d, `${day(d)}: ${L(label, LABEL_NL[k]).toLowerCase()} ${p.name || L('a post', 'een post')}`]); }
+  for (const c of recs.filter(r => r.kind === 'deals' && !['Paid', 'Declined'].includes(r.status))) for (const [k, label] of DEAL_DATES) { const d = c[k]; if (d && d >= from && d <= to) ev.push([d, `${day(d)}: ${L(label, LABEL_NL[k]).toLowerCase()} ${c.name || 'collab'}`]); }
   ev.sort((a, b) => a[0].localeCompare(b[0])); lines.push(...ev.map(e => e[1]));
   const open = recs.filter(r => r.kind === 'posts' && r.stage !== 'Posted' && !r.date).length;
-  if (open) lines.push(`${open} post${open === 1 ? '' : 's'} without a post date yet`);
-  return ev.length || open ? { title: ev.length ? `Content next week: ${ev.length} step${ev.length === 1 ? '' : 's'}` : 'Content next week', body: lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\nand ${lines.length - 8} more` : ''), url: './#social/plan', tag: 'socialweek' } : null;
+  if (open) lines.push(L(`${open} post${open === 1 ? '' : 's'} without a post date yet`, `${open} ${open === 1 ? 'post' : 'posts'} nog zonder postdatum`));
+  return ev.length || open ? { title: ev.length ? L(`Content next week: ${ev.length} step${ev.length === 1 ? '' : 's'}`, `Content volgende week: ${ev.length} ${ev.length === 1 ? 'stap' : 'stappen'}`) : L('Content next week', 'Content volgende week'), body: lines.slice(0, 8).join('\n') + (lines.length > 8 ? L(`\nand ${lines.length - 8} more`, `\nen nog ${lines.length - 8}`) : ''), url: './#social/plan', tag: 'socialweek' } : null;
 }
 
 // Prep for tomorrow (Kitchen settings, own time): tomorrow's planned meals that need a step ahead tonight.
@@ -391,33 +405,34 @@ function socialweek(recs: Rec[], today: string) {
 const KP_FROMFROZEN = /\b(peas|erwt|spinach|spinazie|berr|bessen|blueberr|frambo|aardbei|corn|mais|edamame|sperzie|green beans|broccoli|bloemkool|veg|groente|fruit|mango|ice|ijs|fries|friet|herbs|kruiden|ginger|gember)/i;
 const KP_DEFROST = /chicken|\bkip|beef|\brund|gehakt|mince|pork|varken|fish|\bvis\b|salmon|zalm|\bcod\b|kabeljauw|shrimp|prawn|garnal|lamb|\blam\b|turkey|kalkoen|sausage|worst|steak|biefstuk|bread|brood|dough|deeg|pastry|stock|bouillon|tofu|filet|thigh|dij|soup|soep|curry|stew|stoof|sauce|saus/i;
 const KP_RULES: [string, (t: string) => string][] = [
-  ['oats', t => /overnight oats|overnight-oats/.test(t) ? 'make the overnight oats tonight.' : ''],
-  ['soak', t => { const m = /\b(?:dried|gedroogde?)\s+((?:black |kidney |white |pinto |butter )?(?:chickpeas|kikkererwten|beans|bonen|lentils|linzen|peas|erwten))/.exec(t); if (m) return `soak the ${m[1]} tonight.`; if (/\bsoak|\bweken\b|overnight in water/.test(t) && !/overnight oats/.test(t)) { const p = /(chickpeas|kikkererwten|beans|bonen|lentils|linzen|cashews)/.exec(t); if (p) return `soak the ${p[1]} tonight.`; } return ''; }],
-  ['marinate', t => /marinat|marinade/.test(t) ? 'put it in the marinade tonight.' : ''],
-  ['dough', t => /\byeast\b|\bgist\b|dough (?:to )?rise|let (?:the )?dough|rise overnight|laten rijzen|\bproof|\bprove\b/.test(t) ? 'make the dough tonight so it can rise.' : ''],
-  ['slow', t => /slow ?cooker/.test(t) ? 'fill the slow cooker pot tonight.' : '']
+  ['oats', t => /overnight oats|overnight-oats/.test(t) ? L('make the overnight oats tonight.', 'maak vanavond de overnight oats.') : ''],
+  ['soak', t => { const m = /\b(?:dried|gedroogde?)\s+((?:black |kidney |white |pinto |butter )?(?:chickpeas|kikkererwten|beans|bonen|lentils|linzen|peas|erwten))/.exec(t); if (m) return L(`soak the ${m[1]} tonight.`, `zet de ${m[1]} vanavond in de week.`); if (/\bsoak|\bweken\b|overnight in water/.test(t) && !/overnight oats/.test(t)) { const p = /(chickpeas|kikkererwten|beans|bonen|lentils|linzen|cashews)/.exec(t); if (p) return L(`soak the ${p[1]} tonight.`, `zet de ${p[1]} vanavond in de week.`); } return ''; }],
+  ['marinate', t => /marinat|marinade/.test(t) ? L('put it in the marinade tonight.', 'leg het vanavond in de marinade.') : ''],
+  ['dough', t => /\byeast\b|\bgist\b|dough (?:to )?rise|let (?:the )?dough|rise overnight|laten rijzen|\bproof|\bprove\b/.test(t) ? L('make the dough tonight so it can rise.', 'maak vanavond het deeg, dan kan het rijzen.') : ''],
+  ['slow', t => /slow ?cooker/.test(t) ? L('fill the slow cooker pot tonight.', 'vul vanavond de pan van de slowcooker.') : '']
 ];
 function prepFor(recs: Rec[], day: string) {
   const tom = addDays(day, 1), byId = new Map(recs.map(r => [r.id, r])), low = (v: unknown) => String(v || '').trim().toLowerCase();
   const frz = recs.filter(r => r.kind === 'ingredients' && r.location === 'Vriezer' && r.stock !== false && (r.stock || r.frozen));
   const out: string[] = [];
   for (const m of recs.filter(r => r.kind === 'meals' && r.date === tom && !r.away)) {
-    const r = m.recipe ? byId.get(m.recipe) : null, name = r?.name || m.what || 'your meal', tips: string[] = [];
+    const r = m.recipe ? byId.get(m.recipe) : null, name = r?.name || m.what || L('your meal', 'je maaltijd'), tips: string[] = [];
     const add = (s: string) => { if (!tips.includes(s)) tips.push(s); };
-    if (m.freezer) add('move it from the freezer to the fridge tonight.');
+    if (m.freezer) add(L('move it from the freezer to the fridge tonight.', 'zet het vanavond van de vriezer in de koelkast.'));
     const il = Array.isArray(r?.ilines) ? r!.ilines : [];
     const lines = il.filter((x: any) => x && x.h == null).map((x: any) => low(typeof x === 'string' ? x : [x.q, x.u, x.n].filter(Boolean).join(' ')));
     const steps = Array.isArray(r?.steps) ? r!.steps.map(low) : [low(r?.instructions)];
     const ids = new Set([...(Array.isArray(r?.ingredients) ? r!.ingredients : []), ...(Array.isArray(m.ing) ? m.ing : [])]);
     let frzTip = '';
-    for (const i of frz) { const n = low(i.name); if (n.length < 3 || KP_FROMFROZEN.test(n)) continue; if (ids.has(i.id) || lines.some((l: string) => l.includes(n))) { frzTip ||= `take the ${n} out of the freezer tonight.`; } }
-    for (const l of lines) { const x = /(?:frozen|diepvries|bevroren)\s+([a-zà-ÿ][a-zà-ÿ -]{2,28})/.exec(l); if (x && KP_DEFROST.test(x[1])) frzTip ||= `take the ${x[1].trim()} out of the freezer tonight.`; }
+    for (const i of frz) { const n = low(i.name); if (n.length < 3 || KP_FROMFROZEN.test(n)) continue; if (ids.has(i.id) || lines.some((l: string) => l.includes(n))) { frzTip ||= L(`take the ${n} out of the freezer tonight.`, `haal de ${n} vanavond uit de vriezer.`); } }
+    for (const l of lines) { const x = /(?:frozen|diepvries|bevroren)\s+([a-zà-ÿ][a-zà-ÿ -]{2,28})/.exec(l); if (x && KP_DEFROST.test(x[1])) frzTip ||= L(`take the ${x[1].trim()} out of the freezer tonight.`, `haal de ${x[1].trim()} vanavond uit de vriezer.`); }
     if (frzTip) add(frzTip);
     const txt = [low(r?.name), low(r?.summary), low(r?.notes), ...lines, ...steps, low(m.what), low(m.notes)].filter(Boolean).join(' \n ');
     for (const [, f] of KP_RULES) { const s = f(txt); if (s) add(s); }
-    if (tips.length) out.push(`${name}: ${tips.join(' ').replace(/^./, c => c.toUpperCase())}`);
+    // Dutch: every tip starts with a capital; the other apps keep their text as it was
+    if (tips.length) out.push(`${name}: ${(LG === 'nl' ? tips.map(s => s.replace(/^./, c => c.toUpperCase())) : tips).join(' ').replace(/^./, c => c.toUpperCase())}`);
   }
-  return out.length ? { title: 'Prep for tomorrow', body: out.slice(0, 4).join('\n'), url: './#kitchen/today', tag: 'prep' } : null;
+  return out.length ? { title: L('Prep for tomorrow', 'Voorbereiden voor morgen'), body: out.slice(0, 4).join('\n'), url: './#kitchen/today', tag: 'prep' } : null;
 }
 
 /* ---------- sending ---------- */
@@ -462,9 +477,9 @@ async function loadAll(uid: string, withItems = true) {
 }
 async function outfitToday(uid: string, day: string) {
   const { data } = await sb.from('days').select('data').eq('user_id', uid).eq('day', day).maybeSingle();
-  const id = data?.data?.outfit; if (!id) return (data?.data?.items || []).length ? 'planned' : '';
+  const id = data?.data?.outfit; if (!id) return (data?.data?.items || []).length ? L('planned', 'gepland') : '';
   const { data: o } = await sb.from('outfits').select('data').eq('user_id', uid).eq('id', id).maybeSingle();
-  return o?.data?.name || 'planned';
+  return o?.data?.name || L('planned', 'gepland');
 }
 
 // your day rhythm (Plan › Settings): when you wake, so the morning bundle and the bedtime nudge follow you
@@ -500,10 +515,33 @@ const FILLPLAN: [string, string, string, string][] = [
   ['2026-12-17', 'Appointments and check-in', 'Set your next appointments with time, place and who. Do a check-in.', 'care/health'],
   ['2026-12-18', 'Sports gear', 'Tap "Check things", then fill in Category and a photo.', 'fit/gear']
 ];
+// the same plan in Dutch, by date (step title, how)
+const FILLPLAN_NL: Record<string, [string, string]> = {
+  '2026-11-23': ['Alle suggesties overnemen', 'Kast › Te doen, groepeer op "Ontbrekend veld" en tik per groep op "Alle suggesties overnemen".'],
+  '2026-11-24': ['Seizoen in één keer', 'Groepeer op Type, tik per groep op "Alles selecteren" en kies Seizoen in de balk.'],
+  '2026-11-25': ['Gelegenheid in één keer', 'Hetzelfde als gisteren, nu met Gelegenheid.'],
+  '2026-11-26': ['Kleur en materiaal, 15 stuks', 'Eén voor één: filter op Kleur of Materiaal en kijk op het label.'],
+  '2026-11-27': ['Foto’s van stukken zonder foto', 'Filter op Foto en maak 5 tot 10 foto’s.'],
+  '2026-11-30': ['Check je voorraad', 'Tik op "Voorraad checken": Genoeg, Bijna op of Op.'],
+  '2026-12-01': ['Check huishouden en vriezer', 'Tik op "Huishouden checken" en daarna op "Vriezer checken".'],
+  '2026-12-02': ['Categorie en waar het ligt', 'Keuken › Te doen, Ingrediënten: tik op "Laat Claude invullen" of vul Categorie en Bewaard in zelf in.'],
+  '2026-12-03': ['Links voor recepten zonder stappen', 'Plak de link van het origineel bij recepten zonder stappen of foto.'],
+  '2026-12-04': ['Beoordeel wat je al kookte', 'Eén voor één: Beoordeling en Voelt als.'],
+  '2026-12-07': ['Check je beautyproducten', 'Tik op "Beauty checken" en ga kaart voor kaart.'],
+  '2026-12-08': ['Laat beauty invullen', 'Lichaam › Te doen, Beauty: tik op "Laat Claude invullen".'],
+  '2026-12-09': ['Je routine: ochtend of avond', 'Kies Ochtend of avond en de Stap in je routine.'],
+  '2026-12-10': ['Wat de nachtronde niet vond', 'Lichaam › Te doen, Beauty: plak een link waar het nog leeg is.'],
+  '2026-12-11': ['Huiddagboek en parfum', 'Een korte notitie in je huiddagboek, en een Geurfamilie voor je parfums.'],
+  '2026-12-14': ['Deel je workoutvideo’s', 'Deel 3 tot 5 video’s met de deelknop (Naar A\'s Life).'],
+  '2026-12-15': ['Laat oefeningen invullen', 'Lichaam › Te doen, Oefeningen: tik op "Laat Claude invullen".'],
+  '2026-12-16': ['Supplementen', 'Tik op "Laat Claude invullen" en vul Hoeveelheid, Wanneer innemen en Gebruiken voor zelf in.'],
+  '2026-12-17': ['Afspraken en check-in', 'Zet je volgende afspraken erin met tijd, plek en met wie. Doe een check-in.'],
+  '2026-12-18': ['Sportspullen', 'Tik op "Spullen checken" en vul daarna Categorie en een foto in.']
+};
 function fillstep(today: string) {
   const i = FILLPLAN.findIndex(s => s[0] === today); if (i < 0) return null;
-  const [, t, how, page] = FILLPLAN[i];
-  return { title: `Your 15 minutes: ${t}`, body: `Step ${i + 1} of ${FILLPLAN.length}. ${how}`, url: `./#${page}`, tag: 'fillstep' };
+  const [, en, howEn, page] = FILLPLAN[i], nl = FILLPLAN_NL[today], t = L(en, nl?.[0] || en), how = L(howEn, nl?.[1] || howEn);
+  return { title: L(`Your 15 minutes: ${t}`, `Jouw 15 minuten: ${t}`), body: L(`Step ${i + 1} of ${FILLPLAN.length}. ${how}`, `Stap ${i + 1} van ${FILLPLAN.length}. ${how}`), url: `./#${page}`, tag: 'fillstep' };
 }
 // wind down (Care › Sleep): her own time, else 30 minutes before her usual bedtime from her nights (the app keeps it
 // in prefs.windDown, so no records are read for it); without either, 30 minutes before the bed time from her day rhythm
@@ -514,11 +552,11 @@ function windDownAt(prefs: any, dt: { bed: number }) {
 const clock = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // half an hour before bed: wind down, what's left for tonight, when the alarm goes
 function bedtime(recs: Rec[], prefs: any, day: string, wd: string) {
-  const t = dayTimes(prefs, day), lines = [`Bed om ${clock(t.bed)}, wekker ${clock(t.wakeTomorrow)}${t.tomorrowOffice ? ' (kantoordag)' : ''}.`];
+  const t = dayTimes(prefs, day), nl = LG !== 'en', lines = [nl ? `Bed om ${clock(t.bed)}, wekker ${clock(t.wakeTomorrow)}${t.tomorrowOffice ? ' (kantoordag)' : ''}.` : `Bed at ${clock(t.bed)}, alarm at ${clock(t.wakeTomorrow)}${t.tomorrowOffice ? ' (office day)' : ''}.`];
   const ev = evening(recs, wd); if (ev) lines.push(...ev.body.split('\n'));
-  lines.push('Licht dimmen, schermen weg, 2 minuten journalen.');
-  if (t.tomorrowOffice) lines.push('Klaarzetten: outfit, lunch en tas.');
-  return { title: 'Time to wind down', body: lines.slice(0, 6).join('\n'), url: './#overview', tag: 'bedtime' };
+  lines.push(nl ? 'Licht dimmen, schermen weg, 2 minuten journalen.' : 'Dim the lights, screens away, 2 minutes of journaling.');
+  if (t.tomorrowOffice) lines.push(nl ? 'Klaarzetten: outfit, lunch en tas.' : 'Get ready: outfit, lunch and bag.');
+  return { title: L('Time to wind down', 'Tijd om tot rust te komen'), body: lines.slice(0, 6).join('\n'), url: './#overview', tag: 'bedtime' };
 }
 // planned routines on a day (the same rules as the app: weekdays from a date until an end, or loose dates; skipped days left out)
 const WDS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -531,15 +569,15 @@ function routinesOn(recs: Rec[], day: string) {
 const dd = (a: string, b: string) => Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 864e5);
 function bodycare(recs: Rec[], day: string) {
   const lines: string[] = [];
-  for (const v of recs.filter((r: any) => r.kind === 'devices' && typeof r.headSince === 'string' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`); }
+  for (const v of recs.filter((r: any) => r.kind === 'devices' && typeof r.headSince === 'string' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(L(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`, `Tijd voor een nieuwe opzetborstel op je ${v.name || v.type || 'tandenborstel'}${v.spare != null ? ` (nog ${v.spare} op voorraad)` : ''}`)); }
   const dent = recs.filter((a: any) => a.kind === 'appts' && (a.type === 'Dentist' || /tandarts|dentist|mondhyg|hygi[eë]nist/i.test(`${a.what || ''}`))) as any[];
-  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => typeof a.date === 'string' && a.date && (a.date < day || a.done)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) lines.push(last ? 'Your dentist check-up is due: plan it this week' : 'Plan a dentist or hygienist check-up (every 6 months)'); }
-  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && typeof (r.opened || r.bought) === 'string') as any[]) if (dd(b.opened || b.bought, day) === 14) lines.push(`How do you like ${b.name || 'your new product'}? Rate it in the app`);
-  return lines.length ? { title: 'Body care', body: lines.slice(0, 3).join('\n'), url: './#care/bodycare', tag: 'bodycare' } : null;
+  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => typeof a.date === 'string' && a.date && (a.date < day || a.done)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) lines.push(last ? L('Your dentist check-up is due: plan it this week', 'Je controle bij de tandarts is weer aan de beurt: plan hem deze week') : L('Plan a dentist or hygienist check-up (every 6 months)', 'Plan een controle bij de tandarts of mondhygiënist (elke 6 maanden)')); }
+  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && typeof (r.opened || r.bought) === 'string') as any[]) if (dd(b.opened || b.bought, day) === 14) lines.push(L(`How do you like ${b.name || 'your new product'}? Rate it in the app`, `Hoe bevalt ${b.name || 'je nieuwe product'}? Geef het een beoordeling in de app`));
+  return lines.length ? { title: L('Body care', 'Lichaamsverzorging'), body: lines.slice(0, 3).join('\n'), url: './#care/bodycare', tag: 'bodycare' } : null;
 }
 function routinesMsg(recs: Rec[], day: string) {
   const l = routinesOn(recs, day).filter(o => !o.done && (o.r.remind || 'bundle') === 'bundle'); if (!l.length) return null;
-  return { title: 'Routines today', body: l.map(o => `${o.time ? o.time + ' ' : ''}${o.r.name || 'Routine'}`).join('\n'), url: './#care/routines', tag: 'routines' };
+  return { title: L('Routines today', 'Routines vandaag'), body: l.map(o => `${o.time ? o.time + ' ' : ''}${o.r.name || 'Routine'}`).join('\n'), url: './#care/routines', tag: 'routines' };
 }
 // SPF by the UV index: one push at the first reapply time on a day with UV 3 or more (the same rule as the card on
 // Today: reapply 2 hours after the morning routine or the start of the high hours, whichever is later). Only for her
@@ -562,7 +600,7 @@ async function spfNudge(uid: string, prefs: any, now: { day: string; mins: numbe
   const from = hi[0], to = hi[hi.length - 1] + 1, max = Math.round(Math.max(...uv.filter(Number.isFinite))), first = Math.max(from * 60, wake + 30) + 120;
   if (first >= to * 60 || now.mins < first || now.mins >= first + 30) return 0;
   if (!(await claim(uid, 'spf', now.day))) return 0;
-  return send(uid, { title: '☀️ Reapply your SPF', body: `UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, url: './#care/skin', tag: 'spf' });
+  return send(uid, { title: L('☀️ Reapply your SPF', '☀️ Smeer opnieuw SPF'), body: L(`UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, `UV ${max} vandaag, hoog tot ${pad(to)}:00. Een nieuwe laag houdt je nu beschermd.`), url: './#care/skin', tag: 'spf' });
 }
 // Leave on time: the app keeps the leave times of today and tomorrow in prefs.tpLeave (from the place, how she goes and the
 // rain). A push 10 minutes before leaving, once per appointment. No read and no outside call: only her prefs.
@@ -574,7 +612,7 @@ async function leaveNudge(uid: string, prefs: any, now: { day: string; mins: num
     const t0 = toMins(String(x.at)) - 10;
     if (now.mins < t0 || now.mins >= t0 + 15) continue;
     if (!(await claim(uid, 'leave:' + x.id, now.day))) continue;
-    n += await send(uid, { title: `Leave at ${x.at}`, body: `${String(x.title || 'Appointment').slice(0, 60)} at ${x.time || ''}. ${x.mins ? `About ${x.mins} min ${x.by || ''}`.trim() + '.' : ''}`.trim(), url: `./#plan/week?open=${x.id}`, tag: 'leave:' + x.id });
+    n += await send(uid, { title: L(`Leave at ${x.at}`, `Vertrek om ${x.at}`), body: L(`${String(x.title || 'Appointment').slice(0, 60)} at ${x.time || ''}. ${x.mins ? `About ${x.mins} min ${x.by || ''}`.trim() + '.' : ''}`, `${String(x.title || 'Afspraak').slice(0, 60)} om ${x.time || ''}. ${x.mins ? `Ongeveer ${x.mins} min ${x.by || ''}`.trim() + '.' : ''}`).trim(), url: `./#plan/week?open=${x.id}`, tag: 'leave:' + x.id });
   }
   return n;
 }
@@ -586,6 +624,7 @@ const BUNDLES: Record<string, string[]> = {
 };
 const SUNDAY = ['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask'];
 async function runUser(uid: string, prefs: any, force = false, only: string[] | null = null) {
+  useLang(prefs);
   const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), now = localNow(tz);
   const on = (k: string) => (!AI_SLOTS[k] || AI_SLOTS[k](prefs)) && (k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force));
   const inHour = (t: number) => force || (now.mins >= t && now.mins < t + 60);
@@ -641,19 +680,19 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     const l = recs.filter(r => r.kind === 'ftx' && !r.sorted && !r.bill && !r.transfer && !r.debt && (num(r.amount) || 0) > 0 && r.date >= from && r.date <= now.day && (!Array.isArray(r.items) || !r.items.length || r.items.some((e: any) => !e?.id)));
     const k = sortSun ? 'sort:week' : 'sort:day';
     if (l.length && (force || await claim(uid, k, now.day)))
-      await send(uid, { title: '🛍 What did you buy?', body: `${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: ${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today', tag: 'sort' });
+      await send(uid, { title: L('🛍 What did you buy?', '🛍 Wat heb je gekocht?'), body: L(`${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: `, `${l.length} ${l.length === 1 ? 'aankoop' : 'aankopen'} van ${sortSun ? 'deze week' : 'vandaag'} om te sorteren: `) + `${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today', tag: 'sort' });
   }
   if (oilDue) {
     const recs = await recsOnce();
     if (recs.some(r => r.kind === 'naillog' || (r.kind === 'ingredients' && /cuticle/i.test(String(r.name || ''))) || (r.kind === 'nprods' && r.cat === 'Cuticle oil')) && (force || await claim(uid, oilK, now.day)))
-      await send(uid, { title: '💧 Cuticle oil', body: h === 11 ? 'Time to oil your cuticles. Tick it off on Today.' : 'Cuticle oil before bed. Tick it off on Today.', url: './#overview', tag: 'oil' });
+      await send(uid, { title: L('💧 Cuticle oil', '💧 Nagelriemolie'), body: h === 11 ? L('Time to oil your cuticles. Tick it off on Today.', 'Tijd voor nagelriemolie. Vink het af op Vandaag.') : L('Cuticle oil before bed. Tick it off on Today.', 'Nagelriemolie voor het slapen. Vink het af op Vandaag.'), url: './#overview', tag: 'oil' });
   }
   // routines with "at its time": a message in the hour before they start, once per routine and day
   if (rtnDue) {
     for (const o of routinesOn(await recsOnce(), now.day).filter(o => !o.done && o.time && o.r.remind === 'time')) {
       const [th, tm] = String(o.time).split(':').map(Number), t0 = th * 60 + (tm || 0);
       if (now.mins >= t0 - 60 && now.mins < t0 && (force || await claim(uid, 'rtn:' + o.p.id, now.day)))
-        await send(uid, { title: `${o.r.name || 'Routine'} at ${o.time}`, body: `${[].concat(o.r.steps || []).length} steps${o.r.mins ? ', about ' + o.r.mins + ' min' : ''}. Tap to start.`, url: './#care/routines', tag: 'rtn' });
+        await send(uid, { title: L(`${o.r.name || 'Routine'} at ${o.time}`, `${o.r.name || 'Routine'} om ${o.time}`), body: L(`${[].concat(o.r.steps || []).length} steps${o.r.mins ? ', about ' + o.r.mins + ' min' : ''}. Tap to start.`, `${[].concat(o.r.steps || []).length} ${[].concat(o.r.steps || []).length === 1 ? 'stap' : 'stappen'}${o.r.mins ? ', ongeveer ' + o.r.mins + ' min' : ''}. Tik om te beginnen.`), url: './#care/routines', tag: 'rtn' });
     }
   }
   if (prepK) {
@@ -675,7 +714,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
       const msgs = []; for (const k of BUNDLES[b].filter(on)) { const m = await msgOf(recs, k); if (m) msgs.push(m); }
       if (!msgs.length) continue;
       if (!force && !(await claim(uid, 'b:' + b, now.day))) continue;
-      const title = msgs.length === 1 ? msgs[0].title : ({ morning: 'Good morning', midday: 'A quick moment', evening: 'This evening', bedtime: 'Time to wind down' } as Record<string, string>)[b];
+      const title = msgs.length === 1 ? msgs[0].title : ({ morning: L('Good morning', 'Goedemorgen'), midday: L('A quick moment', 'Even een momentje'), evening: L('This evening', 'Vanavond'), bedtime: L('Time to wind down', 'Tijd om tot rust te komen') } as Record<string, string>)[b];
       const body = msgs.length === 1 ? msgs[0].body : msgs.map(m => `${m.title}: ${String(m.body).split('\n')[0]}`).join('\n');
       if (await send(uid, { title, body: body.slice(0, 600), url: msgs[0].url, tag: 'bundle-' + b })) sent++;
     }
@@ -699,7 +738,8 @@ Deno.serve(async req => {
     if (body.test) {
       const { data: u } = await sb.auth.getUser(jwt || '');
       if (!u?.user) return json({ error: 'not signed in' }, 401);
-      const n = await send(u.user.id, { title: 'A’s Life', body: 'Notifications work on this device.', url: './#settings', tag: 'test' });
+      const { data: lp } = await sb.from('prefs').select('data').eq('user_id', u.user.id).maybeSingle(); useLang(lp?.data);
+      const n = await send(u.user.id, { title: 'A’s Life', body: L('Notifications work on this device.', 'Meldingen werken op dit apparaat.'), url: './#settings', tag: 'test' });
       return json({ devices: n });
     }
     // one notification from the Settings page, right now

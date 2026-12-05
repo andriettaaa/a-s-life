@@ -375,6 +375,12 @@ Think as a personal finance coach and a home organiser: every purchase can becom
   - Their own wishes live in their own folder, `owners/<github-name>/` (`CLAUDE.md` and `DESIGN.md`, copied from `owners/_template`). They never edit the root `CLAUDE.md` or `DESIGN.md`, so Sync fork keeps working.
   - Copyable prompts for scheduled AI tasks on their own AI account live in `tasks/`, one per helper. Each task stops right away when its helper is off.
 
+- Decisions of 5 Dec 2026, late evening (language):
+  - Her brother and her friend each choose **English** or **Nederlands** (welcome, first-run and Settings › Language; preselected from the phone's language). Their app is then entirely in that language: menu, buttons, fields, empty states, toasts, dates and notifications. Never a mix.
+  - New features follow their choice too: every change in the app ships with its Dutch text at once (CLAUDE.md, Making a change, 2b).
+  - Her own app stays mixed as she chose under "Language per part" (Settings › Language › As now).
+  - The setup guide exists in both languages: SETUP.md and SETUP.nl.md, kept in step.
+
 ## Follow-up questions on a purchase
 - The follow-up question follows the category (she can switch it): Groceries to the pantry, Clothing to the closet, Beauty to products, Sport to gear, a drink on the go to today's drinks, Streaming, Apps and Travel get no question.
 - A meal bought (Lunch, Eating out): the app asks every time what to do with it: put it in today's meals, only the spend, or "Make it at home" (to recipes to try). Never into the pantry by itself.

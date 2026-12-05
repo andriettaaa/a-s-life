@@ -1,5 +1,7 @@
 # Your own A's Life
 
+Nederlands: [SETUP.nl.md](SETUP.nl.md)
+
 A's Life is a planner for your whole life: closet, kitchen, money, body, home and more. You can use it for free with your own data, in your own free Supabase project. This guide walks you through it.
 
 - **A** is all most people need: about 10 minutes, nothing to install. You use the original app link with your own data, and every improvement of the app reaches you straight away.
@@ -13,6 +15,8 @@ A's Life is a planner for your whole life: closet, kitchen, money, body, home an
 ## A) Use the app with your own free Supabase
 
 The app has a step-by-step welcome that does this with you. Open the app link you were given, tap **New here? Make your own A's Life** and follow the steps. In short:
+
+0. **Pick your language.** At the top of the welcome, pick **English** or **Nederlands**. The whole app follows that choice, notifications and everything added later included. If your phone is set to Dutch, the app already opens in Dutch. You can switch any time in **Settings › Language**.
 
 1. **Make a free Supabase account.** Open [supabase.com](https://supabase.com/dashboard/sign-up) and sign up (with GitHub or your email). No card needed.
 2. **Make a project.** Tap **New project**, name it `my-as-life`, tap **Generate a password** (keep it in your password app; the app itself never needs it), pick the region closest to you and tap **Create new project**. Wait about 2 minutes until it is ready.
