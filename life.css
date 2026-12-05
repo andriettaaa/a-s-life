@@ -2463,6 +2463,8 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
   .lgrps > .lgrp:is([data-gn="1"], [data-gn="2"], [data-gn="3"]):has(> .lgrid) { flex: var(--gn) 1 calc(var(--gn) * 180px + (var(--gn) - 1) * 14px); }
   .lgrps > .lgrp:is([data-gn="1"], [data-gn="2"], [data-gn="3"]) > .lgrid { grid-template-columns: repeat(var(--gn), minmax(0, 1fr)); }
   .lgrps > .lgrp:is([data-gn="1"], [data-gn="2"], [data-gn="3"]) > .lgrid .lcard :is(.lph, .stage) { max-height: 300px; }
+  /* small groups (1 to 3 items) gather at the end and sit side by side, so none stretches alone over the full width (5 Dec 2026) */
+  .lgrps > .lgrp:is([data-gn="1"], [data-gn="2"], [data-gn="3"]):has(> .lgrid) { order: 1; }
 }
 /* wishes "this month I really want": a few big photos, never taller than the screen can take */
 .w3ph { max-height: 320px; width: 100%; }
