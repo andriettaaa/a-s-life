@@ -2295,7 +2295,7 @@ function emptyWishlist() {
 /* ---------- closet top (DESIGN.md › Whole-app redesign › Closet) ----------
    Pieces, Outfits, Wishes and Trips share one top: three numbers and a slide toggle. The clothing wishes are the wishlist view. */
 // Trips live in Admin › Trips; the closet part (outfits and packing) opens inside a trip, so it has no tab of its own here
-const CL_TABS = [['closet', 'Pieces'], ['outfits', 'Outfits'], ['wishlist', 'Wishes']];
+const CL_TABS = [['closet', 'Pieces'], ['outfits', 'Outfits'], ['wishlist', 'Wishes'], ['closet/tips', 'Style tips']];
 const CLI = {
   refresh: icon('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   filter: icon('<path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
@@ -3346,7 +3346,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v350';
+const APP_VERSION = 'hangtag-v351';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

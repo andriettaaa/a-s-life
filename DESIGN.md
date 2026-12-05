@@ -739,3 +739,8 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 
 ## Books from Albo (5 December 2026)
 - Her Albo collection Books (279 books, podcasts left out) goes to Mind › Growth › Learning › Books as To read, with cover, author, genre, pages and About. Books without an author get needsFill so the nightly round looks the author up.
+
+## Tutorials from Albo (5 December 2026)
+- All her Albo tutorials are inspiration, not content ideas. Each goes to its own place with folders: Social › Tips (category, then a folder such as Editing › Geluid), Care › Ideas (Hair with folders such as Vlechten, Twists; make-up, skin, body), Nails › Tutorials, Closet › Style tips (Styling hacks, Outfits combineren, Naaien & zomen), Mind › Learning › Tech & handy (Mac, Shortcuts, AI, Procreate), Home › Tips and Kitchen › Tips. Recipes go to Recipes.
+- Each tutorial is a card with what it is, level and time; the nightly round adds the steps when it finds the original video.
+- A daily task checks Albo for new items and puts them in the same places.
