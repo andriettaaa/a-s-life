@@ -200,6 +200,13 @@
     return [...out].sort();
   };
 
+  // the setup guide opens in the reader's language: SETUP.nl.md in Nederlands, SETUP.md otherwise
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href*="SETUP"]'); if (!a) return;
+    const h = a.getAttribute('href') || '';
+    if (window.LANG === 'nl' && /\/SETUP\.md(#|$)/.test(h)) a.setAttribute('href', h.replace('/SETUP.md', '/SETUP.nl.md'));
+    else if (window.LANG !== 'nl' && /\/SETUP\.nl\.md(#|$)/.test(h)) a.setAttribute('href', h.replace('/SETUP.nl.md', '/SETUP.md'));
+  }, true);
   const start = () => apply(null);
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
