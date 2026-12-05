@@ -1,5 +1,7 @@
 /* Dutch for the closet, wishlist, outfits, trips and closet stats. Same format as lang/nl/shell.js: 'English exactly as it shows': 'Nederlands'; patterns in I18N_NL_RX. */
 Object.assign((window.I18N_NL ||= {}), {
+  // one word for washing care, nail care and the Body section
+  'Care': 'Verzorging',
   'Wishlist': 'Verlanglijst',
   'Outfits': 'Outfits',
   'Trips': 'Reizen',
@@ -166,8 +168,8 @@ Object.assign((window.I18N_NL ||= {}), {
   'No trip planned yet': 'Nog geen reis gepland',
   'Plan a trip': 'Plan een reis',
   'Been': 'Geweest',
-  'Stays': 'Verblijven',
-  'Stay': 'Verblijf',
+  'Stays': 'Blijft',
+  'Stay': 'Blijft',
   'Saved stays': 'Bewaarde verblijven',
   'Add a stay': 'Verblijf toevoegen',
   'Share a Booking or Airbnb link with the shortcut and it lands here, sorted by place.': 'Deel een Booking- of Airbnb-link met de opdracht en hij komt hier, gesorteerd op plaats.',

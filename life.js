@@ -18621,7 +18621,7 @@ function matTripsBeen(host, seg) {
 }
 function matTrips(host) {
   const tab = ['next', 'stays', 'been'].includes(L.tripTab) ? L.tripTab : 'next';
-  const seg = `<div class="seg rdseg" role="group" aria-label="Trips">${[['next', 'Next'], ['stays', 'Stays'], ['been', 'Been']].map(([k, l]) => `<button type="button" data-act="triptab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg rdseg" role="group" aria-label="Trips">${[['next', 'Next'], ['stays', tl('Stays', 'Verblijven')], ['been', 'Been']].map(([k, l]) => `<button type="button" data-act="triptab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
   if (tab === 'stays') host.innerHTML = `${head('Trips')}${seg}<div class="matstaysall">${staysHTML()}</div>`;
   else if (tab === 'been') matTripsBeen(host, seg);
   else matTripsNext(host, seg);
