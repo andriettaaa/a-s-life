@@ -4138,3 +4138,15 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 /* what the app or an import wrote: a quiet line, never in her own notes */
 .rvauto { margin: 0 18px; color: var(--muted); font-size: 13px; line-height: 1.45; display: grid; gap: 2px; }
 .rvauto small { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+/* Settings › Arrange: drag groups and tiles (DESIGN.md › Settings arrange) */
+.setarrbar { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.setarr { display: grid; gap: 10px; }
+.setarrhd { display: flex; align-items: center; justify-content: space-between; }
+.setarrlist { background: var(--card, #fffaf5); border-radius: 18px; padding: 4px 10px; }
+.sarow { display: flex; align-items: center; gap: 10px; padding: 10px 4px; background: var(--card, #fffaf5); border-radius: 12px; }
+.sarow.sag b { flex: 1; } .sarow.sag small { color: var(--muted); }
+.sarow.sak { padding-left: 30px; color: var(--muted); border-top: 1px solid var(--line, rgba(0,0,0,.06)); border-radius: 0; }
+.sakids { min-height: 8px; }
+.sagrip { all: unset; cursor: grab; touch-action: none; display: grid; place-items: center; width: 22px; height: 28px; color: var(--muted); }
+.sagrip svg { width: 10px; height: 16px; }
+.sadrag, .sadrag > .sarow { box-shadow: 0 8px 22px rgba(60,40,20,.18); position: relative; z-index: 2; background: var(--seg-on, #fff); border-radius: 12px; }

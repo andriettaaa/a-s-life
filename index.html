@@ -3296,7 +3296,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v336';
+const APP_VERSION = 'hangtag-v337';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3502,12 +3502,13 @@ function foldSettings(host) {
   const f = document.createElement('label'); f.className = 'setfind'; f.innerHTML = `${I.search}<input type="search" placeholder="Search settings" aria-label="Search settings">`;
   box.before(f);
   // the main Settings page: six groups as a slide toggle (3 + 3 on a phone, one row from 600 px), the search looks through all of them
-  const groups = S.view === 'settings' ? SET_GROUPS.filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
-  const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0];
+  const groups = S.view === 'settings' ? setGroups().filter(g => g[3].some(id => host.querySelector(`details.setfold[data-fold="${id}"]`))) : [];
+  const showGroup = () => { if (!groups.length) return; const g = groups.find(x => x[0] === SET.grp) || groups[0]; SET.grp = g[0]; const tl = host.querySelector('.settiles'); if (tl) g[3].forEach(id => { const d = tl.querySelector(`:scope > details.setfold[data-fold="${id}"]`); if (d) tl.appendChild(d); });
     for (const d of host.querySelectorAll('details.setfold')) { const inG = g[3].includes(d.dataset.fold); d.hidden = !inG; d.open = inG && SET_OPEN.has(d.dataset.fold); } tileLayout(host);
     host.querySelectorAll('[data-setgrp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setgrp === g[0])); };
   if (groups.length) { const bar = document.createElement('div'); bar.className = 'setgroups'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Settings groups');
     bar.innerHTML = groups.map(([k, e, l]) => `<button data-setgrp="${k}" aria-pressed="false"><span>${e}</span>${esc(l)}</button>`).join(''); box.before(bar);
+    const ar = document.createElement('div'); ar.className = 'setarrbar'; ar.innerHTML = '<button type="button" class="btn small" data-setarr>Arrange</button>'; bar.after(ar); if (SET.arr) queueMicrotask(() => ar.querySelector('[data-setarr]')?.click());
     bar.addEventListener('click', e => { const b = e.target.closest('[data-setgrp]'); if (!b) return; SET.grp = b.dataset.setgrp; f.querySelector('input').value = ''; showGroup(); }); showGroup(); }
   f.querySelector('input').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
     if (!q && groups.length) { bar_on(true); return showGroup(); } bar_on(!q);
@@ -3518,7 +3519,43 @@ const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names
   ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
-const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = SET_GROUPS.find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+// her own order of the groups and which group each tile is in (Settings › Arrange): prefs.setArr = [[group, [tile ids]], ...]
+function setGroups() {
+  const saved = Array.isArray(S.prefs.setArr) ? S.prefs.setArr : [], def = new Map(SET_GROUPS.map(g => [g[0], g])), seen = new Set(), out = [];
+  for (const [k, ids] of saved) { const g = def.get(k); if (!g || out.some(x => x[0] === k)) continue; const l = (ids || []).filter(id => !seen.has(id)); l.forEach(id => seen.add(id)); out.push([g[0], g[1], g[2], l]); }
+  for (const g of SET_GROUPS) if (!out.some(x => x[0] === g[0])) out.push([g[0], g[1], g[2], []]);
+  for (const g of SET_GROUPS) for (const id of g[3]) if (!seen.has(id)) { out.find(x => x[0] === g[0])[3].push(id); seen.add(id); }
+  return out;
+}
+const SA_GRIP = '<svg viewBox="0 0 12 18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></g></svg>';
+function setArrHTML() {
+  const nm = id => document.querySelector(`details.setfold[data-fold="${id}"] summary b`)?.textContent.trim() || '';
+  return `<div class="setarr"><div class="setarrhd"><b>Arrange</b><button type="button" class="btn small primary" data-setarrdone>Done</button></div>
+    <div class="setarrlist">${setGroups().map(([k, , l, ids]) => `<div class="sagrp" data-sag="${k}"><div class="sarow sag"><button type="button" class="sagrip" aria-label="Drag ${esc(l)}">${SA_GRIP}</button><b>${esc(l)}</b><small>${ids.filter(nm).length}</small></div>
+      <div class="sakids">${ids.filter(nm).map(id => `<div class="sarow sak" data-sak="${esc(id)}"><button type="button" class="sagrip" aria-label="Drag ${esc(nm(id))}">${SA_GRIP}</button><span>${esc(nm(id))}</span></div>`).join('')}</div></div>`).join('')}</div>
+    <p class="muted">Drag a group to change the order. Drag a tile into another group to move it.</p></div>`;
+}
+document.addEventListener('click', e => {
+  const host = e.target.closest?.('.setpanels')?.parentElement || document.querySelector('.setgroups')?.parentElement;
+  if (e.target.closest?.('[data-setarr]')) { SET.arr = true; const bar = document.querySelector('.setarrbar'); if (!bar || document.querySelector('.setarr')) return; bar.insertAdjacentHTML('afterend', setArrHTML()); document.querySelector('.settiles')?.setAttribute('hidden', ''); document.querySelector('.setfind')?.setAttribute('hidden', ''); bar.hidden = true; return; }
+  if (e.target.closest?.('[data-setarrdone]')) { SET.arr = false; document.querySelector('.setarr')?.remove(); render(); }
+});
+let SAD = null;
+document.addEventListener('pointerdown', e => { const g = e.target.closest?.('.setarr .sagrip'); if (!g) return; e.preventDefault(); const it = g.closest('.sak') || g.closest('.sagrp');
+  SAD = { it, pid: e.pointerId, moved: false, kid: it.classList.contains('sak') }; it.classList.add('sadrag'); document.body.classList.add('nvdragging'); try { g.setPointerCapture(e.pointerId); } catch {} });
+document.addEventListener('pointermove', e => { if (!SAD || e.pointerId !== SAD.pid) return; e.preventDefault(); const y = e.clientY, list = SAD.it.closest('.setarrlist');
+  if (!SAD.kid) { const sibs = [...list.children].filter(x => x !== SAD.it), ref = sibs.find(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null; if (SAD.it.nextElementSibling !== ref) { list.insertBefore(SAD.it, ref); SAD.moved = true; } return; }
+  // a tile: into the group under the finger, at its place there
+  const grp = [...list.children].find(x => { const r = x.getBoundingClientRect(); return y >= r.top && y <= r.bottom; }) || (y < list.getBoundingClientRect().top ? list.firstElementChild : list.lastElementChild);
+  const box = grp.querySelector('.sakids'), ref = [...box.children].filter(x => x !== SAD.it).find(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+  if (SAD.it.parentElement !== box || SAD.it.nextElementSibling !== ref) { box.insertBefore(SAD.it, ref); SAD.moved = true; } }, { passive: false });
+const saEnd = e => { if (!SAD || e.pointerId !== SAD.pid) return; const d = SAD; SAD = null; d.it.classList.remove('sadrag'); document.body.classList.remove('nvdragging'); if (!d.moved) return;
+  const list = document.querySelector('.setarrlist'); if (!list) return; const old = setGroups();
+  const arr = [...list.querySelectorAll(':scope > .sagrp')].map(g => { const ids = [...g.querySelectorAll('.sak')].map(x => x.dataset.sak); const hidden = (old.find(o => o[0] === g.dataset.sag)?.[3] || []).filter(id => !document.querySelector(`.setarr [data-sak="${id}"]`)); return [g.dataset.sag, [...ids, ...hidden]]; });
+  list.querySelectorAll('.sagrp').forEach(g => { g.querySelector('.sag small').textContent = g.querySelectorAll('.sak').length; });
+  DB.savePrefs({ setArr: arr }).then(() => toast('Order saved')).catch(err => saveErr(err, 'Could not save. Try again.')); };
+document.addEventListener('pointerup', saEnd); document.addEventListener('pointercancel', saEnd);
+const openSpot = id => { const el = document.getElementById(id); const f = el?.closest('details.setfold'); const g = setGroups().find(x => x[3].includes(f?.dataset.fold)); if (g && document.querySelector(`[data-setgrp="${g[0]}"]`)) document.querySelector(`[data-setgrp="${g[0]}"]`).click(); if (f) { f.open = true; SET_OPEN.add(f.dataset.fold); } el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 // Settings as tiles: each folded block becomes a tile with its own coloured line icon, a name and one short line; one opens at a time
 const TILE_IC = [[/navig|menu|bottom bar/i, 'grid'], [/names|icon/i, 'pen'], [/form/i, 'doc'], [/your day|today/i, 'sun'], [/week|plan my/i, 'calendar'], [/mind|worry/i, 'heart'], [/calendar|ical/i, 'link'], [/rhythm/i, 'repeat'],
   [/wish|money|budget|spend|pay|bill|financ|envelope/i, 'wallet'], [/water|^life/i, 'drop'], [/smoke/i, 'leaf'], [/choice|list|tab/i, 'list'], [/notif|remind|push/i, 'clock'], [/look|theme|colou?r/i, 'sparkle'], [/place|city|weather/i, 'sun'],
