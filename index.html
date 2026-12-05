@@ -919,7 +919,9 @@ function oneBar() {
   bx.replaceChildren(...clones);
 }
 document.addEventListener('click', e => { const c = e.target.closest('#obBtns [data-obi]'); if (!c) return; e.preventDefault(); OB_SRC[+c.dataset.obi]?.click(); });
+// pages that only an AI helper fills (Kitchen › Deals, Beauty deals) leave the menu, tabs and search while that helper is off
 const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0])
+  .filter(v => sec === 'closet' || window.LIFE?.aiView?.(v[0].includes('/') ? v[0] : sec + '/' + v[0]) !== false)
   .map(v => { const c = NAV().views?.[sec]; if (!c?.names?.['v:' + v[0]] && !c?.icons?.['v:' + v[0]]) return v; const o = [...v]; [o[1], o[2]] = navOwn(sec, 'v:' + v[0], v[1], v[2]); return o; });
 const isSecSettings = v => /\/settings$/.test(String(v)) && SECTIONS.some(s => s.key === secOf(v) && !['overview', 'settings'].includes(s.key));
 // the tabs of a section: hidden ones out, and tabs that share a page (a "merge") as one tab with the merge's name; the page shows chips to switch
@@ -944,6 +946,9 @@ const PH = HANGER.replace('class="hanger"', 'class="ph"');
 
 /* ---------- state ---------- */
 const CFG = window.HANGTAG_CONFIG || {};
+// the original app talks to this project; any other project (a fork's own config.js, one set up in the welcome, or the preview) is someone else's app
+const OWNER_REF = 'lrmfsuqbewrelpeozneg';
+const othersApp = () => !!(CFG.own || window.ASLIFE_DEMO || (CFG.url && !String(CFG.url).includes(OWNER_REF)));
 let sb = null, UID = null, EMAIL = '';
 const S = {
   view: 'closet', status: 'connecting',
@@ -1630,6 +1635,20 @@ const ownForget = () => { try { localStorage.setItem('aslife-own', 'null'); } ca
 // your own project on this device (url, key and the optional public notification key)
 const ownGet = () => { try { return JSON.parse(localStorage.getItem('aslife-own') || 'null') || {}; } catch { return {}; } };
 const GUIDE_URL = 'https://github.com/andriettaaa/a-s-life/blob/main/SETUP.md';
+/* AI helpers (prefs.ai = { on, helpers }): whether her own Claude account runs the scheduled tasks behind some features.
+   aiOn and the list of helpers live in life.js (window.aiOn, window.AI_HELPERS); no prefs.ai at all means every helper runs. */
+const aiOn = k => window.aiOn ? window.aiOn(k, S.prefs) : true;
+const aiKeys = () => (window.AI_HELPERS || []).map(h => h[0]);
+const aiNow = () => { const a = S.prefs.ai; return a && typeof a === 'object' ? { on: a.on !== false, helpers: Array.isArray(a.helpers) ? a.helpers : aiKeys() } : { on: true, helpers: aiKeys() }; };
+const AI_INTRO = `A’s Life works fully without AI. With AI on, your own Claude account runs small scheduled tasks that fill in details and sort things for you. You set those up yourself (<a href="${GUIDE_URL}" target="_blank" rel="noopener">SETUP.md</a>, part E).`;
+// a slide toggle Off / On, and with On the helpers as chips (tap to switch one off)
+const aiPickHTML = (on, hs) => `<div class="seg aiseg" role="group" aria-label="AI helpers"><button type="button" data-aion="0" aria-pressed="${!on}">Off</button><button type="button" data-aion="1" aria-pressed="${on}">On</button></div>
+  ${on ? `<div class="aichips" role="group" aria-label="Which helpers">${(window.AI_HELPERS || []).map(([k, l, d]) => `<button type="button" class="chip aichip" data-aihelp="${k}" aria-pressed="${hs.includes(k)}"><b>${esc(l)}</b><small>${esc(d)}</small></button>`).join('')}</div>` : ''}`;
+function aiPanel() {
+  const a = aiNow();
+  return `<section class="panel setpanel" id="set-ai" data-tic="sparkles"><h3>AI helpers</h3><p class="muted">${AI_INTRO}</p>${aiPickHTML(a.on, a.helpers)}
+    <p class="muted">${a.on ? `${a.helpers.length} of ${aiKeys().length} helpers on. A helper that is off hides its buttons and promises in the app.` : 'Off: the app hides everything that waits for an AI helper. Your own lists and the free reading on your phone keep working.'}</p></section>`;
+}
 
 /* ---------- your own A's Life: a step-by-step welcome for someone with their own free Supabase project ---------- */
 // nobody else can see your data: the app talks straight to your own project, set up once per device
@@ -1718,7 +1737,7 @@ function wirePlace(root, onPick) {
 }
 function firstRun() {
   const parts = SECTIONS.filter(s => !['overview', 'settings', 'agenda'].includes(s.key));
-  const st = { step: 0, name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [] };
+  const st = { step: 0, name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [], ai: false, aiHelpers: aiKeys() };
   const all = [
     ['Make it yours', () => `<p class="lnone">Welcome! A few small questions and you are in. You can change everything later in Settings.</p>
       <div class="field"><label for="fr-name">Your first name</label><input id="fr-name" type="text" autocomplete="given-name" value="${esc(st.name)}" placeholder="For the greeting on Today"></div>
@@ -1730,6 +1749,7 @@ function firstRun() {
     ['Your spending categories', () => `<p class="lnone">Tap the categories you spend on. They become your envelopes in Finance; add, rename or remove them any time.</p>
       <div class="frparts frcats">${START_CATS.map(([n, e]) => `<button type="button" class="frpart" data-frcat="${esc(n)}" aria-pressed="${st.cats.includes(n)}"><span class="fremo" aria-hidden="true">${e}</span><b>${esc(n)}</b></button>`).join('')}</div>
       <div class="wbtns"><button type="button" class="chip link" data-frcatall>${st.cats.length === START_CATS.length ? 'None' : 'All of them'}</button></div>`, () => !st.hidden.includes('money')],
+    ['AI helpers', () => `<p class="lnone">${AI_INTRO}</p>${aiPickHTML(st.ai, st.aiHelpers)}${st.ai ? '<p class="lnone">Tap a helper to switch it off. You can change this later in Settings › You.</p>' : ''}`],
     ['Your look', () => `<p class="lnone">How should it look?</p>
       <div class="setgroup"><p class="dsub">Light or dark</p><div class="lookopts">${LOOK_OPTS.theme.map(o => `<button data-frlook="theme" data-v="${o[0]}" aria-pressed="${st.theme === o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
       <div class="setgroup"><p class="dsub">Accent colour</p><div class="lookopts">${LOOK_OPTS.accent.map(o => `<button data-frlook="accent" data-v="${o[0]}" aria-pressed="${st.accent === o[0]}"><span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small></button>`).join('')}</div></div>`],
@@ -1738,7 +1758,7 @@ function firstRun() {
   ];
   // the categories step only shows while Finance is switched on
   const steps = () => all.filter(x => !x[2] || x[2]());
-  const sh = sheet({ title: all[0][0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true }).catch(() => { }); } });
+  const sh = sheet({ title: all[0][0], body: '<div data-frbody></div>', foot: '<button class="btn ghost" data-frback hidden>Back</button><div class="spacer"></div><button class="btn primary" data-frnext>Next</button>', onClose: () => { if (!S.prefs.setupDone) DB.savePrefs({ setupDone: true, cityAsk: true, ai: { on: st.ai, helpers: st.aiHelpers } }).catch(() => { }); } });
   const draw = () => { const L = steps(); st.step = Math.min(st.step, L.length - 1);
     $('[data-frbody]', sh).innerHTML = `<div class="wdots">${L.map((_, i) => `<i class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"></i>`).join('')}</div>${L[st.step][1]()}`; const h = sh.querySelector('h2, .sheethead h2, header h2'); if (h) h.textContent = L[st.step][0];
     $('[data-frback]', sh).hidden = !st.step; $('[data-frnext]', sh).textContent = st.step === L.length - 1 ? 'Start' : L[st.step][0] === 'Your city' && !st.place ? 'Skip' : 'Next'; };
@@ -1749,12 +1769,14 @@ function firstRun() {
     const c = e.target.closest('[data-frcat]'); if (c) { const k = c.dataset.frcat, i = st.cats.indexOf(k); i >= 0 ? st.cats.splice(i, 1) : st.cats.push(k); draw(); return; }
     if (e.target.closest('[data-frcatall]')) { st.cats = st.cats.length === START_CATS.length ? [] : START_CATS.map(x => x[0]); draw(); return; }
     if (e.target.closest('[data-frplace0]')) { st.place = null; draw(); $('[data-plq]', sh)?.focus(); return; }
+    const ao = e.target.closest('[data-aion]'); if (ao) { st.ai = ao.dataset.aion === '1'; draw(); return; }
+    const ah = e.target.closest('[data-aihelp]'); if (ah) { const k = ah.dataset.aihelp, i = st.aiHelpers.indexOf(k); i >= 0 ? st.aiHelpers.splice(i, 1) : st.aiHelpers.push(k); draw(); return; }
     const l = e.target.closest('[data-frlook]'); if (l) { st[l.dataset.frlook] = l.dataset.v; saveLook({ [l.dataset.frlook]: l.dataset.v }); draw(); return; }
     if (e.target.closest('[data-frback]')) { keep(); st.step--; draw(); return; }
     if (!e.target.closest('[data-frnext]')) return;
     keep();
     if (st.step < steps().length - 1) { st.step++; draw(); return; }
-    try { await DB.savePrefs({ setupDone: true, ...(st.name ? { name: st.name } : {}), ...(st.place ? { place: st.place } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
+    try { await DB.savePrefs({ setupDone: true, cityAsk: true, ai: { on: st.ai, helpers: st.aiHelpers }, ...(st.name ? { name: st.name } : {}), ...(st.place ? { place: st.place } : {}), appName: st.app || (st.name ? st.name + '’s Life' : 'My Life'), nav: { ...(S.prefs.nav || {}), hidden: st.hidden } }); } catch { }
     // only for a fresh account, and only what was tapped
     if (st.cats.length && !st.hidden.includes('money')) try { await window.LIFE?.addCats?.(START_CATS.filter(x => st.cats.includes(x[0])).map(([name, emoji]) => ({ name, emoji, ...(name === 'Saving' ? { nospend: true } : {}) }))); } catch (err) { console.error(err); }
     closeSheet(); applyNames(); render();
@@ -2542,15 +2564,17 @@ function renderOutfits(host) {
 /* ---------- weather (Open-Meteo: free, no key) ---------- */
 // the standard pair (Almere and Amsterdam), or the one city picked in Settings › You (prefs.place {name, lat, lon})
 const BASE_CITIES = [{ k: 'alm', name: 'Almere', lat: 52.37, lon: 5.22 }, { k: 'ams', name: 'Amsterdam', lat: 52.37, lon: 4.90 }];
-let CITIES = BASE_CITIES;
+let CITIES = BASE_CITIES, CITY_KEY = 'base';
 const placeOk = p => p && p.name && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon));
-// the city the strip and calendar use when no city is named: the last one (Amsterdam, or your own city)
-const wxMain = () => CITIES[CITIES.length - 1].k;
+// the standard pair is the original app's; anyone else (their own project, the preview, or set up with the welcome) picks a city
+const baseCities = () => !(S.prefs?.cityAsk || othersApp());
+// the city the strip and calendar use when no city is named: the last one (Amsterdam, or your own city); none before you pick one
+const wxMain = () => CITIES.length ? CITIES[CITIES.length - 1].k : '';
 // called on every render: switches to your own city, and clears the kept weather when the city changed
 function wxPlace() {
-  const p = S.prefs?.place, sig = placeOk(p) ? `${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}` : '';
-  if (sig === (CITIES[0].sig || '')) return;
-  CITIES = sig ? [{ k: 'me', name: String(p.name), lat: +p.lat, lon: +p.lon, sig }] : BASE_CITIES;
+  const p = S.prefs?.place, sig = placeOk(p) ? `${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}` : '', key = sig || (baseCities() ? 'base' : 'none');
+  if (key === CITY_KEY) return; CITY_KEY = key;
+  CITIES = sig ? [{ k: 'me', name: String(p.name), lat: +p.lat, lon: +p.lon, sig }] : key === 'base' ? BASE_CITIES : [];
   if ((WX.sig || '') !== sig) { WX.days = {}; WX.months = []; WX.at = 0; WX.sig = sig; wxAsked.clear(); pref.set('wx', WX); if (UID) setTimeout(wxRefresh, 0); }
 }
 // WMO weather codes, matched on the first upper bound that fits
@@ -2583,7 +2607,7 @@ async function wxFetch(base, extra) {
 }
 // the last month plus 16 days ahead, refreshed every 3 hours
 async function wxRefresh() {
-  if (wxBusy || Date.now() - WX.at < 3 * 36e5) return;
+  if (wxBusy || !CITIES.length || Date.now() - WX.at < 3 * 36e5) return;
   wxBusy = true;
   try { wxStore(await wxFetch('https://api.open-meteo.com/v1/forecast', `${WX_DAILY},precipitation_probability_max,wind_speed_10m_max,precipitation_sum&hourly=uv_index&past_days=31&forecast_days=16`)); WX.at = Date.now(); pref.set('wx', WX); render(); }
   catch (e) { console.warn(e); } finally { wxBusy = false; }
@@ -2592,7 +2616,7 @@ async function wxRefresh() {
 async function wxMonth(y, mo) {
   const key = iso(new Date(y, mo, 1)).slice(0, 7), first = iso(new Date(y, mo, 1)), last = iso(new Date(y, mo + 1, 0));
   const t = new Date(), cutoff = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 30));
-  if (first >= cutoff || WX.months.includes(key) || wxAsked.has(key)) return;
+  if (!CITIES.length || first >= cutoff || WX.months.includes(key) || wxAsked.has(key)) return;
   wxAsked.add(key);
   try {
     wxStore(await wxFetch('https://archive-api.open-meteo.com/v1/archive', `${WX_DAILY}&start_date=${first}&end_date=${last < cutoff ? last : cutoff}`));
@@ -3157,7 +3181,7 @@ function foldPanels(root, key) {
 // worn in a while. It stays the same all day; "Another" steps to the next one.
 // every suggestion for a day's weather (today, or tomorrow for the evening card); weatherPick is the one now on show
 function weatherPicks(t = today(), only = null) {
-  const w = wxDay(t) || wxDay(t, 'alm'); if (!w) return null;
+  const w = wxDay(t) || (CITY_KEY === 'base' ? wxDay(t, 'alm') : null); if (!w) return null;
   const hi = w.hi, wet = (w.p ?? 0) >= 50, seasons = hi >= 22 ? ['Summer'] : hi >= 15 ? ['Spring', 'Summer', 'Autumn'] : hi >= 8 ? ['Autumn', 'Spring', 'Winter'] : ['Winter', 'Autumn'];
   const fits = it => it && inCloset(it) && atHand(it) && (!only || only.has(it.id)) && (!(it.seasons || []).length || it.seasons.some(x => seasons.includes(x)));
   const last = {}; for (const [d, v] of Object.entries(S.days)) if (v.outfit && d < t && (!last[v.outfit] || d > last[v.outfit])) last[v.outfit] = d;
@@ -3515,7 +3539,7 @@ function foldSettings(host) {
     let first = true; for (const d of host.querySelectorAll('details.setfold')) { const hit = !q || (d.textContent + ' ' + (d._panel?.textContent || '')).toLowerCase().includes(q); d.hidden = !hit; if (q) { d.open = hit && first; if (hit) first = false; } else d.open = SET_OPEN.has(d.dataset.fold); } tileLayout(host); });
   function bar_on(on) { host.querySelector('.setgroups')?.classList.toggle('dim', !on); }
 }
-const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
+const SET_GROUPS = [['you', '🙋🏾‍♀️', 'You', ['set-place', 'set-names', 'set-ai']], ['look', '🎨', 'Look', ['set-navall', 'set-look', 'set-sections']], ['noti', '🔔', 'Notifications', ['set-noti', 'set-ownpush']],
   ['today', '☀️', 'Today', ['set-today']], ['backup', '💾', 'Account, sync & backup', ['set-account', 'set-conn', 'set-backup', 'set-undo', 'set-sources']],
   // per section: overview, forms, tabs and choice lists (DESIGN.md › Duplicates removed); a section's own settings keep only what is special to it
   ['secs', '🧩', 'Sections', ['set-secpick', 'set-ov', 'set-forms', 'set-tabs', 'set-lists']]];
@@ -3689,6 +3713,7 @@ function renderSettings(host) {
     ${notiPanel()}
     ${ownPushPanel()}
     ${placePanel()}
+    ${aiPanel()}
     <section class="panel setpanel" id="set-account"><h3>Account</h3><p class="muted">Signed in as ${esc(EMAIL || 'you')}.</p>
       <div class="setbtns"><a class="btn small" href="?demo#overview">👀 View as a new user</a><a class="btn small" href="?demo&welcome">👋 Preview the welcome</a><button class="btn small ghost" data-signout>Sign out on this device</button></div>
       <p class="muted">Want to share A’s Life? Send someone the link to this app: on the sign-in screen they tap <b>New here? Make your own A’s Life</b> and set up their own free space. You never see their data, and they never see yours.</p></section>
@@ -3752,7 +3777,10 @@ function renderSettings(host) {
   host.addEventListener('click', e => {
     const t = e.target;
     if (t.closest('[data-syncnow]')) return syncNow();
-    if (t.closest('[data-plclear]')) return DB.savePrefs({ place: null }).then(() => { toast('Weather for Almere and Amsterdam'); render(); }).catch(err => saveErr(err, 'Could not save. Try again.'));
+    const ao = t.closest('[data-aion]'), ah = t.closest('[data-aihelp]');
+    if (ao || ah) { const a = aiNow(); if (ao) a.on = ao.dataset.aion === '1'; else { const k = ah.dataset.aihelp; a.helpers = a.helpers.includes(k) ? a.helpers.filter(x => x !== k) : [...a.helpers, k]; }
+      SET_OPEN.add('set-ai'); return DB.savePrefs({ ai: { on: a.on, helpers: a.helpers } }).then(() => { if (ao) toast(a.on ? 'AI helpers on' : 'AI helpers off'); }).catch(err => saveErr(err, 'Could not save. Try again.')); }
+    if (t.closest('[data-plclear]')) return DB.savePrefs({ place: null }).then(() => { toast(baseCities() ? 'Weather for Almere and Amsterdam' : 'City removed'); render(); }).catch(err => saveErr(err, 'Could not save. Try again.'));
     const dd = t.closest('[data-devdel]'); if (dd) { const devs = { ...(S.prefs.devices || {}) }; delete devs[dd.dataset.devdel]; return DB.savePrefs({ devices: devs }).catch(err => saveErr(err, 'Could not save. Try again.')); }
     const nm = t.closest('[data-nmove]'); if (nm) { const ks = navAll().map(s => s.key); return saveNav({ order: swap(ks, ks.indexOf(nm.dataset.nmove), +nm.dataset.d) }); }
     const tf = t.closest('[data-tfold]'); if (tf) { const nd = tf.closest('.tnode'), open = !nd.classList.contains('open'); nd.classList.toggle('open', open); tf.setAttribute('aria-expanded', open); TREE_FOLD[SET.tabs + '|' + nd.dataset.tid] = open; return; }
@@ -3904,11 +3932,12 @@ async function pushAction(a, btn, host) {
     toast(/push_subs|PGRST205|42P01|nokey|Failed to fetch|404/.test(String(err?.message || err?.code || err)) ? 'Notifications need the one-time Supabase setup first.' : 'That didn’t work. Try again.');
   } finally { btn.disabled = false; if (host.isConnected) renderSettings(host); }
 }
-// your city for the weather: Today, the calendar and the morning notification. Without one: Almere and Amsterdam.
+// your city for the weather: Today, the calendar and the morning notification. Without one: Almere and Amsterdam in the
+// original app, no weather for anyone else until they pick a city
 function placePanel() {
-  const p = S.prefs.place;
-  return `<section class="panel setpanel" id="set-place"><h3>Your city</h3><p class="muted">For the weather on Today, in the calendar and in your morning notification.${placeOk(p) ? '' : ' Now: Almere and Amsterdam.'}</p>
-    ${placeOk(p) ? `<div class="setrow"><b>📍 ${esc(placeLabel(p))}</b><div class="spacer"></div><button class="chip link" data-plclear>Back to Almere and Amsterdam</button></div><p class="muted">Pick another city:</p>` : ''}${placeForm()}</section>`;
+  const p = S.prefs.place, base = baseCities();
+  return `<section class="panel setpanel" id="set-place"><h3>Your city</h3><p class="muted">For the weather on Today, in the calendar and in your morning notification.${placeOk(p) ? '' : base ? ' Now: Almere and Amsterdam.' : ' No city yet: search for yours below.'}</p>
+    ${placeOk(p) ? `<div class="setrow"><b>📍 ${esc(placeLabel(p))}</b><div class="spacer"></div><button class="chip link" data-plclear>${base ? 'Back to Almere and Amsterdam' : 'Remove'}</button></div><p class="muted">Pick another city:</p>` : ''}${placeForm()}</section>`;
 }
 // someone else's project: their own public notification key, kept on this device next to their project address
 function ownPushPanel() {
@@ -3949,11 +3978,13 @@ function notiMoments(c, row) {
     return `<section class="nmoment ${on ? '' : 'off'}"><div class="nmh"><span><b>${l}</b><small>${h}</small></span><label class="nswitch"><input type="checkbox" data-nmoment="${b}" ${on ? 'checked' : ''} aria-label="${esc(l)}"><i></i></label></div>${on ? ks.map(row).join('') : `<p class="muted">Off. ${ks.length} topics wait here.</p>`}</section>`; }).join('')}</div>`;
 }
 const L_OPEN = new Set();
+// Today without a city: the chip opens Settings › You › Your city
+document.addEventListener('click', e => { if (!e.target.closest?.('[data-cityask]')) return; SET.grp = 'you'; go('settings'); requestAnimationFrame(() => requestAnimationFrame(() => openSpot('set-place'))); });
 document.addEventListener('toggle', e => { const d = e.target; if (d?.dataset?.ngroupbox) d.open ? L_OPEN.add(d.dataset.ngroupbox) : L_OPEN.delete(d.dataset.ngroupbox); }, true);
 function spendPanel() {
   const url = FN('spend');
   return `<section class="panel setpanel" id="set-spend"><h3>Apple Pay to Spending</h3><p class="muted">Every Apple Pay payment lands in Money › Spending by itself. The category follows what you chose for that shop last time, so fix it once and it learns.</p>
-    <p class="muted">The Shortcut setup lives in your chat with Claude, not in the app.</p></section>`;
+    <p class="muted">${aiOn() ? 'The Shortcut setup lives in your chat with Claude, not in the app.' : 'The Shortcut is set up once in the Shortcuts app on your iPhone. SETUP.md (part B2) has the details.'}</p></section>`;
 }
 
 // quick actions: a row on Today, and links like #do=spend that the app icon's shortcuts open
@@ -4099,7 +4130,7 @@ function outfitToday() {
 }
 function boardOutfit() {
   const t = today(), hr = new Date().getHours(), rec = S.days[t], tm = addDaysIso(t, 1);
-  const wx = wxDay(t) || wxDay(t, 'alm'), city = (CITIES.find(c => c.k === wxMain()) || {}).name || '';
+  const wx = wxDay(t) || (CITY_KEY === 'base' ? wxDay(t, 'alm') : null), city = (CITIES.find(c => c.k === wxMain()) || {}).name || '';
   const head = (l, more) => `<div class="bd-h">${lico('hanger')} ${esc(l)}${more || ''}</div>`;
   if (rec && (dayItems(rec).length || rec.outfit || rec.photos?.length)) {
     const o = rec.outfit && S.outById[rec.outfit], ids = dayItems(rec).filter(id => S.byId[id]), look = rec.photos?.[0];
@@ -4137,7 +4168,7 @@ function renderOverview(host) {
     greet: () => `<div class="bd-head"><div class="bd-hi"><small>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${esc(G.hello.split(',')[0])}</h1></div>${st?.total ? `<span class="bd-left${st.cheer ? ' pop' : ''}${st.done >= st.total ? ' ok' : ''}" title="${st.done} of ${st.total} done today">${st.done >= st.total ? 'All done today' : `${st.total - st.done} left today`}</span>` : ''}<div class="bd-tools" data-bdtools></div></div>${st?.cheer ? `<p class="stcheer">${esc(st.cheer)}</p>` : ''}`,
     bdview: () => `<div class="seg bd-seg bd-view" role="group" aria-label="Day, week or month"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="week">Week</button><button type="button" aria-pressed="false" data-act="bdcal" data-v="month">Month</button></div>`,
     bdweek: () => window.LIFE?.board?.('week') || '',
-    bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : '') + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
+    bdchips: () => { const c = (wx ? `<button type="button" class="bd-chip" data-overday="${today()}">${lico(wx.p != null && wx.p >= 50 ? 'drop' : 'cloudsun')}<span>${wx.hi}°, ${wx.p != null && wx.p >= 30 ? `${wx.p}% rain` : esc(wmo(wx.c)[2]).toLowerCase()}</span></button>` : CITIES.length ? '' : `<button type="button" class="bd-chip" data-cityask>${lico('cloudsun')}<span>Pick your city for the weather</span></button>`) + (window.LIFE?.board?.('chips') || ''); return c ? `<div class="bd-chips">${c}</div>` : ''; },
     vision: () => { const v = window.LIFE?.visionStrip?.() || ''; return v ? `<div class="bd-vision">${v}</div>` : ''; },
     now: () => window.LIFE?.board?.('now') || '',
     bdlist: () => window.LIFE?.board?.('list') || '',
@@ -4358,7 +4389,7 @@ function clSuggCard(it, s, i) {
 function clSuggListHTML() {
   const its = clSuggItems(), n = its.reduce((a, it) => a + clSuggOf(it).length, 0);
   if (!n) return `<div class="empty"><p>No suggestions to check. Nice.</p></div>`;
-  return `<div class="sgtop"><p class="muted">Helpers found sharper photos, better details or pieces saved twice. Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
+  return `<div class="sgtop"><p class="muted">${aiOn() ? 'Helpers found sharper photos, better details or pieces saved twice.' : 'Sharper photos, better details or pieces saved twice.'} Nothing changes until you tap Use, and you can always undo.</p>${n > 1 ? `<button type="button" class="btn small primary" data-clsgall>✓ Use all ${n}</button>` : ''}</div>
     <div class="sglist">${its.flatMap(it => clSuggOf(it).map((s, i) => clSuggCard(it, s, i))).join('')}</div>`;
 }
 // a new photo the way the closet takes any shop photo: fetched through the offers function, the background cut out
@@ -4873,6 +4904,7 @@ const SET_SPOTS = [
   ['set-noti', 'Notifications', 'Morning, evening, bills, payday, budget, push'],
   ['set-account', 'Account', 'Log in, sign out'], ['set-backup', 'Sync, update and backup', 'Sync and update the app, download a backup, import from your old app'],
   ['set-place', 'Your city', 'City, town, weather, place'],
+  ['set-ai', 'AI helpers', 'AI, Claude, scheduled tasks, fill in details, sort the inbox, deals'],
   ['set-undo', 'Undo', 'Undo your last changes and imports']
 ];
 // other words for a page, so "chores" finds Cleaning and "dentist" finds your appointments
@@ -6716,7 +6748,7 @@ async function start(session) {
   // a notification link: keep trying in the background until its record has loaded
   openPending();
   try { await loadAll(); await lifeLoad; purgePhotos(); } catch (e) { console.error(e); S.status = 'offline'; render(); }
-  try { if (isFresh() && (CFG.own || window.ASLIFE_DEMO)) setTimeout(firstRun, 400); } catch (e) { console.error(e); }
+  try { if (isFresh() && othersApp() && S.status !== 'offline') setTimeout(firstRun, 400); } catch (e) { console.error(e); }
   const qd = /^#do=(\w+)/.exec(location.hash || ''); if (qd) { try { history.replaceState(null, '', '#' + S.view); } catch {} quickAction(qd[1]); }
 }
 if (!window.supabase || !CFG.url || !CFG.key || /YOUR-/.test(CFG.url + CFG.key)) {
