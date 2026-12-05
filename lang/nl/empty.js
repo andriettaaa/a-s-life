@@ -83,6 +83,8 @@ Object.assign((window.I18N_NL ||= {}), {
   'nothing to write': 'niets te schrijven',
   'sunset': 'zonsondergang',
   'I bought it': 'Gekocht',
+  // short months that differ in Dutch (the app writes them as Jan, Feb, …)
+  'Mar': 'mrt', 'May': 'mei', 'Oct': 'okt',
 });
 (window.I18N_NL_RX ||= []).push(
   [/^Add your first (book|entry|habit|ingredient|night|plant|post|product|project|recipe|repair|shop|supplement|task|workout) with the \+ button\.$/, (_, w) => `Voeg je eerste ${({ book: 'boek', entry: 'notitie', habit: 'gewoonte', ingredient: 'ingrediënt', night: 'nacht', plant: 'plant', post: 'post', product: 'product', project: 'project', recipe: 'recept', repair: 'reparatie', shop: 'winkel', supplement: 'supplement', task: 'taak', workout: 'workout' })[w]} toe met de + knop.`],
