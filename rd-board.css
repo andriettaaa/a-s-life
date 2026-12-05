@@ -213,3 +213,7 @@
 .bd-pair:has(.bd-meal.idea) .bd-safe { padding: 14px 14px; } .bd-pair:has(.bd-meal.idea) .bd-safe .rd-t { font-size: clamp(28px, 2.6vw, 34px); }
 .sblk[data-blk="bdmoney"] { container-type: inline-size; }
 @container (max-width: 620px) { .bd-pair:has(.bd-meal.idea) { grid-template-columns: minmax(0, 1fr); } }
+/* a saved outfit keeps its own 3:4 board, centred in the tile, so pieces never overlap or get cut on wider tiles */
+.ofstage { display: grid; place-items: center; container-type: size; }
+.ofstage > .board { height: 100%; width: auto; max-width: 100%; aspect-ratio: 3 / 4; background: none; }
+@supports (width: 1cqh) { .ofstage > .board { height: min(100cqh, 133.33cqw); width: auto; } }

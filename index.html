@@ -260,7 +260,7 @@ dl.props dd .chip.link { margin-right: 6px; }
 .day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .day.today .num { background: var(--accent); color: var(--accent-ink); }
 .day .thumb { position: absolute; inset: 0; }
-.day .thumb .board { height: 100%; aspect-ratio: auto; }
+.day .thumb .board { height: 100%; width: auto; aspect-ratio: 3 / 4; margin: 0 auto; }
 .day .thumb img.single { width: 100%; height: 100%; object-fit: contain; padding: 18px 6px 6px; }
 .day .plan { position: absolute; bottom: 4px; right: 4px; z-index: 3; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; background: var(--tag); color: var(--tag-ink); border-radius: 4px; padding: 1px 4px; }
 .calnote { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
@@ -573,7 +573,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tslot { flex: 0 0 116px; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 6px; display: grid; gap: 4px; text-align: left; align-content: start; }
 .tslot .lbl { font-size: 10px; }
 .tthumb { aspect-ratio: 3 / 4; background: var(--stage); border-radius: 8px; overflow: hidden; display: grid; place-items: center; position: relative; font-size: 12px; text-align: center; padding: 4px; }
-.tthumb .board { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; border-radius: 0; }
+.tthumb .board { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: auto; aspect-ratio: 3 / 4; height: 100%; border-radius: 0; background: none; }
 .tthumb img.single { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
 .tslot .tn { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
 .tslot.add { place-items: center; align-content: center; border-style: dashed; color: var(--accent); font-weight: 600; font-size: 13px; min-height: 180px; background: transparent; }
@@ -3203,7 +3203,7 @@ function wearPick(t, pick, msg) {
   const cur = S.days[t] || {};
   return DB.put('days', t, { outfit: pick.outfit || null, items: pick.outfit ? cur.items || [] : [...new Set([...(cur.items || []), ...pick.ids])], note: cur.note || '', photos: cur.photos || [], place: cur.place || '' }).then(() => toast(msg)).catch(err => saveErr(err, 'Could not save. Please try again.'));
 }
-const pickThumb = pick => { const o = pick.outfit && S.outById[pick.outfit]; if (o) return boardHTML(o.pieces); const ph = pick.ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ph.length ? `<div class="ofpcs n${ph.length}">${ph.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</div>` : '<div class="ofempty">👗</div>'; };
+const pickThumb = pick => { const o = pick.outfit && S.outById[pick.outfit]; if (o) return `<div class="ofstage">${boardHTML(o.pieces)}</div>`; const ph = pick.ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ph.length ? `<div class="ofpcs n${ph.length}">${ph.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</div>` : '<div class="ofempty">👗</div>'; };
 /* the outfit on Today: in the morning the Nu card with three suggestions, during the day a strip, in the evening tomorrow */
 // taps on the outfit card (Today and Closet share it)
 function ofClick(e) {
@@ -3228,7 +3228,7 @@ function outfitBlock(only = '') {
       <div class="dphb"><button type="button" data-ofmore>Other ideas</button><button type="button" data-overday="${t}">Choose myself</button></div></section>`;
   } else if (rec) {
     const o = rec.outfit && S.outById[rec.outfit], ids = dayItems(rec).filter(id => S.byId[id]), look = rec.photos?.[0];
-    const thumb = look ? pimg(look, 'Your look today') : o ? boardHTML(o.pieces) : pickThumb({ ids });
+    const thumb = look ? pimg(look, 'Your look today') : o ? `<div class="ofstage">${boardHTML(o.pieces)}</div>` : pickThumb({ ids });
     out += `<div class="ofstrip"><button type="button" class="ofth" data-overday="${t}">${thumb}</button><div><b>${esc(o ? o.name || 'Outfit' : ids.length ? ids.slice(0, 2).map(id => S.byId[id].name).filter(Boolean).join(' + ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') : 'Your outfit')}</b><small>Today${look ? ' · with photo' : ''}</small>
       <div class="ofbtns"><button type="button" class="chip small" data-overday="${t}">Swap</button><button type="button" class="chip small" data-overday="${t}">${look ? 'Photos' : '📷 Photo'}</button><span class="chip small on">Worn ✓</span></div></div></div>`;
   } else {
@@ -3238,7 +3238,7 @@ function outfitBlock(only = '') {
   }
   if (only === 'tomorrow' || (!only && hr >= 18)) {
     const tr = S.days[tm], tp = weatherPick(tm, S.wxTmN || 0);
-    if (tr) out += `<div class="ofstrip tomorrow"><button type="button" class="ofth" data-overday="${tm}">${tr.outfit && S.outById[tr.outfit] ? boardHTML(S.outById[tr.outfit].pieces) : pickThumb({ ids: dayItems(tr).filter(id => S.byId[id]) })}</button><div><b>Laid out for tomorrow ✓</b><small>${esc(tr.outfit && S.outById[tr.outfit]?.name || 'Your outfit for tomorrow')}</small><div class="ofbtns"><button type="button" class="chip small" data-overday="${tm}">Swap</button></div></div></div>`;
+    if (tr) out += `<div class="ofstrip tomorrow"><button type="button" class="ofth" data-overday="${tm}">${tr.outfit && S.outById[tr.outfit] ? `<div class="ofstage">${boardHTML(S.outById[tr.outfit].pieces)}</div>` : pickThumb({ ids: dayItems(tr).filter(id => S.byId[id]) })}</button><div><b>Laid out for tomorrow ✓</b><small>${esc(tr.outfit && S.outById[tr.outfit]?.name || 'Your outfit for tomorrow')}</small><div class="ofbtns"><button type="button" class="chip small" data-overday="${tm}">Swap</button></div></div></div>`;
     else if (tp) out += `<div class="ofstrip tomorrow"><button type="button" class="ofth" data-overday="${tm}">${pickThumb(tp)}</button><div><b>Tomorrow 👗 ${esc(tp.name)}</b><small>${esc(tp.why)} · lay it out before bed</small>
       <div class="ofbtns"><button type="button" class="chip small primary" data-oftm>Lay out</button>${tp.count > 1 ? '<button type="button" class="chip small" data-oftmnext>Another</button>' : ''}</div></div></div>`;
   }
@@ -3320,7 +3320,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v345';
+const APP_VERSION = 'hangtag-v346';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -4134,7 +4134,7 @@ function boardOutfit() {
   const head = (l, more) => `<div class="bd-h">${lico('hanger')} ${esc(l)}${more || ''}</div>`;
   if (rec && (dayItems(rec).length || rec.outfit || rec.photos?.length)) {
     const o = rec.outfit && S.outById[rec.outfit], ids = dayItems(rec).filter(id => S.byId[id]), look = rec.photos?.[0];
-    const thumb = look ? pimg(look, 'Your look today') : o ? boardHTML(o.pieces) : pickThumb({ ids });
+    const thumb = look ? pimg(look, 'Your look today') : o ? `<div class="ofstage">${boardHTML(o.pieces)}</div>` : pickThumb({ ids });
     const name = o ? o.name || 'Outfit' : ids.slice(0, 2).map(id => S.byId[id].name).filter(Boolean).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
     let tmr = ''; if (hr >= 18) { const tr = S.days[tm], tp = !tr && weatherPick(tm, S.wxTmN || 0); if (tp) tmr = `<div class="bd-ofrow"><button type="button" class="bd-ofth" data-overday="${tm}">${pickThumb(tp)}</button><div><b>Tomorrow: ${esc(tp.name)}</b><small>${esc(tp.why)} · an idea</small><div class="bd-ofb"><button type="button" class="chip small primary" data-oftm>Lay out</button>${tp.count > 1 ? '<button type="button" class="chip small" data-oftmnext>Another</button>' : ''}</div></div></div>`; }
     return `<section class="rd-card bd-outfit">${head('Today' + (wx ? ` · ${wx.hi}°` : ''), `<button type="button" class="bd-lk" data-overday="${t}">Swap</button>`)}<button type="button" class="bd-oflook" data-overday="${t}">${thumb}<span><b>${esc(name || 'Your outfit')}</b><small>Worn today${look ? ' · with photo' : ''}</small></span></button>${tmr}</section>`;
