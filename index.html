@@ -3100,7 +3100,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v331';
+const APP_VERSION = 'hangtag-v332';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3439,7 +3439,7 @@ function renderSettings(host) {
     host.innerHTML = `<div class="viewhead"><h1>Settings</h1><span class="sub">Menu, notifications and your account</span></div>
   <div class="panels setpanels">
     ${navAllPanel()}
-    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu and hide what you don't use. Board and + always sit in the bottom bar; you pick the other three.</p><div class="setbtns"><button class="btn small" type="button" data-rdeditbar>Edit the bottom bar</button></div>
+    <section class="panel setpanel" id="set-sections"><h3>Menu and bottom bar</h3><p class="muted">Order the menu and hide what you don't use. My day and + always sit in the bottom bar; you pick the other three.</p><div class="setbtns"><button class="btn small" type="button" data-rdeditbar>Edit the bottom bar</button></div>
       ${all.map((s, i) => `<div class="setrow"><span class="seti">${icon(s.icon)}</span><b>${esc(s.label)}</b><div class="spacer"></div>
         <label class="settog"><input type="checkbox" data-nshow="${s.key}" ${hid.includes(s.key) ? '' : 'checked'}> Menu</label>
         ${window.RDSHELL ? '' : `<label class="settog"><input type="checkbox" data-nbot="${s.key}" ${bottom.includes(s.key) && !hid.includes(s.key) ? 'checked' : ''} ${hid.includes(s.key) ? 'disabled' : ''}> Bottom bar</label>`}${mv('data-nmove', s.key, i, all.length)}</div>`).join('')}

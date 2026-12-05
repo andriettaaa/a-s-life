@@ -692,3 +692,4 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - **Entry points (no doubles):** Kitchen Today hero card (What do you feel like? · Find a meal · Build a plate · this week strip with Plan the week); a Find a meal button only on an empty meal on the Board and in the week planning; one Find a meal in the + menu; Plan the week also as a step in Plan my week.
 - **Batch card:** "Other recipes" opens the swipe cards with batch recipes only (it did nothing before).
 - **Deals:** from every shop in her app, fetched once a week when the new deal week starts, with a cheap check first.
+- **My day (5 Dec 2026):** the Board is called My day in the bottom bar, side bar and Me; its icon follows the time of day: sunrise 5 to 11, sun 11 to 17, sunset 17 to 21, moon at night (swaps within a minute while open).
