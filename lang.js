@@ -182,7 +182,9 @@
     // dates and times from the formatter are already in the right language
     const dw = new Set(); try { for (let i = 0; i < 12; i++) { const d = new Date(2026, i, 1 + i % 7); for (const o of [{ month: 'long' }, { month: 'short' }, { weekday: 'long' }, { weekday: 'short' }]) dw.add(d.toLocaleDateString(window.LOCALE(), o).toLowerCase().replace(/\.$/, '')); } } catch { }
     const isDate = s => { const w = s.toLowerCase().match(/\p{L}+/gu) || []; return w.length > 0 && w.every(x => dw.has(x)); };
-    const want = s => { s = s.replace(/\s+/g, ' ').trim(); if (!/[A-Za-z]{2,}/.test(s) || isDate(s)) return; if (window.LANG === 'en' && !DUTCHY.test(s)) return; if (tr(s) != null) return; out.add(s); };
+    // text that already is a translation (a node the app re-drew after it was translated) is not missing
+    const done = new Set(Object.values((DICTS[window.LANG]?.() || [])[0] || {}).map(x => String(x).replace(/\s+/g, ' ').trim()));
+    const want = s => { s = s.replace(/\s+/g, ' ').trim(); if (!/[A-Za-z]{2,}/.test(s) || isDate(s) || done.has(s)) return; if (window.LANG === 'en' && !DUTCHY.test(s)) return; if (tr(s) != null) return; out.add(s); };
     const vis = el => !!el && (el.offsetParent !== null || el.getClientRects().length > 0) && getComputedStyle(el).visibility !== 'hidden';
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
