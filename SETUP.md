@@ -4,8 +4,9 @@ A's Life is a planner for your whole life: closet, kitchen, money, body, home an
 
 - **A** is all most people need: about 10 minutes, nothing to install.
 - **B** is optional: notifications on your phone.
-- **C** is optional: your own copy of the code, so you (or an AI helper) can change the app.
+- **C** is optional: your own copy of the code (a fork) that stays in sync with the original, so you (or an AI helper) can change the app.
 - **D** explains what stays private.
+- **E** is optional: AI helpers that fill in and sort things for you.
 
 ---
 
@@ -47,7 +48,7 @@ Notifications are sent by a small function in your own Supabase project. You set
    3. Name it exactly `notify`, select all the example code, paste yours and tap **Deploy function**.
    4. Open the function's **Details** and turn **Verify JWT** off (the function checks your sign-in or the cron secret itself). Save.
 5. **Start the schedule.** Open [`supabase/notifications.sql`](supabase/notifications.sql) and copy all of it. Before you run it, change two things in the text:
-   - the project address `https://lrmfsuqbewrelpeozneg.supabase.co` becomes **your own Project URL**,
+   - the project address `https://YOUR-PROJECT-REF.supabase.co` becomes **your own Project URL**,
    - `CRON_SECRET_HERE` becomes **your own cron secret** from step 2.
 
    Then open **SQL Editor › New query** in Supabase, paste and tap **Run**. From now on your project checks every 5 minutes whether a notification is due.
@@ -79,13 +80,29 @@ Your own details stay in your app only: invoice details (Social › Settings), c
 
 ## C) Your own copy of the code (optional)
 
-Only needed when you want to change how the app works. Your data stays in your Supabase project either way.
+With a fork you get your own copy of the app at your own link. It stays in sync: when the original owner improves the app, you take in her updates with one tap. Your data stays in your own Supabase project either way.
 
-1. **Fork the repository.** On GitHub, open this repository and tap **Fork**, then **Create fork**. You now have your own copy.
+1. **Fork the repository.** On GitHub, open [this repository](https://github.com/andriettaaa/a-s-life) and tap **Fork**, then **Create fork**. You now have your own copy.
 2. **Publish it for free.** In your fork open **Settings › Pages**. Under *Build and deployment* pick **Deploy from a branch**, branch `main`, folder `/ (root)`, and tap **Save**. After a minute or two your app lives at `https://<your-github-name>.github.io/<repository-name>/`.
-3. **Point it at your project.** Open `config.js` in your fork, tap the pencil, and replace `url` and `key` with your own Project URL and publishable key. If you set up notifications, put your **public** key in `vapidKey` (never the private one). Tap **Commit changes**.
-4. **Use your new link.** In Supabase, set **Authentication › URL Configuration › Site URL** to your new link (see A, step 4).
-5. **Change it with an AI helper.** Any AI assistant (Claude, ChatGPT, Gemini, Copilot or another one) can change your copy. Ask it to read [`AGENTS.md`](AGENTS.md) first: it explains how the app is built and the rules for changes. `CLAUDE.md` and `DESIGN.md` describe the original owner's wishes; replace them with your own.
+3. **Open your new link.** You see the welcome (**New here? Make your own A's Life**). Connect your own project there, as in part A. The app remembers it on each device. You don't have to change any code for this.
+4. **Optional: build your project in.** Want your project to open on every device without the welcome? Open `config.js` in your fork, tap the pencil, and add **one line** of your own under `// forks: your own line goes below this one`, like this:
+
+   ```
+   'your-github-name.github.io': { url: 'https://YOUR-PROJECT-REF.supabase.co', key: 'your-publishable-key', vapidKey: '' },
+   ```
+
+   Use your own GitHub name, Project URL and publishable key. If you set up notifications, put your **public** key in `vapidKey` (never the private one). Tap **Commit changes**. Never change the line of the original owner above it.
+5. **Use your new link in Supabase.** Set **Authentication › URL Configuration › Site URL** to your new link (see A, step 4), so sign-up emails bring you back to your own app.
+6. **Make your own owner files.** In your fork, copy the folder [`owners/_template`](owners/_template) to `owners/<your-github-name>/` and fill in the two files: `CLAUDE.md` (how you want your AI helper to talk to you and work) and `DESIGN.md` (your own choices). [`owners/README.md`](owners/README.md) shows how, step by step.
+7. **Take in updates with Sync fork.** On the front page of your fork on GitHub, tap **Sync fork**, then **Update branch**. GitHub copies the original owner's newest version into your fork, and your app updates within a few minutes. Do this whenever you like, for example once a week.
+
+   To keep this working without conflicts:
+   - Never edit the root `CLAUDE.md` or the root `DESIGN.md`: they are the original owner's. Your wishes go in `owners/<your-github-name>/`.
+   - Never edit another person's folder in `owners/`, or `owners/_template`.
+   - In `config.js`, only add your own line (step 4); never change the rest.
+   - Your settings (name, parts, colours, categories, city, notifications, AI helpers) live in the app's **Settings**, not in the code.
+   - If GitHub says there is a conflict, ask your AI helper to solve it: [`AGENTS.md`](AGENTS.md) tells it how.
+8. **Change the app with any AI helper.** Any AI assistant (Claude, ChatGPT, Gemini, Copilot or another one) can change your copy. Ask it to read [`AGENTS.md`](AGENTS.md) first: it explains how the app is built, the rules for changes, and that it should follow your own files in `owners/<your-github-name>/`. Keep code changes small: every change can clash with a later update from the original owner. A setting in the app is often the better way.
 
 ---
 
@@ -96,3 +113,32 @@ Only needed when you want to change how the app works. Your data stays in your S
 - **What is safe to share:** the Project URL, the publishable or anon key and the public notification key. **Never share** your database password, the service role key, the private notification key or your cron secret.
 - **What stays on your device:** the link to your project and your public notification key are kept in this browser only. "Use a different project" on the sign-in screen forgets them; your data stays safe in Supabase.
 - **Outside services:** the weather comes from Open-Meteo (free, no account), which only receives your city's coordinates.
+
+---
+
+## E) AI helpers (optional)
+
+A's Life works fully **without AI**: every list, plan, reminder and notification is plain code. AI helpers are extras that fill in, sort and look things up for you. You choose.
+
+**Your choice.** The welcome asks whether you want AI helpers, and you can change it any time in **Settings › AI helpers**: AI on or off, and which helpers. For new people it starts **off**. The helpers:
+
+- **Fill in** (`fill`): every night it fills in what your records still miss, and suggests tidy names for your pantry and kitchen gear.
+- **Inbox** (`inbox`): sorts what you share to the app (links, screenshots, posts).
+- **Deals** (`deals`): weekly supermarket deals with meal ideas.
+- **Beauty deals** (`beauty`): weekly deals on your beauty products and wishes.
+- **Perfume** (`perfume`): monthly perfume suggestions for your scent profile.
+- **Nails** (`nails`): drafts nail routines from tutorials and reads colour collections.
+- **From videos** (`video`): workout steps, closet pieces and outfits from videos.
+- **Move list** (`move`): prices and photo options for your move list.
+
+**Turn them on.** The helpers run as scheduled tasks on **your own** AI account (for example Claude), so you choose the model and pay for your own use.
+
+1. **Deploy the extra helpers function** `offers` as in part B2 (steps 1 to 4).
+2. **Add two secrets.** In Supabase open **Edge Functions › Secrets** and check that both are there (add them with **Add new secret**):
+   - `SPEND_USER_ID`: the **UID** of your own account (Supabase › **Authentication › Users**).
+   - `OFFERS_TOKEN`: a long random password you make up (your password app can make one). Never paste it in a chat or put it on GitHub.
+3. **Pick your helpers** in **Settings › AI helpers**.
+4. **Make one scheduled task per helper.** Open the [`tasks`](tasks) folder: [`tasks/README.md`](tasks/README.md) explains scheduled tasks, and each file has a prompt to copy. In your AI account, make a new scheduled task, paste the prompt, replace `<YOUR-PROJECT-REF>` with your own project and `<OFFERS_TOKEN: fill in yourself>` with your token, pick the schedule from the file and save.
+5. **Check the results in the app.** After the first run, open the page of that helper (for example **Inbox** or the meal plan). What a helper made shows as a **suggestion** you accept, change or skip. Nothing counts until you accept it.
+
+A helper you turn off in Settings stops by itself: the app tells the task it is off, and the task ends right away without using AI. You can also pause or delete the scheduled task in your AI account.

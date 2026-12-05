@@ -365,6 +365,14 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - First run: a setup (name, which parts, colours, own categories), everything changeable later in Settings.
 - "View as new user": she sees exactly what they see, without touching her own data.
 - After 7 December she keeps a Claude plan with scheduled tasks, so the nightly round and the deal tasks keep running for her.
+- Decisions of 5 Dec 2026:
+  - Her brother and her friend each get a GitHub fork that stays in sync: they press **Sync fork** to take in her updates.
+  - They do everything themselves: the fork, their own Supabase project, the setup and the choices in the welcome wizard.
+  - Each of them chooses AI on or off and which AI helpers run (fill, inbox, deals, beauty, perfume, nails, video, move), in the welcome wizard and in Settings › AI helpers. For new users AI starts off.
+  - Her own app is unaffected: without an AI setting in her prefs everything stays on, with her own fallbacks.
+  - Her project only applies on her own address (config.js `BY_HOST`); a fork's address without its own line shows the welcome.
+  - Their own wishes live in their own folder, `owners/<github-name>/` (`CLAUDE.md` and `DESIGN.md`, copied from `owners/_template`). They never edit the root `CLAUDE.md` or `DESIGN.md`, so Sync fork keeps working.
+  - Copyable prompts for scheduled AI tasks on their own AI account live in `tasks/`, one per helper. Each task stops right away when its helper is off.
 
 ## Follow-up questions on a purchase
 - The follow-up question follows the category (she can switch it): Groceries to the pantry, Clothing to the closet, Beauty to products, Sport to gear, a drink on the go to today's drinks, Streaming, Apps and Travel get no question.
