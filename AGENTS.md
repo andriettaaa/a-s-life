@@ -4,7 +4,7 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 
 ## Whose rules to follow
 - The original owner (`andriettaaa/a-s-life`, earlier named `jettas-closet`) keeps her own rules in the root `CLAUDE.md` and her design choices in the root `DESIGN.md`.
-- Other people use a **fork that stays in sync**: they press **Sync fork** on GitHub to take in her updates. In a fork, check `git remote get-url origin` and follow this file plus the fork owner's own files in [`owners/<their GitHub name>/`](owners/README.md) (`CLAUDE.md` for how to talk and work, `DESIGN.md` for their choices). The root `CLAUDE.md` and `DESIGN.md` then describe someone else: read them as background only.
+- Other people first use her app link with their own Supabase project (SETUP.md part A), which always has her newest version. Who wants to change the code gets a **fork that stays in sync**: the workflow `.github/workflows/sync-with-original.yml` takes in her updates every night (it is skipped in her own repository); **Sync fork** on GitHub does the same by hand. In a fork, check `git remote get-url origin` and follow this file plus the fork owner's own files in [`owners/<their GitHub name>/`](owners/README.md) (`CLAUDE.md` for how to talk and work, `DESIGN.md` for their choices). The root `CLAUDE.md` and `DESIGN.md` then describe someone else: read them as background only.
 - No folder of their own yet? Help them copy [`owners/_template`](owners/_template) to `owners/<their GitHub name>/` and fill it in.
 
 ## What the app is
@@ -39,7 +39,8 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 ## Rules for forks (so Sync fork keeps working)
 - Never edit the root `CLAUDE.md`, the root `DESIGN.md`, the `OWNER` block or the first line of `BY_HOST` in `config.js`, `owners/_template` or another person's folder in `owners/`. Wishes go in `owners/<their GitHub name>/`.
 - Per-person settings (name, parts, colours, categories, city, notifications, AI helpers) live in the app's **Settings**, saved in their own Supabase project (`prefs`), never in the code.
-- Every code change in a fork can clash with the original owner's next update; the version lines in `sw.js` and `index.html` always do. Keep code changes small. When **Sync fork** reports a conflict, take the original owner's version line and raise it by one; for other conflicts, keep her code and apply the fork's change again on top.
+- Every code change in a fork can clash with the original owner's next update, and then the nightly sync stops until someone solves it. Keep code changes small. **In a fork, do not raise the version lines in `sw.js` and `index.html`**: they would clash with every update of hers. A fork's change still reaches the phone, one reload later. When **Sync fork** or the nightly sync reports a conflict, keep her code and apply the fork's change again on top.
+- Never change or remove `.github/workflows/sync-with-original.yml` in a fork: it keeps the fork up to date.
 - A change that would help everyone can be offered to the original repository as a pull request instead.
 
 ## Rules for changes
