@@ -2,6 +2,7 @@
    Wording: plain Dutch as Nibud writes it (vaste lasten, potjes, buffer, vrij te besteden). Amounts stay as the app shows them
    (€12.50 or € 12,50): every pattern below takes the amount as it is. */
 Object.assign((window.I18N_NL ||= {}), {
+  'Out': 'Uit',
   // pages and tabs
   'Spending': 'Uitgaven',
   'Repeats': 'Vaste lasten',

@@ -1,5 +1,6 @@
 /* Dutch for Home and Social. Same format as lang/nl/shell.js: 'English exactly as it shows': 'Nederlands'; patterns in I18N_NL_RX. */
 Object.assign((window.I18N_NL ||= {}), {
+  'Deliverables': 'Op te leveren',
   'Chores': 'Klusjes',
   'Cleaning log': 'Schoonmaaklog',
   'Plants': 'Planten',
