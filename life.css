@@ -4182,3 +4182,5 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .lcard.prod .stage, .wmtile, .rd-ic.ibic:has(img) { background: var(--prodstage); }
 .lcard.prod .stage > img, .wmtile > img, .rd-ic.ibic > img { mix-blend-mode: multiply; }
 .wmtile > img { object-fit: contain; padding: 12px 12px 56px; box-sizing: border-box; }
+.lcard.prod .stage:has(> img) > .lemofill { display: none; }
+.lcard.prod .stage:has(> img), .wmtile { isolation: isolate; } .lcard.prod .stage > img { z-index: auto; }
