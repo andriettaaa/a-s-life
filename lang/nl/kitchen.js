@@ -68,7 +68,7 @@ Object.assign((window.I18N_NL ||= {}), {
   // ingredient form
   'Basic: always keep in stock': 'Basis: altijd in huis', 'Best before': 'Houdbaar tot', 'Buy at': 'Kopen bij', 'Frozen on': 'Ingevroren op', 'Homemade': 'Zelfgemaakt', 'Kept in': 'Bewaard in',
   'Last bought': 'Laatst gekocht', 'Last price': 'Laatste prijs', 'New ingredient': 'Nieuw ingrediënt', 'On grocery list': 'Op boodschappenlijst', 'Pairs well with': 'Past goed bij',
-  'Portions': 'Porties', 'Amount': 'Hoeveelheid',
+  'Portions': 'Porties',
   'Portions, How much is left, Minimum to keep, Amount…': 'Porties, Hoeveel er nog over is, Minimaal in huis, Hoeveelheid…',
   'Swap with': 'Vervangen door', 'Unopened packs in stock': 'Ongeopende verpakkingen in huis', 'Variety': 'Variant', 'Ways to make': 'Bereidingswijzen',
   // Groceries

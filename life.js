@@ -952,7 +952,7 @@ const KINDS = {
       F('location', 'Kept in', 'select', { options: ['Koelkast', 'Vriezer', 'Voorraadkast', 'Keukenkast', 'Fruitmand', 'Broodtrommel', 'Kelder / Berging', 'Overig'] }),
       F('stock', 'In stock', 'check', { half: 1 }), F('low', 'Running low', 'check', { half: 1 }), F('list', 'On grocery list', 'check', { half: 1 }),
       F('expires', 'Best before', 'date', { half: 1 }), F('frozen', 'Frozen on', 'date', { half: 1 }), F('portions', 'Portions', 'num', { half: 1 }), F('shop', 'Buy at', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('amount', 'How much is left', 'num', { half: 1 }), F('unit', 'Counted in', 'select', { options: UNITS, half: 1 }), F('min', 'Minimum to keep', 'num', { half: 1 }), F('staple', 'Basic: always keep in stock', 'check', { half: 1 }), F('helps', 'Helps with', 'multi', { options: HELPS }),
-      F('qty', 'Amount', 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('backups', 'Unopened packs in stock', 'backups', { half: 1 }), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('qty', tl('Amount', 'Hoeveelheid'), 'text', { half: 1 }), F('left', 'Open: how much is left', 'pct'), F('backups', 'Unopened packs in stock', 'backups', { half: 1 }), F('price', 'Last price', 'money', { half: 1 }), F('bought', 'Last bought', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
     // archived pantry items (for example a duplicate she let go) stay out of the list until you choose Show archived
     hide: r => !!r.archived, hideLabel: 'Show archived',
     sorts: [['name', 'A to Z'], ['brand', 'Brand'], ['category', 'Category'], ['type', 'Type'], ['form', 'Form'], ['location', 'Where it is']],
@@ -964,7 +964,7 @@ const KINDS = {
   offers: {
     one: 'deal', many: 'Deals', facet: 'store', photo: 'photo', display: 'cards',
     fields: [F('name', 'Product'), F('store', 'Shop', 'select', { options: STORES, more: () => shopNames('shops'), half: 1 }), F('deal', 'Deal', 'text', { half: 1 }),
-      F('price', 'Deal price', 'money', { half: 1 }), F('was', 'Normal price', 'money', { half: 1 }), F('unit', 'Amount', 'text', { half: 1 }), F('category', 'Category', 'text', { half: 1 }),
+      F('price', 'Deal price', 'money', { half: 1 }), F('was', 'Normal price', 'money', { half: 1 }), F('unit', tl('Amount', 'Hoeveelheid'), 'text', { half: 1 }), F('category', 'Category', 'text', { half: 1 }),
       F('from', 'From', 'date', { half: 1 }), F('until', 'Until', 'date', { half: 1 }), F('url', 'Link', 'url'), F('photo', 'Photo', 'photo')],
     sorts: [['store', 'Shop'], ['name', 'A to Z'], ['price', 'Cheapest']],
     sub: r => [r.store, r.deal, r.unit, num(r.price) ? eur(num(r.price)) + (num(r.was) ? ` (was ${eur(num(r.was))})` : '') : '', r.until ? 'until ' + shortDate(r.until) : ''].filter(Boolean).join(' · ')
