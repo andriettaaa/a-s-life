@@ -2090,7 +2090,6 @@ details.lmore > .form, .sheet .form { box-sizing: border-box; max-width: 100%; }
 .wmtile { position: relative; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: box-shadow .15s; }
 .wmtile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .wmemo { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; }
-.wmrank { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #2a1d14; display: grid; place-items: center; font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.15); z-index: 2; }
 .wmopen { position: absolute; inset: 0; background: none; border: 0; cursor: pointer; z-index: 1; }
 .wmfoot { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; display: grid; gap: 4px; padding: 7px 9px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(6px); font-size: 13px; pointer-events: none; }
 .wmfoot b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wmfoot > span { color: var(--muted); }
