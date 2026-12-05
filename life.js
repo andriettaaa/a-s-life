@@ -2717,8 +2717,12 @@ async function bookImport() {
       // already there: it only gets its folder
       if (old) { if (x.data.folder && !old.folder) rows.push({ id: old.id, kind: old.kind, data: { ...dataOf(old), folder: x.data.folder } }); return; }
       if (have.has(x.kind + '|' + norm(x.data.name))) return; have.add(x.kind + '|' + norm(x.data.name)); rows.push({ id: C.uuid(), kind: x.kind, data: { ...x.data, created: now - i } }); });
-    const { importRows: _, ...rest } = dataOf(q); rows.push({ id: q.id, kind: q.kind, data: rest });
-    await putMany(rows, null, `Added ${plural(rows.length - 1, 'tutorial')} from Albo`); }
+    // in small parts, so a big list never fails as one; the waiting list is cleared only after everything is in
+    let done = 0;
+    try { for (let i = 0; i < rows.length; i += 40) { await putMany(rows.slice(i, i + 40), null, 'restore'); done += rows.slice(i, i + 40).length; }
+      const cur = L.byId[q.id]; const { importRows: _, ...rest } = dataOf(cur || q); await putMany([{ id: q.id, kind: q.kind, data: rest }], null, 'restore');
+      C.toast(`✓ ${plural(rows.length, 'item')} from Albo added`); }
+    catch (e) { console.error('albo import', e); C.toast(`Albo import stopped after ${done} of ${rows.length}: ${e?.message || e}`); return; } }
   const carrier = L.all.find(r => Array.isArray(r.bookImport) && r.bookImport.length); if (!carrier) return;
   const have = new Set(recs('books').map(b => norm(b.name))), now = Date.now(), rows = [];
   carrier.bookImport.forEach((b, i) => { if (!b?.name || have.has(norm(b.name))) return; have.add(norm(b.name)); rows.push({ id: C.uuid(), kind: 'books', data: { status: 'To read', ...b, created: now - i } }); });
