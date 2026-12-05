@@ -2021,6 +2021,7 @@ function fillRail(host) {
     grid.innerHTML = byCat.map(([c, l]) => `<section class="shelf"><div class="shelfh"><b>${esc(c)}</b><span>${l.length}</span></div><div class="${cv === 'rail' ? 'rail' : 'shelfrow'}">${l.map(it => itemCard(it, cv === 'rail' ? 'onrail' : '')).join('')}</div></section>`).join(''); }
   // select mode: tap pieces to pick them, then act on all of them at once
   grid.classList.toggle('selecting', !!S.rsel);
+  if (view === 'closet') window.LIFE?.fillRows?.(grid);
   const sb = host.querySelector('[data-selmode]'); if (sb) { sb.textContent = S.rsel ? 'Done' : 'Select'; sb.classList.toggle('primary', !!S.rsel); }
   let bar = host.querySelector('#rselBar');
   if (S.rsel) {
@@ -3099,7 +3100,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v330';
+const APP_VERSION = 'hangtag-v331';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3348,10 +3349,12 @@ function tileSettings(host) {
 function tileLayout(host) {
   const tiles = host.querySelector('.settiles'); if (!tiles) return;
   const ds = [...tiles.querySelectorAll(':scope > details.setfold')], vis = ds.filter(d => !d.hidden);
+  tiles.style.gridTemplateColumns = '';
   const cols = Math.max(1, getComputedStyle(tiles).gridTemplateColumns.split(' ').filter(Boolean).length);
   ds.forEach(d => { d.style.gridColumn = ''; if (!d.open && d._panel && d._panel.parentElement !== d) d.appendChild(d._panel); });
-  // no half-empty last row: a lone last tile spans what is left
-  const rest = vis.length % cols; if (rest) vis[vis.length - 1].style.gridColumn = `span ${cols - rest + 1}`;
+  // no half-empty last row: the tiles of the last row share its full width (a grid of cols x rest columns)
+  const rest = vis.length % cols;
+  if (rest) { tiles.style.gridTemplateColumns = `repeat(${cols * rest}, minmax(0, 1fr))`; vis.forEach((d, i) => { d.style.gridColumn = `span ${i >= vis.length - rest ? cols : rest}`; }); }
   let ob = tiles.querySelector(':scope > .setopen'); const o = vis.find(d => d.open);
   if (!o || !o._panel) { ob?.remove(); return; }
   if (!ob) { ob = document.createElement('div'); ob.className = 'setopen'; }

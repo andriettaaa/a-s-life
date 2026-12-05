@@ -3144,7 +3144,17 @@ function fitGroups(root = document) {
   for (const sec of root.querySelectorAll('section.lgrp[data-gn]')) {
     const n = +sec.dataset.gn, grid = sec.querySelector('.lgrid');
     let shown = GROUP_SHOW;
-    if (grid) { const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length); shown = Math.ceil(GROUP_SHOW / cols) * cols; }
+    if (grid) {
+      grid.style.gridTemplateColumns = '';
+      const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length); shown = Math.ceil(GROUP_SHOW / cols) * cols;
+      // a group that ends in a half-empty row on a wide screen gets a column count near the usual one that fills its rows
+      const v = Math.min(n, shown);
+      if (innerWidth >= 700 && n > 3 && v % cols && v > cols) {
+        let best = cols, bestE = cols - v % cols;
+        for (const c of [cols + 1, cols - 1, cols + 2, cols - 2]) { if (c < 3 || grid.clientWidth / c < 120) continue; const e = (c - v % c) % c; if (e < bestE) { best = c; bestE = e; } }
+        if (best !== cols) grid.style.gridTemplateColumns = `repeat(${best}, minmax(0, 1fr))`;
+      }
+    }
     const box = grid || sec.querySelector('.lrows') || sec.querySelector('tbody');
     if (box) [...box.children].forEach((c, i) => { c.hidden = i >= shown; });
     const more = sec.querySelector('.lgmore'); if (more) more.hidden = n <= shown;
@@ -3514,6 +3524,27 @@ function wishTileHTML(w, i) {
 function moodboardHTML(list) {
   return `<p class="lnone">Hold a photo and drag it to change your order. Number 1 is what you want most.</p><div class="wmboard" data-wmboard>${wishOrder(list).map(wishTileHTML).join('')}</div>`;
 }
+/* no half-empty last row on a wide screen: a long photo grid takes a column count near its usual one that fills the last row
+   (or leaves it as full as possible). Watches its own size and children, so it keeps up with resizes and new content. */
+const FR_SEEN = new WeakSet();
+let frRO = null;
+function fillRowsNow(el) {
+  if (!el?.isConnected) return; el.style.gridTemplateColumns = '';
+  if (innerWidth < 700 || getComputedStyle(el).display !== 'grid') return;
+  const n = [...el.children].filter(c => !c.hidden && getComputedStyle(c).display !== 'none' && getComputedStyle(c).gridColumnEnd === 'auto').length;
+  const cols = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length; if (cols < 3 || n <= cols || !(n % cols)) return;
+  let best = cols, bestE = cols - n % cols;
+  for (const c of [cols + 1, cols - 1, cols + 2, cols - 2]) { if (c < 3 || el.clientWidth / c < 120) continue; const e = (c - n % c) % c; if (e < bestE) { best = c; bestE = e; } }
+  if (best !== cols) el.style.gridTemplateColumns = `repeat(${best}, minmax(0, 1fr))`;
+}
+function fillRows(el) {
+  if (!el) return;
+  if (!FR_SEEN.has(el) && typeof ResizeObserver === 'function') {
+    FR_SEEN.add(el); frRO = frRO || new ResizeObserver(es => es.forEach(e => { const w = Math.round(e.contentRect.width); if (e.target._frW !== w) { e.target._frW = w; fillRowsNow(e.target); } }));
+    frRO.observe(el); new MutationObserver(() => fillRowsNow(el)).observe(el, { childList: true });
+  }
+  fillRowsNow(el);
+}
 // drag to reorder: hold for a moment, then the tile follows your finger and the others make room
 function wireMoodboard(host) {
   const board = host.querySelector('[data-wmboard]'); if (!board || board.dataset.wired) return; board.dataset.wired = '1';
@@ -3559,7 +3590,7 @@ function masterFill(fill) {
   const cardOf = w => w.closet ? prodCard(w, 'openitem') : L.byId[w.id] ? prodCard(L.byId[w.id]) : '';
   const mv = u.mview || 'board';
   const views = `<div class="seg lseg wmviews" role="group">${[['board', '🖼 Moodboard'], ['groups', '📋 By group']].map(([k, l]) => `<button data-act="mview" data-v="${k}" aria-pressed="${mv === k}">${l}</button>`).join('')}<button data-act="totgo">⚔️ This or that</button></div>`;
-  if (mv === 'board') { fill.innerHTML = views + mChips(all, groups, src) + (list.length ? moodboardHTML(list) : quiet('No wishes yet. Add one, or share a link to your inbox.')); wireMoodboard(fill); return; }
+  if (mv === 'board') { fill.innerHTML = views + mChips(all, groups, src) + (list.length ? moodboardHTML(list) : quiet('No wishes yet. Add one, or share a link to your inbox.')); wireMoodboard(fill); fillRows(fill.querySelector('[data-wmboard]')); return; }
   fill.innerHTML = views + mChips(all, groups, src)
     + (list.length ? (src ? [src] : groups).map(g => { const l = list.filter(w => w.source === g); return l.length ? `<div class="mgroup"><p class="dsub">${esc(g)} · ${l.length}</p><div class="lgrid">${l.map(cardOf).join('')}</div></div>` : ''; }).join('') : quiet('No wishes yet. Add one, or share a link to your inbox.'));
 }
@@ -5769,7 +5800,25 @@ function mfAvail(it, variety) {
 // and the deal adds at most two other words the ingredient does not have: chili is no "roomkaas (... crispy chili)".
 const MF_DEAL_FILL = new Set(['ah', 'excellent', 'bio', 'biologisch', 'jumbo', 'lidl', 'plus', 'xxl', 'xl', 'family', 'pack', 'mini', 'grote', 'groot', 'klein', 'kleine', 'alle', 'per', 'stuk', 'stuks', 'gram', 'kilo', 'kg', 'vastkokend', 'kruimig', 'ready', 'to', 'eat', 'voordeelverpakking', 'zak', 'bak', 'pak', 'tray', 'schaal']);
 const mfDealWords = s => deUml(s).split(/[^a-z]+/).filter(w => w.length >= 2 && !DEAL_STOP.includes(w) && !MF_DEAL_FILL.has(w));
-const mfDealParts = name => deUml(String(name).replace(/\([^)]*\)/g, ' ')).split(/\s+of\s+|\s*[,/&+]\s*|\s+en\s+/).map(mfDealWords).filter(p => p.length);
+// a prepared product (ragout, soep, saus, salade, pizza, maaltijd...) is that dish, whatever its "x of y" options say:
+// "Unox Ragout champignon of kip" is a ragout, not kip. Its parts become one part that ends in the dish word.
+const MF_DISH = /^(ragout|soep|saus|salade|pizza|maaltijd|maaltijden|lasagne|quiche|burrito|stamppot|curry|nasi|bami|schotel|ovenschotel|taart|pastei|pasteitjes|kroket|kroketten|spread|smeersel|dressing|pesto|tapenade|hummus|roerbaksaus|marinade|maaltijdsalade|maaltijdsoep)$/;
+const mfIsDish = w => MF_DISH.test(w) || /(soep|saus|salade|ragout|pizza|maaltijd|schotel|lasagne)$/.test(w);
+// the options of "x of y" count only when they are variants of one base product (kipfilet of kippendijen, magere of
+// volle kwark): a lone word after a longer first option ("Merk ragout champignon of kip") must share a stem with its main word
+const mfSameBase = (a, b) => { if (!a || !b) return false; for (let n = Math.min(a.length, b.length); n >= 3; n--) if (a.slice(0, n) === b.slice(0, n) || (n >= 4 && a.slice(-n) === b.slice(-n))) return true; return false; };
+function mfDealParts(name) {
+  const plain = deUml(String(name).replace(/\([^)]*\)/g, ' '));
+  const all = mfDealWords(plain), dish = all.find(mfIsDish);
+  if (dish) return [all.filter(w => w !== dish).concat(dish)];
+  const out = [];
+  for (const chunk of plain.split(/\s*[,/&+]\s*|\s+en\s+/)) {
+    const opts = chunk.split(/\s+of\s+/).map(mfDealWords).filter(p => p.length); if (!opts.length) continue;
+    const m0 = opts[0][opts[0].length - 1]; out.push(opts[0]);
+    for (const o of opts.slice(1)) if (opts[0].length === 1 || o.length > 1 || mfSameBase(o[0], m0)) out.push(o);
+  }
+  return out;
+}
 // a deal word is the noun itself, its plural, or a compound that ends in it (rundergehakt for gehakt)
 const mfNounIs = (w, n) => w === n || (w.startsWith(n) && /^(s|n|en|e|es|tje|tjes|jes)$/.test(w.slice(n.length))) || (n.length >= 5 && w.length > n.length && [n, n + 's', n + 'en'].some(e => w.endsWith(e)));
 let mfDealC = { ver: -1 };
@@ -22842,6 +22891,7 @@ return {
   wishChooser: () => { try { if (C) wishChooser(); } catch (e) { console.error(e); } },
   otherWishes: () => { try { return C && L.status !== 'loading' ? woLive().map(r => ({ id: r.id, name: titleOf(r), photo: photoOf(r) || '', price: num(r.price) || 0 })) : []; } catch { return []; } },
   stillWant: () => { try { return C ? stillWantCard() : ''; } catch (e) { console.error(e); return ''; } },
+  fillRows,
   stillWantN: () => { try { return C ? stillWantList().length : 0; } catch { return 0; } },
   addLink: () => addLinkSheet(),
   icon: n => P[n] ? svg(P[n]) : IC[n] ? svg(IC[n]) : '',
