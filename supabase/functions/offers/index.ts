@@ -1129,7 +1129,8 @@ Deno.serve(async req => {
         const { data: row, error } = await sb.from('records').select('id,kind,data').eq('user_id', uid).eq('id', id).maybeSingle();
         if (error) throw error;
         // a new record of a few simple kinds (like a category) may be made with a fresh id
-        if (!row && !['fcats'].includes(String(it.kind || ''))) continue;
+        // new records of a few list kinds may be made with a fresh id (imports such as her Albo books and tutorials)
+        if (!row && !['fcats', 'books', 'stips', 'ideas', 'ntuts', 'styletips', 'learntips', 'hometips', 'kitchentips', 'recipes', 'vworkouts', 'reslinks'].includes(String(it.kind || ''))) continue;
         const kind = row?.kind || String(it.kind);
         const d = { ...(row?.data || { created: Date.now() }) };
         for (const [k, v] of Object.entries(it.fields)) { if (['id', 'kind'].includes(k)) continue; if (v === null) delete d[k]; else d[k] = k === 'photo' && typeof v === 'string' && /^https?:/.test(v) ? await keepPhoto(uid, v) : v; }
