@@ -732,3 +732,10 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 ## Connections and feeds (5 December 2026)
 - Settings › Account, sync & backup › Connections shows Instagram, TikTok and Pinterest: handle, last sync or the error, Refresh, Reconnect and a link to the feed.
 - Social › Feed has a slide toggle Instagram, TikTok, Pinterest with Refresh next to it. Pinterest shows her boards as a grid with their covers. A quiet banner says when a network has not synced for 3 days or is blocked.
+
+## Product photos and purchases (5 December 2026)
+- Product photos (pantry, beauty, gear, home, wishes and other product lists) show without their white background: the packshot white falls away into a light tile colour (mix-blend-mode multiply), so the product stays whole. The tile stays light in dark mode. Her choice 2 (not the closet cut-out, which ate white and shiny parts).
+- "What you bought" on a purchase is optional, never shown as missing.
+
+## Books from Albo (5 December 2026)
+- Her Albo collection Books (279 books, podcasts left out) goes to Mind › Growth › Learning › Books as To read, with cover, author, genre, pages and About. Books without an author get needsFill so the nightly round looks the author up.
