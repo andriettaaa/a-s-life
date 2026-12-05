@@ -136,7 +136,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'Energy per day': 'Energie per dag', 'From your check-ins and your journal.': 'Uit je check-ins en je dagboek.', 'Journal and mindfulness': 'Dagboek en mindfulness',
   'Lessons': 'Lessen', 'Mind stats': 'Mind-statistieken', 'Mood per day': 'Stemming per dag', 'Mood per weekday': 'Stemming per weekdag', 'No goals yet.': 'Nog geen doelen.',
   'Not enough days with mood and sleep to say anything yet. Fill in your check-in for a few weeks.': 'Nog niet genoeg dagen met stemming en slaap om iets te zeggen. Vul een paar weken je check-in in.',
-  'Nothing to show yet.': 'Nog niets te zien.', 'Period': 'Periode', 'Routines and habits': 'Routines en gewoontes', 'calm out of 5': 'rust op 5',
+  'Nothing to show yet.': 'Nog niets te zien.', 'Routines and habits': 'Routines en gewoontes', 'calm out of 5': 'rust op 5',
 
   // Plans stats
   'Costs per trip': 'Kosten per reis', 'Gifts per occasion': 'Cadeaus per gelegenheid', 'Gifts per person': 'Cadeaus per persoon',
@@ -206,7 +206,7 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^on (\d+) lists?$/, (_, c) => `op ${c} ${c === '1' ? 'lijstje' : 'lijstjes'}`],
     [/^decide in (\d+) (h|days?)$/, (_, c, u) => `beslis over ${c} ${u === 'h' ? 'u' : n('day', c)}`],
     [/^waiting, decide in (\d+) h$/, 'wacht nog, beslis over $1 u'],
-    [/^(One more|One less|Five more|Five less): (.+)$/, (_, a, r) => `${{ 'One more': 'Eén meer', 'One less': 'Eén minder', 'Five more': 'Vijf meer', 'Five less': 'Vijf minder' }[a]}: ${tt(r)}`],
+    [/^(One more|One less|Five more|Five less): (.+)$/, (_, a, r) => `${{ 'One more': 'Eén erbij', 'One less': 'Eén eraf', 'Five more': 'Vijf erbij', 'Five less': 'Vijf eraf' }[a]}: ${tt(r)}`],
     [new RegExp(`^(\\d+)% · ${EUR} of ${EUR}$`), '$1% · $2 van $3'],
     [/^(\d+) posted · (\d+) planned \(goal (\d+)\)$/, '$1 geplaatst · $2 gepland (doel $3)'],
     [/^([\d.,]+) h on average$/, '$1 u gemiddeld'],

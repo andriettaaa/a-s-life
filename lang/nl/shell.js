@@ -153,7 +153,7 @@ Object.assign(window.I18N_NL, {
   'Name': 'Naam', 'Category': 'Categorie', 'Type': 'Type', 'Tops': 'Tops', 'Model / style': 'Model / stijl', 'Model or style': 'Model of stijl', 'Article number': 'Artikelnummer', 'Price': 'Prijs',
   'Original price': 'Oorspronkelijke prijs', 'Original price (€)': 'Oorspronkelijke prijs (€)', 'Price paid (€)': 'Betaalde prijs (€)', 'before any sale': 'vóór korting', "Don't know the price": 'Prijs onbekend',
   'Bought on': 'Gekocht op', 'Bought on or on wishlist since': 'Gekocht op of op verlanglijst sinds', 'Pick a date': 'Kies een datum', 'Worn before adding': 'Al gedragen vóór toevoegen',
-  'One less': 'Eén minder', 'One more': 'Eén erbij', 'Five more': 'Vijf erbij', 'Colours': 'Kleuren', 'Fit': 'Pasvorm', 'Texture': 'Textuur', 'Print': 'Print', 'Care': 'Verzorging', 'Tags': 'Tags', 'Notes': 'Notities',
+  'One less': 'Eén eraf', 'One more': 'Eén erbij', 'Five more': 'Vijf erbij', 'Colours': 'Kleuren', 'Fit': 'Pasvorm', 'Texture': 'Textuur', 'Print': 'Print', 'Care': 'Verzorging', 'Tags': 'Tags', 'Notes': 'Notities',
   'Status': 'Status', 'In my closet': 'In mijn kast', 'Where is it': 'Waar is het', 'How you got it': 'Hoe je het kreeg', 'Shop link': 'Winkellink', 'Shop or store name': 'Naam van webshop of winkel', 'Proof of purchase': 'Aankoopbewijs',
   'or paste a link to the receipt or order (https://…)': 'of plak een link naar de bon of bestelling (https://…)', 'from the label or shop page': 'van het label of de winkelpagina',
   'e.g. Cream cable-knit jumper': 'bijv. Crèmekleurige kabeltrui', 'e.g. Jumper, wide-leg jeans': 'bijv. Trui, wijde jeans', 'e.g. Vomero 5, Samba OG': 'bijv. Vomero 5, Samba OG', 'e.g. Zara, Vinted, a vintage store': 'bijv. Zara, Vinted, een vintagewinkel'

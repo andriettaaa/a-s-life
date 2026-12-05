@@ -29,7 +29,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'waiting a while': 'wacht al even', 'due today': 'vandaag aan de beurt', 'Due now': 'Nu aan de beurt', 'Next · not planned yet': 'Volgende · nog niet gepland',
   'Chore': 'Klusje', 'Cost': 'Kosten', 'Moving costs': 'Verhuiskosten', 'Option': 'Optie', 'Options': 'Opties', 'Repair': 'Reparatie',
   // rooms (stored in Dutch, shown in English by roomName)
-  'Hall': 'Hal', 'Living room': 'Woonkamer', 'Bedroom': 'Slaapkamer', 'Office': 'Werkkamer', 'Bathroom': 'Badkamer', 'Toilet': 'Wc', 'Laundry': 'Was',
+  'Hall': 'Hal', 'Living room': 'Woonkamer', 'Bedroom': 'Slaapkamer', 'Bathroom': 'Badkamer', 'Toilet': 'Wc', 'Laundry': 'Was',
   'Balcony': 'Balkon', 'Whole home': 'Hele huis', 'Room': 'Kamer', 'Rooms': 'Kamers',
   // Home › Chores
   'All chores': 'Alle klusjes', 'By day': 'Per dag', 'By room': 'Per kamer', 'Cleaning routines this week': 'Schoonmaakroutines deze week',

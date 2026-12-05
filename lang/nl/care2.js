@@ -317,6 +317,6 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^(\+ )?Wishlist: (.+)$/, (m, p, x) => `${p || ''}Verlanglijst: ${x}`],
     [/^Where this advice comes from: (.+) sources ›$/, (m, x) => `Waar dit advies vandaan komt: bronnen over ${SRC[x] || t(x).toLowerCase()} ›`],
     // the + / − / +5 buttons next to a number field: 'One more: Weight'
-    [/^(One more|One less|Five more): (.+)$/, (m, a, x) => `${{ 'One more': 'Eén meer', 'One less': 'Eén minder', 'Five more': 'Vijf meer' }[a]}: ${t(x)}`]
+    [/^(One more|One less|Five more): (.+)$/, (m, a, x) => `${{ 'One more': 'Eén erbij', 'One less': 'Eén eraf', 'Five more': 'Vijf erbij' }[a]}: ${t(x)}`]
   );
 })();

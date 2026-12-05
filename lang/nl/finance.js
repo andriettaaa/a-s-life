@@ -394,7 +394,7 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^A week after a purchase of €40 or more, you get one question: love it, fine or regret\. After 5 answers you see when regret buys happen\. (\d+) answers? so far\.$/,
       'Een week na een aankoop van €40 of meer krijg je één vraag: blij mee, prima of spijt. Na 5 antwoorden zie je wanneer spijtaankopen gebeuren. Tot nu toe: $1 van de 5.'],
     // the numbered stepper in forms: "One more: Interest %"
-    [/^(One more|One less|Five more|Five less): (.+)$/, (_, a, l) => ({ 'One more': 'Eén meer', 'One less': 'Eén minder', 'Five more': 'Vijf meer', 'Five less': 'Vijf minder' })[a] + ': ' + T(l)],
+    [/^(One more|One less|Five more|Five less): (.+)$/, (_, a, l) => ({ 'One more': 'Eén erbij', 'One less': 'Eén eraf', 'Five more': 'Vijf erbij', 'Five less': 'Vijf eraf' })[a] + ': ' + T(l)],
     // the "More" row of a form lists the field names: "Emoji, Ends, Contract can be ended from, Paid automatically…"
     [/^([^,·]{1,60}(?:, [^,·]{1,60}){1,3})…$/, (_, l) => l.split(', ').map(T).join(', ') + '…'],
     // a sheet title or list line: "Repeats · monthly · no next date", "Goals · €0 of €1,000 (0%)", "Money in · 5 dec 2026"

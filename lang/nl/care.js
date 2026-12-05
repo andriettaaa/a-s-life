@@ -201,7 +201,7 @@ Object.assign((window.I18N_NL ||= {}), {
 
   // more on these pages
   'Log your first set, and the app works out your next fill. · reminder after': 'Log je eerste set, dan rekent de app je volgende opvulbeurt uit. · herinnering na',
-  'Afternoon routine': 'Middagroutine', 'Morning routine': 'Ochtendroutine', 'Evening routine': 'Avondroutine', 'All ›': 'Alles ›', 'All': 'Alles', 'One less': 'Eén minder', 'One more': 'Eén meer',
+  'Afternoon routine': 'Middagroutine', 'Morning routine': 'Ochtendroutine', 'Evening routine': 'Avondroutine', 'All ›': 'Alles ›', 'All': 'Alles', 'One less': 'Eén eraf', 'One more': 'Eén erbij',
   'Clean': 'Rookvrij', 'Connections': 'Verbanden', 'Nothing to show yet.': 'Nog niets te zien.', 'Period': 'Menstruatie', 'no stop date yet': 'nog geen stopdatum', 'To go': 'Nog te gaan',
   'Averages over this period, not cause and effect.': 'Gemiddelden over deze periode, geen oorzaak en gevolg.',
   'Not enough days with mood and sleep to say anything yet. Fill in your check-in for a few weeks.': 'Nog te weinig dagen met stemming en slaap om iets te zeggen. Vul een paar weken je check-in in.',
@@ -239,7 +239,7 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^(\d+) of (\d+) this week$/, '$1 van $2 deze week'],
     [/^(\d+) of (\d+)$/, '$1 van $2'],
     [/^(\d+) of 7 days twice( · on average (.+))?\. (.+)$/, (_, n, a, avg, rest) => `${n} van 7 dagen twee keer${a ? ' · gemiddeld ' + avg : ''}. ${T(rest)}`],
-    [/^(Five more|One more|One less): (.+)$/, (_, w, l) => ({ 'Five more': 'Vijf meer', 'One more': 'Eén meer', 'One less': 'Eén minder' })[w] + ': ' + T(l)],
+    [/^(Five more|One more|One less): (.+)$/, (_, w, l) => ({ 'Five more': 'Vijf erbij', 'One more': 'Eén erbij', 'One less': 'Eén eraf' })[w] + ': ' + T(l)],
     [/^(Journal|Habits|Books|Beauty|Your documents|Gift ideas|Ideas to try|In use) · (\d+)$/, (_, s, n) => `${SEC[s]} · ${n}`],
     [/^Patterns show after 3 weeks of check-ins \((\d+) so far\)\.$/, 'Patronen verschijnen na 3 weken check-ins ($1 tot nu toe).'],
     [/^(\d+) behind schedule, one short book catches up$/, '$1 achter op schema, één kort boek haalt het in'],
