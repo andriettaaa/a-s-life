@@ -706,3 +706,6 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - The Notes field on every item in the app is only for her own text. Text an import or the app wrote (Indyx and video imports, bank lines, balance checks, "Where: Gym", summaries from the inbox) moves once to a hidden importNote, and the tag "From video" goes.
 - Recipe summaries move to Summary, exercise how-tos to How to do it. On other records the moved text shows as a quiet "About" line, never in Notes. Closet pieces and money records show nothing.
 - From now on the app never writes its own text in Notes.
+
+## Settings arrange (5 December 2026)
+- Settings has an Arrange button under the group toggle. In Arrange she drags the six groups into her own order and drags tiles into another group. Saved in prefs.setArr.
