@@ -4176,3 +4176,9 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .conn .connrow.ok .conndot { background: #5a9a5a; } .conn .connrow.bad .conndot { background: #c0563f; }
 .connhelp { margin-top: 8px; }
 .conn .connrow .rd-m { flex: 1 1 calc(100% - 60px); min-width: 0; } .conn .connrow > .rd-btn { margin-left: auto; } @media (max-width: 600px) { .conn .connrow > .rd-btn:first-of-type { margin-left: 52px; } .conn .connrow > .rd-btn ~ .rd-btn { margin-left: 0; } }
+/* product photos: the white background of a packshot falls away into the tile colour, the product stays whole
+   (her choice 2, 5 Dec 2026). The tile stays light in dark mode too, so the product never turns dark. */
+:root { --prodstage: #efe7de; }
+.lcard.prod .stage, .wmtile, .rd-ic.ibic:has(img) { background: var(--prodstage); }
+.lcard.prod .stage > img, .wmtile > img, .rd-ic.ibic > img { mix-blend-mode: multiply; }
+.wmtile > img { object-fit: contain; padding: 12px 12px 56px; box-sizing: border-box; }

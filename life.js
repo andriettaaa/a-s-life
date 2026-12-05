@@ -4011,7 +4011,7 @@ const TODO = {
     fdebts: { when: r => (num(r.balance) || 0) > 0 || empty(r.balance), checks: [need('balance', 'Balance'), need('payment', 'Monthly payment'), need('apr', 'Interest')] },
     fgoals: { when: r => !r.done, checks: [need('target', 'Target'), need('by', 'Date')] },
     // purchases and money in that still miss something: a category for everyday spending, and the account
-    ftx: { when: r => !r.transfer && (r.date || '') >= ASK_FROM, checks: [['items', 'What you bought', r => toSort(r)], ['category', 'Category', r => fEveryday(r) && (!r.category || !L.byId[r.category])], ['account', 'Account', r => !r.account || !L.byId[r.account]]] },
+    ftx: { when: r => !r.transfer && (r.date || '') >= ASK_FROM, checks: [['category', 'Category', r => fEveryday(r) && (!r.category || !L.byId[r.category])], ['account', 'Account', r => !r.account || !L.byId[r.account]]] },
     fincome: { when: r => !r.transfer && r.confirmed !== false, checks: [['account', 'Account', r => !r.account || !L.byId[r.account]]] }
   },
   home: {
