@@ -3584,7 +3584,7 @@ function wishTileHTML(w, i) {
       ${ask ? `<div class="wmask"><small>${d} days: still want it?</small><button type="button" class="chip" data-act="wmkeep" data-id="${esc(w.id)}">💛 Yes</button><button type="button" class="chip" data-act="wmdrop" data-id="${esc(w.id)}">👋 No</button></div>` : ''}</div></div>`;
 }
 function moodboardHTML(list) {
-  return `<p class="lnone">Hold a photo and drag it to change your order. Number 1 is what you want most.</p><div class="wmboard" data-wmboard>${wishOrder(list).map(wishTileHTML).join('')}</div>`;
+  return `<p class="lnone">Hold a photo and drag it to change your order. The first is what you want most.</p><div class="wmboard" data-wmboard>${wishOrder(list).map(wishTileHTML).join('')}</div>`;
 }
 /* no half-empty last row on a wide screen: a long photo grid takes a column count near its usual one that fills the last row
    (or leaves it as full as possible). Watches its own size and children, so it keeps up with resizes and new content. */
