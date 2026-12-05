@@ -17095,7 +17095,8 @@ async function dropShots(files) {
     let r = { type: 'skip', text: '' }; try { r = await bulkRead(f, 'dropscan'); } catch (err) { console.error(err); }
     URL.revokeObjectURL(r.url || '');
     const g = (() => { try { return shotGuess(r); } catch (err) { console.error(err); return null; } })(), cur = L.byId[id]; if (!cur) continue;
-    const text = String(r.text || '').replace(/\n{2,}/g, '\n').trim().slice(0, 2000);
+    // the hourly run gets this text: the link to the screenshot first, then what the phone read
+    const text = `Screenshot, open and read this image (for a product find the official packshot online, never use the screenshot as its photo): ${C.photoURL(shot)}\n` + String(r.text || '').replace(/\n{2,}/g, '\n').trim().slice(0, 2000);
     if (g) { placed++; if (g.target === 'lcards') g.draft.front = shot; if (g.target === 'orders') g.draft.shot = shot;
       await save(cur, { text, status: 'Ready', target: g.target, title: g.title, draft: g.draft, why: 'Read on your phone', ...(g.local ? {} : { quick: true }) }); }
     else { later++; await save(cur, { text }); }
