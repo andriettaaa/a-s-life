@@ -3578,14 +3578,13 @@ function wishTileHTML(w, i) {
   const d = wishDays(w), wait = !w.waited && d < WAIT_DAYS, ask = !w.waited && d >= WAIT_DAYS;
   return `<div class="wmtile" data-wid="${esc(w.id)}" style="${w.photo ? '' : `background:linear-gradient(160deg,${toneOf({ name: w.name })})`}">
     ${w.photo ? `<img src="${esc(C.photoURL(w.photo))}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : `<span class="wmemo">${esc(itemEmo({ name: w.name, kind: w.kind || 'wishes' }))}</span>`}
-    <span class="wmrank">${i + 1}</span>
     <button type="button" class="wmopen" data-act="wmopen" data-id="${esc(w.id)}" aria-label="Open ${esc(w.name)}"></button>
     <div class="wmfoot"><b>${esc(w.name)}</b>${w.price ? `<span>${esc(fEur0(w.price))}</span>` : ''}
       ${wait ? `<i class="wmwait" title="Day ${d} of ${WAIT_DAYS}"><i style="width:${100 * d / WAIT_DAYS}%"></i></i>` : ''}
       ${ask ? `<div class="wmask"><small>${d} days: still want it?</small><button type="button" class="chip" data-act="wmkeep" data-id="${esc(w.id)}">💛 Yes</button><button type="button" class="chip" data-act="wmdrop" data-id="${esc(w.id)}">👋 No</button></div>` : ''}</div></div>`;
 }
 function moodboardHTML(list) {
-  return `<p class="lnone">Hold a photo and drag it to change your order. Number 1 is what you want most.</p><div class="wmboard" data-wmboard>${wishOrder(list).map(wishTileHTML).join('')}</div>`;
+  return `<p class="lnone">Hold a photo and drag it to change your order. The first is what you want most.</p><div class="wmboard" data-wmboard>${wishOrder(list).map(wishTileHTML).join('')}</div>`;
 }
 /* no half-empty last row on a wide screen: a long photo grid takes a column count near its usual one that fills the last row
    (or leaves it as full as possible). Watches its own size and children, so it keeps up with resizes and new content. */
