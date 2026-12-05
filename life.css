@@ -2849,6 +2849,8 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .frpart span { display: grid; width: 22px; height: 22px; } .frpart span svg { width: 22px; height: 22px; }
 /* AI helpers (welcome and Settings › You): the Off / On slide toggle, then one chip per helper with a line of what it does */
 .aiseg { display: flex; width: max-content; max-width: 100%; margin: 4px 0 12px; } .aiseg button { min-width: 72px; }
+/* the language toggle (lang.js): on the welcome it sits top right, above the steps */
+.langseg button { min-width: 84px; } .wlang { display: flex; justify-content: flex-end; margin: 0 0 6px; } .wlang .langseg { margin: 0; }
 .aichips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; margin: 0 0 10px; }
 .chip.aichip { display: grid; gap: 2px; justify-items: start; align-content: start; white-space: normal; text-align: left; border-radius: 14px; padding: 9px 12px; min-width: 0; }
 .chip.aichip b { font-size: 13.5px; } .chip.aichip small { font-weight: 400; font-size: 12px; line-height: 1.35; color: var(--muted); }

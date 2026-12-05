@@ -8,6 +8,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const NAMES: Record<string, string> = { life: 'Life', body: 'Body', kitchen: 'Kitchen', money: 'Finance', social: 'Social', home: 'Home', closet: 'Closet', orders: 'Bestellingen', all: 'Alles' };
+// the calendar names in the language of the app (Settings › Language); none saved keeps the original owner's names above
+const NAMES_EN: Record<string, string> = { ...NAMES, orders: 'Orders', all: 'All' };
+const NAMES_NL: Record<string, string> = { life: 'Leven', body: 'Lichaam', kitchen: 'Keuken', money: 'Financiën', social: 'Social', home: 'Huis', closet: 'Kast', orders: 'Bestellingen', all: 'Alles' };
 // the a.ndrietta brand board, the same colours as the calendar in the app
 const COLORS: Record<string, string> = { life: '#B97F86', body: '#6F7A5A', kitchen: '#B0835C', money: '#4D0E12', social: '#ABBCD8', home: '#E3CF8E', closet: '#1E1A19', orders: '#7E93B9', all: '#B97F86' };
 type Item = { id: string; cat: string; date: string; time?: string; title: string; sub?: string; imp?: boolean; done?: boolean };
@@ -39,6 +42,8 @@ Deno.serve(async (req) => {
   if (!NAMES[cat]) return say('unknown calendar', 404);
   const uid = clean(Deno.env.get('SPEND_USER_ID'));
   if (!uid) return say('SPEND_USER_ID is missing: add your user id under Edge Functions > Secrets in Supabase', 500);
+  const { data: pr } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
+  const lg = pr?.data?.lang, N = lg === 'nl' ? NAMES_NL : lg === 'en' ? NAMES_EN : NAMES, from = lg === 'en' ? 'From' : 'Uit';
   const { data, error } = await sb.from('records').select('data,updated_at').eq('user_id', uid).eq('kind', 'calfeed').order('updated_at', { ascending: false }).limit(1);
   if (error) return say('error reading your calendar: ' + error.message, 500);
   // only items with a real date (YYYY-MM-DD) are served; anything else in the snapshot is skipped instead of breaking the feed
@@ -46,7 +51,7 @@ Deno.serve(async (req) => {
   const items: Item[] = (Array.isArray(raw) ? raw : []).filter((e: Item) => e && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(e.date) && (cat === 'all' || e.cat === cat));
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//A\'s Life//Calendar//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:A's Life · ${NAMES[cat]}`, 'X-WR-TIMEZONE:Europe/Amsterdam', `X-APPLE-CALENDAR-COLOR:${COLORS[cat]}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H', ...TZ];
+    `X-WR-CALNAME:A's Life · ${N[cat]}`, 'X-WR-TIMEZONE:Europe/Amsterdam', `X-APPLE-CALENDAR-COLOR:${COLORS[cat]}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H', ...TZ];
   for (const e of items) {
     const tm = /^(\d{1,2}):(\d{2})/.exec(String(e.time || ''));
     const day = e.date.slice(0, 10);
@@ -57,7 +62,7 @@ Deno.serve(async (req) => {
       const h = Number(tm[1]), m = tm[2], endDate = h + 1 >= 24 ? nextDay(day) : day, end = `${String((h + 1) % 24).padStart(2, '0')}${m}00`;
       lines.push(`DTSTART;TZID=Europe/Amsterdam:${ymd(day)}T${String(h).padStart(2, '0')}${m}00`, `DTEND;TZID=Europe/Amsterdam:${ymd(endDate)}T${end}`);
     } else lines.push(`DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(nextDay(day))}`, 'TRANSP:TRANSPARENT');
-    lines.push(`SUMMARY:${esc(summary)}`, `DESCRIPTION:${esc([e.sub, `Uit A's Life · ${NAMES[e.cat] || ''}`].filter(Boolean).join('\n'))}`, `CATEGORIES:${esc(NAMES[e.cat] || e.cat)}`, 'END:VEVENT');
+    lines.push(`SUMMARY:${esc(summary)}`, `DESCRIPTION:${esc([e.sub, `${from} A's Life · ${N[e.cat] || ''}`].filter(Boolean).join('\n'))}`, `CATEGORIES:${esc(N[e.cat] || e.cat)}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return new Response(lines.map(fold).join('\r\n') + '\r\n', { headers: { ...CORS, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'max-age=900', 'Content-Disposition': `inline; filename="aslife-${cat}.ics"` } });

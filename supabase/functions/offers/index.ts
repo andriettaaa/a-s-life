@@ -259,11 +259,17 @@ function quickSort(url: string, p: Peek, text: string, note: string): { target: 
   return { target: 'keep', why: 'Geen recept of product herkend. Kies zelf een plek, of laat het als bewaarde link staan.', draft: { name: p.title, photo: p.photo, notes: (p.desc || '').slice(0, 300) } };
 }
 
-async function send(uid: string, msg: { title: string; body: string; url?: string; tag?: string }) {
+// en / nl: the texts for an app set to English or Dutch (Settings › Language, prefs.lang); without a language saved
+// (the original owner's app) the message goes out as it is
+type Txt = { title?: string; body?: string };
+async function send(uid: string, msg: { title: string; body: string; url?: string; tag?: string; en?: Txt; nl?: Txt }) {
   if (!vapid) return;
   const { data: subs } = await sb.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', uid);
+  if (!subs?.length) return;
+  const { data: pr } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
+  const lg = pr?.data?.lang, { en, nl, ...base } = msg, out = { ...base, ...((lg === 'nl' ? nl : lg === 'en' ? en : null) || {}) };
   for (const s of subs || []) {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 3600 * 12 }); }
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(out), { TTL: 3600 * 12 }); }
     catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await sb.from('push_subs').delete().eq('endpoint', s.endpoint); else console.error(e); }
   }
 }
@@ -1043,7 +1049,7 @@ Deno.serve(async req => {
         if (note) { drops.push(`${o.data?.name || 'Optie'}: ${old} → ${price}`); dropItems.push(o.data?.item || ''); }
         await sb.from('records').update({ data: { ...o.data, price, wasPrice: old ?? o.data?.wasPrice, priceNote: note || o.data?.priceNote, checked: now.slice(0, 10), ...(u?.inStock === false ? { soldOut: true } : {}) }, updated_at: now }).eq('user_id', uid).eq('id', o.id);
       }
-      if (drops.length) { const one = [...new Set(dropItems.filter(Boolean))]; await send(uid, { title: 'Prijsdaling op je verhuislijst', body: drops.slice(0, 4).join('\n'), url: one.length === 1 ? `./#home/inventory?open=${one[0]}` : './#home/inventory', tag: 'moveprices' }); }
+      if (drops.length) { const one = [...new Set(dropItems.filter(Boolean))]; await send(uid, { title: 'Prijsdaling op je verhuislijst', en: { title: 'Price drop on your moving list' }, body: drops.slice(0, 4).join('\n'), url: one.length === 1 ? `./#home/inventory?open=${one[0]}` : './#home/inventory', tag: 'moveprices' }); }
       return json({ ok: true, drops: drops.length });
     }
     // a product link pasted in the move list: name, price, shop and photo, read from the page
@@ -1259,7 +1265,7 @@ Deno.serve(async req => {
       for (let i = 0; i < stale.length; i += 200) { const { error } = await sb.from('records').delete().eq('user_id', uid).in('id', stale.slice(i, i + 200)); if (error) throw error; }
       const now = new Date().toISOString(), rows = sugs.map((d: any) => ({ user_id: uid, id: crypto.randomUUID(), kind: 'fragsugs', data: { ...d, created: Date.now() }, updated_at: now }));
       if (rows.length) { const { error } = await sb.from('records').insert(rows); if (error) throw error; }
-      if (rows.length) await send(uid, { title: 'Perfume for this month', body: `${rows.length} ${rows.length === 1 ? 'suggestion' : 'suggestions'} that fit your scent profile.`, url: './#care/perfume', tag: 'fragsugs' });
+      if (rows.length) await send(uid, { title: 'Perfume for this month', body: `${rows.length} ${rows.length === 1 ? 'suggestion' : 'suggestions'} that fit your scent profile.`, nl: { title: 'Parfum voor deze maand', body: `${rows.length} ${rows.length === 1 ? 'suggestie' : 'suggesties'} die bij je geurprofiel passen.` }, url: './#care/perfume', tag: 'fragsugs' });
       return json({ ok: true, saved: rows.length, month });
     }
     // this week's beauty deals: replaces last week's
@@ -1278,7 +1284,7 @@ Deno.serve(async req => {
       const stale = (old || []).map((r: any) => r.id);
       for (let i = 0; i < stale.length; i += 200) { const { error } = await sb.from('records').delete().eq('user_id', uid).in('id', stale.slice(i, i + 200)); if (error) throw error; }
       const mine = (deals as any[]).filter(d => d.match !== 'Brand you use').length;
-      if (deals.length) await send(uid, { title: 'Beauty deals are in', body: mine ? `${mine} on your own products or wishes, ${deals.length} in total.` : `${deals.length} deals on brands you use.`, url: './#care/bdeals', tag: 'bdeals' });
+      if (deals.length) await send(uid, { title: 'Beauty deals are in', body: mine ? `${mine} on your own products or wishes, ${deals.length} in total.` : `${deals.length} deals on brands you use.`, nl: { title: 'De beautyaanbiedingen zijn er', body: mine ? `${mine} op je eigen producten of wensen, ${deals.length} in totaal.` : `${deals.length} aanbiedingen van merken die je gebruikt.` }, url: './#care/bdeals', tag: 'bdeals' });
       return json({ ok: true, deals: deals.length });
     }
     // Nails for the nightly round: tutorials to draft a routine from, bit photos to guess a shape for, colour collections to read
@@ -1365,7 +1371,7 @@ Deno.serve(async req => {
       }
       for (let i = 0; i < rows.length; i += 50) { const { error: e } = await sb.from('records').upsert(rows.slice(i, i + 50)); if (e) throw e; }
       const n = routinesN + bitsN + collsN;
-      if (n) await send(uid, { title: 'Nails', body: `Nails: ${n} ${n === 1 ? 'draft' : 'drafts'} to check`, url: './#care/nails', tag: 'nails' });
+      if (n) await send(uid, { title: 'Nails', body: `Nails: ${n} ${n === 1 ? 'draft' : 'drafts'} to check`, nl: { title: 'Nagels', body: `Nagels: ${n} ${n === 1 ? 'concept' : 'concepten'} om te bekijken` }, url: './#care/nails', tag: 'nails' });
       return json({ ok: true, tuts: tutsN, routines: routinesN, bits: bitsN, colls: collsN });
     }
     // the cheap check for the weekly deals task, on the day the new deal week starts: which deal week is already in and
@@ -1492,7 +1498,7 @@ Deno.serve(async req => {
         const { error: e } = await sb.from('records').upsert({ user_id: uid, id: r.id, kind: 'inbox', data: d, updated_at: new Date().toISOString() });
         if (e) throw e; n++;
       }
-      if (n && items.some((it: any) => { const r = data.find((x: any) => x.id === it.id); return r && !r.data.quick; })) await send(uid, { title: 'Your inbox is sorted', body: `${n} new ${n === 1 ? 'link is' : 'links are'} ready for you to check.`, url: './#wish/inbox', tag: 'inbox' });
+      if (n && items.some((it: any) => { const r = data.find((x: any) => x.id === it.id); return r && !r.data.quick; })) await send(uid, { title: 'Your inbox is sorted', body: `${n} new ${n === 1 ? 'link is' : 'links are'} ready for you to check.`, nl: { title: 'Je inbox is gesorteerd', body: `${n} ${n === 1 ? 'nieuwe link staat' : 'nieuwe links staan'} klaar om te bekijken.` }, url: './#wish/inbox', tag: 'inbox' });
       return json({ ok: true, sorted: n });
     }
 
@@ -1682,8 +1688,9 @@ Deno.serve(async req => {
         const on = fold(o.name);
         if (mineIngs.some((i: any) => fold(i.name).split(/[^a-z]+/).filter((w: string) => w.length >= 4 && !SKIP.has(w)).some((w: string) => on.includes(w)))) hits.push(`${o.name} (${o.store})`);
       }
-      await send(uid, { title: "Next week's deals are in", body: `${offers.length} deals at ${[...new Set(offers.map((o: any) => o.store))].slice(0, 4).join(', ')}${n ? `, and ${n} dinners that use them, waiting in your meal plan as suggestions to accept` : ''}.`, url: './#kitchen/meals', tag: 'deals' });
-      if (hits.length) await send(uid, { title: `${hits.length === 1 ? 'One of your products is' : hits.length + ' of your products are'} on sale`, body: hits.slice(0, 4).join(', ') + (hits.length > 4 ? ` and ${hits.length - 4} more` : '') + '.', url: './#kitchen/deals', tag: 'mydeals' });
+      const stores = [...new Set(offers.map((o: any) => o.store))].slice(0, 4).join(', ');
+      await send(uid, { title: "Next week's deals are in", body: `${offers.length} deals at ${stores}${n ? `, and ${n} dinners that use them, waiting in your meal plan as suggestions to accept` : ''}.`, nl: { title: 'De aanbiedingen van volgende week zijn er', body: `${offers.length} aanbiedingen bij ${stores}${n ? `, en ${n} avondmaaltijden die ze gebruiken, als suggesties in je maaltijdplan om te accepteren` : ''}.` }, url: './#kitchen/meals', tag: 'deals' });
+      if (hits.length) await send(uid, { title: `${hits.length === 1 ? 'One of your products is' : hits.length + ' of your products are'} on sale`, body: hits.slice(0, 4).join(', ') + (hits.length > 4 ? ` and ${hits.length - 4} more` : '') + '.', nl: { title: `${hits.length === 1 ? 'Eén van je producten is' : hits.length + ' van je producten zijn'} in de aanbieding`, body: hits.slice(0, 4).join(', ') + (hits.length > 4 ? ` en nog ${hits.length - 4}` : '') + '.' }, url: './#kitchen/deals', tag: 'mydeals' });
       return json({ ok: true, offers: offers.length, plan: planId, meals: mrows.length });
     }
     return json({ error: 'unknown action' }, 400);
