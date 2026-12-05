@@ -2,9 +2,9 @@
 
 A's Life is a planner for your whole life: closet, kitchen, money, body, home and more. You can use it for free with your own data, in your own free Supabase project. This guide walks you through it.
 
-- **A** is all most people need: about 10 minutes, nothing to install.
+- **A** is all most people need: about 10 minutes, nothing to install. You use the original app link with your own data, and every improvement of the app reaches you straight away.
 - **B** is optional: notifications on your phone.
-- **C** is optional: your own copy of the code (a fork) that stays in sync with the original, so you (or an AI helper) can change the app.
+- **C** is optional, for later: your own copy of the code (a fork), so you (or an AI helper) can change the app. It takes in the original's improvements by itself every night.
 - **D** explains what stays private.
 - **E** is optional: AI helpers that fill in and sort things for you.
 
@@ -80,7 +80,7 @@ Your own details stay in your app only: invoice details (Social › Settings), c
 
 ## C) Your own copy of the code (optional)
 
-With a fork you get your own copy of the app at your own link. It stays in sync: when the original owner improves the app, you take in her updates with one tap. Your data stays in your own Supabase project either way.
+Start with part A: until you want to change the code yourself, the original app link is all you need, and it always has the newest version. With a fork you get your own copy of the app at your own link. It stays in sync by itself: every night it takes in the original owner's newest version (step 7). Your data stays in your own Supabase project either way, so nothing moves when you switch to your fork.
 
 1. **Fork the repository.** On GitHub, open [this repository](https://github.com/andriettaaa/a-s-life) and tap **Fork**, then **Create fork**. You now have your own copy.
 2. **Publish it for free.** In your fork open **Settings › Pages**. Under *Build and deployment* pick **Deploy from a branch**, branch `main`, folder `/ (root)`, and tap **Save**. After a minute or two your app lives at `https://<your-github-name>.github.io/<repository-name>/`.
@@ -94,7 +94,16 @@ With a fork you get your own copy of the app at your own link. It stays in sync:
    Use your own GitHub name, Project URL and publishable key. If you set up notifications, put your **public** key in `vapidKey` (never the private one). Tap **Commit changes**. Never change the line of the original owner above it.
 5. **Use your new link in Supabase.** Set **Authentication › URL Configuration › Site URL** to your new link (see A, step 4), so sign-up emails bring you back to your own app.
 6. **Make your own owner files.** In your fork, copy the folder [`owners/_template`](owners/_template) to `owners/<your-github-name>/` and fill in the two files: `CLAUDE.md` (how you want your AI helper to talk to you and work) and `DESIGN.md` (your own choices). [`owners/README.md`](owners/README.md) shows how, step by step.
-7. **Take in updates with Sync fork.** On the front page of your fork on GitHub, tap **Sync fork**, then **Update branch**. GitHub copies the original owner's newest version into your fork, and your app updates within a few minutes. Do this whenever you like, for example once a week.
+7. **Turn on the nightly update (once).** Your fork already holds a small GitHub task, *Sync with the original A's Life*, that takes in the original owner's newest version every night. GitHub keeps tasks in a new fork switched off, so turn it on once:
+   1. In your fork on GitHub, open the **Actions** tab and tap **I understand my workflows, go ahead and enable them**.
+   2. Tap **Sync with the original A's Life** in the list on the left, then **Enable workflow**.
+   3. Tap **Run workflow**, then the green **Run workflow** button. After a minute you see a green tick: your fork is up to date.
+
+   From now on it runs every night around 03:30 (Amsterdam time), and your app updates a few minutes later. Your own changes stay. Two cases need one tap from you, and GitHub emails you when a run fails:
+   - the update clashes with a change of your own, or
+   - the update changes a GitHub task itself (GitHub only lets a person take those in).
+
+   Then open the front page of your fork, tap **Sync fork**, then **Update branch**. If GitHub says there is a conflict, ask your AI helper to solve it: [`AGENTS.md`](AGENTS.md) tells it how. You can also tap **Sync fork** any time you want an update straight away.
 
    To keep this working without conflicts:
    - Never edit the root `CLAUDE.md` or the root `DESIGN.md`: they are the original owner's. Your wishes go in `owners/<your-github-name>/`.
