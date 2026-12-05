@@ -1155,6 +1155,26 @@ async function loadAll() {
   S.outfits = outs.filter(o => !o.draft); S.drafts = outs.filter(o => o.draft);
   S.days = Object.fromEntries(c.data.map(r => [r.day, r.data]));
   S.status = 'ok'; cacheSave(); derive(); render();
+  setTimeout(() => cleanImportNotes().catch(e => console.error('notes clean', e)), 1500);
+}
+/* notes are hers (her wish, 5 Dec 2026): text an import wrote ("Uit Indyx (video 1 ...)", "Laatst gedragen volgens Indyx")
+   moves once to a hidden importNote, and the "From video" tag goes. Her own sentences stay where they are. */
+const IMPORT_LINE = /indyx|\bnotion\b|ge[iï]mporteerd|\bimported\b|\bvideo ?\d|uit (de )?video|from (the |a |your )?video|laatst gedragen|categorie [A-Z]/i;
+function splitImportNote(t) {
+  const parts = String(t || '').split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean), auto = parts.filter(x => IMPORT_LINE.test(x));
+  return auto.length ? { notes: parts.filter(x => !IMPORT_LINE.test(x)).join(' '), auto: auto.join(' ') } : null;
+}
+async function cleanImportNotes() {
+  if (!UID || S.prefs.notesClean1) return;
+  const rows = [];
+  for (const it of S.items) {
+    const sp = splitImportNote(it.notes), tags = (it.tags || []).filter(t => !/^from video$/i.test(t));
+    if (!sp && tags.length === (it.tags || []).length) continue;
+    const d = noId(it); if (sp) { d.notes = sp.notes; d.importNote = [it.importNote, sp.auto].filter(Boolean).join(' '); if (!d.notes) delete d.notes; }
+    if (it.tags) d.tags = tags; rows.push({ id: it.id, data: d });
+  }
+  if (rows.length) { const now = new Date().toISOString(); await sbWriteMany('items', rows.map(r => ({ user_id: UID, id: r.id, data: r.data, updated_at: now }))); for (const r of rows) { const i = S.items.findIndex(x => x.id === r.id); if (i >= 0) S.items[i] = { ...r.data, id: r.id }; } cacheSave(); derive(); render(); }
+  await DB.savePrefs({ notesClean1: true });
 }
 function applyLocal(table, id, data) {
   if (table === 'days') { if (data) S.days[id] = data; else delete S.days[id]; }
@@ -3276,7 +3296,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v335';
+const APP_VERSION = 'hangtag-v336';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

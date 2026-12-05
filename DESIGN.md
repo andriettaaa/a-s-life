@@ -701,3 +701,8 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - Each screenshot uploads first and lands in the Inbox as a card. The phone reads it for free (barcode and text) and guesses the place; what it cannot place, the hourly run reads within the hour.
 - Nothing is saved anywhere until she taps ✓ on the card. ✕ removes it, Edit puts it somewhere else, Keep all accepts a group.
 - Products still get the official packshot from the hourly run; the screenshot itself never becomes the product photo.
+
+## Notes are hers (5 December 2026)
+- The Notes field on every item in the app is only for her own text. Text an import or the app wrote (Indyx and video imports, bank lines, balance checks, "Where: Gym", summaries from the inbox) moves once to a hidden importNote, and the tag "From video" goes.
+- Recipe summaries move to Summary, exercise how-tos to How to do it. On other records the moved text shows as a quiet "About" line, never in Notes. Closet pieces and money records show nothing.
+- From now on the app never writes its own text in Notes.

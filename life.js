@@ -1499,7 +1499,7 @@ const KINDS = {
     fields: [F('name', 'Name'), F('muscles', 'Muscles', 'multi', { options: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves', 'Full body', 'Cardio'] }),
       F('equipment', 'Equipment', 'multi', { options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Kettlebell', 'Machine', 'Cable', 'Resistance band', 'Mat', 'Bench', 'Pull-up bar', 'Other'] }),
       F('step', 'Smallest weight step', 'num', { unit: 'kg', half: 1 }),
-      F('vw', 'Video from your library', 'rel', { to: 'vworkouts' }), F('link', 'Other video or how-to link', 'url'), F('photo', 'Photo', 'photo'), F('notes', 'Notes', 'long')],
+      F('vw', 'Video from your library', 'rel', { to: 'vworkouts' }), F('link', 'Other video or how-to link', 'url'), F('photo', 'Photo', 'photo'), F('how', 'How to do it', 'long'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z']], sub: r => [[].concat(r.muscles || []).join(', '), [].concat(r.equipment || []).join(', '), r.vw && L.byId[r.vw] ? '▶ ' + relName(r.vw) : ''].filter(Boolean).join(' · '),
     side: r => { const p = prOf(r.id); return p ? `PR ${p.weight} kg × ${p.reps || 1}` : ''; }
   },
@@ -2642,6 +2642,32 @@ const notFresh = () => { if (L.fresh) return false; C.toast('Your lists are stil
 function index() { L.all = onePerId(L.all); L.byId = Object.fromEntries(L.all.map(r => [r.id, r])); L.ver = (L.ver || 0) + 1; }
 function cacheSave() { try { localStorage.setItem('hangtag:life:' + C.uid(), JSON.stringify(L.all)); } catch {} }
 function cacheLoad() { try { const v = JSON.parse(localStorage.getItem('hangtag:life:' + C.uid()) || 'null'); if (Array.isArray(v)) { L.all = v; index(); return true; } } catch {} return false; }
+/* notes are hers (her wish, 5 Dec 2026): text the app or an import wrote in Notes moves once to a hidden importNote
+   (bank lines, balance checks, "Where: Outdoors", import remarks, summaries from the inbox), how-tos of exercises
+   move to How to do it, summaries of recipes to Summary. Her own sentences stay. */
+const AUTO_NOTE = [/indyx|\bnotion\b|ge[iï]mporteerd|\bimported\b|\bvideo ?\d|uit (de )?video|from (the |a |your )?video|laatst gedragen/i, /^(Adjusted by|Balance adjustment|First (confirmed )?balance|From \w+ CSV)/i,
+  /^Where: /, /^Life › /, /^From the deals of the week/, /^Moving list$/, /^Already bought for the move$/, /^Suggested by Skin analysis$/, /^From your inspiration/, /^Rest day: /, /^You often buy/, /^1 month of repeats$/, /^Was in Admin ideas as/];
+const BANK_NOTE = /Kaartnr|Valutadatum|Omschrijving:|^Naam: |IBAN:|Transactie:|Betaalautomaat|Apple Pay|Machtiging|Incassant/i;
+async function cleanAutoNotes() {
+  if (C.prefs().notesClean2) return;
+  const fromInbox = new Map(); for (const r of recs('inbox')) if (r.made && r.draft?.notes) fromInbox.set(r.made, String(r.draft.notes).trim());
+  const rows = [];
+  for (const r of L.all) {
+    const n = typeof r.notes === 'string' ? r.notes.trim() : ''; if (!n) continue;
+    const K = KINDS[r.kind], keys = new Set((K?.fields || []).map(f => f.k)); let keep = n, auto = '', patch = {};
+    if (['ftx', 'fincome', 'fchecks', 'fpaid'].includes(r.kind) && BANK_NOTE.test(n)) { auto = n; keep = ''; }
+    else if (r.kind === 'exercises' && !r.how && !r.notesMine) { patch.how = n; keep = ''; }
+    else {
+      const inb = fromInbox.get(r.id); if (inb && keep.includes(inb)) { keep = keep.replace(inb, '').trim(); if (keys.has('summary') && !r.summary) patch.summary = inb; else auto = inb; }
+      const parts = keep.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean), out = parts.filter(x => AUTO_NOTE.some(re => re.test(x)));
+      if (out.length) { keep = parts.filter(x => !out.includes(x)).join('\n'); auto = [auto, ...out].filter(Boolean).join(' '); }
+    }
+    if (keep === n) continue;
+    rows.push({ id: r.id, kind: r.kind, data: { ...dataOf(r), ...patch, notes: keep, ...(auto ? { importNote: [r.importNote, auto].filter(Boolean).join(' ') } : {}) } });
+  }
+  if (rows.length) await putMany(rows, null, `Cleared ${rows.length} notes the app wrote`);
+  await C.savePrefs({ notesClean2: true });
+}
 async function load() {
   const rows = [];
   for (let from = 0; ; from += 1000) {
@@ -2657,6 +2683,7 @@ async function load() {
   comboMigrate().catch(console.error);
   stylingHairFix().catch(console.error);
   srcAuto().catch(console.error);
+  setTimeout(() => cleanAutoNotes().catch(console.error), 2500);
   setTimeout(() => widgetSave().catch(console.error), 4000);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
@@ -3633,7 +3660,8 @@ function inboxRows(r, target, now, made = new Map()) {
   const d = { ...(r.draft || {}) }, name = d.name || r.title || hostOf(r.url) || 'Link';
   const keys = new Set(K.fields.map(f => f.k)), urlKey = K.fields.find(f => f.type === 'url')?.k, photoKey = K.fields.find(f => f.type === 'photo')?.k;
   const data = { created: now, ...(INBOX_EXTRA[target]?.() || {}) };
-  for (const [k, v] of Object.entries(d)) if (keys.has(k) && K.fields.find(f => f.k === k).type !== 'rel' && v !== '' && v != null) data[k] = Array.isArray(v) && K.fields.find(f => f.k === k).type === 'long' ? v.join('\n') : v;
+  for (const [k, v] of Object.entries(d)) if (keys.has(k) && k !== 'notes' && K.fields.find(f => f.k === k).type !== 'rel' && v !== '' && v != null) data[k] = Array.isArray(v) && K.fields.find(f => f.k === k).type === 'long' ? v.join('\n') : v;
+  if (d.notes) { const sk = ['summary', 'about', 'desc'].find(k => keys.has(k) && !data[k]); if (sk) data[sk] = String(d.notes); else data.importNote = String(d.notes); }
   data.name = name; if (urlKey && !data[urlKey]) data[urlKey] = r.url || d.url || ''; if (photoKey && !data[photoKey] && (d.photo || r.photo)) data[photoKey] = d.photo || r.photo;
   const noteKey = keys.has('notes') ? 'notes' : keys.has('why') ? 'why' : keys.has('desc') ? 'desc' : '';
   if (noteKey && r.note && !String(data[noteKey] || '').includes(r.note)) data[noteKey] = [data[noteKey], r.note].filter(Boolean).join('\n');
@@ -5487,7 +5515,7 @@ async function dealsAct(act, k, i) {
     const slot = { dinners: 'Dinner', lunches: 'Lunch', breakfasts: 'Breakfast', snacks: 'Snack', drinks: 'Snack', quit: 'Snack' }[k], n = k === 'dinners' ? (num(m.days) || 2) : ['snacks', 'drinks', 'quit'].includes(k) ? 1 : (num(m.days) || 2);
     const taken = new Set(recs('meals').filter(x => x.slot === slot || (x.away && slot === 'Dinner')).map(x => x.date)), dates = [];
     for (let d = today(), j = 0; dates.length < n && j < 21; j++, d = addDays(d, 1)) if (!taken.has(d) && (k !== 'lunches' || ![0, 6].includes(fromISO(d).getDay()))) dates.push(d);
-    const rows = dates.map(date => ({ id: C.uuid(), kind: 'meals', data: { date, slot, ...(m.recipe && L.byId[m.recipe] ? { recipe: m.recipe } : { what: m.name || 'Recipe' }), notes: 'From the deals of the week', created: Date.now() } }));
+    const rows = dates.map(date => ({ id: C.uuid(), kind: 'meals', data: { date, slot, ...(m.recipe && L.byId[m.recipe] ? { recipe: m.recipe } : { what: m.name || 'Recipe' }), importNote: 'From the deals of the week', created: Date.now() } }));
     try { await putMany(rows, null, `Planned ${m.name || 'a recipe'} for ${plural(rows.length, 'day')}`); C.toast(`In your meal plan: ${dates.map(d => shortDate(d)).join(', ')}`); } catch { C.toast('Could not save. Try again.'); }
   }
 }
@@ -6538,7 +6566,7 @@ function fCheckSheet() {
     for (const inp of sh.querySelectorAll('[data-acc]')) {
       const v = num(inp.value.replace(/[\s€]/g, '').replace(',', '.')); if (v == null) continue;
       const a = L.byId[inp.dataset.acc], b = fBalance(a);
-      if (b == null || Math.abs(v - b) > 0.004) jobs.push(create('fchecks', { account: a.id, amount: v, at: today(), notes: b == null ? 'First balance' : `Adjusted by ${fSigned(v - b)}` }));
+      if (b == null || Math.abs(v - b) > 0.004) jobs.push(create('fchecks', { account: a.id, amount: v, at: today(), importNote: b == null ? 'First balance' : `Adjusted by ${fSigned(v - b)}` }));
     }
     for (const inp of sh.querySelectorAll('[data-card]')) {
       const v = num(inp.value.replace(/[\s€−-]/g, '').replace(',', '.')); if (v == null) continue;
@@ -10282,7 +10310,7 @@ async function invBuy(id, optId) {
   for (const x of invOpts(r.id)) if (!o || x.id !== o.id) rows.push({ id: x.id, kind: 'invopts', data: { ...dataOf(x), archived: true } });
   if (o) rows.push({ id: o.id, kind: 'invopts', data: { ...dataOf(o), chosenFor: true, archived: false } });
   if (paid) {
-    rows.push({ id: C.uuid(), kind: 'ftx', data: { name: r.name + (o?.shop ? ' · ' + o.shop : ''), amount: paid, date: d, account: fMainAcc()?.id, tags: ['verhuizen'], notes: 'Moving list', created: Date.now() } });
+    rows.push({ id: C.uuid(), kind: 'ftx', data: { name: r.name + (o?.shop ? ' · ' + o.shop : ''), amount: paid, date: d, account: fMainAcc()?.id, tags: ['verhuizen'], importNote: 'Moving list', created: Date.now() } });
     const g = moveGoal(); if (g && num(g.saved)) rows.push({ id: g.id, kind: 'fgoals', data: { ...dataOf(g), saved: Math.max(0, Math.round((num(g.saved) - paid) * 100) / 100) } });
   }
   for (const x of rows) for (const k of Object.keys(x.data)) if (x.data[k] == null) delete x.data[k];
@@ -12088,6 +12116,7 @@ function viewRecord(r) {
     ${story}${r.kind === 'fbills' && r.dayMode === 'varies' ? `<div class="rvbest"><p class="bestsub">When it goes out · app estimate</p>${billEstHTML({ ...dataOf(r), _bid: r.id })}</div>` : ''}
     ${rest.length ? `<dl class="rvlist">${rest.map(([f, v]) => `<div><dt>${esc(f.label)}${estNote(r, f.k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     ${r.notes ? `<p class="rvnotes">${esc(r.notes)}</p>` : ''}
+    ${r.importNote && !/^(ftx|fincome|fchecks|fpaid)$/.test(r.kind) ? `<p class="rvauto"><small>About</small>${esc(r.importNote)}</p>` : ''}
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
     foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${r.kind === 'ideas' ? `<button class="btn" data-idea2soc="${r.id}">💡 To Social</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
@@ -13691,7 +13720,7 @@ function foodGoPanel(wrap = panel) {
     ${s.often.slice(0, 3).map(o => { const r = rec(o.w); return `<div class="supprow"><span class="suppmain"><b>${esc(o.w)} · bought ${o.n}× in 2 months</b><span>${r ? `You have “${esc(titleOf(r))}”: make it in a batch on Sunday for 3 lunches.` : 'Make it at home: it goes to your recipes to try, with a meal prep tip.'}</span></span>
       <span class="advbtns">${r ? `<button type="button" class="btn small primary" data-act="open" data-id="${r.id}">Open</button>` : `<button type="button" class="btn small primary" data-gohome="${esc(o.w)}">Try at home</button>`}</span></div>`; }).join('')}`);
 }
-document.addEventListener('click', e => { const b = e.target.closest?.('[data-gohome]'); if (!b || !C) return; const w = b.dataset.gohome; create('recipes', { name: w, totry: true, notes: 'You often buy this. Make a batch on Sunday for 3 lunches: it keeps 3 days in the fridge.' }).then(() => C.toast('Added to recipes to try')).catch(() => C.toast('Could not save. Try again.')); });
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-gohome]'); if (!b || !C) return; const w = b.dataset.gohome; create('recipes', { name: w, totry: true, importNote: 'You often buy this. Make a batch on Sunday for 3 lunches: it keeps 3 days in the fridge.' }).then(() => C.toast('Added to recipes to try')).catch(() => C.toast('Could not save. Try again.')); });
 /* eating out from a purchase (DESIGN: Eating out from a purchase): a purchase at a food place asks what you ate,
    with your usual there one tap away, earlier dishes, the place's menu when the night round found it, or your own words.
    It becomes a meal in your food log (away, place, amount paid, calories when known), linked both ways (meal.tx, ftx.eatMeal). */
@@ -14253,7 +14282,7 @@ document.addEventListener('click', async e => {
     case 'invstart': invStart(); break;
     case 'discstart': discStart(); break;
     case 'affmanage': C.affirmManage?.(); break;
-    case 'invhave': openEditor('inventory', null, { status: 'Gekocht', bought: today(), notes: 'Already bought for the move' }); break;
+    case 'invhave': openEditor('inventory', null, { status: 'Gekocht', bought: today() }); break;
     case 'movegoal': moveGoalSync(); break;
     case 'nl': nlToggle(d.v); break;
     case 'nlstep': nlStep(d.v, Number(d.d)); break;
@@ -14446,7 +14475,7 @@ function fEveryList() {
   const rows = [...(mode !== 'in' ? recs('ftx').map(x => ({ x, out: true })) : []), ...(mode !== 'out' ? recs('fincome').map(x => ({ x, out: false })) : [])]
     // a pot move ("Rent: out of Rent") sits next to the purchase it paid for: only under Both
     .filter(({ x }) => mode === 'both' || !x.potFor)
-    .filter(({ x }) => !words.length || words.every(w => norm([x.name, x.notes, relName(x.category), relName(x.account), num(x.amount)?.toFixed(2), String(num(x.amount) || '').replace('.', ',')].join(' ')).includes(w)))
+    .filter(({ x }) => !words.length || words.every(w => norm([x.name, x.notes, x.importNote, relName(x.category), relName(x.account), num(x.amount)?.toFixed(2), String(num(x.amount) || '').replace('.', ',')].join(' ')).includes(w)))
     .sort((a, b) => (b.x.date + String(fSeq(b.x)).padStart(15, '0')).localeCompare(a.x.date + String(fSeq(a.x)).padStart(15, '0'))).slice(0, L.everyLim || 50);
   const groups = new Map(); for (const r of rows) { if (!groups.has(r.x.date)) groups.set(r.x.date, []); groups.get(r.x.date).push(r); }
   return [...groups].map(([d, rs]) => `<div class="mdayhead"><b>${esc(fromISO(d).toLocaleDateString('en-GB', { weekday: 'long', month: 'long', day: 'numeric' }))}</b></div><div class="lrows">${rs.map(r => row(r.x)).join('')}</div>`).join('')
@@ -15475,7 +15504,7 @@ async function fCsvImport(file) {
       const learned = name => { const n = norm(name); return recs('ftx').filter(x => norm(x.name) === n && x.category).sort((a, c) => (c.date || '').localeCompare(a.date || ''))[0]?.category || ''; };
       const payName = new Set(recs('fincome').filter(i => i.type === 'Pay').map(i => norm(i.name)));
       chrono.forEach((r, k) => {
-        const common = { date: r.date, amount: r.amount, account: r.acc, seq: base + k, bankRef: r.ref, source: bank + ' CSV', notes: r.desc ? r.desc.slice(0, 240) : '', created: base + k, ...(r.transfer ? { transfer: true } : {}) };
+        const common = { date: r.date, amount: r.amount, account: r.acc, seq: base + k, bankRef: r.ref, source: bank + ' CSV', importNote: r.desc ? r.desc.slice(0, 240) : '', created: base + k, ...(r.transfer ? { transfer: true } : {}) };
         if (r.out) { const rule = ruleFor(r.name); recsOut.push({ id: C.uuid(), kind: 'ftx', data: { ...common, name: rule?.rename || r.name, category: rule?.category || learned(r.name), ...(rule?.debt && !r.transfer ? { debt: rule.debt } : {}) } }); }
         else recsOut.push({ id: C.uuid(), kind: 'fincome', data: { ...common, name: r.name, type: payName.has(norm(r.name)) ? 'Pay' : 'Other', confirmed: true } });
       });
@@ -15483,7 +15512,7 @@ async function fCsvImport(file) {
       for (const o of owns) {
         const mine = rows.filter(r => r.own === o && r.bal != null); if (!mine.length) continue;
         const desc = rows[0].date > rows[rows.length - 1].date, last = mine.reduce((a, c) => c.date > a.date || (c.date === a.date && (desc ? c.i < a.i : c.i > a.i)) ? c : a);
-        recsOut.push({ id: C.uuid(), kind: 'fchecks', data: { account: pick[o], amount: last.bal, at: last.date, seq: base + chrono.length + 1, notes: `From ${bank} CSV`, created: base + chrono.length + 1 } });
+        recsOut.push({ id: C.uuid(), kind: 'fchecks', data: { account: pick[o], amount: last.bal, at: last.date, seq: base + chrono.length + 1, importNote: `From ${bank} CSV`, created: base + chrono.length + 1 } });
       }
       for (const pt of p.patch) { const x = L.byId[pt.id]; if (x) recsOut.push({ id: x.id, kind: 'ftx', data: { ...dataOf(x), bankRef: pt.ref } }); }
       // varying repeats: the bank line gives the real amount; a payment that is already there gets it, otherwise the repeat is paid now
@@ -15995,7 +16024,7 @@ function admYearSheet() {
 const ADM_TRIAL = /\b(trial|free month|proef|proefperiode|proefabonnement|gratis maand|maand gratis|eerste maand gratis|probeer)/i;
 function admTrialSugs() {
   const t = today(), bills = recs('fbills').map(b => norm(b.name));
-  return recs('ftx').filter(x => !x.notTrial && x.date >= addDays(t, -45) && ADM_TRIAL.test([x.name, x.notes, ...[].concat(x.items || []).map(e => e.n)].join(' ')))
+  return recs('ftx').filter(x => !x.notTrial && x.date >= addDays(t, -45) && ADM_TRIAL.test([x.name, x.notes, x.importNote, ...[].concat(x.items || []).map(e => e.n)].join(' ')))
     .map(x => ({ x, name: String(x.name || 'Subscription').replace(ADM_TRIAL, '').replace(/[-·:()]+\s*$/, '').trim() || 'Subscription' }))
     .filter(s => !bills.some(n => n && (n.includes(norm(s.name).split(' ')[0]) || norm(s.name).includes(n))));
 }
@@ -18612,7 +18641,7 @@ function planToday(host) {
 }
 async function bufferGoal() {
   const f = Math.round(fixedMonthly()); if (!f) return C.toast('Add your repeats under Finance › Spending › Repeats first');
-  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, notes: '1 month of repeats' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
+  try { await create('fgoals', { name: 'Buffer', target: f, saved: 0, importNote: '1 month of repeats' }); C.toast(`Buffer goal of ${eur(f)} is in Finance`); } catch { C.toast('Could not save.'); }
 }
 /* Life › Week: the Sunday reset */
 const RESET = [['prep', 'Meal prep for the week', 'kitchen/deals'], ['laundry', 'Laundry (when the basket is full)', ''], ['tidy', 'Tidying and chores for the week', 'home/chores'], ['fridge', 'Check the fridge and freezer', 'kitchen/pantry'], ['outfits', 'Plan outfits for the week', 'calendar'], ['train', 'Plan workouts (3)', 'fit/library'], ['content', 'Plan content for the week', 'social/plan'], ['away', 'Evenings you don\'t cook', 'kitchen/deals'], ['money', 'Check money and transfer', 'money/today']];
@@ -19327,7 +19356,7 @@ function skinAnalysis(host) {
   if (host.dataset.skawired) return; host.dataset.skawired = '1';
   host.addEventListener('click', async e => {
     const b = e.target.closest('[data-skwish]'); if (!b) return;
-    try { await create('beauty', { name: b.dataset.skwish, type: 'Face', wish: true, url: b.dataset.u || undefined, notes: 'Suggested by Skin analysis' }); C.toast('On your beauty wishlist'); b.remove(); } catch { C.toast('Could not save. Try again.'); }
+    try { await create('beauty', { name: b.dataset.skwish, type: 'Face', wish: true, url: b.dataset.u || undefined, importNote: 'Suggested by Skin analysis' }); C.toast('On your beauty wishlist'); b.remove(); } catch { C.toast('Could not save. Try again.'); }
   });
 }
 /* darker skin (Fitzpatrick IV to VI): irritation and sun leave dark marks that last for months, so the checks are about
@@ -21019,7 +21048,7 @@ function readyGate(d, go, wo) {
     if (ready.pick === 'rest') {
       const w = wo || recs('workouts').find(x => x.date === d && !x.done);
       try { if (w) await save(w, { ready });
-        if (!L.all.some(x => x.kind === 'workouts' && x.date === d && x.rest20)) await create('workouts', { date: d, type: 'Walk', minutes: '15', name: '20-minute walk or stretch', notes: 'Rest day: an easy walk or a stretch helps you recover.', sug: true, done: false, rest20: true, ready });
+        if (!L.all.some(x => x.kind === 'workouts' && x.date === d && x.rest20)) await create('workouts', { date: d, type: 'Walk', minutes: '15', name: '20-minute walk or stretch', importNote: 'Rest day: an easy walk or a stretch helps you recover.', sug: true, done: false, rest20: true, ready });
       } catch (err) { console.error(err); }
       C.toast('😌 Rest today. A 20-minute walk or stretch is suggested on Today.'); C.render(); return;
     }
@@ -22811,7 +22840,7 @@ async function nxPlan(r) {
   const last = lastNailSet(), due = last ? addDays(last.date, nailFillDays()) : null; let d = due && due > t ? due : addDays(t, 1);
   for (let k = 0; k < 14 && rtnOn(d, true).some(o => o.r.area === 'Nails'); k++) d = addDays(d, 1);
   const id = rt ? await create('rplan', { routine: rt.id, dates: [d], time: '', sug: true, inspo: r.id, created: Date.now() })
-    : await create('nroutines', { name: titleOf(r) + ' set', emoji: '💅', parts: (nr?.parts || NPARTS.map(p => p[0])), sug: true, fromInspo: r.id, plannedFor: d, notes: 'From your inspiration ' + titleOf(r) });
+    : await create('nroutines', { name: titleOf(r) + ' set', emoji: '💅', parts: (nr?.parts || NPARTS.map(p => p[0])), sug: true, fromInspo: r.id, plannedFor: d, importNote: 'From your inspiration ' + titleOf(r) });
   await save(L.byId[r.id], { nxPlan: { id, date: d } });
   C.toast(`✨ Suggested for ${dayName(d)} ${shortDate(d)}. Nothing is planned until you accept it.`);
 }
