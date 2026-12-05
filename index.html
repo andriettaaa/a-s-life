@@ -400,6 +400,33 @@ body.side.folded > .secwrap { position: sticky; top: 0; z-index: 15; background:
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; }
 @media (max-width: 640px) { .detail { grid-template-columns: 1fr; } }
 .detail .stage { border-radius: var(--r); }
+/* more photos of one piece: a swipeable gallery with a label pill, dots and thumbnails; the main photo stays first */
+.xg { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.xg .stage { padding: 0; }
+.xgtrack { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.xgtrack::-webkit-scrollbar { display: none; }
+.xgslide { flex: 0 0 100%; position: relative; scroll-snap-align: center; }
+.xg .stage .xgslide img { inset: 12px; }
+.xpill { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: #fff; color: #1d1a17; font-size: 12px; font-weight: 600; line-height: 1; padding: 6px 10px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.12); pointer-events: none; }
+.xgdots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 5px; z-index: 2; pointer-events: none; }
+.xgdots i { width: 6px; height: 6px; border-radius: 999px; background: var(--ink); opacity: .25; transition: width .2s, opacity .2s; }
+.xgdots i.on { width: 16px; opacity: .85; }
+.xgthumbs, .xprow { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.xgthumbs button { flex: 0 0 auto; width: 56px; aspect-ratio: 4 / 5; border-radius: 10px; border: 1px solid var(--line); background: var(--stage); padding: 3px; display: grid; place-items: center; cursor: pointer; }
+.xgthumbs button img { width: 100%; height: 100%; object-fit: contain; }
+.xgthumbs button[aria-pressed="true"] { border: 2px solid var(--accent); }
+.xpwrap { display: grid; gap: 6px; margin-top: 10px; }
+.xptile { flex: 0 0 auto; width: 84px; aspect-ratio: 4 / 5; border-radius: 12px; border: 1px solid var(--line); background: var(--stage); position: relative; padding: 4px; cursor: pointer; overflow: hidden; color: var(--ink); font: inherit; }
+.xptile img { width: 100%; height: 100%; object-fit: contain; }
+.xptile[aria-pressed="true"] { border: 2px solid var(--accent); }
+.xptile .xpill { left: 5px; bottom: 5px; font-size: 10.5px; padding: 4px 7px; }
+.xpmain { position: absolute; left: 5px; top: 5px; z-index: 2; background: var(--accent); color: var(--accent-ink, #fff); font-size: 9.5px; font-weight: 700; letter-spacing: .06em; padding: 3px 6px; border-radius: 6px; }
+.xpadd { border: 1.5px dashed var(--accent); background: var(--surface); display: grid; place-items: center; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--accent); line-height: 1.25; }
+.xpadd b { display: block; font-size: 18px; }
+.xpsheet { display: grid; gap: 14px; }
+.xpsheet .xpbig { aspect-ratio: 4 / 5; max-height: 240px; margin: 0 auto; border-radius: 14px; background: var(--stage); padding: 8px; }
+.xpsheet .xpbig img { width: 100%; height: 100%; object-fit: contain; }
+.xpacts { display: flex; gap: 8px; flex-wrap: wrap; }
 .tagrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--tag); color: var(--tag-ink); border-radius: 10px; padding: 10px 12px; gap: 8px; }
 .tagrow div { min-width: 0; }
 .priceline { margin: -6px 0 0; font-size: 14px; color: var(--muted); }
@@ -4887,6 +4914,22 @@ function openCategories() {
 }
 
 /* ---------- item detail ---------- */
+// all photos of a piece: the main photo (the clean packshot) first, then her extra photos with a label
+const XLABELS = ['Front', 'Back', 'Side', 'Detail', 'On me', 'Label'];
+const xPhotos = it => [...(it.photo ? [{ path: it.photo, label: it.photoLabel || '' }] : []), ...(Array.isArray(it.photos) ? it.photos : []).filter(p => p && p.path)];
+function xgHTML(cur) {
+  const ps = xPhotos(cur);
+  if (ps.length < 2) return `<div class="stage">${cur.photo ? pimg(cur.photo, cur.name) : PH}</div>`;
+  return `<div class="xg"><div class="stage"><div class="xgtrack">${ps.map((p, i) => `<div class="xgslide">${pimg(p.path, cur.name, i ? 'loading="lazy"' : '')}${p.label ? `<span class="xpill">${esc(p.label)}</span>` : ''}</div>`).join('')}</div>
+    <div class="xgdots">${ps.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>
+    <div class="xgthumbs">${ps.map((p, i) => `<button type="button" data-xg="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}${p.label ? ', ' + esc(p.label) : ''}">${pimg(p.path, '', 'loading="lazy"')}</button>`).join('')}</div></div>`;
+}
+// swipe is native scroll-snap; dots and thumbnails follow the scroll, a tapped thumbnail scrolls there
+function xgWire(sh) {
+  const sync = tr => { const g = tr.closest('.xg'), i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); g.querySelectorAll('.xgdots i').forEach((d, k) => d.classList.toggle('on', k === i)); g.querySelectorAll('[data-xg]').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); };
+  sh.addEventListener('scroll', e => { if (e.target.classList?.contains('xgtrack')) sync(e.target); }, true);
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-xg]'); if (!b) return; const tr = b.closest('.xg').querySelector('.xgtrack'); tr.scrollTo({ left: tr.clientWidth * +b.dataset.xg, behavior: 'smooth' }); });
+}
 function openItem(id) {
   const it = S.byId[id]; if (!it) return;
   const wish = isWishAll(it), view = wish ? 'wishlist' : 'closet';
@@ -4928,7 +4971,7 @@ function openItem(id) {
       : [cur.price > 0 ? `Paid ${eur(cur.price)}` : '', c != null ? `${eur(c)} per wear` : ''].filter(Boolean).join(' · ');
     const care = careTags(cur);
     $('#itemBody', sh).innerHTML = `<div class="detail">
-      <div class="stage">${cur.photo ? pimg(cur.photo, cur.name) : PH}</div>
+      ${xgHTML(cur)}
       <div style="display:grid;gap:14px;align-content:start;min-width:0">
         <div><h2 style="font-size:24px">${esc(cur.name || 'Untitled piece')}</h2><span class="muted">${cur.brand ? fchip('brand', cur.brand) + ' · ' : ''}${cur.model ? fchip('model', cur.model) + ' · ' : ''}${cur.where && cur.where !== 'In de kast' ? `<b class="wheretag">${esc(cur.where)}${cur.where === 'Uitgeleend' && cur.loanTo ? ' to ' + esc(cur.loanTo) : ''}${cur.whereSince ? ' · since ' + esc(fromISO(cur.whereSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</b> · ` : ''}${cur.sub ? fchip('sub', cur.sub) : esc(cur.cat || '')}${inCloset(cur) || wish ? '' : ` · <b>${cur.status === 'sold' ? 'Sold' : 'Donated'}</b>`}</span></div>
         ${(() => { if (!cur.model) return ''; const same = S.items.filter(i => i.id !== cur.id && i.model && norm(i.model) === norm(cur.model) && norm(i.brand) === norm(cur.brand) && !isInbox(i)); return same.length ? `<div class="samemodel"><span class="lbl">Same model, other colours (${same.length + 1} in total)</span><div class="samerow">${same.map(i => `<button class="sameit" data-item="${esc(i.id)}" title="${esc(i.name || '')}">${i.photo ? pimg(i.photo, '', 'loading="lazy"') : '<span></span>'}<small>${esc((i.colors || []).join(', ') || i.name || '')}</small></button>`).join('')}</div></div>` : ''; })()}
@@ -4968,7 +5011,7 @@ function openItem(id) {
       </div></div>`;
     if (!G.mode) drawGone();
   };
-  draw(); S.sheetRefresh = draw;
+  draw(); S.sheetRefresh = draw; xgWire(sh);
   sh.addEventListener('click', async e => {
     const sm = e.target.closest(".sameit[data-item]"); if (sm) { closeSheet(); return openItem(sm.dataset.item); }
     const og = e.target.closest('[data-goout]'); if (og) return openOutfit(og.dataset.goout);
@@ -5004,7 +5047,7 @@ function openItem(id) {
     }
     if (a === 'delyes') {
       const cur = S.byId[id];
-      try { await DB.del('items', id); deletePhoto(cur?.photo); closeSheet(); toast('Piece deleted'); }
+      try { await DB.del('items', id); deletePhoto(cur?.photo); (cur?.photos || []).forEach(x => deletePhoto(x?.path)); closeSheet(); toast('Piece deleted'); }
       catch (err) { saveErr(err, 'Could not delete. Try again.'); }
     }
   });
@@ -5167,6 +5210,7 @@ function openEditor(id, opts = {}) {
       ${review && (it.candidates || []).length > 1 ? `<div><span class="lbl">Shop photos · tap the one that shows just the item</span><div class="cands" id="cands"></div></div>` : ''}
       ${!id && !review ? `<div class="clquick"><div class="cllink"><input id="f-quicklink" type="url" inputmode="url" placeholder="🔗 Paste a product link" autocomplete="off"><button type="button" class="btn small primary" data-quicklink>Fill in</button></div><p class="muted">Photo, brand, colour and price fill in from the shop page.</p>${opts.preset ? '' : '<button type="button" class="btn small" data-wizard>🪄 Step by step instead</button>'}</div>` : ''}
       <div id="photoArea"></div>
+      <div id="xpRow"></div>
       <div id="pchips" class="pchips"></div>
       <h3 style="font-size:17px">Details</h3>
       <div class="form">
@@ -5361,6 +5405,7 @@ function openEditor(id, opts = {}) {
     const fresh = typeof src !== 'string';
     if (fresh) PE.changed = true;
     peUI(photoArea, showPicker);
+    setTimeout(() => { try { drawXP(); } catch { /* row not built yet */ } }, 60);
     if ((fresh || autoCut) && !peHasAlpha()) { peAuto(); if (shot) { keepMainPiece(); peDraw(); } }
     if (shot) $('.tip', photoArea).textContent = 'Cut out of your screenshot automatically. Not right? Tap Original, or crop the screenshot in Photos and share it again.';
     else if (autoCut) $('.tip', photoArea).textContent = 'Background removed automatically from the shop photo. Tap Original to keep it as it was.';
@@ -5373,6 +5418,47 @@ function openEditor(id, opts = {}) {
   });
   if (it.photo) loadPhoto(photoURL(it.photo), review || buying, review && !!it.shot && it.photo === it.shot); else showPicker();
   drawPChips(); $('#f-cat', sh)?.addEventListener('change', drawPChips);
+  // more photos: the main photo stays the clean packshot; extra photos (back, detail, on me) may be her own
+  const XP = { list: (Array.isArray(it.photos) ? it.photos : []).filter(p => p && p.path).map(p => ({ path: p.path, label: p.label || '' })), main: it.photoLabel || '', sel: null };
+  const xpSrc = x => x.url || photoURL(x.path);
+  const xpMainSrc = () => { try { if (PE.cur && PE.changed && PE.canvas) { const c = document.createElement('canvas'), k = 200 / Math.max(PE.canvas.width, PE.canvas.height); c.width = Math.max(1, Math.round(PE.canvas.width * k)); c.height = Math.max(1, Math.round(PE.canvas.height * k)); c.getContext('2d').drawImage(PE.canvas, 0, 0, c.width, c.height); return c.toDataURL('image/png'); } } catch { /* falls back to the saved photo */ } return it.photo ? photoURL(it.photo) : ''; };
+  const drawXP = () => {
+    const el = $('#xpRow', sh); if (!el) return;
+    const ms = xpMainSrc(), sel = XP.sel, cur = sel === 'main' ? { label: XP.main } : sel != null ? XP.list[sel] : null;
+    el.innerHTML = `<div class="xpwrap"><span class="lbl">Photos · the first is the main photo in your closet</span><div class="xprow">
+      ${ms ? `<button type="button" class="xptile" data-xp="main" aria-pressed="${sel === 'main'}"><span class="xpmain">MAIN</span><img src="${esc(ms)}" alt="Main photo">${XP.main ? `<span class="xpill">${esc(XP.main)}</span>` : ''}</button>` : ''}
+      ${XP.list.map((x, i) => `<button type="button" class="xptile" data-xp="${i}" aria-pressed="${sel === i}"><img src="${esc(xpSrc(x))}" alt="Photo ${i + 2}" loading="lazy">${x.label ? `<span class="xpill">${esc(x.label)}</span>` : ''}</button>`).join('')}
+      <label class="xptile xpadd"><input type="file" class="vh" id="xpFile" accept="image/*" multiple><span><b>+</b>Add photo</span></label></div>
+      ${cur ? `<div class="xpacts" role="group" aria-label="Label">${XLABELS.map(l => `<button type="button" class="chip" data-xplab="${esc(l)}" aria-pressed="${cur.label === l}">${esc(l)}</button>`).join('')}</div>
+      <div class="xpacts">${sel !== 'main' ? `<button type="button" class="btn small" data-xpact="main">Make main</button><button type="button" class="btn small danger" data-xpact="rm">Remove</button>` : ''}<button type="button" class="btn small" data-xpact="done">Done</button></div>` : `<p class="muted" style="margin:0;font-size:13px">Tap a photo to label it, make it the main one or remove it.</p>`}</div>`;
+  };
+  $('#xpRow', sh).addEventListener('change', e => {
+    if (e.target.id !== 'xpFile') return;
+    for (const f of e.target.files || []) if (/^image\//.test(f.type) || !f.type) XP.list.push({ file: f, url: URL.createObjectURL(f), label: '' });
+    drawXP();
+  });
+  $('#xpRow', sh).addEventListener('click', async e => {
+    const t = e.target.closest('[data-xp]');
+    if (t) { const v = t.dataset.xp === 'main' ? 'main' : +t.dataset.xp; XP.sel = XP.sel === v ? null : v; drawXP(); return; }
+    const lb = e.target.closest('[data-xplab]');
+    if (lb) { const l = lb.dataset.xplab; if (XP.sel === 'main') XP.main = XP.main === l ? '' : l; else if (XP.list[XP.sel]) { const x = XP.list[XP.sel]; x.label = x.label === l ? '' : l; } drawXP(); return; }
+    const a = e.target.closest('[data-xpact]')?.dataset.xpact; if (!a) return;
+    if (a === 'done') XP.sel = null;
+    if (a === 'rm' && XP.sel !== 'main') { XP.list.splice(XP.sel, 1); XP.sel = null; }
+    if (a === 'main' && XP.sel !== 'main') {
+      const i = XP.sel, x = XP.list[i];
+      // the old main photo moves into the extras (an unsaved, edited main photo goes along as a file)
+      let old = null;
+      if (PE.cur && PE.changed) { try { const b = await peExport(); old = { file: b, url: URL.createObjectURL(b), label: XP.main }; } catch (err) { console.error(err); } }
+      else if (it.photo) old = { path: it.photo, label: XP.main };
+      if (old) XP.list[i] = old; else XP.list.splice(i, 1);
+      XP.main = x.label || ''; XP.sel = null;
+      if (x.path) { it.photo = x.path; PE.changed = false; await loadPhoto(photoURL(x.path)); }
+      else { it.photo = ''; await loadPhoto(x.file); }
+    }
+    drawXP();
+  });
+  drawXP();
 
   const num = sel => { const el = $(sel, sh); if (!el) return null; const v = el.value.trim().replace(/[\s€]/g, '').replace(',', '.'); return v ? Number(v) || 0 : null; };
   const save = async asWish => {
@@ -5402,6 +5488,9 @@ function openEditor(id, opts = {}) {
       const oldPhoto = it.photo;
       if (PE.cur && PE.changed) { st.textContent = 'Uploading photo…'; doc.photo = await uploadPhoto(await peExport()); }
       { const rf = $('#f-rcfile', sh)?.files?.[0]; if (rf) { st.textContent = 'Uploading file…'; doc.receipt = await uploadFile(rf); } }
+      for (const x of XP.list) if (!x.path && x.file) { st.textContent = 'Uploading photos…'; x.path = await uploadPhoto(await photoToJpeg(x.file)); x.file = null; }
+      doc.photos = XP.list.filter(x => x.path).map(x => ({ path: x.path, label: x.label || '' }));
+      doc.photoLabel = doc.photo ? XP.main || '' : '';
       st.textContent = 'Saving…';
       // "cos" and "COS" are the same brand: keep the spelling you used first
       const kb = doc.brand && allBrands().find(b => sameBrand(b.name, doc.brand));
@@ -5409,7 +5498,9 @@ function openEditor(id, opts = {}) {
       const newId = id || uuid();
       await DB.put('items', newId, doc);
       if (doc.brand && !(S.prefs.brands || []).some(b => sameBrand(b, doc.brand))) DB.savePrefs({ brands: [...(S.prefs.brands || []), doc.brand] }).catch(console.error);
-      if (oldPhoto && doc.photo !== oldPhoto) deletePhoto(oldPhoto);
+      const keep = new Set([doc.photo, ...doc.photos.map(x => x.path)]);
+      if (oldPhoto && !keep.has(oldPhoto)) deletePhoto(oldPhoto);
+      (base?.photos || []).forEach(x => { if (x?.path && !keep.has(x.path)) deletePhoto(x.path); });
       (base?.candidates || []).forEach(p => { if (p !== doc.photo && p !== oldPhoto) deletePhoto(p); });
       closeSheet(); toast(status === 'wishlist' ? (id && !review ? 'Saved' : 'On your wishlist') : review || buying || !id ? 'Added to your closet' : 'Saved');
       const next = inboxItems()[0];
