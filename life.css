@@ -4139,7 +4139,10 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .rvauto { margin: 0 18px; color: var(--muted); font-size: 13px; line-height: 1.45; display: grid; gap: 2px; }
 .rvauto small { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
 /* Settings › Arrange: drag groups and tiles (DESIGN.md › Settings arrange) */
-.setarrbar { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.setfindrow { display: flex; gap: 8px; align-items: stretch; }
+.setfindrow > .setfind { flex: 1; min-width: 0; }
+.setfindrow > .setarrbtn { flex: none; align-self: center; margin-bottom: 12px; }
+.setfindrow[hidden] { display: none; }
 .setarr { display: grid; gap: 10px; }
 .setarrhd { display: flex; align-items: center; justify-content: space-between; }
 .setarrlist { background: var(--card, #fffaf5); border-radius: 18px; padding: 4px 10px; }
