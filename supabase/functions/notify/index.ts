@@ -18,13 +18,17 @@ const DEF: Record<string, { on: boolean; time?: string }> = {
 };
 type Rec = Record<string, any> & { id: string; kind: string };
 // AI helpers (Settings › AI helpers): prefs.ai = { on, helpers: [...] }. No prefs.ai at all is the original owner's
-// app: AI on with every helper, and her own fallbacks below (Almere weather, office days, gym days, move month) still apply.
+// app: AI on with every helper. Her own fallbacks below (Almere weather, office days, gym days, move month) follow her project.
 // Anyone with prefs.ai set gets no fallbacks from her life: no place means no weather line, no office days by default.
 const legacy = (prefs: any) => prefs?.ai == null || typeof prefs.ai !== 'object';
+// her own fallbacks follow her project, not her AI choice: they stay when she saves an AI setting herself, and never
+// reach a fork's project (the project ref is public, it is in config.js too)
+const OWNER_PROJECT = (Deno.env.get('SUPABASE_URL') || '').includes('lrmfsuqbewrelpeozneg');
+const mine = (_prefs?: any) => OWNER_PROJECT;
 const aiOn = (prefs: any, key: string) => legacy(prefs) || (prefs.ai.on === true && (!Array.isArray(prefs.ai.helpers) || prefs.ai.helpers.includes(key)));
 // slots that only make sense with an AI helper. fillstep is the owner's own dated fill-in plan ("Let Claude fill in",
-// the night round): it never goes to anyone who has prefs.ai set.
-const AI_SLOTS: Record<string, (prefs: any) => boolean> = { fillstep: prefs => legacy(prefs) && aiOn(prefs, 'fill') };
+// the night round): only on her own project, while her fill helper is on.
+const AI_SLOTS: Record<string, (prefs: any) => boolean> = { fillstep: prefs => mine(prefs) && aiOn(prefs, 'fill') };
 // a notification about exactly one thing opens that thing; about more, the page with all of them
 const openUrl = (page: string, ids: string[]) => { const u = [...new Set(ids.filter(Boolean))]; return u.length === 1 ? `./#${page}?open=${u[0]}` : `./#${page}`; };
 
@@ -100,7 +104,7 @@ function dayPlan(recs: Rec[], today: string, prefs: any): string[] {
 }
 // today's weather (Open-Meteo, no key): '7° · 60% rain' or '' when it can't be fetched.
 // Your city from Settings (prefs.place {name, lat, lon}). Without one: no weather line, except in the original owner's
-// app (no prefs.ai), which keeps Almere as before.
+// app (her own project), which keeps Almere as before.
 async function weatherLine(today: string, place?: any, fallback = false) {
   try {
     const own = place && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon));
@@ -282,7 +286,7 @@ function progress(recs: Rec[], prefs: any, today: string) {
   const mon = weekMon(today), WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const fw = prefs?.fitweek || {}, byName = (re: RegExp) => recs.find(r => r.kind === 'plans' && re.test(String(r.name || '')))?.id || '';
   // her own gym days (Gym C, A, B) as a fallback only in the original owner's app (no prefs.ai)
-  const days = fw.days || (legacy(prefs) ? { Mon: byName(/^Gym C/i), Wed: byName(/^Gym A/i), Fri: byName(/^Gym B/i) } : {});
+  const days = fw.days || (mine(prefs) ? { Mon: byName(/^Gym C/i), Wed: byName(/^Gym A/i), Fri: byName(/^Gym B/i) } : {});
   const planOn = (d: string) => { const w = recs.find(r => r.kind === 'workouts' && r.date === d && !r.skipped && (r.plan || r.type === 'Rest')); return w ? (w.type === 'Rest' ? '' : w.plan) : days[WD[(new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7]] || ''; };
   let first = ''; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (planOn(d)) { first = d; break; } }
   if (first !== today) return null;
@@ -357,7 +361,7 @@ function movelist(recs: Rec[], today: string, prefs: any) {
   const need = open.reduce((n, r) => n + (r.budget != null ? Number(r.budget) : avg(r.id)), 0) + recs.filter(r => r.kind === 'movecosts' && !r.paid).reduce((n, r) => n + (Number(r.budget) || 0), 0);
   const goal = recs.find(r => r.kind === 'fgoals' && /verhuiz/i.test(r.name || '')), saved = Number(goal?.saved) || 0;
   // the month of the move: her 2027-07 only as a fallback in the original owner's app (no prefs.ai); without a month, no saving tip
-  const mm = prefs?.move?.month || (legacy(prefs) ? '2027-07' : '');
+  const mm = prefs?.move?.month || (mine(prefs) ? '2027-07' : '');
   const m = String(mm || today.slice(0, 7)), months = Math.max(1, (Number(m.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(m.slice(5, 7)) - Number(today.slice(5, 7)));
   const first = open.filter(r => ['Eerste week', 'Must-have'].includes(r.priority)).map(r => r.name).slice(0, 4);
   const eur = (n: number) => '€' + Math.round(n).toLocaleString('nl-NL');
@@ -468,7 +472,7 @@ const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function dayTimes(prefs: any, day: string) {
   const c = { wakeOffice: '06:30', wakeHome: '07:30', wakeWeekend: '09:00', sleep: 8, ...(prefs?.day || {}) };
   // office days from Kitchen settings; the original owner's Mon, Tue and Thu only in her own app (no prefs.ai)
-  const office = ((Array.isArray(prefs?.food?.office) ? prefs.food.office : legacy(prefs) ? ['Mon', 'Tue', 'Thu'] : []) as string[]).map(x => String(x).toLowerCase().slice(0, 3));
+  const office = ((Array.isArray(prefs?.food?.office) ? prefs.food.office : mine(prefs) ? ['Mon', 'Tue', 'Thu'] : []) as string[]).map(x => String(x).toLowerCase().slice(0, 3));
   const wake = (d: string) => { const wd = WD[new Date(d + 'T12:00:00Z').getUTCDay()]; return toMins(['sat', 'sun'].includes(wd) ? c.wakeWeekend : office.includes(wd) ? c.wakeOffice : c.wakeHome); };
   const bed = Math.min(wake(addDays(day, 1)) + 1440 - (Number(c.sleep) || 8) * 60, 1470);
   return { wake: wake(day), bed, tomorrowOffice: office.includes(WD[new Date(addDays(day, 1) + 'T12:00:00Z').getUTCDay()]), wakeTomorrow: wake(addDays(day, 1)) };
@@ -657,7 +661,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     if (m && await claim(uid, prepK, now.day)) await send(uid, m);
   }
   if (!full) return 0;
-  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place, legacy(prefs))) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
+  const msgOf = async (recs: Rec[], k: string) => k === 'morning' ? morning(recs, now.day, await outfitToday(uid, now.day), prefs, await weatherLine(now.day, prefs?.place, mine(prefs))) : k === 'evening' ? evening(recs, now.wd, now.day, await outfitToday(uid, addDays(now.day, 1)))
     : k === 'routines' ? routinesMsg(recs, now.day) : k === 'bodycare' ? bodycare(recs, now.day)
     : k === 'bills' ? bills(recs, now.day) : k === 'payday' ? payday(recs, now.day) : k === 'weekahead' ? weekahead(recs, prefs, now.day)
     : k === 'reminders' ? reminders(recs, prefs, now.day) : k === 'content' ? content(recs, now.day) : k === 'socialweek' ? socialweek(recs, now.day) : k === 'skindiary' ? skindiary(recs, now.day) : k === 'progress' ? progress(recs, prefs, now.day) : k === 'period' ? period(recs, now.day) : k === 'sleepask' ? sleepask(recs, now.day) : k === 'freezer' ? freezer(recs, now.day)
