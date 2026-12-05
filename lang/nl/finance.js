@@ -10,7 +10,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'Goals': 'Doelen',
   'Debt': 'Schulden',
   'Debts': 'Schulden',
-  'Insurance': 'Verzekeringen',
+  'Insurance': 'Verzekering',
   'Insurances': 'Verzekeringen',
   'Forecast': 'Vooruitblik',
   'Year': 'Jaar',

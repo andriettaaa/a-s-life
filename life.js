@@ -6935,7 +6935,7 @@ function moneyReviews(host) {
       ${h.parts.map(([n, v, t]) => `<div class="mpart"><p class="mbl"><b>${n}</b><b>${v}<small>/20</small></b></p><span class="lprog"><i style="width:${v * 5}%"></i></span><p class="mmuted">${esc(t)}</p></div>`).join('')}`, `<span class="lnone">based on ${esc(fMonthName(hm, { month: 'long' }))}${isCur ? ', your last full month' : ''}</span>`, 'r-health')}
     ${MP(`${fMonthName(m, { month: 'long' })} in numbers`, `<div class="mpair m3"><p><span>Money in${isCur ? ' so far' : ''}</span><b class="mgood">${fEur0(d.in)}</b></p><p><span>Money out${isCur ? ' so far' : ''}</span><b>${fEur0(d.out)}</b></p><p><span>Difference${isCur ? ' so far' : ''}</span><b>${fSigned(d.in - d.out).replace(/\.00$/, '')}</b></p></div>
       ${toCome ? `<p class="mmuted">${esc(toCome)}</p>` : ''}
-      <div class="mio"><span>In</span><i style="width:${(100 * d.in / maxIO).toFixed(1)}%;background:var(--c5)"></i><span>Out</span><i style="width:${(100 * d.out / maxIO).toFixed(1)}%;background:var(--danger)"></i></div>
+      <div class="mio"><span>In</span><i style="width:${(100 * d.in / maxIO).toFixed(1)}%;background:var(--c5)"></i><span>${tl('Out', 'Uit')}</span><i style="width:${(100 * d.out / maxIO).toFixed(1)}%;background:var(--danger)"></i></div>
       <div class="mfacts">${most ? `<p><span>🏆 Most went on ${esc(most[0])}</span><b>${fEur0(most[1])}</b></p>` : ''}${biggest ? `<p><span>🧾 Biggest purchase: ${esc(biggest.name)}</span><b>${fEur0(num(biggest.amount))}</b></p>` : ''}<p><span>🌿 Days with nothing spent</span><b>${zero}</b></p>${env ? `<p><span>${fSum(d.every) <= env ? '✅' : '⚠️'} Everyday spending within the plan</span><b>${fEur0(fSum(d.every))} / ${fEur0(env)}</b></p>` : ''}</div>`)}</div>
   ${MP('Where the money went', fSankey(d), `<span class="lnone">${esc(fMonthName(m, { month: 'long' }))}${isCur ? ' so far' : ''}</span>`, 'r-went')}
   <div class="mrow2 meq">${MP('How the month added up', `<p class="mmuted">${esc(fMonthName(hm, { month: 'long' }))}: ${eur(hd.in)} came in and ${eur(hd.out)} went out, so you ${hd.in >= hd.out ? `kept ${eur(hd.in - hd.out)}` : `spent ${eur(hd.out - hd.in)} more than came in, from your balance`}.</p>
@@ -9765,7 +9765,7 @@ function mOffer(title, sub, start) {
 }
 // 5. box breathing: In 4 · Hold 4 · Out 4 · Hold 4, four rounds; logs one minute of Breathwork when it is done
 function breatheSheet() {
-  const PH = [['In', 'in'], ['Hold', 'hold1'], ['Out', 'out'], ['Hold', 'hold2']], ROUNDS = 4, still = mReduced();
+  const PH = [['In', 'in'], ['Hold', 'hold1'], [tl('Out', 'Uit'), 'out'], ['Hold', 'hold2']], ROUNDS = 4, still = mReduced();
   let tick = 0, timer = null;
   const sh = C.sheet({ title: '😮‍💨 Box breathing', onClose: () => clearInterval(timer),
     body: `<div class="mbreath ${still ? 'still' : ''}">${still ? '' : '<div class="mbsq" aria-hidden="true"><i></i></div>'}<b class="mphase" aria-live="polite">Ready?</b><span class="mcount">In 4 · Hold 4 · Out 4 · Hold 4</span><small class="mround">4 rounds · 1 minute</small></div>`,
