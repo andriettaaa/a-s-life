@@ -2023,13 +2023,16 @@ const KINDS = {
   insurance: {
     one: 'insurance', ones: 'insurances', many: 'Insurances', facet: 'type',
     fields: [F('name', 'Insurance'), F('type', 'Type', 'select', { options: INS_TYPES, half: 1 }), F('company', 'Company', 'text', { half: 1 }),
-      F('amount', 'Premium', 'money', { half: 1 }), F('billing', 'Paid', 'select', { options: ['Monthly', 'Quarterly', 'Yearly'], half: 1 }),
-      F('deductible', 'Excess', 'money', { half: 1 }), F('status', 'Status', 'select', { options: ['Active', 'Stopped'], half: 1 }),
-      F('start', 'Started', 'date', { half: 1 }), F('renews', 'Renews or ends', 'date', { half: 1 }), F('notice', 'Notice period', 'text', { half: 1 }), F('policy', 'Policy number', 'text', { half: 1 }),
+      F('amount', 'Price', 'money', { half: 1 }), F('billing', 'Paid', 'select', { options: ['Monthly', 'Quarterly', 'Yearly'], half: 1 }),
+      // the policy sheet (polisblad) as a photo or PDF, right under the price (her wish, 5 Dec 2026)
+      F('policyDoc', 'Policy document', 'doc'),
+      F('status', 'Status', 'select', { options: ['Active', 'Stopped'], half: 1 }), F('policy', 'Policy number', 'text', { half: 1 }),
+      F('start', 'Started', 'date', { half: 1 }), F('renews', 'Renews or ends', 'date', { half: 1 }), F('notice', 'Notice period', 'text', { half: 1 }),
+      F('deductible', 'Own risk per claim', 'money', { half: 1 }),
       F('covers', 'What it covers', 'long'), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['type', 'Type'], ['-amount', 'Priciest'], ['renews', 'Renews first']],
     hide: r => r.status === 'Stopped', hideLabel: 'Show stopped',
-    sub: r => [r.type !== r.name ? r.type : '', r.company, insMonthly(r) ? eur(insMonthly(r)) + ' a month' : '', num(r.deductible) ? 'excess ' + eur(num(r.deductible)) : ''].filter(Boolean).join(' · '),
+    sub: r => [r.type !== r.name ? r.type : '', r.company, insMonthly(r) ? eur(insMonthly(r)) + ' a month' : '', num(r.deductible) ? 'own risk ' + eur(num(r.deductible)) : ''].filter(Boolean).join(' · '),
     side: r => r.renews && r.status !== 'Stopped' && r.renews >= today() && diffDays(today(), r.renews) <= 60 ? 'renews ' + shortDate(r.renews) : ''
   },
   orders: {
