@@ -186,7 +186,7 @@
   .ibgroups > .ibgrp { display: block; margin: 0 0 12px; }
   .ibgroups:has(> .ibgrp:only-child) { columns: 1; }
   .ibextra { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
-  .ibextra > .ibrecent, .ibextra > .ibblock:only-child, .ibextra > .ibblock:first-child:nth-last-child(2) { grid-column: 1 / -1; }
+  .ibextra > .ibrecent, .ibextra > .ibblock:only-child, .ibextra > .ibblock:nth-child(odd):last-child, .ibextra > .ibblock:nth-child(3):nth-last-child(2) { grid-column: 1 / -1; }
   .ibrecent .rd-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ibrecent .rd-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
@@ -206,3 +206,11 @@
 .ibadd .lqadd .rd-btn { flex: none; }
 @media (min-width: 820px) { .plcats { flex-wrap: nowrap; } }
 @media (min-width: 1180px) { .ibrecent .rd-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ibrecent .rd-row:nth-last-child(3):nth-child(3n+1), .ibrecent .rd-row:nth-last-child(2):nth-child(3n+2) { border-bottom: 0; } }
+
+/* drop screenshots: one calm tile, the whole page lights up while dragging */
+.rd-card.ibdrop { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; text-align: left; border: 1.5px dashed var(--line, rgba(0,0,0,.14)); background: var(--card); color: inherit; font: inherit; cursor: pointer; min-height: 72px; }
+.rd-card.ibdrop > svg { width: 26px; height: 26px; flex: none; color: var(--accent); }
+.ibdrop > span { display: grid; gap: 2px; min-width: 0; }
+.ibdrop small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.ibdrop:hover, .ibpage.dropping .ibdrop { border-color: var(--accent); }
+.ibpage.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 16px; }

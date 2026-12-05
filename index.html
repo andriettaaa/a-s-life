@@ -3276,7 +3276,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v334';
+const APP_VERSION = 'hangtag-v335';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3897,9 +3897,9 @@ function spendPanel() {
 }
 
 // quick actions: a row on Today, and links like #do=spend that the app icon's shortcuts open
-const QUICK = [['spend', '+ Spending', () => !!window.LIFE?.newRecord], ['shots', '🖼️ From screenshots', () => !!window.LIFE?.bulkShots], ['outfit', 'What do I wear?', () => true], ['eat', 'What shall I eat?', () => !!window.LIFE?.chooser], ['inbox', 'Review inbox', () => (window.LIFE?.inboxCount?.() || 0) > 0], ['groceries', 'Grocery list', () => !!window.LIFE?.has('kitchen/groceries')], ['wish', '+ Wish', () => !!window.LIFE?.newRecord], ['moment', '✨ Save a moment', () => !!window.LIFE?.saveMoment]];
+const QUICK = [['spend', '+ Spending', () => !!window.LIFE?.newRecord], ['shots', '🖼️ Drop screenshots', () => !!window.LIFE?.dropShots], ['outfit', 'What do I wear?', () => true], ['eat', 'What shall I eat?', () => !!window.LIFE?.chooser], ['inbox', 'Review inbox', () => (window.LIFE?.inboxCount?.() || 0) > 0], ['groceries', 'Grocery list', () => !!window.LIFE?.has('kitchen/groceries')], ['wish', '+ Wish', () => !!window.LIFE?.newRecord], ['moment', '✨ Save a moment', () => !!window.LIFE?.saveMoment]];
 function quickAction(k) {
-  if (k === 'shots') return window.LIFE?.bulkShots?.();
+  if (k === 'shots') return window.LIFE?.dropShots?.();
   if (k === 'moment') return window.LIFE?.saveMoment?.();
   if (k === 'spend') { go('money/today'); window.LIFE?.newRecord?.('ftx'); }
   else if (k === 'wish') { go('wish/today'); window.LIFE?.newRecord?.('wishes'); }
