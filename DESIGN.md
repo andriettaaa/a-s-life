@@ -713,3 +713,7 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 ## Screenshots in Closet (5 December 2026)
 - The third tile at the top of Closet holds two buttons: Outfit and Screenshots (her choice 3).
 - A screenshot or link of a piece she already owns shows in the Inbox as "Already in your closet" with the matched piece. Add photo asks the label (Back, Detail, Side, Front, On me, Label) and adds it to that piece. Other piece lets her pick the right one. Matched on the shop link or the name.
+
+## Connections and feeds (5 December 2026)
+- Settings › Account, sync & backup › Connections shows Instagram, TikTok and Pinterest: handle, last sync or the error, Refresh, Reconnect and a link to the feed.
+- Social › Feed has a slide toggle Instagram, TikTok, Pinterest with Refresh next to it. Pinterest shows her boards as a grid with their covers. A quiet banner says when a network has not synced for 3 days or is blocked.
