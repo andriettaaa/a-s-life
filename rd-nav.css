@@ -31,3 +31,25 @@ body:not(.side) .subbar.sub2.navp button { font-size: 13px; padding: 7px 0 8px !
 body:not(.side) .mergechips.inhdr { display: none; }
 /* Mind and Admin: the header rows hold their pages, so their own page toggle only shows next to the side bar */
 body:not(.side) .matbar > .seg.rdseg { display: none; }
+
+/* the back arrow left of a page title (DESIGN.md › Back, 5 Dec 2026, picture mk/back A) */
+.bkwrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bkwrap > h1 { min-width: 0; margin: 0; }
+.bkbtn { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: none; cursor: pointer; }
+.bkbtn svg { width: 20px; height: 20px; display: block; }
+.bkbtn:hover { border-color: var(--muted); }
+.bkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* One bar (DESIGN.md › One bar): phone and iPad carry the page title and its buttons in the top bar */
+.obtitle { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.obtitle[hidden], .obbtns[hidden] { display: none; }
+.obname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--ink); }
+.obbtns { display: flex; align-items: center; gap: 8px; flex: none; }
+.obbtns > * { margin: 0 !important; flex: none; max-width: 140px; }
+body.onebar:not(.side) header.top .brand, body.onebar:not(.side) header.top .spacer { display: none; }
+body.onebar:not(.side) header.top nav.tabs { display: none; }
+body.onebar:not(.side) [data-obhid] { display: none !important; }
+body.side .obtitle, body.side .obbtns { display: none !important; }
+.obbtns > button, .obbtns > a { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 40px; min-width: 40px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+.obbtns > button svg, .obbtns > a svg { width: 18px; height: 18px; display: block; flex: none; }
+.obbtns .cltodo i { font-style: normal; background: var(--danger, #c9503c); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; font-weight: 750; line-height: 20px; }
+@media (max-width: 480px) { body.onebar:not(.side) header.top .wrap { gap: 6px; } .obbtns { gap: 6px; } .obbtns > button, .obbtns > a { height: 36px; min-width: 36px; padding: 0 8px; } .obbtns .cltodo svg { display: none; } .obtitle { gap: 8px; } }

@@ -717,10 +717,11 @@ body.nvdragging { user-select: none; -webkit-user-select: none; }
 <header class="top">
   <div class="wrap">
     <div class="brand"><img src="logo-mark.png" alt="" width="34" height="34"><span class="brandname">A’s Life</span><button class="iconbtn sidefold" id="sideFold" type="button" aria-label="Expand or collapse the side bar" title="Expand or collapse the side bar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
-    <nav class="tabs" id="tabsTop" aria-label="Sections"></nav>
+    <div class="obtitle" id="obTitle" hidden></div><nav class="tabs" id="tabsTop" aria-label="Sections"></nav>
     <div class="spacer"></div>
     <button class="iconbtn dupbtn" id="dupBtn" hidden aria-label="Clean up duplicates" title="Clean up duplicates">🧹<b></b></button>
     <button class="iconbtn findbtn" id="findBtn" hidden aria-label="Search everything" title="Search everything (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div class="obbtns" id="obBtns" hidden></div>
     <button class="mebtn" id="meBtn" type="button" hidden aria-label="Me" title="Me"><span class="meinit"></span><span class="melabel">Me</span></button>
     <button class="btn primary" id="addBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="addlabel">Add piece</span></button>
   </div>
@@ -836,7 +837,61 @@ function ownTitle(host) {
   const page = (own || cur).replace(/^\p{Extended_Pictographic}️?\s*/u, '').trim(), app = String(S.prefs.appName || '').trim() || ((CFG.own || window.ASLIFE_DEMO) ? 'My Life' : BASE_TITLE);
   const want = page && !['overview', 'sections'].includes(S.view) ? page + ' · ' + app : app; if (document.title !== want) document.title = want;
 }
-let OWN_T = 0; new MutationObserver(() => { if (OWN_T) return; OWN_T = requestAnimationFrame(() => { OWN_T = 0; try { ownTitle(document.getElementById('viewHost')); } catch {} }); }).observe(document.documentElement, { childList: true, subtree: true });
+let OWN_T = 0; new MutationObserver(() => { if (OWN_T) return; OWN_T = requestAnimationFrame(() => { OWN_T = 0; try { ownTitle(document.getElementById('viewHost')); } catch {} try { backArrow(); } catch (e) { console.error(e); } try { oneBar(); } catch (e) { console.error(e); } }); }).observe(document.documentElement, { childList: true, subtree: true });
+/* Back arrow (DESIGN.md › Back, 5 Dec 2026, picture mk/back A): a round arrow left of the title on every page below a top level. It goes
+   back to the page she came from in the app this session, else one level up in the menu tree, else the part's Today. */
+const BK_HIST = []; let BK_BACKING = false;
+const bkTopOf = sec => { try { return navTree(sec).top[0]?.vs[0]?.[0] || ''; } catch { return ''; } };
+function bkIsTop(v) {
+  if (['overview', 'sections', 'me', 'closet', 'wish/inbox', 'plan/week'].includes(v) || SECTIONS.some(s => s.to === v)) return true;
+  const sec = secOf(v); return !!sec && sec !== 'settings' && bkTopOf(sec) === v;
+}
+function bkUp(v) {
+  if (v === 'settings') return 'me';
+  const sec = secOf(v); if (!sec || sec === 'settings') return 'overview';
+  const { top, kids } = navTree(sec), cur = viewsAll(sec).find(x => x[0] === v), path = [];
+  let lvl = top.find(n => n.vs.some(x => x[0] === v)) || (cur && top.find(n => n.k === 'g:' + cur[3]));
+  while (lvl) { path.push(lvl); const ks = lvl.k.startsWith('v:') ? [] : kids(lvl); lvl = ks.find(n => n.vs.some(x => x[0] === v)) || (cur && ks.find(n => n.k === 's:' + cur[4])); }
+  for (const n of path.reverse()) if (/^[gs]:/.test(n.k) && n.vs[0] && n.vs[0][0] !== v) return n.vs[0][0];
+  return bkTopOf(sec) || 'overview';
+}
+function backArrow() {
+  const v = S.view, ct = document.getElementById('clTop'), host = document.getElementById('viewHost');
+  const h1 = (ct && ct.querySelector('.viewhead h1')) || host?.querySelector('.viewhead h1') || host?.querySelector('h1');
+  for (const w of document.querySelectorAll('.bkwrap')) if (w.dataset.v !== v || w.querySelector('h1') !== h1) { const t = w.querySelector('h1'); t ? w.replaceWith(t) : w.remove(); }
+  if (!h1 || !UID || bkIsTop(v) || h1.parentElement.classList.contains('bkwrap')) return;
+  const w = document.createElement('div'); w.className = 'bkwrap'; w.dataset.v = v; h1.replaceWith(w);
+  w.innerHTML = `<button type="button" class="bkbtn" data-bk aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`; w.append(h1);
+}
+document.addEventListener('click', e => { if (!e.target.closest('[data-bk]')) return; e.preventDefault(); let to = '';
+  while (BK_HIST.length && !to) { const p = BK_HIST.pop(); if (p !== S.view && okView(p)) to = p; }
+  BK_BACKING = true; try { go(to || bkUp(S.view)); } finally { BK_BACKING = false; } });
+/* One bar (DESIGN.md › One bar, 5 Dec 2026, picture mk/back A): on phone and iPad the top bar carries the page itself: the back arrow and
+   the page title where the logo and app name sit, then search, at most two of the page's own header buttons, then Me. The page's header row
+   goes; extra buttons stay in the page. My day keeps the logo and app name. The laptop side bar keeps its own layout. The bar's buttons
+   are copies that click the page's own button, so every handler keeps working after a re-render. */
+let OB_SIG = '', OB_SRC = [];
+function oneBar() {
+  const bar = document.getElementById('obTitle'), bx = document.getElementById('obBtns'); if (!bar || !bx) return;
+  const ct = document.getElementById('clTop'), host = document.getElementById('viewHost');
+  const h1 = (ct && ct.querySelector('.viewhead h1')) || host?.querySelector('.viewhead h1'), vh = h1?.closest('.viewhead');
+  const on = !!(UID && vh && !document.body.classList.contains('side') && !['overview'].includes(S.view));
+  const bk = on && !!h1.parentElement.classList.contains('bkwrap'), title = on ? h1.textContent.trim() : '';
+  const src = on ? [...vh.querySelectorAll('button, a.btn')].filter(b => !b.closest('h1, .bkwrap, .obbtns') && (b.offsetParent || b.hasAttribute('data-obhid'))).slice(0, 2) : [];
+  const clones = src.map((b, i) => { const c = b.cloneNode(true); c.removeAttribute('data-obhid'); c.removeAttribute('id'); for (const el of [c, ...c.querySelectorAll('*')]) { el.removeAttribute('id'); for (const a of [...el.attributes]) if (a.name.startsWith('data-') || a.name === 'onclick') el.removeAttribute(a.name); } c.dataset.obi = i; if (c.tagName === 'A') c.removeAttribute('href'); return c; });
+  const sig = [on, S.view, title, bk, ...clones.map(c => c.outerHTML)].join('\u0001');
+  const mark = () => { for (const e of document.querySelectorAll('[data-obhid]')) if (!on || !(e === h1 || e === h1.parentElement && bk || src.includes(e) || e === vh)) e.removeAttribute('data-obhid');
+    if (!on) return; (bk ? h1.parentElement : h1).setAttribute('data-obhid', ''); src.forEach(b => b.setAttribute('data-obhid', ''));
+    const rest = [...vh.children].filter(e => !e.hasAttribute('data-obhid') && getComputedStyle(e).display !== 'none' && (e.textContent.trim() || e.querySelector('img, svg, input, select, button')));
+    rest.length ? vh.removeAttribute('data-obhid') : vh.setAttribute('data-obhid', ''); };
+  document.body.classList.toggle('onebar', on); mark(); OB_SRC = src;
+  if (sig === OB_SIG) return; OB_SIG = sig;
+  bar.hidden = bx.hidden = !on;
+  bar.innerHTML = on ? `${bk ? '<button type="button" class="bkbtn" data-bk aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ''}<span class="obname" role="heading" aria-level="1"></span>` : '';
+  if (on) bar.querySelector('.obname').textContent = title;
+  bx.replaceChildren(...clones);
+}
+document.addEventListener('click', e => { const c = e.target.closest('#obBtns [data-obi]'); if (!c) return; e.preventDefault(); OB_SRC[+c.dataset.obi]?.click(); });
 const viewsAll = sec => byOrder(sec === 'closet' ? VIEWS : (SECTIONS.find(x => x.key === sec)?.views || []), NAV().views?.[sec]?.v2 ? NAV().views?.[sec]?.order : null, v => v[0])
   .map(v => { const c = NAV().views?.[sec]; if (!c?.names?.['v:' + v[0]] && !c?.icons?.['v:' + v[0]]) return v; const o = [...v]; [o[1], o[2]] = navOwn(sec, 'v:' + v[0], v[1], v[2]); return o; });
 const isSecSettings = v => /\/settings$/.test(String(v)) && SECTIONS.some(s => s.key === secOf(v) && !['overview', 'settings'].includes(s.key));
@@ -1418,6 +1473,7 @@ function go(v) {
   v = MOVED[v] || v; // pages that moved
   if (!okView(v) && SEC_LINKS[v]) v = SEC_LINKS[v];
   if (!okView(v)) v = 'overview';
+  if (!BK_BACKING && S.view && S.view !== v) { BK_HIST.push(S.view); if (BK_HIST.length > 50) BK_HIST.shift(); }
   S.view = v; pref.set('view', v); pref.set('view:' + secOf(v), v);
   try { history.replaceState(null, '', '#' + v); } catch {}
   $('#main').innerHTML = ''; render(); window.scrollTo(0, 0);
@@ -3100,7 +3156,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v332';
+const APP_VERSION = 'hangtag-v333';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
