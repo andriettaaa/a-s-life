@@ -2066,7 +2066,7 @@ const KINDS = {
     fields: [F('name', 'Document'), F('category', 'Category', 'select', { options: ['Personal', 'Health', 'Household', 'Financial', 'Work', 'Business'], half: 1 }),
       F('type', 'Type', 'multi', { options: ['Identity', 'Financial', 'Legal', 'Insurance', 'Contract', 'Educational', 'Relationship'], half: 1 }),
       F('location', 'Where it is', 'select', { options: ['Google Drive', 'Dropbox', 'Computer', 'Phone', 'Wallet', 'Cabinet', 'Safe'], half: 1 }),
-      F('expires', 'Expires', 'date', { half: 1 }), F('remind', 'Remind me', 'select', { options: Object.keys(DOC_REMIND), half: 1 }),
+      F('expires', 'Expires', 'date', { half: 1 }), F('remind', 'Remind me', 'select', { options: Object.keys(DOC_REMIND), keep: 1, half: 1 }),
       F('copy', 'Digital copy', 'multi', { options: ['Photo', 'PDF', 'In the cloud'], half: 1 }), F('contact', 'Contact', 'text', { half: 1 }),
       F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['expires', 'Expires first']],
@@ -5553,8 +5553,9 @@ function kxTonightHTML() {
   const when = d === t ? 'Tonight' : 'Tomorrow';
   if (!din || din.away) {
     if (din?.away) return `<section class="kx-hero kx-plain"><div class="kx-hb">${when === 'Tonight' ? '' : `<small>${when}</small>`}<h3>${esc(kxMealName(din))}</h3><p>You eat out ${when.toLowerCase()}. Nothing to cook.</p><div class="rd-btns"><button type="button" class="rd-btn kx-solid" data-act="open" data-id="${din.id}">View</button></div></div></section>`;
-    // nothing planned: What do you feel like? with Find a meal (DESIGN › Meal chooser); the Today list keeps its dinner idea
-    L.mfHero = true; return mfHeroHTML(h >= 21 && d === t ? addDays(t, 1) : d, 'Dinner');
+    // nothing planned: What do you feel like? with Find a meal (DESIGN › Meal chooser). When the hero is about tonight,
+    // the Today list leaves out its own dinner idea, so the same dinner never shows twice
+    const hd = h >= 21 && d === t ? addDays(t, 1) : d; L.mfHero = true; L.kxHeroIdea = hd === t; return mfHeroHTML(hd, 'Dinner');
   }
   const r = din.recipe && L.byId[din.recipe], name = kxMealName(din), ph = kxMealPh(din), sug = din.sug === true;
   const hv = r ? recHave(r) : null, mn = r ? totalTime(r) : 0;
@@ -5762,13 +5763,27 @@ function mfAvail(it, variety) {
   for (const h of mfHolds()) if (h.id === it.id && (h.v || '') === (variety || '') && h.d === b.d) b.v -= num(h.amt) || 0;
   return { v: Math.max(0, b.v), d: b.d };
 }
-// deals per ingredient name, against this week's deals of every shop (once per data version)
+// deals per ingredient name, against this week's deals of every shop (once per data version).
+// A deal counts when its main noun (the last real word of the name, or of one of its "x of y" options, without
+// the part in brackets) is the ingredient's head word or a synonym of it (DEAL_SYN via dealKeys, the same as dealFor),
+// and the deal adds at most two other words the ingredient does not have: chili is no "roomkaas (... crispy chili)".
+const MF_DEAL_FILL = new Set(['ah', 'excellent', 'bio', 'biologisch', 'jumbo', 'lidl', 'plus', 'xxl', 'xl', 'family', 'pack', 'mini', 'grote', 'groot', 'klein', 'kleine', 'alle', 'per', 'stuk', 'stuks', 'gram', 'kilo', 'kg', 'vastkokend', 'kruimig', 'ready', 'to', 'eat', 'voordeelverpakking', 'zak', 'bak', 'pak', 'tray', 'schaal']);
+const mfDealWords = s => deUml(s).split(/[^a-z]+/).filter(w => w.length >= 2 && !DEAL_STOP.includes(w) && !MF_DEAL_FILL.has(w));
+const mfDealParts = name => deUml(String(name).replace(/\([^)]*\)/g, ' ')).split(/\s+of\s+|\s*[,/&+]\s*|\s+en\s+/).map(mfDealWords).filter(p => p.length);
+// a deal word is the noun itself, its plural, or a compound that ends in it (rundergehakt for gehakt)
+const mfNounIs = (w, n) => w === n || (w.startsWith(n) && /^(s|n|en|e|es|tje|tjes|jes)$/.test(w.slice(n.length))) || (n.length >= 5 && w.length > n.length && [n, n + 's', n + 'en'].some(e => w.endsWith(e)));
 let mfDealC = { ver: -1 };
 function mfDealsFor(name) {
-  if (mfDealC.ver !== L.ver) mfDealC = { ver: L.ver, m: new Map(), offers: liveOffers().filter(o => !o.from || o.from <= addDays(today(), 7)).map(o => ({ o, w: deUml(o.name).split(/[^a-z]+/).filter(Boolean) })) };
+  if (mfDealC.ver !== L.ver) mfDealC = { ver: L.ver, m: new Map(), offers: liveOffers().filter(o => !o.from || o.from <= addDays(today(), 7)).map(o => ({ o, parts: mfDealParts(o.name || '') })) };
   const k = deUml(name); if (mfDealC.m.has(k)) return mfDealC.m.get(k);
-  const ws = ingWords(name), head = k.split(/[^a-z]+/).filter(w => w.length >= 2 && !DEAL_STOP.includes(w)).pop();
-  const out = !ws.length || !head ? [] : mfDealC.offers.filter(({ w }) => { const has = x => w.some(y => y === x || (y.startsWith(x) && /^(s|n|en|e|es|tje|tjes)$/.test(y.slice(x.length)))); return has(head) && ws.some(has); }).map(x => x.o).sort((a, b) => (num(a.price) ?? 99) - (num(b.price) ?? 99));
+  const own = mfDealWords(name), head = own[own.length - 1];
+  // synonyms of the whole name (kipfilet: kip filet, kippenfilet), one word each, from the shared deal list
+  const syn = head ? dealKeys(name).map(x => x.replace(/ /g, '')).filter(x => x.length >= 3 && x !== head && !own.includes(x)) : [];
+  const fits = (parts, nouns) => parts.some(p => { const main = p[p.length - 1]; if (!nouns.some(n => mfNounIs(main, n))) return false;
+    const extra = p.slice(0, -1).filter(w => !own.some(o => mfNounIs(w, o) || mfNounIs(o, w))); return extra.length <= 2; });
+  let hits = !head ? [] : mfDealC.offers.filter(x => fits(x.parts, [head]));
+  if (!hits.length && syn.length) hits = mfDealC.offers.filter(x => fits(x.parts, syn));
+  const out = hits.map(x => x.o).sort((a, b) => (num(a.price) ?? 99) - (num(b.price) ?? 99));
   mfDealC.m.set(k, out); return out;
 }
 // a recipe's lines with the pantry item that covers each (hers, or an alternative she has), cached per data version
@@ -11191,7 +11206,7 @@ const FX_FIC = [
   [/taste|flavou?r/, 'face5'], [/pairs?\b/, 'handshake'], [/swap|replace/, 'arrows'], [/helps|health|symptom/, 'heart'],
   [/ingredient|\bacid\b|active/, 'flask'], [/finish/, 'sparkles'], [/free from|vegan/, 'leaf'], [/nail|polish/, 'polish'], [/hair/, 'brush'], [/skin|routine/, 'lotion'],
   [/warm|cool/, 'flame'], [/workout|exercise|train|\bgym\b|\bsets\b|\breps\b/, 'dumbbell'], [/cycle|period|phase/, 'moon'], [/sleep|\bbed\b|wake|dream|nightmare/, 'bed'],
-  [/battery|energy/, 'battery'], [/mood|feel|felt/, 'face4'], [/stress|anx/, 'brain'], [/self.?care|helped/, 'sparkles'],
+  [/\blight\b|sunlight/, 'sun'], [/battery|energy/, 'battery'], [/mood|feel|felt/, 'face4'], [/stress|anx/, 'brain'], [/self.?care|helped/, 'sparkles'],
   [/goal|\baim\b|priority|\bprio\b/, 'target'], [/wait for|occasion|event/, 'gift'], [/gift/, 'gift'],
   [/contact|\bwho\b|\bwith\b|provider|friend|person|people|\bfrom\b/, 'user'], [/phone/, 'phone'],
   [/views?\b|likes?\b|comments?\b|shares?\b|saves?\b|follow|completion|reach/, 'chart'], [/\bpost|platform|channel|content|format|\bhook\b/, 'clapper'],
@@ -11205,6 +11220,7 @@ const FX_TIC = { text: 'pen', long: 'note', url: 'link', money: 'euro', rel: 'li
 const fxFieldIc = f => { if (f.icon && icOf(f.icon)) return f.icon; const s = norm(`${f.k} ${noEmo(f.label || '')}`).replace(/([a-z])([A-Z])/g, '$1 $2'); for (const [re, n] of FX_FIC) if (re.test(s) && icOf(n)) return n; return FX_TIC[f.type] || 'dot'; };
 // a line icon per option, by name (the field icon when nothing fits)
 const FX_OIC = [
+  [/low light|shade|schaduw/, 'cloud'], [/medium light|indirect|half.?shade/, 'cloudsun'], [/direct sun|full sun|bright/, 'sun'],
   [/autumn|herfst|\bfall\b/, 'leaf'], [/winter/, 'snow'], [/spring|lente/, 'flower'], [/summer|zomer/, 'sun'],
   [/^gym|sportschool/, 'dumbbell'], [/thuis|^home\b|at home/, 'house'], [/buiten|outside|outdoor/, 'tree'], [/studio/, 'yoga'],
   [/^need/, 'target'], [/^want/, 'heart'], [/^dream/, 'sparkles'], [/\bsale\b|uitverkoop/, 'tag'], [/kerst|christmas/, 'tree'], [/verjaardag|birthday/, 'cake'],
@@ -11286,11 +11302,14 @@ function fxPanel(kind, f, D) {
   const chip = o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${isCol && FX_HEX[norm(o)] ? `<i class="fx-dot" style="background:${FX_HEX[norm(o)]}"></i>` : ''}${lg(o)}${esc(show(o))}</button>`;
   let body;
   if (!opts.length) body = `<div class="fx-chips">${add || '<span class="lnone">No options yet.</span>'}</div>`;
-  else if (opts.length <= 8 && !isCol) body = `<div class="fx-otiles">${opts.map(o => { const on = sel.includes(o); return `<button type="button" class="fx-otile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxOptIc(show(o)) || fxOptIc(String(o)) || fi, c)}<span>${esc(show(o))}</span></button>`; }).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
+  else if (opts.length <= 8 && !isCol) body = `<div class="fx-otiles">${opts.map((o, i) => { const on = sel.includes(o); return `<button type="button" class="fx-otile fx-s${fxOSpan(opts.length, i)}" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxOptIc(show(o)) || fxOptIc(String(o)) || fi, c)}<span>${esc(show(o))}</span></button>`; }).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
   else if (opts.length > 60) body = `<div class="fx-chips">${sel.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(show(o))} ×</button>`).join('')}</div><div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${multi ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${!multi && sel.includes(o) ? 'selected' : ''}>${esc(show(o))}</option>`).join('')}</select>${add}</div>`;
   else body = `<div class="fx-chips">${opts.map(chip).join('')}${add}</div>`;
   return body + (multi ? '<div class="fx-pfoot"><button type="button" class="btn small primary" data-fxdone>Done</button></div>' : '');
 }
+// option tiles in full rows (a six-column grid): at most three in a row, rows as even as they can be, so no row ends half empty
+const FX_OROWS = { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [3, 2, 2], 8: [3, 3, 2] };
+const fxOSpan = (n, i) => { for (const r of FX_OROWS[n] || [3]) { if (i < r) return 6 / r; i -= r; } return 2; };
 // her own yes/no per kind (prefs.ownFlags[kind] = [{ k, label, icon }]); a record keeps the ones that are on in ownFlags
 const FX_OWN_IC = ['star', 'heart', 'house', 'leaf', 'flame', 'snow', 'sparkles', 'gift', 'tag', 'checkc', 'bell', 'pin'];
 const fxOwnDefs = kind => [].concat(C?.prefs?.().ownFlags?.[kind] || []).filter(x => x?.k && x.label);
@@ -12001,15 +12020,19 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-chru
 function viewRecord(r) {
   const K = KINDS[r.kind]; if (!K) return openEditor(r.kind, r.id);
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
-  const filled = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? r.pot || r.account : r[f.k])]).filter(([, v]) => v);
-  const lvl = LEFT_KINDS.has(r.kind), tiles = filled.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3);
+  const lvl = LEFT_KINDS.has(r.kind);
+  // the facts and the tiles at the top (How much is left, Best before...), for this record or a newer copy of it
+  const factsOf = x => { const fl = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? x.pot || x.account : x[f.k])]).filter(([, v]) => v);
+    return [fl, fl.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3)]; };
+  const tilesHTML = (x, ts) => ts.length ? `<div class="rvfacts">${ts.map(([f, v]) => `<div><b>${estOf(x, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(x, f.k)}</small></div>`).join('')}</div>` : '';
+  const [filled, tiles] = factsOf(r);
   // a product: the bottle with how much is left and the backups, one tap to change
   const level = lvl ? (() => { const p = leftOf(r), n = bkOf(r); return `<button type="button" class="rvlevel" data-act="leftsheet" data-id="${r.id}">${bottleHTML(p, '', 'span')}<span><b>${leftWord(p)}</b><small>${BK_KINDS.has(r.kind) ? `${n ? plural(n, 'unopened backup') : 'No unopened backup'} · ` : ''}tap to change</small></span></button>`; })() : '';
   const tags = filled.filter(([f]) => ['select', 'multi'].includes(f.type) && !(f.k === 'useState' && USE_KINDS.has(r.kind))).flatMap(([f]) => f.k === 'dayMode' ? (r.dayMode === 'varies' ? ['Day varies'] : []) : [].concat(r[f.k] || [])).slice(0, 8);
   const rest = filled.filter(x => !tiles.includes(x) && !['select', 'multi'].includes(x[0].type) && !(lvl && ['pct', 'backups'].includes(x[0].type)));
   const ring = ringOf(r, 'lg'), story = (r.kind === 'posts' ? postStory(r) : r.kind === 'deals' ? collabCard(r) : r.kind === 'ftx' ? payCard(r) : r.kind === 'orders' ? orderCard(r) : r.kind === 'ntuts' ? tutMagic(r) : r.kind === 'wishes' ? asstWishView(r) : '') + (window.csRecordCard?.(r) || '');
   const body = `<div class="rview"><div class="rvhero" ${ph ? '' : `style="background:linear-gradient(160deg,${toneOf(r)})"`}>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span>${itemEmo(r)}</span>`}${ring ? `<i class="rvring">${ring}</i>` : ''}</div>
-    ${tiles.length ? `<div class="rvfacts">${tiles.map(([f, v]) => `<div><b>${estOf(r, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(r, f.k)}</small></div>`).join('')}</div>` : ''}
+    ${tilesHTML(r, tiles)}
     <h2 class="rvtitle">${esc(titleOf(r))}</h2>${useOf(r) ? `<p class="rvuse">${useTag(r)}</p>` : ''}${K.sub?.(r) ? `<p class="rvsub">${esc(K.sub(r))}</p>` : ''}${level}${r.kind === 'ingredients' && vsShow(r) ? vsCard(r, r.id) : ''}
     ${tags.length ? `<div class="lwrap rvtags">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     ${story}${r.kind === 'fbills' && r.dayMode === 'varies' ? `<div class="rvbest"><p class="bestsub">When it goes out · app estimate</p>${billEstHTML({ ...dataOf(r), _bid: r.id })}</div>` : ''}
@@ -12018,7 +12041,9 @@ function viewRecord(r) {
     ${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${svg(P.link)} Open link</a>` : ''}</div>`;
   const sh = C.sheet({ title: K.one[0].toUpperCase() + K.one.slice(1), body,
     foot: `<button class="btn" data-rvedit>✏️ Edit</button><div class="spacer"></div>${r.kind === 'chores' ? `<button class="btn" data-chrun="${r.id}">⏱ Start</button>` : ''}${r.kind === 'ideas' ? `<button class="btn" data-idea2soc="${r.id}">💡 To Social</button>` : ''}${q ? `<button class="btn primary" data-rvq>${q.on ? '↺ ' : '✓ '}${esc(q.label)}</button>` : `<button class="btn primary" data-rvedit>Edit</button>`}` });
-  if (r.kind === 'ingredients') vsBind(sh, () => L.byId[r.id] || r, async p => { const cur = L.byId[r.id] || r; await save(cur, p); const box = sh.querySelector('[data-vscard]'), nx = L.byId[r.id] || { ...cur, ...p }; if (box) box.outerHTML = vsCard(nx, r.id); const sb = sh.querySelector('.rvsub'); if (sb && KINDS.ingredients.sub(nx)) sb.textContent = KINDS.ingredients.sub(nx); });
+  if (r.kind === 'ingredients') vsBind(sh, () => L.byId[r.id] || r, async p => { const cur = L.byId[r.id] || r; await save(cur, p); const box = sh.querySelector('[data-vscard]'), nx = L.byId[r.id] || { ...cur, ...p }; if (box) box.outerHTML = vsCard(nx, r.id); const sb = sh.querySelector('.rvsub'); if (sb && KINDS.ingredients.sub(nx)) sb.textContent = KINDS.ingredients.sub(nx);
+    // the tiles at the top (How much is left) follow the per-variety stock right away
+    const tv = sh.querySelector('.rvfacts'), th = tilesHTML(nx, factsOf(nx)[1]); if (tv) { if (th) tv.outerHTML = th; else tv.remove(); } else if (th) sh.querySelector('.rvhero')?.insertAdjacentHTML('afterend', th); });
   // swipe the card stack sideways for the next account
   if (r.kind === 'ftx') { let x0 = null; sh.addEventListener('pointerdown', e => { if (e.target.closest('[data-pcstack]')) x0 = e.clientX; }); sh.addEventListener('pointerup', async e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) < 40) return; sh._sw = Date.now(); const accs = fAccs().filter(a => !a.archived); if (accs.length < 2) return; const cur = L.byId[r.id], k = accs.findIndex(a => a.id === cur.account), nx = accs[(k + (dx < 0 ? 1 : accs.length - 1)) % accs.length]; try { await save(cur, { account: nx.id }); const box = sh.querySelector('.paycard'); if (box) box.outerHTML = payCard(L.byId[r.id]); } catch (err) { failed(err); } }); }
   sh.addEventListener('click', async e => {

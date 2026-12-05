@@ -77,10 +77,16 @@ body.side.folded nav.tabs .rdside span:not(.badge) { display: none; }
 .rdme-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .rdme-row .rd-ic { color: var(--accent); }
 .rdme-chev { color: var(--muted); font-size: 20px; flex: none; }
+/* Backup sits under Your app on a phone, and under Account in two columns so both columns end level */
+.rdme-row.rdme-wide { display: none; }
+.rdme-acc .rdme-row:nth-last-child(2) { border-bottom: 0; }
 @media (min-width: 800px) {
   .rdme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "app back" "app acc"; grid-template-rows: auto 1fr; align-items: start; }
   .rdme-app { grid-area: app; } .rdme-back { grid-area: back; } .rdme-acc { grid-area: acc; }
   .rdme-row { padding-block: 14px; }
+  .rdme-row.rdme-narrow { display: none; } .rdme-row.rdme-wide { display: flex; }
+  .rdme-acc .rdme-row:nth-last-child(2) { border-bottom: 1px solid var(--line); } .rdme-app .rdme-row:nth-last-child(2) { border-bottom: 0; }
+  .rdme-app { align-self: stretch; display: flex; flex-direction: column; } .rdme-app .rd-rows { flex: 1; display: flex; flex-direction: column; } .rdme-app .rdme-row { flex: 1; }
 }
 
 /* ---------- + sheet ---------- */
