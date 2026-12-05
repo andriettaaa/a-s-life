@@ -47,6 +47,7 @@ For a redesign of several pages, first ask every question about the whole app (r
 0. **Always give an expected end time per task** (a clock time in her time zone, Europe/Amsterdam, e.g. "klaar rond 16:30"), not a duration, before you start and when you give an update.
 1. Work on a new branch and open a draft PR.
 2. Raise `VERSION` in `sw.js` and `APP_VERSION` in `index.html` (hangtag-vNNN) by one.
+2b. **Every new or changed text in the app also gets its Dutch version (standing rule, 5 Dec 2026).** Others choose English or Nederlands, and their app is then entirely in that language. Add the Dutch text to the dictionary of that area in `lang/nl/<area>.js` in the same change, also for notifications in `supabase/functions`. Her own app stays mixed as she chose.
 3. Test with Playwright at 390, 820 and 1280 px against `python3 -m http.server` with a stubbed supabase-js. There should be no console errors and no horizontal scroll.
 4. **Always show a visual preview before going live**: send screenshots of the change (at least on a phone width, and on a wider screen when the layout differs) and explain what she sees.
 5. Ask before merging. "Zet live" means: mark the PR ready and squash merge.
