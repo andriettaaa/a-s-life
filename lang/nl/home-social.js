@@ -1,5 +1,11 @@
 /* Dutch for Home and Social. Same format as lang/nl/shell.js: 'English exactly as it shows': 'Nederlands'; patterns in I18N_NL_RX. */
 Object.assign((window.I18N_NL ||= {}), {
+  // tutorials (Style, Tech, Home, Kitchen and Social tips)
+  'A to Z': 'A tot Z', 'Branding': 'Branding', 'By folder': 'Per map', 'Folder': 'Map', 'Collabs & money': 'Samenwerkingen en geld',
+  'Growth & algorithm': 'Groei en algoritme', 'Home tips': 'Huistips', 'Hooks & captions': 'Hooks en captions', 'Kitchen tips': 'Keukentips',
+  'Lighting': 'Licht', 'Mindset & planning': 'Mindset en planning', 'Outfits & styling': 'Outfits en styling', 'Photography': 'Fotografie',
+  'Platforms': 'Platforms', 'Poses': 'Poses', 'Software & apps': 'Software en apps', 'Storytelling & scripts': 'Storytelling en scripts',
+  'Style tips': 'Stijltips', 'Tech & handy tips': 'Tech en handige tips', 'Tech & handy': 'Tech en handig', 'Thumbnails & covers': 'Thumbnails en covers', 'Trends': 'Trends',
   'Deliverables': 'Op te leveren',
   'Chores': 'Klusjes',
   'Cleaning log': 'Schoonmaaklog',
