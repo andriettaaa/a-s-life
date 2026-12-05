@@ -3,6 +3,8 @@ Object.assign((window.I18N_NL ||= {}), {
   // money places use tl('Saved', 'Gespaard') in the code
   'Saved': 'Opgeslagen',
   'Amount': 'Bedrag',
+  // books
+  'About': 'Over het boek', 'To read': 'Nog lezen', 'Genre': 'Genre',
   'Mind': 'Mind',
   'Plans': 'Plannen',
   'Wishlists': 'Wensen',
