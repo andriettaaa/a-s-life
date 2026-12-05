@@ -12,7 +12,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const ic = n => LF()?.icon?.(n) || '';
 const SVG = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const DOTS = SVG([5, 12, 19].flatMap(y => [5, 12, 19].map(x => `<circle cx="${x}" cy="${y}" r="1.9" fill="currentColor"/>`)).join(''));
-const BOARD = SVG('<g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g>');
+// My day: the icon follows the time of day (5 Dec 2026): sunrise, sun, sunset, moon
+const DAY_IC = { rise: '<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 4v4M4.9 10.1l1.4 1.4M19.1 10.1l-1.4 1.4M9.5 6.5 12 4l2.5 2.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  set: '<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 4v4M4.9 10.1l1.4 1.4M19.1 10.1l-1.4 1.4M9.5 5.5 12 8l2.5-2.5M5 21.5h14"/>',
+  moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>' };
+const dayPart = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'rise' : h >= 11 && h < 17 ? 'sun' : h >= 17 && h < 21 ? 'set' : 'moon'; };
+const BOARD_IC = () => SVG('<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + DAY_IC[dayPart()] + '</g>');
+// when the part of the day changes while the app is open, the icon follows within a minute
+let dayPartNow = dayPart();
+setInterval(() => { const p = dayPart(); if (p === dayPartNow) return; dayPartNow = p; document.querySelectorAll('[data-rdgo="board"] svg').forEach(s => { s.outerHTML = BOARD_IC(); }); }, 60000);
 const PLUS = SVG('<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>');
 const CHEV = '<span class="rdme-chev" aria-hidden="true">›</span>';
 
@@ -43,12 +52,12 @@ function slotBtn(k, v) {
 }
 function bar() {
   const v = A().S.view, [a, b, c] = barKeys();
-  return `<button type="button" data-rdgo="board" aria-current="${v === 'overview' ? 'page' : 'false'}"><span class="rdb-ic">${BOARD}</span><span class="rdb-l">Board</span></button>${slotBtn(a, v)}<button type="button" class="rdb-add" data-rdadd aria-label="Add"><span>${PLUS}</span></button>${slotBtn(b, v)}${slotBtn(c, v)}`;
+  return `<button type="button" data-rdgo="board" aria-current="${v === 'overview' ? 'page' : 'false'}"><span class="rdb-ic">${BOARD_IC()}</span><span class="rdb-l">My day</span></button>${slotBtn(a, v)}<button type="button" class="rdb-add" data-rdadd aria-label="Add"><span>${PLUS}</span></button>${slotBtn(b, v)}${slotBtn(c, v)}`;
 }
 // the side bar (laptop, iPad on its side): the four fixed places on top, the parts follow from index.html
 function sideTop() {
   const v = A().S.view, row = (k, l, svg, on, n = 0) => `<button type="button" class="rdside" data-rdgo="${k}" aria-current="${on ? 'location' : 'false'}">${svg}<span>${esc(l)}</span>${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
-  return row('board', 'Board', BOARD, v === 'overview') + row('plan', 'Plan', ic('calendar'), SLOTS.plan.on(v)) + row('inbox', 'Inbox', ic('inbox'), SLOTS.inbox.on(v), SLOTS.inbox.n()) + row('sections', 'Sections', DOTS, v === 'sections') + '<span class="rdside-gap" aria-hidden="true"></span>';
+  return row('board', 'My day', BOARD_IC(), v === 'overview') + row('plan', 'Plan', ic('calendar'), SLOTS.plan.on(v)) + row('inbox', 'Inbox', ic('inbox'), SLOTS.inbox.on(v), SLOTS.inbox.n()) + row('sections', 'Sections', DOTS, v === 'sections') + '<span class="rdside-gap" aria-hidden="true"></span>';
 }
 function goSlot(k) { if (k === 'board') return A().go('overview'); SLOTS[k]?.go(); }
 document.addEventListener('click', e => {
@@ -60,8 +69,8 @@ document.addEventListener('click', e => {
 /* ---------- Edit bar: which three places sit next to Board and + ---------- */
 function editBar() {
   let pick = [...barKeys()];
-  const draw = () => `<p class="muted">Board and + always stay. Pick three more, in the order you tap them: the first sits left of +, the other two right of it.</p>
-    <div class="rdeb-prev" aria-hidden="true"><span>${BOARD}<small>Board</small></span>${pick.map((k, i) => `${i === 1 ? `<span class="rdeb-plus">${PLUS}</span>` : ''}<span>${SLOTS[k].i()}<small>${esc(SLOTS[k].l)}</small></span>`).join('')}${pick.length < 2 ? `<span class="rdeb-plus">${PLUS}</span>` : ''}${Array.from({ length: 3 - pick.length }, () => '<span class="rdeb-empty"><small>…</small></span>').join('')}</div>
+  const draw = () => `<p class="muted">My day and + always stay. Pick three more, in the order you tap them: the first sits left of +, the other two right of it.</p>
+    <div class="rdeb-prev" aria-hidden="true"><span>${BOARD_IC()}<small>My day</small></span>${pick.map((k, i) => `${i === 1 ? `<span class="rdeb-plus">${PLUS}</span>` : ''}<span>${SLOTS[k].i()}<small>${esc(SLOTS[k].l)}</small></span>`).join('')}${pick.length < 2 ? `<span class="rdeb-plus">${PLUS}</span>` : ''}${Array.from({ length: 3 - pick.length }, () => '<span class="rdeb-empty"><small>…</small></span>').join('')}</div>
     <div class="rdeb-opts">${PICKS.map(k => { const i = pick.indexOf(k); return `<button type="button" class="rdeb-opt" data-rdpick="${k}" aria-pressed="${i >= 0}">${SLOTS[k].i()}<b>${esc(SLOTS[k].l)}</b>${i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`; }).join('')}</div>`;
   const sh = A().sheet({ title: 'Edit bar', body: `<div class="rdeb">${draw()}</div>`, foot: '<button class="btn" type="button" data-rdbarreset>Standard bar</button><div class="spacer"></div><button class="btn primary" type="button" data-rdbarsave>Save</button>' });
   const box = sh.querySelector('.rdeb'), save = () => { if (pick.length !== 3) { A().toast('Pick three places first.'); return; } A().savePrefs({ bar: pick }).then(() => { A().closeSheet(); A().toast('✓ Your bar is saved on all your devices'); }).catch(err => A().saveErr(err, 'Could not save. Try again.')); };
@@ -179,7 +188,7 @@ function mePage(host) {
   host.innerHTML = `<div class="rdme-head"><button type="button" class="rdme-av" data-rdavatar aria-label="Change your profile photo">${avatar()}<i class="rdme-cam">${ic('camera')}</i></button><span><h1>${esc(userName())}</h1><small>Me</small>${avatarPath() ? '<button type="button" class="rdme-avx" data-rdavatarx>Remove photo</button>' : '<button type="button" class="rdme-avx" data-rdavatar>Add a profile photo</button>'}</span></div>
     <div class="rdme-grid">
       <section class="rdme-back"><div class="rd-lab">Look back</div><div class="rd-rows">${row('stats', ic('chart'), 'Stats and reports', 'Week · Month · Year')}${row('year', ic('calendar'), 'Your year', 'Closet, money, food and more')}</div></section>
-      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD, 'Edit your board', 'Blocks and order per device, or drag')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}${row('backup', ic('download'), 'Backup', 'Save a copy of everything, or import').replace('rdme-row', 'rdme-row rdme-narrow')}</div></section>
+      <section class="rdme-app"><div class="rd-lab">Your app</div><div class="rd-rows">${row('board', BOARD_IC(), 'Edit My day', 'Blocks and order per device, or drag')}${row('bar', DOTS, 'Edit bar', 'The buttons at the bottom')}${row('sections', ic('compass'), 'Sections', 'Which parts you use')}${row('look', ic('palette'), 'Look', 'Colours, dark mode, text size')}${row('noti', ic('bell'), 'Notifications', 'Morning, evening, reminders')}${row('backup', ic('download'), 'Backup', 'Save a copy of everything, or import').replace('rdme-row', 'rdme-row rdme-narrow')}</div></section>
       <section class="rdme-acc"><div class="rd-lab">Account</div><div class="rd-rows">${row('settings', ic('gear'), 'Settings', 'Sections, sync, connections')}${row('sources', ic('book'), 'Sources', 'Where advice comes from')}${row('backup', ic('download'), 'Backup', 'Save a copy of everything, or import').replace('rdme-row', 'rdme-row rdme-wide')}</div></section>
     </div>`;
 }
