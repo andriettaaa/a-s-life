@@ -1,5 +1,7 @@
 # Your own A's Life
 
+Nederlands: [SETUP.nl.md](SETUP.nl.md)
+
 A's Life is a planner for your whole life: closet, kitchen, money, body, home and more. You can use it for free with your own data, in your own free Supabase project. This guide walks you through it.
 
 - **A** is all most people need: about 10 minutes, nothing to install. You use the original app link with your own data, and every improvement of the app reaches you straight away.

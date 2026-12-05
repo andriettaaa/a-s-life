@@ -13,6 +13,7 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 
 ## Setting it up
 - [`SETUP.md`](SETUP.md) is the plain step-by-step guide: using the app with your own free Supabase project, optional notifications, your own copy of the code (a fork) and what stays private. Point the person you help there first.
+- [`SETUP.nl.md`](SETUP.nl.md) is the Dutch version of the same guide. When you change `SETUP.md`, change `SETUP.nl.md` in the same way, so both stay in step.
 
 ## Files
 - `index.html`: the app shell (navigation, Today, settings, login, the welcome wizard) and the closet.
