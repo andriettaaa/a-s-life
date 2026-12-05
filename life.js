@@ -2717,8 +2717,12 @@ async function bookImport() {
       // already there: it only gets its folder
       if (old) { if (x.data.folder && !old.folder) rows.push({ id: old.id, kind: old.kind, data: { ...dataOf(old), folder: x.data.folder } }); return; }
       if (have.has(x.kind + '|' + norm(x.data.name))) return; have.add(x.kind + '|' + norm(x.data.name)); rows.push({ id: C.uuid(), kind: x.kind, data: { ...x.data, created: now - i } }); });
-    const { importRows: _, ...rest } = dataOf(q); rows.push({ id: q.id, kind: q.kind, data: rest });
-    await putMany(rows, null, `Added ${plural(rows.length - 1, 'tutorial')} from Albo`); }
+    // in small parts, so a big list never fails as one; the waiting list is cleared only after everything is in
+    let done = 0;
+    try { for (let i = 0; i < rows.length; i += 40) { await putMany(rows.slice(i, i + 40), null, 'restore'); done += rows.slice(i, i + 40).length; }
+      const cur = L.byId[q.id]; const { importRows: _, ...rest } = dataOf(cur || q); await putMany([{ id: q.id, kind: q.kind, data: rest }], null, 'restore');
+      C.toast(`✓ ${plural(rows.length, 'item')} from Albo added`); }
+    catch (e) { console.error('albo import', e); C.toast(`Albo import stopped after ${done} of ${rows.length}: ${e?.message || e}`); return; } }
   const carrier = L.all.find(r => Array.isArray(r.bookImport) && r.bookImport.length); if (!carrier) return;
   const have = new Set(recs('books').map(b => norm(b.name))), now = Date.now(), rows = [];
   carrier.bookImport.forEach((b, i) => { if (!b?.name || have.has(norm(b.name))) return; have.add(norm(b.name)); rows.push({ id: C.uuid(), kind: 'books', data: { status: 'To read', ...b, created: now - i } }); });
@@ -5248,6 +5252,35 @@ function plateFlavours(sel) {
 }
 const plateName = sel => { const ps = [sel.carb, sel.protein, sel.veg].filter(Boolean).map((o, i) => i ? o.name.toLowerCase() : o.name);
   return ps.length > 2 ? `${ps.slice(0, -1).join(', ')} & ${ps.at(-1)}` : ps.join(' & '); };
+/* the plate itself (her choice, 6 Dec 2026): a calm white plate with the food as little piles of icons,
+   protein as one big piece, carbs and veg as a scoop of a few. Only icons of the food, never packaging. */
+const PL_FOOD = { protein: '🍗', carb: '🍚', veg: '🥦' };
+// the food itself, by name (Dutch and English): never a tin or a package
+const PL_EMO = [[/zoete aardappel|sweet potato/, '🍠'], [/garnal|shrimp|prawn/, '🍤'], [/zalm|salmon|vis\b|kabeljauw|tonijn|fish|cod|tuna|witvis/, '🐟'], [/gehakt|rund|biefstuk|steak|beef|varken|pork|lam/, '🥩'], [/kip|chicken|kalkoen|turkey/, '🍗'],
+  [/\bei\b|eieren|egg/, '🥚'], [/tofu|tempeh/, '🧈'], [/bonen|linzen|kikkererwt|beans|lentil|chickpea/, '🫘'], [/rijst|rice/, '🍚'], [/pasta|spaghetti|penne|fusilli|casareccia|cavatappi|macaroni|noodle|tagliatelle|orzo/, '🍝'],
+  [/aardappel|krieltje|potato/, '🥔'], [/brood|bread|wrap|pita/, '🍞'], [/couscous|quinoa|bulgur/, '🌾'], [/mais|corn/, '🌽'], [/tomat/, "🍅"], [/broccoli/, '🥦'], [/spinazie|sla\b|rucola|boerenkool|spinach|lettuce|kale|andijvie|paksoi/, '🥬'],
+  [/paprika|pepper/, '🫑'], [/wortel|carrot/, '🥕'], [/okra|doperwt|sperzie|peas|green bean|edamame/, '🫛'], [/champignon|paddenstoel|mushroom/, '🍄'], [/courgette|komkommer|zucchini|cucumber/, '🥒'], [/aubergine|eggplant/, '🍆'],
+  [/avocado/, '🥑'], [/\bui\b|onion/, '🧅'], [/knoflook|garlic/, '🧄'], [/bloemkool|cauliflower/, '🥦']];
+// the dish a plate turns into, from its carb (and protein): the closest picture of the meal, never the packs
+function plateDish(s) {
+  const c = deUml(s.carb?.name || ''), p = deUml(s.protein?.name || '');
+  if (/pasta|spaghetti|penne|fusilli|casareccia|cavatappi|macaroni|tagliatelle|orzo|lasagne|gnocchi/.test(c)) return '🍝';
+  if (/noedel|noodle|mie\b|ramen|udon|soba/.test(c)) return '🍜';
+  if (/wrap|tortilla|pita/.test(c)) return '🌯';
+  if (/brood|bread|bagel|toast/.test(c)) return /\bei\b|egg/.test(p) ? '🍳' : '🥪';
+  if (/rijst|rice/.test(c)) return /garnal|shrimp|zalm|salmon|tonijn|tuna/.test(p) ? '🍱' : '🍛';
+  if (/couscous|quinoa|bulgur/.test(c)) return '🥗';
+  return '';
+}
+function plateVis(s) {
+  const emo = (k, x) => { const n = deUml(x?.name || ''); return (PL_EMO.find(([re]) => re.test(n)) || [])[1] || PL_FOOD[k]; };
+  const pile = (ch, n, cls) => `<span class="plv-pile ${cls}">${Array.from({ length: n }, (_, i) => `<i style="left:${(i % 2) * .72 + (i > 3 ? .36 : 0)}em;top:${Math.floor(i / 2) * .6}em;transform:rotate(${(i * 29) % 50 - 25}deg)">${ch}</i>`).join('')}</span>`;
+  // a dish when the plate makes one (pasta, noodles, rice with something, a wrap): one big plate of food, like a photo of the meal;
+  // otherwise the parts as piles (steak, potatoes and greens)
+  const dish = plateDish(s);
+  if (dish) return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish">${dish}</span>${s.veg && !/🍝|🍜|🍲/.test(dish) ? pile(emo('veg', s.veg), 3, 'side') : ''}</div></div>`;
+  return `<div class="plv noico" aria-hidden="true"><div class="plv-plate">${s.protein ? pile(emo('protein', s.protein), 1, 'p') : ''}${s.carb ? pile(emo('carb', s.carb), 4, 'c') : ''}${s.veg ? pile(emo('veg', s.veg), 5, 'v') : ''}</div></div>`;
+}
 function plateSheet(o = {}) {
   if (!C) return;
   const opts = plateOpts(), S = { protein: opts.protein[0]?.key || '', carb: opts.carb[0]?.key || '', veg: opts.veg[0]?.key || '', flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
@@ -5264,6 +5297,7 @@ function plateSheet(o = {}) {
       <div class="pl-cols" style="--rows:${rows}">${COLS.map(([k, l]) => { const l2 = opts[k].slice(0, rows), gap = rows - l2.length;
         return `<span class="pl-lab">${l}</span>${l2.map(x => `<button type="button" class="pl-opt" data-plpick="${k}" data-v="${esc(x.key)}" aria-pressed="${S[k] === x.key}">${esc(x.label)}</button>`).join('')}${gap > 0 ? `<button type="button" class="pl-opt pl-no" data-plpick="${k}" data-v="" aria-pressed="${!S[k]}" style="grid-row:span ${gap}">${opts[k].length ? `No ${l.toLowerCase()}` : `No ${l.toLowerCase()} in stock`}</button>` : ''}`; }).join('')}</div>
       ${most > 3 ? `<button type="button" class="pl-more" data-plmore>${S.more ? 'Show fewer' : `Show more (${most - rows})`}</button>` : ''}
+      ${any ? plateVis(s) : ''}
       ${any ? `<div class="pl-res"><b class="pl-name">${esc(plateName(s))}</b><span class="pl-meta">${how.mins} min · ${PL_METHOD[how.method]}${all ? ' · all from your pantry' : ''}</span>
         ${how.methods.length > 1 ? `<div class="seg pl-seg" role="group" aria-label="Method">${how.methods.map(m => `<button type="button" data-plmethod="${m}" aria-pressed="${m === how.method}">${{ oven: 'Oven', pan: 'Pan', airfryer: 'Airfryer' }[m]}</button>`).join('')}</div>` : ''}
         <span class="pl-lab">Flavour</span><div class="pl-flav">${fl.map(x => `<button type="button" class="pl-fl" data-plflav="${esc(x.n)}" aria-pressed="${x.n === S.flav}"${x.have ? '' : ' title="Needs something you may not have"'}>${esc(x.n)}</button>`).join('')}</div></div>
