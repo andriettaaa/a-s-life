@@ -2847,6 +2847,13 @@ body.side main.wrap { max-width: none; margin: 0; padding-left: 28px; padding-ri
 .frpart { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
 .frpart[aria-pressed="false"] { opacity: .45; border-style: dashed; } .frpart[aria-pressed="true"] { border-color: var(--accent); }
 .frpart span { display: grid; width: 22px; height: 22px; } .frpart span svg { width: 22px; height: 22px; }
+/* AI helpers (welcome and Settings › You): the Off / On slide toggle, then one chip per helper with a line of what it does */
+.aiseg { display: flex; width: max-content; max-width: 100%; margin: 4px 0 12px; } .aiseg button { min-width: 72px; }
+.aichips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; margin: 0 0 10px; }
+.chip.aichip { display: grid; gap: 2px; justify-items: start; align-content: start; white-space: normal; text-align: left; border-radius: 14px; padding: 9px 12px; min-width: 0; }
+.chip.aichip b { font-size: 13.5px; } .chip.aichip small { font-weight: 400; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.chip.aichip[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.chip.aichip[aria-pressed="false"] { border-style: dashed; }
 /* follow-up questions after saving */
 .fucards { display: grid; gap: 8px; margin-top: 8px; }
 .fucard { display: grid; gap: 6px; background: var(--surface-2); border-radius: 14px; padding: 12px; } .fucard > b { font-size: 15px; } .fucard > small { color: var(--muted); font-size: 12.5px; margin-top: -3px; }

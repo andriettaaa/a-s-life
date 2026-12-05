@@ -1,12 +1,19 @@
-// version 13 (Dec 2026): only to look at, nothing to tap
+// version 14 (Dec 2026): only to look at, nothing to tap
 // A's Life on your home screen: a Scriptable widget (large). Add it twice:
 // Widget Parameter "top" = vision board, your day, now and next, your numbers
 // Widget Parameter "bottom" = tonight's dinner and your outfit
 // The tall widget (or Parameter "full") shows both parts in one.
 // The first time you run it in Scriptable it asks for your OFFERS_TOKEN once and keeps it in the iPhone Keychain.
 
-const APP = 'https://andriettaaa.github.io/a-s-life/';
-const API = 'https://lrmfsuqbewrelpeozneg.supabase.co/functions/v1/offers';
+// ✏️ YOUR OWN COPY (a fork with your own Supabase project): fill in your Project URL and app link ONCE, here in Scriptable
+// (or in aslife-loader.js, which hands them to this script). Do not change them in GitHub. Left as they are, the widget
+// talks to the original owner's project.
+const MY_PROJECT = 'https://lrmfsuqbewrelpeozneg.supabase.co';
+const MY_APP = 'https://andriettaaa.github.io/a-s-life/';
+// the loader passes its own two values as ASLIFE = { project, app }; those win
+const SET = typeof ASLIFE === 'object' && ASLIFE ? ASLIFE : {};
+const APP = String(SET.app || MY_APP);
+const API = String(SET.project || MY_PROJECT).replace(/\/+$/, '').replace(/\/functions\/v1.*$/, '') + '/functions/v1/offers';
 const KEY = 'aslife_offers_token';
 const C = { bg: '#F3EEE8', card: '#FFFCF8', ink: '#2B1E16', muted: '#7A6656', brown: '#6B4226', brown2: '#A8673D', gold: '#E8B84A' };
 const col = (h, a = 1) => new Color(/^#?[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).replace('#', '') : '6B4226', a);

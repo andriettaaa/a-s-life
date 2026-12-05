@@ -24,6 +24,8 @@
 // Nails for the nightly round: nailslist and nailssave (draft routines, bit shape guesses, colours from a collection).
 // Her own calendars: icsin (the app, signed in, sends up to 8 calendar links; the events of the next 60 days come back, nothing is stored).
 // Wishes with a price target: pricecheck (the app, signed in, sends up to 20 shop links; the price on each page comes back).
+// AI helpers: the actions only a scheduled AI task calls answer { off: true, reason } when that helper is off in
+// Settings › AI helpers (see AI_GATE below); the task then stops. Copyable task prompts live in tasks/ in the repository.
 // Secrets: OFFERS_TOKEN, SPEND_USER_ID (your user id), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and for Pinterest PINTEREST_APP_ID, PINTEREST_APP_SECRET. Turn off "Verify JWT" for this function.
 import { createClient } from 'npm:@supabase/supabase-js@2.50.0';
 import webpush from 'npm:web-push@3.6.7';
@@ -933,6 +935,28 @@ async function icsIn(body: any) {
   return { from, to, cals: out };
 }
 // ICS-END
+// AI helpers, chosen in the welcome and in Settings › AI helpers: prefs.ai = { on, helpers: ['fill', 'inbox', ...] }.
+// No prefs.ai at all (the original owner's app) means on, with every helper. Helpers missing from an "on" setting: all on.
+const aiOn = (prefs: any, key: string) => {
+  const ai = prefs?.ai; if (ai == null || typeof ai !== 'object') return true;
+  if (ai.on !== true) return false;
+  return !Array.isArray(ai.helpers) || ai.helpers.includes(key);
+};
+// which helper each AI-only action belongs to (the action runs when any of its helpers is on)
+//   fill: the nightly fill-in of records and the kitchen tidy names · inbox: the hourly sorting round · deals: supermarket
+//   deals and meal ideas · beauty: beauty deals · perfume: monthly perfume suggestions · nails: tutorials, bits and colours
+//   video: workout steps, closet pieces and outfits from videos · move: move list prices and photo options
+const AI_GATE: Record<string, string[]> = {
+  filllist: ['fill'], fillsave: ['fill'], scanlist: ['fill', 'inbox'], usersave: ['fill'], photoput: ['fill'], kitchen: ['fill'], tidy: ['fill'],
+  foodset: ['fill', 'deals'], shops: ['deals', 'beauty', 'perfume', 'fill'],
+  beautylist: ['beauty'], beautysave: ['beauty'], fraglist: ['perfume'], fragsave: ['perfume'], nailslist: ['nails'], nailssave: ['nails'],
+  dealweek: ['deals'], recipes: ['deals', 'fill'], save: ['deals'], fill: ['deals', 'fill'],
+  inbox: ['inbox'], sort: ['inbox'],
+  vwlist: ['video'], vwfill: ['video'], closetlist: ['video'], closetadd: ['video'], closetundo: ['video'], outfitadd: ['video'], outfitundo: ['video'],
+  invphotolist: ['move'], invphotosave: ['move'], movelist: ['move'], moveprices: ['move']
+};
+// the home screen widget reads its snapshot with scanlist (kinds: ['widget']): that is no AI, so it never stops
+const widgetOnly = (kinds: unknown) => Array.isArray(kinds) && kinds.length > 0 && kinds.every(k => String(k) === 'widget');
 async function readBody(req: Request): Promise<any> {
   const type = req.headers.get('content-type') || '';
   try {
@@ -959,6 +983,14 @@ Deno.serve(async req => {
       const sent = String(req.headers.get('content-type') || 'none').split(';')[0], fields = Object.keys(body).filter(k => k !== 'token').slice(0, 12);
       const why = !Deno.env.get('OFFERS_TOKEN') ? 'OFFERS_TOKEN is not set in Supabase' : !token ? 'no token field arrived' : 'the token does not match OFFERS_TOKEN';
       return json({ error: 'forbidden', why, sentAs: sent, fields }, 403);
+    }
+
+    // AI helpers (Settings › AI helpers): an action only a scheduled AI task calls stops right here when its helper is off,
+    // so the task ends cheaply. Pure-code actions (the app, Shortcuts, the widget) never stop.
+    const helpers = AI_GATE[String(body.action || '')];
+    if (helpers && !(body.action === 'scanlist' && widgetOnly(body.kinds))) {
+      const { data: pr } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle();
+      if (!helpers.some(k => aiOn(pr?.data, k))) return json({ off: true, reason: `AI helper ${helpers[0]} is off in Settings` });
     }
 
     if (body.action === 'igsync') return json(await igSync(uid));
