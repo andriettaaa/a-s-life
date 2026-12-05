@@ -367,6 +367,7 @@ Think as a personal finance coach and a home organiser: every purchase can becom
 - After 7 December she keeps a Claude plan with scheduled tasks, so the nightly round and the deal tasks keep running for her.
 - Decisions of 5 Dec 2026:
   - Her brother and her friend each get a GitHub fork that stays in sync: they press **Sync fork** to take in her updates.
+  - Update (5 Dec 2026, evening): every update of her app reaches them by itself. Until they want to change code, they use her app link with their own Supabase (SETUP.md part A), which always has the newest version. Once they have a fork, a GitHub workflow takes in her newest version every night (sync-with-original.yml, skipped in her own repository); they turn it on once. A clash with their own change stops that night's sync and GitHub emails them.
   - They do everything themselves: the fork, their own Supabase project, the setup and the choices in the welcome wizard.
   - Each of them chooses AI on or off and which AI helpers run (fill, inbox, deals, beauty, perfume, nails, video, move), in the welcome wizard and in Settings › AI helpers. For new users AI starts off.
   - Her own app is unaffected: without an AI setting in her prefs everything stays on, with her own fallbacks.

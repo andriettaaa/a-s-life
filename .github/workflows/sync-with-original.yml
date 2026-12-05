@@ -1,0 +1,35 @@
+# Keeps a fork of A's Life up to date: every night it takes in the original owner's newest version.
+# It only runs in forks; in the original repository (andriettaaa/a-s-life) the job is skipped.
+# In a fork, turn it on once: Actions tab › "I understand my workflows, go ahead and enable them",
+# then open "Sync with the original A's Life" and tap "Enable workflow". "Run workflow" syncs straight away.
+# Your own changes stay. When an update clashes with one of your changes, nothing is changed and GitHub
+# emails you that the run failed: then tap "Sync fork" on your fork's front page, or ask your AI helper (see AGENTS.md).
+name: Sync with the original A's Life
+
+on:
+  schedule:
+    - cron: '23 2 * * *'   # every night around 03:23 Amsterdam time (02:23 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository != 'andriettaaa/a-s-life'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Take in the newest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          BRANCH=$(gh api "repos/$REPO" --jq .default_branch)
+          if out=$(gh api -X POST "repos/$REPO/merge-upstream" -f branch="$BRANCH" 2>&1); then
+            echo "$out"
+            echo "Up to date with the original A's Life."
+          else
+            echo "$out"
+            echo "::error::This update could not be taken in automatically. It may clash with a change of your own, or it changes a GitHub workflow (that needs one tap). Open your fork on GitHub and tap Sync fork, or ask your AI helper (AGENTS.md)."
+            exit 1
+          fi
