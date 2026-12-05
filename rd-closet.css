@@ -16,7 +16,7 @@
 .cltop .clnums .cllog small { color: var(--ink); font-weight: 650; }
 /* Pieces: only the photo on each card; the name shows when she taps it (and as the card's title) */
 .clwrap.closet.rdc #railGrid .card .meta { display: none; }
-.seg.cltabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
+.seg.cltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: 14px; padding: 3px; }
 .seg.cltabs button { border-radius: 11px; padding: 9px 4px; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #clTop + #viewHost[data-view="wishlist"] .viewhead h1, #clTop + #viewHost[data-view="trips"] .viewhead h1 { font-size: 22px; }
 #clTop + #viewHost[data-view="wishlist"] > .viewhead, #clTop + #viewHost[data-view="trips"] > .viewhead { margin-bottom: 10px; }
