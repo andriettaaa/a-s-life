@@ -460,7 +460,9 @@ dl.props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .selbar .hint { color: var(--muted); font-size: 13px; align-self: center; text-align: center; }
 .pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 52vh; overflow: auto; padding: 2px; }
 .pick { border: 1px solid var(--line); background: var(--stage); border-radius: 10px; aspect-ratio: 4 / 5; padding: 6px; position: relative; max-width: 100%; }
-.pick img { width: 100%; height: 100%; object-fit: contain; }
+.pick { overflow: hidden; display: block; aspect-ratio: auto; height: auto; min-height: 0; } .pick::before { content: ''; display: block; padding-top: 125%; } .pick img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; } /* the photo always stays inside its tile */
+.bfilt { display: grid; gap: 8px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 2px 0 6px; } .bq { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: var(--surface); color: var(--ink); font: inherit; }
+.bscroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .bscroll::-webkit-scrollbar { display: none; } .bscroll .chip { flex: none; } .bvals { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .bvals::-webkit-scrollbar { display: none; } .bvals .chip { flex: none; }
 .pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 .pick[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; display: grid; place-items: center; }
 .outpick { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; }
@@ -3347,7 +3349,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v365';
+const APP_VERSION = 'hangtag-v366';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -6099,7 +6101,7 @@ function shuffleOutfit() {
 }
 function openBuilder(id, presetPieces, presetName) {
   const src = id ? S.outById[id] : null;
-  const B = { pieces: (presetPieces || src?.pieces || []).map(p => ({ ...p })), sel: -1, ptrs: new Map(), g: null, cat: 'All' };
+  const B = { pieces: (presetPieces || src?.pieces || []).map(p => ({ ...p })), sel: -1, ptrs: new Map(), g: null, f: { ...newFilter('new'), facet: '' } };
   const sh = sheet({
     title: id ? 'Edit outfit' : 'New outfit', wide: true,
     body: `<div class="builder">
@@ -6110,12 +6112,14 @@ function openBuilder(id, presetPieces, presetName) {
           <div class="field"><label for="o-occ">Occasion</label><input id="o-occ" value="${esc(src?.occasion || '')}" placeholder="Work, weekend, dinner…" autocomplete="off"><div class="brandsugs">${[...new Map([...S.outfits.map(o => String(o.occasion || '').trim()).filter(Boolean), 'Work', 'Weekend', 'Dinner', 'Party', 'Travel', 'Sport', 'Date night', 'Lounge'].map(o => [norm(o), o])).values()].sort(azSort).map(o => `<button type="button" class="chip" data-occ="${esc(o)}" aria-pressed="${norm(o) === norm(src?.occasion || '')}">${esc(o)}</button>`).join('')}</div></div>
         </div>
         <span class="lbl">Tap a piece to put it on the board</span>
-        <div class="chips" id="bcats"></div>
+        <div class="bfilt"><input id="bq" class="bq" type="search" placeholder="Search pieces" autocomplete="off" aria-label="Search pieces">
+          <div class="chips bscroll" id="bcats"></div><div class="chips bscroll" id="bfacets"></div><div class="chips bvals" id="bvals" hidden></div></div>
         <div class="pickgrid" id="picks"></div>
       </div></div>`,
     foot: `<button class="btn" id="bShuffle">${I.shuffle} Shuffle</button><span class="busy" id="bStatus"></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" id="bSave">Save outfit</button>`
   });
   const board = $('#board', sh);
+  $('#bq', sh).addEventListener('input', e => { B.f.q = e.target.value; drawPicks(); });
   const normZ = () => { [...B.pieces].sort((a, b) => (a.z || 0) - (b.z || 0)).forEach((p, i) => p.z = i + 1); };
   const drawBoard = () => {
     normZ();
@@ -6129,9 +6133,18 @@ function openBuilder(id, presetPieces, presetName) {
   const placeStyle = i => { const el = board.querySelector(`[data-i="${i}"]`), p = B.pieces[i]; if (el) { el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.width = p.w + '%'; } };
   const drawPicks = () => {
     const pool = S.items.filter(i => inCloset(i) && i.photo);
-    const counts = {}; pool.forEach(i => counts[i.cat] = (counts[i.cat] || 0) + 1);
-    $('#bcats', sh).innerHTML = ['All', ...cats()].filter(c => c === 'All' || counts[c]).map(c => `<button class="chip" data-bcat="${esc(c)}" aria-pressed="${B.cat === c}">${esc(c)}</button>`).join('');
-    const list = pool.filter(i => B.cat === 'All' || i.cat === B.cat);
+    // the same filters as Pieces in the closet: search, category, and colour, type, fit, season, occasion and the rest (her ask, 6 Dec 2026)
+    const f = B.f, counts = {}; let all = 0; for (const i of pool) if (matches(i, f, 'cat')) { counts[i.cat] = (counts[i.cat] || 0) + 1; all++; }
+    const avail = FACETS.map(fc => { const vals = new Map(); for (const it of pool) if (matches(it, f, fc.k)) for (const v of fc.get(it)) { const k = norm(v); if (!k) continue; const e = vals.get(k) || { label: v, n: 0 }; e.n++; vals.set(k, e); } for (const v of f.sel[fc.k] || []) if (!vals.has(v)) vals.set(v, { label: v, n: 0 }); return { fc, vals }; }).filter(a => a.vals.size > 1 || (f.sel[a.fc.k] || []).length);
+    const active = FACETS.flatMap(fc => (f.sel[fc.k] || []).map(v => ({ fc, v, label: avail.find(a => a.fc.k === fc.k)?.vals.get(v)?.label || v })));
+    const dot = (k, l) => k === 'colors' ? `<i class="dot" style="background:${swatchBg(l)}"></i>` : '';
+    $('#bcats', sh).innerHTML = active.map(a => `<button class="chip on" data-bunf="${a.fc.k}" data-fval="${esc(a.v)}" aria-label="Remove filter ${esc(a.label)}">${dot(a.fc.k, a.label)}${esc(a.label)} ×</button>`).join('')
+      + ['All', ...cats()].filter(c => c === 'All' || counts[c] || f.cat === c).map(c => `<button class="chip" data-bcat="${esc(c)}" aria-pressed="${f.cat === c}">${esc(c)} <span class="n">${c === 'All' ? all : counts[c] || 0}</span></button>`).join('');
+    $('#bfacets', sh).innerHTML = avail.length ? `<span class="rowlbl">Filter by</span>` + avail.map(({ fc }) => { const n = (f.sel[fc.k] || []).length; return `<button class="chip tab" data-bfacet="${fc.k}" aria-pressed="${f.facet === fc.k}">${esc(fc.label)}${n ? ` <span class="n">${n}</span>` : ''}</button>`; }).join('') : '';
+    const cur = avail.find(a => a.fc.k === f.facet), bv = $('#bvals', sh); bv.hidden = !cur;
+    if (cur) { const order = cur.fc.order; bv.innerHTML = [...cur.vals.entries()].sort((a, b) => order ? (order.indexOf(a[1].label) + 1 || 999) - (order.indexOf(b[1].label) + 1 || 999) : azSort(a[1].label, b[1].label))
+      .map(([k, v]) => `<button class="chip" data-bfk="${cur.fc.k}" data-fval="${esc(k)}" aria-pressed="${(f.sel[cur.fc.k] || []).includes(k)}">${dot(cur.fc.k, v.label)}${esc(['materials', 'care'].includes(cur.fc.k) ? nlMC(v.label) : v.label)} <span class="n">${v.n}</span></button>`).join(''); }
+    const list = pool.filter(i => matches(i, f));
     const onBoard = new Set(B.pieces.map(p => p.id));
     $('#picks', sh).innerHTML = list.length ? list.map(i => `<button class="pick" data-pick="${esc(i.id)}" aria-pressed="${onBoard.has(i.id)}" title="${esc(i.name)}">${pimg(i.photo, i.name, 'loading="lazy"')}</button>`).join('') : `<p class="muted">Pieces with a photo show up here.</p>`;
   };
@@ -6179,7 +6192,10 @@ function openBuilder(id, presetPieces, presetName) {
   sh.addEventListener('click', e => {
     const oc = e.target.closest('[data-occ]'); if (oc) { const i = $('#o-occ', sh); i.value = norm(i.value) === norm(oc.dataset.occ) ? '' : oc.dataset.occ; sh.querySelectorAll('[data-occ]').forEach(b => b.setAttribute('aria-pressed', norm(b.dataset.occ) === norm(i.value))); return; }
     const pk = e.target.closest('[data-pick]'); if (pk) return addPiece(pk.dataset.pick);
-    const bc = e.target.closest('[data-bcat]'); if (bc) { B.cat = bc.dataset.bcat; drawPicks(); return; }
+    const bc = e.target.closest('[data-bcat]'); if (bc) { B.f.cat = bc.dataset.bcat; drawPicks(); return; }
+    const bft = e.target.closest('[data-bfacet]'); if (bft) { B.f.facet = B.f.facet === bft.dataset.bfacet ? '' : bft.dataset.bfacet; drawPicks(); return; }
+    const bfk = e.target.closest('[data-bfk]'); if (bfk) { const k = bfk.dataset.bfk; B.f.sel[k] ||= []; toggleIn(B.f.sel[k], bfk.dataset.fval); drawPicks(); return; }
+    const bun = e.target.closest('[data-bunf]'); if (bun) { toggleIn(B.f.sel[bun.dataset.bunf] ||= [], bun.dataset.fval); drawPicks(); return; }
     const b = e.target.closest('[data-b]')?.dataset.b, p = B.pieces[B.sel]; if (!b || !p) return;
     const resize = f => { const nw = clamp(p.w * f, 8, 110); p.x += (p.w - nw) / 2; p.y += (p.w - nw) / 2 * 0.75; p.w = nw; };
     if (b === 'smaller') resize(0.88);
