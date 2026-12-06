@@ -464,6 +464,8 @@ function groceryBudget() {
   const spentWeek = fSum(recs('ftx').filter(x => x.category === c.id && !x.bill && !x.transfer && x.date >= ws && x.date <= today()));
   return { cat: c, week: Math.round(per / days * 7 * 100) / 100, spentWeek, spentPeriod: fCatSpent(c.id, w), period: per };
 }
+// everything fresh can go straight into the freezer when bought: meat and fish, but also fruit to freeze, veg, bread and fresh herbs (her ask, 6 Dec 2026)
+const canFreezeFresh = o => isMeatFish(o) || (/groente|fruit|brood|bakkerij|fruits|veg|bread/i.test(o.category || '') && !/blik|pot|gedroogd|sap|juice/i.test(`${o.name || ''} ${o.form || ''}`)) || o.form === 'Vers';
 const isMeatFish = o => /vlees|vis|meat|fish|kip|gehakt|biefstuk|varken|rund|zalm|kabeljauw|garnal|worst|spek|filet/i.test(`${o.category || ''} ${o.name || ''}`) && !/vega|plant|vegan/i.test(o.name || '');
 const inFreezer = () => recs('ingredients').filter(i => i.location === 'Vriezer' && i.stock !== false && (i.stock || i.frozen));
 const freezerAge = i => i.frozen ? Math.round((fromISO(today()) - fromISO(i.frozen)) / 864e5) : null;
@@ -8712,7 +8714,7 @@ function groceryFill(fill) {
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
   const buyN = i => (L.buyN ||= {})[i.id] ?? 1;
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${shopPack(i) || i.category ? `<span>${esc([shopPack(i), i.category].filter(Boolean).join(' · '))}</span>` : ''}${i.deal?.name ? `<span>${esc([i.deal.name, i.deal.qty, i.deal.shop].filter(Boolean).join(' · '))}</span><small class="gdeal">Deal ${esc(i.deal.shop || '')}</small>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${buyN(i)}×</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${shopPack(i) || i.category ? `<span>${esc([shopPack(i), i.category].filter(Boolean).join(' · '))}</span>` : ''}${i.deal?.name ? `<span>${esc([i.deal.name, i.deal.qty, i.deal.shop].filter(Boolean).join(' · '))}</span><small class="gdeal">Deal ${esc(i.deal.shop || '')}</small>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${buyN(i)}×</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${canFreezeFresh(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -8748,7 +8750,7 @@ function storeMode() {
     const v = e.target.closest('[data-stview]'); if (v) { view = v.dataset.stview; try { localStorage.setItem('storeView', view); } catch {} return re(); }
     const t = e.target.closest('[data-stid]'); if (t) { const id = t.dataset.stid; done.has(id) ? done.delete(id) : done.add(id); navigator.vibrate?.(8); return re(); }
     if (e.target.closest('[data-stdone]')) {
-      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = ((L.buyN || {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
+      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = ((L.buyN || {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, bought: today(), [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
       C.closeSheet(); if (done.size) C.toast(`${plural(done.size, 'thing')} in your pantry`);
     }
   });
@@ -13855,7 +13857,8 @@ function shopBack({ tx = null, mode = '' } = {}) {
   // what she already ticked off in the store (bought since the day of the payment, not linked to a payment yet): shown too, ticked,
   // so the whole receipt is linked in one go; their stock was already added when she ticked them, so it is not added twice
   if (!drug) { const from = tx?.date || addDays(today(), -1), linkedIds = new Set(recs('ftx').flatMap(x => [].concat(x.items || []).map(it => it?.id)).filter(Boolean)), inList = new Set(rows.map(x => x.r.id));
-    for (const r of recs('ingredients').filter(i => !i.list && i.bought && i.bought >= from && i.bought <= today() && !linkedIds.has(i.id) && !inList.has(i.id)).sort((a, b) => azCmp(titleOf(a), titleOf(b))))
+    const jb = new Set(justBought().map(x => x.id));
+    for (const r of recs('ingredients').filter(i => !i.list && ((i.bought && i.bought >= from && i.bought <= today()) || jb.has(i.id)) && !linkedIds.has(i.id) && !inList.has(i.id)).sort((a, b) => azCmp(titleOf(a), titleOf(b))))
       rows.push({ r, on: true, q: 1, pack: r.qty || shopPack(r), open: false, ticked: true }); }
   const extras = []; let step = 0, txSel = tx ? tx.id : '';
   const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
@@ -14572,7 +14575,7 @@ document.addEventListener('click', async e => {
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
-    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, bought: today(), [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
     case 'dealfav': { const o = L.byId[d.id], i = L.byId[d.ing]; if (!o || !i) break; const w = dealFavWord(o, i), cur = [].concat(i.favs || []);
       if (dealIsFav(o, i)) { await save(i, { favs: cur.filter(f => !(deUml(o.name || '').includes(deUml(f).trim()) || deUml(o.brand || '').includes(deUml(f).trim()))) }); C.toast(`Not a favourite any more`); }
       else { await save(i, { favs: [...new Set([...cur, w])] }); C.toast(`⭐ ${w} is a favourite for ${i.name}`); }
