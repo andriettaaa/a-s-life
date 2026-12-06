@@ -13852,20 +13852,25 @@ function shopBack({ tx = null, mode = '' } = {}) {
     : recs('ingredients').filter(i => i.list);
   // what you bought counts in packs (1×, 2×), never in grams: a pack adds its size ("1 kg") to your stock, or one step when the size is unknown
   const rows = pool.sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => ({ r, on: true, q: Math.max(1, num((L.buyN || {})[r.id]) || 1), pack: r.kind === 'ingredients' ? shopPack(r) : '', open: false }));
+  // what she already ticked off in the store (bought since the day of the payment, not linked to a payment yet): shown too, ticked,
+  // so the whole receipt is linked in one go; their stock was already added when she ticked them, so it is not added twice
+  if (!drug) { const from = tx?.date || addDays(today(), -1), linkedIds = new Set(recs('ftx').flatMap(x => [].concat(x.items || []).map(it => it?.id)).filter(Boolean)), inList = new Set(rows.map(x => x.r.id));
+    for (const r of recs('ingredients').filter(i => !i.list && i.bought && i.bought >= from && i.bought <= today() && !linkedIds.has(i.id) && !inList.has(i.id)).sort((a, b) => azCmp(titleOf(a), titleOf(b))))
+      rows.push({ r, on: true, q: 1, pack: r.qty || shopPack(r), open: false, ticked: true }); }
   const extras = []; let step = 0, txSel = tx ? tx.id : '';
   const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
   if (!txSel) txSel = cands()[0]?.id || '';
   const sh = C.sheet({ title: drug ? '🧴 Back from the drugstore' : '🛍️ Back from shopping', body: '<div data-sbbody></div>', foot: '<button class="btn" data-sbback hidden>‹ Back</button><div class="spacer"></div><button class="btn primary" data-sbnext>Next ›</button>' });
   const body = sh.querySelector('[data-sbbody]'), nextB = sh.querySelector('[data-sbnext]'), backB = sh.querySelector('[data-sbback]');
   const bought = () => [...rows.filter(x => x.on), ...extras];
-  const food = x => (x.r ? x.r.kind === 'ingredients' : x.k === 'ingredients') && !(x.r && HOUSE_CATS.includes(x.r.category));
+  const food = x => !x.ticked && (x.r ? x.r.kind === 'ingredients' : x.k === 'ingredients') && !(x.r && HOUSE_CATS.includes(x.r.category));
   const nameOf = x => x.r ? titleOf(x.r) : x.n;
   const stepper = (i, q, ex) => `<span class="sbstep"><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="-1" aria-label="One less">−</button><b>${q}×</b><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="1" aria-label="One more">+</button></span>`;
   const draw = () => {
     backB.hidden = step === 0;
     if (step === 0) {
       const allOn = rows.length && rows.every(x => x.on);
-      body.innerHTML = `<div class="sbtop"><p class="dsub">What did you get? Untick what you didn't</p>${rows.length > 1 ? `<button type="button" class="btn small" data-sball>${allOn ? 'Select none' : 'Select all'}</button>` : ''}</div>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.on ? (x.r?.kind === 'ingredients' ? `<button type="button" class="sbpack" data-sbpk="${i}" aria-expanded="${x.open}">${esc(x.pack || 'Pack size')} <span aria-hidden="true">▾</span></button>` : '') : '<span>stays on your list</span>'}${x.on && x.open ? `<span class="sbpks">${shopPacks(x.r).map(p => `<button type="button" class="chip" data-sbpkv="${i}" data-v="${esc(p)}" aria-pressed="${p === x.pack}">${esc(p)}</button>`).join('')}<input class="finp sbpkin" data-sbpkin="${i}" placeholder="Other: 750 g, 2 nets…" autocomplete="off" enterkeyhint="done"></span>` : ''}</span>${x.on ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
+      body.innerHTML = `<div class="sbtop"><p class="dsub">What did you get? Untick what you didn't</p>${rows.length > 1 ? `<button type="button" class="btn small" data-sball>${allOn ? 'Select none' : 'Select all'}</button>` : ''}</div>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.ticked ? '<span class="sbtick">✓ Ticked off in the store</span>' : ''}${x.on && !x.ticked ? (x.r?.kind === 'ingredients' ? `<button type="button" class="sbpack" data-sbpk="${i}" aria-expanded="${x.open}">${esc(x.pack || 'Pack size')} <span aria-hidden="true">▾</span></button>` : '') : x.on || x.ticked ? '' : '<span>stays on your list</span>'}${x.on && x.open ? `<span class="sbpks">${shopPacks(x.r).map(p => `<button type="button" class="chip" data-sbpkv="${i}" data-v="${esc(p)}" aria-pressed="${p === x.pack}">${esc(p)}</button>`).join('')}<input class="finp sbpkin" data-sbpkin="${i}" placeholder="Other: 750 g, 2 nets…" autocomplete="off" enterkeyhint="done"></span>` : ''}</span>${x.on && !x.ticked ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
         <p class="dsub">Anything extra?</p><div class="lqadd"><input type="text" class="finp" data-sbx placeholder="${drug ? 'Type: shampoo, 2 toothpaste…' : 'Type: chocolate, 2 yoghurt…'}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-sbxadd>+ Add</button></div>
         ${extras.length ? `<div class="lrows">${extras.map((x, i) => `<div class="lrow sbrow"><span class="lmain"><b>${esc(x.n)}</b><span>extra</span></span>${stepper(i, x.q, 1)}<button type="button" class="iconbtn small" data-sbxdel="${i}" aria-label="Remove ${esc(x.n)}">✕</button></div>`).join('')}</div>` : ''}`;
       nextB.textContent = 'Next ›'; nextB.disabled = !bought().length;
@@ -13910,6 +13915,7 @@ function shopBack({ tx = null, mode = '' } = {}) {
     try {
       for (const x of bought()) {
         const loc = food(x) ? x.loc || '' : '', bb = food(x) ? x.bb || '' : '';
+        if (x.r && x.ticked) { linked.push({ k: x.r.kind, id: x.r.id, n: titleOf(x.r), q: 1, pre: true }); continue; }
         if (x.r) {
           const r = L.byId[x.r.id] || x.r, d = dataOf(r);
           if (r.kind === 'ingredients') { const have = cntOf(r) || 0, n = Math.round((have + x.q * packAdd(r, x.pack)) * 100) / 100;

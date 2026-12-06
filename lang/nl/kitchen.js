@@ -3,6 +3,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
   'Used up': 'Op',
   'Joined deals with your own items': 'Aanbiedingen samengevoegd met je eigen producten', 'Sorted your list': 'Je lijst gesorteerd',
+  '✓ Ticked off in the store': '✓ Afgevinkt in de winkel',
   'Your own, so it keeps its pack and shop. The app remembers your answer.': 'Je eigen product, zodat de maat en winkel kloppen. De app onthoudt je antwoord.', 'Something new': 'Iets nieuws', 'already on your list': 'staat al op je lijst',
   'Favourite brands or kinds': 'Favoriete merken of soorten', '⭐ Your favourite': '⭐ Je favoriet', 'Not a favourite any more': 'Geen favoriet meer',
   "What did you get? Untick what you didn't": 'Wat heb je gekocht? Vink uit wat je niet hebt', 'Select all': 'Alles selecteren', 'Select none': 'Niets selecteren', 'Pack size': 'Verpakking', 'Other: 750 g, 2 nets…': 'Anders: 750 g, 2 netjes…',
