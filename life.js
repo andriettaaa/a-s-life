@@ -5280,8 +5280,8 @@ function plateVis(s) {
   // a dish when the plate makes one (pasta, noodles, rice with something, a wrap): one big plate of food, like a photo of the meal;
   // otherwise the parts as piles (steak, potatoes and greens)
   const dish = plateDish(s);
-  // the dish with what goes with it beside it: penne with chicken and broccoli shows the pasta, the chicken and the broccoli
-  if (dish) { const side = !!(s.protein || s.veg); return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish${side ? ' with' : ''}">${dish}</span>${s.protein ? pile(emo('protein', s.protein), 1, 'dp') : ''}${s.veg ? pile(emo('veg', s.veg), 3, 'side') : ''}</div></div>`; }
+  // three parts, each its own spot and the same size: penne with chicken and broccoli shows the pasta, the chicken and the broccoli (DESIGN › Build a plate)
+  if (dish) { const side = !!(s.protein || s.veg); return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish${side ? ' with' : ''}">${dish}</span>${s.protein ? pile(emo('protein', s.protein), 1, 'dp') : ''}${s.veg ? pile(emo('veg', s.veg), 4, 'v3') : ''}</div></div>`; }
   return `<div class="plv noico" aria-hidden="true"><div class="plv-plate">${s.protein ? pile(emo('protein', s.protein), 1, 'p') : ''}${s.carb ? pile(emo('carb', s.carb), 4, 'c') : ''}${s.veg ? pile(emo('veg', s.veg), 5, 'v') : ''}</div></div>`;
 }
 // a saved plate (meal with bplate) gets the same picture, small: on the meal plan, Today and the meal cards

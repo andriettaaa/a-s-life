@@ -703,6 +703,7 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - **Not quite enough** (recipe needs 500 g, she has 300 g): ask each time with chips: make fewer portions, fill up with another variety she has, buy the rest.
 - **After ✓:** When (Tonight, Tomorrow lunch, a day, Pick a day) as a suggestion in the planner, missing items to the grocery list (at the shop with the deal), hold the amounts from the pantry, Plan it / Cook now (cook mode).
 - **Build a plate:** its own button next to Find a meal: protein, carb and veg from the pantry, plus a flavour (garlic + rozemarijn, honey mustard, piri piri, ...) and the method.
+  - **The plate picture (6 Dec 2026):** a dish (pasta, rice, wrap) gets three spots of the same size: the dish, the protein and the veg (penne with chicken and broccoli shows all three). Saved plates show the same picture small on the week strip, Tonight, the Board and meal cards.
 - **Pantry per variety:** one item (Aardappelen) holds amounts per variety (Krieltjes 300 g, Kruimig 500 g, Zoete aardappel 1 kg) with minus, plus and +100 g; the total shows on top; "Fits N of your recipes".
 - **Entry points (no doubles):** Kitchen Today hero card (What do you feel like? · Find a meal · Build a plate · this week strip with Plan the week); a Find a meal button only on an empty meal on the Board and in the week planning; one Find a meal in the + menu; Plan the week also as a step in Plan my week.
 - **Batch card:** "Other recipes" opens the swipe cards with batch recipes only (it did nothing before).
