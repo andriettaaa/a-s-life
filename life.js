@@ -3205,9 +3205,9 @@ const WORD_EMO = [['f', /\b(chicken|kip)/, '🍗'], ['f', /pasta|spaghetti|pesto
 /* which fields a kind may use; kinds not named here (wishes, gifts, bills ...) may use all of them */
 const EMO_FIELDS = { recipes: 'f', meals: 'f', ingredients: 'f', freezer: 'f', deals: 'f', beauty: 'b', fragrances: 'b', naillog: 'b', hairlog: 'b', workouts: 'w', vworkouts: 'w', exercises: 'w', fitgear: 'w', chores: 'h', inventory: 'h', repairs: 'h' };
 const TONES = ['#f6d7b0,#e0a04a', '#f3c7a8,#d9707c', '#d6ecd0,#6fae8c', '#cfe0f0,#7fa6c9', '#e7dcf3,#a58bd0', '#f4e3c4,#c9a97a', '#f6d0dc,#d98aa6', '#d9efe9,#5fa39a'];
-const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
+const itemEmo = r => { if (r.emoji) return r.emoji; if (r.kind === 'meals' && r.bplate?.items?.length) return plateDish(bplateS(r)) || '🍽️'; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
 const toneOf = r => { const t = String(r.id || titleOf(r)); let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TONES[h % TONES.length]; };
-const phFill = r => `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
+const phFill = r => r.kind === 'meals' && r.bplate?.items?.length ? `<span class="lemofill kx-plate">${plateMini(r)}</span>` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
 function card(r) {
   if (PRODUCTS.has(r.kind)) return prodCard(r);
   const K = KINDS[r.kind], ph = photoOf(r);
@@ -5280,9 +5280,13 @@ function plateVis(s) {
   // a dish when the plate makes one (pasta, noodles, rice with something, a wrap): one big plate of food, like a photo of the meal;
   // otherwise the parts as piles (steak, potatoes and greens)
   const dish = plateDish(s);
-  if (dish) return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish">${dish}</span>${s.veg && !/🍝|🍜|🍲/.test(dish) ? pile(emo('veg', s.veg), 3, 'side') : ''}</div></div>`;
+  // the dish with what goes with it beside it: penne with chicken and broccoli shows the pasta, the chicken and the broccoli
+  if (dish) { const side = !!(s.protein || s.veg); return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish${side ? ' with' : ''}">${dish}</span>${s.protein ? pile(emo('protein', s.protein), 1, 'dp') : ''}${s.veg ? pile(emo('veg', s.veg), 3, 'side') : ''}</div></div>`; }
   return `<div class="plv noico" aria-hidden="true"><div class="plv-plate">${s.protein ? pile(emo('protein', s.protein), 1, 'p') : ''}${s.carb ? pile(emo('carb', s.carb), 4, 'c') : ''}${s.veg ? pile(emo('veg', s.veg), 5, 'v') : ''}</div></div>`;
 }
+// a saved plate (meal with bplate) gets the same picture, small: on the meal plan, Today and the meal cards
+function bplateS(m) { const s = {}; for (const x of [].concat(m?.bplate?.items || [])) { const r = L.byId[x.id]; if (r && x.role) s[x.role] = { id: x.id, name: x.variety || titleOf(r), variety: x.variety }; } return s; }
+function plateMini(m) { return plateVis(bplateS(m)).replace('class="plv noico"', 'class="plv mini noico"'); }
 function plateSheet(o = {}) {
   if (!C) return;
   const opts = plateOpts(), S = { protein: opts.protein[0]?.key || '', carb: opts.carb[0]?.key || '', veg: opts.veg[0]?.key || '', flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
@@ -5729,7 +5733,7 @@ const kxMealPh = m => m ? (m.photo || (m.recipe && L.byId[m.recipe] && photoOf(L
 const kxMealName = m => m.away ? (m.what && m.what !== 'Not at home' ? m.what : 'Eating out') : relName(m.recipe) || m.what || relNames(m.ing).join(', ') || (m.fz && L.byId[m.fz] ? fzName(L.byId[m.fz]) : '') || m.slot || 'Meal';
 const kxEmo = n => esc(foodEmo(n || ''));
 // a photo with the food emoji underneath, so a broken or missing photo still looks finished
-const kxPic = (ph, name, tone) => `<span class="kx-pic" style="background:linear-gradient(160deg,${tone})"><i aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const kxPic = (ph, name, tone, m) => !ph && m?.bplate?.items?.length ? `<span class="kx-pic kx-plate">${plateMini(m)}</span>` : `<span class="kx-pic" style="background:linear-gradient(160deg,${tone})"><i aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 // the dinner of a day: an accepted one first, else a suggestion
 const kxDinner = d => recs('meals').find(m => m.date === d && m.slot === 'Dinner') || sugsOf('meals').find(m => m.date === d && m.slot === 'Dinner');
 function kxWeekHTML() {
@@ -5739,7 +5743,7 @@ function kxWeekHTML() {
     <div class="kx-days">${days.map(d => { const m = kxDinner(d), f = fromISO(d), name = m ? kxMealName(m) : '';
       const lab = `<span class="kx-dn">${esc(f.toLocaleDateString(LOCALE(), { weekday: 'short' }))}<b>${f.getDate()}</b></span>`;
       if (!m) return `<button type="button" class="kx-day empty ${d === t ? 'on' : ''} ${d < t ? 'past' : ''}" ${d < t ? 'data-act="go" data-v="kitchen/meals"' : `data-mf="slot" data-date="${d}" data-slot="Dinner"`} aria-label="${d < t ? 'Meal plan' : 'Find a meal for dinner on ' + esc(dayName(d))}">${lab}<span class="kx-dph"><i aria-hidden="true">${d < t ? '' : '+'}</i></span><small>${d < t ? 'Nothing' : 'Plan'}</small></button>`;
-      return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m))}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
+      return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m), m)}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
 }
 function kxTonightHTML() {
   const t = today(), h = new Date().getHours(); L.kxHeroIdea = false; L.mfHero = false;
@@ -5762,7 +5766,7 @@ function kxTonightHTML() {
   const btns = sug
     ? `<button type="button" class="rd-btn" data-sug="ok" data-id="${din.id}">Accept</button><button type="button" class="rd-btn ghost" data-sug="other" data-id="${din.id}">Swap</button><button type="button" class="rd-btn ghost" data-sug="skip" data-id="${din.id}">Skip</button>${r ? `<button type="button" class="rd-btn ghost" data-act="open" data-id="${r.id}">Recipe</button>` : ''}`
     : `${r ? `<button type="button" class="rd-btn" data-kcook="${r.id}">Cook</button>` : `<button type="button" class="rd-btn" data-kate="${din.id}">${din.ate ? '✓ Eaten' : 'Eaten'}</button>`}<button type="button" class="rd-btn ghost" data-kswap="${din.id}">Swap</button><button type="button" class="rd-btn ghost" data-act="open" data-id="${r ? r.id : din.id}">${r ? 'Recipe' : 'View'}</button>`;
-  return `<section class="kx-hero ${sug ? 'sug' : ''}" style="background:linear-gradient(160deg,${toneOf(r || din)})"><i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+  return `<section class="kx-hero ${sug ? 'sug' : ''}" style="background:linear-gradient(160deg,${toneOf(r || din)})">${!ph && din.bplate?.items?.length ? `<span class="kx-hplate">${plateMini(din)}</span>` : `<i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>`}${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="kx-hov"><small>${esc(kick)}</small><h3>${esc(name)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}${pcheckHTML(din, { mini: true })}<div class="rd-btns">${btns}</div></div></section>`;
 }
 // today's meal ideas, the same as on the Board (bdMealIdeas): her own recipes per empty slot, an idea until Accept
@@ -5781,7 +5785,7 @@ function kxTodayHTML() {
     const side = sug ? `<button type="button" class="kx-pill on" data-sug="ok" data-id="${m.id}">Accept</button><button type="button" class="kx-x" data-sug="skip" data-id="${m.id}" aria-label="Skip">${svg(P.x)}</button>`
       : m.slot === 'Dinner' && r && !ate && !m.away ? `<button type="button" class="kx-pill" data-kcook="${r.id}">Cook</button>`
       : `<button type="button" class="kx-tick ${ate ? 'on' : ''}" data-kate="${m.id}" aria-pressed="${!!ate}" aria-label="${ate ? 'Eaten' : 'Mark as eaten'}">${svg(P.check)}</button>`;
-    return `<div class="rd-row kx-mrow ${sug ? 'sug' : ''}"><span class="rd-ic kx-ic">${kxPic(kxMealPh(m), name, toneOf(r || m))}</span><button type="button" class="rd-m" data-act="open" data-id="${m.id}"><small>${esc(m.slot || 'Meal')}${sug ? ' · idea' : ''}</small><b>${esc(name)}</b></button>${side}</div>`;
+    return `<div class="rd-row kx-mrow ${sug ? 'sug' : ''}"><span class="rd-ic kx-ic">${kxPic(kxMealPh(m), name, toneOf(r || m), m)}</span><button type="button" class="rd-m" data-act="open" data-id="${m.id}"><small>${esc(m.slot || 'Meal')}${sug ? ' · idea' : ''}</small><b>${esc(name)}</b></button>${side}</div>`;
   };
   return `<section class="kx-today"><div class="rd-lab"><span>Today</span><button type="button" data-act="go" data-v="kitchen/foodlog">Food log ›</button></div><div class="rd-rows">${slots.map(s => { const l = all.filter(m => inSlot(m, s)).sort((a, b) => (a.sug === true) - (b.sug === true)); return l.length ? l.map(m => row(s, m)).join('') : row(s); }).join('')}</div>${none ? `<button type="button" class="kx-plan" data-act="go" data-v="kitchen/meals">${svg(P.calendar)} Plan today's meals</button>` : ''}</section>`;
 }
@@ -6348,7 +6352,7 @@ const mfRow = (d, s, withDay) => {
   const m = mfMealAt(d, s), past = d < today(), dl = `<span class="mf-wd">${esc(withDay ? fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' }) : s)}</span>`;
   if (!m) return past ? `<div class="mf-wrow past">${dl}<span class="mf-wn muted">Nothing planned</span></div>` : `<button type="button" class="mf-wrow empty" data-mf="slot" data-date="${d}" data-slot="${s}" aria-label="Find a meal for ${esc(mfLabel(d, s))}">${dl}<span class="mf-wn">Swipe to fill</span><span class="mf-wgo" aria-hidden="true">${bi('right')}</span></button>`;
   const n = kxMealName(m), r = m.recipe && L.byId[m.recipe], left = !!m.fromLeft;
-  return `<button type="button" class="mf-wrow ${m.sug === true ? 'sug' : ''}" data-act="open" data-id="${m.id}">${dl}<span class="mf-wph">${left ? `<span class="kx-pic mf-wlo">${bi('repeat')}</span>` : kxPic(kxMealPh(m), n, toneOf(r || m))}</span><span class="mf-wn">${esc(n)}${m.sug === true ? '<small>suggestion</small>' : ''}</span></button>`;
+  return `<button type="button" class="mf-wrow ${m.sug === true ? 'sug' : ''}" data-act="open" data-id="${m.id}">${dl}<span class="mf-wph">${left ? `<span class="kx-pic mf-wlo">${bi('repeat')}</span>` : kxPic(kxMealPh(m), n, toneOf(r || m), m)}</span><span class="mf-wn">${esc(n)}${m.sug === true ? '<small>suggestion</small>' : ''}</span></button>`;
 };
 function mfWeekHTML(wk, where) {
   wk = wk || MF?.wk || shopAskWeek(); const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), slots = mfWeekSlots(), t = today();
@@ -16829,16 +16833,16 @@ function bdMeals() {
   if (!C) return '';
   const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), away = recs('meals').filter(m => m.date === t && m.away), sugs = sugsOf('meals').filter(m => m.date === t);
   const ideas = bdMealIdeas(t, [...mine, ...sugs].map(m => m.recipe).filter(Boolean)), none = !mine.length && !away.length;
-  const pic = (ph, n, tone) => `<span class="bd-mpic">${kxPic(ph, n, tone)}</span>`;
+  const pic = (ph, n, tone, m) => `<span class="bd-mpic">${kxPic(ph, n, tone, m)}</span>`;
   // an empty slot gets Find a meal: the swipe cards for that meal (DESIGN › Meal chooser)
   const find = sl => `<button type="button" class="bd-x bd-find" data-mf="slot" data-steps="1" data-date="${t}" data-slot="${sl}" aria-label="Find a meal for ${esc(sl.toLowerCase())}" title="Find a meal">${bi('search')}</button>`;
   const rows = BD_SLOTS.map(sl => {
     const m = mine.find(x => x.slot === sl) || away.find(x => x.slot === sl);
     if (m) { const n = kxMealName(m), r = m.recipe && L.byId[m.recipe];
-      return `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today">${pic(kxMealPh(m), n, toneOf(r || m))}<span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }
+      return `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today">${pic(kxMealPh(m), n, toneOf(r || m), m)}<span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }
     const s = sugs.find(x => x.slot === sl);
     if (s) { const n = kxMealName(s), r = s.recipe && L.byId[s.recipe];
-      return `<div class="bd-meal idea">${pic(kxMealPh(s), n, toneOf(r || s))}<button type="button" class="bd-mn" data-act="open" data-id="${s.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button><button type="button" class="bd-x" data-sug="other" data-id="${s.id}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button></div>`; }
+      return `<div class="bd-meal idea">${pic(kxMealPh(s), n, toneOf(r || s), s)}<button type="button" class="bd-mn" data-act="open" data-id="${s.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button><button type="button" class="bd-x" data-sug="other" data-id="${s.id}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button></div>`; }
     const i = ideas[sl];
     if (i) { const n = titleOf(i.r);
       return `<div class="bd-meal idea">${pic(photoOf(i.r), n, toneOf(i.r))}<button type="button" class="bd-mn" data-act="open" data-id="${i.r.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-bd="mealok" data-v="${sl}" data-id="${i.r.id}">Accept</button>${find(sl)}</div>`; }

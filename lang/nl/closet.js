@@ -90,7 +90,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'Proof of purchase': 'Aankoopbewijs',
   'Shop link': 'Winkellink',
   'Shop or store name': 'Naam van de winkel',
-  'Worn before adding': 'Al gedragen voor het toevoegen',
+  'Worn before adding': 'Al gedragen voor het toevoegen', 'Worn': 'Gedragen',
   'Step by step instead': 'Liever stap voor stap',
   'Fill in': 'Invullen',
   'Choose a photo': 'Kies een foto',

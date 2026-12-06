@@ -77,4 +77,21 @@
 .plv-pile.c { left: 20%; top: 52%; } .plv-pile.c i { font-size: 1em; }
 .plv-pile.v { left: 55%; top: 24%; } .plv-pile.v i { font-size: 1em; }
 .plv-dish { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(min(260px, 72vw) * .48); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .18)); }
-.plv-pile.side { right: 12%; left: auto; bottom: 14%; top: auto; width: 1.5em; height: 1.2em; }
+.plv-pile.side { right: 20%; left: auto; bottom: 26%; top: auto; width: 1.5em; height: 1.2em; }
+/* the dish beside its protein and veg */
+.plv-dish.with { inset: 0 34% 0 4%; font-size: calc(min(260px, 72vw) * .36); }
+.plv-pile.dp { right: 14%; left: auto; top: 20%; width: 1.6em; height: 1.4em; } .plv-pile.dp i { font-size: 1.6em; }
+.plv.mini .plv-dish.with { font-size: calc(84cqmin * .36); }
+.kx-hplate .plv.mini .plv-dish.with { font-size: calc(92cqmin * .36); }
+/* a saved plate, small: the same white plate on meal cards, the week strip, Today and the Tonight hero */
+.kx-plate { background: var(--prodstage, #efe7de); }
+.lemofill.kx-plate { display: block; }
+.plv.mini { padding: 0; width: 100%; height: 100%; container-type: size; }
+.plv.mini .plv-plate { width: 84cqmin; box-shadow: 0 3px 8px rgba(60, 40, 20, .2); }
+.plv.mini .plv-pile { font-size: calc(84cqmin * .15); }
+.plv.mini .plv-dish { font-size: calc(84cqmin * .48); }
+.plv.mini .plv-pile i, .plv.mini .plv-dish { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .22)); }
+.kx-hplate { position: absolute; inset: 14px 0 52% 0; display: block; }
+.kx-hplate .plv.mini .plv-plate { width: 92cqmin; }
+.kx-hplate .plv.mini .plv-pile { font-size: calc(92cqmin * .15); }
+.kx-hplate .plv.mini .plv-dish { font-size: calc(92cqmin * .48); }

@@ -1374,6 +1374,7 @@ function derive() {
   S.wears = wears; S.lastWorn = last;
 }
 const wearCount = it => (Number(it.pastWears) || 0) + (S.wears[it.id] || 0);
+// worn before adding (pastWears) counts as worn: the year to sell starts on the day she added it
 // until she logs a wear or a price, numbers like "382 never worn" or "€0" say nothing: show a nudge instead
 const hasWearLog = () => S.items.some(i => wearCount(i) > 0);
 const cpw = it => it.price > 0 ? it.price / Math.max(1, wearCount(it)) : null;
@@ -3346,7 +3347,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v355';
+const APP_VERSION = 'hangtag-v356';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -5297,7 +5298,7 @@ function closetWizard(opts = {}) {
 // locked in front, and fields that come and go with it (gift from, lent to, sold for)
 const CLOSET_FORM = [['name', 'Name', '#f-name', 'show', 1], ['cat', 'Category', '#f-cat', 'show', 1], ['sub', 'Type', '#f-sub'], ['brand', 'Brand', '#f-brand'], ['model', 'Model or style', '#f-model'],
   ['size', 'Size', '#f-size', 'show'], ['articleNo', 'Article number', '#f-art'], ['price', 'Price', '#f-price', 'show'], ['origPrice', 'Original price', '#f-orig'], ['date', 'Bought on or on wishlist since', '#f-bought, #f-since'],
-  ['pastWears', 'Worn before adding', '#f-past'], ['material', 'Material details', '#f-material'], ['why', 'Why do I want it', '#f-why'], ['colors', 'Colours', '#f-colors', 'show'], ['fits', 'Fit', '[data-addopt="fits"]'],
+  ['pastWears', 'Worn', '#f-past'], ['material', 'Material details', '#f-material'], ['why', 'Why do I want it', '#f-why'], ['colors', 'Colours', '#f-colors', 'show'], ['fits', 'Fit', '[data-addopt="fits"]'],
   ['materials', 'Material', '[data-addopt="materials"]'], ['matPct', 'Material percentages', '#matpct'], ['textures', 'Texture', '[data-addopt="textures"]'], ['prints', 'Print', '[data-addopt="prints"]'],
   ['acquired', 'New, secondhand or gift', '[data-addopt="acquired"]', 'more', 0, '#f-giftrow'], ['purchasePlace', 'Where bought', '[data-addopt="purchasePlace"]'], ['shop', 'Shop', '#f-shop'], ['condition', 'Condition', '[data-addopt="condition"]'],
   ['occasions', 'Occasion', '[data-addopt="occasions"]'], ['seasons', 'Season', '[data-addopt="seasons"]', 'show'], ['tags', 'Tags', '[data-addopt="tags"]'], ['status', 'Status', '#f-status', 'more', 0, '#goneF, #soldF'],
@@ -5439,7 +5440,7 @@ function openEditor(id, opts = {}) {
         <div class="field"><label for="f-orig">Original price (€)</label>${vMoney('f-orig', money2(it.origPrice), 'before any sale', [])}</div>
         ${wishMode ? vDateCard('f-since', it.wishSince, 'On wishlist since')
           : `${vDateCard('f-bought', it.bought, 'Bought on')}
-             <div class="field full"><label class="fx-nl" for="f-past">Worn before adding</label>${vCount('f-past', it.pastWears || '', 0, 1)}</div>`}
+             <div class="field full"><label class="fx-nl" for="f-past">Worn</label>${vCount('f-past', it.pastWears || '', 0, 1)}</div>`}
         
         ${wishMode ? `<div class="field full"><label for="f-why">Why do I want it?</label><textarea id="f-why" placeholder="What makes it worth it">${esc(it.why)}</textarea></div>` : ''}
         <div class="field full"><span class="lbl">Colours · tap all that apply</span><div class="togglegroup cdots" id="f-colors">${optList('colors', COLORS.map(c => c[0]), it.colors).map(n => `<button type="button" class="chip" data-color="${esc(n)}" aria-pressed="${it.colors.includes(n)}"><i class="dot" style="background:${swatchBg(n)}"></i>${esc(n)}</button>`).join('')}${ownBtn('colors', 'color')}</div><span class="muted" id="f-colornames" style="font-size:12.5px"></span></div>
@@ -6425,7 +6426,7 @@ function csForgotten(d = csTm()) {
 }
 function csForgottenCard(f, compact) {
   if (!f) return ''; const k = csPick(f.d, { ids: f.ids, name: f.it.name }, `👗 ${f.it.name || 'It'} is planned for ${csWday(f.d)}`);
-  const since = f.last ? `not worn since ${fromISO(f.last).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' })}` : 'never worn yet';
+  const since = f.last ? `not worn since ${fromISO(f.last).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' })}` : wearCount(f.it) ? `worn ${wearCount(f.it)}×` : 'never worn yet';
   return `<div class="cscard${compact ? ' compact' : ''}"><small>🕰️ Wear what you forgot · ${esc(f.c.why)}</small><div class="csrowin">${csThumbs(f.ids)}<div><b>${esc(f.it.name || 'A piece')}</b><span class="muted">${esc(since)} · with ${esc(csNames(f.ids.slice(1)).join(', '))}</span></div></div>
     <div class="csbtns"><button type="button" class="btn small primary" data-cs="plan" data-v="${k}">Plan for ${esc(csWday(f.d))}</button><button type="button" class="btn small" data-cs="snooze" data-v="${esc(f.it.id)}">Not now</button><button type="button" class="chip link" data-cs="open" data-v="${esc(f.it.id)}">Open</button></div></div>`;
 }
@@ -6463,7 +6464,7 @@ function csCareNudge() {
 /* 5 · sell or donate: not worn in a year (or never, after six months), one by one */
 function csSellList() {
   const y = addDaysIso(today(), -365), h = addDaysIso(today(), -182), kept = csP().kept || {};
-  return S.items.filter(i => inCloset(i) && !i.sell && !isInbox(i) && !isWishAll(i) && !(kept[i.id] && kept[i.id] >= addDaysIso(today(), -180)) && (S.lastWorn[i.id] ? S.lastWorn[i.id] < y : (csOwnedSince(i) || today()) < (wearCount(i) ? y : h)))
+  return S.items.filter(i => inCloset(i) && !i.sell && !isInbox(i) && !isWishAll(i) && !(kept[i.id] && kept[i.id] >= addDaysIso(today(), -180)) && (S.lastWorn[i.id] ? S.lastWorn[i.id] < y : wearCount(i) ? (i.created ? iso(new Date(i.created)) : today()) < y : (csOwnedSince(i) || today()) < h))
     .sort((a, b) => (S.lastWorn[a.id] || csOwnedSince(a) || '').localeCompare(S.lastWorn[b.id] || csOwnedSince(b) || ''));
 }
 function csPriceHint(it) {
@@ -6481,7 +6482,7 @@ function csSellSheet() {
     if (!it) { box.innerHTML = `${tally}<div class="csdone">🎉<b>All done</b><p class="muted">No more pieces that sat for a year. Sold something? Open it and tap Sold with the price; it counts in your clothes money.</p></div>`; return; }
     const ph = csPriceHint(it), last = S.lastWorn[it.id];
     box.innerHTML = `${tally}<div class="cssell"><div class="stage">${it.photo ? pimg(it.photo, it.name) : PH}</div><div class="cssellr"><small class="muted">${l.length} to go</small><h3>${esc(it.name || 'Piece')}</h3>
-      <p class="muted">${esc([it.brand, it.cat, last ? `last worn ${niceDate(last)}` : 'never worn', `worn ${wearCount(it)}×`, it.price > 0 ? `paid ${eur0(it.price)}` : ''].filter(Boolean).join(' · '))}</p>
+      <p class="muted">${esc([it.brand, it.cat, last ? `last worn ${niceDate(last)}` : wearCount(it) ? '' : 'never worn', wearCount(it) ? `worn ${wearCount(it)}×` : '', it.price > 0 ? `paid ${eur0(it.price)}` : ''].filter(Boolean).join(' · '))}</p>
       ${ph ? `<p class="note">🏷️ Price hint: ask about <b>${esc(eur0(ph.v))}</b> (${ph.pct}% of what you paid, ${ph.yrs < 1 ? 'under a year' : Math.floor(ph.yrs) + ' year' + (Math.floor(ph.yrs) > 1 ? 's' : '')} old)</p>` : ''}
       <div class="csbtns"><button type="button" class="btn" data-cs="sdkeep" data-v="${esc(it.id)}">👍 Keep</button><button type="button" class="btn primary" data-cs="sdsell" data-v="${esc(it.id)}">🏷️ Sell</button><button type="button" class="btn" data-cs="sddonate" data-v="${esc(it.id)}">💝 Donate</button></div></div></div>`;
   };
