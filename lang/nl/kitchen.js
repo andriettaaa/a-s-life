@@ -121,7 +121,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
-    [/^(.+) · leftover$/, '$1 · restje'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
+    [/^(.+) · leftover$/, '$1 · restje'], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
     [/^([\d.,]+) of ([\d.,]+)$/, '$1 van $2'],
     [/^([\d.,]+) of ([\d.,]+) (g|L|ml)( today)?$/, (_, a, b, u, td) => `${a} van ${b} ${u}${td ? ' vandaag' : ''}`],

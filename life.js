@@ -8752,9 +8752,24 @@ function sugs(fill, text) {
 async function groceryQuickAdd(form) {
   const inp = form.querySelector('input'), name = inp.value.trim();
   if (!name) return;
-  const hit = recs('ingredients').find(i => norm(i.name) === norm(name));
+  const all = recs('ingredients').filter(i => !i.archived && !i.loPart), key = norm(name);
+  const alias = (C.prefs().ingAlias || {})[key], hit = all.find(i => norm(i.name) === key) || (alias && L.byId[alias]);
   inp.value = '';
-  if (hit) save(hit, { list: true }); else create('ingredients', { name, list: true, stock: false }).catch(() => {});
+  if (hit) return save(hit, { list: true });
+  // a short word ("rijst", "uien"): ask which of her own she means, then remember the answer (her choice, 6 Dec 2026)
+  const t = ingGuess(name), ws = key.split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+  // the same kind first (rijst: her basmati and sushi rice, not rice paper or rice vinegar); words only when the kind is unknown
+  const sameKind = i => (i.type ? i.type === t : ingGuess(i.name) === t) && !/papier|azijn|wafel|noedel|melk|vinegar|paper/.test(norm(i.name || ''));
+  const byKind = t ? all.filter(sameKind) : [];
+  const cands = (byKind.length ? byKind : all.filter(i => ws.some(w => norm(i.name || '').includes(w))))
+    .sort((a, b) => (!!b.list - !!a.list) || ((b.bought || '') > (a.bought || '') ? 1 : -1) || azCmp(a.name || '', b.name || '')).slice(0, 8);
+  if (!cands.length) return create('ingredients', { name, list: true, stock: false }).catch(() => {});
+  const sh = C.sheet({ title: `Which ${name.toLowerCase()}?`, body: `<p class="lnone">Your own, so it keeps its pack and shop. The app remembers your answer.</p><div class="lrows">${cands.map(i => `<button type="button" class="lrow lmain qapick" data-qapick="${i.id}"><b>${esc(i.name)}</b><span>${esc([shopPack(i), i.shop, i.list ? 'already on your list' : ''].filter(Boolean).join(' · '))}</span></button>`).join('')}<button type="button" class="lrow lmain qapick" data-qapick=""><b>${esc(name)}</b><span>Something new</span></button></div>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-qapick]'); if (!b) return; const id = b.dataset.qapick;
+    C.closeSheet();
+    if (!id) return create('ingredients', { name, list: true, stock: false }).catch(() => {});
+    const r = L.byId[id]; if (!r) return; await save(r, { list: true });
+    C.savePrefs({ ingAlias: { ...(C.prefs().ingAlias || {}), [key]: id } }).catch?.(() => {}); C.toast(`${r.name} on your list. Next time "${name}" means ${r.name}`); });
 }
 /* ---------- a meal made of parts ----------
    A dinner can be one recipe, or a few parts that together make the meal: a main (meat, fish, vegetarian), vegetables,

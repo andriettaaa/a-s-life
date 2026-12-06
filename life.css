@@ -4190,3 +4190,5 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sbtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .sbtop .dsub { margin: 0; }
 .sbpack { all: unset; cursor: pointer; display: inline-flex; width: fit-content; align-items: center; gap: 4px; margin-top: 3px; font-size: 13px; color: var(--muted); border-bottom: 1px dashed currentColor; align-self: flex-start; }
 .sbpks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .sbpkin { flex: 1 1 160px; min-width: 0; min-height: 36px; }
+.qapick { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); margin-bottom: 8px; }
+.qapick span { font-size: 13px; color: var(--muted); }
