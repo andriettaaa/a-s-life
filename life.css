@@ -823,9 +823,13 @@ img.nophoto { background: var(--line); }
 .lcw > .lcard { width: 100%; }
 .lcwc { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 100%; }
 .stepper b.unk { color: var(--muted); }
-.lrow.grow { flex-wrap: wrap; }
-.lrow.grow .lmain { flex: 1 1 140px; min-width: 0; }
-.lrow.grow .gacts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+/* a grocery row: the tick, then the name, and the buttons on the same left line as the name (her ask, 6 Dec 2026) */
+.lrow.grow { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: center; }
+.lrow.grow > .lbuy { grid-row: 1; grid-column: 1; }
+.lrow.grow > .lmain { grid-column: 2; min-width: 0; }
+.lrow.grow > .gacts { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-self: start; margin-left: 8px; }
+.lrow.grow > .gacts .stepper.buyn { transform: none; transform-origin: left center; }
+@media (min-width: 900px) { .lrow.grow { grid-template-columns: auto minmax(0, 1fr) auto; } .lrow.grow > .gacts { grid-column: 3; grid-row: 1; justify-self: end; } }
 /* food check */
 .nlweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 12px; }
 .nldot { display: grid; justify-items: center; gap: 4px; }
