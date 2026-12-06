@@ -1,6 +1,8 @@
 /* Dutch for Kitchen: recipes, meal plan, food log, drinks, pantry, groceries, deals, gear and shops. Same format as lang/nl/shell.js: 'English exactly as it shows': 'Nederlands'; patterns in I18N_NL_RX. */
 Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
+  'Used up': 'Op',
+  '+ List': '+ Lijst',
   'Meal plan': 'Weekmenu',
   'Food log': 'Eetlog',
   'Drinks': 'Drinken',
@@ -170,6 +172,8 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^(Veg|Protein|Fibre|Fruit) comes from your meals and veg: plan or tick a meal to fill it\.$/, (_, l) => `${t(l)} komt uit je maaltijden en groente: plan of vink een maaltijd af om dit te vullen.`],
     [/^Snack idea from what you have: (.+)$/, 'Snackidee met wat je in huis hebt: $1'],
     [/^Shopping (.+)$/, (_, d) => `Boodschappen ${t(d)}`],
+    [/^(.+) is (out|almost out|used up)$/, (_, n, h) => `${n} is ${{ out: 'op', 'almost out': 'bijna op', 'used up': 'op' }[h]}`],
+    [/^(.+): tap what is out or almost out\. Your basics go on your shopping list by themselves\.$/, '$1: tik aan wat op of bijna op is. Je basics gaan vanzelf op je boodschappenlijst.'],
     // "Use your spinach and 2 more by tomorrow"
     [/^(Use|Check) your (.+?)(?: and (\d+) more)?(:)? (today|first|by tomorrow|by (.+))$/, (_, v, w, m, c, by, day) => `${v === 'Use' ? 'Gebruik' : 'Check'} je ${w}${m ? ` en nog ${m}` : ''}${c || ''} ${({ today: 'vandaag', first: 'eerst', 'by tomorrow': 'vóór morgen' })[by] || 'vóór ' + day}`],
     // deals: plan and budget (amounts stay as written, in either style)

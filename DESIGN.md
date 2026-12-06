@@ -744,3 +744,6 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - All her Albo tutorials are inspiration, not content ideas. Each goes to its own place with folders: Social › Tips (category, then a folder such as Editing › Geluid), Care › Ideas (Hair with folders such as Vlechten, Twists; make-up, skin, body), Nails › Tutorials, Closet › Style tips (Styling hacks, Outfits combineren, Naaien & zomen), Mind › Learning › Tech & handy (Mac, Shortcuts, AI, Procreate), Home › Tips and Kitchen › Tips. Recipes go to Recipes.
 - Each tutorial is a card with what it is, level and time; the nightly round adds the steps when it finds the original video.
 - A daily task checks Albo for new items and puts them in the same places.
+
+## Out of stock and the shopping list (6 December 2026)
+- Out, almost out and used up after cooking only put her basics (staple) on the shopping list by themselves. Anything else stays off the list; a toast offers + List. She uses things up on purpose to try new products.
