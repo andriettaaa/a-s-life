@@ -2871,9 +2871,9 @@ function cookFollow(rec, meal) {
   // once per dish and day: "I made this" and ticking the planned meal as eaten ask the same
   const d = meal?.date || today(), key = rec.id + '|' + d; if ((L.fuCook ||= new Set()).has(key)) return; L.fuCook.add(key);
   const ings = [].concat(rec.ingredients || []).map(i => L.byId[i]).filter(i => i && i.stock).slice(0, 6);
-  const usedUp = i => save(L.byId[i.id] || i, { stock: false, list: true, low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => swapToast(i, `${i.name} is on your shopping list`));
+  const usedUp = i => save(L.byId[i.id] || i, { stock: false, ...(i.staple ? { list: true } : {}), low: false, ...(cntOf(i) != null ? { [CK(i)]: 0 } : {}), ...(i.left != null ? { left: null } : {}), ...(i.location === 'Vriezer' ? { frozen: null } : {}) }).then(() => i.staple ? swapToast(i, `${i.name} is on your shopping list`) : listToast(i, 'used up'));
   const halfLeft = i => { const n = cntOf(i); return save(L.byId[i.id] || i, n ? { [CK(i)]: Math.round(n / 2 * 100) / 100 } : { left: 50 }).then(() => C.toast(`${i.name}: half left`)); };
-  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: [k ? '' : 'From your pantry. How much is left?', swapText(i)].filter(Boolean).join(' · '), chips: [['Used up: on the list', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
+  const pantry = ings.map((i, k) => ({ t: `🫙 ${esc(i.name)}`, sub: [k ? '' : 'From your pantry. How much is left?', swapText(i)].filter(Boolean).join(' · '), chips: [[i.staple ? 'Used up: on the list' : 'Used up', () => usedUp(i)], ['Half left', () => halfLeft(i)], ['Still plenty', () => { }]] }));
   const m = meal && L.byId[meal.id];
   const review = reviewsOf(rec.id).some(v => v.date === d) ? null : { t: '🍽️ How was it?', sub: 'Your review: the score, how you felt after, what to change and when to make it again', chips: [['Review now', () => { C.closeSheet(); openReview(rec.id, d); }], ['Later', () => { }]] };
   fuSheet(`${titleOf(rec)} cooked 👩🏾‍🍳`, [...homemadeCards(rec), ...pantry, ...altCookCards(rec), ...leftoverCards(rec, m, d), review]);
@@ -2890,6 +2890,8 @@ function swapFor(i) {
 const swapName = s => s.item ? titleOf(s.item) : s.name;
 const swapText = i => { const s = swapFor(i); return s ? `Out? Swap with ${swapName(s)}` : ''; };
 // after "Used up": the toast says what to use instead, and opens it when it is in the pantry
+// out or used up, not a basic: it stays off the list unless she taps + List (her choice 1, 6 Dec 2026)
+const listToast = (i, how) => C.toast(`${i.name} is ${how}`, { label: '+ List', run: () => { const r = L.byId[i.id] || i; save(r, { list: true }).then(() => C.toast(`${r.name} is on your shopping list`)); } });
 const swapToast = (i, msg) => { const s = swapFor(L.byId[i.id] || i); if (!s) return C.toast(msg); C.toast(`${msg} · Out? Swap with ${swapName(s)}`, s.item ? { label: 'Open', run: () => openRecord(s.item.id) } : undefined); };
 // on the grocery list, under something that is out
 const swapNote = i => { const s = !i.stock && swapFor(i); return s ? `<small class="altfor swapfor"${s.item ? ` data-act="open" data-id="${s.item.id}" role="link"` : ''}>🔁 Out? Swap with ${esc(swapName(s))}</small>` : ''; };
@@ -12930,8 +12932,8 @@ function checkRun(key) {
     if (d.ckask) { if (d.ckask === 'yes') { await savePatch(r, { list: true }); tally.list++; } next(); return; }
     const today0 = today();
     if (d.ck === 'enough') { tally.enough++; await savePatch(r, r.kind === 'ingredients' ? { stock: true, low: false, checked: today0 } : { low: false, checked: today0 }); next(); }
-    else if (d.ck === 'low') { tally.low++; await savePatch(r, { low: true, ...(r.kind === 'ingredients' ? { stock: true } : {}), checked: today0 }); if (r.kind === 'ingredients' && !r.list) { ask = true; draw(); } else next(); }
-    else if (d.ck === 'out') { tally.out++; const k = checkCount(cfg, r); await savePatch(r, r.kind === 'ingredients' ? { stock: false, low: false, list: true, [k]: 0, checked: today0 } : { [k]: 0, low: true, checked: today0 }); if (r.kind === 'ingredients') tally.list++; next(); }
+    else if (d.ck === 'low') { tally.low++; await savePatch(r, { low: true, ...(r.kind === 'ingredients' ? { stock: true, ...(r.staple ? { list: true } : {}) } : {}), checked: today0 }); if (r.kind === 'ingredients' && r.staple && !r.list) tally.list++; else if (r.kind === 'ingredients' && !r.list) listToast(r, 'almost out'); next(); }
+    else if (d.ck === 'out') { tally.out++; const k = checkCount(cfg, r); await savePatch(r, r.kind === 'ingredients' ? { stock: false, low: false, ...(r.staple ? { list: true } : {}), [k]: 0, checked: today0 } : { [k]: 0, low: true, checked: today0 }); if (r.kind === 'ingredients' && r.staple) tally.list++; else if (r.kind === 'ingredients' && !r.list) listToast(r, 'out'); next(); }
     else if (d.ck === 'list') { await savePatch(r, { list: true }); tally.list++; draw(); }
     else if (d.ck === 'keep') { tally.keep++; await savePatch(r, key === 'closet' ? { sell: null, checked: today0 } : { state: 'In use', checked: today0 }); next(); }
     else if (d.ck === 'go' || d.ck === 'give') { tally.go++; await savePatch(r, key === 'closet' ? { sell: d.ck === 'go' ? 'Vinted' : 'Weggeven', checked: today0 } : { state: 'Give away', checked: today0 }); next(); }
@@ -13004,7 +13006,7 @@ function stockScreen([k, cat, label]) {
   const sk = k + '|' + cat, snap = (L.wpUsual ||= {})[sk] ||= new Set(all.filter(usual).map(r => r.id));
   const top = all.filter(r => snap.has(r.id)), rest = all.filter(r => !snap.has(r.id));
   const add = k === 'ingredients' ? `<form class="lqadd" data-wpnewitem="${esc(cat)}"><input type="text" data-sug="ing" placeholder="Add something to ${esc(cat || label)}" autocomplete="off"><button class="btn small" type="submit">Add</button></form>` : '';
-  return `<p class="lnone">${esc(label)}${cat ? ' · ' + esc(cat) : ''}: tap what is out or almost out. Out goes on your shopping list.</p>
+  return `<p class="lnone">${esc(label)}${cat ? ' · ' + esc(cat) : ''}: tap what is out or almost out. Your basics go on your shopping list by themselves.</p>
     <input class="finp" type="search" data-wpq placeholder="Search" value="${esc(L.wpQ || '')}" autocomplete="off">
     ${top.length ? `<h3 class="lgh">Usually runs out · ${top.length}</h3><div class="lrows">${top.map(stockRow).join('')}</div>` : ''}
     ${rest.length ? `${top.length ? `<h3 class="lgh">Everything else · ${rest.length}</h3>` : ''}<div class="lrows">${rest.map(stockRow).join('')}</div>` : ''}
