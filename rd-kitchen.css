@@ -159,3 +159,18 @@
 .gdeal { display: inline-block; align-self: flex-start; margin-top: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #a0601e; background: #fff1dd; border-radius: 6px; padding: 2px 6px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gdeal { color: #e0a868; background: rgba(201, 137, 63, .16); } }
 :root[data-theme="dark"] .gdeal { color: #e0a868; background: rgba(201, 137, 63, .16); }
+/* receipts: the photo, the payment it belongs to, and each line matched to her own things (DESIGN › Receipts) */
+.rc-ph { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 14px; background: var(--surface-2); margin-bottom: 10px; }
+.rc-read { width: 100%; min-height: 48px; border-radius: 99px; }
+.rc-top { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; } .rc-top b { display: block; font-size: 18px; } .rc-top span { font-size: 13px; color: var(--muted); }
+.rc-thumb { width: 64px; height: 84px; object-fit: cover; border-radius: 10px; flex: none; }
+.rc-rows { display: grid; gap: 6px; } @media (min-width: 760px) { .rc-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+.rc-row.dep { opacity: .6; } .rc-row.on { border-color: var(--accent); }
+.rc-box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line-strong, #c9b8a6); background: none; display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff; }
+.rc-box.off { border-style: dashed; } .rc-row.on .rc-box { background: var(--accent); border-color: var(--accent); } .rc-box svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.4; }
+.rc-t { min-width: 0; display: grid; gap: 3px; } .rc-t b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.rc-sel { box-sizing: border-box; width: 100%; max-width: 100%; font: inherit; font-size: 13.5px; height: 36px; padding: 4px 10px; line-height: 1.2; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.rc-p { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.rc-tag { justify-self: start; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 2px 6px; letter-spacing: .03em; }
+.rc-tag.ok { background: #e3efdf; color: #3c6b33; } .rc-tag.new { background: #fff1dd; color: #a0601e; } .rc-tag.q { background: #efe6f5; color: #6b3f8a; } .rc-tag.skip { background: var(--surface-2); color: var(--muted); }

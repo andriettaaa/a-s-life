@@ -3473,7 +3473,7 @@ function emptyList(K, any) {
    times a day, works out what it is (recipe, wish, closet piece, beauty, supplement, gear, home, idea, content,
    gift) and fills in a card. You accept it, send it somewhere else, keep it as a saved link, or skip it. */
 const INBOX_TO = { recipes: ['Recipe', 'kitchen/recipes'], wishes: ['Wish', 'wish/master'], closet: ['Closet wishlist', 'wishlist'], beauty: ['Beauty', 'care/beauty'], supplements: ['Supplement', 'care/supplements'],
-  gear: ['Kitchen gear', 'kitchen/gear'], fitgear: ['Fitness gear', 'fit/gear'], inventory: ['Home', 'home/inventory'], ideas: ['Self-care idea', 'care/ideas'], cideas: ['Content idea', 'social/ideas'], stips: ['Social tip', 'social/tips'], vworkouts: ['Workout video', 'fit/library'], reslinks: ['Resource', 'care/saved'], inspo: ['Inspiration', 'social/inspo'], orders: ['Online order', 'wish/orders'], appts: ['Appointment', 'plan/week'], lcards: ['Loyalty card', 'money/cards'], insights: ['Social insights', 'social'], gifts: ['Gift idea', 'care/gifts'], trip: ['Trip idea', 'care/trips'], stays: ['Saved stay', 'care/trips'], keep: ['Saved link', 'care/saved'] };
+  gear: ['Kitchen gear', 'kitchen/gear'], fitgear: ['Fitness gear', 'fit/gear'], inventory: ['Home', 'home/inventory'], ideas: ['Self-care idea', 'care/ideas'], cideas: ['Content idea', 'social/ideas'], stips: ['Social tip', 'social/tips'], vworkouts: ['Workout video', 'fit/library'], reslinks: ['Resource', 'care/saved'], inspo: ['Inspiration', 'social/inspo'], orders: ['Online order', 'wish/orders'], appts: ['Appointment', 'plan/week'], lcards: ['Loyalty card', 'money/cards'], receipt: ['Receipt', 'money'], insights: ['Social insights', 'social'], gifts: ['Gift idea', 'care/gifts'], trip: ['Trip idea', 'care/trips'], stays: ['Saved stay', 'care/trips'], keep: ['Saved link', 'care/saved'] };
 const INBOX_EXTRA = { orders: () => ({ status: 'Ordered', ordered: today() }), stays: () => ({ status: 'Saved' }), wishes: () => ({ status: 'Wish', since: today() }), beauty: () => ({ wish: true }), supplements: () => ({ wish: true }), gear: () => ({ own: false }), fitgear: () => ({ own: false }), inventory: () => ({ status: 'Idee' }), cideas: () => ({ status: 'Idea', source: 'Inbox' }), gifts: () => ({ status: 'Idea' }) };
 const inboxOpen = () => recs('inbox').filter(r => ['New', 'Ready'].includes(r.status));
 // a link nobody sorted yet: the inbox helper is on it, or without it she sorts it herself
@@ -3568,6 +3568,10 @@ function inboxItems() {
   for (const r of inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0))) {
     const to = INBOX_TO[r.target], d = r.draft || {}, ph = ibLinkPhoto(r), ready = r.status === 'Ready' && to;
     const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
+    if (r.target === 'receipt') { const x = r.rcpt, c = x ? rcptTxCands(x)[0] : null;
+      push({ key: `rc:${r.id}`, grp: 'buy', tab: 'buy', img: ph ? C.photoURL(ph) : '', icon: 'receipt', eyebrow: x ? 'Receipt · read' : 'Receipt', title: x ? `${x.shop || 'Receipt'}${x.total != null ? ' · ' + eur(x.total) : ''}` : 'Receipt photo',
+        sub: x ? [x.date && niceDate(x.date), c?.exact ? `matches your payment of ${eur(num(c.x.amount))}` : 'pick the payment'].filter(Boolean).join(' · ') : 'read within the hour, or Read now',
+        labels: ['Remove', 'Open', x ? 'Link & put away' : 'Read now'], ok: () => receiptSheet(r.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => receiptSheet(r.id) }); continue; }
     const own = ready ? ownMatch(r) : null;
     if (own) { push({ key: `own:${r.id}`, grp: 'own', tab: 'links', img: ph ? C.photoURL(ph) : '', was: own.photo ? C.photoURL(own.photo) : '', icon: 'hanger', eyebrow: 'Already in your closet', title: own.name || 'Your piece', sub: 'Add as an extra photo',
       labels: ['Remove', 'Other piece', 'Add photo'], ok: () => ownPhoto(r.id, own.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ownPick(r.id) }); continue; }
@@ -3760,6 +3764,7 @@ function savedFill(fill) {
 async function inboxAccept(id, target) {
   const r = L.byId[id]; if (!r) return;
   target = target || r.target; const d = { ...(r.draft || {}) }, now = Date.now();
+  if (target === 'receipt') { if (r.target !== 'receipt') await save(r, { target: 'receipt' }); return receiptSheet(id); }
   if (target === 'insights') { const a = accOf(d.net); if (!a || !d.ins) { C.toast(`Add your ${d.net || 'social'} account first`); return; } const patch = { ...d.ins, ...(d.ins.followers != null ? { fhist: { ...(a.fhist || {}), [today()]: d.ins.followers } } : {}) }; delete patch.reach; await save(a, patch); await save(L.byId[id], { status: 'Done', target, doneAt: now }); C.toast(`✓ ${d.net} numbers updated`); return; }
   if (target === 'trip') {
     const t = nextTrip(); if (!t) { C.toast('Add a trip first in Life › Trips'); return; }
@@ -14005,6 +14010,127 @@ function byListPanel() {
 }
 const listSpentLine = k => { const t = today(), v = spendByList(t.slice(0, 8) + '01', t).by[k]; return v > 0.5 ? `<p class="lspent">${BUY_EMO[k] || '🧾'} ${fEur0(Math.round(v))} spent on ${esc(buyLabel(k).toLowerCase())} this month</p>` : ''; };
 // the shop a bank line belongs to: one of your shops, else a known shop name in the description
+/* ---------- receipts (DESIGN › Receipts) ----------
+   A photo of a till receipt in the Inbox: read on the phone itself with Read now (text recognition, no AI) or by the hourly
+   round, linked to the payment with the same shop, date and amount, and every line matched to what she ticked off, her list
+   or her pantry. New things are asked first (unticked). One tap links it all and puts it away; receipt names are learned. */
+const RC_SHOPS = [[/dirk/i, 'Dirk'], [/albert\s*heijn|\bah\b/i, 'Albert Heijn'], [/jumbo/i, 'Jumbo'], [/lidl/i, 'Lidl'], [/aldi/i, 'Aldi'], [/\bplus\b/i, 'Plus'], [/vomar/i, 'Vomar'],
+  [/hoogvliet/i, 'Hoogvliet'], [/\bcoop\b/i, 'Coop'], [/\bspar\b/i, 'Spar'], [/ekoplaza/i, 'Ekoplaza'], [/amazing\s*oriental/i, 'Amazing Oriental'], [/kruidvat/i, 'Kruidvat'], [/\betos\b/i, 'Etos'], [/action/i, 'Action']];
+const rcNum = s => Number(String(s).replace(/\s/g, '').replace(',', '.'));
+const RC_SKIP = /^(van\b|bonus|korting|actie|uw voordeel|subtotaal|totaal|te betalen|betaald|pin|bankpas|contant|wisselgeld|btw|aantal|omschrijving|kassabon|terminal|merchant|transactie|kaart|datum|tijd|bon\b|filiaal|tel\b|www|bedankt)/i;
+function rcptParse(text) {
+  const ls = String(text || '').split(/\n+/).map(l => l.replace(/[|_]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const head = ls.slice(0, 6).join(' '), shop = (RC_SHOPS.find(([re]) => re.test(head)) || RC_SHOPS.find(([re]) => re.test(ls.join(' '))) || [0, ''])[1];
+  let date = ''; for (const l of ls) { const m = l.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; date = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; break; } }
+  let total = null; for (const l of ls) { const m = l.match(/(totaal|te betalen|total)\D{0,20}(\d+[.,]\d{2})/i); if (m && !/sub/i.test(l)) total = rcNum(m[2]); }
+  const lines = []; let on = false, wait = null;
+  for (const l of ls) {
+    if (/omschrijving|aantal|^kassabon/i.test(l)) { on = true; continue; }
+    if (/(sub)?totaal|te betalen/i.test(l)) { if (lines.length) break; continue; }
+    // a name without a price, then "Van 1,99 voor 0,99 0,99" on the next line (a deal): the price belongs to the name
+    const vm = l.match(/^van\b.*?(\d+[.,]\d{2})\s+(-?\d+[.,]\d{2})$/i);
+    if (vm && wait) { lines.push({ ...wait, p: rcNum(vm[2]) }); wait = null; continue; }
+    const nm = on && l.match(/^(\d{1,3})\s+([A-Za-z][^\d]*[A-Za-z%])$/); if (nm && !RC_SKIP.test(nm[2])) { wait = { n: nm[2].trim(), q: +nm[1], dep: /statiegeld|emballage|leeggoed/i.test(nm[2]) }; continue; }
+    if (RC_SKIP.test(l)) continue;
+    let m = l.match(/^(\d{1,3})\s+(.+?)\s+(\d+[.,]\d{2})\s+(-?\d+[.,]\d{2})$/), q = 1, n = '', p = null;
+    if (m) { q = +m[1]; n = m[2]; p = rcNum(m[4]); }
+    else if ((m = l.match(/^(\d{1,3})?\s*([A-Za-z].*?)\s+(-?\d+[.,]\d{2})$/))) { q = m[1] ? +m[1] : 1; n = m[2]; p = rcNum(m[3]); }
+    else continue;
+    if (!on && !lines.length && !/[a-z]{3}/i.test(n)) continue;
+    n = n.replace(/\s+\d+[.,]\d{2}$/, '').trim(); if (n.length < 2) continue;
+    if (p < 0 && lines.length) { lines[lines.length - 1].p = Math.round((lines[lines.length - 1].p + p) * 100) / 100; continue; }
+    lines.push({ n, q, p, dep: /statiegeld|emballage|leeggoed/i.test(n) });
+  }
+  return { shop, date, total, lines };
+}
+// Tesseract (text recognition on the phone, no AI), loaded only when she taps Read now
+let rcTess = null;
+const rcTessLoad = () => rcTess ||= new Promise((ok, no) => { if (window.Tesseract) return ok(window.Tesseract); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = () => ok(window.Tesseract); s.onerror = () => { rcTess = null; no(new Error('load')); }; document.head.appendChild(s); });
+async function rcptReadNow(id, onStep) {
+  const r = L.byId[id], ph = r && ibLinkPhoto(r); if (!ph) throw new Error('no photo');
+  const T = await rcTessLoad(); onStep?.('Reading…');
+  const out = await T.recognize(C.photoURL(ph), 'nld');
+  const rc = rcptParse(out?.data?.text || ''); if (!rc.lines.length) throw new Error('nothing read');
+  await save(L.byId[id], { rcpt: { ...rc, by: 'phone', at: Date.now() }, target: 'receipt', status: 'Ready' });
+  return rc;
+}
+// which payment: same shop and amount within two days first, then the same amount, then the same shop
+function rcptTxCands(rc) {
+  const d0 = rc.date || today(), l = recs('ftx').filter(x => (num(x.amount) || 0) > 0 && x.date && Math.abs(diffDays(x.date, d0)) <= 3);
+  const sh = s => norm(shopOfTx(s.name) || s.name || ''), want = norm(rc.shop || '');
+  const sc = x => (rc.total != null && Math.abs(num(x.amount) - rc.total) < 0.011 ? 4 : 0) + (want && sh(x).includes(want.split(' ')[0]) ? 2 : 0) - Math.abs(diffDays(x.date, d0)) * 0.1 - ((x.items || []).length ? 3 : 0);
+  return l.map(x => [x, sc(x)]).sort((a, b) => b[1] - a[1]).map(([x, s]) => ({ x, exact: s >= 5.5 })).slice(0, 5);
+}
+// one receipt line against her own things: what she taught it, what she ticked off, her list, then her pantry
+const rcWords = s => deUml(s || '').replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !['van', 'voor', 'per', 'stuk', 'stuks', 'pak', 'zak', 'rood', 'groot', 'mini', 'vers', 'basis', 'dirk', 'jumbo'].includes(w));
+const rcFit = (line, i) => { const a = rcWords(line), b = rcWords(i.name); let s = 0; for (const w of a) for (const x of b) if (w === x) s += 3; else if (w.length >= 4 && x.length >= 4 && (x.startsWith(w.slice(0, 4)) || w.startsWith(x.slice(0, 4)) || x.includes(w) || w.includes(x))) s += 2; const t = ingGuess(line); if (t && ingType(i) === t) s += 2; return s; };
+function rcptMatch(rc, tx) {
+  const alias = C.prefs().rcptAlias || {}, from = addDays(rc.date || today(), -1), linked = new Set(recs('ftx').filter(x => x !== tx).flatMap(x => [].concat(x.items || []).map(it => it?.id)).filter(Boolean));
+  const all = recs('ingredients').filter(i => !i.archived && !i.loPart), ticked = all.filter(i => !i.list && i.bought && i.bought >= from && !linked.has(i.id)), list = all.filter(i => i.list);
+  const used = new Set();
+  return rc.lines.map(ln => {
+    if (ln.dep) return { ...ln, st: 'dep', on: false, id: '' };
+    const a = alias[norm(ln.n)]; if (a && L.byId[a]) { used.add(a); const i = L.byId[a]; return { ...ln, st: ticked.includes(i) ? 'ticked' : i.list ? 'list' : 'own', on: true, id: a, cands: [a] }; }
+    const rank = pool => pool.filter(i => !used.has(i.id)).map(i => [i, rcFit(ln.n, i)]).filter(([, s]) => s >= 3).sort((x, y) => y[1] - x[1]);
+    const t = rank(ticked), li = rank(list), ow = rank(all), best = t[0] || li[0], cands = [...new Set([...t, ...li, ...ow].map(([i]) => i.id))].slice(0, 6);
+    if (best && best[1] >= 4) { used.add(best[0].id); return { ...ln, st: t[0] === best ? 'ticked' : 'list', on: true, id: best[0].id, cands }; }
+    if (ow[0] && ow[0][1] >= 3) return { ...ln, st: 'own', on: false, id: ow[0][0].id, cands };
+    return { ...ln, st: 'new', on: false, id: '', cands };
+  });
+}
+const rcClean = n => String(n || '').toLowerCase().replace(/\b(pp|st|stk|kg|gr|ml|ltr)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase());
+function receiptSheet(id) {
+  const r = L.byId[id]; if (!r || !C) return;
+  const ph = ibLinkPhoto(r), S = { tx: '', rows: null, busy: '' };
+  const rc = () => L.byId[id]?.rcpt || null;
+  const init = () => { const x = rc(); if (!x || S.rows) return; const c = rcptTxCands(x); S.tx = c[0]?.exact ? c[0].x.id : ''; S.rows = rcptMatch(x, c[0]?.exact ? c[0].x : null); };
+  const TAG = { ticked: ['✓ Ticked off', 'ok'], list: ['On your list', 'ok'], own: ['In your pantry', 'q'], new: ['New', 'new'], dep: ['Deposit', 'skip'] };
+  const body = () => {
+    init(); const x = rc();
+    if (!x) return `${ph ? `<img class="rc-ph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer">` : ''}<p class="lnone">${S.busy ? esc(S.busy) : 'Not read yet. The hourly round reads it, or read it now on your phone (no AI, a few seconds).'}</p>
+      <button type="button" class="btn primary rc-read" data-rcread ${S.busy ? 'disabled' : ''}>${S.busy ? 'Reading…' : 'Read now'}</button>`;
+    const cs = rcptTxCands(x), sum = Math.round(x.lines.reduce((n, l) => n + (l.p || 0), 0) * 100) / 100;
+    const opt = (l, i) => { const ids = [...new Set([l.id, ...(l.cands || [])].filter(Boolean))];
+      const seenN = new Set(); ids.splice(0, ids.length, ...ids.filter(k => { const nn = norm(L.byId[k]?.name || ''); if (k !== l.id && seenN.has(nn)) return false; seenN.add(nn); return true; }));
+      return `<select class="rc-sel" data-rcto="${i}" aria-label="Which of your things">${ids.map(k => `<option value="${k}" ${k === l.id ? 'selected' : ''}>${esc(L.byId[k]?.name || '')}</option>`).join('')}<option value="+" ${!l.id ? 'selected' : ''}>+ New: ${esc(rcClean(l.n))}</option></select>`; };
+    return `<div class="rc-top">${ph ? `<img class="rc-thumb" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${esc(x.shop || 'Shop')}${x.total != null ? ' · ' + esc(eur(x.total)) : ''}</b><span>${esc([x.date && niceDate(x.date), plural(x.lines.filter(l => !l.dep).length, 'product')].filter(Boolean).join(' · '))}</span></div></div>
+      <span class="pl-lab">Payment</span><div class="lwrap">${(cs[0]?.exact && !S.allTx ? cs.slice(0, 1) : cs).map(c => `<button type="button" class="chip" data-rctx="${c.x.id}" aria-pressed="${S.tx === c.x.id}">${c.exact ? '✓ ' : ''}${esc(shopOfTx(c.x.name) || c.x.name)} · ${esc(eur(num(c.x.amount)))} · ${esc(shortDate(c.x.date))}</button>`).join('')}${cs[0]?.exact && !S.allTx && cs.length > 1 ? '<button type="button" class="chip" data-rcall>Other payment…</button>' : ''}<button type="button" class="chip" data-rctx="" aria-pressed="${!S.tx}">Not now</button></div>
+      ${!cs.length ? '<p class="lnone">No payment found around that day. Link it later from the payment.</p>' : ''}
+      <span class="pl-lab">On the receipt</span><div class="rc-rows">${S.rows.map((l, i) => `<div class="rc-row${l.on ? ' on' : ''}${l.dep ? ' dep' : ''}">${l.dep ? '<span class="rc-box off"></span>' : `<button type="button" class="rc-box" data-rcon="${i}" aria-pressed="${l.on}" aria-label="Use ${esc(l.n)}">${l.on ? svg(P.check) : ''}</button>`}
+        <div class="rc-t"><span class="rc-tag ${TAG[l.st][1]}">${TAG[l.st][0]}</span><b>${l.q > 1 ? l.q + '× ' : ''}${esc(l.n)}</b>${l.dep ? '' : opt(l, i)}</div><span class="rc-p">${l.p != null ? esc(eur(l.p)) : ''}</span></div>`).join('')}</div>
+      ${x.total != null && Math.abs(sum - x.total) > 0.05 ? `<p class="lnone">The lines add up to ${esc(eur(sum))}, the receipt says ${esc(eur(x.total))}: a line may be missing. Add it on the payment later.</p>` : ''}`;
+  };
+  const sh = C.sheet({ title: '🧾 Receipt', body: `<div class="rc" data-rcbody>${body()}</div>`, foot: '<button class="btn" data-close>Later</button><div class="spacer"></div><button class="btn primary" data-rcok>✓ Link & put away</button>' });
+  const draw = () => { const b = sh.querySelector('[data-rcbody]'); if (b) b.innerHTML = body(); const ok = sh.querySelector('[data-rcok]'); if (ok) ok.disabled = !rc(); };
+  draw();
+  sh.addEventListener('change', e => { const s = e.target.closest('[data-rcto]'); if (!s) return; const l = S.rows[+s.dataset.rcto]; if (s.value === '+') { l.id = ''; l.st = 'new'; } else { l.id = s.value; const i = L.byId[l.id]; l.st = i?.list ? 'list' : i && !i.list && i.bought >= addDays(rc().date || today(), -1) ? 'ticked' : 'own'; } l.on = true; draw(); });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.rcread !== undefined) { S.busy = 'Reading the receipt…'; draw(); try { await rcptReadNow(id, t => { S.busy = t; }); S.busy = ''; } catch { S.busy = ''; C.toast('Could not read it on the phone. The hourly round will read it.'); } draw(); return; }
+    if (d.rcall !== undefined) { S.allTx = true; return draw(); }
+    if (d.rctx != null) { S.tx = d.rctx; return draw(); }
+    if (d.rcon != null) { const l = S.rows[+d.rcon]; l.on = !l.on; return draw(); }
+    if (b.hasAttribute('data-rcok')) { b.disabled = true; try { await rcptSave(id, S); C.closeSheet(); } catch (err) { console.error(err); C.toast('Could not save. Try again.'); b.disabled = false; } }
+  });
+}
+async function rcptSave(id, S) {
+  const r = L.byId[id], x = r.rcpt, t0 = x.date || today(), tx = S.tx && L.byId[S.tx], shop = x.shop || (tx ? shopOfTx(tx.name) : ''), alias = { ...(C.prefs().rcptAlias || {}) }, linked = [];
+  L.batch = true; L.noFollow = true;
+  try {
+    for (const l of S.rows.filter(l => l.on && !l.dep)) {
+      let it = l.id && L.byId[l.id];
+      if (!it) { const nid = await create('ingredients', { name: rcClean(l.n), stock: true, amount: l.q || 1, bought: t0, checked: t0, ...(shop ? { shop } : {}), ...(l.p ? { price: Math.round(l.p / (l.q || 1) * 100) / 100 } : {}) }); it = L.byId[nid]; if (!it) continue; }
+      else if (l.st !== 'ticked') { const have = cntOf(it) || 0, add = (l.q || 1) * packAdd(it, shopPack(it)); await put('ingredients', it.id, { ...dataOf(it), stock: true, list: false, low: false, [CK(it)]: Math.round((have + add) * 100) / 100, bought: t0, checked: t0, ...(shop ? { shop } : {}), ...(l.p ? { price: Math.round(l.p / (l.q || 1) * 100) / 100 } : {}) }); }
+      else if (l.p) await put('ingredients', it.id, { ...dataOf(it), price: Math.round(l.p / (l.q || 1) * 100) / 100, ...(shop ? { shop } : {}) });
+      alias[norm(l.n)] = it.id;
+      linked.push({ k: 'ingredients', id: it.id, n: it.name, q: l.q || 1, p: l.p, pre: true });
+    }
+    if (tx) await put('ftx', tx.id, { ...dataOf(tx), items: [...[].concat(tx.items || []).filter(e => !linked.some(n => n.id === e?.id)), ...linked], shopAsked: true, receipt: tx.receipt || ibLinkPhoto(r) || '' });
+    await put('inbox', r.id, { ...dataOf(r), status: 'Done', target: 'receipt', doneAt: Date.now(), ...(tx ? { tx: tx.id } : {}) });
+  } finally { L.batch = false; L.noFollow = false; }
+  C.savePrefs({ rcptAlias: alias }).catch?.(() => {});
+  C.toast(`🧾 ${plural(linked.length, 'thing')} ${tx ? 'linked and ' : ''}put away`); C.render?.();
+}
 function shopOfTx(name) {
   const t = ' ' + norm(name || '').replace(/[^a-z0-9& ]+/g, ' ') + ' ';
   const mine = [...recs('shops'), ...recs('bshops')].map(r => r.name).filter(Boolean), all = [...mine, ...(window.KNOWN?.shops || [])];
