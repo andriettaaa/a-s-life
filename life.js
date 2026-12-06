@@ -6197,7 +6197,7 @@ function mfDeckHTML() {
     <div class="mf-acts"><button type="button" class="mf-act no" data-mfno aria-label="Not this one">${bi('x')}</button><button type="button" class="mf-act love ${sv ? 'on' : ''}" data-mflove aria-pressed="${sv}" aria-label="${sv ? 'Saved for later' : 'Save for later'}">${bi('heart')}</button><button type="button" class="mf-act yes" data-mfyes aria-label="${MF.batch ? 'Add to your batch session' : 'Pick this one'}">${bi('check')}</button></div>
     ${x.taste ? `<p class="mf-taste">${esc(x.taste)}</p>` : ''}`;
 }
-const mfWhyHTML = () => `<div class="mf-why" role="group" aria-label="Why not this one?"><i class="mf-grab" aria-hidden="true"></i><b>Why not this one?</b><div class="mf-wchips">${MF_WHY.map(([k, l]) => `<button type="button" class="mf-chip" data-mfwhy="${k}">${esc(l)}</button>`).join('')}</div><div class="mf-row end"><button type="button" class="mf-btn" data-mfwhy="skip">Skip</button></div></div>`;
+const mfWhyHTML = () => `<div class="mf-why" role="group" aria-label="Why not this one?"><i class="mf-grab" aria-hidden="true"></i><b>Why not this one?</b><div class="mf-wchips">${MF_WHY.map(([k, l]) => `<button type="button" class="mf-chip" data-mfwhy="${k}">${esc(l)}</button>`).join('')}<button type="button" class="mf-chip mf-wskip" data-mfwhy="skip">Skip</button></div></div>`;
 // touch and mouse: drag the card left for ✕, right for ✓
 function mfSwipe(card) {
   if (!card || MF.why) return; let x0 = null, dx = 0, id = null;

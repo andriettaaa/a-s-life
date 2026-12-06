@@ -165,3 +165,8 @@
   .mf-tic { width: 46px; height: 46px; }
   .mf-acts { gap: 16px; }
 }
+/* Why not this one: the answers in an even grid, Skip as a quiet last row in the same grid (6 Dec 2026) */
+.mf-why .mf-wchips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mf-why .mf-wchips .mf-chip { justify-content: center; text-align: center; }
+.mf-why .mf-wchips .mf-wskip { grid-column: 1 / -1; background: none; border-color: transparent; color: var(--muted); font-weight: 700; padding-block: 6px; }
+@media (min-width: 700px) { .mf-why .mf-wchips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
