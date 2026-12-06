@@ -8748,7 +8748,7 @@ function storeMode() {
     const v = e.target.closest('[data-stview]'); if (v) { view = v.dataset.stview; try { localStorage.setItem('storeView', view); } catch {} return re(); }
     const t = e.target.closest('[data-stid]'); if (t) { const id = t.dataset.stid; done.has(id) ? done.delete(id) : done.add(id); navigator.vibrate?.(8); return re(); }
     if (e.target.closest('[data-stdone]')) {
-      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = ((L.buyN || {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
+      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = ((L.buyN || {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, bought: today(), [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
       C.closeSheet(); if (done.size) C.toast(`${plural(done.size, 'thing')} in your pantry`);
     }
   });
@@ -13855,7 +13855,8 @@ function shopBack({ tx = null, mode = '' } = {}) {
   // what she already ticked off in the store (bought since the day of the payment, not linked to a payment yet): shown too, ticked,
   // so the whole receipt is linked in one go; their stock was already added when she ticked them, so it is not added twice
   if (!drug) { const from = tx?.date || addDays(today(), -1), linkedIds = new Set(recs('ftx').flatMap(x => [].concat(x.items || []).map(it => it?.id)).filter(Boolean)), inList = new Set(rows.map(x => x.r.id));
-    for (const r of recs('ingredients').filter(i => !i.list && i.bought && i.bought >= from && i.bought <= today() && !linkedIds.has(i.id) && !inList.has(i.id)).sort((a, b) => azCmp(titleOf(a), titleOf(b))))
+    const jb = new Set(justBought().map(x => x.id));
+    for (const r of recs('ingredients').filter(i => !i.list && ((i.bought && i.bought >= from && i.bought <= today()) || jb.has(i.id)) && !linkedIds.has(i.id) && !inList.has(i.id)).sort((a, b) => azCmp(titleOf(a), titleOf(b))))
       rows.push({ r, on: true, q: 1, pack: r.qty || shopPack(r), open: false, ticked: true }); }
   const extras = []; let step = 0, txSel = tx ? tx.id : '';
   const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
@@ -14572,7 +14573,7 @@ document.addEventListener('click', async e => {
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
-    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, bought: today(), [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
     case 'dealfav': { const o = L.byId[d.id], i = L.byId[d.ing]; if (!o || !i) break; const w = dealFavWord(o, i), cur = [].concat(i.favs || []);
       if (dealIsFav(o, i)) { await save(i, { favs: cur.filter(f => !(deUml(o.name || '').includes(deUml(f).trim()) || deUml(o.brand || '').includes(deUml(f).trim()))) }); C.toast(`Not a favourite any more`); }
       else { await save(i, { favs: [...new Set([...cur, w])] }); C.toast(`⭐ ${w} is a favourite for ${i.name}`); }
