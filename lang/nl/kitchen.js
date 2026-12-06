@@ -2,6 +2,8 @@
 Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
   'Used up': 'Op',
+  'No preference': 'Geen voorkeur', '+ Own': '+ Eigen', 'E.g. pesto, sambal, teriyaki': 'Bijv. pesto, sambal, teriyaki', 'Extra': 'Extra', '+ Add': '+ Toevoegen', 'Search your pantry': 'Zoek in je voorraad',
+  'Nothing like that at home': 'Zoiets heb je niet in huis', 'Not now': 'Niet nu', 'Add': 'Toevoegen',
   'What is left?': 'Wat is er over?', 'Tap what is left. It goes in your pantry, so you can use it in a new dish.': 'Tik aan wat er over is. Het gaat in je voorraad, zodat je het in een nieuw gerecht gebruikt.',
   'Portions': 'Porties', 'A bit': 'Beetje', '🧊 Fridge': '🧊 Koelkast', '❄️ Freezer': '❄️ Vriezer', 'Keep': 'Bewaren', 'Tap what is left first': 'Tik eerst aan wat er over is',
   'Some parts': 'Een deel', '🥄 Only some parts': '🥄 Alleen een deel', 'Leftover': 'Restje', 'No ingredients linked to this meal': 'Geen ingrediënten aan deze maaltijd gekoppeld',

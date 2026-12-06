@@ -113,3 +113,8 @@
 .pl-lotag { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a0601e; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl-opt[data-lo] { background: rgba(201, 137, 63, .16); } :root:not([data-theme="light"]) .pl-lotag { color: #e0a868; } }
 :root[data-theme="dark"] .pl-opt[data-lo] { background: rgba(201, 137, 63, .16); } :root[data-theme="dark"] .pl-lotag { color: #e0a868; }
+/* free choice: no preference, her own flavour, extras from the pantry, and Not now */
+.pl-addc { border-style: dashed !important; }
+.pl-ownrow { display: flex; gap: 8px; align-items: center; margin: 2px 0 6px; } .pl-ownrow .finp { flex: 1; min-width: 0; }
+.pl-xlist { margin-top: 8px; max-height: 220px; overflow: auto; }
+.pl-skip { width: 100%; min-height: 48px; border-radius: 99px; font-size: 16px; margin-top: 8px; }

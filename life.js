@@ -5342,12 +5342,18 @@ function bplateS(m) { const s = {}; for (const x of [].concat(m?.bplate?.items |
 function plateMini(m) { return plateVis(bplateS(m)).replace('class="plv noico"', 'class="plv mini noico"'); }
 function plateSheet(o = {}) {
   if (!C) return;
-  const opts = plateOpts(), first = k => opts[k].find(x => !x.lo)?.key || '', S = { protein: first('protein'), carb: first('carb'), veg: first('veg'), flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
+  const opts = plateOpts(), first = k => opts[k].find(x => !x.lo)?.key || '', S = { protein: first('protein'), carb: first('carb'), veg: first('veg'), flav: '', flavSet: false, own: false, extra: [], add: false, q: '', method: '', when: false, slot: o.slot || 'Dinner' };
   const pick = k => opts[k].find(x => x.key === S[k]) || null, sel = () => ({ protein: pick('protein'), carb: pick('carb'), veg: pick('veg') });
   const COLS = [['protein', 'Protein'], ['carb', 'Carb'], ['veg', 'Veg']];
+  // extras: anything at home (feta, pine nuts, a sauce), not already on the plate
+  const xList = () => { const used = new Set([...S.extra, ...['protein', 'carb', 'veg'].map(k => pick(k)?.id).filter(Boolean)]), q = norm(S.q || '');
+    const l = recs('ingredients').filter(i => !i.archived && atHome(i) && !used.has(i.id) && (!q || norm(i.name || '').includes(q))).sort((a, b) => azCmp(a.name || '', b.name || '')).slice(0, 14);
+    return l.length ? l.map(i => `<button type="button" class="pl-fl" data-plxadd="${i.id}">${esc(i.name)}</button>`).join('') : '<p class="lnone">Nothing like that at home</p>'; };
   const body = () => {
     const s = sel(), any = s.protein || s.carb || s.veg, how = plateHow(s, S.method), fl = plateFlavours(s);
-    if (!fl.some(x => x.n === S.flav)) S.flav = fl[0]?.n || '';
+    // the first flavour is a suggestion; once she picks (No preference, her own, or one of these) her choice stays
+    if (!S.flavSet && !fl.some(x => x.n === S.flav)) S.flav = fl[0]?.n || '';
+    const own = S.flav && !fl.some(x => x.n === S.flav) ? S.flav : '';
     const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i + 1));
     const all = ['protein', 'carb', 'veg'].every(k => s[k] || !opts[k].length);
     // the same number of rows in every column; a short column ends in a "No veg" tile that fills it
@@ -5359,28 +5365,40 @@ function plateSheet(o = {}) {
       ${any ? plateVis(s) : ''}
       ${any ? `<div class="pl-res"><b class="pl-name">${esc(plateName(s))}</b><span class="pl-meta">${how.mins} min · ${PL_METHOD[how.method]}${all ? ' · all from your pantry' : ''}</span>
         ${how.methods.length > 1 ? `<div class="seg pl-seg" role="group" aria-label="Method">${how.methods.map(m => `<button type="button" data-plmethod="${m}" aria-pressed="${m === how.method}">${{ oven: 'Oven', pan: 'Pan', airfryer: 'Airfryer' }[m]}</button>`).join('')}</div>` : ''}
-        <span class="pl-lab">Flavour</span><div class="pl-flav">${fl.map(x => `<button type="button" class="pl-fl" data-plflav="${esc(x.n)}" aria-pressed="${x.n === S.flav}"${x.have ? '' : ' title="Needs something you may not have"'}>${esc(x.n)}</button>`).join('')}</div></div>
+        <span class="pl-lab">Flavour</span><div class="pl-flav"><button type="button" class="pl-fl" data-plflav="" aria-pressed="${!S.flav}">No preference</button>${fl.map(x => `<button type="button" class="pl-fl" data-plflav="${esc(x.n)}" aria-pressed="${x.n === S.flav}"${x.have ? '' : ' title="Needs something you may not have"'}>${esc(x.n)}</button>`).join('')}${own ? `<button type="button" class="pl-fl" data-plflav="" aria-pressed="true" aria-label="Remove ${esc(own)}">${esc(own)} <span aria-hidden="true">×</span></button>` : ''}<button type="button" class="pl-fl pl-addc" data-plown>+ Own</button></div>
+        ${S.own ? `<div class="pl-ownrow"><input class="finp" data-plowntxt placeholder="E.g. pesto, sambal, teriyaki" autocomplete="off" enterkeyhint="done"><button type="button" class="btn small primary" data-plownok>Add</button></div>` : ''}
+        <span class="pl-lab">Extra</span><div class="pl-flav">${S.extra.map(id => L.byId[id]).filter(Boolean).map(r => `<button type="button" class="pl-fl" data-plxdel="${r.id}" aria-pressed="true" aria-label="Remove ${esc(r.name)}">${esc(r.name)} <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="pl-fl pl-addc" data-pladd>+ Add</button></div>
+        ${S.add ? `<input class="finp" type="search" data-plq placeholder="Search your pantry" autocomplete="off" value="${esc(S.q)}"><div class="pl-flav pl-xlist" data-plxlist>${xList()}</div>` : ''}</div>
       ${S.when ? `<div class="pl-when"><span class="pl-lab">When</span><div class="pl-whenb"><button type="button" class="btn" data-plwhen="tonight">Tonight</button><button type="button" class="btn" data-plwhen="lunch">Tomorrow lunch</button><button type="button" class="btn" data-plwhen="pick" aria-pressed="${S.when === 'pick'}">Pick a day</button></div>
         ${S.when === 'pick' ? `<div class="seg pl-seg" role="group" aria-label="Meal">${['Lunch', 'Dinner'].map(x => `<button type="button" data-plslot="${x}" aria-pressed="${S.slot === x}">${x}</button>`).join('')}</div><div class="pl-days">${days.map(d => `<button type="button" class="pl-day" data-plday="${d}"><small>${esc(dayName(d))}</small><b>${+d.slice(8)}</b></button>`).join('')}</div>` : ''}
         <p class="pl-note">A suggestion in your meal plan: you accept, swap or skip it there.</p></div>`
-      : `<button type="button" class="btn primary pl-use" data-pluse>Use this plate</button>`}` : `<p class="pl-none">Put some protein, carbs or veg in stock in your pantry first.</p>`}`;
+      : `<button type="button" class="btn primary pl-use" data-pluse>Use this plate</button><button type="button" class="btn pl-skip" data-close>Not now</button>`}` : `<p class="pl-none">Put some protein, carbs or veg in stock in your pantry first.</p>`}`;
   };
   const sh = C.sheet({ title: 'Build a plate', body: `<div class="pl" data-plbody>${body()}</div>` });
   const draw = () => { const b = sh.querySelector('[data-plbody]'); if (b) b.innerHTML = body(); };
   const use = async (date, slot) => {
     const s = sel(), how = plateHow(s, S.method), name = plateName(s); if (!name) return;
-    const items = ['protein', 'carb', 'veg'].filter(k => s[k]).map(k => ({ role: k, id: s[k].id, ...(s[k].variety ? { variety: s[k].variety } : {}) }));
+    const items = ['protein', 'carb', 'veg'].filter(k => s[k]).map(k => ({ role: k, id: s[k].id, ...(s[k].variety ? { variety: s[k].variety } : {}) })).concat(S.extra.filter(id => L.byId[id]).map(id => ({ role: 'extra', id })));
+    const xn = S.extra.map(id => L.byId[id]?.name).filter(Boolean).map(n => n.toLowerCase());
     try {
-      await create('meals', { date, slot, what: name, sug: true, why: `Build a plate · ${S.flav ? S.flav + ' · ' : ''}${how.mins} min · ${PL_METHOD[how.method]}`, bplate: { items, flavour: S.flav, method: how.method, mins: how.mins } });
+      await create('meals', { date, slot, what: name, sug: true, why: `Build a plate · ${S.flav ? S.flav + ' · ' : ''}${xn.length ? '+ ' + xn.join(', ') + ' · ' : ''}${how.mins} min · ${PL_METHOD[how.method]}`, bplate: { items, flavour: S.flav, method: how.method, mins: how.mins } });
       C.closeSheet(); C.toast(`✨ Suggested for ${date === today() ? 'tonight' : date === addDays(today(), 1) && slot === 'Lunch' ? 'lunch tomorrow' : dayName(date) + ' ' + shortDate(date)}. Accept it in your meal plan.`); C.render?.();
     } catch { C.toast('Could not save. Try again.'); }
   };
+  const ownSet = () => { const v = (sh.querySelector('[data-plowntxt]')?.value || '').trim(); if (v) { S.flav = v.slice(0, 40); S.flavSet = true; } S.own = false; draw(); };
+  sh.addEventListener('input', e => { if (!e.target.matches?.('[data-plq]')) return; S.q = e.target.value; const l = sh.querySelector('[data-plxlist]'); if (l) l.innerHTML = xList(); });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-plowntxt]')) { e.preventDefault(); ownSet(); } });
   sh.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !sh.contains(b)) return; const d = b.dataset;
     if (d.plpick != null) { S[d.plpick] = S[d.plpick] === d.v ? '' : d.v; S.when = false; return draw(); }
     if (d.plmore !== undefined) { S.more = !S.more; return draw(); }
     if (d.plmethod) { S.method = d.plmethod; return draw(); }
-    if (d.plflav) { S.flav = d.plflav; return draw(); }
+    if (d.plflav != null) { S.flav = d.plflav && d.plflav === S.flav ? '' : d.plflav; S.flavSet = true; return draw(); }
+    if (d.plown !== undefined) { S.own = !S.own; draw(); return setTimeout(() => sh.querySelector('[data-plowntxt]')?.focus(), 30); }
+    if (d.plownok !== undefined) return ownSet();
+    if (d.pladd !== undefined) { S.add = !S.add; draw(); return setTimeout(() => sh.querySelector('[data-plq]')?.focus(), 30); }
+    if (d.plxadd) { S.extra.push(d.plxadd); S.q = ''; S.add = false; return draw(); }
+    if (d.plxdel) { S.extra = S.extra.filter(x => x !== d.plxdel); return draw(); }
     if (d.pluse !== undefined) { S.when = true; draw(); return setTimeout(() => sh.querySelector('.pl-when')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 40); }
     if (d.plwhen === 'tonight') return use(today(), 'Dinner');
     if (d.plwhen === 'lunch') return use(addDays(today(), 1), 'Lunch');
