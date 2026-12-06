@@ -511,12 +511,12 @@ const ING_GUESS = [[/^gember|\bgember\b|ginger|kentjoer|galanga|laos\b/, 'Gember
   [/peterselie|koriander|basilicum|bieslook|munt\b|dille/, 'Verse kruiden'], [/appel|peer\b|peren/, 'Appels & peren'], [/aardbei|framboos|frambozen|blauwe bes|bosbes|bessen|berr/, 'Bessen'], [/citroen|limoen|sinaasappel|mandarijn|lemon|lime/, 'Citrus'],
   [/banaan|bananen/, 'Bananen'], [/mango|ananas|kiwi|passievrucht/, 'Tropisch fruit'],
   [/melk|milk/, 'Melk'], [/yoghurt|kwark|skyr/, 'Yoghurt & kwark'], [/kaas|cheese|mozzarella|parmezaan|feta|halloumi/, 'Kaas'], [/boter|butter/, 'Boter'], [/room|cream/, 'Room'], [/\beieren\b|\bei\b|\beggs?\b/, 'Eieren'],
-  [/rijst|rice/, 'Rijst'], [/pasta|spaghetti|penne|macaroni|fusilli|tagliatelle|lasagne/, 'Pasta'], [/noedel|noodle|mie\b|udon|ramen/, 'Noedels'], [/havermout|oats|granola/, 'Havermout'], [/bloem|meel|flour/, 'Meel'],
+  [/rijst|rice/, 'Rijst'], [/pasta|spaghetti|penne|macaroni|fusilli|tagliatelle|lasagne/, 'Pasta'], [/noedel|noodle|mie\b|udon|ramen/, 'Noedels'], [/havermout|oats|granola/, 'Havermout'], [/bloem|meel|flour/, 'Bloem & meel'],
   [/couscous|quinoa|bulgur/, 'Couscous & quinoa'], [/linzen|kikkererwt|lentil|chickpea/, 'Linzen & kikkererwten'], [/bonen|beans/, 'Bonen'],
   [/brood|bread|bolletje|baguette/, 'Brood'], [/wrap|tortilla/, 'Wraps'], [/cracker|beschuit|rijstwafel/, 'Crackers'],
   [/olie|oil/, 'Olie'], [/azijn|vinegar/, 'Azijn'], [/soja|ketjap/, 'Sojasaus'], [/bouillon|stock/, 'Bouillon'], [/koffie|coffee/, 'Koffie'], [/thee\b|tea\b/, 'Thee'], [/chocola/, 'Chocolade']];
 const ingGuess = name => { const n = norm(name || ''); for (const [re, t] of ING_GUESS) if (re.test(n)) return t; return ''; };
-const ingType = r => r.type || ingGuess(r.name) || '';
+const ingType = r => r.type || ingTeach(r)?.type || ingGuess(r.name) || '';
 /* below the kind of product: its variant (old cheese, brie, basmati) and its form (grated, ground, fresh, frozen).
    Both are guessed from the name when you leave them empty, so "geraspte oude kaas" lands under Kaas › Oud › Geraspt */
 const ING_FORMS = ['Vers', 'Gedroogd', 'Gemalen of poeder', 'Geraspt', 'Plakken', 'Blok of stuk', 'Blokjes', 'Smeerbaar', 'Pasta of puree', 'Diepvries', 'Blik of pot', 'Vloeibaar', 'Heel'];
@@ -2965,7 +2965,7 @@ async function put(kind, id, data) {
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
   try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
   try { fzAte(kind, before, data); } catch (e) { console.error(e); }
-  try { loHook(kind, before, data); loAte(kind, before, data); } catch (e) { console.error(e); }
+  try { loHook(kind, before, data); loAte(kind, before, data); ingTeachHook(kind, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -5076,7 +5076,40 @@ function meatPanel(offers) {
 }
 
 /* ---------- pantry per kind of product: a category, then a kind (Kip), then the products (drumsticks, filet) ---------- */
-const ingCat = r => catNL('ingredients', r.category) || 'Overig';
+/* groceries that learn (DESIGN › Groceries that learn): an item without a category (a deal, a quick add) gets the category her own
+   items of the same kind have, and what she corrects by hand is remembered for that name, so "tarwebloem" lands with her flour */
+const ingTeach = r => { try { return (C?.prefs?.().ingTeach || {})[norm(r?.name || '')] || null; } catch { return null; } };
+function ingLearn() {
+  if (L.ingLearnM && Date.now() - L.ingLearnAt < 1500) return L.ingLearnM;
+  const byType = {}, byWord = {}, bump = (o, k, c) => { (o[k] ||= {})[c] = (o[k][c] || 0) + 1; };
+  for (const r of recs('ingredients')) { if (!r.category || r.loPart) continue; const t = r.type || ingGuess(r.name); if (t) bump(byType, t, r.category);
+    for (const w of norm(r.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4)) bump(byWord, w, r.category); }
+  L.ingLearnAt = Date.now(); return (L.ingLearnM = { byType, byWord });
+}
+const topOf = o => o ? Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || '' : '';
+function ingLearnCat(r) {
+  const tch = ingTeach(r); if (tch?.category) return tch.category;
+  const t = ingType(r), M = ingLearn();
+  if (t && M.byType[t]) return topOf(M.byType[t]);
+  if (t) { const c = Object.entries(ING_TYPES).find(([k, l]) => CAT_NL.ingredients[k] == null && l.includes(t)); if (c) return c[0]; }
+  // her own words: "Black rice" with her rice, "Clipper thee" with her tea
+  const tally = {}; for (const w of norm(r.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4)) for (const [c, n] of Object.entries(M.byWord[w] || {})) tally[c] = (tally[c] || 0) + n;
+  return topOf(tally);
+}
+const ingCat = r => catNL('ingredients', r.category) || catNL('ingredients', ingLearnCat(r)) || 'Overig';
+// list items without a category get the learned one saved, so every view and the night round see it too
+function ingLearnSweep() {
+  if (!C || L.ingSwept === L.all.length) return; L.ingSwept = L.all.length;
+  const rows = recs('ingredients').filter(i => i.list && !i.category && !i.loPart).map(i => { const c = ingLearnCat(i), t = ingType(i); return c ? { id: i.id, kind: 'ingredients', data: { ...dataOf(i), category: c, ...(t && !i.type ? { type: t } : {}) } } : null; }).filter(Boolean);
+  if (rows.length) putMany(rows, null, 'Sorted your list').catch(() => {});
+}
+// what she corrects by hand (category or kind) is remembered for that name
+function ingTeachHook(kind, before, data) {
+  if (kind !== 'ingredients' || !before || !data.name || L.batch) return;
+  if ((data.category || '') === (before.category || '') && (data.type || '') === (before.type || '')) return;
+  const k = norm(data.name), all = { ...(C.prefs().ingTeach || {}) }; all[k] = { category: data.category || '', type: data.type || '' };
+  C.savePrefs({ ingTeach: all }).catch?.(() => {});
+}
 const ING_CAT_ORDER = Object.values(CAT_NL.ingredients);
 // one view for pantry, freezer and groceries: category, then each kind with what is in stock, freezer portions and what needs attention
 function ingTypeView(items, line, ctx) {
@@ -8622,7 +8655,7 @@ function mealDay(d) {
   sh.querySelector('#md-n').addEventListener('change', e => { const v = e.target.value.trim() || 'Not at home'; for (const a of ms().filter(x => x.away)) save(a, { what: v }); });
 }
 function groceryFill(fill) {
-  setTimeout(stapleRestock, 0);
+  setTimeout(stapleRestock, 0); setTimeout(ingLearnSweep, 50);
   if (!fill.querySelector('.lqadd')) {
     fill.innerHTML = `<form class="lqadd" data-qadd><input type="text" data-sug="ing" placeholder="Add something to buy" aria-label="Add to grocery list" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">Add</button></form><div class="lsugs" data-sugs></div><div data-glist></div>`;
     fill.querySelector('input').addEventListener('input', e => sugs(fill, e.target.value));
