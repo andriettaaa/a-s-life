@@ -947,7 +947,7 @@ const KINDS = {
   },
   ingredients: {
     one: 'ingredient', many: 'Pantry', facet: 'category',
-    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1, when: D => !!D.brand || !(D.homemade || /groente|fruit|vlees|vis|brood|bakkerij|restjes/i.test(D.category || '')) }) /* loose fresh food and homemade need no brand */, F('variant', 'Variant', 'text', { half: 1 }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
+    fields: [F('name', 'Name'), F('brand', 'Brand', 'text', { half: 1, when: D => !!D.brand || !(D.homemade || /groente|fruit|vlees|vis|brood|bakkerij|restjes/i.test(D.category || '')) }) /* loose fresh food and homemade need no brand */, F('variant', 'Variant', 'text', { half: 1 }), F('favs', 'Favourite brands or kinds', 'multi', { options: [] }), F('category', 'Category', 'select', { options: Object.values(CAT_NL.ingredients) }),
       F('type', 'Type', 'select', { options: [...new Set(Object.values(ING_TYPES).flat())], dep: 'category', depOpts: ING_TYPES }),
       F('variety', 'Variety', 'multi', { options: [...new Set(Object.values(ING_VARIANTS).flat())], dep: 'type', depOpts: ING_VARIANTS, depHint: 'Pick a type first.', half: 1 }), F('form', 'Form', 'select', { options: ING_FORMS, half: 1 }),
       F('stockBy', 'In stock per variety', 'varstock', { when: D => vsShow(D) }),
@@ -5690,14 +5690,25 @@ function dealSortFn() {
 }
 // your products on sale: basics, things on your list or running low, and what you bought in the last three months
 function myDealIngs() { const since = addDays(today(), -90); return recs('ingredients').filter(i => i.staple || i.list || i.low || (i.bought && i.bought >= since)); }
+/* favourites per product (DESIGN › Favourite brands): Pink Lady for her apples. A deal on a favourite comes first with a star;
+   the other apples on sale stay right below it, so she never misses a good deal because she has one favourite */
+const dealIsFav = (o, i) => [].concat(i?.favs || []).some(f => { const w = deUml(f).trim(); return w && (deUml(o.name || '').includes(w) || deUml(o.brand || '').includes(w)); });
+// the favourite a star on a deal adds: its brand, or its name without the product words, sizes and counts ("Pink Lady appels 4 st" → "Pink Lady")
+function dealFavWord(o, i) {
+  if (o.brand) return String(o.brand).trim();
+  const drop = new Set([...ingWords(i?.name || ''), ...DEAL_STOP]), words = String(o.name || '').split(/\s+/);
+  const keep = words.filter(w => { const d = deUml(w).replace(/[^a-z]/g, ''); return d && !/\d/.test(w) && ![...drop].some(x => d.startsWith(x.slice(0, 4))) && !/^(st|stuks|kg|gram|g|ml|liter|l|pak|zak|net|tros|per|stuk|x)$/.test(d); });
+  return keep.join(' ').trim() || String(o.name || '').trim();
+}
 function myDeals(offers) {
   const seen = new Map();
-  for (const i of myDealIngs()) for (const o of dealsFor(i.name, offers)) if (!dealHidden(o) && !seen.has(o.id)) seen.set(o.id, { o, i });
-  return [...seen.values()].sort((a, b) => dealPct(b.o) - dealPct(a.o));
+  for (const i of myDealIngs()) for (const o of dealsFor(i.name, offers)) if (!dealHidden(o) && !seen.has(o.id)) seen.set(o.id, { o, i, fav: dealIsFav(o, i) });
+  const favIng = new Set([...seen.values()].filter(x => x.fav).map(x => x.i.id)), rank = x => x.fav ? 2 : favIng.has(x.i.id) ? 1 : 0;
+  return [...seen.values()].sort((a, b) => rank(b) - rank(a) || dealPct(b.o) - dealPct(a.o));
 }
 function myDealsPanel(offers) {
   const l = myDeals(offers); if (!l.length) return '';
-  return panel('Your products on sale', `<p class="lnone">Your basics, what is on your list or running low, and what you bought lately.</p><div class="lrows">${l.slice(0, L.myDealsAll ? 60 : 8).map(({ o, i }) => { const on = !!dealIng(o)?.list, pct = dealPct(o); return `<div class="lrow"><button class="lmain" data-act="open" data-id="${o.id}"><b>${esc(o.name)}</b><span>${esc([o.store, pct ? `-${pct}%` : o.deal, num(o.price) ? eur(num(o.price)) : '', 'for ' + i.name].filter(Boolean).join(' · '))}</span></button>${o.url ? `<a class="iconbtn small" href="${esc(o.url)}" target="_blank" rel="noopener" aria-label="Open the deal at ${esc(o.store || 'the shop')}">${svg(P.link)}</a>` : ''}<button class="btn small ${on ? 'ghost' : ''}" data-act="dealtolist" data-id="${o.id}" aria-pressed="${on}">${on ? '✓ On list' : '+ List'}</button></div>`; }).join('')}</div>${l.length > 8 ? `<button class="btn small" data-act="mydealsall">${L.myDealsAll ? 'Show fewer' : `See all ${l.length}`}</button>` : ''}`);
+  return panel('Your products on sale', `<p class="lnone">Your basics, what is on your list or running low, and what you bought lately.</p><div class="lrows">${l.slice(0, L.myDealsAll ? 60 : 8).map(({ o, i, fav }) => { const on = !!dealIng(o)?.list, pct = dealPct(o); return `<div class="lrow"><button class="lmain" data-act="open" data-id="${o.id}">${fav ? '<small class="dfavtag noico">⭐ Your favourite</small>' : ''}<b>${esc(o.name)}</b><span>${esc([o.store, pct ? `-${pct}%` : o.deal, num(o.price) ? eur(num(o.price)) : '', 'for ' + i.name].filter(Boolean).join(' · '))}</span></button><button class="iconbtn small dfavbtn noico" data-act="dealfav" data-id="${o.id}" data-ing="${i.id}" aria-pressed="${fav}" aria-label="${fav ? 'Your favourite' : 'Make this a favourite for ' + esc(i.name)}">${fav ? '⭐' : '☆'}</button>${o.url ? `<a class="iconbtn small" href="${esc(o.url)}" target="_blank" rel="noopener" aria-label="Open the deal at ${esc(o.store || 'the shop')}">${svg(P.link)}</a>` : ''}<button class="btn small ${on ? 'ghost' : ''}" data-act="dealtolist" data-id="${o.id}" aria-pressed="${on}">${on ? '✓ On list' : '+ List'}</button></div>`; }).join('')}</div>${l.length > 8 ? `<button class="btn small" data-act="mydealsall">${L.myDealsAll ? 'Show fewer' : `See all ${l.length}`}</button>` : ''}`);
 }
 function allDealsPanel(offers, saved) {
   const f = food(), mine = (f.dealShops || []).filter(Boolean), g = L.dealsGroup || 'store', fc = L.dealsCat || '';
@@ -14556,6 +14567,10 @@ document.addEventListener('click', async e => {
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
     case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'dealfav': { const o = L.byId[d.id], i = L.byId[d.ing]; if (!o || !i) break; const w = dealFavWord(o, i), cur = [].concat(i.favs || []);
+      if (dealIsFav(o, i)) { await save(i, { favs: cur.filter(f => !(deUml(o.name || '').includes(deUml(f).trim()) || deUml(o.brand || '').includes(deUml(f).trim()))) }); C.toast(`Not a favourite any more`); }
+      else { await save(i, { favs: [...new Set([...cur, w])] }); C.toast(`⭐ ${w} is a favourite for ${i.name}`); }
+      C.render(); break; }
     case 'buyn': { const r = L.byId[d.id]; if (!r) break; const m = (L.buyN ||= {}); m[r.id] = Math.max(1, (m[r.id] ?? 1) + Number(d.v)); C.render(); break; }
     case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false, listFor: null }); break; }
     case 'tolist': { const r = L.byId[d.id]; if (r) { save(r, { list: true }); const inp = $('.lqadd input'); if (inp) { inp.value = ''; inp.focus(); } } break; }
