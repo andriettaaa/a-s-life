@@ -3,6 +3,8 @@ Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
   'Used up': 'Op',
   'Joined deals with your own items': 'Aanbiedingen samengevoegd met je eigen producten', 'Sorted your list': 'Je lijst gesorteerd',
+  'Your own, so it keeps its pack and shop. The app remembers your answer.': 'Je eigen product, zodat de maat en winkel kloppen. De app onthoudt je antwoord.', 'Something new': 'Iets nieuws', 'already on your list': 'staat al op je lijst',
+  'Favourite brands or kinds': 'Favoriete merken of soorten', '⭐ Your favourite': '⭐ Je favoriet', 'Not a favourite any more': 'Geen favoriet meer',
   "What did you get? Untick what you didn't": 'Wat heb je gekocht? Vink uit wat je niet hebt', 'Select all': 'Alles selecteren', 'Select none': 'Niets selecteren', 'Pack size': 'Verpakking', 'Other: 750 g, 2 nets…': 'Anders: 750 g, 2 netjes…',
   'No preference': 'Geen voorkeur', '+ Own': '+ Eigen', 'E.g. pesto, sambal, teriyaki': 'Bijv. pesto, sambal, teriyaki', 'Extra': 'Extra', '+ Add': '+ Toevoegen', 'Search your pantry': 'Zoek in je voorraad',
   'Nothing like that at home': 'Zoiets heb je niet in huis', 'Not now': 'Niet nu', 'Add': 'Toevoegen',
@@ -122,6 +124,7 @@ Object.assign((window.I18N_NL ||= {}), {
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
     [/^(.+) · leftover$/, '$1 · restje'], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
+    [/^⭐ (.+) is a favourite for (.+)$/, '⭐ $1 is een favoriet voor $2'], [/^Make this a favourite for (.+)$/, 'Maak dit een favoriet voor $1'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
     [/^([\d.,]+) of ([\d.,]+)$/, '$1 van $2'],
     [/^([\d.,]+) of ([\d.,]+) (g|L|ml)( today)?$/, (_, a, b, u, td) => `${a} van ${b} ${u}${td ? ' vandaag' : ''}`],
