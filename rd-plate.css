@@ -77,4 +77,39 @@
 .plv-pile.c { left: 20%; top: 52%; } .plv-pile.c i { font-size: 1em; }
 .plv-pile.v { left: 55%; top: 24%; } .plv-pile.v i { font-size: 1em; }
 .plv-dish { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(min(260px, 72vw) * .48); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .18)); }
-.plv-pile.side { right: 12%; left: auto; bottom: 14%; top: auto; width: 1.5em; height: 1.2em; }
+.plv-pile.side { right: 20%; left: auto; bottom: 26%; top: auto; width: 1.5em; height: 1.2em; }
+/* the dish beside its protein and veg: three spots, each the same size */
+.plv-dish.with { inset: auto; left: 13%; top: 45%; display: block; line-height: 1; font-size: calc(min(260px, 72vw) * .33); }
+.plv-pile.dp { left: 17%; top: 13%; } .plv-pile.dp i { font-size: 1.75em; transform: rotate(-8deg) !important; }
+.plv-pile.v3 { left: 57%; top: 26%; } .plv-pile.v3 i { font-size: 1.12em; }
+.plv.mini .plv-dish.with { font-size: calc(84cqmin * .33); }
+.kx-hplate .plv.mini .plv-dish.with { font-size: calc(92cqmin * .33); }
+/* a saved plate, small: the same white plate on meal cards, the week strip, Today and the Tonight hero */
+.kx-plate { background: var(--prodstage, #efe7de); }
+.lemofill.kx-plate { display: block; }
+.plv.mini { padding: 0; width: 100%; height: 100%; container-type: size; }
+.plv.mini .plv-plate { width: 84cqmin; box-shadow: 0 3px 8px rgba(60, 40, 20, .2); }
+.plv.mini .plv-pile { font-size: calc(84cqmin * .15); }
+.plv.mini .plv-dish { font-size: calc(84cqmin * .48); }
+.plv.mini .plv-pile i, .plv.mini .plv-dish { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .22)); }
+.kx-hplate { position: absolute; inset: 14px 0 52% 0; display: block; }
+.kx-hplate .plv.mini .plv-plate { width: 92cqmin; }
+.kx-hplate .plv.mini .plv-pile { font-size: calc(92cqmin * .15); }
+.kx-hplate .plv.mini .plv-dish { font-size: calc(92cqmin * .48); }
+/* leftover parts: tap what is left, then how much and where (DESIGN › Leftover parts) */
+.lo-list { display: grid; gap: 8px; margin-top: 10px; }
+@media (min-width: 700px) { .lo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.lo-row { background: var(--card, #fffaf4); border: 1px solid var(--line, #e8ddd1); border-radius: 16px; padding: 4px 12px; }
+.lo-row.on { border-color: var(--accent, #6b3f24); }
+.lo-tick { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; cursor: pointer; }
+.lo-tick b { flex: 1; font-weight: 600; }
+.lo-emo { font-size: 24px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.lo-box { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line-strong, #c9b8a6); display: grid; place-items: center; }
+.lo-row.on .lo-box { background: var(--accent, #6b3f24); border-color: var(--accent, #6b3f24); color: #fff; }
+.lo-box svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.4; }
+.lo-opts { display: grid; gap: 8px; padding: 2px 0 12px; }
+.lo-seg { width: 100%; } .lo-seg button { flex: 1; }
+.pl-opt[data-lo] { border-color: #c9893f; background: #fff6ea; }
+.pl-lotag { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a0601e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl-opt[data-lo] { background: rgba(201, 137, 63, .16); } :root:not([data-theme="light"]) .pl-lotag { color: #e0a868; } }
+:root[data-theme="dark"] .pl-opt[data-lo] { background: rgba(201, 137, 63, .16); } :root[data-theme="dark"] .pl-lotag { color: #e0a868; }

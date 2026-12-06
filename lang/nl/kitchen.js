@@ -2,6 +2,10 @@
 Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
   'Used up': 'Op',
+  'What is left?': 'Wat is er over?', 'Tap what is left. It goes in your pantry, so you can use it in a new dish.': 'Tik aan wat er over is. Het gaat in je voorraad, zodat je het in een nieuw gerecht gebruikt.',
+  'Portions': 'Porties', 'A bit': 'Beetje', '🧊 Fridge': '🧊 Koelkast', '❄️ Freezer': '❄️ Vriezer', 'Keep': 'Bewaren', 'Tap what is left first': 'Tik eerst aan wat er over is',
+  'Some parts': 'Een deel', '🥄 Only some parts': '🥄 Alleen een deel', 'Leftover': 'Restje', 'No ingredients linked to this meal': 'Geen ingrediënten aan deze maaltijd gekoppeld',
+  'Leftovers': 'Restjes', 'Leftover parts in the fridge on their last day': 'Restjes in de koelkast op hun laatste dag',
   '+ List': '+ Lijst',
   'Meal plan': 'Weekmenu',
   'Food log': 'Eetlog',
@@ -113,6 +117,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
+    [/^(.+) · leftover$/, '$1 · restje'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
     [/^([\d.,]+) of ([\d.,]+)$/, '$1 van $2'],
     [/^([\d.,]+) of ([\d.,]+) (g|L|ml)( today)?$/, (_, a, b, u, td) => `${a} van ${b} ${u}${td ? ' vandaag' : ''}`],

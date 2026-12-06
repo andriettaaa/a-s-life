@@ -1040,7 +1040,7 @@ const KINDS = {
     fields: [F('slot', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], keep: 1, seg: 1, main: 1 }), F('date', 'Date', 'date', { half: 1, main: 1 }), F('plate', 'Your plate', 'plate', { main: 1 }),
       F('recipe', 'From your recipes', 'rectiles', { main: 1 }), F('ing', 'Or from your pantry (an apple, a banana…)', 'rel', { to: 'ingredients', multi: 1, main: 1 }), F('what', 'Or just write what you eat', 'text', { main: 1 }), F('away', 'Eating out', 'check', { half: 1, main: 1 }),
       F('place', 'Where', 'text', { half: 1, main: 1, when: D => D.away }), F('paid', 'Paid', 'money', { half: 1, main: 1, when: D => D.away }), F('kcal', 'Calories', 'num', { half: 1, main: 1, when: D => D.away }),
-      F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer'], keep: 1, seg: 1, main: 1 }),
+      F('leftover', 'Leftovers', 'select', { options: ['None', 'Fridge', 'Freezer', 'Some parts'], keep: 1, seg: 1, main: 1 }),
       F('ate', 'Eaten', 'check', { half: 1 }), F('photo', 'Photo of what you ate', 'photo'), F('notes', 'Notes', 'long')],
     title: r => ((r.parts || []).length > 1 ? partsTitle(r.parts) : '') || relName(r.recipe) || relNames(r.ing).join(', ') || r.what || (r.away ? 'Not at home' : '') || r.slot || 'Meal',
     sorts: [['-date', 'Newest']], sub: r => [r.date && niceDate(r.date), r.slot, r.fromLeft ? 'leftover' : '', r.away && r.place ? 'at ' + r.place : ''].filter(Boolean).join(' · ')
@@ -2965,6 +2965,7 @@ async function put(kind, id, data) {
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
   try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
   try { fzAte(kind, before, data); } catch (e) { console.error(e); }
+  try { loHook(kind, before, data); loAte(kind, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -3205,9 +3206,9 @@ const WORD_EMO = [['f', /\b(chicken|kip)/, '🍗'], ['f', /pasta|spaghetti|pesto
 /* which fields a kind may use; kinds not named here (wishes, gifts, bills ...) may use all of them */
 const EMO_FIELDS = { recipes: 'f', meals: 'f', ingredients: 'f', freezer: 'f', deals: 'f', beauty: 'b', fragrances: 'b', naillog: 'b', hairlog: 'b', workouts: 'w', vworkouts: 'w', exercises: 'w', fitgear: 'w', chores: 'h', inventory: 'h', repairs: 'h' };
 const TONES = ['#f6d7b0,#e0a04a', '#f3c7a8,#d9707c', '#d6ecd0,#6fae8c', '#cfe0f0,#7fa6c9', '#e7dcf3,#a58bd0', '#f4e3c4,#c9a97a', '#f6d0dc,#d98aa6', '#d9efe9,#5fa39a'];
-const itemEmo = r => { if (r.emoji) return r.emoji; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
+const itemEmo = r => { if (r.emoji) return r.emoji; if (r.kind === 'meals' && r.bplate?.items?.length) return plateDish(bplateS(r)) || '🍽️'; const t = norm(titleOf(r) + ' ' + [r.type, r.category, r.cat, r.step].filter(Boolean).join(' ')); const f = EMO_FIELDS[r.kind]; return (WORD_EMO.find(([g, re]) => (!f || f === g) && re.test(t)) || [0, 0, KIND_EMO[r.kind] || '✨'])[2]; };
 const toneOf = r => { const t = String(r.id || titleOf(r)); let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TONES[h % TONES.length]; };
-const phFill = r => `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
+const phFill = r => r.kind === 'meals' && r.bplate?.items?.length ? `<span class="lemofill kx-plate">${plateMini(r)}</span>` : `<span class="lemofill" style="background:linear-gradient(160deg,${toneOf(r)})">${itemEmo(r)}</span>`;
 function card(r) {
   if (PRODUCTS.has(r.kind)) return prodCard(r);
   const K = KINDS[r.kind], ph = photoOf(r);
@@ -5007,12 +5008,62 @@ async function leftover(id, where) {
   if (where !== 'None') rows.push({ id: C.uuid(), kind: 'ingredients', data: { name, category: 'Restjes', stock: true, portions: 1, created: Date.now(), ...(where === 'Freezer' ? { location: 'Vriezer', frozen: today() } : { location: 'Koelkast', expires: addDays(today(), 3) }) } });
   try { await putMany(rows, null, where === 'None' ? 'No leftovers' : `Leftovers in the ${where.toLowerCase()}`); C.toast(where === 'None' ? 'Noted' : `In the ${where.toLowerCase()}${where === 'Fridge' ? ': eat within 3 days' : ''}`); } catch { C.toast('Could not save. Try again.'); }
 }
+/* leftover parts (DESIGN › Leftover parts): only the rice or only the veg kept apart, to use in a new dish.
+   Each part becomes its own pantry item (loPart) with a use-by: cooked rice 1 day in the fridge, the rest 2; the freezer keeps it longer. */
+const LO_DAYS = n => /rijst|rice/.test(deUml(n || '')) ? 1 : 2;
+const loLive = i => i.loPart && i.stock && !(i.location !== 'Vriezer' && i.expires && i.expires < today());
+function loParts(m, rec) {
+  const out = [], seen = new Set(), add = (id, role) => { const r = L.byId[id]; if (!r || seen.has(id)) return; seen.add(id); out.push({ id, role: role || plateRole(r), name: r.name || titleOf(r) }); };
+  for (const x of [].concat(m?.bplate?.items || [])) add(x.id, x.role);
+  const r = rec || (m?.recipe && L.byId[m.recipe]);
+  const ings = [...[].concat(r?.ingredients || []), ...[].concat(m?.ing || [])];
+  // the parts you would keep: protein, carbs and veg; spices, oil and sauces are left out
+  for (const id of ings) { const x = L.byId[id]; if (x && plateRole(x)) add(id); }
+  if (!out.length) for (const id of ings) add(id);
+  return out;
+}
+function loSheet(m, rec) {
+  if (!C) return; const parts = loParts(m, rec);
+  if (!parts.length) { C.toast('No ingredients linked to this meal'); return; }
+  const S = Object.fromEntries(parts.map(p => [p.id, { on: false, amt: 1, where: 'Koelkast' }]));
+  const AMTS = [['bit', 'A bit'], [1, '1'], [2, '2'], [3, '3+']];
+  const row = p => { const st = S[p.id];
+    return `<div class="lo-row${st.on ? ' on' : ''}"><button type="button" class="lo-tick" data-lotick="${p.id}" aria-pressed="${st.on}"><span class="lo-emo noico">${(PL_EMO.find(([re]) => re.test(deUml(p.name))) || [])[1] || PL_FOOD[p.role] || '🍽️'}</span><b>${esc(p.name)}</b><i class="lo-box" aria-hidden="true">${st.on ? svg(P.check) : ''}</i></button>
+      ${st.on ? `<div class="lo-opts"><span class="pl-lab">Portions</span><div class="seg lo-seg" role="group" aria-label="How much">${AMTS.map(([v, l]) => `<button type="button" data-loamt="${p.id}" data-v="${v}" aria-pressed="${String(st.amt) === String(v)}">${l}</button>`).join('')}</div>
+      <div class="seg lo-seg" role="group" aria-label="Where">${[['Koelkast', '🧊 Fridge'], ['Vriezer', '❄️ Freezer']].map(([v, l]) => `<button type="button" data-lowhere="${p.id}" data-v="${v}" aria-pressed="${st.where === v}">${l}</button>`).join('')}</div></div>` : ''}</div>`; };
+  const body = () => `<p class="lnone">Tap what is left. It goes in your pantry, so you can use it in a new dish.</p><div class="lo-list">${parts.map(row).join('')}</div>`;
+  const sh = C.sheet({ title: 'What is left?', body: `<div data-lobody>${body()}</div>`, foot: '<div class="spacer"></div><button class="btn primary" data-losave>Keep</button>' });
+  const draw = () => { const b = sh.querySelector('[data-lobody]'); if (b) b.innerHTML = body(); };
+  sh.addEventListener('click', async e => {
+    const t = e.target.closest('[data-lotick]'); if (t) { const st = S[t.dataset.lotick]; st.on = !st.on; return draw(); }
+    const a = e.target.closest('[data-loamt]'); if (a) { S[a.dataset.loamt].amt = a.dataset.v === 'bit' ? 'bit' : +a.dataset.v; return draw(); }
+    const w = e.target.closest('[data-lowhere]'); if (w) { S[w.dataset.lowhere].where = w.dataset.v; return draw(); }
+    if (!e.target.closest('[data-losave]')) return;
+    const on = parts.filter(p => S[p.id].on); if (!on.length) { C.toast('Tap what is left first'); return; }
+    const t0 = today(), rows = on.map(p => { const src = L.byId[p.id] || {}, st = S[p.id], frz = st.where === 'Vriezer';
+      return { id: C.uuid(), kind: 'ingredients', data: { name: p.name, category: src.category || '', ...(src.type ? { type: src.type } : {}), loPart: true, loFrom: p.id, plRole: p.role || '', stock: true, location: st.where, cooked: t0, created: Date.now(),
+        ...(st.amt === 'bit' ? { loBit: true } : { portions: st.amt }), ...(frz ? { frozen: t0 } : { expires: addDays(t0, LO_DAYS(p.name)) }), ...(m?.id ? { loMeal: m.id } : {}) } }; });
+    if (m?.id && L.byId[m.id]) rows.push({ id: m.id, kind: 'meals', data: { ...dataOf(L.byId[m.id]), leftover: 'Some parts', loDone: true } });
+    try { await putMany(rows, null, 'Leftover parts'); C.closeSheet(); C.toast(`🥡 ${on.map(p => p.name.toLowerCase()).join(', ')} in your pantry`); C.render?.(); } catch { C.toast('Could not save. Try again.'); }
+  });
+}
+// from the meal itself: choosing "Some parts" under Leftovers opens the sheet
+function loHook(kind, before, data) {
+  if (kind !== 'meals' || data.leftover !== 'Some parts' || data.loDone || before?.leftover === 'Some parts') return;
+  const m = Object.values(L.byId).find(r => r.kind === 'meals' && r.leftover === 'Some parts' && !r.loDone && r.date === data.date && r.slot === data.slot);
+  if (m) setTimeout(() => loSheet(m), 350);
+}
+// eating a plate with a leftover part takes the part out of the pantry
+function loAte(kind, before, data) {
+  if (kind !== 'meals' || !data.ate || before?.ate || data.sug === true) return;
+  for (const x of [].concat(data.bplate?.items || [])) { const i = L.byId[x.id]; if (i?.loPart && i.stock) save(i, { stock: false }); }
+}
 // today only once it is cooked or eaten (ticked, or "I made this"); yesterday's meals have passed
 const leftoverList = () => { const t = today(); return recs('meals').filter(m => (m.slot === 'Dinner' || m.slot === 'Lunch') && !m.away && !m.leftover && (m.recipe || m.what) && ((m.date === t && (m.ate || (m.recipe && L.byId[m.recipe]?.lastCooked === t))) || m.date === addDays(t, -1))).sort((a, b) => a.date.localeCompare(b.date)); };
 function leftoverPanel() {
   const t = today(), list = leftoverList();
   if (!list.length) return '';
-  return panel('Any leftovers?', `<p class="lnone">Put what is left in the fridge or the freezer, so nothing goes to waste.</p><div class="lrows">${list.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe) || m.what)}</b><span>${esc([m.date === t ? 'today' : 'yesterday', m.slot.toLowerCase()].join(' · '))}</span></span><div class="dbtns"><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Fridge">Fridge</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Freezer">Freezer</button><button class="btn small ghost" data-act="leftover" data-id="${m.id}" data-v="None">None</button></div></div>`).join('')}</div>`);
+  return panel('Any leftovers?', `<p class="lnone">Put what is left in the fridge or the freezer, so nothing goes to waste.</p><div class="lrows">${list.map(m => `<div class="lrow"><span class="lmain"><b>${esc(relName(m.recipe) || m.what)}</b><span>${esc([m.date === t ? 'today' : 'yesterday', m.slot.toLowerCase()].join(' · '))}</span></span><div class="dbtns"><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Fridge">Fridge</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Freezer">Freezer</button><button class="btn small" data-act="leftover" data-id="${m.id}" data-v="Parts">Some parts</button><button class="btn small ghost" data-act="leftover" data-id="${m.id}" data-v="None">None</button></div></div>`).join('')}</div>`);
 }
 // meat and fish: only when on sale (then stock up and freeze), otherwise from the freezer or the butcher
 function meatPanel(offers) {
@@ -5196,6 +5247,7 @@ const PL_PROT = new Set(['Kip', 'Rund', 'Gehakt', 'Varken', 'Kalkoen', 'Lam', 'W
 const PL_CARB = new Set(['Aardappelen', 'Rijst', 'Pasta', 'Noedels', 'Couscous & quinoa', 'Brood', 'Wraps']);
 const PL_NOTVEG = new Set(['Aardappelen', 'Uien & knoflook', 'Verse kruiden', 'Gember', 'Appels & peren', 'Bessen', 'Citrus', 'Bananen', 'Tropisch fruit']);
 function plateRole(i) {
+  if (i.loPart) return i.plRole || '';
   const n = deUml(i.name), cat = catNL('ingredients', i.category) || '', t = ingType(i);
   if (i.fmeal || /restjes|beleg|kruiden|sauzen|zoetigheid|snacks|dranken|bakken|supplement|huishoud|verzorg|noten/i.test(cat)) return '';
   if (/tofu|tempeh|seitan/.test(n)) return 'protein';
@@ -5211,6 +5263,7 @@ function plateOpts() {
   const out = { protein: [], carb: [], veg: [] };
   for (const i of recs('ingredients')) {
     if (i.archived || !atHome(i)) continue; const role = plateRole(i); if (!role) continue;
+    if (i.loPart) { if (loLive(i)) out[role].push({ key: i.id, id: i.id, variety: '', name: i.name, label: i.name, lo: true, frozen: i.location === 'Vriezer', score: 1000 - (i.expires ? diffDays(today(), i.expires) : 9) }); continue; }
     const soon = useSoon(i) || !!i.useFirst, rows = vsRows(i).filter(([, v]) => (num(v.amount) || 0) > 0), frozen = i.location === 'Vriezer';
     // fresh chicken, fish, eggs and tofu before tins and spreads-like extras; silken tofu is for desserts and soups
     const fit = role !== 'protein' ? 0 : /blik|tin/i.test(catNL('ingredients', i.category) || '') || /in tomatensaus|in olie|zijden|silken|burger/.test(deUml(i.name)) ? -4 : /^(Kip|Zalm|Witvis|Eieren|Garnalen|Kalkoen|Rund|Varken|Gehakt)$/.test(ingType(i)) || /tofu|tempeh/.test(deUml(i.name)) ? 3 : 0;
@@ -5280,12 +5333,16 @@ function plateVis(s) {
   // a dish when the plate makes one (pasta, noodles, rice with something, a wrap): one big plate of food, like a photo of the meal;
   // otherwise the parts as piles (steak, potatoes and greens)
   const dish = plateDish(s);
-  if (dish) return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish">${dish}</span>${s.veg && !/🍝|🍜|🍲/.test(dish) ? pile(emo('veg', s.veg), 3, 'side') : ''}</div></div>`;
+  // three parts, each its own spot and the same size: penne with chicken and broccoli shows the pasta, the chicken and the broccoli (DESIGN › Build a plate)
+  if (dish) { const side = !!(s.protein || s.veg); return `<div class="plv noico" aria-hidden="true"><div class="plv-plate"><span class="plv-dish${side ? ' with' : ''}">${dish}</span>${s.protein ? pile(emo('protein', s.protein), 1, 'dp') : ''}${s.veg ? pile(emo('veg', s.veg), 4, 'v3') : ''}</div></div>`; }
   return `<div class="plv noico" aria-hidden="true"><div class="plv-plate">${s.protein ? pile(emo('protein', s.protein), 1, 'p') : ''}${s.carb ? pile(emo('carb', s.carb), 4, 'c') : ''}${s.veg ? pile(emo('veg', s.veg), 5, 'v') : ''}</div></div>`;
 }
+// a saved plate (meal with bplate) gets the same picture, small: on the meal plan, Today and the meal cards
+function bplateS(m) { const s = {}; for (const x of [].concat(m?.bplate?.items || [])) { const r = L.byId[x.id]; if (r && x.role) s[x.role] = { id: x.id, name: x.variety || titleOf(r), variety: x.variety }; } return s; }
+function plateMini(m) { return plateVis(bplateS(m)).replace('class="plv noico"', 'class="plv mini noico"'); }
 function plateSheet(o = {}) {
   if (!C) return;
-  const opts = plateOpts(), S = { protein: opts.protein[0]?.key || '', carb: opts.carb[0]?.key || '', veg: opts.veg[0]?.key || '', flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
+  const opts = plateOpts(), first = k => opts[k].find(x => !x.lo)?.key || '', S = { protein: first('protein'), carb: first('carb'), veg: first('veg'), flav: '', method: '', when: false, slot: o.slot || 'Dinner' };
   const pick = k => opts[k].find(x => x.key === S[k]) || null, sel = () => ({ protein: pick('protein'), carb: pick('carb'), veg: pick('veg') });
   const COLS = [['protein', 'Protein'], ['carb', 'Carb'], ['veg', 'Veg']];
   const body = () => {
@@ -5297,7 +5354,7 @@ function plateSheet(o = {}) {
     const most = Math.max(...['protein', 'carb', 'veg'].map(k => opts[k].length)), rows = Math.max(1, Math.min(S.more ? 10 : 3, most));
     return `<p class="pl-sub">From your pantry, no recipe needed.</p>
       <div class="pl-cols" style="--rows:${rows}">${COLS.map(([k, l]) => { const l2 = opts[k].slice(0, rows), gap = rows - l2.length;
-        return `<span class="pl-lab">${l}</span>${l2.map(x => `<button type="button" class="pl-opt" data-plpick="${k}" data-v="${esc(x.key)}" aria-pressed="${S[k] === x.key}">${esc(x.label)}</button>`).join('')}${gap > 0 ? `<button type="button" class="pl-opt pl-no" data-plpick="${k}" data-v="" aria-pressed="${!S[k]}" style="grid-row:span ${gap}">${opts[k].length ? `No ${l.toLowerCase()}` : `No ${l.toLowerCase()} in stock`}</button>` : ''}`; }).join('')}</div>
+        return `<span class="pl-lab">${l}</span>${l2.map(x => `<button type="button" class="pl-opt" data-plpick="${k}" data-v="${esc(x.key)}" aria-pressed="${S[k] === x.key}"${x.lo ? ' data-lo' : ''}>${x.lo ? '<small class="pl-lotag">Leftover</small>' : ''}${esc(x.label)}</button>`).join('')}${gap > 0 ? `<button type="button" class="pl-opt pl-no" data-plpick="${k}" data-v="" aria-pressed="${!S[k]}" style="grid-row:span ${gap}">${opts[k].length ? `No ${l.toLowerCase()}` : `No ${l.toLowerCase()} in stock`}</button>` : ''}`; }).join('')}</div>
       ${most > 3 ? `<button type="button" class="pl-more" data-plmore>${S.more ? 'Show fewer' : `Show more (${most - rows})`}</button>` : ''}
       ${any ? plateVis(s) : ''}
       ${any ? `<div class="pl-res"><b class="pl-name">${esc(plateName(s))}</b><span class="pl-meta">${how.mins} min · ${PL_METHOD[how.method]}${all ? ' · all from your pantry' : ''}</span>
@@ -5439,6 +5496,7 @@ document.addEventListener('click', e => {
   const i = L.byId[p.dataset.fzplan]; if (!i) return; p.disabled = true; planSug({ what: fzName(i) + ' from the freezer', fz: i.id }, 'A ready portion from your freezer');
 });
 // a leftover lunch reads "Leftover Soup"
+{ const it = KINDS.ingredients.title || (r => r.name); KINDS.ingredients.title = r => r.loPart ? `${it(r) || r.name} · leftover` : it(r); }
 { const mt = KINDS.meals.title; KINDS.meals.title = r => r.fromLeft && r.recipe && relName(r.recipe) ? 'Leftover ' + relName(r.recipe) : mt(r); }
 
 /* leftovers after cooking: how many she ate (when the recipe made more), then every time lunch tomorrow, freezer, both or none */
@@ -5464,6 +5522,7 @@ function leftoverCards(rec, m, d) {
     ['🥪 Lunch tomorrow', async () => { done = true; await lunch(); await meal({ leftover: 'Fridge' }); C.toast(`✨ Suggested for lunch ${tmr === addDays(today(), 1) ? 'tomorrow' : shortDate(tmr)}`); }],
     ['🧊 Freezer', async () => { done = true; await fzAdd(rec, left()); await meal({ leftover: 'Freezer' }); }],
     ['Both', async () => { done = true; const n = Math.max(1, left() - 1); await lunch(); await fzAdd(rec, n, true); await meal({ leftover: 'Freezer' }); C.toast(`✨ Lunch tomorrow suggested, 🧊 ${plural(n, 'portion')} in the freezer`); }],
+    ['🥄 Only some parts', () => { done = true; C.closeSheet?.(); setTimeout(() => loSheet(m ? L.byId[m.id] || m : null, rec), 300); }],
     ['No leftovers', () => { done = true; return meal({ leftover: 'None' }); }]] };
   return [eat, lo];
 }
@@ -5729,7 +5788,7 @@ const kxMealPh = m => m ? (m.photo || (m.recipe && L.byId[m.recipe] && photoOf(L
 const kxMealName = m => m.away ? (m.what && m.what !== 'Not at home' ? m.what : 'Eating out') : relName(m.recipe) || m.what || relNames(m.ing).join(', ') || (m.fz && L.byId[m.fz] ? fzName(L.byId[m.fz]) : '') || m.slot || 'Meal';
 const kxEmo = n => esc(foodEmo(n || ''));
 // a photo with the food emoji underneath, so a broken or missing photo still looks finished
-const kxPic = (ph, name, tone) => `<span class="kx-pic" style="background:linear-gradient(160deg,${tone})"><i aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const kxPic = (ph, name, tone, m) => !ph && m?.bplate?.items?.length ? `<span class="kx-pic kx-plate">${plateMini(m)}</span>` : `<span class="kx-pic" style="background:linear-gradient(160deg,${tone})"><i aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 // the dinner of a day: an accepted one first, else a suggestion
 const kxDinner = d => recs('meals').find(m => m.date === d && m.slot === 'Dinner') || sugsOf('meals').find(m => m.date === d && m.slot === 'Dinner');
 function kxWeekHTML() {
@@ -5739,7 +5798,7 @@ function kxWeekHTML() {
     <div class="kx-days">${days.map(d => { const m = kxDinner(d), f = fromISO(d), name = m ? kxMealName(m) : '';
       const lab = `<span class="kx-dn">${esc(f.toLocaleDateString(LOCALE(), { weekday: 'short' }))}<b>${f.getDate()}</b></span>`;
       if (!m) return `<button type="button" class="kx-day empty ${d === t ? 'on' : ''} ${d < t ? 'past' : ''}" ${d < t ? 'data-act="go" data-v="kitchen/meals"' : `data-mf="slot" data-date="${d}" data-slot="Dinner"`} aria-label="${d < t ? 'Meal plan' : 'Find a meal for dinner on ' + esc(dayName(d))}">${lab}<span class="kx-dph"><i aria-hidden="true">${d < t ? '' : '+'}</i></span><small>${d < t ? 'Nothing' : 'Plan'}</small></button>`;
-      return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m))}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
+      return `<button type="button" class="kx-day ${d === t ? 'on' : ''} ${m.sug === true ? 'sug' : ''} ${d < t ? 'past' : ''}" data-act="open" data-id="${m.id}" aria-label="${esc(dayName(d) + ': ' + name + (m.sug === true ? ' (suggestion)' : ''))}">${lab}<span class="kx-dph">${kxPic(kxMealPh(m), name, toneOf(m.recipe && L.byId[m.recipe] || m), m)}${m.sug === true ? `<em aria-hidden="true">${svg(P.sparkle)}</em>` : ''}</span><small>${esc(name)}</small></button>`; }).join('')}</div></section>`;
 }
 function kxTonightHTML() {
   const t = today(), h = new Date().getHours(); L.kxHeroIdea = false; L.mfHero = false;
@@ -5762,7 +5821,7 @@ function kxTonightHTML() {
   const btns = sug
     ? `<button type="button" class="rd-btn" data-sug="ok" data-id="${din.id}">Accept</button><button type="button" class="rd-btn ghost" data-sug="other" data-id="${din.id}">Swap</button><button type="button" class="rd-btn ghost" data-sug="skip" data-id="${din.id}">Skip</button>${r ? `<button type="button" class="rd-btn ghost" data-act="open" data-id="${r.id}">Recipe</button>` : ''}`
     : `${r ? `<button type="button" class="rd-btn" data-kcook="${r.id}">Cook</button>` : `<button type="button" class="rd-btn" data-kate="${din.id}">${din.ate ? '✓ Eaten' : 'Eaten'}</button>`}<button type="button" class="rd-btn ghost" data-kswap="${din.id}">Swap</button><button type="button" class="rd-btn ghost" data-act="open" data-id="${r ? r.id : din.id}">${r ? 'Recipe' : 'View'}</button>`;
-  return `<section class="kx-hero ${sug ? 'sug' : ''}" style="background:linear-gradient(160deg,${toneOf(r || din)})"><i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+  return `<section class="kx-hero ${sug ? 'sug' : ''}" style="background:linear-gradient(160deg,${toneOf(r || din)})">${!ph && din.bplate?.items?.length ? `<span class="kx-hplate">${plateMini(din)}</span>` : `<i class="kx-hemo" aria-hidden="true">${kxEmo(name)}</i>`}${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="kx-hov"><small>${esc(kick)}</small><h3>${esc(name)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}${pcheckHTML(din, { mini: true })}<div class="rd-btns">${btns}</div></div></section>`;
 }
 // today's meal ideas, the same as on the Board (bdMealIdeas): her own recipes per empty slot, an idea until Accept
@@ -5781,7 +5840,7 @@ function kxTodayHTML() {
     const side = sug ? `<button type="button" class="kx-pill on" data-sug="ok" data-id="${m.id}">Accept</button><button type="button" class="kx-x" data-sug="skip" data-id="${m.id}" aria-label="Skip">${svg(P.x)}</button>`
       : m.slot === 'Dinner' && r && !ate && !m.away ? `<button type="button" class="kx-pill" data-kcook="${r.id}">Cook</button>`
       : `<button type="button" class="kx-tick ${ate ? 'on' : ''}" data-kate="${m.id}" aria-pressed="${!!ate}" aria-label="${ate ? 'Eaten' : 'Mark as eaten'}">${svg(P.check)}</button>`;
-    return `<div class="rd-row kx-mrow ${sug ? 'sug' : ''}"><span class="rd-ic kx-ic">${kxPic(kxMealPh(m), name, toneOf(r || m))}</span><button type="button" class="rd-m" data-act="open" data-id="${m.id}"><small>${esc(m.slot || 'Meal')}${sug ? ' · idea' : ''}</small><b>${esc(name)}</b></button>${side}</div>`;
+    return `<div class="rd-row kx-mrow ${sug ? 'sug' : ''}"><span class="rd-ic kx-ic">${kxPic(kxMealPh(m), name, toneOf(r || m), m)}</span><button type="button" class="rd-m" data-act="open" data-id="${m.id}"><small>${esc(m.slot || 'Meal')}${sug ? ' · idea' : ''}</small><b>${esc(name)}</b></button>${side}</div>`;
   };
   return `<section class="kx-today"><div class="rd-lab"><span>Today</span><button type="button" data-act="go" data-v="kitchen/foodlog">Food log ›</button></div><div class="rd-rows">${slots.map(s => { const l = all.filter(m => inSlot(m, s)).sort((a, b) => (a.sug === true) - (b.sug === true)); return l.length ? l.map(m => row(s, m)).join('') : row(s); }).join('')}</div>${none ? `<button type="button" class="kx-plan" data-act="go" data-v="kitchen/meals">${svg(P.calendar)} Plan today's meals</button>` : ''}</section>`;
 }
@@ -6348,7 +6407,7 @@ const mfRow = (d, s, withDay) => {
   const m = mfMealAt(d, s), past = d < today(), dl = `<span class="mf-wd">${esc(withDay ? fromISO(d).toLocaleDateString(LOCALE(), { weekday: 'short' }) : s)}</span>`;
   if (!m) return past ? `<div class="mf-wrow past">${dl}<span class="mf-wn muted">Nothing planned</span></div>` : `<button type="button" class="mf-wrow empty" data-mf="slot" data-date="${d}" data-slot="${s}" aria-label="Find a meal for ${esc(mfLabel(d, s))}">${dl}<span class="mf-wn">Swipe to fill</span><span class="mf-wgo" aria-hidden="true">${bi('right')}</span></button>`;
   const n = kxMealName(m), r = m.recipe && L.byId[m.recipe], left = !!m.fromLeft;
-  return `<button type="button" class="mf-wrow ${m.sug === true ? 'sug' : ''}" data-act="open" data-id="${m.id}">${dl}<span class="mf-wph">${left ? `<span class="kx-pic mf-wlo">${bi('repeat')}</span>` : kxPic(kxMealPh(m), n, toneOf(r || m))}</span><span class="mf-wn">${esc(n)}${m.sug === true ? '<small>suggestion</small>' : ''}</span></button>`;
+  return `<button type="button" class="mf-wrow ${m.sug === true ? 'sug' : ''}" data-act="open" data-id="${m.id}">${dl}<span class="mf-wph">${left ? `<span class="kx-pic mf-wlo">${bi('repeat')}</span>` : kxPic(kxMealPh(m), n, toneOf(r || m), m)}</span><span class="mf-wn">${esc(n)}${m.sug === true ? '<small>suggestion</small>' : ''}</span></button>`;
 };
 function mfWeekHTML(wk, where) {
   wk = wk || MF?.wk || shopAskWeek(); const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), slots = mfWeekSlots(), t = today();
@@ -14455,7 +14514,7 @@ document.addEventListener('click', async e => {
     case 'office': { const o = new Set(food().office || ['Mon', 'Tue', 'Thu']); o.has(d.v) ? o.delete(d.v) : o.add(d.v); C.savePrefs({ food: { ...food(), office: WEEKDAYS.filter(x => o.has(x)) } }).catch(() => C.toast('Could not save. Try again.')); break; }
     case 'shopweek': setShopWeek(d.wk, d.v).then(() => C.render()); break;
     case 'shopday': C.savePrefs({ food: { ...food(), shopDay: food().shopDay === d.v ? '' : d.v } }).catch(() => C.toast('Could not save. Try again.')); break;
-    case 'leftover': leftover(d.id, d.v); break;
+    case 'leftover': if (d.v === 'Parts') loSheet(L.byId[d.id]); else leftover(d.id, d.v); break;
     case 'buyfreeze': { const r = L.byId[d.id]; const n = r && ((L.buyN ||= {})[r.id] ?? 1); if (r) save(r, { list: false, stock: true, location: 'Vriezer', frozen: today(), unit: r.unit || 'portie', amount: Math.round(((cntOf(r) || 0) + n) * 100) / 100 }).then(() => C.toast(`${r.name} is in the freezer`)); break; }
     case 'paid': { const env = groceryEnv(), jb = justBought(); openEditor('ftx', null, { name: 'Groceries ' + d.v, date: today(), category: env?.id, account: fMainAcc()?.id, items: jb.map(x => ({ k: 'ingredients', id: x.id, n: titleOf(L.byId[x.id]), q: x.q, pre: true })) }); if (jb.length) setJustBought([]); break; }
     case 'jblink': await linkBought(d.id); break;
@@ -16829,16 +16888,16 @@ function bdMeals() {
   if (!C) return '';
   const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), away = recs('meals').filter(m => m.date === t && m.away), sugs = sugsOf('meals').filter(m => m.date === t);
   const ideas = bdMealIdeas(t, [...mine, ...sugs].map(m => m.recipe).filter(Boolean)), none = !mine.length && !away.length;
-  const pic = (ph, n, tone) => `<span class="bd-mpic">${kxPic(ph, n, tone)}</span>`;
+  const pic = (ph, n, tone, m) => `<span class="bd-mpic">${kxPic(ph, n, tone, m)}</span>`;
   // an empty slot gets Find a meal: the swipe cards for that meal (DESIGN › Meal chooser)
   const find = sl => `<button type="button" class="bd-x bd-find" data-mf="slot" data-steps="1" data-date="${t}" data-slot="${sl}" aria-label="Find a meal for ${esc(sl.toLowerCase())}" title="Find a meal">${bi('search')}</button>`;
   const rows = BD_SLOTS.map(sl => {
     const m = mine.find(x => x.slot === sl) || away.find(x => x.slot === sl);
     if (m) { const n = kxMealName(m), r = m.recipe && L.byId[m.recipe];
-      return `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today">${pic(kxMealPh(m), n, toneOf(r || m))}<span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }
+      return `<button type="button" class="bd-meal" data-act="go" data-v="kitchen/today">${pic(kxMealPh(m), n, toneOf(r || m), m)}<span><small>${esc(sl)}</small><b>${esc(n)}</b></span>${eaten.has(sl) ? `<i class="bd-ok" aria-label="eaten">${bi('check')}</i>` : ''}</button>`; }
     const s = sugs.find(x => x.slot === sl);
     if (s) { const n = kxMealName(s), r = s.recipe && L.byId[s.recipe];
-      return `<div class="bd-meal idea">${pic(kxMealPh(s), n, toneOf(r || s))}<button type="button" class="bd-mn" data-act="open" data-id="${s.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button><button type="button" class="bd-x" data-sug="other" data-id="${s.id}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button></div>`; }
+      return `<div class="bd-meal idea">${pic(kxMealPh(s), n, toneOf(r || s), s)}<button type="button" class="bd-mn" data-act="open" data-id="${s.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-sug="ok" data-id="${s.id}">Accept</button><button type="button" class="bd-x" data-sug="other" data-id="${s.id}" aria-label="Another idea for ${esc(sl.toLowerCase())}">${bi('repeat')}</button></div>`; }
     const i = ideas[sl];
     if (i) { const n = titleOf(i.r);
       return `<div class="bd-meal idea">${pic(photoOf(i.r), n, toneOf(i.r))}<button type="button" class="bd-mn" data-act="open" data-id="${i.r.id}"><small>${esc(sl)} · idea</small><b>${esc(n)}</b></button><button type="button" class="bd-acc" data-bd="mealok" data-v="${sl}" data-id="${i.r.id}">Accept</button>${find(sl)}</div>`; }
