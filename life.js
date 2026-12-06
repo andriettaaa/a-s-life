@@ -22029,8 +22029,8 @@ PAGES['social/gifted'] = { title: 'Gifted', segs: [{ kind: 'gifted', top: () => 
 /* The menu per part (DESIGN.md › Navigation, 4 Dec 2026): at most five groups per part and five pages per group. Per page:
    [label, merge] (a merge is a group of pages in one tab); an order per part; Life gets its Mind and Admin "Today" back as pages. */
 const NAV_4DEC = {
-  kitchen: { order: ['today', 'recipes', 'meals', 'foodlog', 'drinks', 'cooked', 'pantry', 'groceries', 'deals', 'gear', 'shops'],
-    set: { recipes: ['Recipes', 'kcook'], meals: ['Meal plan', 'kcook'], foodlog: ['Food', 'klog'], drinks: ['Drinks', 'klog'], cooked: ['Cooked', 'klog'],
+  kitchen: { order: ['today', 'recipes', 'meals', 'tips', 'foodlog', 'drinks', 'cooked', 'pantry', 'groceries', 'deals', 'gear', 'shops'],
+    set: { recipes: ['Recipes', 'kcook'], meals: ['Meal plan', 'kcook'], tips: ['Tips', 'kcook'], foodlog: ['Food', 'klog'], drinks: ['Drinks', 'klog'], cooked: ['Cooked', 'klog'],
       pantry: ['Pantry', 'kstock'], groceries: ['Groceries', 'kstock'], deals: ['Deals', 'kstock'], gear: ['Gear', 'kstock'], shops: ['Shops', 'kstock'] } },
   home: { order: ['today', 'chores', 'houselog', 'inventory', 'mood', 'plants', 'repairs', 'valuables'], set: { repairs: ['Repairs', 'hfix'], valuables: ['Valuables', 'hfix'] } },
   social: { order: ['today', 'ideas', 'plan', 'posts', 'feed', 'tasks', 'projects', 'collabs', 'gifted', 'goals', 'income', 'shop', 'inspo', 'tips', 'kit', 'brand', 'mediakit'],
