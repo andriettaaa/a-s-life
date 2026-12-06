@@ -2937,12 +2937,12 @@ function packOf(i) {
 }
 /* what you can buy in a Dutch supermarket or at the market (DESIGN › Realistic amounts): a net of red onions, 300 or 500 g of mince.
    Her own pack (the item's Amount, set the last time she bought it) comes first; she changes it in one tap */
-const SHOP_PACKS = [[/rode ui|sjalot/, ['Net 500 g', 'Net 1 kg', '1 stuk']], [/\bui\b|uien/, ['Net 1 kg', 'Net 500 g', '1 stuk']], [/knoflook/, ['Net 3 bollen', '1 bol']], [/lente-?ui/, ['1 bos']],
-  [/zoete aardappel|bataat/, ['500 g', '1 kg', '1 stuk']], [/aardappel|kriel/, ['1 kg', '1,5 kg', '2,5 kg']], [/gehakt/, ['500 g', '300 g', '1 kg']], [/kipfilet|kipdij|kippendij|kip\b/, ['500 g', '300 g', '1 kg']],
+const SHOP_PACKS = [[/rode ui|sjalot/, ['Net 4 stuks', 'Net 8 stuks', '1 stuk']], [/\bui\b|uien/, ['Net 6 stuks', 'Net 3 stuks', '1 stuk']], [/knoflook(?! in| &)/, ['Net 3 bollen', '1 bol']], [/lente-?ui/, ['1 bos']],
+  [/zoete aardappel|bataat/, ['2 stuks', '1 stuk', '500 g']], [/aardappel|kriel/, ['1 kg', '1,5 kg', '2,5 kg']], [/gehakt/, ['500 g', '300 g', '1 kg']], [/kipfilet|kipdij|kippendij|kip\b/, ['500 g', '300 g', '1 kg']],
   [/zalm|kabeljauw|witvis|vis\b/, ['2 stuks', '4 stuks', '250 g']], [/garnal/, ['200 g', '400 g', '1 kg']], [/biefstuk|steak/, ['2 stuks', '1 stuk']], [/worst|spek|bacon/, ['1 pak', '2 pakken']],
-  [/peterselie|koriander|basilicum|bieslook|dille|munt\b/, ['1 bosje', 'Zakje 30 g']], [/paprika/, ['1 stuk', '3 stuks']], [/snoeptomaat|cherry/, ['250 g', '500 g']], [/tomaat|tomaten/, ['500 g', '1 kg', '1 stuk']],
+  [/peterselie|koriander|basilicum|bieslook|dille|munt\b/, ['1 bosje', 'Zakje 30 g']], [/paprika/, ['3 stuks', '1 stuk']], [/snoeptomaat|cherry/, ['250 g', '500 g']], [/tomaat|tomaten/, ['500 g', '1 kg', '1 stuk']],
   [/broccoli|bloemkool|courgette|aubergine|komkommer|pompoen/, ['1 stuk', '2 stuks']], [/wortel/, ['1 kg', '500 g']], [/champignon/, ['250 g', '400 g']], [/spinazie|sla\b|rucola/, ['1 zak', '2 zakken']],
-  [/banaan|bananen/, ['Tros 5 stuks', '1 stuk']], [/appel(?!sap)|peer\b/, ['Zak 6 stuks', '1 stuk']], [/citroen|limoen/, ['1 stuk', 'Net 3 stuks']], [/ei\b|eieren/, ['10 stuks', '6 stuks', '12 stuks']],
+  [/banaan|bananen/, ['Tros 5 stuks', '1 stuk']], [/appel(?!sap)|peer\b/, ['Zak 6 stuks', '1 stuk']], [/citroen(?!sap)|limoen/, ['Net 3 stuks', '1 stuk']], [/sinaasappel(?!sap)|mandarijn/, ['Net 6 stuks', '1 stuk']], [/ei\b|eieren/, ['10 stuks', '6 stuks', '12 stuks']],
   [/melk|karnemelk/, ['1 liter', '1,5 liter']], [/sap|smoothie/, ['1 liter', '1,5 liter', '250 ml']], [/cola|fris|ginger ale|fernandes|bruiswater|water/, ['1,5 liter', '1 liter', '6 × 1,5 liter']],
   [/yoghurt|kwark|skyr/, ['500 g', '1 liter']], [/kaas plakken|plakken/, ['200 g', '400 g']], [/kaas/, ['500 g', '250 g']], [/boter/, ['250 g']], [/room/, ['250 ml']],
   [/bloem|meel|bakmeel/, ['1 kg', '500 g']], [/rijst/, ['1 kg', '400 g', '5 kg']], [/pasta|spaghetti|penne|macaroni|fusilli|rigatoni|tagliatelle|orzo|casareccia|cavatappi|farfalle/, ['500 g', '1 kg']], [/noedel|mie\b/, ['250 g', '500 g']],
@@ -2952,9 +2952,11 @@ const shopPacks = r => { const n = deUml(r?.name || ''), own = String(r?.qty || 
   return [...new Set([own, ...l].filter(Boolean))]; };
 const shopPack = r => shopPacks(r)[0] || '';
 // how much one pack adds to stock in the item's own unit: grams for gram items, pieces for piece items, else one
+// pieces in a pack: "Net 4 stuks" adds 4 onions, so the pantry shows what is really left (she taps − to 2 when two are left)
+const packPcs = label => { const m = String(label || '').match(/(\d+)\s*(stuks|stuk|st|bollen|bol|zakjes)\b/i); return m ? +m[1] : 0; };
 const packAdd = (r, label) => { const p = packOf({ qty: label }), u = unitOf(r);
   if (u === 'gram' || u === 'ml') return p?.g || stepOf(r);
-  if (u === 'stuks') return p?.pc && !/net|zak|tros/i.test(label) ? p.pc : 1; return 1; };
+  if (u === 'stuks') return packPcs(label) || (/net|zak|tros/i.test(label) ? packPcs(shopPacks({ name: r.name }).find(x => packPcs(x) > 1)) : 0) || 1; return 1; };
 const costWords = s => norm(s || '').split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2);
 function costLineFor(lines, i) {
   const nm = norm(i.name || ''), ty = ingType(i);
