@@ -155,3 +155,7 @@
 .srcamlist .srcamh { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-top: 10px; break-after: avoid; }
 .srcamnote { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
 @media (min-width: 820px) { .srcamlist { columns: 2; column-gap: 28px; } }
+/* a deal joined with her own item: one line with a small label */
+.gdeal { display: inline-block; align-self: flex-start; margin-top: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #a0601e; background: #fff1dd; border-radius: 6px; padding: 2px 6px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gdeal { color: #e0a868; background: rgba(201, 137, 63, .16); } }
+:root[data-theme="dark"] .gdeal { color: #e0a868; background: rgba(201, 137, 63, .16); }

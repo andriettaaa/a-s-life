@@ -2,6 +2,8 @@
 Object.assign((window.I18N_NL ||= {}), {
   'Recipes': 'Recepten',
   'Used up': 'Op',
+  'Joined deals with your own items': 'Aanbiedingen samengevoegd met je eigen producten', 'Sorted your list': 'Je lijst gesorteerd',
+  "What did you get? Untick what you didn't": 'Wat heb je gekocht? Vink uit wat je niet hebt', 'Select all': 'Alles selecteren', 'Select none': 'Niets selecteren', 'Pack size': 'Verpakking', 'Other: 750 g, 2 nets…': 'Anders: 750 g, 2 netjes…',
   'No preference': 'Geen voorkeur', '+ Own': '+ Eigen', 'E.g. pesto, sambal, teriyaki': 'Bijv. pesto, sambal, teriyaki', 'Extra': 'Extra', '+ Add': '+ Toevoegen', 'Search your pantry': 'Zoek in je voorraad',
   'Nothing like that at home': 'Zoiets heb je niet in huis', 'Not now': 'Niet nu', 'Add': 'Toevoegen',
   'What is left?': 'Wat is er over?', 'Tap what is left. It goes in your pantry, so you can use it in a new dish.': 'Tik aan wat er over is. Het gaat in je voorraad, zodat je het in een nieuw gerecht gebruikt.',
@@ -119,7 +121,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
-    [/^(.+) · leftover$/, '$1 · restje'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
+    [/^(.+) · leftover$/, '$1 · restje'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
     [/^([\d.,]+) of ([\d.,]+)$/, '$1 van $2'],
     [/^([\d.,]+) of ([\d.,]+) (g|L|ml)( today)?$/, (_, a, b, u, td) => `${a} van ${b} ${u}${td ? ' vandaag' : ''}`],

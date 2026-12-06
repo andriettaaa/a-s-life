@@ -511,12 +511,12 @@ const ING_GUESS = [[/^gember|\bgember\b|ginger|kentjoer|galanga|laos\b/, 'Gember
   [/peterselie|koriander|basilicum|bieslook|munt\b|dille/, 'Verse kruiden'], [/appel|peer\b|peren/, 'Appels & peren'], [/aardbei|framboos|frambozen|blauwe bes|bosbes|bessen|berr/, 'Bessen'], [/citroen|limoen|sinaasappel|mandarijn|lemon|lime/, 'Citrus'],
   [/banaan|bananen/, 'Bananen'], [/mango|ananas|kiwi|passievrucht/, 'Tropisch fruit'],
   [/melk|milk/, 'Melk'], [/yoghurt|kwark|skyr/, 'Yoghurt & kwark'], [/kaas|cheese|mozzarella|parmezaan|feta|halloumi/, 'Kaas'], [/boter|butter/, 'Boter'], [/room|cream/, 'Room'], [/\beieren\b|\bei\b|\beggs?\b/, 'Eieren'],
-  [/rijst|rice/, 'Rijst'], [/pasta|spaghetti|penne|macaroni|fusilli|tagliatelle|lasagne/, 'Pasta'], [/noedel|noodle|mie\b|udon|ramen/, 'Noedels'], [/havermout|oats|granola/, 'Havermout'], [/bloem|meel|flour/, 'Meel'],
+  [/rijst|rice/, 'Rijst'], [/pasta|spaghetti|penne|macaroni|fusilli|tagliatelle|lasagne/, 'Pasta'], [/noedel|noodle|mie\b|udon|ramen/, 'Noedels'], [/havermout|oats|granola/, 'Havermout'], [/bloem|meel|flour/, 'Bloem & meel'],
   [/couscous|quinoa|bulgur/, 'Couscous & quinoa'], [/linzen|kikkererwt|lentil|chickpea/, 'Linzen & kikkererwten'], [/bonen|beans/, 'Bonen'],
   [/brood|bread|bolletje|baguette/, 'Brood'], [/wrap|tortilla/, 'Wraps'], [/cracker|beschuit|rijstwafel/, 'Crackers'],
   [/olie|oil/, 'Olie'], [/azijn|vinegar/, 'Azijn'], [/soja|ketjap/, 'Sojasaus'], [/bouillon|stock/, 'Bouillon'], [/koffie|coffee/, 'Koffie'], [/thee\b|tea\b/, 'Thee'], [/chocola/, 'Chocolade']];
 const ingGuess = name => { const n = norm(name || ''); for (const [re, t] of ING_GUESS) if (re.test(n)) return t; return ''; };
-const ingType = r => r.type || ingGuess(r.name) || '';
+const ingType = r => r.type || ingTeach(r)?.type || ingGuess(r.name) || '';
 /* below the kind of product: its variant (old cheese, brie, basmati) and its form (grated, ground, fresh, frozen).
    Both are guessed from the name when you leave them empty, so "geraspte oude kaas" lands under Kaas › Oud › Geraspt */
 const ING_FORMS = ['Vers', 'Gedroogd', 'Gemalen of poeder', 'Geraspt', 'Plakken', 'Blok of stuk', 'Blokjes', 'Smeerbaar', 'Pasta of puree', 'Diepvries', 'Blik of pot', 'Vloeibaar', 'Heel'];
@@ -2935,6 +2935,28 @@ function packOf(i) {
   }
   return null;
 }
+/* what you can buy in a Dutch supermarket or at the market (DESIGN › Realistic amounts): a net of red onions, 300 or 500 g of mince.
+   Her own pack (the item's Amount, set the last time she bought it) comes first; she changes it in one tap */
+const SHOP_PACKS = [[/rode ui|sjalot/, ['Net 4 stuks', 'Net 8 stuks', '1 stuk']], [/\bui\b|uien/, ['Net 6 stuks', 'Net 3 stuks', '1 stuk']], [/knoflook(?! in| &)/, ['Net 3 bollen', '1 bol']], [/lente-?ui/, ['1 bos']],
+  [/zoete aardappel|bataat/, ['2 stuks', '1 stuk', '500 g']], [/aardappel|kriel/, ['1 kg', '1,5 kg', '2,5 kg']], [/gehakt/, ['500 g', '300 g', '1 kg']], [/kipfilet|kipdij|kippendij|kip\b/, ['500 g', '300 g', '1 kg']],
+  [/zalm|kabeljauw|witvis|vis\b/, ['2 stuks', '4 stuks', '250 g']], [/garnal/, ['200 g', '400 g', '1 kg']], [/biefstuk|steak/, ['2 stuks', '1 stuk']], [/worst|spek|bacon/, ['1 pak', '2 pakken']],
+  [/peterselie|koriander|basilicum|bieslook|dille|munt\b/, ['1 bosje', 'Zakje 30 g']], [/paprika/, ['3 stuks', '1 stuk']], [/snoeptomaat|cherry/, ['250 g', '500 g']], [/tomaat|tomaten/, ['500 g', '1 kg', '1 stuk']],
+  [/broccoli|bloemkool|courgette|aubergine|komkommer|pompoen/, ['1 stuk', '2 stuks']], [/wortel/, ['1 kg', '500 g']], [/champignon/, ['250 g', '400 g']], [/spinazie|sla\b|rucola/, ['1 zak', '2 zakken']],
+  [/banaan|bananen/, ['Tros 5 stuks', '1 stuk']], [/appel(?!sap)|peer\b/, ['Zak 6 stuks', '1 stuk']], [/citroen(?!sap)|limoen/, ['Net 3 stuks', '1 stuk']], [/sinaasappel(?!sap)|mandarijn/, ['Net 6 stuks', '1 stuk']], [/ei\b|eieren/, ['10 stuks', '6 stuks', '12 stuks']],
+  [/melk|karnemelk/, ['1 liter', '1,5 liter']], [/sap|smoothie/, ['1 liter', '1,5 liter', '250 ml']], [/cola|fris|ginger ale|fernandes|bruiswater|water/, ['1,5 liter', '1 liter', '6 × 1,5 liter']],
+  [/yoghurt|kwark|skyr/, ['500 g', '1 liter']], [/kaas plakken|plakken/, ['200 g', '400 g']], [/kaas/, ['500 g', '250 g']], [/boter/, ['250 g']], [/room/, ['250 ml']],
+  [/bloem|meel|bakmeel/, ['1 kg', '500 g']], [/rijst/, ['1 kg', '400 g', '5 kg']], [/pasta|spaghetti|penne|macaroni|fusilli|rigatoni|tagliatelle|orzo|casareccia|cavatappi|farfalle/, ['500 g', '1 kg']], [/noedel|mie\b/, ['250 g', '500 g']],
+  [/thee/, ['20 zakjes', '40 zakjes']], [/koffie/, ['500 g', '250 g']], [/honing/, ['1 pot']], [/saus|ketchup|mayo|mosterd|olie|azijn/, ['1 fles', '1 pot']], [/kruiden|specerij|peper|zout/, ['1 potje', '1 zakje']], [/brood/, ['1 brood', 'Half brood']],
+  [/friet|fries|patat/, ['1 zak', '2 zakken']], [/dumpling/, ['1 zak', '2 zakken']], [/cornetto|ijs\b/, ['1 doos', '2 dozen']]];
+const shopPacks = r => { const n = deUml(r?.name || ''), own = String(r?.qty || '').trim(), l = (SHOP_PACKS.find(([re]) => re.test(n)) || [0, []])[1];
+  return [...new Set([own, ...l].filter(Boolean))]; };
+const shopPack = r => shopPacks(r)[0] || '';
+// how much one pack adds to stock in the item's own unit: grams for gram items, pieces for piece items, else one
+// pieces in a pack: "Net 4 stuks" adds 4 onions, so the pantry shows what is really left (she taps − to 2 when two are left)
+const packPcs = label => { const m = String(label || '').match(/(\d+)\s*(stuks|stuk|st|bollen|bol|zakjes)\b/i); return m ? +m[1] : 0; };
+const packAdd = (r, label) => { const p = packOf({ qty: label }), u = unitOf(r);
+  if (u === 'gram' || u === 'ml') return p?.g || stepOf(r);
+  if (u === 'stuks') return packPcs(label) || (/net|zak|tros/i.test(label) ? packPcs(shopPacks({ name: r.name }).find(x => packPcs(x) > 1)) : 0) || 1; return 1; };
 const costWords = s => norm(s || '').split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2);
 function costLineFor(lines, i) {
   const nm = norm(i.name || ''), ty = ingType(i);
@@ -2965,7 +2987,7 @@ async function put(kind, id, data) {
   catch (error) { before ? apply(id, kind, dataOf(before)) : apply(id, kind, null); failed(error); throw error; }
   try { followCheck(kind, id, before, data); } catch (e) { console.error(e); }
   try { fzAte(kind, before, data); } catch (e) { console.error(e); }
-  try { loHook(kind, before, data); loAte(kind, before, data); } catch (e) { console.error(e); }
+  try { loHook(kind, before, data); loAte(kind, before, data); ingTeachHook(kind, before, data); } catch (e) { console.error(e); }
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
@@ -5076,7 +5098,49 @@ function meatPanel(offers) {
 }
 
 /* ---------- pantry per kind of product: a category, then a kind (Kip), then the products (drumsticks, filet) ---------- */
-const ingCat = r => catNL('ingredients', r.category) || 'Overig';
+/* groceries that learn (DESIGN › Groceries that learn): an item without a category (a deal, a quick add) gets the category her own
+   items of the same kind have, and what she corrects by hand is remembered for that name, so "tarwebloem" lands with her flour */
+const ingTeach = r => { try { return (C?.prefs?.().ingTeach || {})[norm(r?.name || '')] || null; } catch { return null; } };
+function ingLearn() {
+  if (L.ingLearnM && Date.now() - L.ingLearnAt < 1500) return L.ingLearnM;
+  const byType = {}, byWord = {}, bump = (o, k, c) => { (o[k] ||= {})[c] = (o[k][c] || 0) + 1; };
+  for (const r of recs('ingredients')) { if (!r.category || r.loPart) continue; const t = r.type || ingGuess(r.name); if (t) bump(byType, t, r.category);
+    for (const w of norm(r.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4)) bump(byWord, w, r.category); }
+  L.ingLearnAt = Date.now(); return (L.ingLearnM = { byType, byWord });
+}
+const topOf = o => o ? Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || '' : '';
+function ingLearnCat(r) {
+  const tch = ingTeach(r); if (tch?.category) return tch.category;
+  const t = ingType(r), M = ingLearn();
+  if (t && M.byType[t]) return topOf(M.byType[t]);
+  if (t) { const c = Object.entries(ING_TYPES).find(([k, l]) => CAT_NL.ingredients[k] == null && l.includes(t)); if (c) return c[0]; }
+  // her own words: "Black rice" with her rice, "Clipper thee" with her tea
+  const tally = {}; for (const w of norm(r.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4)) for (const [c, n] of Object.entries(M.byWord[w] || {})) tally[c] = (tally[c] || 0) + n;
+  return topOf(tally);
+}
+const ingCat = r => catNL('ingredients', r.category) || catNL('ingredients', ingLearnCat(r)) || 'Overig';
+// list items without a category get the learned one saved, so every view and the night round see it too
+function ingLearnSweep() {
+  if (!C || L.ingSwept === L.all.length) return; L.ingSwept = L.all.length;
+  // a deal for something she already has (Beray tarwebloem for her Bloem) becomes one line: a deal note on her own item (her choice 1, 6 Dec 2026)
+  const words = n => norm(n || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4), merged = [], mrows = [];
+  for (const i of recs('ingredients').filter(i => i.list && !i.category && !i.loPart && i.shop)) {
+    const t = ingType(i); if (!t) continue; const wi = words(i.name);
+    const own = recs('ingredients').find(o => o.id !== i.id && o.category && !o.archived && !o.loPart && ingType(o) === t && words(o.name).some(w => wi.some(x => x === w || x.includes(w) || w.includes(x))));
+    if (!own) continue; merged.push(i.id);
+    mrows.push({ id: own.id, kind: 'ingredients', data: { ...dataOf(own), list: true, deal: { name: i.name, qty: i.qty || '', shop: i.shop } } }, { id: i.id, kind: 'ingredients', data: { ...dataOf(i), list: false, archived: true, mergedInto: own.id } });
+  }
+  if (mrows.length) putMany(mrows, null, 'Joined deals with your own items').catch(() => {});
+  const rows = recs('ingredients').filter(i => i.list && !i.category && !i.loPart && !merged.includes(i.id)).map(i => { const c = ingLearnCat(i), t = ingType(i); return c ? { id: i.id, kind: 'ingredients', data: { ...dataOf(i), category: c, ...(t && !i.type ? { type: t } : {}) } } : null; }).filter(Boolean);
+  if (rows.length) putMany(rows, null, 'Sorted your list').catch(() => {});
+}
+// what she corrects by hand (category or kind) is remembered for that name
+function ingTeachHook(kind, before, data) {
+  if (kind !== 'ingredients' || !before || !data.name || L.batch) return;
+  if ((data.category || '') === (before.category || '') && (data.type || '') === (before.type || '')) return;
+  const k = norm(data.name), all = { ...(C.prefs().ingTeach || {}) }; all[k] = { category: data.category || '', type: data.type || '' };
+  C.savePrefs({ ingTeach: all }).catch?.(() => {});
+}
 const ING_CAT_ORDER = Object.values(CAT_NL.ingredients);
 // one view for pantry, freezer and groceries: category, then each kind with what is in stock, freezer portions and what needs attention
 function ingTypeView(items, line, ctx) {
@@ -8622,7 +8686,7 @@ function mealDay(d) {
   sh.querySelector('#md-n').addEventListener('change', e => { const v = e.target.value.trim() || 'Not at home'; for (const a of ms().filter(x => x.away)) save(a, { what: v }); });
 }
 function groceryFill(fill) {
-  setTimeout(stapleRestock, 0);
+  setTimeout(stapleRestock, 0); setTimeout(ingLearnSweep, 50);
   if (!fill.querySelector('.lqadd')) {
     fill.innerHTML = `<form class="lqadd" data-qadd><input type="text" data-sug="ing" placeholder="Add something to buy" aria-label="Add to grocery list" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">Add</button></form><div class="lsugs" data-sugs></div><div data-glist></div>`;
     fill.querySelector('input').addEventListener('input', e => sugs(fill, e.target.value));
@@ -8636,8 +8700,8 @@ function groceryFill(fill) {
   if (groups.Anywhere && !order.includes('Anywhere')) order.push('Anywhere');
   const env = groceryEnv();
   const g = fill.querySelector('[data-glist]');
-  const buyN = i => (L.buyN ||= {})[i.id] ?? stepOf(i);
-  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${i.qty || i.category ? `<span>${esc([i.qty, i.category].filter(Boolean).join(' · '))}</span>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${esc(unitShort(buyN(i), unitOf(i)))}</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
+  const buyN = i => (L.buyN ||= {})[i.id] ?? 1;
+  const line = i => `<div class="lrow grow"><button class="lbuy" data-act="buy" data-id="${i.id}" aria-label="Bought ${esc(i.name)}"></button><button class="lmain" data-act="open" data-id="${i.id}"><b>${esc(i.name)}</b>${shopPack(i) || i.category ? `<span>${esc([shopPack(i), i.category].filter(Boolean).join(' · '))}</span>` : ''}${i.deal?.name ? `<span>${esc([i.deal.name, i.deal.qty, i.deal.shop].filter(Boolean).join(' · '))}</span><small class="gdeal">Deal ${esc(i.deal.shop || '')}</small>` : ''}${altListNote(i)}${swapNote(i)}</button><span class="gacts"><span class="stepper buyn" role="group" aria-label="How many you buy"><button type="button" data-act="buyn" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${buyN(i)}×</b><button type="button" data-act="buyn" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>${isMeatFish(i) ? `<button class="btn small" data-act="buyfreeze" data-id="${i.id}" title="Bought, straight into the freezer">Freeze</button>` : ''}<button class="iconbtn lx" data-act="unlist" data-id="${i.id}" aria-label="Take ${esc(i.name)} off the list">${svg(P.x)}</button></span></div>`;
   const gv = ingViewOf('grocView', 'shop');
   g.innerHTML = (items.length ? `<div class="stgorow"><button class="btn primary stgo" data-storemode>🛒 I'm in the store</button><button class="btn stgo" data-act="shopback">🛍️ I did my groceries</button></div>` : '') + boughtBanner() + shopPickAll() + (items.length ? ingViewSeg('grocView', gv, [['shop', 'By shop'], ['type', 'By type']]) + (gv === 'type' ? ingTypeView(items, line, 'grocery') : order.map(c => `<div class="lgh gshop"><h3>${esc(c)} · ${groups[c].length}</h3>${env && c !== 'Anywhere' ? `<button class="chip link" data-act="paid" data-v="${esc(c)}">Paid</button>` : ''}</div><div class="lrows">${groups[c].sort((a, b) => norm(a.category || 'zz').localeCompare(norm(b.category || 'zz')) || norm(a.name).localeCompare(norm(b.name))).map(line).join('')}</div>`).join(''))
     + `<p class="lnone">Tick something off and it moves into your pantry. ${env ? `Tap Paid when you pay at a shop, and it goes into ${esc(env.name)} in Finance.` : ''}</p>`
@@ -8673,7 +8737,7 @@ function storeMode() {
     const v = e.target.closest('[data-stview]'); if (v) { view = v.dataset.stview; try { localStorage.setItem('storeView', view); } catch {} return re(); }
     const t = e.target.closest('[data-stid]'); if (t) { const id = t.dataset.stid; done.has(id) ? done.delete(id) : done.add(id); navigator.vibrate?.(8); return re(); }
     if (e.target.closest('[data-stdone]')) {
-      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = stepOf(r), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
+      for (const id of done) { const r = L.byId[id]; if (!r) continue; const n = ((L.buyN || {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; noteBought(r, n); await save(r, { list: false, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }); }
       C.closeSheet(); if (done.size) C.toast(`${plural(done.size, 'thing')} in your pantry`);
     }
   });
@@ -13760,7 +13824,8 @@ function shopBack({ tx = null, mode = '' } = {}) {
   const drug = mode === 'drug';
   const pool = drug ? [...recs('ingredients').filter(i => i.list && HOUSE_CATS.includes(i.category)), ...recs('beauty').filter(b => b.low && !b.finished && !b.wish), ...recs('supplements').filter(x => x.low && !x.finished && !x.wish)]
     : recs('ingredients').filter(i => i.list);
-  const rows = pool.sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => ({ r, on: true, q: r.kind === 'ingredients' ? Math.max(1, num((L.buyN || {})[r.id]) || stepOf(r)) : 1 }));
+  // what you bought counts in packs (1×, 2×), never in grams: a pack adds its size ("1 kg") to your stock, or one step when the size is unknown
+  const rows = pool.sort((a, b) => azCmp(titleOf(a), titleOf(b))).map(r => ({ r, on: true, q: Math.max(1, num((L.buyN || {})[r.id]) || 1), pack: r.kind === 'ingredients' ? shopPack(r) : '', open: false }));
   const extras = []; let step = 0, txSel = tx ? tx.id : '';
   const cands = () => tx ? [tx] : recs('ftx').filter(x => x.date >= addDays(today(), -2) && x.date <= today() && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x) === mode).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
   if (!txSel) txSel = cands()[0]?.id || '';
@@ -13769,11 +13834,12 @@ function shopBack({ tx = null, mode = '' } = {}) {
   const bought = () => [...rows.filter(x => x.on), ...extras];
   const food = x => (x.r ? x.r.kind === 'ingredients' : x.k === 'ingredients') && !(x.r && HOUSE_CATS.includes(x.r.category));
   const nameOf = x => x.r ? titleOf(x.r) : x.n;
-  const stepper = (i, q, ex) => `<span class="sbstep"><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="-1" aria-label="One less">−</button><b>${q}</b><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="1" aria-label="One more">+</button></span>`;
+  const stepper = (i, q, ex) => `<span class="sbstep"><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="-1" aria-label="One less">−</button><b>${q}×</b><button type="button" class="btn small" data-sbq="${i}" data-ex="${ex ? 1 : ''}" data-d="1" aria-label="One more">+</button></span>`;
   const draw = () => {
     backB.hidden = step === 0;
     if (step === 0) {
-      body.innerHTML = `<p class="dsub">What did you get? Untick what you didn't</p>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.on ? '' : '<span>stays on your list</span>'}</span>${x.on ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
+      const allOn = rows.length && rows.every(x => x.on);
+      body.innerHTML = `<div class="sbtop"><p class="dsub">What did you get? Untick what you didn't</p>${rows.length > 1 ? `<button type="button" class="btn small" data-sball>${allOn ? 'Select none' : 'Select all'}</button>` : ''}</div>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.on ? (x.r?.kind === 'ingredients' ? `<button type="button" class="sbpack" data-sbpk="${i}" aria-expanded="${x.open}">${esc(x.pack || 'Pack size')} <span aria-hidden="true">▾</span></button>` : '') : '<span>stays on your list</span>'}${x.on && x.open ? `<span class="sbpks">${shopPacks(x.r).map(p => `<button type="button" class="chip" data-sbpkv="${i}" data-v="${esc(p)}" aria-pressed="${p === x.pack}">${esc(p)}</button>`).join('')}<input class="finp sbpkin" data-sbpkin="${i}" placeholder="Other: 750 g, 2 nets…" autocomplete="off" enterkeyhint="done"></span>` : ''}</span>${x.on ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
         <p class="dsub">Anything extra?</p><div class="lqadd"><input type="text" class="finp" data-sbx placeholder="${drug ? 'Type: shampoo, 2 toothpaste…' : 'Type: chocolate, 2 yoghurt…'}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-sbxadd>+ Add</button></div>
         ${extras.length ? `<div class="lrows">${extras.map((x, i) => `<div class="lrow sbrow"><span class="lmain"><b>${esc(x.n)}</b><span>extra</span></span>${stepper(i, x.q, 1)}<button type="button" class="iconbtn small" data-sbxdel="${i}" aria-label="Remove ${esc(x.n)}">✕</button></div>`).join('')}</div>` : ''}`;
       nextB.textContent = 'Next ›'; nextB.disabled = !bought().length;
@@ -13792,11 +13858,15 @@ function shopBack({ tx = null, mode = '' } = {}) {
     for (const [q, n] of ckParse(v)) { const hit = pool2.find(r => norm(titleOf(r)) === norm(n)); const row = hit && rows.find(x => x.r.id === hit.id);
       if (row) { row.on = true; row.q += q; } else if (hit) rows.push({ r: hit, on: true, q }); else extras.push({ n, q, k: drug ? 'beauty' : 'ingredients' }); }
     draw(); sh.querySelector('[data-sbx]')?.focus(); };
-  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-sbx]')) { e.preventDefault(); addExtra(); } });
+  sh.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-sbx]')) { e.preventDefault(); addExtra(); }
+    if (e.key === 'Enter' && e.target.matches('[data-sbpkin]')) { e.preventDefault(); const x = rows[+e.target.dataset.sbpkin], v = e.target.value.trim(); if (x && v) { x.pack = v.slice(0, 30); x.open = false; draw(); } } });
   sh.addEventListener('change', e => { const i = e.target.closest('[data-sbbb]'); if (i) { const put = bought().filter(food); const x = put[+i.dataset.sbbb]; if (x) x.bb = i.value; } });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.sbon != null) { const x = rows[+d.sbon]; x.on = !x.on; draw(); return; }
+    if (b.hasAttribute('data-sball')) { const on = !rows.every(x => x.on); rows.forEach(x => { x.on = on; }); draw(); return; }
+    if (d.sbpk != null) { const x = rows[+d.sbpk]; x.open = !x.open; draw(); return; }
+    if (d.sbpkv != null) { const x = rows[+d.sbpkv]; x.pack = d.v; x.open = false; draw(); return; }
     if (d.sbq != null) { const x = (d.ex ? extras : rows)[+d.sbq]; x.q = Math.max(1, x.q + Number(d.d)); draw(); return; }
     if (b.hasAttribute('data-sbxadd')) return addExtra();
     if (d.sbxdel != null) { extras.splice(+d.sbxdel, 1); draw(); return; }
@@ -13816,8 +13886,8 @@ function shopBack({ tx = null, mode = '' } = {}) {
         const loc = food(x) ? x.loc || '' : '', bb = food(x) ? x.bb || '' : '';
         if (x.r) {
           const r = L.byId[x.r.id] || x.r, d = dataOf(r);
-          if (r.kind === 'ingredients') { const have = cntOf(r) || 0, n = Math.round((have + x.q) * 100) / 100;
-            await put('ingredients', r.id, { ...d, stock: true, list: false, low: false, useFirst: false, [CK(r)]: n, bought: t0, checked: t0, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }); }
+          if (r.kind === 'ingredients') { const have = cntOf(r) || 0, n = Math.round((have + x.q * packAdd(r, x.pack)) * 100) / 100;
+            await put('ingredients', r.id, { ...d, stock: true, list: false, low: false, useFirst: false, [CK(r)]: n, bought: t0, checked: t0, ...(x.pack ? { qty: x.pack } : {}), deal: null, ...(loc ? { location: loc } : {}), ...(loc === 'Vriezer' ? { frozen: t0 } : {}), ...(bb ? { expires: bb } : {}), ...(shop ? { shop } : {}) }); }
           else if (r.kind === 'beauty') await put('beauty', r.id, { ...d, qty: Math.max(0, (num(d.qty) || 0) + x.q), low: false, wish: false, finished: false, bought: t0, checked: t0 });
           else if (r.kind === 'supplements') await put('supplements', r.id, { ...d, ...(d.left != null ? { left: Math.max(0, (num(d.left) || 0) + x.q) } : {}), low: false, wish: false, bought: t0, checked: t0 });
           linked.push({ k: r.kind, id: r.id, n: titleOf(r), q: x.q, pre: true });
@@ -14470,8 +14540,8 @@ document.addEventListener('click', async e => {
     case 'lview': { const K = KINDS[curSeg(page).kind]; setViewMode(K, d.v); const host = b.closest('#viewHost'); if (host) host.dataset.sig = ''; C.render(); break; }
     case 'week': L.week = d.v === '0' ? 0 : L.week + Number(d.v); C.render(); break;
     case 'slot': openSlot(d.date, d.slot); break;
-    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = (L.buyN ||= {})[r.id] ?? stepOf(r), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
-    case 'buyn': { const r = L.byId[d.id]; if (!r) break; const m = (L.buyN ||= {}); m[r.id] = Math.max(stepOf(r), (m[r.id] ?? stepOf(r)) + Number(d.v) * stepOf(r)); C.render(); break; }
+    case 'buy': { const r = L.byId[d.id]; if (r) { b.classList.add('on'); const n = ((L.buyN ||= {})[r.id] ?? 1) * packAdd(r, shopPack(r)), have = cntOf(r) || 0; delete L.buyN[r.id]; noteBought(r, n); setTimeout(() => save(r, { list: false, listFor: null, deal: null, stock: true, [CK(r)]: Math.round((have + n) * 100) / 100, low: false }), 220); } break; }
+    case 'buyn': { const r = L.byId[d.id]; if (!r) break; const m = (L.buyN ||= {}); m[r.id] = Math.max(1, (m[r.id] ?? 1) + Number(d.v)); C.render(); break; }
     case 'unlist': { const r = L.byId[d.id]; if (r) save(r, { list: false, listFor: null }); break; }
     case 'tolist': { const r = L.byId[d.id]; if (r) { save(r, { list: true }); const inp = $('.lqadd input'); if (inp) { inp.value = ''; inp.focus(); } } break; }
     case 'supp': toggleSupp(d.id, d.t); break;

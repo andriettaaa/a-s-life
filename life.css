@@ -4063,7 +4063,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 /* back from shopping */
 .stgorow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; } .stgorow .stgo { margin: 0; }
 @media (max-width: 420px) { .stgorow { grid-template-columns: 1fr; } }
-.sbrow { align-items: center; } .sbrow.off .lmain b { text-decoration: line-through; opacity: .55; }
+.sbrow { align-items: center; min-width: 0; } .sbrow .lmain { min-width: 0; } .sbrow.off .lmain b { text-decoration: line-through; opacity: .55; }
 .sbstep { display: inline-flex; align-items: center; gap: 8px; flex: none; } .sbstep b { min-width: 18px; text-align: center; font-size: 16px; }
 .sbput { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); } .sbput:last-child { border-bottom: 0; }
 [data-sbbody] .lqadd { display: flex; gap: 8px; } [data-sbbody] .lqadd input { flex: 1; min-width: 0; }
@@ -4186,3 +4186,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .wmtile > img { object-fit: contain; padding: 12px 12px 56px; box-sizing: border-box; }
 .lcard.prod .stage:has(> img) > .lemofill { display: none; }
 .lcard.prod .stage:has(> img), .wmtile { isolation: isolate; } .lcard.prod .stage > img { z-index: auto; }
+/* back from shopping: select all, and the pack you bought in one tap (DESIGN › Realistic amounts) */
+.sbtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .sbtop .dsub { margin: 0; }
+.sbpack { all: unset; cursor: pointer; display: inline-flex; width: fit-content; align-items: center; gap: 4px; margin-top: 3px; font-size: 13px; color: var(--muted); border-bottom: 1px dashed currentColor; align-self: flex-start; }
+.sbpks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .sbpkin { flex: 1 1 160px; min-width: 0; min-height: 36px; }
