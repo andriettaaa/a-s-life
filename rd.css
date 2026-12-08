@@ -159,3 +159,4 @@
 .fx-owndel svg { width: 16px; height: 16px; }
 .fx-owndel.sure { border-color: #c0392b; color: #fff; background: #c0392b; }
 @media (max-width: 380px) { .fx-owndel span { display: none; } }
+.fx-card > .otiles, .fx-card > .lwrap:has(.relall) { grid-column: 1 / -1; margin-top: 8px; } /* tiles in a detail card take its full width */

@@ -3557,8 +3557,8 @@ function inboxItems() {
     for (const x of shopTxOpen()) { const drug = shopModeOf(x) === 'drug'; push({ key: `tx:${x.id}`, grp: 'buy', tab: 'buy', icon: drug ? 'lotion' : 'cart', eyebrow: drug ? 'Drugstore' : 'Groceries',
       title: `${shopOfTx(x.name) || x.name || 'Shop'} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${drug ? 'drugstore run?' : 'groceries? put them away'}`,
       labels: ['No', 'Open', 'Put away'], fine: { id: x.id, patch: { shopAsked: true } }, ok: () => shopBack({ tx: L.byId[x.id] }), no: () => save(L.byId[x.id], { shopAsked: true }), edit: () => openEditor('ftx', x.id) }); }
-    for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: 'spoon', eyebrow: 'Food on the go',
-      title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you eat?'}`,
+    for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x), dr = DRINK_PLACE.test(x.name || ''); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: dr ? 'cup' : 'spoon', eyebrow: 'Food & drinks on the go',
+      title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you have?'}`,
       labels: ['Skip', 'Pick', u ? u.w : 'Pick'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
     for (const r of returnList().filter(r => !r.returned && r.returnBy <= addDays(t, 7))) push({ key: `ret:${r.id}`, grp: 'buy', tab: 'buy', icon: 'undo', eyebrow: 'Return',
       title: relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name || 'Purchase', sub: `Return by ${shortDate(r.returnBy)} · ${relDay(r.returnBy)}`,
@@ -4786,8 +4786,9 @@ function beautyReviews(r) {
   const vs = recs('breviews').filter(v => v.product === r.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const wk = r.opened ? Math.floor(diffDays(r.opened, today()) / 7) : null, has = a => vs.some(v => v.after === a);
   const due = wk == null ? (vs.length ? '' : 'First use') : wk >= 8 && !has('8 weeks') ? '8 weeks' : wk >= 4 && !has('4 weeks') ? '4 weeks' : wk >= 1 && !has('1 week') ? '1 week' : !vs.length ? 'First use' : '';
-  const fillRow = `<div class="lwrap bfill"><span class="lnone">Open one:</span>${leftChip(r)}</div>`;
-  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<button type="button" class="chip ${r.low ? 'on' : ''}" data-act="blowsheet" data-id="${r.id}" aria-pressed="${!!r.low}">${r.low ? svg(P.check) + ' Running low' : 'Running low?'}</button><span class="lnone">${aiOn('beauty') ? r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.' : r.low ? 'On your running low list.' : 'Tap when it is almost empty, and it goes on your running low list.'}</span></div>`;
+  // the status as tiles (her choice, 8 Dec 2026): how full the open one is, and running low
+  const p = leftOf(r), fillRow = `<div class="otiles bstat">${optTile(`data-act="leftsheet" data-id="${r.id}"`, p != null ? `${p}% left` : 'Not open yet', p != null, p != null ? (p <= 20 ? '🪫' : '🧴') : '📦')}${optTile(`data-act="blowsheet" data-id="${r.id}"`, 'Running low', !!r.low, '🔔')}</div>`;
+  const lowBtn = fillRow + `<div class="lwrap blowrow"><span class="lnone">Unopened in stock:</span>${stepper(r)}<span class="lnone">${aiOn('beauty') ? r.low ? 'The weekly task looks for deals on this.' : 'Tap when it is almost empty, and the weekly task looks for deals.' : r.low ? 'On your running low list.' : 'Tap when it is almost empty, and it goes on your running low list.'}</span></div>`;
   return lowBtn + `<section class="ltipsteps"><div class="lph3"><h3>Reviews</h3><button type="button" class="chip ${due ? 'on' : ''}" data-act="newreview" data-id="${r.id}" data-v="${esc(due || 'Later')}">${due ? `Write your ${esc(due.toLowerCase())} review` : 'Add a review'}</button></div>
     ${vs.length ? `<div class="lrows">${vs.map(v => `<div class="lrow"><button class="lmain" data-act="open" data-id="${v.id}"><b>${esc(v.after || 'Review')}${reviewAvg(v) ? ` · ${reviewAvg(v).toFixed(1)} / 5` : ''}</b><span>${esc([v.date && niceDate(v.date), v.again && 'buy again: ' + v.again.toLowerCase(), v.reason].filter(Boolean).join(' · '))}</span></button></div>`).join('')}</div>` : '<p class="lnone">No reviews yet. Rate how your skin reacts, how it feels, and whether you would buy it again.</p>'}</section>`;
 }
@@ -11541,7 +11542,8 @@ function fieldInner(kind, f, D) {
         <div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.type === 'multi' ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${f.type !== 'multi' && sel.includes(o) ? 'selected' : ''}>${esc(f.show ? f.show(o) : o)}</option>`).join('')}</select>${f.show ? '' : add}</div>`;
       // shops and brands get their logo: your own shop's website first, else a known one
       const lg = o => { if (!['store', 'shop', 'brand'].includes(f.k)) return ''; const sh = recs('shops').find(x => norm(x.name) === norm(o)); return sh?.website ? `<img class="olog" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteOf(sh.website))}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : (C.logoOf?.(o) || ''); };
-      if (f.seg || (f.type === 'select' && !f.noSeg && !f.tiles && opts.length > 1 && opts.length <= 4 && !f.dep)) return span + `<div class="seg fseg2" role="group" aria-label="${esc(f.label)}">${opts.map(o => `<button type="button" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(f.show ? f.show(o) : o)}</button>`).join('')}</div>`;
+      // 2 to 4 options were a slide toggle; now tiles like the rest (her choice, 8 Dec 2026)
+      if (!f.tiles && !f.keepChips) return span + `<div class="otiles">${opts.map(o => optTile(`data-opt="${f.k}" data-v="${esc(o)}"`, f.show ? noEmo(f.show(o)) || o : o, sel.includes(o), lg(o) || optEmo(f.show ? f.show(o) : o))).join('')}</div>${f.show || f.seg ? '' : add}`;
       if (f.tiles) { const top = f.tilesTop && !D?.['_all_' + f.k] && !sel.some(x => opts.indexOf(x) >= f.tilesTop) ? f.tilesTop : 0, shown = top ? opts.slice(0, top - 1) : opts; return span + `<div class="ltiles">${shown.map(o => `<button type="button" class="ltile" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}"><span>${f.tiles(o)}</span>${esc(f.show ? f.show(o) : o)}</button>`).join('')}${top ? `<button type="button" class="ltile" data-tilesmore="${f.k}"><span>➕</span>More</button>` : ''}</div>`; }
       return span + `<div class="lwrap">${opts.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${sel.includes(o)}">${lg(o)}${esc(f.show ? f.show(o) : o)}</button>`).join('')}${f.show ? '' : add}</div>`;
     }
@@ -11585,8 +11587,12 @@ function fieldInner(kind, f, D) {
       const allChip = f.relFilter ? `<button type="button" class="chip ghost relall" data-relall="${f.k}" aria-pressed="${wide}">${wide ? `Only ${esc(f.relLabel || 'these')}` : 'Show all products'}</button>` : '';
       const all0 = recs(f.to).filter(x => ids.includes(x.id) || (!(T.hide?.(x)) && (wide || f.relFilter(x, D)))), all = f.to === 'fcats' ? catsByUse(all0) : all0.sort((a, b) => norm(titleOf(a)).localeCompare(norm(titleOf(b))));
       const find = `<input type="search" data-relq="${f.k}" data-sugkinds="${f.to}" data-sugn="5" placeholder="Find or add ${esc(T.one)}" aria-label="Find or add ${esc(T.one)}" autocomplete="off"><div class="lwrap" data-relopts="${f.k}"></div>`;
-      if (all.length && all.length <= CHIP_MAX) return span + `<div class="lwrap">${all.map(x => { const on = ids.includes(x.id); return `<button type="button" class="chip ${on ? 'on' : ''}" ${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}" aria-pressed="${on}">${esc(titleOf(x))}</button>`; }).join('')}${allChip}</div>${find}`;
-      return span + `<div class="lwrap">${ids.map(x => `<button type="button" class="chip on" data-relx="${f.k}" data-id="${x}" aria-label="Remove ${esc(relName(x))}">${esc(relName(x))} ×</button>`).join('')}${allChip}</div>
+      // her own records as tiles with their photo or icon (up to 24); more than that: the dropdown below
+      const relIc = x => { const ph = photoOf(x); return ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : x.emoji || optEmo(titleOf(x)) || (KIND_EMO[x.kind] && x.kind !== 'fcats' ? KIND_EMO[x.kind] : ''); };
+      if (all.length && all.length <= 24) return span + `<div class="otiles">${all.map(x => { const on = ids.includes(x.id); return optTile(`${on ? `data-relx="${f.k}"` : `data-relpick="${f.k}"`} data-id="${x.id}"`, titleOf(x), on, relIc(x)); }).join('')}</div>${allChip ? `<div class="lwrap">${allChip}</div>` : ''}${find}`;
+      // many: the ones you use most as tiles, the rest in the dropdown
+      const top = all.filter(x => !ids.includes(x.id)).slice(0, f.to === 'fcats' ? 12 : 0);
+      return span + `${ids.length || top.length ? `<div class="otiles">${ids.map(x => L.byId[x]).filter(Boolean).map(x => optTile(`data-relx="${f.k}" data-id="${x.id}"`, titleOf(x), true, relIc(x))).join('')}${top.map(x => optTile(`data-relpick="${f.k}" data-id="${x.id}"`, titleOf(x), false, relIc(x))).join('')}</div>` : ''}<div class="lwrap">${allChip}</div>
         ${all.length ? `<div class="lpick"><select class="pill" data-relsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${f.multi ? 'Add…' : ids.length ? 'Change…' : 'Choose…'}</option>${all.filter(x => !ids.includes(x.id)).map(x => `<option value="${x.id}">${esc(titleOf(x))}</option>`).join('')}</select></div>` : ''}${find}`;
     }
     default: { const sg = textSugs(kind, f), kn = !!knownFor(f.k); return lab + `<input id="${id}" type="text" data-k="${f.k}"${kind === 'ingredients' && f.k === 'name' ? ' data-sug="ing"' : ''} value="${esc(v || '')}" autocomplete="off"${SUG_SKIP.has(f.k) ? '' : ` data-sugf="${kind}:${f.k}"`}${sg.length || kn ? ` data-sugk="${f.k}"` : ''}>${sg.length || kn ? `<div class="lwrap ltsugs" data-sugs="${f.k}">${sg.map(o => `<button type="button" class="chip" data-tsug="${f.k}" data-v="${esc(o)}" aria-pressed="${norm(o) === norm(v || '')}">${esc(o)}</button>`).join('')}</div>` : ''}${COLOR_K.test(f.k) ? colorDotsHTML(f.k, v) : ''}`; }
@@ -11597,6 +11603,21 @@ function fieldInner(kind, f, D) {
    every date as a calendar card, NUMBERS with − + and +5, CHOICES as a grid of tiles (three in a row) that open their
    options right below the row, YES / NO as tap tiles with her own yes/no on top. The inputs keep their data attributes,
    so the editor's handlers and the save code stay as they were. */
+/* every choice as a tile with a coloured icon, also for 2 to 4 options (her choice, 8 Dec 2026): easier to see than small bars */
+const OPT_EMO = [[/^am$|morning|ochtend/, '☀️'], [/^pm$|evening|avond|night/, '🌙'], [/^both$|beide/, '🌗'], [/breakfast|ontbijt/, '🥐'], [/lunch/, '🥗'], [/dinner|diner/, '🍝'], [/snack/, '🍎'],
+  [/sealed|unopened|dicht/, '📦'], [/^today$|vandaag/, '✨'], [/earlier|eerder/, '🗓️'], [/^yes$|^ja$/, '✅'], [/^no$|^nee$|^none$|geen/, '⛔'], [/fridge|koelkast/, '🧊'], [/freezer|vriezer/, '❄️'], [/oven/, '🔥'], [/airfryer/, '💨'], [/^pan$/, '🍳'],
+  [/beginner/, '🌱'], [/intermediate/, '🌿'], [/advanced/, '🌳'], [/^face$|gezicht/, '🧖'], [/hair|haar/, '💇'], [/body|lichaam/, '🧴'], [/make-?up/, '💄'], [/fragrance|perfume|parfum/, '🌸'], [/nails?|nagel/, '💅'], [/skin|huid/, '🫧'],
+  [/saving|sparen/, '🐷'], [/living|wonen|rent|huur/, '🏠'], [/groceries|boodschappen/, '🛒'], [/health|insurance|zorg/, '🩺'], [/fun|plezier/, '🎉'], [/getting around|transport|vervoer/, '🚆'], [/transfer|bank/, '🏦'], [/travel|reizen|trip/, '✈️'],
+  [/eating|food|eten|restaurant/, '🍽️'], [/drink/, '🥤'], [/clothes|clothing|closet|kleding/, '👗'], [/beauty/, '💄'], [/subscription|abonnement/, '🔁'], [/gift|cadeau/, '🎁'], [/home|huis|interior/, '🛋️'], [/sport|fitness|gym/, '🏋️'],
+  [/work|werk|office/, '💼'], [/weekend/, '🌤️'], [/date/, '💕'], [/party|feest/, '🥳'], [/lounge|thuis/, '🛋️'], [/summer|zomer/, '🌞'], [/winter/, '❄️'], [/spring|lente/, '🌷'], [/autumn|fall|herfst/, '🍂'],
+  [/new|nieuw/, '🆕'], [/second|tweedehands|vintage/, '♻️'], [/^other$|overig|anders/, '✳️'], [/daily|dagelijks/, '📅'], [/weekly|wekelijks/, '🗓️'], [/monthly|maandelijks/, '🗓️']];
+const TILE_BG = ['#fbe3e8', '#e6efe0', '#e3eef8', '#fbf0d3', '#efe3f3', '#e3f3ee', '#f3e3d3', '#e9f1fa', '#efe7dc', '#ffe3cc'];
+const tileBg = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TILE_BG[h % TILE_BG.length]; };
+function optEmo(o) { const t = norm(String(o || '')); const m = OPT_EMO.find(([re]) => re.test(t)); if (m) return m[1]; const w = WORD_EMO.find(([, re]) => re.test(t)); return w ? w[2] : ''; }
+// one tile: an icon bubble (emoji, logo or the first letter) and the label under it
+// a label with its own emoji ("🥪 Lunch"): that emoji goes in the bubble and the text stays plain, so it never shows twice
+const optTile = (attrs, label, on, icon) => { const em = (String(label).match(/\p{Extended_Pictographic}\uFE0F?/u) || [])[0], txt = em ? String(label).replace(/\p{Extended_Pictographic}\uFE0F?|\u200D/gu, '').trim() || label : label;
+  return `<button type="button" class="otile noico" ${attrs} aria-pressed="${on}"><span class="otic" style="background:${tileBg(txt)}">${em && !/<img/.test(icon || '') ? em : icon || `<b>${esc(String(txt).trim().slice(0, 1).toUpperCase())}</b>`}</span><span class="otl">${esc(txt)}</span></button>`; };
 const FX_COL = ['#c08a5a', '#7f9fb5', '#8b8fc4', '#c9a24f', '#6fa3b8', '#7fa37a', '#b9786b', '#a0623f', '#c07b8f', '#b47aa0'];
 const fxCol = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return FX_COL[Math.abs(h) % FX_COL.length]; };
 // icons, not emoji: labels and options lose their emoji in tiles
@@ -11716,7 +11737,8 @@ function fxPanel(kind, f, D) {
   if (!opts.length) body = `<div class="fx-chips">${add || '<span class="lnone">No options yet.</span>'}</div>`;
   else if (opts.length <= 8 && !isCol) body = `<div class="fx-otiles">${opts.map((o, i) => { const on = sel.includes(o); return `<button type="button" class="fx-otile fx-s${fxOSpan(opts.length, i)}" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="${on}">${on ? FX_CK : ''}${fxPic(fxOptIc(show(o)) || fxOptIc(String(o)) || fi, c)}<span>${esc(show(o))}</span></button>`; }).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
   else if (opts.length > 60) body = `<div class="fx-chips">${sel.map(o => `<button type="button" class="chip" data-opt="${f.k}" data-v="${esc(o)}" aria-pressed="true">${esc(show(o))} ×</button>`).join('')}</div><div class="lpick"><select class="pill" data-optsel="${f.k}" aria-label="${esc(f.label)}"><option value="">${multi ? 'Add…' : 'Choose…'}</option>${opts.map(o => `<option value="${esc(o)}" ${!multi && sel.includes(o) ? 'selected' : ''}>${esc(show(o))}</option>`).join('')}</select>${add}</div>`;
-  else body = `<div class="fx-chips">${opts.map(chip).join('')}${add}</div>`;
+  // 9 to 60 options: tiles too (her choice, 8 Dec 2026); colours keep their dot as the icon
+  else body = `<div class="otiles">${opts.map(o => optTile(`data-opt="${f.k}" data-v="${esc(o)}"`, show(o), sel.includes(o), isCol && FX_HEX[norm(o)] ? `<i class="fx-dot" style="background:${FX_HEX[norm(o)]};width:22px;height:22px;border-radius:50%"></i>` : lg(o) || optEmo(show(o)) || optEmo(String(o)))).join('')}</div>${add ? `<div class="fx-chips">${add}</div>` : ''}`;
   return body + (multi ? '<div class="fx-pfoot"><button type="button" class="btn small primary" data-fxdone>Done</button></div>' : '');
 }
 // option tiles in full rows (a six-column grid): at most three in a row, rows as even as they can be, so no row ends half empty
@@ -12330,7 +12352,7 @@ function openEditor(kind, id, preset = {}) {
     if (d.act === 'optopen') { C.closeSheet(); return openEditor('invopts', d.id); }
     if (d.act === 'optbuy') { C.closeSheet(); return invBuy(d.id, d.v || null); }
     if (d.act === 'cnt') { const r0 = L.byId[d.id]; if (!r0) return; const p = countPatch({ ...r0, ...D, kind: r0.kind }, Number(d.v)); Object.assign(D, p); for (const [k, v] of Object.entries(p)) { const inp = sh.querySelector(`input[data-k="${k}"]`); if (inp) inp.value = v ?? ''; const ck = sh.querySelector(`[data-chk="${k}"]`); if (ck) { ck.setAttribute('aria-pressed', !!v); ck.innerHTML = (v ? svg(P.check) : '') + esc(K.fields.find(f => f.k === k)?.label || k); } } await save(r0, p).catch(() => C.toast('Could not save. Try again.')); for (const k of Object.keys(p)) if (fdef(k)?.type === 'backups') redraw(k); const st = b.closest('.stepper'); if (st) st.outerHTML = stepper({ ...r0, ...D, kind: r0.kind, id: r0.id }); return; }
-    if (d.act === 'blowsheet') { const b = L.byId[d.id]; if (!b) return; sh.querySelector('[data-chk="low"]')?.click(); const on = !!D.low; const btn = sh.querySelector('[data-act="blowsheet"]'); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.innerHTML = on ? svg(P.check) + ' Running low' : 'Running low?'; } return save(b, { low: on }).then(() => C.toast(on ? 'On the running low list' : 'Taken off the running low list')); }
+    if (d.act === 'blowsheet') { const b = L.byId[d.id]; if (!b) return; sh.querySelector('[data-chk="low"]')?.click(); const on = !!D.low; const btn = sh.querySelector('[data-act="blowsheet"]'); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); if (!btn.classList.contains('otile')) btn.innerHTML = on ? svg(P.check) + ' Running low' : 'Running low?'; } return save(b, { low: on }).then(() => C.toast(on ? 'On the running low list' : 'Taken off the running low list')); }
     if (d.act === 'mkidea') return postToIdea(d.id);
     if (d.buyadd || d.buyx || d.buystep || d.buynew) { buysClick(D, d); redraw('items'); sh.querySelector('[data-buyq]')?.focus(); return; }
     if (d.buyk === 'eatout') { D._eatGo = true; sh.querySelector('[data-save]')?.click(); return; }
@@ -12514,7 +12536,7 @@ function payCard(r) {
   const shop = shopOfTx(r.name) || r.name || 'Purchase', items = [].concat(r.items || []);
   return `<div class="paycard">${accs.length ? `<div class="pcstack" data-pcstack="${r.id}">${stack}</div>` : ''}
     <div class="pcamt"><small>${cur ? `Paid with ${esc(cur.name)}` : 'Which account paid?'}</small><b>${esc(eur(num(r.amount)))}</b></div>
-    ${cats.length ? `<div class="lwrap pccats">${cats.map(c => `<button type="button" class="chip" data-act="paycat" data-id="${r.id}" data-v="${c.id}" aria-pressed="${r.category === c.id}">${esc(c.emoji || '•')} ${esc(c.name)}</button>`).join('')}</div>` : ''}
+    ${cats.length ? `<div class="otiles pccats">${cats.map(c => optTile(`data-act="paycat" data-id="${r.id}" data-v="${c.id}"`, c.name, r.category === c.id, c.emoji || optEmo(c.name))).join('')}</div>` : ''}
     <div class="pcreceipt"><div><span>${esc(shop.toUpperCase())}</span><span>${esc(eur(num(r.amount)))}</span></div>
       ${items.map(e => `<div><span>${num(e.q) > 1 ? `${num(e.q)}× ` : ''}${esc(e.n)}</span><span>${e.p != null ? esc(eur(num(e.p))) : ''}</span></div>`).join('')}
       <div class="pcdash"></div><div><span>💳 ${esc(cur?.name || r.card || 'Card')}</span><span>${esc(niceDate(r.date))}${time ? ' ' + time : ''}</span></div>
@@ -14208,7 +14230,7 @@ function eatPlaceOf(t) {
   if (!t || (t.kind && t.kind !== 'ftx')) return false;
   const c = titleOf(L.byId[t.category] || {}) || '';
   if (c && EAT_CAT.test(c) && !EAT_NOT.test(c)) return true;
-  if (EAT_SHOP.test(t.name || '')) return true;
+  if (EAT_SHOP.test(t.name || '') || DRINK_PLACE.test(t.name || '')) return true;
   return !!eatPlaceRec(t)?.n || eatMealsAt(t).length > 0;
 }
 const eatMealOf = t => (t?.eatMeal && L.byId[t.eatMeal]) || (t?.id ? recs('meals').find(m => m.tx === t.id) : null) || null;
@@ -14264,18 +14286,27 @@ async function eatMenuAsk(t) {
   const ask = { needsFill: true, fillMiss: ['menu'], fillAsked: today(), fillHow: `Find the public menu of the food place "${name}"${city ? ` in or near ${city}` : ''} (the bank line says "${t.name || name}"). Use the place's own site or a public menu page from 2016 or later. Save menu as a list [{n, kcal, p}]: n the dish name as on the menu, kcal the calories only when the menu or the place gives them (else leave kcal out, never guess), p the price in euros when listed. Fill city when you find it. When there is no public menu, leave menu empty.` };
   if (pl) await put('eatplaces', pl.id, { ...dataOf(pl), ...ask }); else await create('eatplaces', { name, key: eatKey(t), bank: [norm(t.name)].filter(Boolean), ...(city ? { city } : {}), ...ask });
 }
+/* drinks out (her ask, 8 Dec 2026): Ate / Drank / Both on a payment; a drink counts in her drinks (caffeine, alcohol, water) and stays linked to the payment */
+const DRINK_OUT = [['Coffee', '☕', 'koffie', 250], ['Iced coffee', '🧋', 'ijskoffie', 350], ['Tea', '🍵', 'thee', 250], ['Matcha', '🍵', 'matcha', 250], ['Cocktail', '🍹', 'alcohol', 200], ['Wine', '🍷', 'alcohol', 150],
+  ['Beer', '🍺', 'alcohol', 330], ['Soft drink', '🥤', 'fris', 330], ['Mocktail', '🧃', 'fris', 250], ['Juice', '🧃', 'sap', 250], ['Smoothie', '🥤', 'smoothie', 300], ['Water', '💧', 'water', 500], ['Sparkling water', '🫧', 'bruis', 500]];
+const DRINK_PLACE = /\bbar\b|lounge|koffie|coffee|espresso|\btea\b|thee|boba|bubble ?tea|juice|smoothie|cocktail|wine|wijn|\bpub\b|kroeg|brouwerij|brewery|club\b/i;
+const txDrinks = t => t?.id ? recs('drinklog').filter(l => l.tx === t.id) : [];
 function eatSheet(txId) {
   const t0 = L.byId[txId]; if (!t0) return;
-  const cur = eatMealOf(t0), u = eatUsual(t0);
+  const cur = eatMealOf(t0), u = eatUsual(t0), dk0 = txDrinks(t0);
   const S = { slot: cur?.slot || eatSlotOf(t0), what: cur?.what || u?.w || '', kcal: cur ? num(cur.kcal) : u?.kcal ?? null, q: '' }; S.kcalPick = S.kcal != null;
+  S.drinks = dk0.map(l => l.what || dkOf(l.drink)[2]); S.mode = cur && dk0.length ? 'both' : dk0.length || (!cur && DRINK_PLACE.test(t0.name || '') && !/lunch|restaurant|pizz|sushi|burger/i.test(t0.name || '')) ? 'drink' : 'eat';
   const place = eatPlaceName(t0);
   const row = (x, sub) => `<button type="button" class="lrow eatrow" data-eatpick="${esc(x.w)}" data-k="${x.kcal != null ? Math.round(x.kcal) : ''}" aria-pressed="${norm(S.what) === norm(x.w)}"><span class="lmain"><b>${esc(x.w)}</b><span>${esc(sub)}</span></span><span class="lside">${norm(S.what) === norm(x.w) ? '✓' : esc(kcalTxt(x.kcal))}</span></button>`;
   const res = () => { const l = eatSearch(S.q); return l.length ? `<div class="lrows">${l.map(x => row(x, [x.sub, kcalTxt(x.kcal)].filter(Boolean).join(' · '))).join('')}</div>` : S.q.trim().length > 1 ? `<p class="lnone">“${esc(S.q.trim())}” goes in as you typed it.</p>` : ''; };
   const msg = () => { const w = S.q.trim() || S.what; return w ? `${EAT_EMO} ${esc(S.slot)}: <b>${esc(w)}</b>` : 'Tap what you ate, or type it.'; };
   const draw = () => {
     const t = L.byId[txId] || t0, pl = eatPlaceRec(t), before = eatBefore(t), menu = [].concat(pl?.menu || []).filter(x => x && x.n);
-    return `<p class="eathead">${EAT_EMO} <b>${esc(place)}</b> · ${esc(eur(num(t.amount)))} · ${esc(dayName(t.date))} ${esc(niceDate(t.date))}</p>
-      <div class="seg fseg2 eatseg" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-eatslot="${s}" aria-pressed="${S.slot === s}">${s}</button>`).join('')}</div>
+    const modes = `<div class="otiles eatmodes">${[['eat', 'Ate', '🍽️'], ['drink', 'Drank', '🥤'], ['both', 'Both', '🍽️🥤']].map(([k, l, e]) => optTile(`data-eatmode="${k}"`, l, S.mode === k, e)).join('')}</div>`;
+    const drinks = S.mode === 'eat' ? '' : `<p class="dsub">What did you drink?</p><div class="otiles">${DRINK_OUT.map(([n, e]) => optTile(`data-eatdrink="${esc(n)}"`, n, S.drinks.includes(n), e)).join('')}</div><p class="lnone">Counts in your drinks: caffeine, alcohol and water.</p>`;
+    if (S.mode === 'drink') return `<p class="eathead">🥤 <b>${esc(place)}</b> · ${esc(eur(num(t.amount)))} · ${esc(dayName(t.date))} ${esc(niceDate(t.date))}</p>${modes}${drinks}<p class="lnone" data-eatmsg>${S.drinks.length ? '🥤 ' + esc(S.drinks.join(', ')) : 'Tap what you drank.'}</p>`;
+    return `<p class="eathead">${EAT_EMO} <b>${esc(place)}</b> · ${esc(eur(num(t.amount)))} · ${esc(dayName(t.date))} ${esc(niceDate(t.date))}</p>${modes}${drinks}
+      <p class="dsub">What did you eat?</p><div class="seg fseg2 eatseg" role="group" aria-label="Meal">${MEALS.map(s => `<button type="button" data-eatslot="${s}" aria-pressed="${S.slot === s}">${s}</button>`).join('')}</div>
       ${before.length ? `<p class="dsub">Before at ${esc(place)}</p><div class="lrows">${before.slice(0, 6).map(x => row(x, [x.usual ? '⭐ your usual' : '', x.n > 1 ? `${x.n}×` : x.n ? 'once' : '', x.last ? 'last ' + niceDate(x.last) : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''}
       ${menu.length ? `<p class="dsub">On the menu</p><div class="lrows">${menu.slice(0, 30).map(x => row({ w: x.n, kcal: num(x.kcal) }, [num(x.p) ? eur(num(x.p)) : '', kcalTxt(x.kcal)].filter(Boolean).join(' · ') || 'from the menu')).join('')}</div>`
         : !aiOn('fill') ? '' : pl?.needsFill ? '<p class="lnone">🔎 The night round looks up the menu of this place. Its dishes show up here.</p>' : '<div class="dbtns"><button type="button" class="btn small" data-eatmenu>🔎 Look up the menu</button></div>'}
@@ -14287,6 +14318,8 @@ function eatSheet(txId) {
   };
   const sh = C.sheet({ title: watAt(), body: `<div class="eatsheet" data-eatbody>${draw()}</div>`, foot: `${cur ? '<button class="btn" data-eatdel>Remove</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Not now</button><button class="btn primary" data-eatok>${cur ? 'Save' : 'Add to my food log'}</button>` });
   const box = sh.closest('#scrim') || sh, body = sh.querySelector('[data-eatbody]'), redraw = () => { body.innerHTML = draw(); };
+  const okLabel = () => { const ok = (sh.closest('#scrim') || document).querySelector('[data-eatok]'); if (ok) ok.textContent = S.mode === 'drink' ? 'Add to my drinks' : S.mode === 'both' ? 'Add to food log and drinks' : cur ? 'Save' : 'Add to my food log'; };
+  okLabel();
   box.addEventListener('input', e => {
     // calories that came with a picked dish go when you type another one; calories you typed stay
     if (e.target.matches('[data-eatq]')) { S.q = e.target.value; if (S.q.trim() && S.kcalPick) { S.kcal = null; S.kcalPick = false; const k = body.querySelector('[data-eatkcal]'); if (k) k.value = ''; } body.querySelector('[data-eatres]').innerHTML = res(); body.querySelector('[data-eatmsg]').innerHTML = msg(); }
@@ -14295,13 +14328,24 @@ function eatSheet(txId) {
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.eatslot) { S.slot = d.eatslot; redraw(); return; }
+    if (d.eatmode) { S.mode = d.eatmode; redraw(); okLabel(); return; }
+    if (d.eatdrink) { S.drinks = S.drinks.includes(d.eatdrink) ? S.drinks.filter(x => x !== d.eatdrink) : [...S.drinks, d.eatdrink]; redraw(); return; }
     if (d.eatpick != null) { S.what = d.eatpick; S.q = ''; if (d.k !== '' || S.kcalPick) { S.kcal = d.k !== '' ? num(d.k) : null; S.kcalPick = d.k !== ''; } redraw(); return; }
     if (b.hasAttribute('data-eatmenu')) { try { await eatMenuAsk(L.byId[txId] || t0); C.toast('🔎 The night round looks up the menu'); } catch { C.toast('Could not save. Try again.'); } redraw(); return; }
     if (b.hasAttribute('data-eatdel')) { const m = eatMealOf(L.byId[txId] || t0); try { if (m) await del(m.id); const t = L.byId[txId]; if (t) { const o = dataOf(t); delete o.eatMeal; await put('ftx', t.id, o); } C.closeSheet(); C.toast('Removed from your food log'); C.render(); } catch { C.toast('Could not save. Try again.'); } return; }
     if (b.hasAttribute('data-eatok')) {
-      const what = (S.q.trim() || S.what || '').trim(); if (!what) { body.querySelector('[data-eatmsg]').textContent = 'Tap what you ate, or type it first.'; body.querySelector('[data-eatq]')?.focus(); return; }
+      const what = (S.q.trim() || S.what || '').trim(), eat = S.mode !== 'drink', drink = S.mode !== 'eat';
+      if (eat && !what) { body.querySelector('[data-eatmsg]').textContent = 'Tap what you ate, or type it first.'; body.querySelector('[data-eatq]')?.focus(); return; }
+      if (drink && !S.drinks.length) { body.querySelector('[data-eatmsg]').textContent = 'Tap what you drank first.'; return; }
       b.disabled = true;
-      try { await eatSave(L.byId[txId] || t0, { slot: S.slot, what: what[0].toUpperCase() + what.slice(1), kcal: S.kcal }); C.closeSheet(); C.toast(`${EAT_EMO} ${cur ? 'Saved' : 'Added to your food log'}`); C.render(); }
+      try {
+        if (eat) await eatSave(L.byId[txId] || t0, { slot: S.slot, what: what[0].toUpperCase() + what.slice(1), kcal: S.kcal });
+        // drinks: replace what this payment had, so a second save never doubles them
+        const t = L.byId[txId] || t0, tm = new Date().toTimeString().slice(0, 5);
+        for (const l of txDrinks(t)) await del(l.id);
+        if (drink) for (const n of S.drinks) { const x = DRINK_OUT.find(d => d[0] === n); if (x) await create('drinklog', { date: t.date || today(), time: tm, drink: x[2], ml: x[3], what: n, tx: t.id }); }
+        if (!eat && L.byId[txId]) await save(L.byId[txId], { sorted: true, drinksOut: S.drinks });
+        C.closeSheet(); C.toast(eat && drink ? `${EAT_EMO} 🥤 In your food log and drinks` : drink ? '🥤 In your drinks' : `${EAT_EMO} ${cur ? 'Saved' : 'Added to your food log'}`); C.render(); }
       catch (err) { console.error(err); b.disabled = false; body.querySelector('[data-eatmsg]').textContent = 'Could not save. Try again.'; }
     }
   });
@@ -14330,9 +14374,9 @@ function buysEditor(D) {
   const list = k === 'ingredients' ? recs('ingredients').filter(r => r.list && !have.has('ingredients:' + r.id)).slice(0, 14) : [];
   const pct = tot ? Math.min(100, 100 * sum / tot) : 0;
   return `<div class="buys">
-    ${eatBoxHTML(D)}<div class="buykinds" role="group" aria-label="Which list">${BUY_KINDS.filter(([x]) => x !== 'wishes').flatMap(([x, l]) => [`<button type="button" class="chip" data-buyk="${x}" aria-pressed="${k === x}">${BUY_EMO[x]} ${esc(l)}</button>`, ...(x === 'supplements' ? [`<button type="button" class="chip" data-buyk="eatout" aria-pressed="false">${EAT_EMO} ${esc(EAT_LABEL)}</button>`] : [])]).join('')}</div>
-    ${us.length ? `<p class="dsub">Your usual here</p><div class="lwrap">${us.map(e => `<button type="button" class="chip" data-buyadd="${e.k}" data-id="${e.id}" data-v="${esc(e.n)}">${esc(foodEmoOr(e))} ${esc(e.n)}</button>`).join('')}</div>` : ''}
-    ${list.length ? `<p class="dsub">On your shopping list</p><div class="lwrap">${list.map(r => `<button type="button" class="chip" data-buyadd="ingredients" data-id="${r.id}" data-v="${esc(titleOf(r))}">☐ ${esc(titleOf(r))}</button>`).join('')}</div>` : ''}
+    ${eatBoxHTML(D)}<div class="otiles buykinds" role="group" aria-label="Which list">${BUY_KINDS.filter(([x]) => x !== 'wishes').flatMap(([x, l]) => [optTile(`data-buyk="${x}"`, l, k === x, BUY_EMO[x]), ...(x === 'supplements' ? [optTile('data-buyk="eatout"', 'Food & drinks out', false, '🍹')] : [])]).join('')}</div>
+    ${us.length ? `<p class="dsub">Your usual here</p><div class="otiles">${us.map(e => optTile(`data-buyadd="${e.k}" data-id="${e.id}" data-v="${esc(e.n)}"`, e.n, false, foodEmoOr(e))).join('')}</div>` : ''}
+    ${list.length ? `<p class="dsub">On your shopping list</p><div class="otiles">${list.map(r => { const ph = photoOf(r); return optTile(`data-buyadd="ingredients" data-id="${r.id}" data-v="${esc(titleOf(r))}"`, titleOf(r), false, ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : foodEmo(titleOf(r))); }).join('')}</div>` : ''}
     ${rows ? `<div class="lrows">${rows}</div>` : `<p class="lnone">${aiOn('fill') ? 'Tap what you bought, type it in one line, or add a receipt photo and the night round reads it.' : 'Tap what you bought or type it in one line.'}</p>`}
     ${tot && items.length ? `<div class="buybar"><i style="width:${pct}%"></i></div><p class="lnone">${eur(sum)} of ${eur(tot)} has a product${tot - sum > 0.005 ? `, ${eur(tot - sum)} not split` : ''}. ${items.length > 1 ? '<button type="button" class="chip" data-buysplit>⚖️ Split evenly</button>' : ''}</p>` : ''}
     <div class="buyline"><input class="finp" type="search" data-buyq placeholder="${esc(`Type: 2 oat milk, spinach…`)}" value="${esc(D._buyq || '')}" autocomplete="off" aria-label="What you bought"><button type="button" class="btn small" data-buyline>Add</button></div>
