@@ -6,7 +6,7 @@ Object.assign((window.I18N_NL ||= {}), {
   '🧾 Receipt': '🧾 Kassabon', 'Receipt': 'Kassabon', 'Receipt photo': 'Foto van kassabon', 'Receipt · read': 'Kassabon · gelezen', 'Read now': 'Nu lezen', 'Reading…': 'Bezig met lezen…', 'Reading the receipt…': 'Kassabon wordt gelezen…',
   'Not read yet. The hourly round reads it, or read it now on your phone (no AI, a few seconds).': 'Nog niet gelezen. De uurronde leest hem, of lees hem nu op je telefoon (zonder AI, een paar seconden).',
   'Payment': 'Betaling', 'Other payment…': 'Andere betaling…', 'On the receipt': 'Op de bon', 'Later': 'Later', '✓ Link & put away': '✓ Koppelen en opbergen', 'Link & put away': 'Koppelen en opbergen', 'pick the payment': 'kies de betaling',
-  'read within the hour, or Read now': 'gelezen binnen het uur, of Nu lezen', '✓ Ticked off': '✓ Afgevinkt', 'On your list': 'Op je lijst', 'In your pantry': 'In je pantry', 'New': 'Nieuw', 'Deposit': 'Statiegeld',
+  'read within the hour, or Read now': 'gelezen binnen het uur, of Nu lezen', 'tap Read now': 'tik op Nu lezen', 'Not read yet. Read it now on your phone (no AI, a few seconds).': 'Nog niet gelezen. Lees hem nu op je telefoon (zonder AI, een paar seconden).', '✓ Ticked off': '✓ Afgevinkt', 'On your list': 'Op je lijst', 'In your pantry': 'In je voorraad', 'New': 'Nieuw', 'Deposit': 'Statiegeld',
   'No payment found around that day. Link it later from the payment.': 'Geen betaling gevonden rond die dag. Koppel hem later vanuit de betaling.', 'Which of your things': 'Welk product van jou',
   'Could not read it on the phone. The hourly round will read it.': 'Lezen op je telefoon lukte niet. De uurronde leest hem.',
   '✓ Ticked off in the store': '✓ Afgevinkt in de winkel',

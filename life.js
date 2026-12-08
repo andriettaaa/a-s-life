@@ -3570,7 +3570,7 @@ function inboxItems() {
     const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
     if (r.target === 'receipt') { const x = r.rcpt, c = x ? rcptTxCands(x)[0] : null;
       push({ key: `rc:${r.id}`, grp: 'buy', tab: 'buy', img: ph ? C.photoURL(ph) : '', icon: 'receipt', eyebrow: x ? 'Receipt · read' : 'Receipt', title: x ? `${x.shop || 'Receipt'}${x.total != null ? ' · ' + eur(x.total) : ''}` : 'Receipt photo',
-        sub: x ? [x.date && niceDate(x.date), c?.exact ? `matches your payment of ${eur(num(c.x.amount))}` : 'pick the payment'].filter(Boolean).join(' · ') : 'read within the hour, or Read now',
+        sub: x ? [x.date && niceDate(x.date), c?.exact ? `matches your payment of ${eur(num(c.x.amount))}` : 'pick the payment'].filter(Boolean).join(' · ') : (aiOn('inbox') ? 'read within the hour, or Read now' : 'tap Read now'),
         labels: ['Remove', 'Open', x ? 'Link & put away' : 'Read now'], ok: () => receiptSheet(r.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => receiptSheet(r.id) }); continue; }
     const own = ready ? ownMatch(r) : null;
     if (own) { push({ key: `own:${r.id}`, grp: 'own', tab: 'links', img: ph ? C.photoURL(ph) : '', was: own.photo ? C.photoURL(own.photo) : '', icon: 'hanger', eyebrow: 'Already in your closet', title: own.name || 'Your piece', sub: 'Add as an extra photo',
@@ -14087,7 +14087,7 @@ function receiptSheet(id) {
   const TAG = { ticked: ['✓ Ticked off', 'ok'], list: ['On your list', 'ok'], own: ['In your pantry', 'q'], new: ['New', 'new'], dep: ['Deposit', 'skip'] };
   const body = () => {
     init(); const x = rc();
-    if (!x) return `${ph ? `<img class="rc-ph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer">` : ''}<p class="lnone">${S.busy ? esc(S.busy) : 'Not read yet. The hourly round reads it, or read it now on your phone (no AI, a few seconds).'}</p>
+    if (!x) return `${ph ? `<img class="rc-ph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer">` : ''}<p class="lnone">${S.busy ? esc(S.busy) : (aiOn('inbox') ? 'Not read yet. The hourly round reads it, or read it now on your phone (no AI, a few seconds).' : 'Not read yet. Read it now on your phone (no AI, a few seconds).')}</p>
       <button type="button" class="btn primary rc-read" data-rcread ${S.busy ? 'disabled' : ''}>${S.busy ? 'Reading…' : 'Read now'}</button>`;
     const cs = rcptTxCands(x), sum = Math.round(x.lines.reduce((n, l) => n + (l.p || 0), 0) * 100) / 100;
     const opt = (l, i) => { const ids = [...new Set([l.id, ...(l.cands || [])].filter(Boolean))];
