@@ -24,7 +24,7 @@ The app has a step-by-step welcome that does this with you. Open the app link yo
 4. **Bring the sign-up email back to the app.** In Supabase open **Authentication › URL Configuration**. Paste the app link (the welcome shows it with a copy button) in **Site URL** and tap **Save changes**. Without this, the link in the confirmation email opens a page that does not exist.
 5. **Connect the app.** In Supabase open **Project Settings › Data API** and copy the **Project URL**. Then open **API Keys** and copy the **publishable** key (or the *anon public* key). Paste both in the welcome and tap **Connect**. Both values are safe to share: your data only opens for you once you are signed in.
 6. **Make your account.** Pick an email and a password (at least 8 characters) and tap **Create my account**. Open the email from Supabase, tap the link, come back and sign in.
-7. **Make it yours.** The first time you sign in, the app asks your name, which parts you want, your city (for the weather), your spending categories and your colours. Everything stays changeable in **Settings**.
+7. **Make it yours.** The first time you sign in, the app asks your name, which parts you want, your city (for the weather), your spending categories, your colours and how visual you want it: **Very visual** (big photos, emoji and rings), **Calm** (small photos, icons and bars) or **Simple** (text only, more on one screen). Each part can differ later, in **Settings › Look**. Everything stays changeable in **Settings**.
 
 On every other device: open the same link, tap **New here? Make your own A's Life**, skip to the last step and connect with the same Project URL and key, then sign in.
 
