@@ -759,3 +759,8 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 
 ## Out of stock and the shopping list (6 December 2026)
 - Out, almost out and used up after cooking only put her basics (staple) on the shopping list by themselves. Anything else stays off the list; a toast offers + List. She uses things up on purpose to try new products.
+
+## How visual (8 December 2026, pictures mk/visual q1 and q2)
+- Everyone chooses how visual the app is, in the welcome steps (with the colours) and in **Settings › Look › How visual**. Three levels: **Very visual** (as her app: big photo cards, photo tiles, emoji, rings), **Calm** (small photos beside the text, line icons instead of emoji, bars instead of rings) and **Simple** (text in tidy lists, no photos or emoji, numbers instead of rings, more on one screen).
+- One choice for the whole app, and each part (Closet, Kitchen, Body, Life, Finance, Home, Social) may differ ("As the app" or 1, 2, 3).
+- She has the choice too. Without a saved choice the app stays very visual, so her app does not change until she picks something.

@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="config.js"></script>
 <script src="lang.js"></script>
+<script src="visual.js"></script>
 <script src="lang/nl/shell.js"></script>
 <script src="lang/nl/closet.js"></script>
 <script src="lang/nl/kitchen.js"></script>
@@ -753,6 +754,12 @@ body.nvdragging { user-select: none; -webkit-user-select: none; }
 <link rel="stylesheet" href="rd-plan-inbox.css">
 <link rel="stylesheet" href="rd-shell.css">
 <link rel="stylesheet" href="rd-wishes.css">
+<link rel="stylesheet" href="rd-visual.css">
+<link rel="stylesheet" href="vis-closet.css">
+<link rel="stylesheet" href="vis-kitchen.css">
+<link rel="stylesheet" href="vis-life.css">
+<link rel="stylesheet" href="vis-money.css">
+<link rel="stylesheet" href="vis-home-social.css">
 </head>
 <body>
 <header class="top">
@@ -1125,6 +1132,16 @@ async function syncNow() {
 const LOOK_FONTS = { house: null, classic: 'Fraunces:opsz,wght@9..144,600;9..144,800', round: 'Nunito:wght@400;500;600;700;800', clean: 'Inter:wght@400;500;600;700;800', hand: 'Caveat:wght@600;700' };
 // this device can differ from the synced look: its own theme, motion and spacing (Settings › Look › Op deze …)
 const devLook = () => { try { return JSON.parse(localStorage.getItem('dev:look') || '{}') || {}; } catch { return {}; } };
+// how visual (Settings › Look, Dec 2026): very visual (her app), calm (small photos, icons, bars) or simple (text);
+// one choice for the app, each part may differ. No choice saved = very visual, so nothing changes until someone picks.
+const VISUAL = [['full', 'Very visual', 'photos, emoji, rings'], ['calm', 'Calm', 'small photos, icons, bars'], ['simple', 'Simple', 'text, more on one screen']];
+const VIS_PARTS = ['closet', 'plan', 'kitchen', 'money', 'home', 'social'];
+const visualOf = sec => { let l; try { l = S.prefs.look; } catch { } l = l || pref.get('look', {}); const by = l.visualBy || {}; return by[sec] || l.visual || 'full'; };
+function applyVisual() {
+  let sec = ''; try { sec = secOf(S.view); } catch { }
+  const v = visualOf(sec), r = document.documentElement;
+  if (v === 'full') r.removeAttribute('data-visual'); else r.setAttribute('data-visual', v);
+}
 function applyLook(look = pref.get('look', {})) {
   const dl = devLook(); look = { ...look, ...(dl.theme ? { theme: dl.theme } : {}) };
   document.documentElement.setAttribute('data-motion', dl.motion || 'lively'); document.documentElement.setAttribute('data-density', dl.density || (innerWidth >= 900 ? 'compact' : 'roomy'));
@@ -1133,6 +1150,7 @@ function applyLook(look = pref.get('look', {})) {
   set('font', look.font && look.font !== 'house' ? look.font : ''); set('size', look.size && look.size !== 'm' ? look.size : ''); set('compact', look.compact ? '1' : '');
   const fam = LOOK_FONTS[look.font];
   if (fam && !document.querySelector(`link[data-lookfont="${look.font}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.lookfont = look.font; l.href = `https://fonts.googleapis.com/css2?family=${fam}&display=swap`; document.head.appendChild(l); }
+  try { applyVisual(); } catch { }
   const dark = look.theme === 'dark' || (look.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.removeAttribute('media'); m.content = dark ? '#17110D' : '#F3EEE8'; });
 }
@@ -1567,7 +1585,7 @@ document.addEventListener('click', e => { const b = e.target.closest('nav [data-
 /* ---------- main render ---------- */
 function render() {
   if (UID) window.langSync?.(S.prefs); // a language chosen on another device
-  applyNames(); applyBrand(); try { wxPlace(); } catch { }
+  applyNames(); applyBrand(); try { wxPlace(); } catch { } try { applyVisual(); } catch { }
   const signedIn = !!UID;
   $('#tabsTop').hidden = $('#tabsBottom').hidden = !signedIn;
   if (!signedIn) $('#secBar').hidden = $('#subBar').hidden = $('#sub2Bar').hidden = true;
@@ -1764,7 +1782,7 @@ function wirePlace(root, onPick) {
 }
 function firstRun() {
   const parts = SECTIONS.filter(s => !['overview', 'settings', 'agenda'].includes(s.key));
-  const st = { step: 0, lang: window.LANG === 'nl' ? 'nl' : 'en', name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', place: null, cats: [], ai: false, aiHelpers: aiKeys() };
+  const st = { step: 0, lang: window.LANG === 'nl' ? 'nl' : 'en', name: '', app: '', hidden: [], theme: 'auto', accent: 'brown', visual: 'full', place: null, cats: [], ai: false, aiHelpers: aiKeys() };
   const all = [
     ['Make it yours', () => `<div class="field"><span class="lbl">Language</span>${langSeg(st.lang)}</div><p class="lnone">Welcome! A few small questions and you are in. You can change everything later in Settings.</p>
       <div class="field"><label for="fr-name">Your first name</label><input id="fr-name" type="text" autocomplete="given-name" value="${esc(st.name)}" placeholder="For the greeting on Today"></div>
@@ -1779,7 +1797,8 @@ function firstRun() {
     ['AI helpers', () => `<p class="lnone">${AI_INTRO}</p>${aiPickHTML(st.ai, st.aiHelpers)}${st.ai ? '<p class="lnone">Tap a helper to switch it off. You can change this later in Settings › You.</p>' : ''}`],
     ['Your look', () => `<p class="lnone">How should it look?</p>
       <div class="setgroup"><p class="dsub">Light or dark</p><div class="lookopts">${LOOK_OPTS.theme.map(o => `<button data-frlook="theme" data-v="${o[0]}" aria-pressed="${st.theme === o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
-      <div class="setgroup"><p class="dsub">Accent colour</p><div class="lookopts">${LOOK_OPTS.accent.map(o => `<button data-frlook="accent" data-v="${o[0]}" aria-pressed="${st.accent === o[0]}"><span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small></button>`).join('')}</div></div>`],
+      <div class="setgroup"><p class="dsub">Accent colour</p><div class="lookopts">${LOOK_OPTS.accent.map(o => `<button data-frlook="accent" data-v="${o[0]}" aria-pressed="${st.accent === o[0]}"><span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small></button>`).join('')}</div></div>
+      <div class="setgroup"><p class="dsub">How visual</p><div class="lookopts">${VISUAL.map(([v, l, h]) => `<button data-frlook="visual" data-v="${v}" aria-pressed="${st.visual === v}"><b>${l}</b><small>${h}</small></button>`).join('')}</div><p class="muted setsub">Each part can be different later, in Settings › Look.</p></div>`],
     ['Ready', () => `<p class="lnone">All set${st.name ? ', ' + esc(st.name) : ''}! A few ways to start:</p>
       <ul class="wlist"><li>☀️ <b>Today</b> shows your day: meals, drinks, routines and what is next.</li><li>➕ The <b>+</b> button adds anything: a recipe, an expense, a piece of clothing.</li><li>⚙️ <b>Settings</b> holds your menu, names, colours and notifications.</li><li>📚 Every tip in the app shows its sources.</li></ul>`]
   ];
@@ -3349,7 +3368,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v366';
+const APP_VERSION = 'hangtag-v367';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3365,18 +3384,26 @@ function lookPanel() {
     ${row('accent', 'Accent colour', o => `<span class="sw" style="background:${o[2]}"></span><small>${o[1]}</small>`)}
     ${row('font', 'Letters', o => `<span class="fs" style="font-family:${o[3]}">${o[1]}</span><small>${o[2]}</small>`)}
     ${row('size', 'Text size', o => `<b>${o[1]}</b><small>${o[2]}</small>`)}
+    ${visualGroup(L)}
     ${(() => { const dl = devLook(), dn = deviceName(), g = (k, title, opts, cur) => `<div class="setgroup"><p class="dsub">${title}</p><div class="lookopts">${opts.map(([v, l, h]) => `<button data-devlook="${k}" data-v="${v}" aria-pressed="${cur === v}"><b>${l}</b><small>${h}</small></button>`).join('')}</div></div>`;
       return `<div class="devlookbox"><p class="dsub">Only on this ${esc(dn)}</p>${g('theme', 'Light or dark', [['', 'As above', 'the same everywhere'], ['auto', 'Follows this device', 'light or dark'], ['light', 'Light', 'always'], ['dark', 'Dark', 'always']], dl.theme || '')}
         ${g('motion', 'Motion', [['calm', 'Calm', 'soft transitions'], ['lively', 'Lively', 'rings, springs, confetti'], ['buzz', 'Lively + vibration', 'where possible']], dl.motion || 'lively')}
         ${g('density', 'Spacing', [['compact', 'Compact', 'more on your screen'], ['roomy', 'Roomy', 'bigger tiles']], dl.density || (innerWidth >= 900 ? 'compact' : 'roomy'))}</div>`; })()}
     <div class="setrow"><label class="settog"><input type="checkbox" data-lookcompact ${L.compact ? 'checked' : ''}> <b>Compact closet</b></label><span class="muted setsub">More pieces and products per row, with smaller text under each tile.</span></div></section>`;
 }
+function visualGroup(L) {
+  const cur = L.visual || 'full', by = L.visualBy || {}, name = k => SECTIONS.find(s => s.key === k)?.label || k;
+  const parts = VIS_PARTS.filter(k => SECTIONS.some(s => s.key === k) && !(S.prefs.nav?.hidden || []).includes(k));
+  return `<div class="setgroup visgroup" id="set-visual"><p class="dsub">How visual</p><div class="lookopts">${VISUAL.map(([v, l, h]) => `<button data-look="visual" data-v="${v}" aria-pressed="${cur === v}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
+    <p class="muted setsub">A part can be different:</p><div class="visparts">${parts.map(k => `<div class="vispart"><b>${esc(name(k))}</b><div class="seg vispseg" role="group" aria-label="${esc(name(k))}">${[['', 'Same'], ...VISUAL.map(([v, l]) => [v, v === 'full' ? 'Visual' : l])].map(([v, l]) => `<button type="button" data-lookpart="${k}" data-v="${v}" aria-pressed="${(by[k] || '') === v}">${l}</button>`).join('')}</div></div>`).join('')}</div></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-lookpart]'); if (!b) return; const by = { ...((S.prefs.look || pref.get('look', {})).visualBy || {}) }; if (b.dataset.v) by[b.dataset.lookpart] = b.dataset.v; else delete by[b.dataset.lookpart]; saveLook({ visualBy: by }).then(() => render()); });
 async function saveLook(patch) {
   const look = { ...(S.prefs.look || pref.get('look', {})), ...patch };
   pref.set('look', look); applyLook(look);
   try { await DB.savePrefs({ look }); } catch (err) { saveErr(err, 'Saved on this device only. Try again to save it everywhere.'); }
 }
-document.addEventListener('click', e => { const b = e.target.closest?.('[data-look]'); if (b) saveLook({ [b.dataset.look]: b.dataset.v }); });
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-look]'); if (b) saveLook({ [b.dataset.look]: b.dataset.v }).then(() => { if (b.dataset.look === 'visual') render(); }); });
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-devlook]'); if (!b) return; const d = { ...devLook(), [b.dataset.devlook]: b.dataset.v }; if (!b.dataset.v) delete d[b.dataset.devlook]; try { localStorage.setItem('dev:look', JSON.stringify(d)); } catch {} applyLook(S.prefs.look || pref.get('look', {})); render(); });
 document.addEventListener('change', e => { if (e.target.matches?.('[data-lookcompact]')) saveLook({ compact: e.target.checked }); });
 document.addEventListener('click', async e => { if (!e.target.closest?.('[data-savename]')) return; const v = $('#set-name')?.value.trim() || ''; try { await DB.savePrefs({ name: v }); toast(v ? `Hi ${v}!` : 'Name removed'); } catch (err) { saveErr(err, 'Could not save. Try again.'); } });
