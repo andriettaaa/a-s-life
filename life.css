@@ -4201,3 +4201,14 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .dfavbtn { font-size: 18px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .dfavbtn[aria-pressed="true"] { background: #fff1dd; border-color: #c9893f; }
 .sbtick { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+/* every choice a tile with a coloured icon (her choice, 8 Dec 2026): forms, payments, status, also 2 to 4 options */
+.otiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.otile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 88px; padding: 10px 6px; border-radius: 16px; background: var(--card, #fffaf4); border: 1px solid var(--line); text-align: center; }
+.otile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.otile[aria-pressed="true"] { border: 2px solid var(--accent); padding: 9px 5px; background: color-mix(in srgb, var(--accent) 10%, var(--card, #fffaf4)); }
+.otic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; font-size: 22px; line-height: 1; overflow: hidden; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
+.otic img { width: 100%; height: 100%; object-fit: cover; } .otic img.olog { width: 70%; height: 70%; object-fit: contain; } .otic b { font-size: 17px; color: #6b4a33; font-family: var(--body); }
+.otl { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .otic { filter: saturate(.8) brightness(.85); } }
+:root[data-theme="dark"] .otic { filter: saturate(.8) brightness(.85); }
+.otiles.bstat { grid-template-columns: repeat(2, minmax(0, 1fr)); } .otiles.eatmodes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
