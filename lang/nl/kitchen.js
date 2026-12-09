@@ -207,3 +207,8 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^(-?€\s?[\d.,]+) saved with deals$/, '$1 bespaard met aanbiedingen']
   );
 })();
+
+// Cook mode (#343, #344)
+Object.assign((window.I18N_NL ||= {}), {
+  'This recipe has no ingredient list. Tap Next to start.': 'Dit recept heeft geen ingrediëntenlijst. Tik op Volgende om te beginnen.'
+});
