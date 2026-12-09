@@ -135,7 +135,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
-    [/^Step (\d+) of (\d+)$/, 'Stap $1 van $2'], [/^Start (.+) timer$/, 'Start timer $1'],
+    [/^Step (\d+) of (\d+)$/, 'Stap $1 van $2'], [/^Next · Step (\d+)$/, 'Hierna · stap $1'], [/^Start (.+) timer$/, 'Start timer $1'],
     [/^(.+) · leftover$/, '$1 · restje'], [/^(\d+)% left$/, 'nog $1%'], [/^🍽️ 🥤 In your food log and drinks$/, '🍽️ 🥤 In je eten en drinken'], [/^\+ New: (.+)$/, '+ Nieuw: $1'], [/^matches your payment of (.+)$/, 'past bij je betaling van $1'], [/^🧾 (\d+) things? (linked and )?put away$/, (_, n, l) => `🧾 ${n} ${n === '1' ? 'ding' : 'dingen'} ${l ? 'gekoppeld en ' : ''}opgeborgen`], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     [/^⭐ (.+) is a favourite for (.+)$/, '⭐ $1 is een favoriet voor $2'], [/^Make this a favourite for (.+)$/, 'Maak dit een favoriet voor $1'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
