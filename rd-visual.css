@@ -62,3 +62,13 @@
   :root[data-visual] .kx-r { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 16px; align-items: start; }
   :root[data-visual] .kx-r > .rd-lab { grid-column: 1 / -1; }
 }
+
+/* Settings › Look › How visual: the three choices and the part rows fill the width. */
+#set-visual .lookopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#set-visual .lookopts button { width: 100%; }
+@media (max-width: 560px) {
+  .vispart { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 6px; }
+  #set-visual .lookopts { grid-template-columns: minmax(0, 1fr); }
+  .vispart .vispseg { width: 100% !important; max-width: none !important; display: flex !important; }
+  .vispart .vispseg button { flex: 1 1 0; }
+}
