@@ -10,3 +10,47 @@
 .vispseg { display: flex; margin: 0; }
 .vispseg button { min-width: 0; padding: 6px 10px; font-size: .86em; }
 @media (min-width: 900px) { .visparts { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+
+/* ── Calm and Simple: shared rules. Very visual (no data-visual) is untouched. ── */
+
+/* Photo tiles become rows: a small photo (Calm) or text only (Simple). */
+:root[data-visual] :is(.grid, .lgrid):has(> :is(.card, .lcard, .lcw) > :is(.stage, .lph, .lcard)) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; gap: 8px !important; }
+:root[data-visual] :is(.card, .lcard):has(> :is(.stage, .lph)) { flex-direction: row; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; min-height: 0; aspect-ratio: auto; height: auto; text-align: left; position: relative; }
+:root[data-visual] :is(.card, .lcard) > :is(.stage, .lph) { flex: none; width: 52px; height: 64px; min-height: 0; aspect-ratio: auto; border-radius: 10px; overflow: hidden; padding: 0; margin: 0; }
+:root[data-visual] :is(.card, .lcard) > :is(.stage, .lph) img { width: 100%; height: 100%; object-fit: cover; padding: 0; }
+:root[data-visual] :is(.card, .lcard) > :is(.stage, .lph) .lemofill { font-size: 22px; }
+:root[data-visual] :is(.card, .lcard) > :is(.stage, .lph) .lemofill .ico { width: 22px; height: 22px; }
+:root[data-visual] :is(.card, .lcard):has(> :is(.stage, .lph)) > .meta { flex: 1; min-width: 0; padding: 0; text-align: left; }
+:root[data-visual] :is(.card, .lcard):has(> :is(.stage, .lph)) .cfav { position: static; margin-left: auto; order: 3; flex: none; }
+:root[data-visual] .lcw { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-items: stretch; }
+:root[data-visual] .lcw > .lcard { flex: 1 1 180px; width: auto; }
+:root[data-visual] .card:has(> .stage) > .meta { display: grid !important; position: static !important; opacity: 1 !important; transform: none !important; background: none !important; font-size: inherit !important; }
+:root[data-visual] .card:has(> .stage) :is(.wearb, .wearbar) { position: static !important; opacity: 1 !important; transform: none !important; }
+
+/* Hero cards: no big photo, less height. */
+:root[data-visual] :is(.kx-hero, .rds-hero) > img { display: none; }
+:root[data-visual] :is(.kx-hero, .rds-hero) { min-height: 0; height: auto; }
+:root[data-visual] .kx-hov { padding-top: 18px; background: none; }
+:root[data-visual="calm"] .kx-hemo { position: absolute; top: 14px; right: 14px; left: auto; bottom: auto; inset: 14px 14px auto auto; width: 40px; height: 40px; font-size: 24px; opacity: .9; }
+:root[data-visual="calm"] .kx-hemo .ico { width: 28px; height: 28px; }
+:root[data-visual="simple"] .kx-hemo { display: none; }
+:root[data-visual] .rds-ov { background: none; }
+:root[data-visual] .kx-hero { background: linear-gradient(135deg, var(--rd-hero-a, #6b4a3c), var(--rd-hero-b, #a77b5f)); }
+
+/* Calm: rings become a thin bar under the icon. */
+:root[data-visual="calm"] .ring { border-radius: 12px; background: color-mix(in srgb, var(--line) 55%, transparent); position: relative; overflow: hidden; }
+:root[data-visual="calm"] .ring::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--p); background: var(--accent); border-radius: 0 4px 4px 0; }
+:root[data-visual="calm"] .ring.bd-ring::before { inset: 0; border-radius: 12px; background: var(--surface-2, var(--surface)); }
+:root[data-visual="calm"] .ring > b { background: none; }
+
+/* Simple: photos and decoration go, everything is plain text on one screen. */
+:root[data-visual="simple"] :is(.card, .lcard) > :is(.stage, .lph) { display: none; }
+:root[data-visual="simple"] :is(.card, .lcard):has(> :is(.stage, .lph)) { padding: 12px 14px; }
+:root[data-visual="simple"] :is(.grid, .lgrid):has(> :is(.card, .lcard) > :is(.stage, .lph)) { gap: 6px; }
+:root[data-visual="simple"] :is(.rd-hero, .kx-hero, .mixhero, .rds-hero) { background: var(--surface) !important; color: var(--ink) !important; box-shadow: var(--shadow); border: 1px solid var(--line); }
+:root[data-visual="simple"] :is(.rd-hero, .kx-hero, .mixhero, .rds-hero) :is(h2, h3, h4, p, small, b, strong, span, .rd-t, .mnbig, .mnlink, a, [class*="ttl"]) { color: inherit !important; text-shadow: none !important; }
+:root[data-visual="simple"] :is(.rd-hero, .kx-hero, .mixhero, .rds-hero) :is(button:not([class*="ttl"]), .btn) { color: var(--ink) !important; background: var(--surface-2, var(--line)) !important; border-color: var(--line) !important; }
+:root[data-visual="simple"] .ring { background: none; width: auto; height: auto; }
+:root[data-visual="simple"] .ring::before { display: none; }
+:root[data-visual="simple"] .ring > b, :root[data-visual="simple"] .ring > svg { display: none; }
+:root[data-visual="simple"] .lemofill, :root[data-visual="simple"] .emot { display: none; }
