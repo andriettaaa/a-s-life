@@ -54,3 +54,11 @@
 :root[data-visual="simple"] .ring::before { display: none; }
 :root[data-visual="simple"] .ring > b, :root[data-visual="simple"] .ring > svg { display: none; }
 :root[data-visual="simple"] .lemofill, :root[data-visual="simple"] .emot { display: none; }
+
+/* Kitchen Today: without the big photo the hero no longer needs its own column. */
+:root[data-visual] .kx-grid { grid-template-columns: minmax(0, 1fr); }
+:root[data-visual] .kx-hero { flex: none; }
+@media (min-width: 900px) {
+  :root[data-visual] .kx-r { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 16px; align-items: start; }
+  :root[data-visual] .kx-r > .rd-lab { grid-column: 1 / -1; }
+}

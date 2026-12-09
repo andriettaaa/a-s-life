@@ -271,3 +271,21 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^until your stop date (.+)$/, 'tot je stopdatum $1']
   );
 })();
+
+// Running low, food log and drinks (#341)
+Object.assign((window.I18N_NL ||= {}), {
+  'Add to my food log': 'Zet in mijn eetlog',
+  'Added to your food log': 'Staat in je eetlog',
+  'On the running low list': 'Staat op de bijna-op-lijst',
+  'On the running low list: the weekly task looks for deals': 'Staat op de bijna-op-lijst: de wekelijkse taak zoekt aanbiedingen',
+  'On your running low list.': 'Staat op je bijna-op-lijst.',
+  'Running low?': 'Bijna op?',
+  'Taken off the running low list': 'Van de bijna-op-lijst gehaald',
+  'Tap what you ate, or type it first.': 'Tik aan wat je at, of typ het eerst.',
+  'Tap when it is almost empty, and it goes on your running low list.': 'Tik als het bijna leeg is, dan komt het op je bijna-op-lijst.',
+  'Tap when it is almost empty, and the weekly task looks for deals.': 'Tik als het bijna leeg is, dan zoekt de wekelijkse taak aanbiedingen.',
+  'The weekly task looks for deals on this.': 'De wekelijkse taak zoekt hier aanbiedingen voor.',
+  'On your shopping list': 'Op je boodschappenlijst',
+  'Unopened in stock:': 'Ongeopend op voorraad:',
+  'Your usual here': 'Wat je hier meestal neemt'
+});
