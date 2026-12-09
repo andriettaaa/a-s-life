@@ -10,6 +10,10 @@ Object.assign((window.I18N_NL ||= {}), {
   'No payment found around that day. Link it later from the payment.': 'Geen betaling gevonden rond die dag. Koppel hem later vanuit de betaling.', 'Which of your things': 'Welk product van jou',
   'Could not read it on the phone. The hourly round will read it.': 'Lezen op je telefoon lukte niet. De uurronde leest hem.',
   '✓ Ticked off in the store': '✓ Afgevinkt in de winkel',
+  'Ate': 'Gegeten', 'Drank': 'Gedronken', 'What did you drink?': 'Wat dronk je?', 'Counts in your drinks: caffeine, alcohol and water.': 'Telt mee in je drinken: cafeïne, alcohol en water.', 'Tap what you drank.': 'Tik aan wat je dronk.',
+  'Tap what you drank first.': 'Tik eerst aan wat je dronk.', 'Add to my drinks': 'Toevoegen aan mijn drinken', 'Add to food log and drinks': 'Toevoegen aan eten en drinken', '🥤 In your drinks': '🥤 In je drinken',
+  'Food & drinks on the go': 'Eten en drinken onderweg', 'what did you have?': 'wat had je?', 'Food & drinks out': 'Eten en drinken buiten de deur', 'Not open yet': 'Nog niet open', 'Running low': 'Bijna op',
+  'Iced coffee': 'IJskoffie', 'Cocktail': 'Cocktail', 'Wine': 'Wijn', 'Beer': 'Bier', 'Soft drink': 'Frisdrank', 'Mocktail': 'Mocktail', 'Sparkling water': 'Bruiswater', 'Matcha': 'Matcha', 'Smoothie': 'Smoothie',
   'Your own, so it keeps its pack and shop. The app remembers your answer.': 'Je eigen product, zodat de maat en winkel kloppen. De app onthoudt je antwoord.', 'Something new': 'Iets nieuws', 'already on your list': 'staat al op je lijst',
   'Favourite brands or kinds': 'Favoriete merken of soorten', '⭐ Your favourite': '⭐ Je favoriet', 'Not a favourite any more': 'Geen favoriet meer',
   "What did you get? Untick what you didn't": 'Wat heb je gekocht? Vink uit wat je niet hebt', 'Select all': 'Alles selecteren', 'Select none': 'Niets selecteren', 'Pack size': 'Verpakking', 'Other: 750 g, 2 nets…': 'Anders: 750 g, 2 netjes…',
@@ -130,7 +134,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
-    [/^(.+) · leftover$/, '$1 · restje'], [/^\+ New: (.+)$/, '+ Nieuw: $1'], [/^matches your payment of (.+)$/, 'past bij je betaling van $1'], [/^🧾 (\d+) things? (linked and )?put away$/, (_, n, l) => `🧾 ${n} ${n === '1' ? 'ding' : 'dingen'} ${l ? 'gekoppeld en ' : ''}opgeborgen`], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
+    [/^(.+) · leftover$/, '$1 · restje'], [/^(\d+)% left$/, 'nog $1%'], [/^🍽️ 🥤 In your food log and drinks$/, '🍽️ 🥤 In je eten en drinken'], [/^\+ New: (.+)$/, '+ Nieuw: $1'], [/^matches your payment of (.+)$/, 'past bij je betaling van $1'], [/^🧾 (\d+) things? (linked and )?put away$/, (_, n, l) => `🧾 ${n} ${n === '1' ? 'ding' : 'dingen'} ${l ? 'gekoppeld en ' : ''}opgeborgen`], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     [/^⭐ (.+) is a favourite for (.+)$/, '⭐ $1 is een favoriet voor $2'], [/^Make this a favourite for (.+)$/, 'Maak dit een favoriet voor $1'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
     [/^([\d.,]+) of ([\d.,]+)$/, '$1 van $2'],
