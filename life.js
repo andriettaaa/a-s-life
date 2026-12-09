@@ -9504,7 +9504,7 @@ function cookMode(r, f = 1) {
       // tick off what is in the pan (her mix of B and C, 9 Dec 2026): the step on one side, on a wide screen the photo and the list on the other
       const list = need.length ? `<div class="ckneed"><p class="dsub">For this step</p>${need.map(k => `<label class="ckin"><input type="checkbox" data-inpot="${k}" ${inPot.has(k) ? 'checked' : ''}>${amt(pr.lines[k])}</label>`).join('')}</div>` : '';
       body = `<div class="ckmain"><p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
-        ${tm.length ? `<div class="cktms">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)} timer</button>`).join('')}</div>` : ''}${list}</div>
+        ${tm.length ? `<div class="cktms">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)} timer</button>`).join('')}</div>` : ''}${list}${steps[i] ? `<button type="button" class="cknx" data-cknext><small>Next · Step ${i + 1}</small><span>${esc(steps[i])}</span></button>` : ''}</div>
         ${phURL ? `<div class="ckside"><img class="ckph" src="${esc(phURL)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}`;
     } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2><p class="muted">Save it, then tap what is used up in your pantry, what happens to the leftovers and how it was.</p>
       <div class="dbtns"><button class="btn primary" data-ckdone>Save: I made this</button><button class="btn" data-ckclose>Just close</button></div>`;
