@@ -386,7 +386,7 @@ function leftovers(recs: Rec[], today: string) {
   const l = recs.filter(r => r.kind === 'ingredients' && r.loPart && r.stock && r.location !== 'Vriezer' && r.expires === today);
   if (!l.length) return null;
   const names = l.map(r => String(r.name || '').toLowerCase()).filter(Boolean).join(', ');
-  return { title: L('🥡 Leftovers to use today', '🥡 Restjes voor vandaag'), body: L(`${names}. Build a plate with ${l.length === 1 ? 'it' : 'them'} tonight.`, `${names}. Maak er vanavond een bord mee via Build a plate.`), url: './#kitchen/today', tag: 'leftovers' };
+  return { title: L('🥡 Leftovers to use today', '🥡 Restjes voor vandaag'), body: L(`${names}. Build a plate with ${l.length === 1 ? 'it' : 'them'} tonight.`, `${names}. Stel er vanavond een bord mee samen.`), url: './#kitchen/today', tag: 'leftovers' };
 }
 // Sundays: what has been in the freezer for 3 months or more
 function freezer(recs: Rec[], today: string) {

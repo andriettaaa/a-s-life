@@ -3,6 +3,10 @@
    several pieces: translate each piece. Patterns for text with numbers or names go in I18N_NL_RX as [/regex/, 'replacement'].
    Find what is missing: open ?demo in Dutch and run I18N_MISSING() in the console. */
 Object.assign((window.I18N_NL ||= {}), {
+  // how visual (Settings › Look)
+  'How visual': 'Hoe visueel', 'Very visual': 'Heel visueel', 'Calm': 'Rustig', 'Simple': 'Simpel', 'Visual': 'Visueel', 'Same': 'Zelfde',
+  'photos, emoji, rings': "foto's, emoji, ringen", 'small photos, icons, bars': "kleine foto's, iconen, balkjes", 'text, more on one screen': 'tekst, meer op één scherm',
+  'A part can be different:': 'Een onderdeel mag anders:', 'Each part can be different later, in Settings › Look.': 'Later kun je per onderdeel iets anders kiezen, in Instellingen › Look.',
   'Disconnect this device from your project? Your data stays safe in your own Supabase.': 'Dit apparaat loskoppelen van je project? Je gegevens blijven veilig in je eigen Supabase.',
   // menu and parts
   'Today': 'Vandaag', 'Calendar': 'Agenda', 'Closet': 'Kast', 'Settings': 'Instellingen', 'Life': 'Leven', 'Kitchen': 'Keuken', 'Finance': 'Financiën', 'Home': 'Huis', 'Social': 'Social',
