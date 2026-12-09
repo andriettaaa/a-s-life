@@ -3559,7 +3559,7 @@ function inboxItems() {
       labels: ['No', 'Open', 'Put away'], fine: { id: x.id, patch: { shopAsked: true } }, ok: () => shopBack({ tx: L.byId[x.id] }), no: () => save(L.byId[x.id], { shopAsked: true }), edit: () => openEditor('ftx', x.id) }); }
     for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x), dr = DRINK_PLACE.test(x.name || ''); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: dr ? 'cup' : 'spoon', eyebrow: 'Food & drinks on the go',
       title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you have?'}`,
-      labels: ['Skip', 'Pick', u ? u.w : 'Pick'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
+      labels: ['Skip', u ? 'Other' : '', u ? u.w : 'What did I have?'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
     for (const r of returnList().filter(r => !r.returned && r.returnBy <= addDays(t, 7))) push({ key: `ret:${r.id}`, grp: 'buy', tab: 'buy', icon: 'undo', eyebrow: 'Return',
       title: relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name || 'Purchase', sub: `Return by ${shortDate(r.returnBy)} · ${relDay(r.returnBy)}`,
       labels: ['Keep it', 'Open', 'Returned'], ok: () => retDone(r.id), no: () => save(L.byId[r.id], { kept: true }), edit: () => openEditor('ftx', r.id) });
@@ -3616,7 +3616,7 @@ function inboxPage(host) {
     return `<section class="rd-hero ibhero"><div class="ibhstage${pics.length > 1 ? ' two' : ''}${pics.length ? '' : ' noimg'}">${pics.length > 1 ? `<figure><img referrerpolicy="no-referrer" src="${esc(x.was)}" alt="" loading="lazy"><figcaption>Yours now</figcaption></figure><figure><img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy"><figcaption>New</figcaption></figure>`
       : pics.length ? `${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Open the link">` : ''}<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" onerror="this.closest('.ibhstage').classList.add('noimg');this.remove()">${x.url ? '</a>' : ''}` : ''}<span class="ibbig">${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span></div>
       <div class="ibhbody"><small>${esc(x.eyebrow || '')}</small><h3>${esc(x.title)}</h3>${x.sub ? `<p>${esc(x.sub)}</p>` : ''}
-      <div class="ibhbtns"><button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button><button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button><button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
+      <div class="ibhbtns"><button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>${x.labels[1] ? `<button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button>` : ''}<button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
   // what the old inbox page had stays below: add a link, older links and what was sorted lately
   const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6), old = recs('winbox').filter(r => r.status !== 'Done'), kept = recs('inbox').filter(r => r.status === 'Kept').length;
   const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Drop screenshots</span></p><button type="button" class="rd-card ibdrop" data-dropshots>${svg(P.image || IC.image || P.inbox)}<span><b>Drop or pick screenshots</b><small>Clothes, recipes, products, orders, appointments. The app sorts them here for you to check.</small></span></button></div><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
@@ -8415,12 +8415,12 @@ const CARE_PARTS = [
 const careLive = () => recs('beauty').concat(recs('supplements')).filter(b => !b.finished && !b.wish && !b.archived);
 const carePic = b => photoOf(b) || b.photo || '';
 // a routine's steps as chips: its own steps, then what joined it (skincare, supplements, chores)
-const careSteps = x => [...(x.steps || []).map(r => ({ id: 's:' + r.id, name: r.name || 'Step', done: routineDone(r) })),
+const careSteps = x => [...(x.steps || []).map(r => ({ id: 's:' + r.id, name: rtStepName(x, r), done: routineDone(r) })),
   ...(x.extras || []).map(e => ({ id: 'x:' + e.key, name: String(e.name || 'Step').replace(/^[^\p{L}\d]+/u, ''), done: !!e.done }))];
 async function careStep(key, sid) {
   const x = L.dpMap?.[key]; if (!x) return; const before = dayStats();
   try {
-    if (sid.startsWith('s:')) { const r = L.byId[sid.slice(2)]; if (r) await toggleDay(r); }
+    if (sid.startsWith('s:')) { const r = L.byId[sid.slice(2)]; if (r) { await toggleDay(r); if (x.linked?.[r.id]) await linkSync(r, x.linked[r.id]); } }
     else { const e = (x.extras || []).find(y => 'x:' + y.key === sid); if (!e) return;
       if (e.toggle) await e.toggle(); else { const d = today(), on = new Set(dpState(d).done || []); on.has(e.key) ? on.delete(e.key) : on.add(e.key); await dpSave(d, { done: [...on] }); } }
   } catch (err) { failed(err); return; }
@@ -9462,6 +9462,19 @@ function recipeBeforeSave(out) {
 }
 // the words that name an ingredient, to find it back in a step
 const lineWords = l => norm(l).replace(/[\d½⅓⅔¼¾⅛.,/()–-]+/g, ' ').split(/\s+/).filter(w => w.length > 3 && !/^(gram|grams|cups?|tbsp|tsp|tablespoons?|teaspoons?|eetlepels?|theelepels?|ounces?|pound|pinch|snufje|handful|handje|stuks?|blik|teentjes?|cloves?|large|small|grote|kleine|fresh|verse|chopped|gehakt|finely|fijn|sliced|optional|ongeveer|about|plus|more|extra|taste|naar|smaak)$/.test(w));
+// which ingredient lines a step uses: the specific words count (garam masala, not powder), and one line per ingredient
+const GENERIC_W = /^(powder|poeder|paste|pasta|sauce|saus|oil|olie|juice|water|leaves|blaadjes|seeds|zaden|ground|gemalen|dried|gedroogde?|whole|hele|red|rode?|green|groene?|white|witte?|black|zwarte?|yellow|gele?|light|dark|sweet|zoete?|salted|unsalted)$/;
+const lineKey = l => { const w = lineWords(String(l).split(/[,(]/)[0]), sp = w.filter(x => !GENERIC_W.test(x)); return { w: sp.length ? sp : w, head: (sp.length ? sp : w).slice(-1)[0] || '' }; };
+function stepNeeds(lines, steps) {
+  const used = new Set();
+  return steps.map(st => {
+    const low = norm(st), hits = lines.map((l, k) => ({ l, k, ...lineKey(l) })).filter(x => x.w.length && x.w.filter(w => low.includes(w)).length >= Math.ceil(x.w.length / 2));
+    const byHead = new Map(); for (const h of hits) { const cur = byHead.get(h.head); if (!cur || (used.has(cur.k) && !used.has(h.k))) byHead.set(h.head, h); }
+    const out = [...byHead.values()].sort((a, b) => a.k - b.k); out.forEach(x => used.add(x.k)); return out.map(x => x.k);
+  });
+}
+// "2 tsp red chilli powder" -> ["2 tsp", "red chilli powder"], so the amount can stand on the right
+const splitLine = l => { const m = String(l).match(/^\s*((?:\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])(?:\s*[-–]\s*(?:\d+(?:[.,]\d+)?|[½⅓⅔¼¾⅛]))?\s*(?:g|gr|gram|grams|kg|ml|cl|dl|l|liter|el|tl|tbsp|tsp|tablespoons?|teaspoons?|eetlepels?|theelepels?|cups?|kopjes?|oz|lb|pinch|snufje|stuks?|blikjes?|blik|teentjes?|cloves?|handful|handje|bosje|zakje|plakjes?|slices?)?\.?)\s+(.+)$/i); return m ? [m[1].trim(), m[2].trim()] : ['', String(l).trim()]; };
 // "10 minutes", "5-7 min", "1 uur", "30 seconden" in a step become timers
 function stepTimers(step) {
   const out = [], re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to|tot)\s*(\d+(?:[.,]\d+)?))?\s*(hours?|hrs?|uur|minutes?|minuten|minuut|mins?|seconds?|seconden|secs?)\b/gi;
@@ -9479,20 +9492,25 @@ function cookMode(r, f = 1) {
   const beep = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g); g.connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + .2); }); } catch {} navigator.vibrate?.([300, 150, 300]); };
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const total = steps.length + 2; // get ready, the steps, done
+  const needs = stepNeeds(pr.lines, steps), inPot = new Set(), ph = photoOf(r), phURL = ph ? C.photoURL(ph) : '';
+  const amt = l => { const [q, n] = splitLine(scaleLine(l, f)); return `<span class="ckn">${esc(n)}</span>${q ? `<b class="ckq">${esc(q)}</b>` : ''}`; };
   const draw = () => {
     const now = Date.now();
     const bar = timers.length ? `<div class="cktimers">${timers.map((t, k) => { const left = Math.max(0, (t.end - now) / 1000); return `<button class="cktimer ${left ? '' : 'done'}" data-tstop="${k}" aria-label="Timer ${esc(t.label)}, tap to stop">${svg(P.clock)}<b>${left ? mmss(left) : 'Done'}</b><span>step ${t.step}</span></button>`; }).join('')}</div>` : '';
     let body;
-    if (i === 0) body = `<p class="ckkick">Get ready</p><h2>${esc(r.name || 'Recipe')}</h2>${pr.lines.length ? `<p class="muted">Put everything out and tick it off.</p><div class="ckchecks">${pr.lines.map((l, k) => `<label class="ckcheck"><input type="checkbox" data-got="${k}" ${got.has(k) ? 'checked' : ''}><span>${esc(scaleLine(l, f))}</span></label>`).join('')}</div>` : '<p class="muted">This recipe has no ingredient list. Tap Next to start.</p>'}`;
+    if (i === 0) body = `<p class="ckkick">Get ready</p><h2>${esc(r.name || 'Recipe')}</h2>${pr.lines.length ? `<p class="muted">Put everything out and tick it off.</p><div class="ckchecks">${pr.lines.map((l, k) => `<label class="ckcheck"><input type="checkbox" data-got="${k}" ${got.has(k) ? 'checked' : ''}>${amt(l)}</label>`).join('')}</div>` : '<p class="muted">This recipe has no ingredient list. Tap Next to start.</p>'}`;
     else if (i <= steps.length) {
-      const st = steps[i - 1], low = norm(st), need = pr.lines.filter(l => lineWords(l).some(w => low.includes(w))), tm = stepTimers(st);
-      body = `<p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
-        ${need.length ? `<div class="ckneed"><p class="dsub">For this step</p><ul>${need.map(l => `<li>${esc(scaleLine(l, f))}</li>`).join('')}</ul></div>` : ''}
-        ${tm.length ? `<div class="dbtns">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)}</button>`).join('')}</div>` : ''}`;
+      const st = steps[i - 1], need = needs[i - 1], tm = stepTimers(st);
+      // tick off what is in the pan (her mix of B and C, 9 Dec 2026): the step on one side, on a wide screen the photo and the list on the other
+      const list = need.length ? `<div class="ckneed"><p class="dsub">For this step</p>${need.map(k => `<label class="ckin"><input type="checkbox" data-inpot="${k}" ${inPot.has(k) ? 'checked' : ''}>${amt(pr.lines[k])}</label>`).join('')}</div>` : '';
+      body = `<div class="ckmain"><p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
+        ${tm.length ? `<div class="cktms">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)} timer</button>`).join('')}</div>` : ''}${list}${steps[i] ? `<button type="button" class="cknx" data-cknext><small>Next · Step ${i + 1}</small><span>${esc(steps[i])}</span></button>` : ''}</div>
+        ${phURL ? `<div class="ckside"><img class="ckph" src="${esc(phURL)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}`;
     } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2><p class="muted">Save it, then tap what is used up in your pantry, what happens to the leftovers and how it was.</p>
       <div class="dbtns"><button class="btn primary" data-ckdone>Save: I made this</button><button class="btn" data-ckclose>Just close</button></div>`;
-    el.innerHTML = `<div class="ckbar"><button class="iconbtn" data-ckclose aria-label="Close cook mode">${svg(P.x)}</button><div class="ckdots" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i class="${k === i ? 'on' : k < i ? 'past' : ''}"></i>`).join('')}</div></div>${bar}<div class="ckbody">${body}</div>
-      <div class="cknav"><button class="btn" data-ckprev ${i ? '' : 'disabled'}>Back</button><div class="spacer"></div>${i < total - 1 ? `<button class="btn primary" data-cknext>${i === 0 ? 'Start' : i === steps.length ? 'Finish' : 'Next'}</button>` : ''}</div>`;
+    // one segment per step (Get ready and Done have none), so "Step 1 of 7" lights the first of seven
+    el.innerHTML = `<div class="ckbar"><button class="iconbtn" data-ckclose aria-label="Close cook mode">${svg(P.x)}</button>${phURL ? `<img class="ckthumb" src="${esc(phURL)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<div class="ckhead"><b>${esc(r.name || 'Recipe')}</b><div class="ckdots" aria-hidden="true">${steps.map((_, k) => `<i class="${k === i - 1 ? 'on' : k < i - 1 ? 'past' : ''}"></i>`).join('')}</div></div></div>${bar}<div class="ckbody${i && i <= steps.length ? ' isstep' : ''}">${body}</div>
+      <div class="cknav">${i ? `<button class="btn ckback" data-ckprev aria-label="Back">‹</button>` : ''}${i < total - 1 ? `<button class="btn primary cknext" data-cknext>${i === 0 ? 'Start cooking' : i === steps.length ? 'Finish ›' : 'Next step ›'}</button>` : ''}</div>`;
   };
   const close = () => { clearInterval(tick); try { lock?.release(); } catch {} document.removeEventListener('visibilitychange', onVis); document.documentElement.classList.remove('cooking'); el.remove(); };
   const go = d => { i = Math.max(0, Math.min(total - 1, i + d)); draw(); el.querySelector('.ckbody')?.scrollTo(0, 0); };
@@ -9510,7 +9528,7 @@ function cookMode(r, f = 1) {
       try { await cooked(L.byId[r.id] || r); } catch (err) { failed(err); }
     }
   });
-  el.addEventListener('change', e => { const g = e.target.closest('[data-got]'); if (g) g.checked ? got.add(+g.dataset.got) : got.delete(+g.dataset.got); });
+  el.addEventListener('change', e => { const g = e.target.closest('[data-got]'); if (g) g.checked ? got.add(+g.dataset.got) : got.delete(+g.dataset.got); const p = e.target.closest('[data-inpot]'); if (p) p.checked ? inPot.add(+p.dataset.inpot) : inPot.delete(+p.dataset.inpot); });
   let x0 = null; el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
   el.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60 && !e.target.closest('input, .cktimers')) go(dx < 0 ? 1 : -1); });
   el.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'Escape') close(); });
@@ -16953,11 +16971,18 @@ function dayPlan(d = today()) {
     { const tm = eve ? 'PM' : 'AM', sl = supsAt(tm); if (sl.length) { const open = () => sl.filter(sp => !isTaken(sp, tm)); extras.push({ key: 'sup:' + tm, name: `💊 Supplements${sl.length > 1 ? ` (${sl.length})` : ''}`, done: !open().length,
       toggle: async () => { const o = open(); for (const sp of o.length ? o : sl) await toggleSupp(sp.id, tm); } }); } }
     if (!steps.length && !extras.length) continue;
+    const incl = extras.map(e => e.key.startsWith('skin') ? 'skincare' : e.key.startsWith('sup') ? 'supplements' : 'oil');
+    // her own step that means the same as skincare or supplements (Skincare, Take vitamins) holds it: one step, not two (her choice, 9 Dec 2026)
+    const linked = {};
+    for (const e of extras.slice()) { const want = e.key.startsWith('skin') ? /\bskin ?care\b|huidverzorging/ : e.key.startsWith('sup') ? /\bvitamins\b/ : null; if (!want) continue;
+      const r = steps.find(s => !linked[s.id] && want.test(dayCanon(s.name))); if (!r) continue;
+      linked[r.id] = e; e.count = e.key.startsWith('skin') ? (slotOn(d, eve) || []).length : supsAt(eve ? 'PM' : 'AM').length; extras.splice(extras.indexOf(e), 1); }
     const n = steps.filter(routineDone).length + extras.filter(e => e.done).length, all = steps.length + extras.length;
-    add({ key: 'routine:' + k, min, label, sub: `${n} of ${all}${extras.length ? ' · incl. ' + extras.map(e => e.key.startsWith('skin') ? 'skincare' : e.key.startsWith('sup') ? 'supplements' : 'oil').join(', ') : ''}`, prog: n / all, done: n === all, type: 'routine', steps, extras, act: async () => {
+    add({ key: 'routine:' + k, min, label, sub: `${n} of ${all}${incl.length ? ' · incl. ' + incl.join(', ') : ''}`, prog: n / all, done: n === all, type: 'routine', steps, extras, linked, act: async () => {
       const open = steps.filter(r => !routineDone(r)), openX = extras.filter(e => !e.done), keyed = l => l.filter(e => !e.toggle);
-      if (!open.length && !openX.length) { for (const r of steps) await toggleDay(r); for (const e of extras.filter(e => e.toggle)) await e.toggle(); if (keyed(extras).length) await dpSave(d, { done: [...ticked].filter(x => !extras.some(e => e.key === x)) }); return; }
-      for (const r of open) await toggleDay(r); for (const e of openX.filter(e => e.toggle)) await e.toggle(); if (keyed(openX).length) await dpSave(d, { done: [...new Set([...ticked, ...keyed(openX).map(e => e.key)])] }); } });
+      if (!open.length && !openX.length) { for (const r of steps) await toggleDay(r); for (const e of extras.filter(e => e.toggle)) await e.toggle(); if (keyed(extras).length) await dpSave(d, { done: [...ticked].filter(x => !extras.some(e => e.key === x)) }); }
+      else { for (const r of open) await toggleDay(r); for (const e of openX.filter(e => e.toggle)) await e.toggle(); if (keyed(openX).length) await dpSave(d, { done: [...new Set([...ticked, ...keyed(openX).map(e => e.key)])] }); }
+      for (const r of steps) if (linked[r.id]) await linkSync(r, linked[r.id], d); } });
   }
   // mood and energy, one tap in the evening; the week review on Sunday
   try { add({ key: 'mood', min: bed - 75, label: 'How was your day?', sub: nl.mood && nl.energy ? `${enL(nl.mood)} · energy ${String(enL(nl.energy)).toLowerCase()}` : 'mood and energy', done: !!(nl.mood && nl.energy), type: 'mood', act: () => moodSheet(d) });
@@ -16994,6 +17019,13 @@ function dayPlan(d = today()) {
     }
   } catch (e) { console.error(e); }
   return dedupeDay(out).sort((a, b) => (a.min ?? 1e4) - (b.min ?? 1e4) || norm(a.label).localeCompare(norm(b.label)));
+}
+// a routine step that holds skincare or supplements: its name with the count, and ticking it ticks those too
+const rtStepName = (x, r) => { const e = x?.linked?.[r.id]; return (r.name || 'Step') + (e?.count > 1 ? ` (${e.count})` : ''); };
+async function linkSync(r, e, d = today()) {
+  const on = routineDone(L.byId[r.id] || r); if (!!e.done === on) return;
+  if (e.toggle) await e.toggle(); else { const st = new Set(dpState(d).done || []); on ? st.add(e.key) : st.delete(e.key); await dpSave(d, { done: [...st] }); }
+  e.done = on;
 }
 /* one thing once: what a routine already holds gets no tile of its own, and two tiles that mean the same (Breakfast and Eat breakfast,
    Morning skincare and Skincare ochtend) become one. The meal, the routine and the skin plan win over a loose habit or task. */
@@ -17125,7 +17157,7 @@ function bdNow() {
   const d = today(), now = nowMin(), items = dayPlan(d); L.dpMap = { ...(L.dpMap || {}), ...Object.fromEntries(items.map(x => [x.key, x])) };
   const x = bdNowItem(items), cur = dpPart(now);
   if (!x) { const st = dayStats(); return `<section class="rd-hero bd-now bd-free"><small>${bi('sparkle')} ${esc(bdPartName(cur))} · ${hm(now)}</small><h3>${st.total ? 'All done for now' : 'A free day'}</h3><p>${st.total ? `${st.done} of ${st.total} done today. Enjoy the quiet.` : 'Nothing planned. Add something or just enjoy it.'}</p><div class="rd-btns"><button type="button" class="rd-btn" data-act="go" data-v="plan/week">${bi('calendar')} Plan</button></div></section>`; }
-  const later = x.min != null && x.min > now + 20, steps = x.type === 'routine' ? [...(x.steps || []).map(r => ({ n: r.name, done: routineDone(r) })), ...(x.extras || []).map(e => ({ n: bdClean(e.name), done: e.done }))] : [];
+  const later = x.min != null && x.min > now + 20, steps = x.type === 'routine' ? [...(x.steps || []).map(r => ({ n: rtStepName(x, r), done: routineDone(r) })), ...(x.extras || []).map(e => ({ n: bdClean(e.name), done: e.done }))] : [];
   const n = steps.filter(s => s.done).length, openSteps = steps.filter(s => !s.done), shown = openSteps.slice(0, 3);
   const sub = x.type === 'routine' ? [`${plural(steps.length, 'step')}`, n ? `${n} done` : '', (x.sub.match(/incl\. (.+)$/) || [])[1] ? `${x.sub.match(/incl\. (.+)$/)[1]} inside` : ''].filter(Boolean).join(' · ') : x.sub && x.sub !== hm(x.min) ? x.sub : '';
   const prog = Math.round(100 * dpProg(x)), main = x.type === 'routine' ? `${bi('play')} ${n ? 'Go on' : 'Start'}` : `${bi('check')} ${({ meal: 'Eaten', sup: 'Taken', bill: 'Paid' })[x.type] || 'Done'}`;
@@ -17332,7 +17364,7 @@ function dpSheet(key, mode = '') {
   const d = today(), now = nowMin(), doneLabel = { meal: 'Eaten', sup: 'All taken', routine: 'All done', bill: 'Paid' }[x.type] || 'Done';
   const hours = [...new Set([now + 60, ...[15, 17, 20, 21].map(h => h * 60)].map(m => Math.ceil(m / 30) * 30))].filter(m => m > now && m < 24 * 60).sort((a, b) => a - b).slice(0, 4);
   const other = x.type === 'meal' ? '<button class="btn" data-dpother>Ate something else</button>' : x.rec ? '<button class="btn" data-dpopen>Open</button>' : x.go ? '<button class="btn" data-dpgo>Open</button>' : '';
-  const steps = x.type === 'routine' ? `<div class="lwrap dpsteps">${x.steps.map(r => tick(r.name, routineDone(r), `data-dpstep="${r.id}"`)).join('')}${(x.extras || []).map(e => tick(e.name, e.done, `data-dpx="${e.key}"`)).join('')}</div>`
+  const steps = x.type === 'routine' ? `<div class="lwrap dpsteps">${x.steps.map(r => tick(rtStepName(x, r), routineDone(r), `data-dpstep="${r.id}"`)).join('')}${(x.extras || []).map(e => tick(e.name, e.done, `data-dpx="${e.key}"`)).join('')}</div>`
     : x.type === 'sup' ? `<div class="lwrap dpsteps">${x.sups.map(o => tick(o.sp.name || 'Supplement', o.on, `data-dpsup="${o.sp.id}" data-t="${o.tm}"`)).join('')}</div>` : '';
   const pantry = x.type === 'meal' && !x.done ? (() => { const l = pantryNow(); return l.length ? `<p class="dsub">From your stock</p><input class="finp dpfind" type="search" placeholder="Search your stock" aria-label="Search your stock" data-dpfind><div class="dpgrid" data-dpgrid>${l.slice(0, 40).map(r => `<button type="button" class="dkt" data-dping="${r.id}" data-n="${esc(norm(r.name))}"><b>${foodEmo(r.name)}</b>${esc(r.name)}${cntOf(r) != null ? `<small>${esc(unitShort(cntOf(r), unitOf(r)))}</small>` : ''}</button>`).join('')}</div>` : ''; })() : '';
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
@@ -17365,7 +17397,7 @@ function dpSheet(key, mode = '') {
     else if (b.dataset.dpsup) { await toggleSupp(b.dataset.dpsup, b.dataset.t); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
     else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
     else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
-    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } recount(); }
+    else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); if (x.linked?.[r.id]) await linkSync(r, x.linked[r.id]); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } recount(); }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
   });
   sh.addEventListener('change', e => { if (e.target.matches('[data-dppick]') && e.target.value) toDay(e.target.value); });
