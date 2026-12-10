@@ -772,3 +772,5 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 
 ## Data traffic
 - **Fetch only what changed (10 Dec 2026):** her Supabase egress went over the free 5 GB. The app keeps its copy of the lists in IndexedDB with the time of the newest change, and on opening only fetches records changed or deleted after that (`supabase/delta-sync.sql`). Once a week it loads everything again to stay exact. Switching back to the app within a minute fetches nothing (realtime keeps it current), and the tidy-ups after loading run once a day.
+- **Photos stay in their box (10 Dec 2026):** on iPhone and iPad (Safari) tall photos grew past their tile. Tiles with a fixed shape now keep it and clip what is in them: closet cards, the outfit picker, outfit thumbnails in Closet and on Today, and the boards.
+- **Tiles in dark mode (10 Dec 2026):** choice tiles use the surface colour, so labels stay readable in dark mode.
