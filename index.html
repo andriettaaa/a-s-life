@@ -257,6 +257,7 @@ dl.props dd .chip.link { margin-right: 6px; }
 .board .piece { position: absolute; display: block; height: auto; }
 .board img.piece, .board .piece img { width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; filter: drop-shadow(0 5px 8px rgba(0,0,0,.14)); }
 .board.mini { border-radius: 0; }
+.board .bfit { position: absolute; inset: 0; transform-origin: 0 0; }
 /* outfits from a video, waiting to be checked */
 .draftban { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 0 0 14px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #6b3f22, #a8673d); }
 .draftban span { display: grid; gap: 2px; flex: 1; } .draftban b { font-size: 16px; } .draftban small { font-size: 13px; opacity: .9; }
@@ -2477,8 +2478,25 @@ function fillOutGrid(host) {
 /* ---------- outfits ---------- */
 function boardHTML(pieces, cls = 'board mini') {
   const ps = (pieces || []).filter(p => S.byId[p.id]?.photo);
-  return `<div class="${cls}">${ps.map(p => pimg(S.byId[p.id].photo, '', `class="piece" loading="lazy" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;z-index:${p.z || 1}"`)).join('')}</div>`;
+  return `<div class="${cls}"><div class="bfit">${ps.map(p => pimg(S.byId[p.id].photo, '', `class="piece" loading="lazy" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;z-index:${p.z || 1}"`)).join('')}</div></div>`;
 }
+/* a saved look that is taller or wider than its box (long trousers, boots low on the board) shrinks to fit, centred,
+   so nothing is cut off at the edge (her ask, 10 Dec 2026). Runs when a piece's photo has loaded and on resize. */
+function fitBoard(bd) {
+  const f = bd.querySelector(':scope > .bfit'); if (!f) return;
+  f.style.transform = ''; const B = bd.getBoundingClientRect(); if (!B.width || !B.height) return;
+  let t = Infinity, l = Infinity, b = -Infinity, r = -Infinity;
+  for (const i of f.querySelectorAll('.piece')) { const q = i.getBoundingClientRect(); if (!q.height) continue; t = Math.min(t, q.top); l = Math.min(l, q.left); b = Math.max(b, q.bottom); r = Math.max(r, q.right); }
+  if (!isFinite(t)) return;
+  const pad = B.height * .03, h = b - t, w = r - l, k = Math.min(1, (B.height - 2 * pad) / h, (B.width - 2 * pad) / w);
+  if (k >= 1 && t >= B.top && b <= B.bottom && l >= B.left && r <= B.right) return;
+  const dx = B.left + (B.width - w * k) / 2 - (B.left + (l - B.left) * k), dy = B.top + (B.height - h * k) / 2 - (B.top + (t - B.top) * k);
+  f.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
+}
+const fitQ = new Set(); let fitR = 0;
+const fitLater = bd => { fitQ.add(bd); if (!fitR) fitR = requestAnimationFrame(() => { fitR = 0; for (const x of fitQ) if (x.isConnected) fitBoard(x); fitQ.clear(); }); };
+document.addEventListener('load', e => { const bd = e.target?.closest?.('.board:not(#board)'); if (bd) fitLater(bd); }, true);
+addEventListener('resize', () => document.querySelectorAll('.board:not(#board)').forEach(fitLater));
 /* capsules: small sets that all combine. The app proposes one from what you wear most this season; you keep it and change it.
    Outfits = tops (or knitwear) × bottoms × shoes, plus dresses × shoes. Saved in your settings, so they sync to every device. */
 const capsAll = () => S.prefs.capsules || [];
@@ -3374,7 +3392,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v372';
+const APP_VERSION = 'hangtag-v373';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
