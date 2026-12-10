@@ -769,3 +769,6 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - Everyone chooses how visual the app is, in the welcome steps (with the colours) and in **Settings › Look › How visual**. Three levels: **Very visual** (as her app: big photo cards, photo tiles, emoji, rings), **Calm** (small photos beside the text, line icons instead of emoji, bars instead of rings) and **Simple** (text in tidy lists, no photos or emoji, numbers instead of rings, more on one screen).
 - One choice for the whole app, and each part (Closet, Kitchen, Body, Life, Finance, Home, Social) may differ ("As the app" or 1, 2, 3).
 - She has the choice too. Without a saved choice the app stays very visual, so her app does not change until she picks something.
+
+## Data traffic
+- **Fetch only what changed (10 Dec 2026):** her Supabase egress went over the free 5 GB. The app keeps its copy of the lists in IndexedDB with the time of the newest change, and on opening only fetches records changed or deleted after that (`supabase/delta-sync.sql`). Once a week it loads everything again to stay exact. Switching back to the app within a minute fetches nothing (realtime keeps it current), and the tidy-ups after loading run once a day.

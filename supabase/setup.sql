@@ -86,3 +86,39 @@ create policy "Own photos: remove" on storage.objects for delete to authenticate
 drop policy if exists "Own photos: read" on storage.objects;
 create policy "Own photos: read" on storage.objects for select to authenticated
   using (bucket_id in ('photos', 'skin') and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- open the app with only what changed (also in supabase/delta-sync.sql, for projects made before 10 Dec 2026)
+-- every insert and update gets the server's own time, so a device can ask "what changed after ..."
+create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists records_touch on public.records;
+create trigger records_touch before insert or update on public.records for each row execute function public.touch_updated_at();
+create index if not exists records_user_updated on public.records (user_id, updated_at);
+
+-- what was deleted and when, so the other devices drop it too (only the id, never the content)
+create table if not exists public.records_deleted (
+  user_id uuid not null references auth.users on delete cascade,
+  id uuid not null,
+  deleted_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+alter table public.records_deleted enable row level security;
+drop policy if exists "own deleted records" on public.records_deleted;
+create policy "own deleted records" on public.records_deleted for select using (auth.uid() = user_id);
+create index if not exists records_deleted_at on public.records_deleted (user_id, deleted_at);
+
+create or replace function public.log_record_delete() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.records_deleted (user_id, id, deleted_at) values (old.user_id, old.id, now())
+    on conflict (user_id, id) do update set deleted_at = excluded.deleted_at;
+  delete from public.records_deleted where deleted_at < now() - interval '60 days';
+  return old;
+end $$;
+drop trigger if exists records_log_delete on public.records;
+create trigger records_log_delete after delete on public.records for each row execute function public.log_record_delete();
+
+-- a record that comes back (Undo) is no longer deleted
+create or replace function public.unlog_record() returns trigger language plpgsql security definer set search_path = public as $$
+begin delete from public.records_deleted where user_id = new.user_id and id = new.id; return new; end $$;
+drop trigger if exists records_unlog on public.records;
+create trigger records_unlog after insert on public.records for each row execute function public.unlog_record();

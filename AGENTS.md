@@ -23,6 +23,7 @@ This file is for whatever AI assistant helps someone change their own copy of A'
 - `demo.js`: the pretend backend for `?demo`.
 - `sw.js`: the service worker (offline). Raise `VERSION` in `sw.js` and `APP_VERSION` in `index.html` with every change, so phones load the new version.
 - `supabase/setup.sql`: the full database setup for a new project. `supabase/functions/*`: optional edge functions (notifications, imports, deals). `supabase/notifications.sql`: the schedule for notifications (a template: each person fills in their own project address and cron secret when they run it).
+- `supabase/delta-sync.sql`: lets the app fetch only what changed since the last open (an `updated_at` trigger and a `records_deleted` log). New projects get it from `setup.sql`; older projects run it once. Without it the app simply loads everything.
 - `widgets/`: a home screen widget for Scriptable on iPhone. A fork owner fills in their own project and app link once, in Scriptable, not in the repository.
 - `owners/`: one folder per person with their own `CLAUDE.md` and `DESIGN.md` (see [`owners/README.md`](owners/README.md)).
 - `tasks/`: copyable prompts for scheduled AI tasks, one per AI helper (see [`tasks/README.md`](tasks/README.md)).

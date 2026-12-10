@@ -2682,8 +2682,18 @@ const onePerId = list => { const m = new Map(); for (const r of list) if (r && r
 // imports and clean-ups compare with what is here; on the copy saved on this device that can be out of date
 const notFresh = () => { if (L.fresh) return false; C.toast('Your lists are still loading. Try again in a moment.'); return true; };
 function index() { L.all = onePerId(L.all); L.byId = Object.fromEntries(L.all.map(r => [r.id, r])); L.ver = (L.ver || 0) + 1; }
-function cacheSave() { try { localStorage.setItem('hangtag:life:' + C.uid(), JSON.stringify(L.all)); } catch {} }
-function cacheLoad() { try { const v = JSON.parse(localStorage.getItem('hangtag:life:' + C.uid()) || 'null'); if (Array.isArray(v)) { L.all = v; index(); return true; } } catch {} return false; }
+/* the copy on this device lives in IndexedDB (room for all of it), with the moment of the newest change it holds (since),
+   so opening the app only fetches what changed after that (her choice, 10 Dec 2026: less Supabase egress) */
+const IDB = (() => { let db = null; const open = () => db ||= new Promise((ok, bad) => { try { const r = indexedDB.open('aslife', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); } catch (e) { bad(e); } });
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((ok, bad) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q?.result); t.onerror = () => bad(t.error); }); };
+  return { get: k => tx('readonly', st => st.get(k)), set: (k, v) => tx('readwrite', st => st.put(v, k)) }; })();
+let cacheT = null;
+function cacheSave() { clearTimeout(cacheT); cacheT = setTimeout(() => { const uid = C.uid(); IDB.set('life:' + uid, { all: L.all, since: L.since || '', full: L.fullAt || 0 }).then(() => { try { localStorage.removeItem('hangtag:life:' + uid); } catch {} }).catch(() => { try { localStorage.setItem('hangtag:life:' + uid, JSON.stringify(L.all)); } catch {} }); }, 400); }
+async function cacheLoad() {
+  try { const v = await IDB.get('life:' + C.uid()); if (v && Array.isArray(v.all)) { L.all = v.all; L.since = v.since || ''; L.fullAt = v.full || 0; index(); return true; } } catch {}
+  try { const v = JSON.parse(localStorage.getItem('hangtag:life:' + C.uid()) || 'null'); if (Array.isArray(v)) { L.all = v; L.since = ''; index(); return true; } } catch {} return false; }
+const rowOf = r => ({ ...r.data, ...(r.data?.kind && r.data.kind !== r.kind && r.data.what == null ? { what: r.data.kind } : {}), id: r.id, kind: r.kind });
+const newest = (rows, cur = '') => rows.reduce((m, r) => r.updated_at && r.updated_at > m ? r.updated_at : m, cur);
 /* notes are hers (her wish, 5 Dec 2026): text the app or an import wrote in Notes moves once to a hidden importNote
    (bank lines, balance checks, "Where: Outdoors", import remarks, summaries from the inbox), how-tos of exercises
    move to How to do it, summaries of recipes to Summary. Her own sentences stay. */
@@ -2732,17 +2742,42 @@ async function bookImport() {
   rows.push({ id: carrier.id, kind: carrier.kind, data: rest });
   await putMany(rows, null, `Added ${plural(rows.length - 1, 'book')} from Albo`);
 }
-async function load() {
+// only what changed since the copy on this device: the records with a newer updated_at and the ones deleted since then
+// (records_deleted, from supabase/delta-sync.sql). Without that table, or once a week, the whole list comes in again.
+async function loadDelta() {
+  const since = new Date(Date.parse(L.since) - 120000).toISOString(), rows = []; // two minutes back, for writes still in flight
+  const gone = await C.sb.from('records_deleted').select('id').gt('deleted_at', since).limit(5000);
+  if (gone.error) return false;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await C.sb.from('records').select('id,kind,data,updated_at').gt('updated_at', since).order('id').range(from, from + 999);
+    if (error) return false;
+    rows.push(...data); if (data.length < 1000) break;
+  }
+  if (!rows.length && !gone.data.length) return true;
+  const out = new Set(gone.data.map(g => g.id)), fresh = new Map(rows.map(r => [r.id, rowOf(r)]));
+  L.all = L.all.filter(r => !out.has(r.id) && !fresh.has(r.id)).concat([...fresh.values()].filter(r => !out.has(r.id)));
+  L.since = newest(rows, L.since); index(); cacheSave(); C.render(); return true;
+}
+let loadAt = 0;
+async function load(force) {
+  if (!force && Date.now() - loadAt < 60000 && L.status === 'ok') return; // switching back and forth: realtime already keeps it current
+  loadAt = Date.now();
+  const week = Date.now() - (L.fullAt || 0) > 7 * 864e5;
+  if (L.since && L.all.length && !week && await loadDelta().catch(() => false)) { L.missing = false; L.status = 'ok'; L.fresh = true; if (L.ranDay === today()) return; }
+  else {
   const rows = [];
   for (let from = 0; ; from += 1000) {
     // a fixed order, so the pages never overlap or skip a record
-    const { data, error } = await C.sb.from('records').select('id,kind,data').order('id').range(from, from + 999);
+    const { data, error } = await C.sb.from('records').select('id,kind,data,updated_at').order('id').range(from, from + 999);
     if (error) { if (isMissing(error)) { L.missing = true; L.status = 'ok'; C.render(); return; } throw error; }
     rows.push(...data);
     if (data.length < 1000) break;
   }
-  L.missing = false; L.status = 'ok'; L.fresh = true;
-  L.all = rows.map(r => ({ ...r.data, ...(r.data?.kind && r.data.kind !== r.kind && r.data.what == null ? { what: r.data.kind } : {}), id: r.id, kind: r.kind })); index(); cacheSave(); C.render();
+  L.missing = false; L.status = 'ok'; L.fresh = true; L.fullAt = Date.now(); L.since = newest(rows);
+  L.all = rows.map(rowOf); index(); cacheSave(); C.render();
+  if (L.ranDay === today()) return;
+  }
+  L.ranDay = today(); // the tidy-ups and syncs after loading run once a day, not on every switch back to the app
   movePostIdeas();
   comboMigrate().catch(console.error);
   stylingHairFix().catch(console.error);
@@ -9776,7 +9811,7 @@ async function netSync(net, quiet) {
   try {
     let j = await C.callFn('offers', { action: act }), added = j.added || 0;
     for (let n = 0; j.photosWaiting && n < 14; n++) { if (!quiet) C.toast(`Copying pictures… ${j.photosWaiting} to go`); j = await C.callFn('offers', { action: act }); added += j.added || 0; }
-    if (L.netErr) delete L.netErr[net]; await load(); C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
+    if (L.netErr) delete L.netErr[net]; await load(true); C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
   }
   catch (e) { (L.netErr ||= {})[net] = e.message; if (!quiet) C.toast(/blocked/i.test(e.message) ? `${net} is blocked by Meta. See Settings › Connections.` : /IG_TOKEN.*not set/.test(e.message) ? 'Add IG_TOKEN in Supabase first.' : `${net} sync did not work: ${e.message}`); }
   finally { L[busy] = false; }
@@ -9805,7 +9840,7 @@ async function ttReturn() {
   try {
     let j = await C.callFn('offers', { action: 'ttconnect', code, redirect: ttRedirect() });
     for (let n = 0; j.photosWaiting && n < 14; n++) j = await C.callFn('offers', { action: 'ttsync' });
-    await load(); C.toast(`TikTok connected: ${plural(j.posts || 0, 'video')}`);
+    await load(true); C.toast(`TikTok connected: ${plural(j.posts || 0, 'video')}`);
   } catch (e) { C.toast('TikTok did not connect: ' + e.message); }
 }
 
@@ -9909,13 +9944,13 @@ async function igPostNow(id) {
     let j = await C.callFn('offers', { action: 'igpost', id });
     for (let i = 0; j.pending && i < 10; i++) { C.toast('Instagram is still processing the video…'); j = await C.callFn('offers', { action: 'igpost', id, container: j.container }); }
     if (j.pending) { C.toast('Instagram is taking long. Tap Post to Instagram again in a few minutes.'); return; }
-    await load(); C.toast('Posted on Instagram');
+    await load(true); C.toast('Posted on Instagram');
   } catch (e) { C.toast('Instagram did not take it: ' + e.message); }
 }
 async function ttPostNow(id) {
   const r = L.byId[id]; if (!r) return;
   C.closeSheet(); C.toast('Sending the video to TikTok…');
-  try { await C.callFn('offers', { action: 'ttpost', id }); await load(); C.toast('In your TikTok inbox: open TikTok to finish and post it'); }
+  try { await C.callFn('offers', { action: 'ttpost', id }); await load(true); C.toast('In your TikTok inbox: open TikTok to finish and post it'); }
   catch (e) { C.toast('TikTok did not take it: ' + e.message); }
 }
 /* ---------- connections (her wish, 5 Dec 2026): where Instagram, TikTok and Pinterest are linked, with Refresh ---------- */
@@ -14956,7 +14991,7 @@ document.addEventListener('click', async e => {
     case 'import': pickFile(); break;
     case 'export': exportAll(); break;
     case 'copysql': navigator.clipboard?.writeText(SQL).then(() => C.toast('Copied'), () => C.toast('Select the code and copy it by hand')); break;
-    case 'recheck': L.status = 'loading'; load().catch(err => { console.error(err); C.toast('Still offline or not reachable.'); }); break;
+    case 'recheck': L.status = 'loading'; load(true).catch(err => { console.error(err); C.toast('Still offline or not reachable.'); }); break;
   }
 });
 document.addEventListener('input', e => {
@@ -17857,12 +17892,12 @@ async function pnConnect() {
 async function pnReturn(code) {
   try { sessionStorage.removeItem('pn:state'); history.replaceState(null, '', location.pathname + '#social/pinterest'); } catch {}
   C.go('social/pinterest'); C.toast('Linking Pinterest…');
-  try { const j = await C.callFn('offers', { action: 'pnconnect', code, redirect: pnRedirect() }); await load(); C.toast(`Pinterest linked: ${plural(j.boards || 0, 'board', 'boards')}. Choose below what each board does.`); }
+  try { const j = await C.callFn('offers', { action: 'pnconnect', code, redirect: pnRedirect() }); await load(true); C.toast(`Pinterest linked: ${plural(j.boards || 0, 'board', 'boards')}. Choose below what each board does.`); }
   catch (e) { C.toast('Could not link Pinterest: ' + e.message); }
 }
 async function pnSync(quiet) {
   if (L.pnBusy) return; L.pnBusy = true; if (!quiet) C.toast('Refreshing Pinterest…');
-  try { const j = await C.callFn('offers', { action: 'pnsync' }); await load(); if (!quiet) C.toast(`Pinterest refreshed${j.added ? `: ${plural(j.added, 'new pin', 'new pins')}` : ''}${j.affirmations ? ` · ${j.affirmations} affirmations` : ''}${j.closet ? ` · ${j.closet} outfit-pins` : ''}${j.travel ? ` · ${j.travel} reispins` : ''}`); }
+  try { const j = await C.callFn('offers', { action: 'pnsync' }); await load(true); if (!quiet) C.toast(`Pinterest refreshed${j.added ? `: ${plural(j.added, 'new pin', 'new pins')}` : ''}${j.affirmations ? ` · ${j.affirmations} affirmations` : ''}${j.closet ? ` · ${j.closet} outfit-pins` : ''}${j.travel ? ` · ${j.travel} reispins` : ''}`); }
   catch (e) { (L.netErr ||= {}).Pinterest = e.message; if (!quiet) C.toast('Could not refresh Pinterest: ' + e.message); }
   finally { L.pnBusy = false; }
 }
@@ -17883,7 +17918,7 @@ function pnPinSheet(id) {
   sh.querySelector('[data-pngo]')?.addEventListener('click', async () => {
     const board = sh.querySelector('[data-pnboard]').value, link = sh.querySelector('[data-pnlink]').value.trim();
     C.closeSheet(); C.toast('Pinning…');
-    try { await C.callFn('offers', { action: 'pnpost', id, board, link }); await load(); C.toast('Pinned on Pinterest'); } catch (e) { C.toast('Pinterest did not accept it: ' + e.message); }
+    try { await C.callFn('offers', { action: 'pnpost', id, board, link }); await load(true); C.toast('Pinned on Pinterest'); } catch (e) { C.toast('Pinterest did not accept it: ' + e.message); }
   });
 }
 function socialPinterest(host, inner) {
@@ -23567,9 +23602,9 @@ return {
     if (key !== 'money') return s.tile();
     L.inMoneyTile = true; try { return `<div class="mtileeye">${eyeBtn()}</div>` + s.tile(); } finally { L.inMoneyTile = false; }
   },
-  start(bridge) { C = bridge; L.all = []; L.byId = {}; L.missing = false; L.status = cacheLoad() ? 'ok' : 'loading'; subscribe(); setTimeout(() => ttReturn(), 0); return load().catch(e => { console.error(e); if (L.status !== 'ok') L.status = 'offline'; C.render(); }); },
+  start(bridge) { C = bridge; L.all = []; L.byId = {}; L.missing = false; L.status = 'loading'; L.ranDay = ''; L.since = ''; L.fullAt = 0; subscribe(); setTimeout(() => ttReturn(), 0); return cacheLoad().then(ok => { if (ok) { L.status = 'ok'; C.render(); } return load(true); }).catch(e => { console.error(e); if (L.status !== 'ok') L.status = 'offline'; C.render(); }); },
   refresh() { if (C?.uid()) load().catch(() => {}); },
-  reload: () => C?.uid() ? load().catch(() => {}) : null,
+  reload: () => C?.uid() ? load(true).catch(() => {}) : null,
   localChanged() { try { L.prepDone = JSON.parse(localStorage.getItem('prepDone') || '{}'); } catch {} },
   cardChips: () => { try { return C ? cardChips() : ''; } catch { return ''; } },
   stop() { channel?.unsubscribe(); channel = null; },
