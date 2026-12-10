@@ -99,7 +99,7 @@
 /* leftover parts: tap what is left, then how much and where (DESIGN › Leftover parts) */
 .lo-list { display: grid; gap: 8px; margin-top: 10px; }
 @media (min-width: 700px) { .lo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-.lo-row { background: var(--card, #fffaf4); border: 1px solid var(--line, #e8ddd1); border-radius: 16px; padding: 4px 12px; }
+.lo-row { background: var(--surface); border: 1px solid var(--line, #e8ddd1); border-radius: 16px; padding: 4px 12px; }
 .lo-row.on { border-color: var(--accent, #6b3f24); }
 .lo-tick { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; cursor: pointer; }
 .lo-tick b { flex: 1; font-weight: 600; }

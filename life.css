@@ -154,9 +154,9 @@ button.lrow.lmain, .lrow > .lmain:only-child { padding-left: 12px; }
 .dline b { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .dsub { margin: 2px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .dpic { border: 0; padding: 0; background: var(--stage); border-radius: 12px; overflow: hidden; display: block; width: 100%; }
-.dlook { aspect-ratio: 4 / 3; position: relative; }
+.dlook { aspect-ratio: 4 / 3; position: relative; container-type: size; clip-path: inset(0); }
 .dlook > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dlook .board { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: auto; aspect-ratio: 3 / 4; border-radius: 0; background: none; }
+.dlook .board { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100cqh; width: 75cqh; aspect-ratio: auto; border-radius: 0; background: none; }
 .dpieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; }
 .dpieces img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--surface); border-radius: 8px; min-width: 0; overflow: hidden; display: block; }
 .dbtns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -4186,8 +4186,8 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .setfindrow[hidden] { display: none; }
 .setarr { display: grid; gap: 10px; }
 .setarrhd { display: flex; align-items: center; justify-content: space-between; }
-.setarrlist { background: var(--card, #fffaf5); border-radius: 18px; padding: 4px 10px; }
-.sarow { display: flex; align-items: center; gap: 10px; padding: 10px 4px; background: var(--card, #fffaf5); border-radius: 12px; }
+.setarrlist { background: var(--surface); border-radius: 18px; padding: 4px 10px; }
+.sarow { display: flex; align-items: center; gap: 10px; padding: 10px 4px; background: var(--surface); border-radius: 12px; }
 .sarow.sag b { flex: 1; } .sarow.sag small { color: var(--muted); }
 .sarow.sak { padding-left: 30px; color: var(--muted); border-top: 1px solid var(--line, rgba(0,0,0,.06)); border-radius: 0; }
 .sakids { min-height: 8px; }
@@ -4223,7 +4223,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sbtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .sbtop .dsub { margin: 0; }
 .sbpack { all: unset; cursor: pointer; display: inline-flex; width: fit-content; align-items: center; gap: 4px; margin-top: 3px; font-size: 13px; color: var(--muted); border-bottom: 1px dashed currentColor; align-self: flex-start; }
 .sbpks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .sbpkin { flex: 1 1 160px; min-width: 0; min-height: 36px; }
-.qapick { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); margin-bottom: 8px; }
+.qapick { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; }
 .qapick span { font-size: 13px; color: var(--muted); }
 /* favourite brands on deals: a star tag on the row, a star button to make one a favourite */
 .dfavtag { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #a0601e; }
@@ -4232,12 +4232,18 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .sbtick { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 /* every choice a tile with a coloured icon (her choice, 8 Dec 2026): forms, payments, status, also 2 to 4 options */
 .otiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-.otile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 88px; padding: 10px 6px; border-radius: 16px; background: var(--card, #fffaf4); border: 1px solid var(--line); text-align: center; }
+.otile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 88px; padding: 10px 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
 .otile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.otile[aria-pressed="true"] { border: 2px solid var(--accent); padding: 9px 5px; background: color-mix(in srgb, var(--accent) 10%, var(--card, #fffaf4)); }
+.otile[aria-pressed="true"] { border: 2px solid var(--accent); padding: 9px 5px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .otic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; font-size: 22px; line-height: 1; overflow: hidden; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--body); }
 .otic img { width: 100%; height: 100%; object-fit: cover; } .otic img.olog { width: 70%; height: 70%; object-fit: contain; } .otic b { font-size: 17px; color: #6b4a33; font-family: var(--body); }
 .otl { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .otic { filter: saturate(.8) brightness(.85); } }
 :root[data-theme="dark"] .otic { filter: saturate(.8) brightness(.85); }
 .otiles.bstat { grid-template-columns: repeat(2, minmax(0, 1fr)); } .otiles.eatmodes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Safari (iPhone, iPad) let tall photos (trousers, dresses) grow past their box. Boxes with a fixed shape now keep it
+   (size containment), their rows share the height, and the box clips what is in it (her ask, 10 Dec 2026). */
+.ocol, .ofpick .ofpcs, .ofth .ofpcs, .csrowin .ofpcs, .bd-of > :first-child, .bd-ofth > :first-child, .bd-oflook > :first-child, .tthumb, .dlook { contain: size; clip-path: inset(0); }
+.ocol, .ofpcs { grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
+.ocol img, .ofpcs img { min-height: 0; max-height: 100%; }
+.board { clip-path: inset(0); }

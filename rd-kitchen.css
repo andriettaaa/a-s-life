@@ -165,7 +165,7 @@
 .rc-top { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; } .rc-top b { display: block; font-size: 18px; } .rc-top span { font-size: 13px; color: var(--muted); }
 .rc-thumb { width: 64px; height: 84px; object-fit: cover; border-radius: 10px; flex: none; }
 .rc-rows { display: grid; gap: 6px; } @media (min-width: 760px) { .rc-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.rc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+.rc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
 .rc-row.dep { opacity: .6; } .rc-row.on { border-color: var(--accent); }
 .rc-box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line-strong, #c9b8a6); background: none; display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff; }
 .rc-box.off { border-style: dashed; } .rc-row.on .rc-box { background: var(--accent); border-color: var(--accent); } .rc-box svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.4; }
