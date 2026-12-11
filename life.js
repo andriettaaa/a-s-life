@@ -480,7 +480,7 @@ const QUIT = 'Stop smoking', helpsQuit = r => [].concat(r.helps || []).includes(
 const STAY_SCORES = [['clean', 'Cleanliness'], ['location', 'Location'], ['comfort', 'Comfort and bed'], ['facilities', 'Facilities'], ['staff', 'Staff and service'], ['value', 'Value for money'], ['breakfast', 'Breakfast'], ['wifi', 'Wifi'], ['quiet', 'Quiet']];
 const stayScore = r => { const v = STAY_SCORES.map(([k]) => Number(r[k]) || 0).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : Number(r.rating) || 0; };
 const CAT_NL = {
-  ingredients: { 'Fruits & Veg': 'Groente & fruit', 'Fish & Meat': 'Vlees & vis', 'Eggs & Dairy': 'Zuivel & eieren', 'Grains & Legumes': 'Granen & peulvruchten', 'Bread & Bakery': 'Brood & bakkerij', 'Nuts & Seeds': 'Noten & zaden', 'Herbs & Spices': 'Kruiden & specerijen', 'Sauces & Oils': 'Sauzen & olie', 'Baking': 'Bakken', 'Spreads': 'Beleg', 'Tins & Jars': 'Blik & pot', 'Frozen': 'Diepvries', 'Leftovers': 'Restjes', 'Drinks': 'Dranken', 'Snack': 'Snacks', 'Confections': 'Zoetigheid', 'Supplements': 'Supplementen', 'Household': 'Huishouden', 'Personal care': 'Verzorging', 'Other': 'Overig' },
+  ingredients: { 'Fruits & Veg': 'Groente & fruit', 'Fish & Meat': 'Vlees & vis', 'Eggs & Dairy': 'Zuivel & eieren', 'Grains & Legumes': 'Granen & peulvruchten', 'Bread & Bakery': 'Brood & bakkerij', 'Nuts & Seeds': 'Noten & zaden', 'Herbs & Spices': 'Kruiden & specerijen', 'Sauces & Oils': 'Sauzen & olie', 'Baking': 'Bakken', 'Spreads': 'Beleg', 'Tins & Jars': 'Blik & pot', 'Frozen': 'Diepvries', 'Leftovers': 'Restjes', 'Drinks': 'Dranken', 'Snack': 'Snacks', 'Confections': 'Zoetigheid', 'Supplements': 'Supplementen', 'Household': 'Huishouden', 'Personal care': 'Verzorging', 'Pets': 'Huisdier', 'Other': 'Overig' },
   gear: { 'Kitchen Appliances': 'Keukenapparaten', 'Cookware & Bakeware': 'Pannen & bakvormen', 'Prep Tools & Essentials': 'Voorbereiden', 'Cooking Tools & Utensils': 'Kookgerei', 'Organizing Essentials': 'Opbergen', 'Cleaning Supplies': 'Schoonmaken' }
 };
 const catNL = (kind, v) => (CAT_NL[kind] || {})[v] || v;
@@ -501,11 +501,26 @@ const ING_TYPES = {
   'Blik & pot': ['Tomaat in blik', 'Bonen in blik', 'Vis in blik', 'Kokosmelk', 'Soep', 'Groente in pot'],
   'Dranken': ['Koffie', 'Thee', 'Sap', 'Frisdrank', 'Water'],
   'Snacks': ['Chips', 'Koek', 'Repen', 'Noten'],
-  'Zoetigheid': ['Chocolade', 'Snoep', 'Suiker', 'Honing & siroop', 'Bakken']
+  'Zoetigheid': ['Chocolade', 'Snoep', 'Suiker', 'Honing & siroop', 'Bakken'],
+  // not food, so the list sorts them like a smart list (her choice, 11 Dec 2026)
+  'Huishouden': ['Schoonmaakmiddel', 'Sponsjes & doekjes', 'Afwas', 'Was', 'Papier', 'Vuilniszakken', 'Folie & zakjes', 'Batterijen & lampen'],
+  'Verzorging': ['Tandverzorging', 'Douche & zeep', 'Haar', 'Huid', 'Deo', 'Menstruatie', 'Scheren', 'Medicijnen & pleisters'],
+  'Huisdier': ['Voer', 'Dierensnacks', 'Kattenbak']
 };
 for (const [en, nl] of Object.entries(CAT_NL.ingredients)) if (ING_TYPES[nl]) ING_TYPES[en] = ING_TYPES[nl];
 // the kind guessed from a name, so "Kipdrumsticks" lands under Kip without typing it
-const ING_GUESS = [[/^gember|\bgember\b|ginger|kentjoer|galanga|laos\b/, 'Gember'], [/kip|chicken|drumstick|vleugel|wings?\b|poulet/, 'Kip'], [/kalkoen|turkey/, 'Kalkoen'], [/gehakt|mince/, 'Gehakt'], [/rund|biefstuk|steak|beef|riblap|sukade|entrecote/, 'Rund'],
+const ING_GUESS = [
+  // household, care and pets first, so "afwasmiddel" is not read as food (her choice, 11 Dec 2026)
+  [/spons|schuursp|vaatdoek|microvezel|doekjes|theedoek|poetsdoek|stofdoek|dweil|swiffer/, 'Sponsjes & doekjes'], [/afwas|vaatwas|dishwash|glansspoel|vaatwastablet/, 'Afwas'],
+  [/wasmiddel|wasverzachter|wasparfum|vlekkenmiddel|wasdoekjes|laundry|wasknijper/, 'Was'], [/wc[- ]?papier|toiletpapier|keukenrol|tissue|zakdoek|servet/, 'Papier'],
+  [/vuilniszak|afvalzak|pedaalemmerzak|bin bag/, 'Vuilniszakken'], [/aluminiumfolie|alufolie|bakpapier|vershoudfolie|diepvrieszak|boterhamzak|ziplock|sandwichzak/, 'Folie & zakjes'],
+  [/batterij|lampje|gloeilamp|ledlamp|lamp/, 'Batterijen & lampen'], [/schoonmaak|allesreiniger|ontkalk|bleek|chloor|wc[- ]?(eend|reiniger|blok)|glasreiniger|ontvetter|azijnreiniger|cleaner|desinfect/, 'Schoonmaakmiddel'],
+  [/tandpasta|tandenborstel|flosdraad|floss|mondwater|tongschraper|ragers/, 'Tandverzorging'], [/douchegel|showergel|zeep|handzeep|badschuim/, 'Douche & zeep'],
+  [/shampoo|conditioner|haarmasker|haarolie|haargel|elastiekjes|leave[- ]?in/, 'Haar'], [/bodylotion|handcreme|dagcreme|nachtcreme|zonnebrand|spf|lippenbalsem|vaseline|wattenschijf|wattenstaaf/, 'Huid'],
+  [/deo|deodorant/, 'Deo'], [/maandverband|tampon|inlegkruis|menstruatie/, 'Menstruatie'], [/scheermes|scheerschuim|ontharing|waxstrip/, 'Scheren'],
+  [/paracetamol|ibuprofen|pleister|medicijn|vitamine|keelsnoep|neusspray|ors/, 'Medicijnen & pleisters'],
+  [/kattenvoer|hondenvoer|brokjes|dierenvoer|kattenbrokken/, 'Voer'], [/kattensnack|hondensnack|kauwstaaf/, 'Dierensnacks'], [/kattenbak|kattengrit|kattenbakvulling/, 'Kattenbak'],
+  [/^gember|\bgember\b|ginger|kentjoer|galanga|laos\b/, 'Gember'], [/kip|chicken|drumstick|vleugel|wings?\b|poulet/, 'Kip'], [/kalkoen|turkey/, 'Kalkoen'], [/gehakt|mince/, 'Gehakt'], [/rund|biefstuk|steak|beef|riblap|sukade|entrecote/, 'Rund'],
   [/varken|karbonade|pork|speklap|procureur|schnitzel|hamlap/, 'Varken'], [/\blam\b|lams/, 'Lam'], [/worst|chorizo|salami/, 'Worst'], [/spek|bacon|ontbijtspek/, 'Spek'], [/\bham\b|kipfilet beleg|rookvlees|fricandeau/, 'Vleeswaren'],
   [/zalm|salmon/, 'Zalm'], [/tonijn|tuna/, 'Tonijn'], [/kabeljauw|koolvis|pangasius|tilapia|schol|witvis|heek/, 'Witvis'], [/garnal|gamba|shrimp|prawn/, 'Garnalen'], [/vis\b|makreel|haring|forel/, 'Vis'],
   [/\bui\b|uien|sjalot|knoflook|garlic|onion/, 'Uien & knoflook'], [/tomaat|tomaten|tomato/, 'Tomaten'], [/paprika|pepper/, 'Paprika'], [/sla\b|spinazie|rucola|andijvie|boerenkool|veldsla/, 'Bladgroente'],
@@ -5181,6 +5196,20 @@ function ingLearnSweep() {
   if (mrows.length) putMany(mrows, null, 'Joined deals with your own items').catch(() => {});
   const rows = recs('ingredients').filter(i => i.list && !i.category && !i.loPart && !merged.includes(i.id)).map(i => { const c = ingLearnCat(i), t = ingType(i); return c ? { id: i.id, kind: 'ingredients', data: { ...dataOf(i), category: c, ...(t && !i.type ? { type: t } : {}) } } : null; }).filter(Boolean);
   if (rows.length) putMany(rows, null, 'Sorted your list').catch(() => {});
+  // non-food that still sits in Other or has no kind: household, care and pet items get their group and kind (her choice, 11 Dec 2026)
+  const NONFOOD = new Set(['Huishouden', 'Verzorging', 'Huisdier']), other = c => !c || ['Overig', 'Other'].includes(c);
+  const fix = recs('ingredients').filter(i => !i.loPart && !i.archived && !ingTeach(i) && !rows.some(r => r.id === i.id)).map(i => { const t = ingType(i), c = t ? Object.entries(ING_TYPES).find(([k, l]) => NONFOOD.has(k) && l.includes(t))?.[0] : '';
+    if (!c) return null; const cur = catNL('ingredients', i.category); if (!(other(cur) || (cur === c && !i.type))) return null;
+    return { id: i.id, kind: 'ingredients', data: { ...dataOf(i), category: c, type: i.type || t } }; }).filter(Boolean);
+  if (fix.length) putMany(fix, null, `Sorted ${plural(fix.length, 'thing')} into Household, Care and Pets`).catch(() => {});
+  // care bought from the list joins your care products, so it shows under Body (her choice, 11 Dec 2026)
+  const CARE_TYPE = { Tandverzorging: 'Teeth', 'Douche & zeep': 'Body', Haar: 'Hair', Huid: 'Body', Deo: 'Body', Menstruatie: 'Body', Scheren: 'Body' };
+  const care = recs('ingredients').filter(i => catNL('ingredients', i.category) === 'Verzorging' && i.bought && i.bought >= '2026-12-11' && i.beautyFor !== i.bought && CARE_TYPE[ingType(i)]);
+  if (care.length) { const crow = []; for (const i of care) { const b = recs('beauty').find(x => norm(x.name) === norm(i.name) && !x.finished);
+      if (b) crow.push({ id: b.id, kind: 'beauty', data: { ...dataOf(b), low: false, bought: i.bought, qty: (num(b.qty) || 1) + 1 } });
+      else crow.push({ id: C.uuid(), kind: 'beauty', data: { name: i.name, type: CARE_TYPE[ingType(i)], bought: i.bought, created: Date.now(), ...(i.brand ? { brand: i.brand } : {}), ...(i.photo ? { photo: i.photo } : {}) } });
+      crow.push({ id: i.id, kind: 'ingredients', data: { ...dataOf(i), beautyFor: i.bought, stock: false } }); }
+    putMany(crow, null, `🧴 ${plural(care.length, 'care product')} added to your care`).catch(() => {}); }
 }
 // what she corrects by hand (category or kind) is remembered for that name
 function ingTeachHook(kind, before, data) {

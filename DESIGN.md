@@ -802,3 +802,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 5. **An empty day in the Meal plan** shows 3 smart suggestions (stock that has to go, deals, favourites) on top, then all recipes as photo cards with search and filters (Favourite, Deal, Use first). Picking one shows its groceries to tick. (both)
 6. **Removing or swapping a planned meal** asks which of its groceries to take off the list (ticked by default). (B)
 7. **The same ingredient for two recipes** is one line on the list with the total and a real pack, and which recipes it is for. (A)
+
+## Smart grocery list (11 Dec 2026)
+- Like a smart list in Apple Reminders: what she types lands in the right group by itself, also things that are not food. No AI, only rules and what she teaches (moving an item to another group is remembered).
+- Non-food groups (her choice: yes to all four): **Huishouden** (Schoonmaakmiddel, Sponsjes & doekjes, Afwas, Was, Papier, Vuilniszakken, Folie & zakjes, Batterijen & lampen), **Verzorging** (Tandverzorging, Douche & zeep, Haar, Huid, Deo, Menstruatie, Scheren, Medicijnen & pleisters), **Huisdier** (Voer, Dierensnacks, Kattenbak) and **Overig**.
+- Items already sitting in Other or without a kind move to the right group once.
+- After buying (her choice): household items stay in the household stock under Home; care items join her care products (beauty, with the type Teeth, Body or Hair).
