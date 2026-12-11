@@ -3392,7 +3392,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v373';
+const APP_VERSION = 'hangtag-v374';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -3925,9 +3925,10 @@ function renderSettings(host) {
    sends one after each Apple Pay payment. Each device turns them on for itself. */
 const NOTI = [
   ['bundle', 'Bundle into 4 a day', 'Morning (after you wake), midday, evening and bedtime. The times below then only pick what goes in.', ''],
-  ['bedtime', 'Bedtime', 'At your wind-down time from Care › Sleep (30 minutes before your usual bedtime): wind down and get ready for tomorrow', ''],
+  ['bedtime', 'How was your day?', 'At your wind-down time (30 minutes before your usual bedtime). Opens your evening routine, then How was your day?', ''],
+  ['checkin', 'Check-ins', 'At 11:00 and 16:00: mood, energy and stress in three taps', ''],
   ['morning', 'Morning overview', 'Weather, safe to spend, outfit, supplements, morning routine, tasks and appointments', '07:30'],
-  ['evening', 'Evening', 'What is still open, tomorrow’s outfit, your evening steps, skincare and supplements', '21:30'],
+  ['evening', 'How was your day? (evening)', 'What is still open, tomorrow’s outfit, your evening steps, skincare and supplements. Opens your evening routine', '21:30'],
   ['bills', 'Bills tomorrow', 'Repeats that go out the next day', '18:00'],
   ['payday', 'Payday', 'What comes in and what bills are still coming', '09:00'],
   ['weekly', 'Week in money', 'Sundays: what you spent that week', '19:00'],
@@ -3947,7 +3948,6 @@ const NOTI = [
   ['eatbf', 'Breakfast', 'When breakfast is not ticked in your food check yet (an hour later at the weekend)', '09:30'],
   ['eatlunch', 'Lunch', 'When lunch is not ticked in your food check yet (an hour later at the weekend)', '12:45'],
   ['eatsnack', 'Snack', 'An afternoon nudge for a hearty snack', '15:30'],
-  ['leftovers', 'Leftovers', 'Leftover parts in the fridge on their last day', '16:30'],
   ['foodweek', 'Food week', 'Sundays: how your food week went, with one tip', '18:00'],
   ['movelist', 'Move list', 'The 1st of the month: what the move still costs and what to save', '19:15'],
   ['fillstep', 'Your quarter of an hour', 'Weekdays until 18 Dec: the step of today from your fill-in plan, with a direct link', '20:00'],
@@ -3958,12 +3958,12 @@ const NOTI = [
 const notiCfg = () => S.prefs.notify || {};
 // the same split as the notify function: with bundling on, each one rides along in one of four messages a day
 const NOTI_BUNDLE = { routines: 'morning', bodycare: 'morning', morning: 'morning', content: 'morning', reminders: 'morning', shopday: 'morning', eatbf: 'morning', payday: 'morning', skindiary: 'morning', freezer: 'morning', progress: 'morning', period: 'morning',
-  eatlunch: 'midday', eatsnack: 'midday', leftovers: 'midday', bills: 'midday', keepup: 'midday', shopask: 'evening', weekly: 'evening', weekahead: 'evening', socialweek: 'evening', foodweek: 'evening', movelist: 'evening', fillstep: 'evening', bedtime: 'bedtime', evening: 'bedtime' };
+  eatlunch: 'midday', eatsnack: 'midday', bills: 'midday', keepup: 'midday', shopask: 'evening', weekly: 'evening', weekahead: 'evening', socialweek: 'evening', foodweek: 'evening', movelist: 'evening', fillstep: 'evening', bedtime: 'bedtime', evening: 'bedtime' };
 const BUNDLE_LABEL = { morning: '🌅 Morning', midday: '☀️ Midday', evening: '🌆 Evening', bedtime: '🌙 Bedtime' };
 const NOTI_SUNDAY = new Set(['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask']);
 const NOTI_GROUPS = [
-  ['day', '🌅 Your day', ['morning', 'evening', 'bedtime']],
-  ['food', '🍳 Food and groceries', ['eatbf', 'eatlunch', 'eatsnack', 'leftovers', 'shopday', 'shopask', 'freezer', 'foodweek']],
+  ['day', '🌅 Your day', ['morning', 'evening', 'bedtime', 'checkin']],
+  ['food', '🍳 Food and groceries', ['eatbf', 'eatlunch', 'eatsnack', 'shopday', 'shopask', 'freezer', 'foodweek']],
   ['money', '💶 Money', ['payday', 'bills', 'budget', 'applepay', 'weekly', 'movelist']],
   ['care', '💆🏾‍♀️ Body and care', ['routines', 'bodycare', 'sleepask', 'progress', 'period', 'skindiary', 'keepup']],
   ['social', '📱 Content', ['content', 'socialweek']],

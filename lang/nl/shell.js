@@ -95,6 +95,7 @@ Object.assign(window.I18N_NL, {
   'Search everything': 'Zoek in alles', 'Search everything (/)': 'Zoek in alles (/)',
   // Today (the board)
   'Up next': 'Hierna', 'Later today': 'Later vandaag', 'Checks': 'Nakijken', 'What is next': 'Wat komt er', 'Day, week or month': 'Dag, week of maand',
+  'How was your day?': 'Hoe was je dag?', 'How was your day? (evening)': 'Hoe was je dag? (avond)', 'At your wind-down time (30 minutes before your usual bedtime). Opens your evening routine, then How was your day?': 'Op je tijd om tot rust te komen (30 minuten voor je gewone bedtijd). Opent je avondroutine, daarna Hoe was je dag?', 'Check-ins': 'Check-ins', 'At 11:00 and 16:00: mood, energy and stress in three taps': 'Om 11:00 en 16:00: stemming, energie en stress in drie tikken', 'What is still open, tomorrow’s outfit, your evening steps, skincare and supplements. Opens your evening routine': 'Wat nog openstaat, je outfit voor morgen, je avondstappen, huidverzorging en supplementen. Opent je avondroutine',
   'Morning routine': 'Ochtendroutine', 'Afternoon routine': 'Middagroutine', 'Evening routine': 'Avondroutine', 'Morning': 'Ochtend', 'Afternoon': 'Middag', 'Evening': 'Avond',
   'Eaten': 'Gegeten', 'Not planned': 'Niet gepland', 'Pick myself': 'Zelf kiezen', 'Edit board': 'Bord bewerken', 'Pick your city for the weather': 'Kies je stad voor het weer',
   'Add photos to a few pieces and outfit ideas for your day show here.': 'Voeg foto’s toe aan een paar kledingstukken, dan zie je hier outfitideeën voor je dag.',

@@ -1777,7 +1777,7 @@ const KINDS = {
   checkin: {
     one: 'check-in', many: 'Check-ins', facet: 'time',
     mainOnly: true,
-    fields: [F('time', 'When', 'select', { options: ['Morning', 'Evening'], keep: 1, seg: 1, main: 1 }),
+    fields: [F('time', 'When', 'select', { options: ['Morning', 'Afternoon', 'Evening'], keep: 1, seg: 1, main: 1 }),
       F('mood', 'Mood', 'emo', { scale: EMO.mood, main: 1 }), F('energy', 'Energy', 'emo', { scale: EMO.energy, main: 1 }), F('stress', 'Stress', 'emo', { scale: EMO.stress, main: 1 }),
       F('night', 'How was the night', 'select', { options: ['Bad', 'Okay', 'Good', 'Great'], keep: 1, seg: 1, main: 1 }),
       F('factors', 'What played a part', 'multi', { options: MOOD_FACTORS, main: 1 }),
@@ -5449,7 +5449,7 @@ function bplateS(m) { const s = {}; for (const x of [].concat(m?.bplate?.items |
 function plateMini(m) { return plateVis(bplateS(m)).replace('class="plv noico"', 'class="plv mini noico"'); }
 function plateSheet(o = {}) {
   if (!C) return;
-  const opts = plateOpts(), first = k => opts[k].find(x => !x.lo)?.key || '', S = { protein: first('protein'), carb: first('carb'), veg: first('veg'), flav: '', flavSet: false, own: false, extra: [], add: false, q: '', method: '', when: false, slot: o.slot || 'Dinner' };
+  const opts = plateOpts(), first = k => (opts[k].find(x => x.lo) || opts[k].find(x => !x.lo))?.key || '' /* leftovers first (her choice, 11 Dec 2026) */, S = { protein: first('protein'), carb: first('carb'), veg: first('veg'), flav: '', flavSet: false, own: false, extra: [], add: false, q: '', method: '', when: false, slot: o.slot || 'Dinner' };
   const pick = k => opts[k].find(x => x.key === S[k]) || null, sel = () => ({ protein: pick('protein'), carb: pick('carb'), veg: pick('veg') });
   const COLS = [['protein', 'Protein'], ['carb', 'Carb'], ['veg', 'Veg']];
   // extras: anything at home (feta, pine nuts, a sauce), not already on the plate
@@ -5898,11 +5898,11 @@ function moodSheet(d = today()) {
   const pct = f => { const a = l.filter(f); return a.length >= 3 ? Math.round(a.filter(good).length / a.length * 100) : null; };
   const links = [[x => (sleepOf(x) || 0) >= 7, 'after 7 hours of sleep or more'], [x => (num(x.veg) || 0) >= 200, 'with enough veg'], [x => recs('workouts').some(w => w.date === x.date && w.done), 'on days you trained'], [x => [].concat(x.meals || []).includes('Breakfast'), 'when you had breakfast']]
     .map(([f, t]) => [t, pct(f), pct(x => !f(x))]).filter(([, a, b]) => a != null && b != null && a - b >= 15);
-  const sh = C.sheet({ title: 'How was your day?', body: `<p class="dsub">Mood</p><div class="lwrap moodrow">${MOODS.map(([m, e]) => `<button class="chip ${nl.mood === m ? 'on' : ''}" data-mood="${m}">${e} ${enL(m)}</button>`).join('')}</div>
-    <p class="dsub">Energy</p><div class="lwrap moodrow">${ENERGY.map(([m, e]) => `<button class="chip ${nl.energy === m ? 'on' : ''}" data-energy="${m}">${e} ${enL(m)}</button>`).join('')}</div>
+  const sh = C.sheet({ title: 'How was your day?', body: `<p class="dsub">Mood</p><div class="otiles">${MOODS.map(([m, e]) => optTile(`data-mood="${m}"`, `${e} ${enL(m)}`, nl.mood === m)).join('')}</div>
+    <p class="dsub">Energy</p><div class="otiles">${ENERGY.map(([m, e]) => optTile(`data-energy="${m}"`, `${e} ${enL(m)}`, nl.energy === m)).join('')}</div>
     ${links.length ? `<p class="dsub">What stands out (last 30 days)</p>${links.map(([t, a, b]) => `<p class="lnone">⚡ Your energy was good more often <b>${esc(t)}</b>: ${a}% vs ${b}%.</p>`).join('')}` : '<p class="lnone">After a few weeks the app shows here what goes together with good days.</p>'}` });
   sh.addEventListener('click', async e => { const m = e.target.closest('[data-mood]'), en = e.target.closest('[data-energy]'); if (!m && !en) return;
-    await nlSet(m ? { mood: m.dataset.mood } : { energy: en.dataset.energy }, d); sh.querySelectorAll(m ? '[data-mood]' : '[data-energy]').forEach(b => b.classList.toggle('on', b === (m || en)));
+    await nlSet(m ? { mood: m.dataset.mood } : { energy: en.dataset.energy }, d); sh.querySelectorAll(m ? '[data-mood]' : '[data-energy]').forEach(b => { b.classList.toggle('on', b === (m || en)); b.setAttribute('aria-pressed', b === (m || en)); });
     const n2 = nlOn(d) || {}; if (n2.mood && n2.energy) { C.closeSheet(); C.toast('🙂 Saved'); C.render(); } });
 }
 // the Sunday week review: your numbers and one focus for the coming week
@@ -8180,7 +8180,7 @@ function rtnRun(id, d = today(), mode = 'steps', pid = '') {
     if (r.area === 'Workout') { const m = rtnMins(r); await create('workouts', { date: d, type: /pilates/i.test(titleOf(r)) ? 'Pilates' : /yoga/i.test(titleOf(r)) ? 'Yoga' : 'Strength', minutes: String([15, 30, 45, 60, 90].reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a)), done: true, notes: `Routine: ${titleOf(r)}`, ...(RDY ? { ready: rdData(RDY) } : {}) }).catch(() => {}); }
     C.closeSheet(); C.toast(`${rtnEmo(r)} ${titleOf(r)} done. Well done!`); C.render();
   };
-  const listBody = () => `${rdNote(RDY)}${nightTxt ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<div class="rlist">${steps.map(s => `<button type="button" class="rli ${prog.has(s.id) ? 'on' : ''}" data-lt="${s.id}"><span class="sttick">${prog.has(s.id) ? '✓' : ''}</span><span class="rsm"><b>${esc(stepName(s))}</b><small>${esc([s.s, stepSub(s)].filter(Boolean).join(' · '))}</small></span>${stepUrl(s) ? `<a class="chip small" href="${esc(stepUrl(s))}" target="_blank" rel="noopener">▶</a>` : ''}</button>`).join('')}</div>`;
+  const listBody = () => `<button type="button" class="btn primary rstart" data-rstart="${esc(id)}" data-d="${d}" data-pid="${esc(pid)}">▶ Start step by step</button>${rdNote(RDY)}${nightTxt ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<div class="rlist">${steps.map(s => `<button type="button" class="rli ${prog.has(s.id) ? 'on' : ''}" data-lt="${s.id}"><span class="sttick">${prog.has(s.id) ? '✓' : ''}</span><span class="rsm"><b>${esc(stepName(s))}</b><small>${esc([s.s, stepSub(s)].filter(Boolean).join(' · '))}</small></span>${stepUrl(s) ? `<a class="chip small" href="${esc(stepUrl(s))}" target="_blank" rel="noopener">▶</a>` : ''}</button>`).join('')}</div>`;
   const stepBody = () => { const s = steps[i], sets = setsOf(s), secs = num(s.secs) || (num(s.mins) && s.t !== 'video' ? num(s.mins) * 60 : 0), ph = stepPhoto(s), u = stepUrl(s);
     return `<div class="rrun">${!i ? rdNote(RDY) : ''}${nightTxt && !i ? `<p class="rnight">${esc(nightTxt)}</p>` : ''}<p class="mxk">${esc(s.s || '')} · step ${i + 1} of ${steps.length}</p><h2>${esc(stepName(s))}</h2>${sets ? `<p class="rset">Set ${set} of ${sets}${s.reps ? ` · ${esc(s.reps)} reps` : ''}</p>` : s.reps ? `<p class="rset">${esc(s.reps)} reps</p>` : ''}
       ${ph ? `<img class="rph" src="${esc(C.photoURL(ph))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
@@ -9778,7 +9778,7 @@ function drinkSetPanel() {
 }
 async function water(delta) {
   const w = waterToday(), n = Math.max(0, (w?.glasses || 0) + delta);
-  try { w ? await put('water', w.id, { ...dataOf(w), glasses: n }) : await create('water', { date: today(), glasses: n }); } catch {}
+  try { w ? await put('water', w.id, { ...dataOf(w), glasses: n, at: Date.now() }) : await create('water', { date: today(), glasses: n, at: Date.now() }); } catch {}
 }
 function cycleTop() {
   const cy = cycleStats();
@@ -11657,7 +11657,7 @@ function fieldInner(kind, f, D) {
    options right below the row, YES / NO as tap tiles with her own yes/no on top. The inputs keep their data attributes,
    so the editor's handlers and the save code stay as they were. */
 /* every choice as a tile with a coloured icon, also for 2 to 4 options (her choice, 8 Dec 2026): easier to see than small bars */
-const OPT_EMO = [[/^am$|morning|ochtend/, '☀️'], [/^pm$|evening|avond|night/, '🌙'], [/^both$|beide/, '🌗'], [/breakfast|ontbijt/, '🥐'], [/lunch/, '🥗'], [/dinner|diner/, '🍝'], [/snack/, '🍎'],
+const OPT_EMO = [[/^am$|morning|ochtend/, '☀️'], [/^afternoon$|^middag$/, '🌤️'], [/^pm$|evening|avond|night/, '🌙'], [/^both$|beide/, '🌗'], [/breakfast|ontbijt/, '🥐'], [/lunch/, '🥗'], [/dinner|diner/, '🍝'], [/snack/, '🍎'],
   [/sealed|unopened|dicht/, '📦'], [/^today$|vandaag/, '✨'], [/earlier|eerder/, '🗓️'], [/^yes$|^ja$/, '✅'], [/^no$|^nee$|^none$|geen/, '⛔'], [/fridge|koelkast/, '🧊'], [/freezer|vriezer/, '❄️'], [/oven/, '🔥'], [/airfryer/, '💨'], [/^pan$/, '🍳'],
   [/beginner/, '🌱'], [/intermediate/, '🌿'], [/advanced/, '🌳'], [/^face$|gezicht/, '🧖'], [/hair|haar/, '💇'], [/body|lichaam/, '🧴'], [/make-?up/, '💄'], [/fragrance|perfume|parfum/, '🌸'], [/nails?|nagel/, '💅'], [/skin|huid/, '🫧'],
   [/saving|sparen/, '🐷'], [/living|wonen|rent|huur/, '🏠'], [/groceries|boodschappen/, '🛒'], [/health|insurance|zorg/, '🩺'], [/fun|plezier/, '🎉'], [/getting around|transport|vervoer/, '🚆'], [/transfer|bank/, '🏦'], [/travel|reizen|trip/, '✈️'],
@@ -12472,6 +12472,8 @@ function openEditor(kind, id, preset = {}) {
         if (kind === 'ftx') await buysApply(r ? [].concat(r.items || []) : [], out);
         if (kind === 'ftx') await followApply(sid, out);
         C.closeSheet(); C.toast('Saved');
+        // from the What did you buy? notification: the next purchase to sort follows (her choice, 11 Dec 2026)
+        if (kind === 'ftx' && L.sortChain) { const nx = recs('ftx').filter(x => toSort(x) && x.id !== id).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; if (nx) setTimeout(() => openRecord(nx.id), 350); else L.sortChain = false; }
         if (kind === 'ftx' && D._eatGo) setTimeout(() => eatSheet(sid), 60);
       } catch (err) { console.error(err); msg.textContent = 'Could not save. Try again.'; b.disabled = false; }
     }
@@ -12875,7 +12877,38 @@ function savesImport() {
 document.addEventListener('click', e => { if (!C) return; if (e.target.closest?.('[data-nailboard]')) return nailBoard(); if (e.target.closest?.('[data-nailimport]')) { C.closeSheet?.(); return savesImport(); } });
 // kinds that open straight in the editor (forms more than things to look at)
 const EDIT_FIRST = new Set(['ftx', 'fincome', 'nlog', 'checkin', 'journal', 'suplog', 'drinklog', 'cyclelog', 'skinlog', 'nsteps', 'fset', 'calnote', 'sleep', 'meals']);
+/* a notification opens the form it is about (her ask, 11 Dec 2026): #page?open=go-<what>.
+   dp-<key> a moment of the day (routine_Morning, routine_Evening, meal_Breakfast, water), rtn-<routine id>-<plan id> starts
+   that routine, mood How was your day?, checkin-<Morning|Afternoon|Evening> a check-in, plate Build a plate. */
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-rstart]'); if (!b || !C) return; C.closeSheet(); setTimeout(() => rtnRun(b.dataset.rstart, b.dataset.d, 'steps', b.dataset.pid), 150); });
+// one big Done for a small daily tick (cuticle oil, SPF again): her choice, 11 Dec 2026
+function doneSheet(v) {
+  const d = today(), [what, part] = v.split('_'), key = what === 'oil' ? 'oil:' + (part || 'AM') : 'spf:' + hm(nowMin()).slice(0, 2);
+  const t = what === 'oil' ? ['💅', 'Cuticle oil', 'A drop on each cuticle and rub it in.'] : ['☀️', 'SPF again', 'A new layer on face, neck and hands.'];
+  const sh = C.sheet({ title: `${t[0]} ${t[1]}`, body: `<p class="lnone">${t[2]}</p><button type="button" class="btn primary donebig" data-donebig>✓ Done</button>` });
+  sh.querySelector('[data-donebig]').onclick = async () => { const st = dpState(d); await dpSave(d, { done: [...new Set([...(st.done || []), key])] }); C.closeSheet(); C.toast(`✓ ${t[1]}`); C.render(); };
+  return true;
+}
+function goOpen(a) {
+  if (L.status !== 'ok') return false;
+  const d = today(), [k] = a.split('-'), v = a.slice(k.length + 1);
+  if (k === 'dp') { const key = v.replace('_', ':'); L.dpMap = { ...(L.dpMap || {}), ...Object.fromEntries(dayPlan(d).map(x => [x.key, x])) };
+    // a meal that is also a step of a routine (Breakfast) has no line of its own: open it as a meal all the same
+    if (!L.dpMap[key] && key.startsWith('meal:')) { const raw = key.slice(5), slot = raw === 'snack' ? 'Snack' : raw, eaten = new Set([].concat(nlOn(d)?.meals || []));
+      L.dpMap[key] = { key, min: null, label: slot, sub: '', done: raw === 'snack' ? !!nlOn(d)?.snack : eaten.has(slot), type: 'meal', slot, act: () => nlToggle(raw) }; }
+    if (L.dpMap[key]) { dpSheet(key); return true; }
+    if (key.startsWith('routine:')) { C.go('care/routines'); return true; } return true; }
+  if (k === 'rtn') { const id = v.slice(0, 36), pid = v.slice(37); if (!L.byId[id]) return false; rtnRun(id, d, 'list', pid); return true; }
+  if (k === 'mood') { moodSheet(d); return true; }
+  if (k === 'checkin') { openEditor('checkin', null, { date: d, time: ['Morning', 'Afternoon', 'Evening'].includes(v) ? v : (nowMin() < 12 * 60 ? 'Morning' : nowMin() < 18 * 60 ? 'Afternoon' : 'Evening') }); return true; }
+  if (k === 'plate') { plateSheet(); return true; }
+  if (k === 'prep') { const h = prepCard(false); if (!h) { C.go('kitchen/today'); return true; } C.sheet({ title: 'Prep for tomorrow', body: h }); return true; }
+  if (k === 'done') return doneSheet(v);
+  if (k === 'sort') { const l = recs('ftx').filter(toSort).sort((a, b) => String(b.date).localeCompare(String(a.date))); if (!l.length) { C.go('wish/inbox'); return true; } L.sortChain = true; openRecord(l[0].id); return true; }
+  return true;
+}
 function openRecord(id) {
+  if (/^go-/.test(id || '')) return goOpen(id.slice(3));
   // a notification after a payment at a food place: #money/spending?open=eat-<purchase id> opens Wat at je?
   if (/^eat-/.test(id || '')) { const t = L.byId[id.slice(4)]; if (!t) return false; eatSheet(t.id); return true; }
   const r = L.byId[id]; if (!r) return false;
@@ -17402,10 +17435,13 @@ function dpSheet(key, mode = '') {
   const steps = x.type === 'routine' ? `<div class="lwrap dpsteps">${x.steps.map(r => tick(rtStepName(x, r), routineDone(r), `data-dpstep="${r.id}"`)).join('')}${(x.extras || []).map(e => tick(e.name, e.done, `data-dpx="${e.key}"`)).join('')}</div>`
     : x.type === 'sup' ? `<div class="lwrap dpsteps">${x.sups.map(o => tick(o.sp.name || 'Supplement', o.on, `data-dpsup="${o.sp.id}" data-t="${o.tm}"`)).join('')}</div>` : '';
   const pantry = x.type === 'meal' && !x.done ? (() => { const l = pantryNow(); return l.length ? `<p class="dsub">From your stock</p><input class="finp dpfind" type="search" placeholder="Search your stock" aria-label="Search your stock" data-dpfind><div class="dpgrid" data-dpgrid>${l.slice(0, 40).map(r => `<button type="button" class="dkt" data-dping="${r.id}" data-n="${esc(norm(r.name))}"><b>${foodEmo(r.name)}</b>${esc(r.name)}${cntOf(r) != null ? `<small>${esc(unitShort(cntOf(r), unitOf(r)))}</small>` : ''}</button>`).join('')}</div>` : ''; })() : '';
+  const mealRec = x.type === 'meal' ? recs('meals').find(m => m.date === d && m.slot === x.slot && m.recipe && L.byId[m.recipe]) : null;
+  const recipeBtn = mealRec ? `<button class="btn" data-dprecipe="${mealRec.recipe}">🍳 Open the recipe</button>` : '';
+  const drinks = x.type === 'water' ? `<button type="button" class="btn primary dpglass" data-dpwater="1">💧 + Glass of water</button><p class="dsub">Or something else</p><div class="otiles">${DRINK_OUT.filter(([n]) => n !== 'Water').map(([n, e, k, ml]) => optTile(`data-dpdrink="${esc(k)}" data-ml="${ml}" data-n="${esc(n)}"`, e + ' ' + n, false)).join('')}</div>` : '';
   const water = x.type === 'water' ? `<div class="lwater small"><button class="iconbtn small" data-dpwater="-1" aria-label="One glass less">${svg(P.minus)}</button><div class="lwv"><b>${waterOn(d)?.glasses || 0}</b><span>${esc(x.sub)}</span></div><button class="iconbtn small lplus" data-dpwater="1" aria-label="One more glass">${svg(P.plus)}</button></div>` : '';
   let changed = false;
-  const sh = C.sheet({ onClose: () => { if (changed) setTimeout(() => C.render(), 0); }, title: x.label, body: `<p class="lnone" data-dphead>${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${pantry}
-    <div class="dpbar">${x.type === 'water' ? '' : x.done ? '<button class="btn" data-dpundo>Not done after all</button>' : `<button class="btn primary" data-dpdone>✓ ${doneLabel}</button>`}${other}${x.skipped ? '<button class="btn" data-dpunskip>Do not skip</button>' : x.done ? '' : '<button class="btn" data-dpskip>Skipped</button>'}${x.done ? '' : '<button class="btn" data-dplater>Later ▾</button>'}</div>
+  const sh = C.sheet({ onClose: () => { if (changed) setTimeout(() => C.render(), 0); }, title: x.label, body: `<p class="lnone" data-dphead>${esc([x.min != null ? hm(x.min) : 'no set time', x.skipped ? 'skipped' : x.sub].filter(Boolean).join(' · '))}</p>${steps}${water}${drinks}${pantry}
+    <div class="dpbar">${x.type === 'water' ? '' : x.done ? '<button class="btn" data-dpundo>Not done after all</button>' : `<button class="btn primary" data-dpdone>✓ ${doneLabel}</button>`}${recipeBtn}${other}${x.skipped ? '<button class="btn" data-dpunskip>Do not skip</button>' : x.done ? '' : '<button class="btn" data-dpskip>Skipped</button>'}${x.done ? '' : '<button class="btn" data-dplater>Later ▾</button>'}</div>
     <div class="dplater" hidden><div class="lwrap">${hours.map(m => `<button class="chip" data-dpat="${m}">${hm(m)}</button>`).join('')}<button class="chip" data-dpday="${addDays(d, 1)}">Tomorrow</button></div><div class="lfield"><span>Pick a day</span>${dateTileHTML({ attrs: `data-dppick min="${addDays(d, 1)}"`, ph: 'Pick a day' })}</div></div>` });
   const close = msg => { changed = false; C.closeSheet(); if (msg) C.toast(msg); C.render(); };
   // a ticked step counts at once in the sheet's header ("3 of 17"), and the day behind it catches up when the sheet closes
@@ -17419,7 +17455,9 @@ function dpSheet(key, mode = '') {
   };
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.hasAttribute('data-dpdone') || b.hasAttribute('data-dpundo')) { const before = dayStats(); if (b.hasAttribute('data-dpdone')) setTimeout(() => dpMilestone(before), 400); try { if (x.act) await x.act(); else { const q = KINDS[x.rec?.kind]?.quick?.(x.rec); if (q) await q.act(); } } catch (err) { failed(err); } close(b.hasAttribute('data-dpdone') ? `✓ ${x.label}` : ''); }
+    if (b.hasAttribute('data-dpdone') || b.hasAttribute('data-dpundo')) { const before = dayStats(); if (b.hasAttribute('data-dpdone')) setTimeout(() => dpMilestone(before), 400);
+      // the evening routine done: How was your day? opens right after (her choice, 11 Dec 2026)
+      if (b.hasAttribute('data-dpdone') && key === 'routine:Evening' && !(nlOn(d)?.mood && nlOn(d)?.energy)) setTimeout(() => moodSheet(d), 700); try { if (x.act) await x.act(); else { const q = KINDS[x.rec?.kind]?.quick?.(x.rec); if (q) await q.act(); } } catch (err) { failed(err); } close(b.hasAttribute('data-dpdone') ? `✓ ${x.label}` : ''); }
     else if (b.hasAttribute('data-dpskip')) { await dpSave(d, { skip: [...new Set([...(dpState(d).skip || []), key])] }); close('Skipped'); }
     else if (b.hasAttribute('data-dpunskip')) { await dpSave(d, { skip: (dpState(d).skip || []).filter(k => k !== key) }); close(''); }
     else if (b.hasAttribute('data-dplater')) { sh.querySelector('.dplater').hidden = !sh.querySelector('.dplater').hidden; }
@@ -17433,6 +17471,8 @@ function dpSheet(key, mode = '') {
     else if (b.dataset.dpx && x.extras?.find(e => e.key === b.dataset.dpx)?.toggle) { await x.extras.find(e => e.key === b.dataset.dpx).toggle(); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
     else if (b.dataset.dpx) { const k = b.dataset.dpx, on = new Set(dpState(d).done || []); on.has(k) ? on.delete(k) : on.add(k); await dpSave(d, { done: [...on] }); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); recount(); }
     else if (b.dataset.dpstep) { const r = L.byId[b.dataset.dpstep]; if (r) { await toggleDay(r); if (x.linked?.[r.id]) await linkSync(r, x.linked[r.id]); b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); } recount(); }
+    else if (b.dataset.dprecipe) { const rc = L.byId[b.dataset.dprecipe]; if (rc) { C.closeSheet(); openRecipe(rc); } }
+    else if (b.dataset.dpdrink) { try { await create('drinklog', { date: d, time: hm(nowMin()), drink: b.dataset.dpdrink, ml: Number(b.dataset.ml) || 250, what: b.dataset.n }); C.toast(`${b.dataset.n} added to your drinks`); } catch (err) { failed(err); } changed = true; }
     else if (b.dataset.dpwater) { await water(Number(b.dataset.dpwater)); const v = sh.querySelector('.lwv b'); if (v) v.textContent = waterOn(d)?.glasses || 0; }
   });
   sh.addEventListener('change', e => { if (e.target.matches('[data-dppick]') && e.target.value) toDay(e.target.value); });
