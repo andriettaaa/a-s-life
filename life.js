@@ -17422,6 +17422,19 @@ function bdMealIdeas(t, skip) {
   }
   return out;
 }
+// the grocery list on My day (her choice C, 11 Dec 2026): photos to tick, about what it costs, the deals, your progress in the store
+function bdGroc() {
+  const items = recs('ingredients').filter(i => i.list && !i.archived), jb = justBought().filter(x => x.at === today()); if (!items.length && !jb.length) return '';
+  const all = items.length + jb.length, deals = items.filter(i => i.deal || (() => { try { return dealsFor(i.name, liveOffers()).length > 0; } catch { return false; } })()).length;
+  let cost = ''; try { const P = cheapPlan(items); if (P.best && P.best.prices.size >= items.length / 2) cost = 'about ' + eur0(P.best.total); } catch {}
+  const tile = i => { const ph = photoOf(i) || i.photo; return `<button type="button" class="bd-gt" data-act="buy" data-id="${i.id}" aria-label="${esc(titleOf(i))}: in my basket"><span class="bd-gph">${ph ? `<img src="${esc(C.photoURL(ph))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${esc(foodEmo(i.name))}'}))">` : `<b>${esc(foodEmo(i.name))}</b>`}</span><span class="bd-gn">${esc(titleOf(i))}</span></button>`; };
+  const order = items.slice().sort((a, b) => ((ING_CAT_ORDER.indexOf(ingCat(a)) + 1) || 99) - ((ING_CAT_ORDER.indexOf(ingCat(b)) + 1) || 99));
+  return `<section class="rd-card bd-groc"><div class="bd-h">${bi('cart')} Groceries<button type="button" class="bd-lk" data-act="go" data-v="kitchen/groceries">Open ›</button></div>
+    <p class="bd-gbig">${items.length ? plural(items.length, 'thing', 'things') : 'All in your basket ✓'}</p>${cost || deals ? `<p class="bd-gsub">${[cost, deals ? `${plural(deals, 'deal')} 🏷️` : ''].filter(Boolean).join(' · ')}</p>` : ''}
+    ${items.length ? `<div class="bd-gstrip">${order.map(tile).join('')}</div>` : ''}
+    ${jb.length ? `<div class="bd-gbar" aria-hidden="true"><i style="width:${Math.round(jb.length / all * 100)}%"></i></div><p class="bd-gsub">${jb.length} of ${all} in your basket</p>` : ''}
+    <div class="bd-gbtns">${items.length ? '<button type="button" class="btn primary" data-storemode>🛒 I\'m in the store</button>' : ''}<button type="button" class="btn" data-act="go" data-v="kitchen/groceries">+ Add</button></div></section>`;
+}
 function bdMeals() {
   if (!C) return '';
   const t = today(), eaten = new Set([].concat(nlOn(t)?.meals || [])), mine = recs('meals').filter(m => m.date === t && !m.away), away = recs('meals').filter(m => m.date === t && m.away), sugs = sugsOf('meals').filter(m => m.date === t);
@@ -23802,7 +23815,8 @@ return {
   moneyCoach: () => { try { return C && L.status === 'ok' ? fcTodayCards() : ''; } catch (e) { console.error(e); return ''; } },
   dayStats: () => { try { return C ? dayStats() : null; } catch { return null; } },
   // the Board (Today after the redesign): its parts, each safe on its own
-  board: part => { try { return C && L.status !== 'loading' ? ({ week: bdWeek, chips: bdChips, now: bdNow, list: bdList, meals: bdMeals, safe: bdSafe, minis: bdMinis })[part]?.() || '' : ''; } catch (e) { console.error(e); return ''; } },
+  shopToday: () => { try { return !!C && shopDateIn(weekMon(today())) === today(); } catch { return false; } },
+  board: part => { try { return C && L.status !== 'loading' ? ({ week: bdWeek, chips: bdChips, now: bdNow, list: bdList, meals: bdMeals, groc: bdGroc, safe: bdSafe, minis: bdMinis })[part]?.() || '' : ''; } catch (e) { console.error(e); return ''; } },
   pinAffirm: () => { try { return C ? pnAffirmHTML() : ''; } catch { return ''; } },
   pinAffirmToday: () => { try { return C ? pnAffirmToday(L.pnShift || 0) : null; } catch { return null; } },
   intentText: () => { try { return intentNow()?.text || ''; } catch { return ''; } },
