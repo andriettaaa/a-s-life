@@ -145,7 +145,7 @@ function morning(recs: Rec[], today: string, outfit: string, prefs?: any, wx = '
   if (tasks.length) lines.push(L('Tasks: ', 'Taken: ') + listOf(tasks.map(t => t.name + (t.date < today ? L(' (late)', ' (te laat)') : '')), 3));
   const appts = recs.filter(r => r.kind === 'appts' && !r.done && r.date === today).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
   for (const a of appts.slice(0, 2)) lines.push(`${a.time ? a.time + ' ' : ''}${a.name || L('Appointment', 'Afspraak')}`);
-  return lines.length ? { title: L('Good morning', 'Goedemorgen'), body: lines.join('\n'), url: './#overview', tag: 'morning' } : null;
+  return lines.length ? { title: L('Good morning', 'Goedemorgen'), body: lines.join('\n'), url: './#overview?open=go-dp-routine_Morning', tag: 'morning' } : null;
 }
 function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   const lines: string[] = [];
@@ -159,7 +159,7 @@ function evening(recs: Rec[], wd: string, today = '', tomorrowOutfit = '') {
   if (night || pm.length) lines.push(L('Skincare: ', 'Huidverzorging: ') + `${night ? String(night).toLowerCase() : L('evening', 'avond')}${pm.length ? `, ${pm.length} ${pm.length === 1 ? 'product' : L('products', 'producten')}` : ''}`);
   const sups = recs.filter(r => r.kind === 'supplements' && !r.finished && ([].concat(r.times || []) as string[]).includes('PM')).map(r => r.name);
   if (sups.length) lines.push(L('Supplements: ', 'Supplementen: ') + listOf(sups));
-  return lines.length ? { title: L('This evening', 'Vanavond'), body: lines.join('\n'), url: './#overview', tag: 'evening' } : null;
+  return lines.length ? { title: L('How was your day?', 'Hoe was je dag?'), body: lines.join('\n'), url: './#overview?open=go-dp-routine_Evening', tag: 'evening' } : null;
 }
 function bills(recs: Rec[], today: string) {
   const tom = addDays(today, 1), paid = new Set(recs.filter(r => r.kind === 'fpaid' && (r.paid || r.skipped)).map(r => r.occ));
@@ -260,7 +260,7 @@ function content(recs: Rec[], today: string) {
   }
   // good posts from exactly 3 months ago, ready to use again
   for (const p of recs.filter(r => r.kind === 'posts' && r.stage === 'Posted' && (r.repurpose || r.top) && r.date === addDays(today, -90))) { ids.push(p.id); lines.push(L(`Use again: ${p.name || 'a post'} (posted 3 months ago)`, `Opnieuw gebruiken: ${p.name || 'een post'} (3 maanden geleden gepost)`)); }
-  return lines.length ? { title: lines.length === 1 ? L('Content today', 'Content vandaag') : L(`Content today: ${lines.length} steps`, `Content vandaag: ${lines.length} stappen`), body: lines.slice(0, 6).join('\n') + (lines.length > 6 ? L(`\nand ${lines.length - 6} more`, `\nen nog ${lines.length - 6}`) : ''), url: openUrl('social/plan', ids), tag: 'content' } : null;
+  return lines.length ? { title: lines.length === 1 ? L('Content today', 'Content vandaag') : L(`Content today: ${lines.length} steps`, `Content vandaag: ${lines.length} stappen`), body: lines.slice(0, 6).join('\n') + (lines.length > 6 ? L(`\nand ${lines.length - 6} more`, `\nen nog ${lines.length - 6}`) : ''), url: ids.length ? `./#social/plan?open=${ids[0]}` : './#social/plan', tag: 'content' } : null;
 }
 
 // mid-morning, when last night has no rating yet: one tap on the Sleep page (the charger may already have the hours)
@@ -269,7 +269,7 @@ function sleepask(recs: Rec[], today: string) {
   if (n && (n.quality || (n.rested != null && n.rested !== ''))) return null;
   const hrs = n && n.hours != null && n.hours !== '' ? String(n.hours).replace('.', ',') : '';
   const said = hrs && n && n.bed && n.up ? L(`You slept ${hrs} h (${n.bed} to ${n.up}). `, `Je sliep ${hrs} uur (${n.bed} tot ${n.up}). `) : n?.up ? L(`Up at ${n.up}. `, `Op om ${n.up}. `) : '';
-  return { title: L('How did you sleep?', 'Hoe heb je geslapen?'), body: said + L('Tap to rate your night in one tap.', 'Tik om je nacht met één tik te beoordelen.'), url: './#care/sleep', tag: 'sleepask' };
+  return { title: L('How did you sleep?', 'Hoe heb je geslapen?'), body: said + L('Tap to rate your night in one tap.', 'Tik om je nacht met één tik te beoordelen.'), url: `./#care/sleep?open=${n?.id || 'new-sleep'}`, tag: 'sleepask' };
 }
 
 // at 10, 12, 14, 16, 18 and 20 hours, only when you are behind on your drinks goal (Kitchen › Drinken)
@@ -278,10 +278,14 @@ function drinkNudge(recs: Rec[], prefs: any, today: string, hour: number) {
   const waterLogged = log.filter(r => r.drink === 'water' || r.drink === 'bruis').length;
   const glasses = Number(recs.find(r => r.kind === 'water' && r.date === today)?.glasses) || 0;
   const total = log.reduce((n, r) => n + (Number(r.ml) || 0), 0) + Math.max(0, glasses - waterLogged) * 250;
-  const expected = goal * Math.min(1, (hour - 8) / 12);
-  if (total >= expected * 0.85) return null;
+  // only when nothing was logged for 3 hours (her choice, 11 Dec 2026): the newest drink or glass of today, else the morning
+  const hm = (t: any) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const w = recs.find(r => r.kind === 'water' && r.date === today), wAt = w?.at ? Math.round((Number(w.at) % 864e5) / 6e4) : null;
+  const times = [...log.map(r => hm(r.time)), wAt != null ? (wAt + 60) % 1440 : null].filter((x): x is number => x != null); // at is UTC ms: +60 for Amsterdam winter time, close enough
+  const last = times.length ? Math.max(...times) : 8 * 60;
+  if (total >= goal || hour * 60 - last < 180) return null;
   const l = (ml: number) => (Math.round(ml / 100) / 10).toFixed(1).replace('.', ',');
-  return { title: L('Time for a drink? 💧', 'Tijd om wat te drinken? 💧'), body: L(`You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, `Je zit op ${l(total)} van ${l(goal)} L. Tik om een glas toe te voegen.`), url: './#kitchen/drinks', tag: 'drink' };
+  return { title: L('Time for a drink? 💧', 'Tijd om wat te drinken? 💧'), body: L(`You are at ${l(total)} of ${l(goal)} L. Tap to add a glass.`, `Je zit op ${l(total)} van ${l(goal)} L. Tik om een glas toe te voegen.`), url: './#kitchen/drinks?open=go-dp-water', tag: 'drink' };
 }
 
 // three days before your period is likely, from your own average cycle: once per cycle (only one day matches)
@@ -307,6 +311,12 @@ function progress(recs: Rec[], prefs: any, today: string) {
   return { title: L('Progress photos', 'Voortgangsfoto’s'), body: L('Your first training of the week: take a photo from the front, side and back, and measure yourself before you train.', 'Je eerste training van de week: maak een foto van voren, van opzij en van achteren, en meet jezelf voor je traint.'), url: './#fit/log?open=new-body', tag: 'progress' };
 }
 // a soft midday nudge when you have not trained or cleaned for 3 days or more (once a day, only what applies)
+// the one task to open: today's planned workout, else the chore that waits longest (her choice, 11 Dec 2026)
+function keepUrl(recs: Rec[], today: string, fit: boolean) {
+  if (fit) { const w = recs.find(r => r.kind === 'workouts' && r.date === today && !r.done && !r.skipped); return w ? `./#body/today?open=go-dp-rec_${w.id}` : './#body/today'; }
+  const c = recs.filter(r => r.kind === 'chores').sort((a, b) => String(a.last || '').localeCompare(String(b.last || '')))[0];
+  return c ? `./#home/chores?open=${c.id}` : './#home/chores';
+}
 function keepup(recs: Rec[], today: string) {
   const last = (l: string[]) => l.filter(Boolean).sort().pop() || '';
   const fit = last(recs.filter(r => r.kind === 'workouts' && r.done && r.type !== 'Rest').map(r => String(r.date || '')));
@@ -316,7 +326,7 @@ function keepup(recs: Rec[], today: string) {
   const f = hasFit && ago(fit) >= 3, h = hasHome && ago(home) >= 3;
   if (!f && !h) return null;
   const lines = [f ? L(`${ago(fit) >= 99 ? 'No training logged yet' : `${ago(fit)} days since you trained`}. A short session counts too.`, `${ago(fit) >= 99 ? 'Nog geen training gelogd' : `Al ${ago(fit)} dagen niet getraind`}. Een korte training telt ook.`) : '', h ? L(`${ago(home) >= 99 ? 'No cleaning logged yet' : `${ago(home)} days since you cleaned`}. 15 minutes is enough.`, `${ago(home) >= 99 ? 'Nog geen schoonmaak gelogd' : `Al ${ago(home)} dagen niet schoongemaakt`}. 15 minuten is genoeg.`) : ''].filter(Boolean);
-  return { title: f && h ? L('Keep up: training and home', 'Bijblijven: trainen en huis') : f ? L('Time to move', 'Tijd om te bewegen') : L('A quick reset at home', 'Even snel opruimen thuis'), body: lines.join('\n'), url: f ? './#fit/today' : './#home/chores', tag: 'keepup' };
+  return { title: f && h ? L('Keep up: training and home', 'Bijblijven: trainen en huis') : f ? L('Time to move', 'Tijd om te bewegen') : L('A quick reset at home', 'Even snel opruimen thuis'), body: lines.join('\n'), url: keepUrl(recs, today, f), tag: 'keepup' };
 }
 // Sundays: a nudge for the skin diary when the last entry is 6 days old or more
 function skindiary(recs: Rec[], today: string) {
@@ -349,7 +359,7 @@ function eatNudge(recs: Rec[], today: string, what: 'Breakfast' | 'Lunch' | 'sna
   const t = what === 'Breakfast' ? { title: L('Breakfast time', 'Tijd voor ontbijt'), body: name ? L(`On the plan: ${name}. Something small counts too.`, `Op het plan: ${name}. Iets kleins telt ook.`) : L('Something small counts too: bread with aged cheese or an egg.', 'Iets kleins telt ook: brood met oude kaas of een ei.') }
     : what === 'Lunch' ? { title: L('Lunch time', 'Tijd voor lunch'), body: name ? L(`On the plan: ${name}.`, `Op het plan: ${name}.`) : L('Time for lunch. A leftover or a sandwich is perfect.', 'Tijd voor lunch. Een restje of een boterham is perfect.') }
     : { title: L('Snack time', 'Tijd voor een tussendoortje'), body: L('Something hearty in between: cheese and crackers, an egg, or whatever you fancy.', 'Iets hartigs tussendoor: kaas met crackers, een ei, of waar je zin in hebt.') };
-  return { ...t, url: './#kitchen/today', tag: 'eat' + what.toLowerCase() };
+  return { ...t, url: `./#kitchen/today?open=go-dp-meal_${what}`, tag: 'eat' + what.toLowerCase() };
 }
 // Sundays: how the food week went, kind and short
 function foodweek(recs: Rec[], today: string, prefs: any) {
@@ -439,7 +449,7 @@ function prepFor(recs: Rec[], day: string) {
     // Dutch: every tip starts with a capital; the other apps keep their text as it was
     if (tips.length) out.push(`${name}: ${(LG === 'nl' ? tips.map(s => s.replace(/^./, c => c.toUpperCase())) : tips).join(' ').replace(/^./, c => c.toUpperCase())}`);
   }
-  return out.length ? { title: L('Prep for tomorrow', 'Voorbereiden voor morgen'), body: out.slice(0, 4).join('\n'), url: './#kitchen/today', tag: 'prep' } : null;
+  return out.length ? { title: L('Prep for tomorrow', 'Voorbereiden voor morgen'), body: out.slice(0, 4).join('\n'), url: './#kitchen/today?open=go-prep', tag: 'prep' } : null;
 }
 
 /* ---------- sending ---------- */
@@ -545,10 +555,11 @@ const FILLPLAN_NL: Record<string, [string, string]> = {
   '2026-12-17': ['Afspraken en check-in', 'Zet je volgende afspraken erin met tijd, plek en met wie. Doe een check-in.'],
   '2026-12-18': ['Sportspullen', 'Tik op "Spullen checken" en vul daarna Categorie en een foto in.']
 };
+const FILLOPEN: Record<string, string> = { '2026-12-11': 'new-skinlog', '2026-12-17': 'new-appts' };
 function fillstep(today: string) {
   const i = FILLPLAN.findIndex(s => s[0] === today); if (i < 0) return null;
   const [, en, howEn, page] = FILLPLAN[i], nl = FILLPLAN_NL[today], t = L(en, nl?.[0] || en), how = L(howEn, nl?.[1] || howEn);
-  return { title: L(`Your 15 minutes: ${t}`, `Jouw 15 minuten: ${t}`), body: L(`Step ${i + 1} of ${FILLPLAN.length}. ${how}`, `Stap ${i + 1} van ${FILLPLAN.length}. ${how}`), url: `./#${page}`, tag: 'fillstep' };
+  return { title: L(`Your 15 minutes: ${t}`, `Jouw 15 minuten: ${t}`), body: L(`Step ${i + 1} of ${FILLPLAN.length}. ${how}`, `Stap ${i + 1} van ${FILLPLAN.length}. ${how}`), url: `./#${page}${FILLOPEN[today] ? '?open=' + FILLOPEN[today] : ''}`, tag: 'fillstep' };
 }
 // wind down (Care › Sleep): her own time, else 30 minutes before her usual bedtime from her nights (the app keeps it
 // in prefs.windDown, so no records are read for it); without either, 30 minutes before the bed time from her day rhythm
@@ -563,7 +574,7 @@ function bedtime(recs: Rec[], prefs: any, day: string, wd: string) {
   const ev = evening(recs, wd); if (ev) lines.push(...ev.body.split('\n'));
   lines.push(nl ? 'Licht dimmen, schermen weg, 2 minuten journalen.' : 'Dim the lights, screens away, 2 minutes of journaling.');
   if (t.tomorrowOffice) lines.push(nl ? 'Klaarzetten: outfit, lunch en tas.' : 'Get ready: outfit, lunch and bag.');
-  return { title: L('Time to wind down', 'Tijd om tot rust te komen'), body: lines.slice(0, 6).join('\n'), url: './#overview', tag: 'bedtime' };
+  return { title: L('How was your day?', 'Hoe was je dag?'), body: lines.slice(0, 6).join('\n'), url: './#overview?open=go-dp-routine_Evening', tag: 'bedtime' };
 }
 // planned routines on a day (the same rules as the app: weekdays from a date until an end, or loose dates; skipped days left out)
 const WDS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -575,16 +586,17 @@ function routinesOn(recs: Rec[], day: string) {
 // body care: a new brush head (on the day it is due, then weekly), the dentist every 6 months (on Mondays), a new product to review after 2 weeks
 const dd = (a: string, b: string) => Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 864e5);
 function bodycare(recs: Rec[], day: string) {
-  const lines: string[] = [];
-  for (const v of recs.filter((r: any) => r.kind === 'devices' && typeof r.headSince === 'string' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(L(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`, `Tijd voor een nieuwe opzetborstel op je ${v.name || v.type || 'tandenborstel'}${v.spare != null ? ` (nog ${v.spare} op voorraad)` : ''}`)); }
+  const lines: string[] = []; let bcUrl = ''; // the first task opens straight away (her choice, 11 Dec 2026)
+  const first = (u: string) => { if (!bcUrl) bcUrl = u; };
+  for (const v of recs.filter((r: any) => r.kind === 'devices' && typeof r.headSince === 'string' && r.headSince) as any[]) { const left = (Number(v.every) || 90) - dd(v.headSince, day); if (left === 0 || (left < 0 && -left % 7 === 0)) { first(`./#care/bodycare?open=${v.id}`); } if (left === 0 || (left < 0 && -left % 7 === 0)) lines.push(L(`Time for a new head on your ${v.name || v.type || 'toothbrush'}${v.spare != null ? ` (${v.spare} spare)` : ''}`, `Tijd voor een nieuwe opzetborstel op je ${v.name || v.type || 'tandenborstel'}${v.spare != null ? ` (nog ${v.spare} op voorraad)` : ''}`)); }
   const dent = recs.filter((a: any) => a.kind === 'appts' && (a.type === 'Dentist' || /tandarts|dentist|mondhyg|hygi[eë]nist/i.test(`${a.what || ''}`))) as any[];
-  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => typeof a.date === 'string' && a.date && (a.date < day || a.done)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) lines.push(last ? L('Your dentist check-up is due: plan it this week', 'Je controle bij de tandarts is weer aan de beurt: plan hem deze week') : L('Plan a dentist or hygienist check-up (every 6 months)', 'Plan een controle bij de tandarts of mondhygiënist (elke 6 maanden)')); }
-  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && typeof (r.opened || r.bought) === 'string') as any[]) if (dd(b.opened || b.bought, day) === 14) lines.push(L(`How do you like ${b.name || 'your new product'}? Rate it in the app`, `Hoe bevalt ${b.name || 'je nieuwe product'}? Geef het een beoordeling in de app`));
-  return lines.length ? { title: L('Body care', 'Lichaamsverzorging'), body: lines.slice(0, 3).join('\n'), url: './#care/bodycare', tag: 'bodycare' } : null;
+  if (WDS[(fromISO(day).getUTCDay() + 6) % 7] === 'Mon' && !dent.some(a => a.date >= day && !a.done)) { const last = dent.filter(a => typeof a.date === 'string' && a.date && (a.date < day || a.done)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!last || dd(last.date, day) >= 182) first('./#care/health?open=new-appts'); if (!last || dd(last.date, day) >= 182) lines.push(last ? L('Your dentist check-up is due: plan it this week', 'Je controle bij de tandarts is weer aan de beurt: plan hem deze week') : L('Plan a dentist or hygienist check-up (every 6 months)', 'Plan een controle bij de tandarts of mondhygiënist (elke 6 maanden)')); }
+  for (const b of recs.filter((r: any) => r.kind === 'beauty' && ['Teeth', 'Body'].includes(r.type) && !r.rating && typeof (r.opened || r.bought) === 'string') as any[]) if (dd(b.opened || b.bought, day) === 14) first(`./#care/bodycare?open=${b.id}`); if (dd(b.opened || b.bought, day) === 14) lines.push(L(`How do you like ${b.name || 'your new product'}? Rate it in the app`, `Hoe bevalt ${b.name || 'je nieuwe product'}? Geef het een beoordeling in de app`));
+  return lines.length ? { title: L('Body care', 'Lichaamsverzorging'), body: lines.slice(0, 3).join('\n'), url: bcUrl || './#care/bodycare', tag: 'bodycare' } : null;
 }
 function routinesMsg(recs: Rec[], day: string) {
   const l = routinesOn(recs, day).filter(o => !o.done && (o.r.remind || 'bundle') === 'bundle'); if (!l.length) return null;
-  return { title: L('Routines today', 'Routines vandaag'), body: l.map(o => `${o.time ? o.time + ' ' : ''}${o.r.name || 'Routine'}`).join('\n'), url: './#care/routines', tag: 'routines' };
+  return { title: L('Routines today', 'Routines vandaag'), body: l.map(o => `${o.time ? o.time + ' ' : ''}${o.r.name || 'Routine'}`).join('\n'), url: `./#care/routines?open=go-rtn-${l[0].r.id}-${l[0].p.id}`, tag: 'routines' };
 }
 // SPF by the UV index: one push at the first reapply time on a day with UV 3 or more (the same rule as the card on
 // Today: reapply 2 hours after the morning routine or the start of the high hours, whichever is later). Only for her
@@ -607,7 +619,7 @@ async function spfNudge(uid: string, prefs: any, now: { day: string; mins: numbe
   const from = hi[0], to = hi[hi.length - 1] + 1, max = Math.round(Math.max(...uv.filter(Number.isFinite))), first = Math.max(from * 60, wake + 30) + 120;
   if (first >= to * 60 || now.mins < first || now.mins >= first + 30) return 0;
   if (!(await claim(uid, 'spf', now.day))) return 0;
-  return send(uid, { title: L('☀️ Reapply your SPF', '☀️ Smeer opnieuw SPF'), body: L(`UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, `UV ${max} vandaag, hoog tot ${pad(to)}:00. Een nieuwe laag houdt je nu beschermd.`), url: './#care/skin', tag: 'spf' });
+  return send(uid, { title: L('☀️ Reapply your SPF', '☀️ Smeer opnieuw SPF'), body: L(`UV ${max} today, high until ${pad(to)}:00. A new layer now keeps you covered.`, `UV ${max} vandaag, hoog tot ${pad(to)}:00. Een nieuwe laag houdt je nu beschermd.`), url: './#care/skin?open=go-done-spf', tag: 'spf' });
 }
 // Leave on time: the app keeps the leave times of today and tomorrow in prefs.tpLeave (from the place, how she goes and the
 // rain). A push 10 minutes before leaving, once per appointment. No read and no outside call: only her prefs.
@@ -625,7 +637,7 @@ async function leaveNudge(uid: string, prefs: any, now: { day: string; mins: num
 }
 const BUNDLES: Record<string, string[]> = {
   morning: ['routines', 'bodycare', 'morning', 'content', 'reminders', 'shopday', 'eatbf', 'payday', 'skindiary', 'freezer', 'progress', 'period'],
-  midday: ['sleepask', 'eatlunch', 'eatsnack', 'leftovers', 'bills', 'keepup'],
+  midday: ['sleepask', 'eatlunch', 'eatsnack', 'bills', 'keepup'], // no leftovers message: they come first in Build a plate (her choice, 11 Dec 2026)
   evening: ['fillstep', 'shopask', 'weekly', 'weekahead', 'socialweek', 'foodweek', 'movelist'],
   bedtime: ['bedtime']
 };
@@ -646,12 +658,14 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
 
   // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
-  const drinkDue = live && !!cfg.drink?.on && [10, 12, 14, 16, 18, 20].includes(h) && firstHalf;
+  const drinkDue = live && !!cfg.drink?.on && h >= 11 && h <= 21 && firstHalf;
   // purchases to sort: at 21:00 the ones from today, on Sunday at 18:00 the whole week (still without products)
   const sortSun = now.wd === 'sun' && h === 18, sortDue = live && prefs?.sortNudge !== false && (sortSun || h === 21) && firstHalf;
   // cuticle oil twice a day: at 11:00 and 22:00 a nudge when the tick on Today is still open
   const oilK = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
   const dayDone = (prefs?.dayplan || {})[now.day]?.done, oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
+  // check-ins during the day at 11:00 and 16:00 (her choice, 11 Dec 2026); off in Settings with notify.checkin.on false
+  const ciK = h === 11 ? 'Morning' : h === 16 ? 'Afternoon' : '', ciDue = live && cfg.checkin?.on !== false && !!ciK && firstHalf;
   // routines with "at its time": checked on every tick, from the two small routine lists only
   const rtnDue = live;
   // prep for tomorrow: in the hour from her own time (Kitchen settings), and once more after "Remind me later"; not once she ticked Done
@@ -662,10 +676,10 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
   const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: windDownAt(prefs, dt) };
   const dueBundles = bundled ? Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b])) : [];
   const dueSlot = (k: string) => { if (k === 'bedtime') return inHour(windDownAt(prefs, dt)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
-  const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'leftovers', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
+  const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
   const full = dueBundles.length > 0 || slots.length > 0;
   // nothing can be due: stop here, before any read
-  if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue && !prepK) return 0;
+  if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue && !prepK && !ciDue) return 0;
   // one read per run, shared by every block: everything when a bundle or message is due (closet pieces only when
   // reminders is part of it), else only the kinds the small nudges look at
   const kinds = new Set<string>();
@@ -680,19 +694,21 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
 
   if (drinkDue) {
     const m = drinkNudge(await recsOnce(), prefs, now.day, h);
-    if (m && (force || await claim(uid, 'drink' + h, now.day))) await send(uid, m);
+    if (m && (force || await claim(uid, 'drink' + Math.floor(h / 3), now.day))) await send(uid, m); // at most once per 3 hours
   }
   if (sortDue) {
     const recs = await recsOnce(), from = sortSun ? addDays(now.day, -6) : now.day;
     const l = recs.filter(r => r.kind === 'ftx' && !r.sorted && !r.bill && !r.transfer && !r.debt && (num(r.amount) || 0) > 0 && r.date >= from && r.date <= now.day && (!Array.isArray(r.items) || !r.items.length || r.items.some((e: any) => !e?.id)));
     const k = sortSun ? 'sort:week' : 'sort:day';
     if (l.length && (force || await claim(uid, k, now.day)))
-      await send(uid, { title: L('🛍 What did you buy?', '🛍 Wat heb je gekocht?'), body: L(`${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: `, `${l.length} ${l.length === 1 ? 'aankoop' : 'aankopen'} van ${sortSun ? 'deze week' : 'vandaag'} om te sorteren: `) + `${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today', tag: 'sort' });
+      await send(uid, { title: L('🛍 What did you buy?', '🛍 Wat heb je gekocht?'), body: L(`${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: `, `${l.length} ${l.length === 1 ? 'aankoop' : 'aankopen'} van ${sortSun ? 'deze week' : 'vandaag'} om te sorteren: `) + `${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today?open=go-sort', tag: 'sort' });
   }
+  if (ciDue && (force || await claim(uid, 'checkin' + h, now.day)))
+    await send(uid, { title: L('Check-in: how are you?', 'Check-in: hoe gaat het?'), body: L('Mood, energy and stress in three taps.', 'Stemming, energie en stress in drie tikken.'), url: `./#overview?open=go-checkin-${ciK}`, tag: 'checkin' });
   if (oilDue) {
     const recs = await recsOnce();
     if (recs.some(r => r.kind === 'naillog' || (r.kind === 'ingredients' && /cuticle/i.test(String(r.name || ''))) || (r.kind === 'nprods' && r.cat === 'Cuticle oil')) && (force || await claim(uid, oilK, now.day)))
-      await send(uid, { title: L('💧 Cuticle oil', '💧 Nagelriemolie'), body: h === 11 ? L('Time to oil your cuticles. Tick it off on Today.', 'Tijd voor nagelriemolie. Vink het af op Vandaag.') : L('Cuticle oil before bed. Tick it off on Today.', 'Nagelriemolie voor het slapen. Vink het af op Vandaag.'), url: './#overview', tag: 'oil' });
+      await send(uid, { title: L('💧 Cuticle oil', '💧 Nagelriemolie'), body: h === 11 ? L('Time to oil your cuticles. Tick it off on Today.', 'Tijd voor nagelriemolie. Vink het af op Vandaag.') : L('Cuticle oil before bed. Tick it off on Today.', 'Nagelriemolie voor het slapen. Vink het af op Vandaag.'), url: `./#overview?open=go-done-oil_${oilK === 'oil:AM' ? 'AM' : 'PM'}`, tag: 'oil' });
   }
   // routines with "at its time": a message in the hour before they start, once per routine and day
   if (rtnDue) {

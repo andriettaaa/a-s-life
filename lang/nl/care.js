@@ -19,7 +19,7 @@ Object.assign((window.I18N_NL ||= {}), {
   '+ Your own link': '+ Je eigen link', '0 = none, 10 = strong': '0 = geen, 10 = sterk', 'A lot': 'Veel', 'Some': 'Een beetje', 'Too much': 'Te veel',
   'Anxious': 'Angstig', 'Bad': 'Slecht', 'Bored': 'Verveeld', 'Calm': 'Rustig', 'Excited': 'Enthousiast', 'Grateful': 'Dankbaar', 'Happy': 'Blij',
   'Irritated': 'Geïrriteerd', 'Lonely': 'Eenzaam', 'Loved': 'Geliefd', 'Overwhelmed': 'Overweldigd', 'Proud': 'Trots', 'Restless': 'Onrustig', 'Sad': 'Verdrietig', 'Tired': 'Moe',
-  'Check-in': 'Check-in', 'Check-ins': 'Check-ins', 'Earlier': 'Eerder', 'Empty': 'Leeg', 'Full': 'Vol', 'Energy': 'Energie', 'Evening': 'Avond', 'Morning': 'Ochtend', 'Afternoon': 'Middag',
+  'Check-in': 'Check-in', 'Check-ins': 'Check-ins', 'Earlier': 'Eerder', 'Empty': 'Leeg', 'Full': 'Vol', 'Energy': 'Energie', 'Evening': 'Avond', 'Morning': 'Ochtend', 'Afternoon': 'Middag', '▶ Start step by step': '▶ Stap voor stap starten', 'Cuticle oil': 'Nagelriemolie', 'SPF again': 'Opnieuw SPF', 'A drop on each cuticle and rub it in.': 'Een druppel op elke nagelriem en masseer het in.', 'A new layer on face, neck and hands.': 'Een nieuwe laag op gezicht, hals en handen.', '✓ Done': '✓ Gedaan',
   'Food': 'Eten', 'How are you, evening?': 'Hoe gaat het, avond?', 'I feel': 'Ik voel me', 'Mindfulness': 'Mindfulness', 'Mood': 'Stemming', 'More pages': "Meer pagina's",
   'People': 'Mensen', 'Save check-in': 'Check-in opslaan', 'Social media': 'Social media', 'Stress': 'Stress', 'Training': 'Training', 'Urge for a joint': 'Zin in een joint',
   'Weather': 'Weer', 'What lifts your mood': 'Wat je stemming oppept', 'What played a part': 'Wat speelde mee', 'Work': 'Werk', 'Writing': 'Schrijven',

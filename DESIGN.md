@@ -774,3 +774,21 @@ Mix of concepts 3 (one card at a time), 4 (life dashboard) and 5 (week board); c
 - **Fetch only what changed (10 Dec 2026):** her Supabase egress went over the free 5 GB. The app keeps its copy of the lists in IndexedDB with the time of the newest change, and on opening only fetches records changed or deleted after that (`supabase/delta-sync.sql`). Once a week it loads everything again to stay exact. Switching back to the app within a minute fetches nothing (realtime keeps it current), and the tidy-ups after loading run once a day.
 - **Photos stay in their box (10 Dec 2026):** on iPhone and iPad (Safari) tall photos grew past their tile. Tiles with a fixed shape now keep it and clip what is in them: closet cards, the outfit picker, outfit thumbnails in Closet and on Today, and the boards. A saved look that is taller or wider than its box shrinks to fit, centred, so nothing is cut off at the edge.
 - **Tiles in dark mode (10 Dec 2026):** choice tiles use the surface colour, so labels stay readable in dark mode.
+
+## Notifications open the form (11 Dec 2026)
+Tapping a notification opens the form or list it is about, not just a page (her ask, chosen per notification):
+- **Good morning** opens the morning routine to tick off. **Routines today** opens the routine of that moment.
+- **The evening message is called How was your day?** It opens the evening routine; after All done, How was your day? (mood and energy) opens.
+- **Check-ins during the day** at 11:00 and 16:00 open a check-in (mood, energy, stress), with Afternoon as a new moment.
+- **A routine at its time** (Morning routine at 07:45) opens the list of steps with a Start step by step button on top (her mix).
+- **Breakfast / Lunch / Snack time** opens the meal: the planned meal with Eaten on top, the recipe one tap away, something else from the stock below.
+- **Time for a drink?** comes when nothing was logged for 3 hours, and opens a big + glass of water with drink tiles below.
+- **Leftovers**: no notification. Leftovers come first in Build a plate.
+- **Prep for tomorrow** opens the prep list to tick off.
+- **How did you sleep?** opens the Last night form.
+- **Reapply your SPF** and **Cuticle oil** open one big Done button.
+- **Body care, Time to move, Quick reset** open that one task.
+- **What did you buy?** opens the first purchase; after saving the next one follows.
+- **Content today** and **Your 15 minutes** open that one step.
+- **Payday** stays on Money today (she does not want a split form).
+- Already right and unchanged: bills, weekly spend, shopping day, freezer, period, progress photos, skin diary, plan your week, reminders, move list.

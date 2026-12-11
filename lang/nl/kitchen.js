@@ -12,6 +12,7 @@ Object.assign((window.I18N_NL ||= {}), {
   '✓ Ticked off in the store': '✓ Afgevinkt in de winkel',
   'Ate': 'Gegeten', 'Drank': 'Gedronken', 'What did you drink?': 'Wat dronk je?', 'Counts in your drinks: caffeine, alcohol and water.': 'Telt mee in je drinken: cafeïne, alcohol en water.', 'Tap what you drank.': 'Tik aan wat je dronk.',
   'Tap what you drank first.': 'Tik eerst aan wat je dronk.', 'Add to my drinks': 'Toevoegen aan mijn drinken', 'Add to food log and drinks': 'Toevoegen aan eten en drinken', '🥤 In your drinks': '🥤 In je drinken',
+  '🍳 Open the recipe': '🍳 Open het recept', '💧 + Glass of water': '💧 + Glas water', 'Or something else': 'Of iets anders', 'Prep for tomorrow': 'Voorbereiden voor morgen',
   'What did I have?': 'Wat had ik?', 'Start cooking': 'Start met koken', 'Next step ›': 'Volgende stap ›', 'Finish ›': 'Afronden ›', 'For this step': 'Voor deze stap', 'Get ready': 'Klaarzetten', 'Put everything out and tick it off.': 'Zet alles klaar en vink het af.', 'Enjoy your meal': 'Eet smakelijk', 'Save: I made this': 'Opslaan: ik heb dit gemaakt', 'Just close': 'Alleen sluiten',
   'Food & drinks on the go': 'Eten en drinken onderweg', 'what did you have?': 'wat had je?', 'Food & drinks out': 'Eten en drinken buiten de deur', 'Not open yet': 'Nog niet open', 'Running low': 'Bijna op',
   'Iced coffee': 'IJskoffie', 'Cocktail': 'Cocktail', 'Wine': 'Wijn', 'Beer': 'Bier', 'Soft drink': 'Frisdrank', 'Mocktail': 'Mocktail', 'Sparkling water': 'Bruiswater', 'Matcha': 'Matcha', 'Smoothie': 'Smoothie',
@@ -135,7 +136,7 @@ Object.assign((window.I18N_NL ||= {}), {
   const WD = '(?:ma|di|wo|do|vr|za|zo)';
   (window.I18N_NL_RX ||= []).push(
     [/^What did you eat at (.+)\?$/, 'Wat at je bij $1?'],
-    [/^Step (\d+) of (\d+)$/, 'Stap $1 van $2'], [/^Next · Step (\d+)$/, 'Hierna · stap $1'], [/^Start (.+) timer$/, 'Start timer $1'],
+    [/^Step (\d+) of (\d+)$/, 'Stap $1 van $2'], [/^(.+) added to your drinks$/, '$1 toegevoegd aan je drinken'], [/^Next · Step (\d+)$/, 'Hierna · stap $1'], [/^Start (.+) timer$/, 'Start timer $1'],
     [/^(.+) · leftover$/, '$1 · restje'], [/^(\d+)% left$/, 'nog $1%'], [/^🍽️ 🥤 In your food log and drinks$/, '🍽️ 🥤 In je eten en drinken'], [/^\+ New: (.+)$/, '+ Nieuw: $1'], [/^matches your payment of (.+)$/, 'past bij je betaling van $1'], [/^🧾 (\d+) things? (linked and )?put away$/, (_, n, l) => `🧾 ${n} ${n === '1' ? 'ding' : 'dingen'} ${l ? 'gekoppeld en ' : ''}opgeborgen`], [/^Which (.+)\?$/, 'Welke $1?'], [/^(.+) on your list\. Next time "(.+)" means (.+)$/, '$1 staat op je lijst. Volgende keer betekent "$2" $3'], [/^Deal (.+)$/, 'Aanbieding $1'], [/^🥡 (.+) in your pantry$/, '🥡 $1 in je voorraad'],
     [/^⭐ (.+) is a favourite for (.+)$/, '⭐ $1 is een favoriet voor $2'], [/^Make this a favourite for (.+)$/, 'Maak dit een favoriet voor $1'],
     // amounts: "0 of 2", "0 of 250 g", "0,3 of 2,0 L", "0,3 of 2,0 L today"
