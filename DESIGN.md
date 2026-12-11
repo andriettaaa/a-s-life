@@ -792,3 +792,13 @@ Tapping a notification opens the form or list it is about, not just a page (her 
 - **Content today** and **Your 15 minutes** open that one step.
 - **Payday** stays on Money today (she does not want a split form).
 - Already right and unchanged: bills, weekly spend, shopping day, freezer, period, progress photos, skin diary, plan your week, reminders, move list.
+
+## Meal planning and groceries (11 Dec 2026)
+Her answers to 7 questions, so planning a meal and getting its groceries on the list is one flow:
+1. **Plan it** shows the groceries in the same sheet: what you do not have is ticked, what is at home is unticked (struck through). The button says Plan + N on your list. (B)
+2. **What you miss this week** shows in both places: a Shop this week button at the top of the Meal plan, and a For your meals block at the top of Groceries. (C)
+3. **Day and meal are tiles**; you can pick several days at once, two weeks to choose from. (B)
+4. **Portions**: − and + for the number of portions (the amounts on the list follow), plus Cook double, which puts the leftover as lunch the next day. (C)
+5. **An empty day in the Meal plan** shows 3 smart suggestions (stock that has to go, deals, favourites) on top, then all recipes as photo cards with search and filters (Favourite, Deal, Use first). Picking one shows its groceries to tick. (both)
+6. **Removing or swapping a planned meal** asks which of its groceries to take off the list (ticked by default). (B)
+7. **The same ingredient for two recipes** is one line on the list with the total and a real pack, and which recipes it is for. (A)
