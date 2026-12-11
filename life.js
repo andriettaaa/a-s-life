@@ -2861,6 +2861,10 @@ function followCheck(kind, id, before, data) {
     // Kitchen: "I made this" on a recipe, or a planned meal with a recipe ticked as eaten
     if (kind === 'recipes' && (num(r.cooks) || 0) > (num(was.cooks) || 0)) return cookFollow(L.byId[id] || r, recs('meals').find(m => m.date === today() && m.recipe === id && !m.fromLeft));
     if (kind === 'meals' && r.ate && !was.ate && r.recipe && !r.fromLeft && L.byId[r.recipe]) return cookFollow(L.byId[r.recipe], L.byId[id] || r);
+    // a meal planned, accepted or swapped: its groceries to tick; the old recipe's groceries off the list (her choices, 11 Dec 2026)
+    if (kind === 'meals' && !r.sug && !r.fromLeft && !r.away && r.recipe && L.byId[r.recipe] && r.date >= today() && (isNew || was.sug || was.recipe !== r.recipe)) {
+      if (!isNew && was.recipe && was.recipe !== r.recipe) unlistAsk({ ...was, id });
+      return setTimeout(() => grocSheet([{ r: L.byId[r.recipe], f: 1, m: id, d: r.date }], `Groceries for ${titleOf(L.byId[r.recipe])}`), !isNew && was.recipe && was.recipe !== r.recipe ? 900 : 0); }
     // Training: a workout with logged sets (the trainings sheet calls fitFollow itself)
     if (kind === 'workouts' && r.done && r.date && r.date >= addDays(today(), -1) && !L.fuWo?.has(id) && woExIds(r).length) return fitFollow(L.byId[id] || r);
     // a product went empty and there is an unopened one: open it?
@@ -3028,6 +3032,7 @@ async function put(kind, id, data) {
 }
 async function del(id) {
   const before = L.byId[id]; if (!before) return;
+  if (before.kind === 'meals' && before.recipe && !before.sug && !before.fromLeft && !L.batch) setTimeout(() => { try { unlistAsk(before); } catch (e) { console.error(e); } }, 300);
   if (!L.batch) C.undoPush?.(`Deleted ${undoName(before.kind, before)}`, () => put(before.kind, id, dataOf(before)), true);
   apply(id, before.kind, null);
   try { await C.sbWrite('records', 'del', { id }); }
@@ -8713,7 +8718,7 @@ function weekFill(fill) {
   const meals = recs('meals');
   fill.innerHTML = `<div class="lweeknav"><button class="iconbtn" data-act="week" data-v="-1" aria-label="Previous week">${svg(P.left)}</button><b>${shortDate(days[0])} to ${shortDate(days[6])}</b><button class="iconbtn" data-act="week" data-v="1" aria-label="Next week">${svg(P.right)}</button>${L.week ? '<button class="chip" data-act="week" data-v="0">This week</button>' : ''}${mealCleanBtn()}</div>
   <div class="lweek">${days.map(d => `<div class="lday ${d === t ? 'now' : ''}"><div class="ldh"><b>${dayName(d)}</b><span>${shortDate(d)}</span></div>${slotsFor(meals.filter(x => x.date === d)).map(s => { const m = meals.filter(x => x.date === d && inSlot(x, s)); if (s === 'Other') return `<div class="lslot"><span class="rowlbl">Other</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}</div>`; return `<div class="lslot"><span class="rowlbl">${s}</span>${m.map(x => `<button class="chip" data-act="open" data-id="${x.id}">${esc(titleOf(x))}</button>`).join('')}${sugMealChips(d, s)}${m.length || sugsOf('meals').some(x => x.date === d && x.slot === s) ? '' : `<button class="chip ghost" data-act="slot" data-date="${d}" data-slot="${s}" aria-label="Plan ${s.toLowerCase()} on ${dayName(d)}">+</button>`}</div>`; }).join('')}</div>`).join('')}</div>`;
-  setTimeout(sugShift, 0); setTimeout(() => busyPlan(days), 0); fill.insertAdjacentHTML('afterbegin', batchCard(days[0], days[6]) + sugMealBar(days[0], days[6]));
+  setTimeout(sugShift, 0); setTimeout(() => busyPlan(days), 0); fill.insertAdjacentHTML('afterbegin', shopWeekBtn(days[0]) + batchCard(days[0], days[6]) + sugMealBar(days[0], days[6]));
 }
 // a month at a glance: what is planned, and the days you don't eat at home (tap a day to mark it)
 function monthFill(fill) {
@@ -8745,6 +8750,8 @@ function groceryFill(fill) {
     fill.innerHTML = `<form class="lqadd" data-qadd><input type="text" data-sug="ing" placeholder="Add something to buy" aria-label="Add to grocery list" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">Add</button></form><div class="lsugs" data-sugs></div><div data-glist></div>`;
     fill.querySelector('input').addEventListener('input', e => sugs(fill, e.target.value));
   }
+  // what this week's meals still need, at the top of the list (her choice, 11 Dec 2026)
+  { let fm = fill.querySelector('[data-formeals]'); if (!fm) { fm = document.createElement('div'); fm.dataset.formeals = ''; fill.querySelector('[data-glist]')?.before(fm); } try { fm.innerHTML = forMealsBlock(); } catch (e) { console.error(e); } }
   const items = recs('ingredients').filter(i => i.list), mkt = MARKET_DAYS.includes(shopDayNow()), mktName = recs('shops').find(r => r.type === 'Market')?.name || 'Market';
   const shopOf = i => mkt && isProduce(i) ? mktName : i.shop || 'Anywhere';
   const groups = {};
@@ -9050,7 +9057,7 @@ function mealBuilder(date, slot, mealId) {
     return `<div class="mbpart ${S.open === k ? 'open' : ''}"><button class="lrow mbrow" data-mbopen="${k}"><span class="mbemo" aria-hidden="true">${emo}</span><span class="lmain"><b>${esc(label)}</b><span>${name ? esc(name) : 'Nothing yet'}</span></span>${name ? `<span class="chip" data-mbclear="${k}" role="button" aria-label="Clear ${esc(label)}">✕</span>` : '<span class="chip">Choose</span>'}</button>${S.open === k ? `<div class="mbpick">${tiles(k)}</div>` : ''}</div>`; };
   const draw = () => {
     const c = combos(), host = sh.querySelector('[data-mbbody]');
-    host.innerHTML = `<div class="seg mbseg" role="group" aria-label="How to plan this meal">${[['parts', 'Parts'], ['whole', 'One recipe'], ['pantry', 'From pantry'], ['combo', `Combinations${c.length ? ' (' + c.length + ')' : ''}`]].map(([k, l]) => `<button data-mbmode="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('')}</div>
+    host.innerHTML = `${!m && !S.q ? mealSmartHTML(slot, date) : ''}<div class="seg mbseg" role="group" aria-label="How to plan this meal">${[['parts', 'Parts'], ['whole', 'One recipe'], ['pantry', 'From pantry'], ['combo', `Combinations${c.length ? ' (' + c.length + ')' : ''}`]].map(([k, l]) => `<button data-mbmode="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('')}</div>
       ${S.mode === 'whole' ? mealPickBody(slot, S.q, S.f || 'fit')
       : S.mode === 'pantry' ? `<p class="lnone">Not everything is a recipe. Tap what you eat, like yoghurt, granola and a banana.</p>
         <input class="finp" type="search" data-mbq placeholder="Search your pantry" value="${esc(S.q)}" autocomplete="off" data-nosug>
@@ -9569,13 +9576,105 @@ function cookMode(r, f = 1) {
   el.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'Escape') close(); });
   draw(); el.tabIndex = -1; el.focus();
 }
-function planRecipe(r) {
-  const sh = C.sheet({
-    title: 'Plan ' + (r.name || 'recipe'),
-    body: `<div class="form"><div class="field"><label for="pl-d">Day</label>${dateTileHTML({ id: 'pl-d', value: today() })}</div><div class="field"><label for="pl-s">Meal</label><select id="pl-s">${MEALS.map(s => `<option ${s === (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : 'Dinner') ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`,
-    foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Add to meal plan</button>`
-  });
-  sh.querySelector('[data-ok]').onclick = () => { const d = sh.querySelector('#pl-d').value || today(); create('meals', { date: d, slot: sh.querySelector('#pl-s').value, recipe: r.id }).catch(() => {}); C.closeSheet(); C.toast('Planned for ' + relDay(d)); };
+/* ---------- meal planning and groceries in one flow (her choices, 11 Dec 2026; DESIGN.md › Meal planning and groceries) ----------
+   Each grocery line keeps listNeeds: [{ m: meal id, r: recipe name, q: amount, d: date }], so one ingredient for two recipes is one line
+   with the total, and removing a meal knows what was only for that meal. */
+const qParse = q => { const m = String(q || '').replace(',', '.').match(/^(\d+(?:\.\d+)?)\s*(.*)$/); return m ? [parseFloat(m[1]), m[2].trim()] : null; };
+const sumQ = qs => { const l = qs.filter(Boolean); if (!l.length) return ''; const ps = l.map(qParse); if (ps.every(p => p && p[1] === ps[0][1])) return `${fmtQty(ps.reduce((n, p) => n + p[0], 0))}${ps[0][1] ? ' ' + ps[0][1] : ''}`; return l.join(' + '); };
+const liveNeeds = i => [].concat(i?.listNeeds || []).filter(n => n && (!n.m || L.byId[n.m]) && (!n.d || n.d >= addDays(today(), -1)));
+// what one recipe needs from the shop, for f times its servings
+function grocNeeds(r, f = 1) {
+  const refs = altRefs(r), pr = parseRecipe(r), out = [];
+  refs.forEach((ref, k) => { if (!ref.n || HAVE_SKIP.test(deUml(ref.n))) return;
+    const item = ilIng(ref.x) || altItem(ref.n), [q] = splitLine(scaleLine(pr.lines[k] || '', f));
+    out.push({ key: item ? item.id : norm(ref.n), n: item ? titleOf(item) : ref.n, item, q, home: atHome(altHome(r, ref.x)) }); });
+  if (!refs.length) for (const id of [].concat(r.ingredients || [])) { const i = L.byId[id]; if (i) out.push({ key: i.id, n: titleOf(i), item: i, q: '', home: !!i.stock }); }
+  return out;
+}
+// the needs of several meals as one line per ingredient: [{ key, n, item, home, listed, ms: [{ m, r, q, d }] }]
+function grocRows(list) {
+  const by = new Map();
+  for (const { r, f, m, d } of list) for (const x of grocNeeds(r, f)) {
+    const row = by.get(x.key) || { key: x.key, n: x.n, item: x.item, home: x.home, ms: [] }; row.ms.push({ m, r: titleOf(r), q: x.q, d }); by.set(x.key, row); }
+  return [...by.values()].map(row => ({ ...row, listed: !!(row.item && L.byId[row.item.id]?.list) }));
+}
+const grocFor = row => [...new Set(row.ms.map(x => x.r))].join(' and ');
+function grocRowsHTML(rows, on) {
+  if (!rows.length) return '<p class="lnone">No ingredients linked to this recipe yet.</p>';
+  return `<div class="grocrows">${rows.map((row, k) => { const pack = row.item ? shopPack(L.byId[row.item.id] || row.item) : '', q = sumQ(row.ms.map(x => x.q));
+    return `<label class="grocrow ${row.home ? 'home' : ''}"><input type="checkbox" data-gk="${k}" ${on.has(k) ? 'checked' : ''} ${row.listed ? 'disabled' : ''}><span class="gn"><b>${esc(row.n)}</b><small>${esc(row.listed ? 'already on your list, the amount is added' : row.home ? 'at home' : 'for ' + grocFor(row))}</small></span><span class="gq">${esc([q, pack].filter(Boolean).join(' · '))}</span></label>`; }).join('')}</div>`;
+}
+const grocDefault = rows => new Set(rows.map((row, k) => (!row.home && !row.listed ? k : -1)).filter(k => k >= 0));
+// put the ticked lines on the list; lines already on it get the extra amount
+async function grocApply(rows, on) {
+  const at = new Date().toISOString(); let n = 0; L.batch = true;
+  try { for (const [k, row] of rows.entries()) { if (!on.has(k) && !row.listed) continue;
+    const it = row.item && L.byId[row.item.id], needs = [...liveNeeds(it), ...row.ms.filter(x => !liveNeeds(it).some(y => y.m === x.m && y.r === x.r))];
+    const patch = { list: true, listAt: at, listNeeds: needs, listFor: 'for ' + [...new Set(needs.map(x => x.r))].join(' and ') };
+    if (it) await save(it, it.list ? { listNeeds: needs, listFor: patch.listFor } : patch); else await create('ingredients', { name: row.n, stock: false, ...patch });
+    if (!row.listed) n++; } }
+  finally { L.batch = false; }
+  C.render(); return n;
+}
+// a sheet with the groceries of some meals to tick (after planning from the meal plan, a swap, an accepted suggestion, Shop this week)
+function grocSheet(list, title) {
+  const rows = grocRows(list); if (!rows.some(r => !r.home && !r.listed)) return false; const on = grocDefault(rows);
+  const sh = C.sheet({ title: title || 'Groceries for this meal', body: `<p class="lnone">Ticked: what you do not have. Untick what you still have.</p><div data-grows>${grocRowsHTML(rows, on)}</div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Not now</button><button class="btn primary" data-gok>Put ${on.size} on your list</button>` });
+  const btn = sh.querySelector('[data-gok]');
+  sh.addEventListener('change', e => { const c = e.target.closest('[data-gk]'); if (!c) return; c.checked ? on.add(+c.dataset.gk) : on.delete(+c.dataset.gk); btn.textContent = `Put ${on.size} on your list`; });
+  btn.onclick = async () => { const n = await grocApply(rows, on); C.closeSheet(); C.toast(`🛒 ${plural(n, 'thing')} on your list`); };
+  return true;
+}
+// what the meals of a week still need: planned (not suggested), from today on, with a recipe
+const weekMeals = wk => recs('meals').filter(m => m.date >= wk && m.date <= addDays(wk, 6) && m.date >= today() && !m.sug && !m.away && !m.fromLeft && m.recipe && L.byId[m.recipe]);
+const weekNeeds = wk => weekMeals(wk).map(m => ({ r: L.byId[m.recipe], f: 1, m: m.id, d: m.date }));
+const weekMissing = wk => grocRows(weekNeeds(wk)).filter(r => !r.home && !r.listed);
+function shopWeek(wk = weekMon(today())) { if (!grocSheet(weekNeeds(wk), 'Shop this week')) C.toast('Everything for this week is at home or on your list ✓'); }
+const shopWeekBtn = wk => { const n = weekMissing(wk).length; return n ? `<button type="button" class="btn primary shopweek" data-shopweek="${wk}">🛒 Shop this week · ${plural(n, 'thing')}</button>` : ''; };
+const forMealsBlock = () => { const wk = weekMon(today()), n = weekMissing(wk).length; return n ? `<section class="panel formeals"><div><b>For your meals this week</b><small>${plural(n, 'thing')} not on your list yet</small></div><button type="button" class="btn primary" data-shopweek="${wk}">+ Put them on</button></section>` : ''; };
+// a meal that goes away or is swapped: which of its groceries leave the list (ticked by default)
+function unlistAsk(meal) {
+  const rn = relName(meal.recipe), mine = recs('ingredients').filter(i => i.list && (liveNeeds(i).some(n => n.m === meal.id) || (!liveNeeds(i).length && rn && String(i.listFor || '').includes(rn))));
+  const only = mine.filter(i => !liveNeeds(i).some(n => n.m !== meal.id)), shared = mine.filter(i => !only.includes(i));
+  L.batch = true; Promise.all(shared.map(i => save(i, { listNeeds: liveNeeds(i).filter(n => n.m !== meal.id) }))).finally(() => { L.batch = false; });
+  if (!only.length) return; const on = new Set(only.map(i => i.id));
+  const sh = C.sheet({ title: 'Also off your list?', body: `<p class="lnone">These were on your list for ${esc(rn || 'this meal')}.</p><div class="grocrows">${only.map(i => `<label class="grocrow"><input type="checkbox" data-ux="${i.id}" checked><span class="gn"><b>${esc(titleOf(i))}</b></span><span class="gq">${esc(sumQ(liveNeeds(i).map(n => n.q)))}</span></label>`).join('')}</div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>Keep them</button><button class="btn primary" data-uok>Take ${on.size} off</button>` });
+  const btn = sh.querySelector('[data-uok]');
+  sh.addEventListener('change', e => { const c = e.target.closest('[data-ux]'); if (!c) return; c.checked ? on.add(c.dataset.ux) : on.delete(c.dataset.ux); btn.textContent = `Take ${on.size} off`; });
+  btn.onclick = async () => { L.batch = true; try { for (const id of on) { const i = L.byId[id]; if (i) await save(i, { list: false, listNeeds: [], listFor: null }); } } finally { L.batch = false; } C.closeSheet(); C.toast(`${plural(on.size, 'thing')} off your list`); C.render(); };
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-shopweek]'); if (!b || !C) return; shopWeek(b.dataset.shopweek); });
+// Plan it: days and meal as tiles (several days at once, two weeks), portions, cook double, and the groceries to tick
+function planRecipe(r, o = {}) {
+  const base = Math.max(1, Math.round(num(r.servings) || 2)), wk0 = weekMon(today());
+  const S = { wk: 0, days: new Set(o.dates || []), slot: o.slot || (r.category === 'Breakfast' ? 'Breakfast' : r.category === 'Lunch' ? 'Lunch' : r.category === 'Snack' ? 'Snack' : 'Dinner'), serv: base, dbl: false, on: null };
+  const f = () => S.serv / base * (S.dbl ? 2 : 1), rows = () => grocRows([...(S.days.size ? S.days : [today()])].map(d => ({ r, f: f(), m: '', d })));
+  const sh = C.sheet({ title: 'Plan ' + (r.name || 'recipe'), body: '<div data-pl></div>', foot: `<div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Plan</button>` });
+  const box = sh.querySelector('[data-pl]'), ok = sh.querySelector('[data-ok]');
+  const draw = (keepOn) => { const wk = addDays(wk0, 7 * S.wk), t = today(), rs = rows(); if (!keepOn || !S.on) S.on = grocDefault(rs);
+    box.innerHTML = `<p class="dsub plwk"><button type="button" class="iconbtn small" data-plwk="-1" ${S.wk ? '' : 'disabled'} aria-label="This week">${svg(P.left)}</button><span>${S.wk ? 'Next week' : 'This week'}</span><button type="button" class="iconbtn small" data-plwk="1" ${S.wk ? 'disabled' : ''} aria-label="Next week">${svg(P.right)}</button></p>
+      <div class="otiles pldays">${Array.from({ length: 7 }, (_, i) => addDays(wk, i)).map(d => `<button type="button" class="otile pld ${d < t ? 'past' : ''}" data-pld="${d}" aria-pressed="${S.days.has(d)}" ${d < t ? 'disabled' : ''}><span class="otl">${esc(dayName(d).slice(0, 3))}</span><b>${fromISO(d).getDate()}</b></button>`).join('')}</div>
+      <div class="otiles plslots">${MEALS.map(m => optTile(`data-pls="${m}"`, ({ Breakfast: '🥐 ', Lunch: '🥗 ', Dinner: '🍝 ', Snack: '🍎 ' }[m] || '') + m, S.slot === m)).join('')}</div>
+      <div class="plserv"><span>Portions</span><button type="button" class="iconbtn small" data-plserv="-1" aria-label="Fewer">${svg(P.minus)}</button><b>${plural(S.serv, 'portion')}</b><button type="button" class="iconbtn small" data-plserv="1" aria-label="More">${svg(P.plus)}</button></div>
+      <div class="otiles pldbl">${optTile('data-pldbl', '♻️ Cook double: the leftover as lunch the next day', S.dbl)}</div>
+      <p class="dsub">On your list</p>${grocRowsHTML(rs, S.on)}`;
+    const n = [...S.on].filter(k => rs[k] && !rs[k].listed).length; ok.textContent = S.days.size ? `Plan${n ? ` + ${n} on your list` : ''}` : 'Pick a day first'; ok.disabled = !S.days.size; };
+  sh.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.plwk) { S.wk = Math.max(0, Math.min(1, S.wk + Number(d.plwk))); draw(true); }
+    else if (d.pld) { S.days.has(d.pld) ? S.days.delete(d.pld) : S.days.add(d.pld); draw(); }
+    else if (d.pls) { S.slot = d.pls; draw(true); }
+    else if (d.plserv) { S.serv = Math.max(1, Math.min(20, S.serv + Number(d.plserv))); draw(true); }
+    else if (b.hasAttribute('data-pldbl')) { S.dbl = !S.dbl; draw(true); } });
+  sh.addEventListener('change', e => { const c = e.target.closest('[data-gk]'); if (!c) return; c.checked ? S.on.add(+c.dataset.gk) : S.on.delete(+c.dataset.gk); draw(true); });
+  ok.onclick = async () => { if (!S.days.size) return; ok.disabled = true; L.noFollow = true; const made = [];
+    try { for (const d of [...S.days].sort()) { const id = await create('meals', { date: d, slot: S.slot, recipe: r.id, serv: S.serv }); made.push({ id, d });
+        if (S.dbl) await create('meals', { date: addDays(d, 1), slot: 'Lunch', recipe: r.id, fromLeft: true, why: 'Leftover from ' + dayName(d) }); } }
+    catch (err) { failed(err); } finally { L.noFollow = false; }
+    const rs = rows(); rs.forEach(row => { row.ms = made.map((x, k) => ({ m: x.id, r: titleOf(r), q: row.ms[k]?.q || row.ms[0]?.q || '', d: x.d })); });
+    const n = await grocApply(rs, S.on); C.closeSheet(); C.toast(`Planned${made.length > 1 ? ' ' + made.length + '×' : ' for ' + relDay(made[0]?.d || today())}${n ? ` · 🛒 ${plural(n, 'thing')} on your list` : ''}`); };
+  draw();
 }
 
 /* ---------- self-care ---------- */
@@ -13466,7 +13565,8 @@ async function altListAdd(plan) {
   C.render();
 }
 // the small line under a grocery item: what it is for and what else would do
-const altListNote = i => i.list && i.listFor && (!i.bought || String(i.listAt || '').slice(0, 10) >= i.bought) ? `<small class="altfor">${esc(i.listFor)}</small>` : '';
+const altListNote = i => { if (!i.list) return ''; const nd = liveNeeds(i); if (nd.length) { const pack = shopPack(i); return `<small class="altfor">${esc([sumQ(nd.map(n => n.q)), pack, 'for ' + [...new Set(nd.map(n => n.r))].join(' and ')].filter(Boolean).join(' · '))}</small>`; }
+  return i.listFor && (!i.bought || String(i.listAt || '').slice(0, 10) >= i.bought) ? `<small class="altfor">${esc(i.listFor)}</small>` : ''; };
 // the recipe view: each line with "or:" chips, hers first, the family softer, and + alternative
 function altLinesHTML(r, pr, f) {
   const refs = altRefs(r), secs = pr.secs || [];
@@ -13620,20 +13720,32 @@ addEventListener('resize', () => SUG.hide());
 
 function mealPicker(wk) {
   const [d, slot] = String(L.wpMeal || '').split('|'); if (!d) return '';
-  return `<div class="panel wppick"><p><b>${esc(slot)} on ${esc(niceDate(d))}</b> <button class="btn small" data-act="mealparts" data-d="${d}" data-v="${esc(slot)}">🧩 From parts or a combination</button></p>${mealPickBody(slot, L.wpMealQ || '', L.wpMealF || 'fit')}</div>`;
+  return `<div class="panel wppick"><p><b>${esc(slot)} on ${esc(niceDate(d))}</b> <button class="btn small" data-act="mealparts" data-d="${d}" data-v="${esc(slot)}">🧩 From parts or a combination</button></p>${L.wpMealQ ? '' : mealSmartHTML(slot, d)}${mealPickBody(slot, L.wpMealQ || '', L.wpMealF || 'fit')}</div>`;
 }
+// a recipe with an ingredient on offer this week
+const recDeal = r => { try { const o = liveOffers(); return o.length > 0 && altRefs(r).some(ref => ref.n && dealsFor(ref.n, o).length); } catch { return false; } };
+// three smart ideas for an empty slot: stock that has to go first, deals, favourites and good ratings, not eaten this week
+function mealSmart(slot, date) {
+  const soon = new Set(recs('ingredients').filter(useSoon).map(r => r.id)), wk = weekMon(date || today()), had = new Set(recs('meals').filter(m => m.date >= addDays(wk, -7) && m.recipe).map(m => m.recipe));
+  const fits = r => r.category === slot || (slot === 'Dinner' && (!r.category || r.category === 'Soup')) || (slot === 'Lunch' && r.category === 'Soup');
+  return recs('recipes').filter(r => fits(r) && !had.has(r.id)).map(r => { const s = [].concat(r.ingredients || []).filter(i => soon.has(i)).length, d = recDeal(r);
+    return { r, sc: s * 3 + (d ? 2.5 : 0) + (r.fav ? 2 : 0) + (num(r.rating) || 0) / 2, why: s ? '♻️ uses what has to go' : d ? '🏷️ on offer this week' : r.fav ? '⭐ a favourite' : r.rating ? `${num(r.rating)}★` : 'a good fit' }; })
+    .sort((a, b) => b.sc - a.sc).slice(0, 3);
+}
+const mealSmartHTML = (slot, date) => { const l = mealSmart(slot, date); return l.length ? `<p class="dsub">Ideas for you</p><div class="lgrid wpgrid mbsmart">${l.map(({ r, why }) => pickTile(r, 'data-wpmealset', why, '')).join('')}</div><p class="dsub">All recipes</p>` : ''; };
 function mealPickBody(slot, qRaw, f) {
   const q = norm(qRaw || ''), soon = new Set(recs('ingredients').filter(useSoon).map(r => r.id));
   const score = r => [].concat(r.ingredients || []).filter(i => soon.has(i)).length * 3 + (r.fav ? 2 : 0) + (num(r.rating) || 0) / 2;
   const fits = r => r.category === slot || (slot === 'Dinner' && (!r.category || r.category === 'Soup')) || (slot === 'Lunch' && r.category === 'Soup');
   const ingOn = ingF().sel.length > 0;
-  const list = recs('recipes').filter(r => (!q || norm(titleOf(r) + ' ' + (r.cuisine || '')).includes(q)) && ingMatch(r) && (q || f === 'all' || (f === 'fit' ? fits(r) : f === 'fav' ? r.fav : f === 'try' ? r.totry : true)))
+  const usesSoon = r => [].concat(r.ingredients || []).some(i => soon.has(i));
+  const list = recs('recipes').filter(r => (!q || norm(titleOf(r) + ' ' + (r.cuisine || '')).includes(q)) && ingMatch(r) && (q || f === 'all' || (f === 'fit' ? fits(r) : f === 'fav' ? r.fav : f === 'try' ? r.totry : f === 'deal' ? recDeal(r) : f === 'soon' ? usesSoon(r) : true)))
     .sort((a, b) => (ingOn ? ingHits(b) - ingHits(a) : 0) || score(b) - score(a) || azCmp(titleOf(a), titleOf(b)));
   const sub = r => [r.prep || r.cook ? `${(num(r.prep) || 0) + (num(r.cook) || 0)} min` : '', r.totry ? 'to try' : ''].filter(Boolean).join(' · ');
   return `<div class="wppick">
     <input class="finp" type="search" data-wpmealq placeholder="Search your recipes" value="${esc(qRaw || '')}" autocomplete="off">
     ${ingFilterHTML()}
-    ${q ? '' : pickFilters('data-wpmealf', f, [['fit', slot], ['all', 'All recipes'], ['fav', 'Favourites'], ['try', 'Still to try']])}
+    ${q ? '' : pickFilters('data-wpmealf', f, [['fit', slot], ['all', 'All recipes'], ['fav', '⭐ Favourites'], ['deal', '🏷️ Deal'], ['soon', '♻️ Use first'], ['try', 'Still to try']])}
     ${list.length ? `${ingOn ? `<p class="lnone">${plural(list.length, 'recipe')} with ${esc(ingF().sel.join(ingF().mode === 'any' ? ' or ' : ' and '))}</p>` : ''}<div class="lgrid wpgrid">${list.map(r => pickTile(r, 'data-wpmealset', sub(r), score(r) >= 3 ? '♻' : '')).join('')}</div>` : quiet(q ? 'No recipe with that name yet.' : ingOn ? (f !== 'all' ? 'No recipe here with these ingredients. Try All recipes.' : 'No recipe with these ingredients yet.') : 'No recipes here yet.')}
     <form class="lqadd" data-wpmealnew><input type="text" placeholder="Something else? Type the name" value="${esc(qRaw || '')}" autocomplete="off"><button class="btn small" type="submit">Add as new recipe</button></form>
     <p class="lnone">It becomes a new recipe under Still to try, so you can fill it in after cooking. ♻ uses something from your fridge that has to go soon.</p>

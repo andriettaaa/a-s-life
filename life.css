@@ -4247,3 +4247,21 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .ocol, .ofpcs { grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
 .ocol img, .ofpcs img { min-height: 0; max-height: 100%; }
 .board { clip-path: inset(0); }
+/* meal planning and groceries in one flow (11 Dec 2026) */
+.grocrows { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 2px 12px; }
+.grocrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.grocrow:first-child { border-top: 0; }
+.grocrow input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
+.grocrow .gn { flex: 1; min-width: 0; display: grid; gap: 1px; } .grocrow .gn b { font-size: 15px; font-weight: 600; } .grocrow .gn small { color: var(--muted); font-size: 12.5px; }
+.grocrow .gq { flex: none; font-size: 13.5px; font-weight: 600; text-align: right; max-width: 45%; }
+.grocrow.home .gn b, .grocrow:has(input:not(:checked):not(:disabled)) .gn b { color: var(--muted); }
+.grocrow.home .gn b { text-decoration: line-through; }
+.otiles.pldays { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.otile.pld { min-height: 0; padding: 8px 2px; gap: 2px; } .otile.pld b { font-size: 18px; } .otile.pld[aria-pressed="true"] { padding: 7px 1px; } .otile.pld.past { opacity: .4; cursor: default; }
+.otiles.plslots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.otiles.pldbl { grid-template-columns: 1fr; } .otiles.pldbl .otile { grid-template-columns: auto 1fr; justify-items: start; align-items: center; min-height: 0; text-align: left; }
+.plserv { display: flex; align-items: center; gap: 10px; } .plserv > span { flex: 1; font-weight: 600; } .plserv b { min-width: 86px; text-align: center; }
+.plwk { display: flex; align-items: center; gap: 8px; } .plwk span { flex: 1; text-align: center; }
+[data-pl] { display: grid; gap: 12px; }
+.shopweek { width: 100%; justify-content: center; margin-bottom: 12px; }
+.panel.formeals { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .formeals > div { flex: 1; display: grid; gap: 2px; } .formeals small { color: var(--muted); }
