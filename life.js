@@ -14087,7 +14087,9 @@ const PUT_LOCS = ['Koelkast', 'Voorraadkast', 'Fruitmand', 'Vriezer', 'Keukenkas
 const putLocGuess = (name, r) => r?.location && r.location !== 'Overig' ? r.location : /brood|bread|bagel|croissant/.test(norm(name)) ? 'Broodtrommel' : /appel|apple|peer|pear|banaan|banana|sinaas|orange|mandarijn|mango|druif|grape|citroen|lemon|limoen|lime|avocado/.test(norm(name)) ? 'Fruitmand' : bbSuggest(name, '') && !/aardappel|potato|ui\b|onion|knoflook|garlic/.test(norm(name)) ? 'Koelkast' : 'Voorraadkast';
 // a payment at a supermarket or drugstore in the last two days that is not linked or answered yet
 const shopModeOf = tx => { const k = guessKind(tx); return k === 'ingredients' ? 'super' : ['beauty', 'supplements'].includes(k) ? 'drug' : ''; };
-const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && shopModeOf(x))
+// a payment already linked to food or drinks out (or sorted, or put in an eating-out category) leaves the Put away question (her bug, 18 Dec 2026)
+const eatDone = x => !!x.sorted || eatLinked(x) || txDrinks(x).length > 0 || (() => { const c = titleOf(L.byId[x.category] || {}) || ''; return !!c && EAT_CAT.test(c) && !EAT_NOT.test(c); })();
+const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && !eatDone(x) && shopModeOf(x))
   .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 function shopBackCard() {
   const tx = shopTxOpen()[0];
