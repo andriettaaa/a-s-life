@@ -4265,3 +4265,19 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 [data-pl] { display: grid; gap: 12px; }
 .shopweek { width: 100%; justify-content: center; margin-bottom: 12px; }
 .panel.formeals { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .formeals > div { flex: 1; display: grid; gap: 2px; } .formeals small { color: var(--muted); }
+/* Spending: her blocks in her order, balanced over two columns on wide screens (24 Dec 2026) */
+.spblocks { column-gap: 16px; margin-bottom: 12px; }
+.spblocks > * { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 16px; width: 100%; box-sizing: border-box; }
+@media (min-width: 900px) { .spblocks { columns: 2; } }
+.spblocks .lph3 { flex-wrap: wrap; row-gap: 2px; } .spblocks .lph3 > h3.mh { white-space: nowrap; }
+.spedit { display: flex; justify-content: center; margin: 4px 0 18px; }
+.spedrow { gap: 6px; } .spedrow.off .lmain { opacity: .5; }
+/* recipes per type: one row each, the count opens the rest (24 Dec 2026) */
+.lgrow1 .tdgh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lgcount { border: 0; background: var(--chip, rgba(0,0,0,.05)); color: inherit; font: inherit; font-weight: 700; font-size: 13px; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+/* calm period card (24 Dec 2026) */
+.calmcard { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 14px; background: linear-gradient(135deg, rgba(123,154,109,.16), rgba(123,154,109,.06)); }
+.calmcard .calmemo { font-size: 26px; flex: none; } .calmcard .lmain { flex: 1; min-width: 0; display: grid; gap: 2px; } .calmcard .lmain span { font-size: 13px; opacity: .8; }
+.banklast { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0 10px; border-radius: 14px; background: rgba(123,154,109,.12); }
+.banklast > span:first-child { font-size: 22px; } .banklast .lmain { display: grid; gap: 2px; } .banklast .lmain span { font-size: 13px; opacity: .8; }
+.calmcard .lmain b, .calmcard .lmain span, .banklast .lmain b, .banklast .lmain span { white-space: normal; overflow: visible; text-overflow: clip; }

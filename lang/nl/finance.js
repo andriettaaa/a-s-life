@@ -428,3 +428,34 @@ Object.assign((window.I18N_NL ||= {}), {
     R('([^:]+): § came in and § went out, so you spent § more than came in, from your balance\\.', '$1: $2 kwam binnen en $3 ging eruit, dus je gaf $4 meer uit dan er binnenkwam, uit je saldo.')
   );
 })();
+// payments, Spending page and bank import (24 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), {
+  'Appointment': 'Afspraak',
+  'Products': 'Producten',
+  'Linked appointment': 'Gekoppelde afspraak',
+  'Change': 'Wijzig',
+  'Link': 'Koppel',
+  '✓ Linked': '✓ Gekoppeld',
+  'Not in your agenda? Save it as an appointment': 'Niet in je agenda? Bewaar het als afspraak',
+  '📅 Saved in your agenda as done': '📅 Als gedaan in je agenda gezet',
+  '📅 Linked to your appointment': '📅 Gekoppeld aan je afspraak',
+  'Coming up · next 7 days': 'Binnenkort · komende 7 dagen',
+  'Nothing going out in the next 7 days.': 'De komende 7 dagen gaat er niets af.',
+  'Edit page': 'Pagina aanpassen',
+  '✏️ Edit Spending': '✏️ Uitgaven aanpassen',
+  'Move blocks up or down and hide what you do not use.': 'Zet blokken hoger of lager en verberg wat je niet gebruikt.',
+  'Move up': 'Omhoog', 'Move down': 'Omlaag', 'Hide': 'Verberg', 'Show': 'Toon', 'hidden': 'verborgen', 'shown': 'zichtbaar', 'Reset': 'Herstel',
+  '📅 Coming up': '📅 Binnenkort', '🔁 Repeats first': '🔁 Eerst vaste lasten', '🫙 Pots to keep apart': '🫙 Potjes apart houden', '🛒 Everyday': '🛒 Dagelijks',
+  '🧾 Recent purchases': '🧾 Recente aankopen', '🗂 Spent per list': '🗂 Uitgegeven per lijst', '🧠 Budget coach': '🧠 Budgetcoach', '✉️ Your envelopes': '✉️ Je enveloppen',
+  '🛍 Every purchase': '🛍 Elke aankoop', '🗓 Spending calendar': '🗓 Uitgavenkalender', '💭 Regret buys': '💭 Spijtaankopen', '💼 Business costs': '💼 Zakelijke kosten',
+  '📊 Biggest spending': '📊 Grootste uitgaven', '🥤 Food on the go': '🥤 Eten onderweg',
+  'No bank file imported yet.': 'Nog geen bankbestand geïmporteerd.'
+});
+(window.I18N_NL_RX ||= []).push(
+  [/^Your appointments around (.+)$/, 'Je afspraken rond $1'],
+  [/^No appointment in your agenda around (.+)\.$/, 'Geen afspraak in je agenda rond $1.'],
+  [/^It goes in your agenda as done on (.+?)(?: at (.+?))?, with (.+)\.$/, (_, d, p, a) => `Hij komt als gedaan in je agenda op ${d}${p ? ` bij ${p}` : ''}, met ${a}.`],
+  [/^Last imported payment: (.+)$/, 'Laatst geïmporteerde betaling: $1'],
+  [/^(?:(.+) · )?download your next file from (.+)$/, (_, b, d) => `${b ? b + ' · ' : ''}download je volgende bestand vanaf ${d}`],
+  [/^🏦 Last imported payment: (.+)\. Download from (.+)\.$/, '🏦 Laatst geïmporteerde betaling: $1. Download vanaf $2.']
+);

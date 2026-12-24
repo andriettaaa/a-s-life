@@ -216,3 +216,5 @@ Object.assign((window.I18N_NL ||= {}), {
 Object.assign((window.I18N_NL ||= {}), {
   'This recipe has no ingredient list. Tap Next to start.': 'Dit recept heeft geen ingrediëntenlijst. Tik op Volgende om te beginnen.'
 });
+Object.assign((window.I18N_NL ||= {}), { 'Less ‹': 'Minder ‹' });
+(window.I18N_NL_RX ||= []).push([/^See all (\d+)$/, 'Bekijk alle $1']);
