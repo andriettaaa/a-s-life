@@ -20,6 +20,9 @@ type Rec = Record<string, any> & { id: string; kind: string };
 // the language of the app (Settings › Language, prefs.lang 'en' or 'nl'). No language saved is the original owner's
 // app: her texts stay exactly as they were (mostly English, some Dutch). Set per user at the start of runUser.
 let LG = '';
+// a calm period (Plan my week › Calm period, prefs.calm {until}): only appointments and reminders (medicine) go out (her choice, 24 Dec 2026)
+let CALM = false;
+const CALM_OK = (tag = '') => tag.startsWith('leave:') || tag === 'reminders' || tag === 'test';
 const useLang = (prefs: any) => { LG = prefs?.lang === 'nl' ? 'nl' : prefs?.lang === 'en' ? 'en' : ''; };
 // L(English, Nederlands, hers): the owner's app gets the third text when given, else the English one
 const L = (en: string, nl: string, mixed?: string) => LG === 'nl' ? nl : LG === '' && mixed !== undefined ? mixed : en;
@@ -454,6 +457,7 @@ function prepFor(recs: Rec[], day: string) {
 
 /* ---------- sending ---------- */
 async function send(uid: string, msg: { title: string; body: string; url?: string; tag?: string }) {
+  if (CALM && !CALM_OK(msg.tag)) return 0;
   const { data: subs } = await sb.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', uid);
   let ok = 0;
   for (const s of subs || []) {
@@ -645,6 +649,7 @@ const SUNDAY = ['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'fo
 async function runUser(uid: string, prefs: any, force = false, only: string[] | null = null) {
   useLang(prefs);
   const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), now = localNow(tz);
+  CALM = !force && typeof prefs?.calm?.until === 'string' && prefs.calm.until >= now.day;
   const on = (k: string) => (!AI_SLOTS[k] || AI_SLOTS[k](prefs)) && (k === 'bedtime' ? cfg.bedtime?.on !== false : ({ ...DEF[k], ...(cfg[k] || {}) }).on && (!SUNDAY.includes(k) || now.wd === 'sun' || force));
   const inHour = (t: number) => force || (now.mins >= t && now.mins < t + 60);
   // quiet hours (Settings › Notifications): nothing goes out between from and to, except when you ask for a test

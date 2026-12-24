@@ -809,3 +809,12 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - Items already sitting in Other or without a kind move to the right group once.
 - After buying (her choice): household items stay in the household stock under Home; care items join her care products (beauty, with the type Teeth, Body or Hair).
 - **Grocery card on My day (11 Dec 2026, her choice C, always):** a card with the number of things, about what it costs and the deals, the products as photo tiles to tap into the basket, progress in the store, I'm in the store and + Add. It shows every day there is something on the list, right after Now on her shopping day.
+
+## Payments, Spending, recipes, calm period, outfits (24 Dec 2026)
+- **Payment for a service (C both):** the payment sheet offers her appointments of the last 14 days to link. With none fitting, one tap saves the payment as a done appointment (date, place and price from the payment).
+- **Skip (C):** Skip on a payment removes it from the Inbox, To do and My day; it only counts as spend. A payment she leaves for 3 days disappears by itself.
+- **Spending (B):** Coming up sits at the top. "Edit page" at the bottom lets her move blocks up or down and hide them, like Edit board on My day.
+- **Recipes (C):** every recipe type (Appetizer, Baking, Dinner…) is its own section with one row of recipes; "56 ›" opens the rest. In season stays its own fold.
+- **Calm period (B + C):** a toggle with an end date. During it: no week overview numbers or streaks (a short "rest well" line instead), no "x of y" or missed items, no asks to plan meals, and only medicine and appointment reminders.
+- **Outfits on My day:** three new ideas on every visit (A), never the same three twice in a row. Each outfit shows as a flat-lay collage: top upper left, bottom below it, shoes and bag on the right, the same on every device (D).
+- **Bank import:** shows the date of the last imported payment and "download from <next day>".

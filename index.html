@@ -1363,7 +1363,10 @@ async function refresh() {
   window.LIFE?.refresh();
   try { await loadAll(); } catch { if (S.status !== 'ok') { S.status = 'offline'; render(); } }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); wxRefresh(); } });
+// outfit ideas on My day change on every visit (her choice, 24 Dec 2026): each opening, or coming back after two minutes away, moves on three
+const ofVisit = () => { let v = 0; try { v = (+localStorage.getItem('hangtag:ofv') || 0) + 1; localStorage.setItem('hangtag:ofv', String(v)); } catch {} S.wxPickN = v * 3; S.wxTmN = v * 3; };
+ofVisit(); let ofHidAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { ofHidAt = Date.now(); return; } if (ofHidAt && Date.now() - ofHidAt > 120000) ofVisit(); refresh(); wxRefresh(); });
 window.addEventListener('online', refresh);
 async function saveErr(e, fallback) {
   if (!navigator.onLine) toast("You're offline. Try again when you're connected.");
@@ -3275,7 +3278,8 @@ function wearPick(t, pick, msg) {
   const cur = S.days[t] || {};
   return DB.put('days', t, { outfit: pick.outfit || null, items: pick.outfit ? cur.items || [] : [...new Set([...(cur.items || []), ...pick.ids])], note: cur.note || '', photos: cur.photos || [], place: cur.place || '' }).then(() => toast(msg)).catch(err => saveErr(err, 'Could not save. Please try again.'));
 }
-const pickThumb = pick => { const o = pick.outfit && S.outById[pick.outfit]; if (o) return `<div class="ofstage">${boardHTML(o.pieces)}</div>`; const ph = pick.ids.map(id => S.byId[id]).filter(i => i?.photo).slice(0, 4); return ph.length ? `<div class="ofpcs n${ph.length}">${ph.map(i => pimg(i.photo, i.name || '', 'loading="lazy"')).join('')}</div>` : '<div class="ofempty">👗</div>'; };
+// an idea shows as a flat lay (her choice D, 24 Dec 2026): every piece on its own spot by category, the same on every device
+const pickThumb = pick => { const o = pick.outfit && S.outById[pick.outfit]; if (o) return `<div class="ofstage">${boardHTML(o.pieces)}</div>`; const ids = pick.ids.filter(id => S.byId[id]?.photo).slice(0, 5); return ids.length ? `<div class="ofstage">${boardHTML(autoLayout(ids))}</div>` : '<div class="ofempty">👗</div>'; };
 /* the outfit on Today: in the morning the Nu card with three suggestions, during the day a strip, in the evening tomorrow */
 // taps on the outfit card (Today and Closet share it)
 function ofClick(e) {
@@ -3392,7 +3396,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v378';
+const APP_VERSION = 'hangtag-v379';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

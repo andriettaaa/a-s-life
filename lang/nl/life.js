@@ -246,3 +246,21 @@ Object.assign((window.I18N_NL ||= {}), {
     [/^Check-in · (tonight|this morning)$/, (_, w) => `Check-in · ${w === 'tonight' ? 'vanavond' : 'vanochtend'}`]
   );
 })();
+// calm period (24 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), {
+  'Calm period': 'Rustige periode',
+  '🌿 Calm period': '🌿 Rustige periode',
+  'Turn on': 'Zet aan',
+  'Rest well. No week numbers, streaks or plan asks, and only appointment and medicine reminders.': 'Rust goed uit. Geen weekcijfers, reeksen of vragen om te plannen, en alleen herinneringen voor afspraken en medicijnen.',
+  'For quiet weeks at home: no week numbers or streaks, no asks to plan, fewer reminders.': 'Voor rustige weken thuis: geen weekcijfers of reeksen, geen vragen om te plannen, minder herinneringen.',
+  'Until when? After that everything works as usual again.': 'Tot wanneer? Daarna werkt alles weer zoals altijd.',
+  'One week': 'Eén week', 'Two weeks': 'Twee weken', 'Until 6 Jan': 'Tot 6 jan', 'A month': 'Een maand',
+  'Stop the calm period': 'Stop de rustige periode', 'Calm period stopped': 'Rustige periode gestopt',
+  'Your week overview rests during your calm period. Enjoy your time at home.': 'Je weekoverzicht rust tijdens je rustige periode. Geniet van je tijd thuis.',
+  '🌿 calm period': '🌿 rustige periode'
+});
+(window.I18N_NL_RX ||= []).push(
+  [/^Calm period until (.+)$/, 'Rustige periode tot $1'],
+  [/^🌿 Calm period until (.+)$/, '🌿 Rustige periode tot $1'],
+  [/^(\d+)× this week$/, '$1× deze week']
+);
