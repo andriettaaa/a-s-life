@@ -824,3 +824,7 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Method:** °F, inches and ounces get the metric value in brackets, also in Start cooking.
 - **Groceries:** the list shows grams or ml with the package, and the original amount next to the recipe name.
 - **Cookbook:** the last opened recipe as a big card ("Opened yesterday · Open again"), the ones before it in a row, a row "New this week", and inside every type Newest, A–Z or Most cooked (Newest by default, remembered).
+
+## Servings and sharing recipes (25 Dec 2026)
+- **Servings (C):** under the servings "The recipe makes N · Change" (or "does not say · Set") opens tiles 1 to 12. When the amounts add up to far more than N (grams per serving per type of dish, water left out), a tip suggests a number: Make it N or It is N.
+- **Share (A):** a Share button sends the recipe as text through the phone's share sheet (WhatsApp, Messages, mail): name, servings and time, the ingredients in her chosen units (Original, Grams or Both), always for the original number of servings, the method, and the link to the source. No notes.

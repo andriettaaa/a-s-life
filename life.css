@@ -4296,3 +4296,6 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .recminis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 700px) { .recminis { grid-template-columns: minmax(0, 1fr); } }
 .recagain.recmini { margin: 0; } .recagain.recmini img, .recagain.recmini .recagemo { width: 60px; height: 60px; font-size: 26px; } .recagain.recmini .rd-m b { font-size: 15px; }
+.rorig { margin: -4px 0 8px; font-size: 13px; color: var(--muted); } .rorig .linkbtn { font-weight: 700; padding: 0; }
+.servhint { display: grid; gap: 4px; padding: 10px 12px; margin: 0 0 10px; border-radius: 14px; background: color-mix(in srgb, #e0a45a 16%, transparent); font-size: 13px; } .servhint .dbtns { margin-top: 4px; }
+.otiles.servtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
