@@ -222,3 +222,11 @@ Object.assign((window.I18N_NL ||= {}), { 'Less ‹': 'Minder ‹' });
 Object.assign((window.I18N_NL ||= {}), { 'Original': 'Origineel', 'Grams': 'Grammen', 'Both': 'Allebei', 'Amounts': 'Hoeveelheden', 'Recently opened': 'Laatst geopend', 'New this week': 'Nieuw deze week',
   'Per type': 'Per soort', 'Newest': 'Nieuwste', 'A–Z': 'A–Z', 'Most cooked': 'Vaakst gekookt', 'Order': 'Volgorde', 'Open again ›': 'Opnieuw openen ›' });
 (window.I18N_NL_RX ||= []).push([/^Opened (today|yesterday|(\d+) days ago)$/, (_, w, n) => `Geopend ${w === 'today' ? 'vandaag' : w === 'yesterday' ? 'gisteren' : n + ' dagen geleden'}`]);
+Object.assign((window.I18N_NL ||= {}), { '🍽 How many servings does it make?': '🍽 Voor hoeveel porties is het?', 'The amounts in the recipe are for this many. Plus and minus then work from here.': 'De hoeveelheden in het recept zijn voor zoveel porties. Plus en min rekenen vanaf hier.', 'Change': 'Wijzig' });
+(window.I18N_NL_RX ||= []).push([/^The recipe makes (\d+) servings?$/, (_, n) => `Het recept is voor ${n} ${n === '1' ? 'portie' : 'porties'}`], [/^This looks like more than (\d+) servings?$/, (_, n) => `Dit lijkt meer dan ${n} ${n === '1' ? 'portie' : 'porties'}`],
+  [/^About (\d+), from the amounts in the recipe\.$/, 'Ongeveer $1, op basis van de hoeveelheden in het recept.'], [/^Make it (\d+)$/, 'Maak er $1 van'], [/^It is (\d+)$/, 'Het zijn er $1']);
+Object.assign((window.I18N_NL ||= {}), { 'The recipe does not say how many servings': 'Het recept zegt niet voor hoeveel porties', 'Set': 'Kies' });
+Object.assign((window.I18N_NL ||= {}), { 'Choose myself': 'Zelf kiezen' });
+(window.I18N_NL_RX ||= []).push([/^Probably about (\d+) servings$/, 'Waarschijnlijk ongeveer $1 porties']);
+Object.assign((window.I18N_NL ||= {}), { 'Share': 'Delen', '📋 Recipe copied: paste it in WhatsApp or a message': '📋 Recept gekopieerd: plak het in WhatsApp of een bericht', 'Could not share. Please try again.': 'Delen lukte niet. Probeer het opnieuw.' });
+Object.assign((window.I18N_NL ||= {}), { 'From the amounts in the recipe.': 'Op basis van de hoeveelheden in het recept.' });

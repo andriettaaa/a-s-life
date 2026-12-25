@@ -9188,6 +9188,44 @@ function recBookTop() {
   return `${big}${row('Recently opened', more)}${row('New this week', fresh, fresh.length)}${sort}`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest?.('[data-recsort]'); if (!b || !C) return; await C.savePrefs({ recSort: b.dataset.recsort }); C.render(); });
+/* the real number of servings (her choice C, 25 Dec 2026): "The recipe makes 2 · Change" under the servings, and a tip when the
+   amounts add up to far more than that (a big oven dish is not for 2). Grams per serving differ per type of dish. */
+const SERV_G = { 'Side Dish': 220, Dessert: 130, Baking: 110, Snack: 120, Drink: 300, Soup: 350, 'Sauce & Condiment': 60, Breakfast: 300 };
+// the weight of everything in a recipe (water and other things that hardly count left out), also for recipes with text lines and cups
+function recGrams(r) { let g = 0;
+  for (const l of parseRecipe(r).lines) { const x = ilineParse(l), e = x.n ? nutriFind(x.n) : null; if (e?.[9]?.z) continue;
+    const c = convLine(l), m = c && c.amt.replace('≈ ', '').match(/^([\d,]+)\s*(kg|g|l|ml)$/);
+    if (m) { const v = Number(m[1].replace(',', '.')); g += /^(kg|l)$/.test(m[2]) ? v * 1000 : v; continue; }
+    if (!e) continue; const v = nutriGrams(x, e); if (v) g += v; }
+  return g; }
+function servGuess(r, base) { if (r.servOk || r.combo) return 0; const g = recGrams(r), per = SERV_G[r.category] || 380, est = Math.round(g / per); return est >= 4 && est >= base * 1.8 ? est : 0; }
+function servFixHTML(r, base) {
+  const est = servGuess(r, base);
+  return `<p class="rorig">${num(r.servings) ? `The recipe makes ${esc(plural(base, 'serving'))}` : 'The recipe does not say how many servings'} · <button type="button" class="linkbtn" data-servfix="${r.id}">${num(r.servings) ? 'Change' : 'Set'}</button></p>${est ? `<div class="servhint"><b>${num(r.servings) ? `This looks like more than ${esc(plural(base, 'serving'))}` : `Probably about ${est} servings`}</b><span>${esc(num(r.servings) ? `About ${est}, from the amounts in the recipe.` : 'From the amounts in the recipe.')}</span><div class="dbtns"><button type="button" class="btn small primary" data-servset="${est}" data-id="${r.id}">Make it ${est}</button>${num(r.servings) ? `<button type="button" class="btn small" data-servok="${r.id}">It is ${base}</button>` : `<button type="button" class="btn small" data-servfix="${r.id}">Choose myself</button>`}</div></div>` : ''}`;
+}
+async function servSave(id, patch) { const r = L.byId[id]; if (!r) return; await save(r, patch); C.closeSheet(); openRecipe(L.byId[id] || r); }
+document.addEventListener('click', e => { if (!C) return; let b;
+  if ((b = e.target.closest?.('[data-servset]'))) { servSave(b.dataset.id, { servings: Number(b.dataset.servset), servOk: true }); return; }
+  if ((b = e.target.closest?.('[data-servok]'))) { servSave(b.dataset.servok, { servOk: true }); return; }
+  if ((b = e.target.closest?.('[data-servfix]'))) { const id = b.dataset.servfix, r = L.byId[id], cur = Math.round(num(r?.servings) || 2);
+    const sh = C.sheet({ title: '🍽 How many servings does it make?', body: `<p class="lnone">The amounts in the recipe are for this many. Plus and minus then work from here.</p><div class="otiles servtiles" role="group" aria-label="Servings">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => optTile(`data-servpick="${n}"`, String(n), cur === n, '🍽')).join('')}</div>` });
+    sh.addEventListener('click', ev => { const t = ev.target.closest('[data-servpick]'); if (t) servSave(id, { servings: Number(t.dataset.servpick), servOk: true }); }); }
+});
+/* share a recipe as text (her choices, 25 Dec 2026): name, servings and time, the ingredients in her chosen units (Original,
+   Grams or Both) for the original number of servings, the method, and the link to the source. Through the phone's share
+   sheet (WhatsApp, Messages, mail), else copied. */
+function recShareText(r) {
+  const pr = parseRecipe(r), md = unitMode(), secs = pr.secs || [], out = [r.name || titleOf(r)];
+  const meta = [num(r.servings) ? plural(num(r.servings), 'serving') : '', totalTime(r) ? mins(totalTime(r)) : ''].filter(Boolean).join(' · '); if (meta) out.push(meta);
+  if (pr.lines.length) { out.push('', 'Ingredients'); pr.lines.forEach((l, i) => { if (secs[i] && secs[i] !== secs[i - 1]) out.push(`${secs[i]}:`); const c = md === 'orig' ? null : convLine(l); out.push(`• ${c ? (md === 'metric' ? c.line : `${l} (${c.amt})`) : l}`); }); }
+  if (pr.steps.length) { out.push('', 'Method'); pr.steps.forEach((x, i) => out.push(`${i + 1}. ${md === 'orig' ? x : convSteps(x)}`)); }
+  const link = /^https?:/i.test(r.link || '') ? r.link : '';
+  if (link || r.book) out.push('', link ? `🔗 ${link}` : `📖 ${r.book}${r.page ? ' p. ' + r.page : ''}`);
+  return out.join('\n');
+}
+async function recShare(r) { const text = recShareText(r);
+  try { if (navigator.share) { await navigator.share({ title: r.name || titleOf(r), text }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); C.toast('📋 Recipe copied: paste it in WhatsApp or a message'); } catch { C.toast('Could not share. Please try again.'); } }
 function openRecipe(r) {
   recOpenedAdd(r.id);
   const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
@@ -9205,19 +9243,20 @@ function openRecipe(r) {
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${srcCard(r)}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) && aiOn('fill') ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
-        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div>${pr.lines.some(l => convLine(l)) ? unitToggle() : ''}<ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
+        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div>${servFixHTML(r, base)}${pr.lines.some(l => convLine(l)) ? unitToggle() : ''}<ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(unitMode() === 'orig' ? x : convSteps(x))}</li>`).join('')}</ol>` : ''}
         ${[].concat(r.pagePhotos || r.pagePhoto || []).length ? `<p class="dsub">📷 Original pages</p><div class="recpgs">${[].concat(r.pagePhotos || r.pagePhoto).map(x => `<a href="${esc(C.photoURL(x))}" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(x))}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
         ${nutriPanel(r)}
         ${r.notes ? `<h3>Notes</h3><p class="lpre">${esc(r.notes)}</p>` : ''}
       </div></div>`,
-    foot: `${missing.length ? `<button class="btn" data-miss>Add ${missing.length} missing to list</button>` : ''}<button class="btn" data-plan>Plan it</button><div class="spacer"></div><button class="btn" data-edit>Edit</button>${pr.steps.length || pr.lines.length ? '<button class="btn primary" data-cook>Start cooking</button>' : ''}`
+    foot: `${missing.length ? `<button class="btn" data-miss>Add ${missing.length} missing to list</button>` : ''}<button class="btn" data-plan>Plan it</button><button class="btn" data-rshare>${svg(P.share || P.link)} Share</button><div class="spacer"></div><button class="btn" data-edit>Edit</button>${pr.steps.length || pr.lines.length ? '<button class="btn primary" data-cook>Start cooking</button>' : ''}`
   });
   sh.querySelector('[data-edit]').onclick = () => openEditor('recipes', r.id);
   sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); altLinesSet(sh, r, serv / base); });
   const ck = sh.querySelector('[data-cook]'); if (ck) ck.onclick = () => { C.closeSheet(); cookMode(r, serv / base); };
   sh.querySelector('[data-plan]').onclick = () => planRecipe(r);
+  sh.querySelector('[data-rshare]').onclick = () => recShare(L.byId[r.id] || r);
   const m = sh.querySelector('[data-miss]');
   if (m) m.onclick = async () => { C.closeSheet(); await altListAdd(missing).catch(() => {}); C.toast(`${plural(missing.length, 'thing')} added to your list`); };
 }
@@ -9424,8 +9463,8 @@ const NUTRI_DB = [
   ['greek yogurt|griekse yoghurt|turkse yoghurt', 97, 9, 4, 5, 0, 4, 3.3, .1],
   ['yogurt|yoghurt|plain yogurt|magere yoghurt', 60, 4, 4.5, 3, 0, 4.5, 2, .1],
   ['kwark|quark|skyr|cottage cheese|huttenkase|hüttenkäse', 70, 11, 4, 1, 0, 4, .6, .1],
-  ['cheese|kaas|cheddar|gouda|geraspte kaas|grated cheese|emmentaler|gruyere', 380, 25, 1, 31, 0, .5, 20, 1.8, { pc: 20 }],
-  ['parmesan|parmezaan|parmigiano|pecorino|grana padano', 431, 38, 4, 29, 0, .9, 19, 1.6],
+  ['cheese|kaas|cheddar|gouda|geraspte kaas|grated cheese|emmentaler|gruyere', 380, 25, 1, 31, 0, .5, 20, 1.8, { pc: 20, cup: 110 }],
+  ['parmesan|parmezaan|parmigiano|pecorino|grana padano', 431, 38, 4, 29, 0, .9, 19, 1.6, { cup: 100, el: 6 }],
   ['mozzarella|burrata', 254, 18, 2, 19, 0, 1, 12, .6, { pc: 125 }],
   ['feta|geitenkaas|goat cheese|halloumi', 265, 15, 2, 22, 0, 2, 15, 2.6],
   ['cream cheese|roomkaas|philadelphia|mascarpone|ricotta', 340, 6, 4, 34, 0, 3, 20, .8],
