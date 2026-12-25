@@ -828,3 +828,8 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 ## Servings and sharing recipes (25 Dec 2026)
 - **Servings (C):** under the servings "The recipe makes N · Change" (or "does not say · Set") opens tiles 1 to 12. When the amounts add up to far more than N (grams per serving per type of dish, water left out), a tip suggests a number: Make it N or It is N.
 - **Share (A):** a Share button sends the recipe as text through the phone's share sheet (WhatsApp, Messages, mail): name, servings and time, the ingredients in her chosen units (Original, Grams or Both), always for the original number of servings, the method, and the link to the source. No notes.
+
+## Recipe type and drinks (25 Dec 2026)
+- **Type (B):** the type of recipe (Breakfast, Lunch, Dinner, Snack, Dessert, Side Dish, Appetizer, Soup, Baking, Drink, Sauce) shows as tiles right under the name, always visible. Words in the name (matcha, latte, smoothie, tea, soup, bread, sauce and more) get a type ready with a dashed line and "Looks like a drink: tap to confirm"; nothing is set until she taps.
+- **Glasses (A):** a Drink counts in glasses instead of servings, in the form and in the recipe.
+- A temperature like "70-80 °C water" is not read as an amount, and the name field no longer shows other recipe names.

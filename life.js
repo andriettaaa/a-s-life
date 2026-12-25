@@ -952,8 +952,8 @@ const KINDS = {
   recipes: {
     one: 'recipe', many: 'Recipes', display: 'cards', photo: 'photo', facet: 'category', facet2: 'dish', mainOnly: true,
     fields: [F('link', 'Paste a link · TikTok, Instagram, a website', 'url', { paste: 1, main: 1 }), F('photo', 'Photo', 'photo', { main: 1 }), F('name', 'Name', 'text', { main: 1 }),
-      F('prep', 'Prep time', 'num', { unit: 'min', half: 1, main: 1 }), F('servings', 'Servings', 'num', { half: 1, main: 1 }),
-      F('category', 'Meal', 'select', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Side Dish', 'Appetizer', 'Soup', 'Baking', 'Drink', 'Sauce & Condiment'], keep: 1, tiles: o => REC_EMO[o] || '🍽', tilesTop: 5, main: 1 }),
+      F('category', 'Type', 'rtype', { options: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Side Dish', 'Appetizer', 'Soup', 'Baking', 'Drink', 'Sauce & Condiment'], keep: 1, tiles: o => REC_EMO[o] || '🍽', main: 1 }),
+      F('prep', 'Prep time', 'num', { unit: 'min', half: 1, main: 1 }), F('servings', 'Servings', 'num', { half: 1, main: 1, labelOf: D => D.category === 'Drink' ? 'Glasses' : 'Servings' }),
       F('ilines', 'Ingredients and amounts', 'ilines', { main: 1 }),
       F('costinfo', 'Cost', 'info', { main: 1, html: D => recCostLine(D), when: D => !!recCost(D) }),
       F('summary', 'Short description', 'long', { rows: 2 }),
@@ -9201,14 +9201,14 @@ function recGrams(r) { let g = 0;
 function servGuess(r, base) { if (r.servOk || r.combo) return 0; const g = recGrams(r), per = SERV_G[r.category] || 380, est = Math.round(g / per); return est >= 4 && est >= base * 1.8 ? est : 0; }
 function servFixHTML(r, base) {
   const est = servGuess(r, base);
-  return `<p class="rorig">${num(r.servings) ? `The recipe makes ${esc(plural(base, 'serving'))}` : 'The recipe does not say how many servings'} · <button type="button" class="linkbtn" data-servfix="${r.id}">${num(r.servings) ? 'Change' : 'Set'}</button></p>${est ? `<div class="servhint"><b>${num(r.servings) ? `This looks like more than ${esc(plural(base, 'serving'))}` : `Probably about ${est} servings`}</b><span>${esc(num(r.servings) ? `About ${est}, from the amounts in the recipe.` : 'From the amounts in the recipe.')}</span><div class="dbtns"><button type="button" class="btn small primary" data-servset="${est}" data-id="${r.id}">Make it ${est}</button>${num(r.servings) ? `<button type="button" class="btn small" data-servok="${r.id}">It is ${base}</button>` : `<button type="button" class="btn small" data-servfix="${r.id}">Choose myself</button>`}</div></div>` : ''}`;
+  return `<p class="rorig">${num(r.servings) ? `The recipe makes ${esc(servWord(r, base))}` : 'The recipe does not say how many servings'} · <button type="button" class="linkbtn" data-servfix="${r.id}">${num(r.servings) ? 'Change' : 'Set'}</button></p>${est ? `<div class="servhint"><b>${num(r.servings) ? `This looks like more than ${esc(servWord(r, base))}` : `Probably about ${servWord(r, est)}`}</b><span>${esc(num(r.servings) ? `About ${est}, from the amounts in the recipe.` : 'From the amounts in the recipe.')}</span><div class="dbtns"><button type="button" class="btn small primary" data-servset="${est}" data-id="${r.id}">Make it ${est}</button>${num(r.servings) ? `<button type="button" class="btn small" data-servok="${r.id}">It is ${base}</button>` : `<button type="button" class="btn small" data-servfix="${r.id}">Choose myself</button>`}</div></div>` : ''}`;
 }
 async function servSave(id, patch) { const r = L.byId[id]; if (!r) return; await save(r, patch); C.closeSheet(); openRecipe(L.byId[id] || r); }
 document.addEventListener('click', e => { if (!C) return; let b;
   if ((b = e.target.closest?.('[data-servset]'))) { servSave(b.dataset.id, { servings: Number(b.dataset.servset), servOk: true }); return; }
   if ((b = e.target.closest?.('[data-servok]'))) { servSave(b.dataset.servok, { servOk: true }); return; }
   if ((b = e.target.closest?.('[data-servfix]'))) { const id = b.dataset.servfix, r = L.byId[id], cur = Math.round(num(r?.servings) || 2);
-    const sh = C.sheet({ title: '🍽 How many servings does it make?', body: `<p class="lnone">The amounts in the recipe are for this many. Plus and minus then work from here.</p><div class="otiles servtiles" role="group" aria-label="Servings">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => optTile(`data-servpick="${n}"`, String(n), cur === n, '🍽')).join('')}</div>` });
+    const sh = C.sheet({ title: r?.category === 'Drink' ? '🍵 How many glasses does it make?' : '🍽 How many servings does it make?', body: `<p class="lnone">The amounts in the recipe are for this many. Plus and minus then work from here.</p><div class="otiles servtiles" role="group" aria-label="Servings">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => optTile(`data-servpick="${n}"`, String(n), cur === n, '🍽')).join('')}</div>` });
     sh.addEventListener('click', ev => { const t = ev.target.closest('[data-servpick]'); if (t) servSave(id, { servings: Number(t.dataset.servpick), servOk: true }); }); }
 });
 /* share a recipe as text (her choices, 25 Dec 2026): name, servings and time, the ingredients in her chosen units (Original,
@@ -9216,7 +9216,7 @@ document.addEventListener('click', e => { if (!C) return; let b;
    sheet (WhatsApp, Messages, mail), else copied. */
 function recShareText(r) {
   const pr = parseRecipe(r), md = unitMode(), secs = pr.secs || [], out = [r.name || titleOf(r)];
-  const meta = [num(r.servings) ? plural(num(r.servings), 'serving') : '', totalTime(r) ? mins(totalTime(r)) : ''].filter(Boolean).join(' · '); if (meta) out.push(meta);
+  const meta = [num(r.servings) ? servWord(r, num(r.servings)) : '', totalTime(r) ? mins(totalTime(r)) : ''].filter(Boolean).join(' · '); if (meta) out.push(meta);
   if (pr.lines.length) { out.push('', 'Ingredients'); pr.lines.forEach((l, i) => { if (secs[i] && secs[i] !== secs[i - 1]) out.push(`${secs[i]}:`); const c = md === 'orig' ? null : convLine(l); out.push(`• ${c ? (md === 'metric' ? c.line : `${l} (${c.amt})`) : l}`); }); }
   if (pr.steps.length) { out.push('', 'Method'); pr.steps.forEach((x, i) => out.push(`${i + 1}. ${md === 'orig' ? x : convSteps(x)}`)); }
   const link = /^https?:/i.test(r.link || '') ? r.link : '';
@@ -9226,6 +9226,13 @@ function recShareText(r) {
 async function recShare(r) { const text = recShareText(r);
   try { if (navigator.share) { await navigator.share({ title: r.name || titleOf(r), text }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); C.toast('📋 Recipe copied: paste it in WhatsApp or a message'); } catch { C.toast('Could not share. Please try again.'); } }
+// a guess for the type from the name, only shown as a suggestion she confirms
+const REC_TYPE_RX = [['Drink', /matcha|latte|smoothie|\btea\b|\bthee\b|chai|coffee|koffie|espresso|cappuccino|juice|\bsap\b|lemonade|limonade|cocktail|mocktail|milkshake|\bshake\b|lassi|frappe|iced\b|hot chocolate|warme chocolademelk|kombucha|agua fresca|horchata|spritz|\bdrink\b|drankje/i],
+  ['Soup', /\bsoup\b|\bsoep\b|broth|bouillon|ramen|pho\b/i], ['Baking', /\bbread\b|\bbrood\b|baguette|focaccia|ciabatta|\bbuns?\b|cookies?|koekjes|muffins?|\bcake\b|taart|brownies?|brookies?|scones?|croissants?/i],
+  ['Sauce & Condiment', /\bsauce\b|\bsaus\b|dressing|\bdip\b|pesto|syrup|siroop|chutney|aioli|mayo/i], ['Breakfast', /pancakes?|pannenkoek|overnight oats|granola|porridge|havermout|french toast|omelette?/i], ['Dessert', /tiramisu|pudding|mousse|ice cream|\bijs\b|posset|panna cotta|crumble/i]];
+const recTypeGuess = n => (REC_TYPE_RX.find(([, re]) => re.test(String(n || ''))) || [])[0] || '';
+// the word for a portion: glasses for drinks (her choice A)
+const servWord = (r, n) => r?.category === 'Drink' ? plural(n, 'glass', 'glasses') : plural(n, 'serving');
 function openRecipe(r) {
   recOpenedAdd(r.id);
   const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
@@ -9235,7 +9242,7 @@ function openRecipe(r) {
     title: titleOf(r), wide: true,
     body: `<div class="lrecipe">${r.photo ? `<img referrerpolicy="no-referrer" class="lrimg" src="${esc(C.photoURL(r.photo))}" alt="" onerror="this.remove()">` : ''}
       <div class="lrbody">
-        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? plural(r.servings, 'serving') : '', r.protein ? r.protein + ' protein' : '', num(r.makes) ? `makes ${num(r.makes)} ${r.makesUnit || ''}`.trim() : '', r.keeps ? 'keeps ' + r.keeps.toLowerCase() : '', ...[].concat(r.labels || [])].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
+        <p class="lmeta">${esc([r.category, mins(totalTime(r)), r.servings ? servWord(r, r.servings) : '', r.protein ? r.protein + ' protein' : '', num(r.makes) ? `makes ${num(r.makes)} ${r.makesUnit || ''}`.trim() : '', r.keeps ? 'keeps ' + r.keeps.toLowerCase() : '', ...[].concat(r.labels || [])].filter(Boolean).join(' · '))}${r.rating ? ` <span class="lstars">${stars(r.rating)}</span>` : ''}</p>
         ${recCost(r) ? `<p class="lmeta rcost">💶 ${recCostLine(r)}</p>` : ''}
         ${r.summary ? `<p class="lrsum">${esc(r.summary)}</p>` : ''}
         ${r.combo && (r.parts || []).length ? `<div class="lwrap combolinks"><span class="dsub">Made of</span>${r.parts.map(p => { const pr = p.recipe && L.byId[p.recipe], lab = MEAL_PARTS.find(x => x[0] === p.role), ico = lab ? (lab[0] === 'main' ? (pr ? itemEmo(pr) : foodEmo(p.what)) : lab[2]) + ' ' : ''; return pr ? `<button class="chip" data-act="open" data-id="${pr.id}">${ico}${esc(titleOf(pr))}</button>` : `<span class="chip">${ico}${esc(p.what || '')}</span>`; }).join('')}</div>` : ''}
@@ -9243,7 +9250,7 @@ function openRecipe(r) {
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${srcCard(r)}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) && aiOn('fill') ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
-        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div>${servFixHTML(r, base)}${pr.lines.some(l => convLine(l)) ? unitToggle() : ''}<ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
+        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${servWord(r, base)}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div>${servFixHTML(r, base)}${pr.lines.some(l => convLine(l)) ? unitToggle() : ''}<ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
         ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(unitMode() === 'orig' ? x : convSteps(x))}</li>`).join('')}</ol>` : ''}
         ${[].concat(r.pagePhotos || r.pagePhoto || []).length ? `<p class="dsub">📷 Original pages</p><div class="recpgs">${[].concat(r.pagePhotos || r.pagePhoto).map(x => `<a href="${esc(C.photoURL(x))}" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(x))}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
@@ -9253,7 +9260,7 @@ function openRecipe(r) {
     foot: `${missing.length ? `<button class="btn" data-miss>Add ${missing.length} missing to list</button>` : ''}<button class="btn" data-plan>Plan it</button><button class="btn" data-rshare>${svg(P.share || P.link)} Share</button><div class="spacer"></div><button class="btn" data-edit>Edit</button>${pr.steps.length || pr.lines.length ? '<button class="btn primary" data-cook>Start cooking</button>' : ''}`
   });
   sh.querySelector('[data-edit]').onclick = () => openEditor('recipes', r.id);
-  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = plural(serv, 'serving'); altLinesSet(sh, r, serv / base); });
+  sh.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { serv = Math.max(1, Math.min(40, serv + Number(b.dataset.serv))); sh.querySelector('[data-servn]').textContent = servWord(r, serv); altLinesSet(sh, r, serv / base); });
   const ck = sh.querySelector('[data-cook]'); if (ck) ck.onclick = () => { C.closeSheet(); cookMode(r, serv / base); };
   sh.querySelector('[data-plan]').onclick = () => planRecipe(r);
   sh.querySelector('[data-rshare]').onclick = () => recShare(L.byId[r.id] || r);
@@ -9352,7 +9359,7 @@ const fmtQty = n => { const w = Math.floor(n + 1e-9), f = n - w, fr = [[.25, '¼
 function scaleLine(line, f) {
   if (Math.abs(f - 1) < 1e-6) return line;
   const q = String.raw`(\d+\s*/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;
-  const m = line.match(new RegExp(`^\\s*${q}(?:\\s*[-–]\\s*${q})?`)); if (!m) return line;
+  const m = line.match(new RegExp(`^\\s*${q}(?:\\s*[-–]\\s*${q})?`)); if (!m || /^\s*°/.test(line.slice(m[0].length))) return line;
   const val = v => { v = v.replace(/\s/g, ''); if (FRAC[v]) return FRAC[v]; const fr = v.match(/^(\d+)\/(\d+)$/); if (fr) return fr[1] / fr[2]; const mx = v.match(/^(\d+(?:[.,]\d+)?)([½⅓⅔¼¾⅛])$/); if (mx) return Number(mx[1].replace(',', '.')) + FRAC[mx[2]]; return Number(v.replace(',', '.')); };
   const a = fmtQty(val(m[1]) * f), b = m[2] ? '–' + fmtQty(val(m[2]) * f) : '';
   return a + b + line.slice(m[0].length);
@@ -9408,6 +9415,7 @@ const ilineText = x => { const n = String(x.n || '').trim(); if (!n) return ''; 
 function ilineParse(l) {
   const m = String(l).trim().match(/^((?:\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)?\s*(.*)$/), q = (m?.[1] || '').trim();
   let rest = (m?.[2] || '').trim(), u = '';
+  if (/^°\s*[CF]?\b|^°/.test(rest) || /^(degrees|graden)\b/i.test(rest)) return { q: '', u: '', n: String(l).trim(), note: '' }; // "70-80 °C water" is a temperature, not an amount
   const um = rest.match(/^(gram|grams|gr|g|kilo|kg|ml|dl|liter|l|eetlepels?|el|tbsp|theelepels?|tl|tsp|kopjes?|cups?|stuks?|teentjes?|cloves?|snufje|pinch|scheutje|handje|handful|blikken|blik|can|pak|zakjes?|bosjes?|plakjes?|plakken|plak)\.?\s+(.+)$/i);
   if (um) { const w = um[1].toLowerCase(); u = /^(gram|grams|gr|g)$/.test(w) ? 'g' : /^(kilo|kg)$/.test(w) ? 'kg' : /^(liter|l)$/.test(w) ? 'l' : /^(eetlepels?|el|tbsp)$/.test(w) ? 'el' : /^(theelepels?|tl|tsp)$/.test(w) ? 'tl' : /^(kopjes?|cups?)$/.test(w) ? 'kopje' : /^(stuks?)$/.test(w) ? 'stuk' : /^(teentjes?|cloves?)$/.test(w) ? 'teentje' : /^(pinch)$/.test(w) ? 'snufje' : /^(handful)$/.test(w) ? 'handje' : /^(blikken|blik|can)$/.test(w) ? 'blik' : /^zakjes?$/.test(w) ? 'zakje' : /^bosjes?$/.test(w) ? 'bosje' : /^(plakjes?|plakken|plak)$/.test(w) ? 'plak' : w; rest = um[2]; }
   const c = rest.indexOf(','), n = (c > 0 ? rest.slice(0, c) : rest).trim(), note = c > 0 ? rest.slice(c + 1).trim() : '';
@@ -11820,6 +11828,9 @@ function fieldInner(kind, f, D) {
   switch (f.type) {
     case 'long': return lab + `<div class="lvoice"><textarea id="${id}" data-k="${f.k}" rows="${f.rows || 4}">${esc(v || '')}</textarea>${VOICE ? `<button type="button" class="iconbtn lmic" data-mic="${f.k}" aria-label="Speak instead of typing" title="Speak instead of typing">🎙️</button>` : ''}</div>`;
     case 'ilines': return span + ilinesEditor(D);
+    case 'rtype': { // the type of recipe as tiles right under the name; words like matcha or latte get Drink ready with a dashed line (her choice B, 25 Dec 2026)
+      const g = !v ? recTypeGuess(D.name) : '';
+      return span + `<div class="otiles rtypes" role="group" aria-label="${esc(f.label)}">${f.options.map(o => optTile(`data-rtype="${esc(o)}"${g === o ? ' data-rsug="1"' : ''}`, o === 'Sauce & Condiment' ? 'Sauce' : o, v === o, REC_EMO[o] || '🍽')).join('')}</div>${g ? `<p class="rtypehint">✨ ${esc(g === 'Drink' ? 'Looks like a drink' : `Looks like ${g.toLowerCase()}`)}: tap to confirm</p>` : ''}`; }
     case 'buys': return span + buysEditor(D);
     case 'steplist': return span + stepsEditor(D);
     case 'num': case 'money': { const unk = f.type === 'money' && PRICE_K.test(f.k), off = unk && D.priceUnknown;
@@ -11999,7 +12010,7 @@ const fxLab = f => noEmo(f.label || '') || 'Score';
 const FX_HEX = Object.fromEntries(VF_COLORS.map(([n, h]) => [norm(n), h]));
 // the field types that become a tile in the CHOICES grid, and the special ones that stay as they are
 const FX_GRID = f => ((f.type === 'select' || f.type === 'multi') && !f.seg) || f.type === 'rating';
-const FX_SPECIAL = new Set(['ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist', 'varstock']);
+const FX_SPECIAL = new Set(['rtype', 'ilines', 'buys', 'steplist', 'sleepclock', 'plate', 'pct', 'backups', 'emo', 'oldrating', 'info', 'rectiles', 'acctiles', 'pphoto', 'photo', 'doc', 'video', 'linelist', 'varstock']);
 const fxKind = f => FX_GRID(f) ? 'grid' : f.type === 'check' ? 'yn' : f.type === 'num' ? 'num' : f.type === 'date' ? 'date' : f.type === 'photo' || f.type === 'pphoto' ? 'photo' : FX_SPECIAL.has(f.type) ? 'special' : 'card';
 // dates: a calendar card (month on a red band, the day big, the date in words); a tap opens the phone's own date picker
 const FX_FUT = /expir|best|\bdue\b|until|\bend\b|pay ?by|trial|remind|deadline|\bnext\b|return|valid|renew|frozen|plan/;
@@ -12081,7 +12092,7 @@ function fxInner(kind, f, D) {
   return fieldInner(kind, f, D);
 }
 // the wrapper of one field: its data-f stays, so redraw, hide-when and guesses keep working
-const fxCell = (kind, f, D) => { const t = fxKind(f), hid = f.when && !f.when(D) ? 'hidden' : '';
+const fxCell = (kind, f, D) => { if (f.labelOf) f = { ...f, label: f.labelOf(D) }; const t = fxKind(f), hid = f.when && !f.when(D) ? 'hidden' : '';
   const cls = t === 'grid' || t === 'yn' ? 'fx-cell' : t === 'card' ? `field fx-card ${f.half && f.type !== 'long' ? 'fx-half' : 'full'}` : t === 'special' ? `field ${f.half && f.type !== 'rating' ? '' : 'full'}` : `field full fx-${t}`;
   return `<div class="${cls}" data-f="${f.k}" ${hid}>${fxInner(kind, f, D)}</div>`; };
 // one part of the form (in front, or under More): photo, DETAILS, NUMBERS, CHOICES, YES / NO
@@ -12232,7 +12243,7 @@ function knownMatches(k, q, have) {
 const knownChips = (k, q, have, attr) => knownMatches(k, q, have).map(v => `<button type="button" class="chip lknown" ${attr}="${k}" data-v="${esc(v)}" title="Suggestion">+ ${esc(v)}</button>`).join('');
 function textSugs(kind, f) {
   if (SUG_SKIP.has(f.k) || !L?.all) return [];
-  const K = KINDS[kind], title = f.k === K.fields[0]?.k, shop = SUG_SHOP.has(f.k), n = new Map();
+  const K = KINDS[kind], title = f.k === K.fields[0]?.k || f.k === 'name', shop = SUG_SHOP.has(f.k), n = new Map();
   const add = v => { const t = String(v ?? '').trim(); if (!t || t.length > 40) return; const k = norm(t), e = n.get(k); e ? e.n++ : n.set(k, { v: t, n: 1 }); };
   for (const r of recs(kind)) add(r[f.k]);
   if (shop) { for (const r of L.all) for (const k of SUG_SHOP) if (r.kind !== kind) add(r[k]); for (const v of C.closetVals?.('shop') || []) add(v); }
@@ -12433,7 +12444,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, fdef(k), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, (f => f?.labelOf ? { ...f, label: f.labelOf(D) } : f)(fdef(k)), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
   const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
   // amounts per variety (Aardappelen: Krieltjes 300 g, Kruimig 500 g): the item's total, In stock and the list follow
   if (kind === 'ingredients') vsBind(sh, () => D, p => { Object.assign(D, p); for (const k of Object.keys(p)) redraw(k); });
@@ -12694,6 +12705,7 @@ function openEditor(kind, id, preset = {}) {
     else if (d.relx) { const f = fdef(d.relx); D[d.relx] = f.multi ? [].concat(D[d.relx] || []).filter(x => x !== d.id) : ''; redraw(d.relx); }
     else if (d.besttime) { D.time = d.besttime; redraw('time'); }
     else if (d.rectile) { D.recipe = D.recipe === d.rectile ? '' : d.rectile; redraw('recipe'); }
+    else if (d.rtype) { D.category = D.category === d.rtype ? '' : d.rtype; redraw('category'); redraw('servings'); }
     else if (d.tilesmore) { D['_all_' + d.tilesmore] = true; redraw(d.tilesmore); }
     else if (d.acct) { const a = L.byId[d.id], same = d.acct === 'from' ? (D.pot || D.account) === d.id : D[d.acct] === d.id; if (d.acct === 'from') { if (same) { D.pot = ''; D.account = ''; } else if (a?.type === 'Pot') { D.pot = d.id; } else { D.account = d.id; D.pot = ''; } } else D[d.acct] = same ? '' : d.id; redraw(d.acct); }
     else if (d.relpick) pickRel(d.relpick, d.id);

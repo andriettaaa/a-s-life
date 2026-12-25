@@ -230,3 +230,6 @@ Object.assign((window.I18N_NL ||= {}), { 'Choose myself': 'Zelf kiezen' });
 (window.I18N_NL_RX ||= []).push([/^Probably about (\d+) servings$/, 'Waarschijnlijk ongeveer $1 porties']);
 Object.assign((window.I18N_NL ||= {}), { 'Share': 'Delen', '📋 Recipe copied: paste it in WhatsApp or a message': '📋 Recept gekopieerd: plak het in WhatsApp of een bericht', 'Could not share. Please try again.': 'Delen lukte niet. Probeer het opnieuw.' });
 Object.assign((window.I18N_NL ||= {}), { 'From the amounts in the recipe.': 'Op basis van de hoeveelheden in het recept.' });
+// recipe type and glasses (25 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), { 'Type': 'Soort', 'Glasses': 'Glazen', 'Sauce': 'Saus', '🍵 How many glasses does it make?': '🍵 Voor hoeveel glazen is het?', '✨ Looks like a drink: tap to confirm': '✨ Lijkt een drankje: tik om te bevestigen' });
+(window.I18N_NL_RX ||= []).push([/^(\d+) glass(es)?$/, (_, n) => `${n} ${n === '1' ? 'glas' : 'glazen'}`], [/^The recipe makes (\d+) glass(es)?$/, (_, n) => `Het recept is voor ${n} ${n === '1' ? 'glas' : 'glazen'}`], [/^Probably about (\d+) glasses$/, 'Waarschijnlijk ongeveer $1 glazen'], [/^✨ Looks like (.+): tap to confirm$/, '✨ Lijkt op $1: tik om te bevestigen']);
