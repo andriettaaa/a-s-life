@@ -4281,3 +4281,4 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .banklast { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0 10px; border-radius: 14px; background: rgba(123,154,109,.12); }
 .banklast > span:first-child { font-size: 22px; } .banklast .lmain { display: grid; gap: 2px; } .banklast .lmain span { font-size: 13px; opacity: .8; }
 .calmcard .lmain b, .calmcard .lmain span, .banklast .lmain b, .banklast .lmain span { white-space: normal; overflow: visible; text-overflow: clip; }
+.otiles.calmtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (min-width: 600px) { .otiles.calmtiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
