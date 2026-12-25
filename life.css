@@ -3042,9 +3042,9 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .dupcopy.goes { opacity: .72; }
 .dupcopy.goes .duppic { filter: grayscale(.55); }
 .dupcopy.both { cursor: default; }
-.duppic { display: block; aspect-ratio: 1; max-height: 220px; width: 100%; border-radius: 10px; overflow: hidden; background: var(--stage, #fff); border: 1px solid var(--line); }
+.duppic { position: relative; display: block; aspect-ratio: 1; max-height: 220px; width: 100%; border-radius: 10px; overflow: hidden; background: var(--stage, #fff); border: 1px solid var(--line); }
 .duppic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.duppic .lemofill { width: 100%; height: 100%; display: grid; place-items: center; font-size: 40px; }
+.duppic .lemofill { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; font-size: 40px; }
 .duptop { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .duptop small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dupbadge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 650; background: var(--seg-track); color: var(--muted); white-space: nowrap; }
