@@ -818,3 +818,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Calm period (B + C):** a toggle with an end date. During it: no week overview numbers or streaks (a short "rest well" line instead), no "x of y" or missed items, no asks to plan meals, and only medicine and appointment reminders.
 - **Outfits on My day:** three new ideas on every visit (A), never the same three twice in a row. Each outfit shows as a flat-lay collage: top upper left, bottom below it, shoes and bag on the right, the same on every device (D).
 - **Bank import:** shows the date of the last imported payment and "download from <next day>".
+
+## Converting recipes and the cookbook (25 Dec 2026)
+- **Amounts:** a slide toggle Original / Grams / Both above the ingredients (Both by default). Cups, spoons (also tbsp and tsp), ounces, pounds, sticks, pints and quarts get grams; liquids get ml. Without a known weight per cup the grams show with ≈. Lines that are already metric stay as they are.
+- **Method:** °F, inches and ounces get the metric value in brackets, also in Start cooking.
+- **Groceries:** the list shows grams or ml with the package, and the original amount next to the recipe name.
+- **Cookbook:** the last opened recipe as a big card ("Opened yesterday · Open again"), the ones before it in a row, a row "New this week", and inside every type Newest, A–Z or Most cooked (Newest by default, remembered).

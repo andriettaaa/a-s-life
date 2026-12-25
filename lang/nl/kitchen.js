@@ -218,3 +218,7 @@ Object.assign((window.I18N_NL ||= {}), {
 });
 Object.assign((window.I18N_NL ||= {}), { 'Less ‹': 'Minder ‹' });
 (window.I18N_NL_RX ||= []).push([/^See all (\d+)$/, 'Bekijk alle $1']);
+// converting recipes and the cookbook (25 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), { 'Original': 'Origineel', 'Grams': 'Grammen', 'Both': 'Allebei', 'Amounts': 'Hoeveelheden', 'Recently opened': 'Laatst geopend', 'New this week': 'Nieuw deze week',
+  'Per type': 'Per soort', 'Newest': 'Nieuwste', 'A–Z': 'A–Z', 'Most cooked': 'Vaakst gekookt', 'Order': 'Volgorde', 'Open again ›': 'Opnieuw openen ›' });
+(window.I18N_NL_RX ||= []).push([/^Opened (today|yesterday|(\d+) days ago)$/, (_, w, n) => `Geopend ${w === 'today' ? 'vandaag' : w === 'yesterday' ? 'gisteren' : n + ' dagen geleden'}`]);
