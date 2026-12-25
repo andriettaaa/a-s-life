@@ -472,6 +472,12 @@ async function claim(uid: string, slot: string, day: string) {
   const { error } = await sb.from('push_log').insert({ user_id: uid, slot, day });
   return !error;
 }
+// the slots already sent (or checked) today, in one small read, so a tick reads her data only when something can still go out
+async function seenToday(uid: string, slots: string[], day: string) {
+  const l = [...new Set(slots.filter(Boolean))]; if (!l.length) return new Set<string>();
+  const { data } = await sb.from('push_log').select('slot').eq('user_id', uid).eq('day', day).in('slot', l);
+  return new Set((data || []).map((r: any) => r.slot));
+}
 // records of this user, only the kinds given (or all of them); suggestions left out: they are not final until she accepts them
 async function loadRecs(uid: string, kinds?: string[]) {
   const rows: Rec[] = [];
@@ -663,25 +669,33 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
 
   // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
-  const drinkDue = live && !!cfg.drink?.on && h >= 11 && h <= 21 && firstHalf;
+  let drinkDue = live && !!cfg.drink?.on && h >= 11 && h <= 21 && firstHalf;
   // purchases to sort: at 21:00 the ones from today, on Sunday at 18:00 the whole week (still without products)
-  const sortSun = now.wd === 'sun' && h === 18, sortDue = live && prefs?.sortNudge !== false && (sortSun || h === 21) && firstHalf;
+  const sortSun = now.wd === 'sun' && h === 18; let sortDue = live && prefs?.sortNudge !== false && (sortSun || h === 21) && firstHalf;
   // cuticle oil twice a day: at 11:00 and 22:00 a nudge when the tick on Today is still open
   const oilK = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
-  const dayDone = (prefs?.dayplan || {})[now.day]?.done, oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
+  const dayDone = (prefs?.dayplan || {})[now.day]?.done; let oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
   // check-ins during the day at 11:00 and 16:00 (her choice, 11 Dec 2026); off in Settings with notify.checkin.on false
-  const ciK = h === 11 ? 'Morning' : h === 16 ? 'Afternoon' : '', ciDue = live && cfg.checkin?.on !== false && !!ciK && firstHalf;
+  const ciK = h === 11 ? 'Morning' : h === 16 ? 'Afternoon' : ''; let ciDue = live && cfg.checkin?.on !== false && !!ciK && firstHalf;
   // routines with "at its time": checked on every tick, from the two small routine lists only
   const rtnDue = live;
   // prep for tomorrow: in the hour from her own time (Kitchen settings), and once more after "Remind me later"; not once she ticked Done
   const tom = addDays(now.day, 1), pl = prefs?.prepLater || {}, prepAt = toMins(String(prefs?.prepAt || '20:00')), later = pl.d === tom && pl.at ? toMins(String(pl.at)) : null;
-  const prepK = only || prefs?.prepOff || prefs?.prepDone?.[tom] ? '' : now.mins >= prepAt && now.mins < prepAt + 60 ? 'prep' : later != null && now.mins >= later && now.mins < later + 60 ? 'prep:later' : '';
+  let prepK = only || prefs?.prepOff || prefs?.prepDone?.[tom] ? '' : now.mins >= prepAt && now.mins < prepAt + 60 ? 'prep' : later != null && now.mins >= later && now.mins < later + 60 ? 'prep:later' : '';
   // the bundles (or the separate messages when bundling is off)
   const bundled = cfg.bundle?.on !== false && cfg.bundle !== false;
   const at: Record<string, number> = { morning: dt.wake + 45, midday: 12 * 60 + 45 + (wkend ? 60 : 0), evening: 19 * 60, bedtime: windDownAt(prefs, dt) };
-  const dueBundles = bundled ? Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b])) : [];
+  let dueBundles = bundled ? Object.keys(BUNDLES).filter(b => moment(b) && inHour(at[b])) : [];
   const dueSlot = (k: string) => { if (k === 'bedtime') return inHour(windDownAt(prefs, dt)); const c = { ...DEF[k], ...(cfg[k] || {}) }; if (!c.time) return false; return inHour(toMins(c.time) + (['eatbf', 'eatlunch'].includes(k) && wkend ? 60 : 0)); };
-  const slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
+  let slots = bundled ? [] : only ? only : ['routines', 'bodycare', 'morning', 'evening', 'bills', 'payday', 'weekly', 'weekahead', 'reminders', 'content', 'socialweek', 'skindiary', 'progress', 'period', 'sleepask', 'freezer', 'shopday', 'eatbf', 'eatlunch', 'eatsnack', 'foodweek', 'movelist', 'fillstep', 'bedtime', 'keepup'].filter(k => on(k) && dueSlot(k));
+  // what was already sent or checked today is not read again: before, every 5-minute tick in a bundle's hour read all her
+  // records, which used most of the data allowance (24 Dec 2026)
+  if (!force) {
+    const drinkK = 'drink' + Math.floor(h / 3), sortK = sortSun ? 'sort:week' : 'sort:day';
+    const done = await seenToday(uid, [...dueBundles.map(b => 'b:' + b), ...(only ? [] : slots), drinkDue ? drinkK : '', sortDue ? sortK : '', oilDue ? oilK : '', prepK, ciDue ? 'checkin' + h : ''], now.day);
+    dueBundles = dueBundles.filter(b => !done.has('b:' + b)); if (!only) slots = slots.filter(k => !done.has(k));
+    if (done.has(drinkK)) drinkDue = false; if (done.has(sortK)) sortDue = false; if (oilK && done.has(oilK)) oilDue = false; if (prepK && done.has(prepK)) prepK = ''; if (done.has('checkin' + h)) ciDue = false;
+  }
   const full = dueBundles.length > 0 || slots.length > 0;
   // nothing can be due: stop here, before any read
   if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue && !prepK && !ciDue) return 0;
@@ -705,6 +719,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     const recs = await recsOnce(), from = sortSun ? addDays(now.day, -6) : now.day;
     const l = recs.filter(r => r.kind === 'ftx' && !r.sorted && !r.bill && !r.transfer && !r.debt && (num(r.amount) || 0) > 0 && r.date >= from && r.date <= now.day && (!Array.isArray(r.items) || !r.items.length || r.items.some((e: any) => !e?.id)));
     const k = sortSun ? 'sort:week' : 'sort:day';
+    if (!l.length && !force) await claim(uid, k, now.day);
     if (l.length && (force || await claim(uid, k, now.day)))
       await send(uid, { title: L('🛍 What did you buy?', '🛍 Wat heb je gekocht?'), body: L(`${l.length} ${l.length === 1 ? 'purchase' : 'purchases'} ${sortSun ? 'this week' : 'today'} to sort: `, `${l.length} ${l.length === 1 ? 'aankoop' : 'aankopen'} van ${sortSun ? 'deze week' : 'vandaag'} om te sorteren: `) + `${[...new Set(l.map(r => String(r.name || '').split(/\s+/).slice(0, 2).join(' ')))].slice(0, 3).join(', ')}`, url: './#money/today?open=go-sort', tag: 'sort' });
   }
@@ -740,7 +755,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     // at most four a day: a morning, midday, evening and bedtime message that each gather what's due
     for (const b of dueBundles) {
       const msgs = []; for (const k of BUNDLES[b].filter(on)) { const m = await msgOf(recs, k); if (m) msgs.push(m); }
-      if (!msgs.length) continue;
+      if (!msgs.length) { if (!force) await claim(uid, 'b:' + b, now.day); continue; } // checked: not read again this hour
       if (!force && !(await claim(uid, 'b:' + b, now.day))) continue;
       const title = msgs.length === 1 ? msgs[0].title : ({ morning: L('Good morning', 'Goedemorgen'), midday: L('A quick moment', 'Even een momentje'), evening: L('This evening', 'Vanavond'), bedtime: L('Time to wind down', 'Tijd om tot rust te komen') } as Record<string, string>)[b];
       const body = msgs.length === 1 ? msgs[0].body : msgs.map(m => `${m.title}: ${String(m.body).split('\n')[0]}`).join('\n');
@@ -749,7 +764,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     return sent;
   }
   for (const k of slots) {
-    const msg = await msgOf(recs, k); if (!msg) continue;
+    const msg = await msgOf(recs, k); if (!msg) { if (!force && !only) await claim(uid, k, now.day); continue; }
     if (!force && !(await claim(uid, k, now.day))) continue;
     if (await send(uid, msg)) sent++;
   }

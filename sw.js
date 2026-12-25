@@ -1,5 +1,5 @@
 // Keeps A’s Life opening offline: the app itself and your photos are cached; sign-in and data always go to Supabase.
-const VERSION = 'hangtag-v380';
+const VERSION = 'hangtag-v381';
 const SHELL = ['./', './index.html', './config.js', './lang.js', './visual.js', './rd-visual.css', './lang/nl/shell.js', './lang/nl/closet.js', './lang/nl/kitchen.js', './lang/nl/care.js', './lang/nl/care2.js', './lang/nl/life.js', './lang/nl/finance.js', './lang/nl/home-social.js', './lang/nl/empty.js', './lang/nl/rotating.js', './lang/nl/settings.js', './lang/en/dutch.js', './known.js', './life.js', './demo.js', './life.css', './rd.css', './rd-admin-more.css', './rd-board.css', './rd-care.css', './rd-closet.css', './rd-home-social.css', './rd-kitchen.css', './rd-meal.css', './rd-plate.css', './rd-mind-admin-trips.css', './rd-money.css', './rd-nav.css', './rd-plan-inbox.css', './rd-shell.css', './rd-wishes.css', './rd-shell.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './logo-mark.png', './logo.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js'];
 
@@ -17,11 +17,16 @@ self.addEventListener('fetch', e => {
   if (url.pathname.includes('/storage/v1/object/public/photos/')) {
     // photo files never change once uploaded, so the cached copy is always right
     e.respondWith(caches.open('hangtag-photos').then(async c => {
-      const hit = await c.match(req);
+      // keyed on the address only: an <img> asks without CORS, and such an (opaque) answer was never kept, so every photo
+      // came from Supabase again on each visit and used most of the data allowance (24 Dec 2026). Fetched with CORS
+      // here (the public bucket allows it), the answer can be kept and is served from the phone from then on.
+      const key = url.origin + url.pathname, hit = await c.match(key);
       if (hit) return hit;
-      const res = await fetch(req);
-      if (res.ok && res.type === 'cors') c.put(req, res.clone());
-      return res;
+      try {
+        const res = await fetch(key, { mode: 'cors', credentials: 'omit' });
+        if (res.ok) c.put(key, res.clone());
+        return res;
+      } catch { return fetch(req); }
     }));
     return;
   }
