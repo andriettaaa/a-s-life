@@ -808,10 +808,13 @@ const calmCard = () => { const u = calmUntil();
 function calmSheet() {
   const t = today(), d = new Date(), ny = `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-01-06`, u = calmUntil();
   const opts = [[addDays(t, 7), 'One week', '🌱'], [addDays(t, 14), 'Two weeks', '🌿'], ...(ny > addDays(t, 14) || ny < t ? [] : [[ny, 'Until 6 Jan', '🎆']]), [addDays(t, 30), 'A month', '🍃']];
-  const sh = C.sheet({ title: '🌿 Calm period', body: `<p class="lnone">Until when? After that everything works as usual again.</p><div class="otiles calmtiles" role="group" aria-label="Until when">${opts.map(([v, l, e]) => optTile(`data-calmto="${v}"`, v === ny ? l : `${l} · ${shortDate(v)}`, u === v, e)).join('')}</div>`,
+  const sh = C.sheet({ title: '🌿 Calm period', body: `<p class="lnone">Until when? After that everything works as usual again.</p><div class="otiles calmtiles" role="group" aria-label="Until when">${opts.map(([v, l, e]) => optTile(`data-calmto="${v}"`, v === ny ? l : `${l} · ${shortDate(v)}`, u === v, e)).join('')}</div>
+    <p class="dsub">Or pick your own date</p><div class="calmown"><input type="date" class="finp" data-calmdate min="${addDays(t, 1)}" value="${u && !opts.some(o => o[0] === u) ? u : ''}" aria-label="Your own end date"><button type="button" class="btn small primary" data-calmuse>Use this date</button></div>`,
     foot: `${u ? '<button class="btn" data-calmoff>Stop the calm period</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Close</button>` });
-  sh.addEventListener('click', async e => { const b = e.target.closest('[data-calmto],[data-calmoff]'); if (!b) return;
-    await C.savePrefs({ calm: b.dataset.calmto ? { until: b.dataset.calmto, from: t } : null }); C.closeSheet(); C.toast(b.dataset.calmto ? `🌿 Calm period until ${shortDate(b.dataset.calmto)}` : 'Calm period stopped'); C.render(); });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-calmto],[data-calmoff],[data-calmuse]'); if (!b) return;
+    // her own end date (her ask, 25 Dec 2026), next to the four quick tiles
+    let to = b.dataset.calmto || ''; if (b.dataset.calmuse !== undefined) { to = sh.querySelector('[data-calmdate]').value; if (!to || to <= t) { C.toast('Pick a date after today first'); return; } }
+    await C.savePrefs({ calm: to ? { until: to, from: t } : null }); C.closeSheet(); C.toast(to ? `🌿 Calm period until ${shortDate(to)}` : 'Calm period stopped'); C.render(); });
 }
 function streak(r) {
   if (calmOn()) return '';
