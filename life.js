@@ -808,7 +808,7 @@ const calmCard = () => { const u = calmUntil();
 function calmSheet() {
   const t = today(), d = new Date(), ny = `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-01-06`, u = calmUntil();
   const opts = [[addDays(t, 7), 'One week', '🌱'], [addDays(t, 14), 'Two weeks', '🌿'], ...(ny > addDays(t, 14) || ny < t ? [] : [[ny, 'Until 6 Jan', '🎆']]), [addDays(t, 30), 'A month', '🍃']];
-  const sh = C.sheet({ title: '🌿 Calm period', body: `<p class="lnone">Until when? After that everything works as usual again.</p><div class="otiles" role="group" aria-label="Until when">${opts.map(([v, l, e]) => optTile(`data-calmto="${v}"`, `${l}<small>${esc(shortDate(v))}</small>`, u === v, e)).join('')}</div>`,
+  const sh = C.sheet({ title: '🌿 Calm period', body: `<p class="lnone">Until when? After that everything works as usual again.</p><div class="otiles calmtiles" role="group" aria-label="Until when">${opts.map(([v, l, e]) => optTile(`data-calmto="${v}"`, v === ny ? l : `${l} · ${shortDate(v)}`, u === v, e)).join('')}</div>`,
     foot: `${u ? '<button class="btn" data-calmoff>Stop the calm period</button>' : ''}<div class="spacer"></div><button class="btn" data-close>Close</button>` });
   sh.addEventListener('click', async e => { const b = e.target.closest('[data-calmto],[data-calmoff]'); if (!b) return;
     await C.savePrefs({ calm: b.dataset.calmto ? { until: b.dataset.calmto, from: t } : null }); C.closeSheet(); C.toast(b.dataset.calmto ? `🌿 Calm period until ${shortDate(b.dataset.calmto)}` : 'Calm period stopped'); C.render(); });

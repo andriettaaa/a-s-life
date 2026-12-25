@@ -264,3 +264,4 @@ Object.assign((window.I18N_NL ||= {}), {
   [/^🌿 Calm period until (.+)$/, '🌿 Rustige periode tot $1'],
   [/^(\d+)× this week$/, '$1× deze week']
 );
+(window.I18N_NL_RX ||= []).push([/^(One week|Two weeks|Until 6 Jan|A month) · (.+)$/, (_, l, d) => `${{ 'One week': 'Eén week', 'Two weeks': 'Twee weken', 'Until 6 Jan': 'Tot 6 jan', 'A month': 'Een maand' }[l]} · ${d}`]);
