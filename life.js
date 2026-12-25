@@ -2517,7 +2517,7 @@ const PAGES = {
   'kitchen/today': { render: kitchenToday, adds: ['meals', 'recipes', 'ingredients', 'mealprep'] },
   'kitchen/deals': { render: dealsPage, adds: ['recipes'] },
   'kitchen/quit': { render: quitPage, adds: ['recipes', 'ingredients'] },
-  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd">${aiOn('fill') ? '<label class="btn small primary">📷 Add from photos or screenshots<input type="file" accept="image/*" multiple class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span>' : '<span class="lnone">Paste a link (also TikTok or a reel) in a new recipe and it fills itself.</span>'}</div>` + seasonTop() }] },
+  'kitchen/recipes': { title: 'Recipes', segs: [{ kind: 'recipes', top: () => `<div class="recadd">${aiOn('fill') ? '<label class="btn small primary">📷 Add from photos or screenshots<input type="file" accept="image/*" multiple class="vh" data-recpage></label><span class="lnone">or paste a link (also TikTok or a reel) in a new recipe</span>' : '<span class="lnone">Paste a link (also TikTok or a reel) in a new recipe and it fills itself.</span>'}</div>` + recBookTop() + seasonTop() }] },
   'kitchen/foodlog': { render: foodLog, adds: ['meals', 'nlog', 'rreviews'] },
   'kitchen/drinks': { render: drinksPage, adds: ['drinklog'] },
   'kitchen/cooked': { title: 'Cooking log', segs: [{ kind: 'rreviews' }] },
@@ -3371,7 +3371,7 @@ function groupedHTML(list, K, inner) {
   if (fo && fo.kind === K.kind && fo.g === g && m.has(fo.key)) { const l = m.get(fo.key); return `<div class="lgfocus"><button class="btn small" data-gback>${svg(P.left)} All groups</button><h2>${esc(name(fo.key))} <span class="muted">${l.length}</span></h2></div>${inner(l)}`; }
   L.gfocus = null;
   return '<div class="lgrps">' + [...m.entries()].sort((a, b) => a[0] === '—' ? 1 : b[0] === '—' ? -1 : azCmp(a[0], b[0]))
-    .map(([k, l]) => K.kind === 'recipes' ? `<section class="lgrp lgrow1${L.gopen?.has(k) ? ' open' : ''}" data-gn="${l.length}" data-gk="${esc(k)}"><div class="tdgh"><h3>${esc(name(k))}</h3><button type="button" class="lgcount" data-gopen aria-expanded="${!!L.gopen?.has(k)}">${L.gopen?.has(k) ? 'Less ‹' : `${l.length} ›`}</button></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_MAX ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length}</button>` : ''}</section>`
+    .map(([k, l]) => K.kind === 'recipes' ? (l = recSorted(l), `<section class="lgrp lgrow1${L.gopen?.has(k) ? ' open' : ''}" data-gn="${l.length}" data-gk="${esc(k)}"><div class="tdgh"><h3>${esc(name(k))}</h3><button type="button" class="lgcount" data-gopen aria-expanded="${!!L.gopen?.has(k)}">${L.gopen?.has(k) ? 'Less ‹' : `${l.length} ›`}</button></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_MAX ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length}</button>` : ''}</section>`)
       : `<section class="lgrp" data-gn="${l.length}"><div class="tdgh"><h3>${esc(name(k))} <span class="muted">${l.length}</span></h3></div>${inner(l.slice(0, GROUP_MAX))}${l.length > GROUP_SHOW ? `<button class="btn small lgmore" data-gall="${esc(k)}" data-gkind="${K.kind}" data-gby="${g}">See all ${l.length} in ${esc(name(k))} ${svg(P.right)}</button>` : ''}</section>`).join('') + '</div>';
 }
 const TABLE_TYPES = ['text', 'num', 'money', 'date', 'select', 'multi', 'check'];
@@ -9165,7 +9165,31 @@ function mealBuilder(date, slot, mealId) {
   });
 }
 function openSlot(date, slot) { mealBuilder(date, slot); }
+/* recipes as a cookbook (her choices, 25 Dec 2026): the last opened recipe big with the ones before it in a row, a row of
+   new recipes, and inside every type Newest, A–Z or Most cooked (Newest by default) */
+const recOpened = () => [].concat(C?.prefs?.().recOpened || []).filter(x => x && L.byId[x.id] && L.byId[x.id].kind === 'recipes');
+function recOpenedAdd(id) { try { const l = [{ id, at: Date.now() }, ...recOpened().filter(x => x.id !== id)].slice(0, 12); L.recOpenedLocal = l; C.savePrefs({ recOpened: l }).catch(() => {}); } catch {} }
+const recCooked = () => { const m = new Map(); for (const x of recs('meals')) if (x.recipe && x.date && x.date <= today()) m.set(x.recipe, (m.get(x.recipe) || 0) + 1); return m; };
+const recSortMode = () => C?.prefs?.().recSort || 'new';
+const recAdded = r => num(r.created) || 0;
+function recSorted(l) { const md = recSortMode(), ck = md === 'cooked' ? recCooked() : null;
+  return [...l].sort(md === 'az' ? (a, b) => azCmp(titleOf(a), titleOf(b)) : md === 'cooked' ? (a, b) => (ck.get(b.id) || 0) - (ck.get(a.id) || 0) || azCmp(titleOf(a), titleOf(b)) : (a, b) => recAdded(b) - recAdded(a) || azCmp(titleOf(a), titleOf(b))); }
+const agoTxt = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+function recBookTop() {
+  const op = (L.recOpenedLocal || recOpened()).filter(x => L.byId[x.id]), last = op[0] && L.byId[op[0].id], more = op.slice(1, 9).map(x => L.byId[x.id]);
+  const wk = Date.now() - 7 * 864e5, fresh = recs('recipes').filter(r => recAdded(r) >= wk).sort((a, b) => recAdded(b) - recAdded(a));
+  // a short row (1 to 3) shows compact cards that share the width, so a single new recipe is not one giant photo
+  const mini = r => { const p = photoOf(r); return `<button type="button" class="rd-card recagain recmini" data-act="open" data-id="${r.id}">${p ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(p))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="recagemo">${esc(itemEmo(r))}</span>`}<span class="rd-m"><b>${esc(titleOf(r))}</b><span>${esc([r.category, mins(totalTime(r))].filter(Boolean).join(' · '))}</span></span></button>`; };
+  const K = KINDS.recipes, row = (title, l, n) => !l.length ? '' : l.length < 4 ? `<section class="recrowmini"><div class="tdgh"><h3>${esc(title)}</h3></div><div class="recminis" style="--n:${l.length}">${l.map(mini).join('')}</div></section>`
+    : `<section class="lgrp lgrow1 recrow" data-gn="${l.length}"><div class="tdgh"><h3>${esc(title)}</h3>${n ? `<span class="lgcount">${n}</span>` : ''}</div>${listHTML(l, K)}</section>`;
+  const ph = last && photoOf(last);
+  const big = last ? `<button type="button" class="rd-card recagain" data-act="open" data-id="${last.id}">${ph ? `<img referrerpolicy="no-referrer" src="${esc(C.photoURL(ph))}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="recagemo">${esc(itemEmo(last))}</span>`}<span class="rd-m"><small>Opened ${esc(agoTxt(op[0].at))}</small><b>${esc(titleOf(last))}</b><span>${esc([last.category, mins(totalTime(last))].filter(Boolean).join(' · '))}</span></span><span class="recaggo">Open again ›</span></button>` : '';
+  const sort = `<div class="recsortbar"><span class="dsub">Per type</span><div class="seg lunits" role="group" aria-label="Order">${[['new', 'Newest'], ['az', 'A–Z'], ['cooked', 'Most cooked']].map(([k, l]) => `<button type="button" data-recsort="${k}" aria-pressed="${recSortMode() === k}">${l}</button>`).join('')}</div></div>`;
+  return `${big}${row('Recently opened', more)}${row('New this week', fresh, fresh.length)}${sort}`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-recsort]'); if (!b || !C) return; await C.savePrefs({ recSort: b.dataset.recsort }); C.render(); });
 function openRecipe(r) {
+  recOpenedAdd(r.id);
   const ings = [].concat(r.ingredients || []).map(id => L.byId[id]).filter(Boolean);
   const missing = altPlan(r), pr = parseRecipe(r), base = Math.max(1, Math.round(num(r.servings) || 2));
   let serv = base;
@@ -9181,9 +9205,9 @@ function openRecipe(r) {
         ${r.book ? `<p class="lmeta">📖 ${esc(r.book)}${r.page ? ' p.' + esc(r.page) : ''}</p>` : ''}
         ${srcCard(r)}
         ${r.needsFill && (r.pagePhotos || r.pagePhoto) && aiOn('fill') ? `<p class="lnone">${fillWhen() === 'tonight' ? '🌙' : '⏳'} The app is reading your pages. The recipe fills in ${fillWhen()}.</p>` : ''}
-        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div><ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
+        ${pr.lines.length ? `<div class="lrhead"><h3>Ingredients</h3><span class="lserv" role="group" aria-label="Servings"><button class="iconbtn small" data-serv="-1" aria-label="Fewer servings">${svg(P.minus)}</button><b data-servn>${plural(base, 'serving')}</b><button class="iconbtn small" data-serv="1" aria-label="More servings">${svg(P.plus)}</button></span></div>${pr.lines.some(l => convLine(l)) ? unitToggle() : ''}<ul class="rlines" data-rlines data-altr="${r.id}" data-altf="1">${altLinesHTML(r, pr, 1)}</ul>` : ''}
         ${ings.length ? `<p class="dsub">From your pantry</p><div class="lwrap">${ings.map(i => `<span class="chip ${i.stock ? 'on' : ''}">${i.stock ? '✓ ' : ''}${esc(i.name)}${i.list ? ' (on list)' : ''}</span>`).join('')}</div>` : ''}
-        ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+        ${pr.steps.length ? `<h3>Method</h3><ol class="rsteps">${pr.steps.map(x => `<li>${esc(unitMode() === 'orig' ? x : convSteps(x))}</li>`).join('')}</ol>` : ''}
         ${[].concat(r.pagePhotos || r.pagePhoto || []).length ? `<p class="dsub">📷 Original pages</p><div class="recpgs">${[].concat(r.pagePhotos || r.pagePhoto).map(x => `<a href="${esc(C.photoURL(x))}" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="${esc(C.photoURL(x))}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
         ${nutriPanel(r)}
         ${r.notes ? `<h3>Notes</h3><p class="lpre">${esc(r.notes)}</p>` : ''}
@@ -9294,8 +9318,48 @@ function scaleLine(line, f) {
   const a = fmtQty(val(m[1]) * f), b = m[2] ? '–' + fmtQty(val(m[2]) * f) : '';
   return a + b + line.slice(m[0].length);
 }
+/* ---------- cups, spoons, ounces and pounds to grams and ml (her choices, 25 Dec 2026; DESIGN.md › Converting recipes) ----------
+   The original stays; the app adds grams (dry things, butter, spoons too) or ml (liquids). Grams per cup and spoon come from the
+   nutrition table (cup, el, tl, d); without a row it is an estimate, shown with ≈. Already metric lines are left alone. */
+const CV_UNIT = [[/^(cups?|c\.|kopjes?|kopje)$/i, 'cup'], [/^(tablespoons?|tbsps?|tbs|tbl|eetlepels?|el)$/i, 'el'], [/^(teaspoons?|tsps?|theelepels?|tl)$/i, 'tl'],
+  [/^(fl\.?\s?oz|fluid ounces?)$/i, 'floz'], [/^(oz|ounces?)$/i, 'oz'], [/^(lbs?|pounds?)$/i, 'lb'], [/^(sticks?)$/i, 'stick'], [/^(pints?|pt)$/i, 'pint'], [/^(quarts?|qt)$/i, 'quart']];
+const CV_LIQ = /\b(water|milk|melk|buttermilk|karnemelk|oil|olie|stock|bouillon|broth|cream|room|juice|sap|vinegar|azijn|wine|wijn|beer|bier|soy sauce|sojasaus|sauce|saus|syrup|siroop|honey|honing|coconut milk|kokosmelk|yogurt|yoghurt|coffee|koffie|tea|thee|rum|vanilla extract|vanille-extract|extract|lemon juice|citroensap|lime juice|limoensap|liquid|vla|kwark)\b/i;
+const cvRound = (v, u) => { if (v >= 1000 && (u === 'g' || u === 'ml')) return `${String(Math.round(v / 100) / 10).replace('.', ',')} ${u === 'g' ? 'kg' : 'l'}`; const r = v < 5 ? Math.round(v * 2) / 2 : v < 100 ? Math.round(v) : Math.round(v / 5) * 5; return `${String(r).replace('.', ',')} ${u}`; };
+const cvNum = v => { v = String(v).replace(/\s/g, ''); if (FRAC[v]) return FRAC[v]; const fr = v.match(/^(\d+)\/(\d+)$/); if (fr) return fr[1] / fr[2]; const mx = v.match(/^(\d+(?:[.,]\d+)?)([½⅓⅔¼¾⅛])$/); if (mx) return Number(mx[1].replace(',', '.')) + FRAC[mx[2]]; return Number(v.replace(',', '.')); };
+// one (scaled) ingredient line: { amt: "125 g", line: "125 g flour", approx } or null when there is nothing to convert
+function convLine(line) {
+  const q = String.raw`(\d+\s+\d\s*/\s*\d|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;
+  const m = String(line).match(new RegExp(`^\\s*${q}(?:\\s*[-–]\\s*${q})?\\s*(fl\\.?\\s?oz|fluid ounces?|[a-zA-Z]+\\.?)\\s+(?:of\\s+)?(.+)$`)); if (!m) return null;
+  const one = v => { const w = String(v).trim().match(/^(\d+)\s+(\d)\s*\/\s*(\d)$/); return w ? +w[1] + w[2] / w[3] : cvNum(v); };
+  const a = one(m[1]), b = m[2] ? one(m[2]) : null, unit = (CV_UNIT.find(([re]) => re.test(m[3].replace(/\.$/, ''))) || [])[1]; if (!unit || !a) return null;
+  const name = m[4].trim(), e = nutriFind(name.split(',')[0]), o = e?.[9] || {}, liq = CV_LIQ.test(name) && !/\b(butter|boter)\b/i.test(name);
+  const qty = b ? (a + b) / 2 : a, mlPer = { cup: 240, el: 15, tl: 5, floz: 29.57, pint: 473, quart: 946 }[unit];
+  let v, u, approx = false;
+  if (unit === 'oz' && !liq) { v = qty * 28.35; u = 'g'; }
+  else if (unit === 'lb') { v = qty * 453.6; u = 'g'; }
+  else if (unit === 'stick') { v = qty * 113; u = 'g'; }
+  else if (liq || unit === 'floz' || unit === 'pint' || unit === 'quart') { v = qty * (mlPer || 29.57); u = 'ml'; }
+  else { const per = unit === 'cup' ? o.cup || (o.el && o.el * 16) || (o.tl && o.tl * 48) || (o.d && 240 * o.d) : unit === 'el' ? o.el || (o.cup && o.cup / 16) || (o.tl && o.tl * 3) || (o.d && 15 * o.d) : o.tl || (o.el && o.el / 3) || (o.cup && o.cup / 48) || (o.d && 5 * o.d);
+    if (per) { v = qty * per; u = 'g'; } else { v = qty * mlPer * .7; u = 'g'; approx = true; } }
+  const amt = (approx ? '≈ ' : '') + (b ? `${cvRound(a / qty * v, u).split(' ')[0]}–${cvRound(b / qty * v, u)}` : cvRound(v, u));
+  return { amt, line: `${amt} ${name}`, approx };
+}
+// °F, inches and ounces in the method get the metric value in brackets (her choice A); an existing °C is left alone
+const convSteps = t => String(t)
+  .replace(/(\d{3})\s*°?\s*(?:degrees\s*)?F\b(?!\s*\()/g, (x, f) => `${x} (${Math.round((f - 32) * 5 / 9 / 5) * 5} °C)`)
+  .replace(/(\d+(?:\.\d+)?)\s*(?:x|×|by)\s*(\d+(?:\.\d+)?)[-\s]?(?:inch(?:es)?|in\.|")(?!\s*\()/gi, (x, a, b) => `${x} (${Math.round(a * 2.54)} × ${Math.round(b * 2.54)} cm)`)
+  .replace(/(\d+(?:\.\d+)?)[-\s]?(?:inch(?:es)?|in\.|")(?![\w(])(?!\s*\()/gi, (x, a) => `${x} (${Math.round(a * 2.54 * 2) / 2 > 3 ? Math.round(a * 2.54) : String(Math.round(a * 2.54 * 2) / 2).replace('.', ',')} cm)`)
+  .replace(/(\d+(?:\.\d+)?)\s*(?:oz|ounces?)\b(?!\s*\()/gi, (x, a) => `${x} (${Math.round(a * 28.35)} g)`);
+// how she wants to see amounts: Original, Grams or Both (default Both); a slide toggle above the ingredients
+const unitMode = () => C?.prefs?.().recUnits || 'both';
+const unitToggle = () => `<div class="seg lunits" role="group" aria-label="Amounts">${[['orig', 'Original'], ['metric', 'Grams'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-recunits="${k}" aria-pressed="${unitMode() === k}">${l}</button>`).join('')}</div>`;
+// one line as she wants to see it: the text and, with Both, the converted amount on the right
+const unitShow = line => { const c = convLine(line), md = unitMode(); return !c || md === 'orig' ? { txt: line, side: '' } : md === 'metric' ? { txt: c.line, side: '' } : { txt: line, side: c.amt }; };
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-recunits]'); if (!b || !C) return; await C.savePrefs({ recUnits: b.dataset.recunits });
+  const box = b.closest('.sheet, .ckwrap, body'); box.querySelectorAll('[data-recunits]').forEach(x => x.setAttribute('aria-pressed', x.dataset.recunits === b.dataset.recunits));
+  box.querySelectorAll('[data-rlines]').forEach(ul => { const r = L.byId[ul.dataset.altr]; if (r) ul.innerHTML = altLinesHTML(r, parseRecipe(r), +ul.dataset.altf || 1); }); });
 // ingredient lines; with parts (Sauce, Topping) each part gets its own small heading
-const linesHTML = (lines, f, secs = []) => lines.map((l, i) => `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li>${esc(scaleLine(l, f))}</li>`).join('');
+const linesHTML = (lines, f, secs = []) => lines.map((l, i) => `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li>${(us => `${esc(us.txt)}${us.side ? ` <span class="ilconv">${esc(us.side)}</span>` : ''}`)(unitShow(scaleLine(l, f)))}</li>`).join('');
 /* ---------- recipe ingredients with amounts ----------
    Each line: an amount, a unit, the ingredient, a note (chopped, leftover) and the part of the recipe it belongs to.
    A line that names something in your pantry links to it, so "Can make now" and the grocery list keep working. */
@@ -9593,7 +9657,7 @@ function cookMode(r, f = 1) {
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const total = steps.length + 2; // get ready, the steps, done
   const needs = stepNeeds(pr.lines, steps), inPot = new Set(), ph = photoOf(r), phURL = ph ? C.photoURL(ph) : '';
-  const amt = l => { const [q, n] = splitLine(scaleLine(l, f)); return `<span class="ckn">${esc(n)}</span>${q ? `<b class="ckq">${esc(q)}</b>` : ''}`; };
+  const amt = l => { const sl = scaleLine(l, f), c = unitMode() !== 'orig' ? convLine(sl) : null, [q, n] = splitLine(sl); const qq = c ? (unitMode() === 'metric' ? c.amt : `${q} · ${c.amt}`) : q; return `<span class="ckn">${esc(n)}</span>${qq ? `<b class="ckq">${esc(qq)}</b>` : ''}`; };
   const draw = () => {
     const now = Date.now();
     const bar = timers.length ? `<div class="cktimers">${timers.map((t, k) => { const left = Math.max(0, (t.end - now) / 1000); return `<button class="cktimer ${left ? '' : 'done'}" data-tstop="${k}" aria-label="Timer ${esc(t.label)}, tap to stop">${svg(P.clock)}<b>${left ? mmss(left) : 'Done'}</b><span>step ${t.step}</span></button>`; }).join('')}</div>` : '';
@@ -9603,7 +9667,7 @@ function cookMode(r, f = 1) {
       const st = steps[i - 1], need = needs[i - 1], tm = stepTimers(st);
       // tick off what is in the pan (her mix of B and C, 9 Dec 2026): the step on one side, on a wide screen the photo and the list on the other
       const list = need.length ? `<div class="ckneed"><p class="dsub">For this step</p>${need.map(k => `<label class="ckin"><input type="checkbox" data-inpot="${k}" ${inPot.has(k) ? 'checked' : ''}>${amt(pr.lines[k])}</label>`).join('')}</div>` : '';
-      body = `<div class="ckmain"><p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(st)}</p>
+      body = `<div class="ckmain"><p class="ckkick">Step ${i} of ${steps.length}</p><p class="ckstep">${esc(unitMode() === 'orig' ? st : convSteps(st))}</p>
         ${tm.length ? `<div class="cktms">${tm.map(t => `<button class="btn" data-tstart="${t.sec}" data-tl="${esc(t.label)}">${svg(P.clock)} Start ${esc(t.label)} timer</button>`).join('')}</div>` : ''}${list}${steps[i] ? `<button type="button" class="cknx" data-cknext><small>Next · Step ${i + 1}</small><span>${esc(steps[i])}</span></button>` : ''}</div>
         ${phURL ? `<div class="ckside"><img class="ckph" src="${esc(phURL)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}`;
     } else body = `<p class="ckkick">Done</p><h2>Enjoy your meal</h2><p class="muted">Save it, then tap what is used up in your pantry, what happens to the leftovers and how it was.</p>
@@ -9644,8 +9708,9 @@ const liveNeeds = i => [].concat(i?.listNeeds || []).filter(n => n && (!n.m || L
 function grocNeeds(r, f = 1) {
   const refs = altRefs(r), pr = parseRecipe(r), out = [];
   refs.forEach((ref, k) => { if (!ref.n || HAVE_SKIP.test(deUml(ref.n))) return;
-    const item = ilIng(ref.x) || altItem(ref.n), [q] = splitLine(scaleLine(pr.lines[k] || '', f));
-    out.push({ key: item ? item.id : norm(ref.n), n: item ? titleOf(item) : ref.n, item, q, home: atHome(altHome(r, ref.x)) }); });
+    const item = ilIng(ref.x) || altItem(ref.n), sl = scaleLine(pr.lines[k] || '', f), [q0] = splitLine(sl), c = convLine(sl), q = c ? c.amt.replace(/^≈ /, '') : q0;
+    // on the list in grams or ml with the package, and the original amount with the recipe (her choice B + C, 25 Dec 2026)
+    out.push({ key: item ? item.id : norm(ref.n), n: item ? titleOf(item) : ref.n, item, q, o: c ? q0 : '', home: atHome(altHome(r, ref.x)) }); });
   if (!refs.length) for (const id of [].concat(r.ingredients || [])) { const i = L.byId[id]; if (i) out.push({ key: i.id, n: titleOf(i), item: i, q: '', home: !!i.stock }); }
   return out;
 }
@@ -9653,7 +9718,7 @@ function grocNeeds(r, f = 1) {
 function grocRows(list) {
   const by = new Map();
   for (const { r, f, m, d } of list) for (const x of grocNeeds(r, f)) {
-    const row = by.get(x.key) || { key: x.key, n: x.n, item: x.item, home: x.home, ms: [] }; row.ms.push({ m, r: titleOf(r), q: x.q, d }); by.set(x.key, row); }
+    const row = by.get(x.key) || { key: x.key, n: x.n, item: x.item, home: x.home, ms: [] }; row.ms.push({ m, r: titleOf(r), q: x.q, ...(x.o ? { o: x.o } : {}), d }); by.set(x.key, row); }
   return [...by.values()].map(row => ({ ...row, listed: !!(row.item && L.byId[row.item.id]?.list) }));
 }
 const grocFor = row => [...new Set(row.ms.map(x => x.r))].join(' and ');
@@ -13628,7 +13693,7 @@ async function altListAdd(plan) {
   C.render();
 }
 // the small line under a grocery item: what it is for and what else would do
-const altListNote = i => { if (!i.list) return ''; const nd = liveNeeds(i); if (nd.length) { const pack = shopPack(i); return `<small class="altfor">${esc([sumQ(nd.map(n => n.q)), pack, 'for ' + [...new Set(nd.map(n => n.r))].join(' and ')].filter(Boolean).join(' · '))}</small>`; }
+const altListNote = i => { if (!i.list) return ''; const nd = liveNeeds(i); if (nd.length) { const pack = shopPack(i); return `<small class="altfor">${esc([sumQ(nd.map(n => n.q)), pack, 'for ' + [...new Set(nd.map(n => n.o ? `${n.r} (${n.o})` : n.r))].join(' and ')].filter(Boolean).join(' · '))}</small>`; }
   return i.listFor && (!i.bought || String(i.listAt || '').slice(0, 10) >= i.bought) ? `<small class="altfor">${esc(i.listFor)}</small>` : ''; };
 // the recipe view: each line with "or:" chips, hers first, the family softer, and + alternative
 function altLinesHTML(r, pr, f) {
@@ -13636,7 +13701,7 @@ function altLinesHTML(r, pr, f) {
   return pr.lines.map((l, i) => { const ref = refs[i], o = ref ? altOpts(ref) : { own: [], fam: [], syn: new Map() }, hm = a => altFindAny(o.syn.get(a) || [a]) ? ' ✓' : '';
     const chips = [...o.own.map(a => `<span class="chip small altown">${esc(a)}${hm(a)}<button type="button" class="altx" data-altx="${esc(a)}" data-alti="${i}" aria-label="Remove ${esc(a)}">×</button></span>`),
       ...o.fam.map(a => `<button type="button" class="chip small altfam" data-altmine="${esc(a)}" data-alti="${i}" title="Tap to keep as your own alternative">${esc(a)}${hm(a)}</button>`)].join('');
-    return `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li class="altli"><span class="altorig">${esc(scaleLine(l, f))}${ref && atHome(ilIng(ref.x) || pantryHit(ref.n)) ? ' <span class="althome">✓ at home</span>' : ''}</span>${ref ? `<span class="altor ${chips ? 'has' : ''}">${chips ? `<span class="muted">or:</span>${chips}` : ''}<button type="button" class="chip small ghost altadd" data-altadd="${i}">+ alternative</button></span>` : ''}</li>`; }).join('');
+    return `${secs[i] && secs[i] !== secs[i - 1] ? `<li class="rsec">${esc(secs[i])}</li>` : ''}<li class="altli"><span class="altorig">${(us => `${esc(us.txt)}${us.side ? ` <span class="ilconv">${esc(us.side)}</span>` : ''}`)(unitShow(scaleLine(l, f)))}${ref && atHome(ilIng(ref.x) || pantryHit(ref.n)) ? ' <span class="althome">✓ at home</span>' : ''}</span>${ref ? `<span class="altor ${chips ? 'has' : ''}">${chips ? `<span class="muted">or:</span>${chips}` : ''}<button type="button" class="chip small ghost altadd" data-altadd="${i}">+ alternative</button></span>` : ''}</li>`; }).join('');
 }
 function altLinesSet(sh, r, f) { const ul = sh.querySelector('[data-rlines]'); if (!ul) return; const rr = L.byId[r.id] || r; ul.dataset.altf = f; ul.dataset.altr = rr.id; ul.innerHTML = altLinesHTML(rr, parseRecipe(rr), f); }
 async function altWrite(rid, i, fn) {
