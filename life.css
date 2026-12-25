@@ -4299,3 +4299,8 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .rorig { margin: -4px 0 8px; font-size: 13px; color: var(--muted); } .rorig .linkbtn { font-weight: 700; padding: 0; }
 .servhint { display: grid; gap: 4px; padding: 10px 12px; margin: 0 0 10px; border-radius: 14px; background: color-mix(in srgb, #e0a45a 16%, transparent); font-size: 13px; } .servhint .dbtns { margin-top: 4px; }
 .otiles.servtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* recipe type tiles under the name (25 Dec 2026) */
+.otiles.rtypes { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (min-width: 700px) { .otiles.rtypes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.otiles.rtypes .otile[data-rsug] { border-style: dashed; border-color: var(--accent, #c08a5a); }
+.rtypehint { margin: 6px 0 0; font-size: 13px; color: var(--accent, #8a5a3c); font-weight: 600; }
+.otiles.rtypes > :last-child { grid-column: span 2; }
