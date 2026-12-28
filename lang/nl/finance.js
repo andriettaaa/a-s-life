@@ -459,3 +459,7 @@ Object.assign((window.I18N_NL ||= {}), {
   [/^(?:(.+) · )?download your next file from (.+)$/, (_, b, d) => `${b ? b + ' · ' : ''}download je volgende bestand vanaf ${d}`],
   [/^🏦 Last imported payment: (.+)\. Download from (.+)\.$/, '🏦 Laatst geïmporteerde betaling: $1. Download vanaf $2.']
 );
+// receipt photo and no products (28 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), { 'No products': 'Geen producten', '📷 Receipt': '📷 Kassabon', 'Tap products': 'Producten tikken', 'Receipt photo': 'Foto van de bon', 'How': 'Hoe',
+  '💶 Kept as a spend only': '💶 Alleen als uitgave bewaard', '📷 Uploading your receipt…': '📷 Je bon wordt geüpload…', 'Could not upload the receipt. Check your connection.': 'De bon uploaden lukte niet. Check je verbinding.',
+  '📷 Receipt saved: it is read within the hour, then you check it in your Inbox': '📷 Bon bewaard: hij wordt binnen het uur gelezen, daarna check je hem in je Inbox', '📷 Receipt saved in your Inbox': '📷 Bon bewaard in je Inbox' });

@@ -833,3 +833,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Type (B):** the type of recipe (Breakfast, Lunch, Dinner, Snack, Dessert, Side Dish, Appetizer, Soup, Baking, Drink, Sauce) shows as tiles right under the name, always visible. Words in the name (matcha, latte, smoothie, tea, soup, bread, sauce and more) get a type ready with a dashed line and "Looks like a drink: tap to confirm"; nothing is set until she taps.
 - **Glasses (A):** a Drink counts in glasses instead of servings, in the form and in the recipe.
 - A temperature like "70-80 °C water" is not read as an amount, and the name field no longer shows other recipe names.
+
+## Receipt photo and no products (28 Dec 2026)
+- **Both places (C):** the supermarket card in the Inbox has No products, 📷 Receipt and Put away; Put away starts with the same choice as tiles (Tap products, Receipt photo, No products).
+- **No products** keeps the payment as a spend only (gone everywhere, with Undo).
+- **Receipt (B):** the photo goes in the Inbox as a receipt that the hourly helper reads within the hour; she then checks it and links it there. The supermarket card leaves right away.
+- A category she set that is not food (Habits, Clothing, Beauty…) wins over the shop's name: no "What did you eat?" card for it, and Habits or no-follow-up categories never ask to sort.
