@@ -844,3 +844,10 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 ## Buttons in sheets and pots (28 Dec 2026)
 - Every button in a sheet works: the app's own buttons (like Check my money, Payday and buffer, Safety net) also run inside a sheet; a link closes the sheet first.
 - **Your pots** on Money: the fullest pots first, and never red or "short": they are savings she moves money between, so each shows its balance (or its next bill).
+
+## Safe to spend with pots (28 Dec 2026)
+- **Spending pots count (A):** in How it's counted she taps which pots are spending money (Boodschappen, Life, Beauty…); their money counts toward safe to spend, next to her account.
+- **Bills from a pot never count (A):** a bill paid from a pot is left out; a pot that is short gets a tip to move money.
+- **Buffer shown, not taken off (B):** "🛟 Buffer €100: keep in mind" under the card.
+- **Never below zero (B):** below zero the card shows €0 and a tip, like "Move €5 from Life to your account to be back at €0".
+- **Bill pots never count:** a pot that pays bills (Rent, Telefoon, Zorgkosten) is left out of safe to spend automatically, also when it was ticked to count; How it's counted lists them as bill pots.
