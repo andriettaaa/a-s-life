@@ -6842,7 +6842,9 @@ const fSpentBy = catId => { const s = fStart(), t = today(); return fSum(recs('f
 function fState() {
   const t = today(), pay = fPayday(), start = fStart(), buf = fBuffer();
   const accs = fAccs(), bal = new Map(accs.map(a => [a.id, fBalance(a)]));
-  const safeAccs = accs.filter(a => a.safe && !isOwe(a)), safeIds = new Set(safeAccs.map(a => a.id));
+  // a pot that pays bills is never spending money, also when it was ticked to count (her choice, 28 Dec 2026)
+  const billPots = new Set(recs('fbills').filter(b => b.active !== false).map(b => potOf(b)?.id).filter(Boolean));
+  const safeAccs = accs.filter(a => a.safe && !isOwe(a) && !billPots.has(a.id)), safeIds = new Set(safeAccs.map(a => a.id));
   const inAcc = safeAccs.reduce((n, a) => n + (bal.get(a.id) || 0), 0);
   // a bill saved up in a pot only leaves safe to spend alone when that pot sits outside safe to spend (a pot that counts
   // already holds the money in inAcc), and one pot covers its bills one after another, never the same euros twice
@@ -6853,15 +6855,17 @@ function fState() {
     if (left == null) { covered.add(o.key); continue; }
     if (left >= a) { covered.add(o.key); potLeft.set(p.id, left - a); } else potLeft.set(p.id, left);
   }
-  const counts = o => !o.paid && !o.skipped && !covered.has(o.key) && (!o.bill.account || safeIds.has(o.bill.account));
+  // a bill paid from a pot never comes off safe to spend: the pot pays it, a pot that is short gets a tip (her choice A, 28 Dec 2026)
+  const counts = o => !o.paid && !o.skipped && !covered.has(o.key) && !potOf(o.bill) && (!o.bill.account || safeIds.has(o.bill.account));
   const occs = pay ? fOccs(start, addDays(pay, -1)) : fOccs(start, addDays(t, 30));
   // every term that went by unpaid still needs a tick, also when a pot or another account pays it
   const due = occs.filter(counts), overdue = occs.filter(o => !o.paid && !o.skipped && (o.win ? o.win[1] : o.date) < t);
-  const billsBefore = fSum(due), until = inAcc - billsBefore - buf, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
+  // the buffer shows next to it as "keep in mind" and is no longer taken off (her choice B)
+  const billsBefore = fSum(due), until = inAcc - billsBefore, days = pay ? Math.max(1, diffDays(t, pay)) : 30;
   const checks = recs('fchecks'), lastCheck = checks.reduce((m, c) => (c.at || '') > m ? c.at : m, '');
   // no balance checked on any account that counts: there is no real number yet, so ask for a check instead of showing one
   const noBal = !safeAccs.some(a => bal.get(a.id) != null);
-  return { t, pay, start, buf, accs, bal, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck, noBal };
+  return { t, pay, start, buf, accs, bal, billPots, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck, noBal };
 }
 async function fPayOcc(o, auto = false, real = null) {
   const b = o.bill, on = auto ? o.date : today();
@@ -7132,8 +7136,8 @@ function fLastFull() { return fPrevMonth(fMonth(today())); }
 function fSafetyFill(fill) {
   const st = fState(), sav = fAccs().filter(a => a.type === 'Savings').reduce((n, a) => n + Math.max(0, st.bal.get(a.id) || 0), 0);
   const m = fLastFull(), out = fSum(recs('ftx').filter(x => fMonth(x.date) === m)), months = out ? sav / out : 0, setRec = recs('fset')[0];
-  fill.innerHTML = `<div class="tiles lt3">${fTile('Protected buffer', eur(st.buf), 'never counted as safe to spend')}${fTile('Savings cushion', months ? months.toFixed(1) + ' months' : '–', `${eur(sav)} in savings against ${eur(out)} going out in ${esc(fMonthName(m, { month: 'long' }))}`)}${fTile('Goal', '3 months', months >= 3 ? 'You are there.' : `${eur(Math.max(0, 3 * out - sav))} to go`)}</div>
-    ${panel('How the safety net works', `<p class="mmuted">Safe to spend always leaves your buffer of ${eur(st.buf)} untouched, so a surprise never takes you to zero. The cushion counts every savings pot, set against what went out in your last full month. Three months of that scores full in Money health.</p>${setRec ? `<button class="btn small" data-act="open" data-id="${setRec.id}">Change the buffer</button>` : '<button class="btn small" data-act="new" data-v="fset">Set your buffer</button>'}`)}`;
+  fill.innerHTML = `<div class="tiles lt3">${fTile('Buffer to keep in mind', eur(st.buf), 'shown next to safe to spend')}${fTile('Savings cushion', months ? months.toFixed(1) + ' months' : '–', `${eur(sav)} in savings against ${eur(out)} going out in ${esc(fMonthName(m, { month: 'long' }))}`)}${fTile('Goal', '3 months', months >= 3 ? 'You are there.' : `${eur(Math.max(0, 3 * out - sav))} to go`)}</div>
+    ${panel('How the safety net works', `<p class="mmuted">Your buffer of ${eur(st.buf)} shows next to safe to spend as a reminder to keep it, so a surprise never takes you to zero. The cushion counts every savings pot, set against what went out in your last full month. Three months of that scores full in Money health.</p>${setRec ? `<button class="btn small" data-act="open" data-id="${setRec.id}">Change the buffer</button>` : '<button class="btn small" data-act="new" data-v="fset">Set your buffer</button>'}`)}`;
 }
 /* debt */
 function fPayoff(bal, apr, pay) {
@@ -7670,23 +7674,30 @@ async function mnLookAct(b) {
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-mnl]'); if (!b) return; e.preventDefault(); e.stopPropagation(); mnLookAct(b); }, true);
 /* how safe to spend is counted, as a sheet behind "How it's counted ›" on the card */
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-safepot]'); if (!b || !C) return; const a = L.byId[b.dataset.safepot]; if (!a) return;
+  await save(a, { safe: !a.safe }); C.closeSheet(); mnCalcSheet(); });
 function mnCalcSheet() {
   const st = fState(), hid = masked(), m = v => hid ? '€•••' : v, nb = st.due.find(o => o.date >= st.t);
-  C.sheet({ title: "How it's counted", body: `<div class="mcalc mncalc"><p><span>Money in your accounts</span><b>${m(fSigned(st.inAcc))}</b></p><p><span>− Bills ${st.pay ? 'before payday' : 'in the next 30 days'}</span><b>${m(eur(st.billsBefore))}</b></p><p><span>− Safety buffer</span><b>${m(eur(st.buf))}</b></p><p class="mtot"><span>= Safe ${st.pay ? 'until payday' : 'for 30 days'}</span><b>${st.noBal ? '–' : m(fSigned(st.until))}</b></p><p><span>÷ ${st.pay ? plural(st.days, 'day') + ' to payday' : '30 days'}</span><b>${st.noBal ? '–' : m(fSigned(st.perDay)) + ' a day'}</b></p></div>
-    <p class="lnone">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'} The buffer is never counted as safe to spend.${nb ? ` Next bill: <b>${esc(nb.bill.name)} ${m(eur(nb.amount))}</b> ${esc(relDay(nb.date))}.` : ''}</p>
+  C.sheet({ title: "How it's counted", body: `<div class="mcalc mncalc"><p><span>Money in your account and spending pots</span><b>${m(fSigned(st.inAcc))}</b></p><p><span>− Bills ${st.pay ? 'before payday' : 'in the next 30 days'}</span><b>${m(eur(st.billsBefore))}</b></p><p class="mtot"><span>= Safe ${st.pay ? 'until payday' : 'for 30 days'}</span><b>${st.noBal ? '–' : m(fSigned(st.until))}</b></p><p><span>÷ ${st.pay ? plural(st.days, 'day') + ' to payday' : '30 days'}</span><b>${st.noBal ? '–' : m(fSigned(st.perDay)) + ' a day'}</b></p></div>
+    <p class="lnone">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'} Bills paid from a pot are left out: the pot pays them. ${st.buf ? `Your buffer of ${m(eur(st.buf))} is not taken off: keep it in mind.` : ''}${nb ? ` Next bill: <b>${esc(nb.bill.name)} ${m(eur(nb.amount))}</b> ${esc(relDay(nb.date))}.` : ''}</p>
+    ${(() => { const all = fAccs().filter(a => a.type === 'Pot' && !a.archived), pots = all.filter(a => !st.billPots.has(a.id)), bp = all.filter(a => st.billPots.has(a.id));
+      return (pots.length ? `<p class="dsub">Which pots are spending money?</p><div class="otiles mnsafepots">${pots.map(a => optTile(`data-safepot="${a.id}"`, `${a.name || 'Pot'} · ${m(eur(fBalance(a) || 0))}`, !!a.safe, a.emoji || '🫙')).join('')}</div><p class="lnone">Tap a pot: the money in it counts toward safe to spend.</p>` : '')
+        + (bp.length ? `<p class="lnone">🧾 Bill pots, never counted: ${esc(bp.map(a => a.name || 'Pot').join(', '))}. They pay their own bills.</p>` : ''); })()}
     <div class="rd-btns mncalcb"><button class="btn small" data-act="fcheck">Check my money</button><button class="btn small" ${mnGo('money/networth', '', 'fset')}>Payday and buffer</button><button class="btn small" ${mnGo('money/plan', '', 'safety')}>Safety net</button></div>`, foot: '<div class="spacer"></div><button class="btn primary" data-close>Done</button>' });
 }
 function moneyNow(host) {
   const st = fState(), t = st.t, tx = recs('ftx'), hid = masked();
   /* the safe-to-spend card */
-  const [whole, cents] = Math.abs(st.perDay).toFixed(2).split('.');
+  const neg = !st.noBal && st.perDay < 0, [whole, cents] = Math.max(0, st.perDay).toFixed(2).split('.');
+  // below zero: €0 and what she can do, never a minus (her choice B); the fullest pot that does not count yet is the tip
+  const fromPot = neg ? fAccs().filter(a => a.type === 'Pot' && !st.safeIds.has(a.id) && (fBalance(a) || 0) > 0).sort((a, b) => fBalance(b) - fBalance(a))[0] : null;
   const span = st.pay ? Math.max(1, diffDays(st.start, st.pay)) : 30, gone = st.pay ? Math.min(span, Math.max(0, diffDays(st.start, t))) : 0;
-  const big = st.noBal ? '<p class="mnbig mnbigtxt">Check your balance</p>' : hid ? '<p class="mnbig">€•••</p>' : `<p class="mnbig">${st.perDay < 0 ? '−' : ''}€${Number(whole).toLocaleString(LOCALE())}<small>.${cents}</small></p>`;
+  const big = st.noBal ? '<p class="mnbig mnbigtxt">Check your balance</p>' : hid ? '<p class="mnbig">€•••</p>' : `<p class="mnbig">€${Number(whole).toLocaleString(LOCALE())}<small>.${cents}</small></p>`;
   const hero = `<section class="rd-hero mnhero" id="m-safe"><div class="mnhtop"><small>Safe to spend today</small><button class="mnchk" data-act="fcheck">${svg(P.wallet)}<span>Check my money</span></button></div>${big}
-    <p>${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? `${hid ? '€•••' : fSigned(st.until)} left until payday, ${esc(dayName(st.pay))} ${esc(shortDate(st.pay))}` : `${hid ? '€•••' : fSigned(st.until)} for the next 30 days`}</p>
+    <p>${st.noBal ? 'Enter what is in your accounts once, then the app keeps count of what you log.' : st.pay ? neg ? (fromPot ? `Move ${hid ? '€•••' : eur(Math.ceil(-st.until))} from ${esc(fromPot.name)} to your account to be back at €0` : `Spend a little less until payday, ${esc(dayName(st.pay))} ${esc(shortDate(st.pay))}`) : `${hid ? '€•••' : fSigned(st.until)} left until payday, ${esc(dayName(st.pay))} ${esc(shortDate(st.pay))}` : `${hid ? '€•••' : fSigned(st.until)} for the next 30 days`}</p>
     ${st.pay ? `<span class="mnbar" role="img" aria-label="${gone} of ${span} days of this pay gone"><i style="width:${Math.round(100 * gone / span)}%"></i></span><p class="mnpay"><span>Paid ${esc(shortDate(st.start))}</span><span>${plural(st.days, 'day')} to go</span></p>` : `<button class="mnlink" ${mnGo('money/networth', '', 'fset')}>Set your payday to count until payday ›</button>`}
     <div class="rd-btns mnbtns">${st.noBal ? '<button class="rd-btn" data-act="fcheck">Check my balance</button>' : `<button class="rd-btn" data-act="new" data-v="ftx">${svg(P.plus)} Spend</button>`}<button class="rd-btn ghost" data-act="fafford">${svg(P.wallet)} Can I afford it?</button></div>
-    <p class="mnnote">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'} <button class="mnlink" data-mncalc>How it's counted ›</button></p></section>`;
+    <p class="mnnote">${st.lastCheck ? `Balance checked ${esc(relDay(st.lastCheck))}, plus what you've logged since.` : 'No balance checked yet.'} <button class="mnlink" data-mncalc>How it's counted ›</button></p>${st.buf && !st.noBal ? `<p class="mnnote mnbuf">🛟 Buffer ${hid ? '€•••' : eur(st.buf)}: keep in mind</p>` : ''}</section>`;
   /* bills coming up: the next 7 days, tick when it went out */
   const wk = fOccs(t, addDays(t, 6)).filter(o => !o.paid && !o.skipped), wkSum = fSum(wk);
   const later = wk.length ? null : fOccs(addDays(t, 7), addDays(t, 60)).find(o => !o.paid && !o.skipped);

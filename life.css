@@ -4309,3 +4309,5 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 /* payment categories: recent first, always full rows (28 Dec 2026) */
 .otiles.pccats { grid-template-columns: repeat(3, minmax(0, 1fr)); } @media (min-width: 700px) { .otiles.pccats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .otiles.pccats .pcmore { position: relative; cursor: pointer; } .otiles.pccats .pcmore select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.mnbuf { margin-top: 4px; opacity: .85; }
+.otiles.mnsafepots { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (min-width: 700px) { .otiles.mnsafepots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
