@@ -7620,7 +7620,6 @@ function mnPots() {
 function mnPotLine(x, hid) {
   const m = v => hid ? '€•••' : eur(v);
   if (x.bal == null) return 'Balance not checked';
-  if (x.short > 0.005) return `${m(x.short)} short for ${x.next ? x.next.b.name : 'its bills'}`;
   if (x.next && x.soon <= 7) return `${x.next.b.name} ${x.soon === 0 ? 'today' : x.soon === 1 ? 'tomorrow' : 'in ' + x.soon + ' days'} · ${m(x.amt)}`;
   return x.goal ? `${m(x.bal)} of ${hid ? '€•••' : fEur0(x.goal)}` : m(x.bal);
 }
@@ -7697,8 +7696,9 @@ function moneyNow(host) {
   const bills = `<section class="mnb mnbills"><p class="rd-lab"><span>Coming up · next 7 days</span>${wk.length ? `<span class="mnsum">${hid ? '€•••' : eur(wkSum)}</span>` : ''}<button ${mnGo('money/repeats', '', 'coming', ' data-k="repView" data-kv="list"')}>All ›</button></p>
     <div class="rd-rows">${wk.length ? wk.map(billRow).join('') : `<div class="rd-row"><span class="rd-ic">${svg(P.check)}</span><span class="rd-m"><b>Nothing going out this week</b><span>${later ? esc(`Next: ${later.bill.name}, ${later.win ? occWhen(later) : shortDate(later.date)}`) : 'No repeats planned yet.'}</span></span></div>`}</div></section>`;
   /* pots: the four that need her most (short for their bills before payday, a bill close by, below goal), then all of them */
-  const pots = mnPots(), potsShown = [...pots].sort((a, b) => b.score - a.score || a.fill - b.fill).slice(0, 4);
-  const potsH = pots.length ? `<section class="mnb mnpots"><p class="rd-lab"><span>Your pots</span><button ${mnGo('money/repeats', 'm-pots', 'coming', ' data-k="repView" data-kv="list"')}>All ${pots.length} ›</button></p><div class="mnpotg n${potsShown.length}">${potsShown.map(x => `<button class="mnpot${x.short > 0.005 ? ' low' : ''}" data-act="open" data-id="${x.p.id}">${mnJar(100 * x.fill, x.c)}<span class="rd-m"><b>${esc(x.p.name || 'Pot')}</b><span>${esc(mnPotLine(x, hid))}</span></span></button>`).join('')}</div></section>` : '';
+  // her pots are savings she moves money between: the fullest first, never red (her ask, 28 Dec 2026)
+  const pots = mnPots(), potsShown = [...pots].sort((a, b) => (b.bal ?? -1e9) - (a.bal ?? -1e9) || b.fill - a.fill).slice(0, 4);
+  const potsH = pots.length ? `<section class="mnb mnpots"><p class="rd-lab"><span>Your pots</span><button ${mnGo('money/repeats', 'm-pots', 'coming', ' data-k="repView" data-kv="list"')}>All ${pots.length} ›</button></p><div class="mnpotg n${potsShown.length}">${potsShown.map(x => `<button class="mnpot" data-act="open" data-id="${x.p.id}">${mnJar(100 * x.fill, x.c)}<span class="rd-m"><b>${esc(x.p.name || 'Pot')}</b><span>${esc(mnPotLine(x, hid))}</span></span></button>`).join('')}</div></section>` : '';
   /* worth a look */
   const look = mnLookList(st, pots);
   const lookH = `<section class="mnb mnlook" id="m-look"><p class="rd-lab"><span>Worth a look${look.length ? ' · ' + look.length : ''}</span></p><div class="rd-rows">${look.length ? look.map(x => x.html).join('') : `<div class="rd-row"><span class="rd-ic">${svg(P.check)}</span><span class="rd-m"><b>Nothing needs you</b><span>Bills are ticked and your pots are fine.</span></span></div>`}</div></section>`;
@@ -15088,9 +15088,13 @@ document.addEventListener('click', e => {
   const id = b.dataset.id; L.sel.ids.has(id) ? L.sel.ids.delete(id) : L.sel.ids.add(id);
   const host = b.closest('#viewHost') || document; drawSel(host, L.sel.page, (L.sel.visible || []).map(x => L.byId[x]).filter(Boolean));
 }, true);
+const SHEET_OWN_ACTS = new Set(['buy', 'cnt', 'igpost', 'mkidea', 'mkpost', 'pnpin', 'shopweek', 'ttpost', 'wintick']);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
-  if (!b || !C || b.closest('.sheet') && !['open', 'new', 'occpay', 'wishhome', 'wishltk'].includes(b.dataset.act)) return;
+  // buttons in a sheet work too (fix, 28 Dec 2026): before, only a short list ran there, so buttons like Check my money or a link in
+  // How it's counted did nothing. Acts a sheet handles itself stay with that sheet; a link closes the sheet first.
+  if (!b || !C || b.closest('.sheet') && SHEET_OWN_ACTS.has(b.dataset.act)) return;
+  if (b.closest('.sheet') && b.dataset.act === 'go') C.closeSheet();
   const d = b.dataset, page = C.view(), u = PAGES[page] ? uiOf(page) : null;
   switch (d.act) {
     case 'open': openRecord(d.id); break;
