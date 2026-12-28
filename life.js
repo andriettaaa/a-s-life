@@ -12861,15 +12861,22 @@ function calQuick(D) {
    and the same purchase as a receipt below */
 const BANK_GRAD = [[/ing\b/, '#ff8a00,#ff5e3a'], [/rabo/, '#0a3a8c,#ff7a00'], [/abn/, '#00857a,#f2c200'], [/bunq/, '#2dbd6e,#1f8fe5'], [/revolut/, '#191c1f,#5b6cff'], [/sns/, '#5c2d91,#a05fd8'], [/asn/, '#0071b9,#5fb6e6'], [/knab/, '#0f2b5b,#2f6fd6'], [/credit|visa|master|amex/, '#2a1d14,#6b3f22'], [/sav|spaar/, '#4e8a6a,#7fae7a']];
 const bankGrad = a => (BANK_GRAD.find(([re]) => re.test(norm((a?.name || '') + ' ' + (a?.bank || ''))))?.[1]) || '#6b3f22,#a8673d';
+// a category from the Other… list works like tapping its tile
+document.addEventListener('change', e => { const sel = e.target.closest?.('[data-paycatsel]'); if (!sel || !sel.value) return; const box = sel.closest('.paycard'); if (!box) return;
+  const b = Object.assign(document.createElement('button'), { type: 'button', hidden: true }); b.dataset.act = 'paycat'; b.dataset.id = sel.dataset.paycatsel; b.dataset.v = sel.value; box.appendChild(b); b.click(); b.remove(); });
 function payCard(r) {
-  const accs = fAccs().filter(a => !a.archived), cur = L.byId[r.account], cats = recs('fcats').filter(c => !c.nospend).sort((a, b) => (r.category === b.id) - (r.category === a.id) || (num(b.budget) || 0) - (num(a.budget) || 0)).slice(0, 8);
+  const accs = fAccs().filter(a => !a.archived), cur = L.byId[r.account];
+  // the categories she picked most recently first, for quick taps; always 12 tiles (11 and Other…) so rows of 3 or 6 are full (her ask, 28 Dec 2026)
+  const lastUse = new Map(); for (const x of recs('ftx')) if (x.category && x.id !== r.id) { const t = Math.max(num(x.updated) || 0, num(x.created) || 0, Date.parse(x.date || '') || 0); if (t > (lastUse.get(x.category) || 0)) lastUse.set(x.category, t); }
+  const allCats = recs('fcats').filter(c => !c.nospend).sort((a, b) => (r.category === b.id) - (r.category === a.id) || (lastUse.get(b.id) || 0) - (lastUse.get(a.id) || 0) || (num(b.budget) || 0) - (num(a.budget) || 0));
+  const cats = allCats.length > 12 ? allCats.slice(0, 11) : allCats, rest = allCats.slice(cats.length);
   const t = r.created ? new Date(r.created) : null, time = t ? t.toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' }) : '';
   const order = cur ? [cur, ...accs.filter(a => a.id !== cur.id)] : accs;
   const stack = order.slice(0, 3).map((a, i) => `<button type="button" class="pccard${i ? ' back' : ''}" data-act="payacc" data-id="${r.id}" data-v="${a.id}" style="--g:${bankGrad(a)};--i:${i}" aria-label="Paid with ${esc(a.name)}"><b>${esc(a.name)}</b><small>${i ? 'Tap to switch' : r.card ? esc(r.card) : 'Paid with this'}</small></button>`).reverse().join('');
   const shop = shopOfTx(r.name) || r.name || 'Purchase', items = [].concat(r.items || []);
   return `<div class="paycard">${accs.length ? `<div class="pcstack" data-pcstack="${r.id}">${stack}</div>` : ''}
     <div class="pcamt"><small>${cur ? `Paid with ${esc(cur.name)}` : 'Which account paid?'}</small><b>${esc(eur(num(r.amount)))}</b></div>
-    ${cats.length ? `<div class="otiles pccats">${cats.map(c => optTile(`data-act="paycat" data-id="${r.id}" data-v="${c.id}"`, c.name, r.category === c.id, c.emoji || optEmo(c.name))).join('')}</div>` : ''}
+    ${cats.length ? `<div class="otiles pccats">${cats.map(c => optTile(`data-act="paycat" data-id="${r.id}" data-v="${c.id}"`, c.name, r.category === c.id, c.emoji || optEmo(c.name))).join('')}${rest.length ? `<label class="otile noico pcmore"><span class="otic">＋</span><span class="otl">Other…</span><select data-paycatsel="${r.id}" aria-label="Other category"><option value="">Other…</option>${rest.map(c => `<option value="${c.id}">${esc(c.name || '')}</option>`).join('')}</select></label>` : ''}</div>` : ''}
     <div class="pcreceipt"><div><span>${esc(shop.toUpperCase())}</span><span>${esc(eur(num(r.amount)))}</span></div>
       ${items.map(e => `<div><span>${num(e.q) > 1 ? `${num(e.q)}× ` : ''}${esc(e.n)}</span><span>${e.p != null ? esc(eur(num(e.p))) : ''}</span></div>`).join('')}
       <div class="pcdash"></div><div><span>💳 ${esc(cur?.name || r.card || 'Card')}</span><span>${esc(niceDate(r.date))}${time ? ' ' + time : ''}</span></div>

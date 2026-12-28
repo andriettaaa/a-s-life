@@ -463,3 +463,4 @@ Object.assign((window.I18N_NL ||= {}), {
 Object.assign((window.I18N_NL ||= {}), { 'No products': 'Geen producten', '📷 Receipt': '📷 Kassabon', 'Tap products': 'Producten tikken', 'Receipt photo': 'Foto van de bon', 'How': 'Hoe',
   '💶 Kept as a spend only': '💶 Alleen als uitgave bewaard', '📷 Uploading your receipt…': '📷 Je bon wordt geüpload…', 'Could not upload the receipt. Check your connection.': 'De bon uploaden lukte niet. Check je verbinding.',
   '📷 Receipt saved: it is read within the hour, then you check it in your Inbox': '📷 Bon bewaard: hij wordt binnen het uur gelezen, daarna check je hem in je Inbox', '📷 Receipt saved in your Inbox': '📷 Bon bewaard in je Inbox' });
+Object.assign((window.I18N_NL ||= {}), { 'Other…': 'Andere…', 'Other category': 'Andere categorie' });

@@ -4306,3 +4306,6 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .otiles.rtypes > :last-child { grid-column: span 2; }
 .otiles.sbhow { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
 @media (max-width: 430px) { .ibhbtns .rd-btn { padding-inline: 8px; } .ibhbtns .rd-btn.ghost svg { display: none; } }
+/* payment categories: recent first, always full rows (28 Dec 2026) */
+.otiles.pccats { grid-template-columns: repeat(3, minmax(0, 1fr)); } @media (min-width: 700px) { .otiles.pccats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.otiles.pccats .pcmore { position: relative; cursor: pointer; } .otiles.pccats .pcmore select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
