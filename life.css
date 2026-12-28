@@ -4305,3 +4305,4 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .rtypehint { margin: 6px 0 0; font-size: 13px; color: var(--accent, #8a5a3c); font-weight: 600; }
 .otiles.rtypes > :last-child { grid-column: span 2; }
 .otiles.sbhow { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
+@media (max-width: 430px) { .ibhbtns .rd-btn { padding-inline: 8px; } .ibhbtns .rd-btn.ghost svg { display: none; } }
