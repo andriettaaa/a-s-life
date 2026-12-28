@@ -7819,7 +7819,8 @@ async function sugAll(kind, from, to) {
   if (!l.length) return; await putMany(l.map(r => ({ id: r.id, kind: r.kind, data: { ...dataOf(r), sug: false } })), null, `Accepted ${plural(l.length, 'suggestion')}`); C.toast(`✓ ${plural(l.length, 'suggestion')} accepted`); C.render();
 }
 document.addEventListener('click', e => {
-  if (!C) return; const b = e.target.closest?.('[data-sug]'); if (b) { e.stopPropagation(); return sugAct(b.dataset.id, b.dataset.sug); }
+  // only the planner's suggestion buttons (they carry the record id); form chips use data-sug too and keep working (fix, 28 Dec 2026)
+  if (!C) return; const b = e.target.closest?.('[data-sug][data-id]'); if (b && L.byId[b.dataset.id]) { e.stopPropagation(); return sugAct(b.dataset.id, b.dataset.sug); }
   const a = e.target.closest?.('[data-sugall]'); if (a) sugAll(a.dataset.sugall, a.dataset.from, a.dataset.to);
 }, true);
 // the suggested meals of a week as dashed chips per slot
