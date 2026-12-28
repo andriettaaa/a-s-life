@@ -840,3 +840,7 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Receipt (B):** the photo goes in the Inbox as a receipt that the hourly helper reads within the hour; she then checks it and links it there. The supermarket card leaves right away.
 - A category she set that is not food (Habits, Clothing, Beauty…) wins over the shop's name: no "What did you eat?" card for it, and Habits or no-follow-up categories never ask to sort.
 - **Payment categories:** the categories she picked most recently come first for quick taps; always 12 tiles (11 and Other… with the rest), so rows of 3 on a phone and 6 on a wide screen are full.
+
+## Buttons in sheets and pots (28 Dec 2026)
+- Every button in a sheet works: the app's own buttons (like Check my money, Payday and buffer, Safety net) also run inside a sheet; a link closes the sheet first.
+- **Your pots** on Money: the fullest pots first, and never red or "short": they are savings she moves money between, so each shows its balance (or its next bill).
