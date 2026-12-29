@@ -3638,7 +3638,8 @@ function inboxItems() {
   try {
     for (const x of shopTxOpen()) { const drug = shopModeOf(x) === 'drug'; push({ key: `tx:${x.id}`, grp: 'buy', tab: 'buy', icon: drug ? 'lotion' : 'cart', eyebrow: drug ? 'Drugstore' : 'Groceries',
       title: `${shopOfTx(x.name) || x.name || 'Shop'} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${drug ? 'drugstore run?' : 'groceries? put them away'}`,
-      labels: ['No products', '📷 Receipt', 'Put away'], fine: { id: x.id, patch: { shopAsked: true } }, ok: () => shopBack({ tx: L.byId[x.id] }), no: () => txNoProducts(x.id), edit: () => rcptUpload(x.id) }); }
+      // not everything at a supermarket is groceries (her choice B, 29 Dec 2026): Food & drink, Something else, Receipt and Put away
+      labels: ['No products', '📷 Receipt', 'Put away'], more: [['eat', '🥤 Food & drink'], ['other', '🏷️ Something else']], fine: { id: x.id, patch: { shopAsked: true } }, ok: () => shopBack({ tx: L.byId[x.id] }), no: () => txNoProducts(x.id), edit: () => rcptUpload(x.id), eat: () => eatSheet(x.id), other: () => txOtherSheet(x.id) }); }
     for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x), dr = DRINK_PLACE.test(x.name || ''); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: dr ? 'cup' : 'spoon', eyebrow: 'Food & drinks on the go',
       title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you have?'}`,
       labels: ['Skip', u ? 'Other' : '', u ? u.w : 'What did I have?'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
@@ -3698,7 +3699,7 @@ function inboxPage(host) {
     return `<section class="rd-hero ibhero"><div class="ibhstage${pics.length > 1 ? ' two' : ''}${pics.length ? '' : ' noimg'}">${pics.length > 1 ? `<figure><img referrerpolicy="no-referrer" src="${esc(x.was)}" alt="" loading="lazy"><figcaption>Yours now</figcaption></figure><figure><img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy"><figcaption>New</figcaption></figure>`
       : pics.length ? `${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Open the link">` : ''}<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" onerror="this.closest('.ibhstage').classList.add('noimg');this.remove()">${x.url ? '</a>' : ''}` : ''}<span class="ibbig">${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span></div>
       <div class="ibhbody"><small>${esc(x.eyebrow || '')}</small><h3>${esc(x.title)}</h3>${x.sub ? `<p>${esc(x.sub)}</p>` : ''}
-      <div class="ibhbtns"><button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>${x.labels[1] ? `<button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button>` : ''}<button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
+      <div class="ibhbtns${x.more ? ' four' : ''}">${x.more ? x.more.map(([k, l]) => `<button type="button" class="rd-btn ghost" data-ib="${k}" data-k="${esc(x.key)}">${esc(l)}</button>`).join('') : `<button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>`}${x.labels[1] ? `<button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button>` : ''}<button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
   // what the old inbox page had stays below: add a link, older links and what was sorted lately
   const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6), old = recs('winbox').filter(r => r.status !== 'Done'), kept = recs('inbox').filter(r => r.status === 'Kept').length;
   const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Drop screenshots</span></p><button type="button" class="rd-card ibdrop" data-dropshots>${svg(P.image || IC.image || P.inbox)}<span><b>Drop or pick screenshots</b><small>Clothes, recipes, products, orders, appointments. The app sorts them here for you to check.</small></span></button></div><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
@@ -3742,8 +3743,8 @@ document.addEventListener('click', async e => {
     else if (g.startsWith('ln:')) await inboxAcceptAll(g.slice(3));
     return C.render(); }
   const b = t.closest('[data-ib]'); if (!b) return; const x = find(b.dataset.k); if (!x) return C.render();
-  const f = x[b.dataset.ib]; if (!f) return; if (b.dataset.ib !== 'edit') b.disabled = true;
-  try { await f(); } catch (err) { failed(err); } if (b.dataset.ib !== 'edit') C.render();
+  const f = x[b.dataset.ib]; if (!f) return; const stay = ['edit', 'eat', 'other'].includes(b.dataset.ib); if (!stay) b.disabled = true;
+  try { await f(); } catch (err) { failed(err); } if (!stay) C.render();
 });
 // every wish in the app on one page: the closet wishlist, beauty, kitchen, home, fitness and the rest, by where it lives
 /* the wishlist as a moodboard: big photos with a rank you drag, a this-or-that game for the order, and 30 days to wait */
@@ -14260,7 +14261,7 @@ const putLocGuess = (name, r) => r?.location && r.location !== 'Overig' ? r.loca
 const shopModeOf = tx => { const k = guessKind(tx); return k === 'ingredients' ? 'super' : ['beauty', 'supplements'].includes(k) ? 'drug' : ''; };
 // a payment already linked to food or drinks out (or sorted, or put in an eating-out category) leaves the Put away question (her bug, 18 Dec 2026)
 const eatDone = x => !!x.sorted || eatLinked(x) || txDrinks(x).length > 0 || (() => { const c = titleOf(L.byId[x.category] || {}) || ''; return !!c && EAT_CAT.test(c) && !EAT_NOT.test(c); })();
-const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && !eatDone(x) && shopModeOf(x))
+const shopTxOpen = () => recs('ftx').filter(x => x.date >= ASK_FROM && x.date >= addDays(today(), -2) && x.date <= today() && !x.shopAsked && !(x.items || []).length && (num(x.amount) || 0) > 0 && !eatDone(x) && !EAT_SHOP.test(x.name || '') && shopModeOf(x))
   .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 function shopBackCard() {
   const tx = shopTxOpen()[0];
@@ -14276,6 +14277,11 @@ function shopBackCard() {
 }
 /* a supermarket payment: put away, a receipt photo, or no products (her choice C, 28 Dec 2026). A receipt photo goes in the
    Inbox as a receipt that the hourly helper reads (her choice B); the card leaves right away. No products keeps only the spend. */
+// Something else: no products (only the spend), or another category in the payment itself
+function txOtherSheet(id) {
+  const sh = C.sheet({ title: '🏷️ Something else', body: `<div class="otiles sbhow">${optTile('data-txo="none"', 'No products', false, '💶')}${optTile('data-txo="cat"', 'Other category', false, '🏷️')}</div><p class="lnone">No products keeps it as a spend only. Other category opens the payment to pick one.</p>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-txo]'); if (!b) return; C.closeSheet(); if (b.dataset.txo === 'none') txNoProducts(id); else { const x = L.byId[id]; if (x) save(x, { shopAsked: true }); openEditor('ftx', id); } });
+}
 async function txNoProducts(id) { const x = L.byId[id]; if (!x) return; await save(x, { shopAsked: true, sorted: true }); C.toast('💶 Kept as a spend only', { label: 'Undo', run: () => save(L.byId[id], { shopAsked: false, sorted: false }) }); }
 function rcptUpload(txId) {
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' }); inp.className = 'vh'; document.body.appendChild(inp);
@@ -14315,7 +14321,7 @@ function shopBack({ tx = null, mode = '' } = {}) {
     backB.hidden = step === 0;
     if (step === 0) {
       const allOn = rows.length && rows.every(x => x.on);
-      const how = txSel ? `<div class="otiles sbhow" role="group" aria-label="How">${optTile('data-sbhow="tap"', 'Tap products', true, '🛒')}${optTile('data-sbhow="rcpt"', 'Receipt photo', false, '📷')}${optTile('data-sbhow="none"', 'No products', false, '💶')}</div>` : '';
+      const how = txSel ? `<div class="otiles sbhow" role="group" aria-label="How">${optTile('data-sbhow="tap"', 'Tap products', true, '🛒')}${optTile('data-sbhow="rcpt"', 'Receipt photo', false, '📷')}${optTile('data-sbhow="eat"', 'Food & drink', false, '🥤')}${optTile('data-sbhow="none"', 'No products', false, '💶')}</div>` : '';
       body.innerHTML = `${how}<div class="sbtop"><p class="dsub">What did you get? Untick what you didn't</p>${rows.length > 1 ? `<button type="button" class="btn small" data-sball>${allOn ? 'Select none' : 'Select all'}</button>` : ''}</div>${rows.length ? `<div class="lrows">${rows.map((x, i) => `<div class="lrow sbrow ${x.on ? '' : 'off'}"><button type="button" class="lbuy ${x.on ? 'on' : ''}" data-sbon="${i}" aria-pressed="${x.on}" aria-label="Got ${esc(nameOf(x))}">${x.on ? svg(P.check) : ''}</button><span class="lmain"><b>${esc(nameOf(x))}</b>${x.ticked ? '<span class="sbtick">✓ Ticked off in the store</span>' : ''}${x.on && !x.ticked ? (x.r?.kind === 'ingredients' ? `<button type="button" class="sbpack" data-sbpk="${i}" aria-expanded="${x.open}">${esc(x.pack || 'Pack size')} <span aria-hidden="true">▾</span></button>` : '') : x.on || x.ticked ? '' : '<span>stays on your list</span>'}${x.on && x.open ? `<span class="sbpks">${shopPacks(x.r).map(p => `<button type="button" class="chip" data-sbpkv="${i}" data-v="${esc(p)}" aria-pressed="${p === x.pack}">${esc(p)}</button>`).join('')}<input class="finp sbpkin" data-sbpkin="${i}" placeholder="Other: 750 g, 2 nets…" autocomplete="off" enterkeyhint="done"></span>` : ''}</span>${x.on && !x.ticked ? stepper(i, x.q) : ''}</div>`).join('')}</div>` : quiet(drug ? 'Nothing marked almost out. Add what you bought below.' : 'Your list is empty. Add what you bought below.')}
         <p class="dsub">Anything extra?</p><div class="lqadd"><input type="text" class="finp" data-sbx placeholder="${drug ? 'Type: shampoo, 2 toothpaste…' : 'Type: chocolate, 2 yoghurt…'}" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-sbxadd>+ Add</button></div>
         ${extras.length ? `<div class="lrows">${extras.map((x, i) => `<div class="lrow sbrow"><span class="lmain"><b>${esc(x.n)}</b><span>extra</span></span>${stepper(i, x.q, 1)}<button type="button" class="iconbtn small" data-sbxdel="${i}" aria-label="Remove ${esc(x.n)}">✕</button></div>`).join('')}</div>` : ''}`;
@@ -14341,7 +14347,7 @@ function shopBack({ tx = null, mode = '' } = {}) {
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.sbon != null) { const x = rows[+d.sbon]; x.on = !x.on; draw(); return; }
-    if (b.dataset.sbhow && b.dataset.sbhow !== 'tap') { const id = txSel; C.closeSheet(); if (b.dataset.sbhow === 'rcpt') rcptUpload(id); else txNoProducts(id); return; }
+    if (b.dataset.sbhow && b.dataset.sbhow !== 'tap') { const id = txSel; C.closeSheet(); if (b.dataset.sbhow === 'rcpt') rcptUpload(id); else if (b.dataset.sbhow === 'eat') eatSheet(id); else txNoProducts(id); return; }
     if (b.hasAttribute('data-sball')) { const on = !rows.every(x => x.on); rows.forEach(x => { x.on = on; }); draw(); return; }
     if (d.sbpk != null) { const x = rows[+d.sbpk]; x.open = !x.open; draw(); return; }
     if (d.sbpkv != null) { const x = rows[+d.sbpkv]; x.pack = d.v; x.open = false; draw(); return; }
@@ -14636,7 +14642,8 @@ const EAT_EMO = '🥪', EAT_LABEL = 'Eten buiten de deur';
 // her app asks in Dutch (LANG 'mixed'); everyone else gets English, and Dutch through lang/nl
 const watAt = place => window.LANG === 'mixed' ? (place ? `Wat at je bij ${place}?` : 'Wat at je?') : place ? `What did you eat at ${place}?` : 'What did you eat?';
 const EAT_CAT = /lunch|\beten\b|uit eten|eating out|restaurant|take.?away|afhaal|food on the go|ontbijt|breakfast|dinner|diner|coffee|koffie|caf[eé]/i, EAT_NOT = /boodschap|grocer|supermarkt/i;
-const EAT_SHOP = /\bcaf[eé]\b|bagel|lunch|bakker|restaurant|pizz|sushi|starbucks|mc ?donald|burger king|\bkfc\b|subway|anne ?& ?max|coffee company|thuisbezorgd|uber ?eats|deliveroo|la place|friteshuis|febo|domino|new york pizza|wagamama|doppio/i;
+// shops for food and drinks on the go (AH to go, station kiosks) count as eating out, not groceries (fix, 29 Dec 2026)
+const EAT_SHOP = /\bto ?go\b|\bkiosk\b|smullers|julia'?s|\bcaf[eé]\b|bagel|lunch|bakker|restaurant|pizz|sushi|starbucks|mc ?donald|burger king|\bkfc\b|subway|anne ?& ?max|coffee company|thuisbezorgd|uber ?eats|deliveroo|la place|friteshuis|febo|domino|new york pizza|wagamama|doppio/i;
 // the place of a bank line: the line without the card terminal prefix when it reads as a name, else one of your shops in it
 const eatPlaceName = t => { const raw = String(t?.name || '').replace(/^(ccv|sumup|zettle|izettle|sq|bck|pay\.nl|mollie|adyen)\s*[*_.]+\s*/i, '').replace(/\s{2,}.*$/, '').trim(); return (raw && raw.length <= 32 && !/\d{3,}/.test(raw) ? raw : shopOfTx(t?.name) || raw) || 'this place'; };
 const eatKey = t => norm(eatPlaceName(t));

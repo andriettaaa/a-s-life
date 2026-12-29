@@ -851,3 +851,7 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Buffer shown, not taken off (B):** "🛟 Buffer €100: keep in mind" under the card.
 - **Never below zero (B):** below zero the card shows €0 and a tip, like "Move €5 from Life to your account to be back at €0".
 - **Bill pots never count:** a pot that pays bills (Rent, Telefoon, Zorgkosten) is left out of safe to spend automatically, also when it was ticked to count; How it's counted lists them as bill pots.
+
+## Not everything is groceries (29 Dec 2026)
+- **Four buttons (B):** the supermarket card shows 🥤 Food & drink, 🏷️ Something else (No products or Other category), 📷 Receipt and Put away, in two rows on a phone and one row on a wide screen. Put away starts with the same choice (Tap products, Receipt photo, Food & drink, No products).
+- Shops for food and drinks on the go (AH to go, kiosks) count as eating out and get the "What did you have?" card instead of groceries.
