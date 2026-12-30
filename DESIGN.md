@@ -861,3 +861,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Bought** pieces go straight into the closet with the shop's own product photo (her screenshots of the shop's product photo are the official packshot) and needsFill.
 - **Details (C):** an order or receipt screenshot gives price, size and brand for the pieces of the last 7 days; what it lacks (like the link) the helper finds through public search results, never around a bot check.
 - **Care labels and tags:** a fourth choice, Care label or tag. She picks the piece among her newest ones (photo tiles) or lets the helper match it by the article number on the tag. The photo joins the piece's photos as "Care label" and the helpers fill material, care, article number and size.
+
+## Repeats whose amount and day vary (30 Dec 2026)
+- A repeat set to "amount varies" (like NS) is never marked paid with a guess, also when it is a direct debit.
+- Her choice B: a bank file fills in the real amount and date (the import matches it within 10 days of the expected day). Until then, once the day or the end of the learned window has passed, the Inbox asks "NS went out": **How much?** (date and amount, prefilled with the usual), **Same as usual**, or **Not yet** (asks again tomorrow).
+- An older term that the app once marked paid with a guess is asked the same way, until she confirms it or a bank file has it.
+- **Receipt in the payment (30 Dec 2026):** under the receipt slip of a payment sits a Receipt block: the linked receipt photo with its status and Unlink, or **Add a photo** plus the unlinked screenshots from her Inbox (last 3 weeks) to link with one tap. A linked screenshot becomes that payment's receipt and the helper reads it.
