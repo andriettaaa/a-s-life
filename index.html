@@ -3396,7 +3396,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v390';
+const APP_VERSION = 'hangtag-v391';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],
@@ -6848,6 +6848,8 @@ async function start(session) {
     closetPatch: async (id, patch) => { const it = S.items.find(x => x.id === id); if (!it) return; const { id: _i, ...rest } = it; await DB.put('items', id, { ...rest, ...patch, updated: Date.now() }); },
     closetNew: async (id, data) => { await DB.put('items', id, { status: 'closet', ...data, created: Date.now(), updated: Date.now() }); },
     closetAdd: async (id, data) => { await DB.put('items', id, { ...data, status: 'wishlist', wishSince: today(), created: Date.now(), updated: Date.now() }); return null; },
+    // a piece she bought (from a screenshot): straight into the closet, the helpers fill the details
+    closetOwn: async (id, data) => { await DB.put('items', id, { ...data, status: 'closet', created: Date.now(), updated: Date.now() }); return null; },
     closetPatch: (id, patch) => DB.put('items', id, { ...noId(S.byId[id]), ...patch, updated: Date.now() }),
     // closet wishes that left the list: bought (in the closet now) or let go (wishlist archive)
     closetDone: () => S.items.filter(it => it.wishSince && !isWish(it) && !isInbox(it)).map(it => isPassed(it) ? { name: it.name, price: it.price, out: 'dropped', date: it.passedDate || '' } : { name: it.name, price: it.price, out: 'bought', date: it.bought || '' }), openItem: id => openItem(id) });

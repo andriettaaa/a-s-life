@@ -252,3 +252,7 @@ Object.assign((window.I18N_NL ||= {}), {
     [new RegExp(`^By purchase date, last 12 months: ${AMT}\\.?$`), 'Op aankoopdatum, laatste 12 maanden: $1.']
   );
 })();
+// screenshots of clothes she bought (30 Dec 2026)
+Object.assign((window.I18N_NL ||= {}), { 'I bought these': 'Dit heb ik gekocht', 'Order or receipt': 'Bestelling of bon', 'Wishes or inspo': 'Wensen of inspiratie', 'Bought clothes go straight into your closet. An order or receipt fills in their price, size and brand.': 'Gekochte kleding gaat meteen in je kast. Een bestelling of bon vult de prijs, maat en het merk in.',
+  '🛍️ Bought': '🛍️ Gekocht', '💭 Wish': '💭 Wens', '🛍️ In your closet · the details fill in tonight': '🛍️ In je kast · de details worden vannacht ingevuld', 'Could not upload a screenshot. Check your connection.': 'Een screenshot uploaden lukte niet. Check je verbinding.', 'Nothing could be added. Try again.': 'Er kon niets worden toegevoegd. Probeer het opnieuw.' });
+(window.I18N_NL_RX ||= []).push([/^📸 (\d+) screenshots?: what are they\?$/, '📸 $1 screenshot(s): wat zijn het?'], [/^🛍️ (\d+) pieces? going in your closet…$/, '🛍️ $1 stuk(s) gaan in je kast…'], [/^✓ (\d+) pieces? in your closet · the details fill in (tonight|when you edit them)$/, (_, n, w) => `✓ ${n} stuk(s) in je kast · de details worden ${w === 'tonight' ? 'vannacht' : 'bij het bewerken'} ingevuld`]);

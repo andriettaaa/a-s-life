@@ -855,3 +855,8 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 ## Not everything is groceries (29 Dec 2026)
 - **Four buttons (B):** the supermarket card shows 🥤 Food & drink, 🏷️ Something else (No products or Other category), 📷 Receipt and Put away, in two rows on a phone and one row on a wide screen. Put away starts with the same choice (Tap products, Receipt photo, Food & drink, No products).
 - Shops for food and drinks on the go (AH to go, kiosks) count as eating out and get the "What did you have?" card instead of groceries.
+
+## Screenshots of clothes she bought (30 Dec 2026)
+- **Both (C):** after picking screenshots she taps what they are: I bought these, Order or receipt, or Wishes or inspo. Forgot? Each screenshot card in the Inbox has Bought and Wish next to Remove, Edit and Keep.
+- **Bought** pieces go straight into the closet with the shop's own product photo (her screenshots of the shop's product photo are the official packshot) and needsFill.
+- **Details (C):** an order or receipt screenshot gives price, size and brand for the pieces of the last 7 days; what it lacks (like the link) the helper finds through public search results, never around a bot check.
