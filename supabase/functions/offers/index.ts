@@ -674,7 +674,20 @@ async function healthIn(uid: string, body: any) {
   }
   // the evening run sends the whole day: the newest number for a day replaces the one before; nonsense is left out
   const stepIn = (d: string, v: unknown) => { const n = healthNum(v); if (n == null || n < 0 || n >= 150000) return false; S.set('nlog', S.find('nlog', r => r.date === d), { date: d, steps: Math.round(n) }); return true; };
-  if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
+  /* the Watch and the iPhone both count steps; Health keeps one of them per moment. The Shortcut sends both per hour
+     (from midnight, Fill Missing on) and the hour counts the higher of the two, close to what Health shows (her choice B, 30 Dec 2026) */
+  const hourList = (v: unknown): number[] | null => {
+    if (v == null || v === '') return null;
+    const raw = Array.isArray(v) ? v : typeof v === 'string' ? (v.trim().startsWith('[') ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v.split(/[\n;]+/)) : [v];
+    if (!Array.isArray(raw)) return null;
+    return raw.map(x => healthNum(typeof x === 'object' && x ? (x as any).value ?? (x as any).Value : x) ?? 0);
+  };
+  const hw = hourList(body.stepsWatch), hp = hourList(body.stepsPhone);
+  if (hw || hp) {
+    const w = hw || [], ph = hp || [], n = Math.max(w.length, ph.length); let tot = 0;
+    for (let i = 0; i < n; i++) tot += Math.max(w[i] || 0, ph[i] || 0);
+    if (stepIn(date, tot)) { out.steps = Math.round(tot); out.hours = n; }
+  } else if (stepIn(date, body.steps)) out.steps = healthNum(body.steps);
   // screen time for the day, stored in minutes next to the steps: minutes, "3:12", "3h 12m", or seconds when over 1440
   const screenMin = (v: unknown): number | null => {
     if (v == null || v === '') return null;
