@@ -868,3 +868,6 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - An older term that the app once marked paid with a guess is asked the same way, until she confirms it or a bank file has it.
 - **Receipt in the payment (30 Dec 2026):** under the receipt slip of a payment sits a Receipt block: the linked receipt photo with its status and Unlink, or **Add a photo** plus the unlinked screenshots from her Inbox (last 3 weeks) to link with one tap. A linked screenshot becomes that payment's receipt and the helper reads it.
 - **Menus stay in view (30 Dec 2026, whole app):** a dropdown in a form moves to the middle of the screen before its list opens (on a phone the picker covers the bottom). Whatever opens with More, a fold or a toggle scrolls into view, and tapping a tile no longer makes the form jump.
+
+## Steps from Health (30 Dec 2026)
+- Her Watch and iPhone both write steps; Health keeps one per moment, a Shortcut adds both up. Her choice B: the Shortcut sends the steps per hour for the Watch (stepsWatch) and the iPhone (stepsPhone), from midnight with Fill Missing on, and offers counts the higher of the two per hour. A plain steps number still works.
