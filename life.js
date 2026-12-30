@@ -3615,6 +3615,8 @@ function ownPick(rid) {
   sh.querySelector('[data-ownq]').addEventListener('input', e => { sh.querySelector('.ownlist').innerHTML = list(e.target.value); });
   sh.addEventListener('click', e => { const b = e.target.closest('[data-ownpick]'); if (!b) return; C.closeSheet(); setTimeout(() => ownPhoto(rid, b.dataset.ownpick), 120); });
 }
+// a screenshot of clothes: Bought (straight into the closet) or Wish (closet wishlist), next to Edit and Keep (her choice C, 30 Dec 2026)
+const shotBtns = r => r.shot && !r.clothesOrder && (!r.target || ['closet', 'wishes', 'keep'].includes(r.target)) ? { more: [['bought', '🛍️ Bought'], ['wish', '💭 Wish']], moreNo: true, bought: () => shotBought(r.id), wish: () => inboxAccept(r.id, 'closet') } : {};
 const ibLinkName = r => r.title || r.draft?.name || hostOf(r.url) || r.text || 'Link';
 // every item to check, newest kind first; ok / no / edit run the same steps as the buttons elsewhere in the app
 function inboxItems() {
@@ -3661,10 +3663,10 @@ function inboxItems() {
     // without the inbox helper nothing sorts a new link: a plain card she puts somewhere herself (Edit), keeps (✓) or removes (✕)
     if (!ready && !aiOn('inbox')) { push({ key: `ln:${r.id}`, grp: 'new', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: r.shot ? 'Screenshot' : 'New link', url: r.url,
       title: ibLinkName(r), sub: [r.note, hostOf(r.url)].filter(Boolean).join(' · ') || 'Edit to put it somewhere',
-      labels: ['Remove', 'Put it in', 'Keep'], ln: r.id, ok: () => inboxAccept(r.id, 'keep'), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) }); continue; }
+      labels: ['Remove', 'Put it in', 'Keep'], ln: r.id, ok: () => inboxAccept(r.id, 'keep'), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id), ...shotBtns(r) }); continue; }
     push({ key: `ln:${r.id}`, grp: ready ? 'ln:' + r.target : 'wait', tab: 'links', img: ph ? C.photoURL(ph) : '', icon: r.shot ? 'image' : 'link', eyebrow: ready ? `${r.shot ? 'Screenshot' : 'New link'} · ${to[0]}` : r.shot ? 'Being read' : 'Being sorted', url: r.url,
       title: ibLinkName(r), sub: [ready ? [d.date && niceDate(d.date), d.time, d.place, d.number].filter(Boolean).join(' · ') || facts || r.why || '' : r.shot ? 'read within the hour' : 'a task sorts it a few times a day', hostOf(r.url)].filter(Boolean).join(' · ') || r.note || '',
-      labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id) });
+      labels: ['Remove', 'Edit', 'Keep'], ln: r.id, ok: ready ? () => inboxAccept(r.id) : null, no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => ibPutIn(r.id), ...shotBtns(r) });
   }
   return out;
 }
@@ -3690,7 +3692,7 @@ function inboxPage(host) {
   const yn = x => `<span class="ibyn">${x.no ? `<button type="button" class="n" data-ib="no" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[0] || 'Remove')}: ${esc(x.title)}" title="${esc(x.labels?.[0] || 'Remove')}">${svg(P.x)}</button>` : ''}${x.ok ? `<button type="button" class="y" data-ib="ok" data-k="${esc(x.key)}" aria-label="${esc(x.labels?.[2] || 'Keep')}: ${esc(x.title)}" title="${esc(x.labels?.[2] || 'Keep')}">${svg(P.check)}</button>` : ''}</span>`;
   const ibRow = x => x.go ? `<div class="rd-row ibrow">${ibThumb(x)}<button type="button" class="rd-m" data-sggo="${x.go}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button><button type="button" class="rd-btn ibcheck" data-sggo="${x.go}">Check ›</button></div>`
     : sel && ibSelectable(x) ? `<button type="button" class="rd-row ibrow ibsel" data-ibtick="${esc(x.key)}" aria-pressed="${sel.has(x.key)}">${ibThumb(x)}<span class="rd-m"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></span><span class="ibtick">${svg(P.check)}</span></button>`
-    : `<div class="rd-row ibrow">${ibThumb(x)}<button type="button" class="rd-m" data-ib="edit" data-k="${esc(x.key)}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button>${sel ? '' : yn(x)}</div>`;
+    : `<div class="rd-row ibrow${x.more ? ' ibrowmore' : ''}">${ibThumb(x)}<button type="button" class="rd-m" data-ib="edit" data-k="${esc(x.key)}"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></button>${sel ? '' : (x.more ? `<span class="ibmore">${x.more.map(([k, l]) => `<button type="button" class="chip small" data-ib="${k}" data-k="${esc(x.key)}">${esc(l)}</button>`).join('')}</span>` : '') + yn(x)}</div>`;
   const shown = L.ibxMore || 30;
   const grpHTML = ([g, l]) => { const selable = l.filter(ibSelectable), allOn = sel && selable.length && selable.every(x => sel.has(x.key)), allBtn = ibGrpAll(g), canAll = g === 'buy' ? l.some(x => x.fine) : l.some(x => x.ok);
     return `<section class="rd-rows ibgrp"><div class="ibgh">${sel && selable.length ? `<button type="button" class="ibgtick" data-ibgtick="${esc(g)}" aria-pressed="${!!allOn}" aria-label="Select all ${esc(ibGrpName(g))}">${svg(P.check)}</button>` : ''}<b>${esc(ibGrpName(g))}</b><small>${hero && hero.grp === g ? `${l.length} more` : l.reduce((n, x) => n + (x.go ? x.n || 1 : 1), 0)}</small>${!sel && allBtn && canAll && l.length > 1 ? `<button type="button" class="rd-btn ibgall" data-ibgall="${esc(g)}">${allBtn}</button>` : ''}</div>
@@ -3699,7 +3701,7 @@ function inboxPage(host) {
     return `<section class="rd-hero ibhero"><div class="ibhstage${pics.length > 1 ? ' two' : ''}${pics.length ? '' : ' noimg'}">${pics.length > 1 ? `<figure><img referrerpolicy="no-referrer" src="${esc(x.was)}" alt="" loading="lazy"><figcaption>Yours now</figcaption></figure><figure><img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" loading="lazy"><figcaption>New</figcaption></figure>`
       : pics.length ? `${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Open the link">` : ''}<img referrerpolicy="no-referrer" src="${esc(x.img)}" alt="" onerror="this.closest('.ibhstage').classList.add('noimg');this.remove()">${x.url ? '</a>' : ''}` : ''}<span class="ibbig">${svg(P[x.icon] || IC[x.icon] || P.inbox)}</span></div>
       <div class="ibhbody"><small>${esc(x.eyebrow || '')}</small><h3>${esc(x.title)}</h3>${x.sub ? `<p>${esc(x.sub)}</p>` : ''}
-      <div class="ibhbtns${x.more ? ' four' : ''}">${x.more ? x.more.map(([k, l]) => `<button type="button" class="rd-btn ghost" data-ib="${k}" data-k="${esc(x.key)}">${esc(l)}</button>`).join('') : `<button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>`}${x.labels[1] ? `<button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button>` : ''}<button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
+      <div class="ibhbtns${x.more ? (x.moreNo && x.labels[1] && x.ok ? ' four five' : ' four') : ''}">${x.moreNo ? `<button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>` : ''}${x.more ? x.more.map(([k, l]) => `<button type="button" class="rd-btn ghost" data-ib="${k}" data-k="${esc(x.key)}">${esc(l)}</button>`).join('') : `<button type="button" class="rd-btn ghost" data-ib="no" data-k="${esc(x.key)}">${svg(P.x)} ${esc(x.labels[0])}</button>`}${x.labels[1] ? `<button type="button" class="rd-btn ghost" data-ib="edit" data-k="${esc(x.key)}">${esc(x.labels[1])}</button>` : ''}<button type="button" class="rd-btn" data-ib="ok" data-k="${esc(x.key)}">${svg(P.check)} ${esc(x.labels[2])}</button></div></div></section>`; };
   // what the old inbox page had stays below: add a link, older links and what was sorted lately
   const done = recs('inbox').filter(r => r.status === 'Done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 6), old = recs('winbox').filter(r => r.status !== 'Done'), kept = recs('inbox').filter(r => r.status === 'Kept').length;
   const extra = `<div class="ibextra"><div class="ibblock"><p class="rd-lab"><span>Drop screenshots</span></p><button type="button" class="rd-card ibdrop" data-dropshots>${svg(P.image || IC.image || P.inbox)}<span><b>Drop or pick screenshots</b><small>Clothes, recipes, products, orders, appointments. The app sorts them here for you to check.</small></span></button></div><div class="ibblock"><p class="rd-lab"><span>Add a link</span>${kept ? `<button type="button" data-act="go" data-v="care/saved">Saved links ›</button>` : ''}</p><div class="rd-card ibadd"><form class="lqadd" data-ibxadd><input placeholder="Paste a link, or type an idea" aria-label="Paste a link"><button class="rd-btn" type="submit">Add</button></form><p class="lnone">From your iPhone: share any page with the shortcut “Naar A’s Life” and it lands here.</p></div></div>
@@ -18137,7 +18139,7 @@ function shotGuess(r) {
   }
   return null;
 }
-async function dropShots(files) {
+async function dropShots(files, mode = 'wish') {
   files = [...files].filter(f => /^image\//.test(f.type || 'image/')).slice(0, 30); if (!files.length) return;
   if (!document.getElementById('dropscan')) document.body.insertAdjacentHTML('beforeend', '<div id="dropscan" hidden></div>');
   C.toast(`📸 ${plural(files.length, 'screenshot')} going in your inbox…`);
@@ -18146,12 +18148,12 @@ async function dropShots(files) {
     let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); }
     if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
     // first in the inbox as "being read", so nothing is lost when she closes the app
-    const id = await create('inbox', { source: 'Screenshot', shot, status: 'New', created: now - i, title: 'Screenshot' }); C.render();
+    const id = await create('inbox', { source: 'Screenshot', shot, status: 'New', created: now - i, title: mode === 'order' ? 'Order or receipt' : 'Screenshot', ...(mode === 'order' ? { guess: 'orders', clothesOrder: true } : {}) }); C.render();
     let r = { type: 'skip', text: '' }; try { r = await bulkRead(f, 'dropscan'); } catch (err) { console.error(err); }
     URL.revokeObjectURL(r.url || '');
     const g = (() => { try { return shotGuess(r); } catch (err) { console.error(err); return null; } })(), cur = L.byId[id]; if (!cur) continue;
     // the hourly run gets this text: the link to the screenshot first, then what the phone read
-    const text = `Screenshot, open and read this image (for a product find the official packshot online, never use the screenshot as its photo): ${C.photoURL(shot)}\n` + String(r.text || '').replace(/\n{2,}/g, '\n').trim().slice(0, 2000);
+    const text = (mode === 'order' ? `Order confirmation or receipt for clothes she bought. Read it, save it as an order, and also fill price, size and brand on the matching closet pieces she added in the last 7 days (closetlist: source shot; fillsave with "own": true): ${C.photoURL(shot)}\n` : `Screenshot, open and read this image (for a product find the official packshot online, never use the screenshot as its photo): ${C.photoURL(shot)}\n`) + String(r.text || '').replace(/\n{2,}/g, '\n').trim().slice(0, 2000);
     if (g) { placed++; if (g.target === 'lcards') g.draft.front = shot; if (g.target === 'orders') g.draft.shot = shot;
       await save(cur, { text, status: 'Ready', target: g.target, title: g.title, draft: g.draft, why: 'Read on your phone', ...(g.local ? {} : { quick: true }) }); }
     else { later++; await save(cur, { text }); }
@@ -18160,15 +18162,51 @@ async function dropShots(files) {
   const soon = aiOn('inbox') ? 'read within the hour' : 'sort it yourself';
   C.toast(placed && later ? `✓ ${placed} ready to check · ${later} ${soon}` : placed ? `✓ ${plural(placed, 'screenshot')} ready to check in your inbox` : `${plural(later, 'screenshot')} in your inbox · ${soon}`);
 }
+/* screenshots: first what they are (her choice C, 30 Dec 2026). Bought clothes go straight into her closet with the shop's own
+   product photo, and the helpers fill name, brand, price, size and link (an order screenshot first, then public search results);
+   an order or receipt screenshot goes in the Inbox for the helper to read and link to those pieces; wishes go the usual way. */
+const SHOT_FILL = 'She BOUGHT this piece and added the screenshot herself. The photo is the shop\'s own product photo: keep it as the photo. Fill name, brand (often Zara or H&M), cat, sub, colors, articleNo and link. First look in her Inbox for an order confirmation or receipt screenshot of the last days (it gives price, size and brand); otherwise use public search results for the brand\'s product page (never work around a bot check). You may send price, size and shop for this piece with "own": true.';
+function shotsAsk(files) {
+  files = [...files].filter(f => /^image\//.test(f.type || 'image/')).slice(0, 30); if (!files.length) return;
+  const sh = C.sheet({ title: `📸 ${plural(files.length, 'screenshot')}: what are they?`, body: `<div class="otiles shotask">${optTile('data-shotmode="bought"', 'I bought these', false, '🛍️')}${optTile('data-shotmode="order"', 'Order or receipt', false, '🧾')}${optTile('data-shotmode="label"', 'Care label or tag', false, '🏷️')}${optTile('data-shotmode="wish"', 'Wishes or inspo', false, '💭')}</div><p class="lnone">Bought clothes go straight into your closet. An order or receipt fills in their price, size and brand, a care label their material and care.</p>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-shotmode]'); if (!b) return; C.closeSheet(); const m = b.dataset.shotmode; if (m === 'bought') shotsBought(files); else if (m === 'label') labelPick(files); else dropShots(files, m); });
+}
+async function shotsBought(files) {
+  C.toast(`🛍️ ${plural(files.length, 'piece')} going in your closet…`); let n = 0;
+  for (const f of files) { let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); }
+    if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
+    try { await C.closetOwn(C.uuid(), { name: '', photo: shot, needsFill: true, fillHow: SHOT_FILL, source: 'shot', bought: today() }); n++; } catch (err) { console.error(err); } }
+  C.toast(n ? `✓ ${plural(n, 'piece')} in your closet · the details fill in ${aiOn('fill') ? 'tonight' : 'when you edit them'}` : 'Nothing could be added. Try again.');
+}
+/* a care label or tag (her ask, 30 Dec 2026): she picks the piece among her newest ones, or lets the helper match it by the
+   article number on the tag. The photo joins the piece's photos as "Care label" and the helpers read material, care and size. */
+const LABEL_FILL = 'Read the photo labelled "Care label" in photos (a care label or shop tag; public link https://lrmfsuqbewrelpeozneg.supabase.co/storage/v1/object/public/photos/<path>): fill materials, material (with percentages), careNotes, articleNo, size and origin. You may send size with "own": true.';
+function labelPick(files) {
+  const mine = (C.closetItems?.() || []).filter(i => i.status === 'closet' && (i.created || 0) > Date.now() - 21 * 864e5).sort((a, b) => (b.created || 0) - (a.created || 0)).slice(0, 11);
+  const sh = C.sheet({ title: `🏷️ Which piece is ${files.length > 1 ? 'this label from' : 'it from'}?`, body: `<div class="otiles lblpick">${mine.map(i => optTile(`data-lblfor="${i.id}"`, i.name || i.cat || 'New piece', false, i.photo ? `<img src="${esc(C.photoURL(i.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '👗')).join('')}${optTile('data-lblfor=""', 'Let the helper match', false, '✨')}</div><p class="lnone">${mine.length ? 'Your newest pieces. Not sure? The helper matches it by the article number on the tag.' : 'No new pieces yet: the helper matches it by the article number on the tag.'}</p>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-lblfor]'); if (!b) return; C.closeSheet(); const id = b.dataset.lblfor; let n = 0;
+    for (const f of files) { let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); } if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
+      if (id) { await C.addItemPhoto(id, shot, 'Care label'); await C.closetPatch(id, { needsFill: true, fillHow: LABEL_FILL }); }
+      else await create('inbox', { source: 'Screenshot', shot, status: 'New', created: Date.now(), title: 'Care label or tag', guess: 'label', clothesOrder: true,
+        text: `Care label or shop tag of a closet piece she bought recently. Match it to the right piece (closetlist, her newest pieces, by the article number on the tag), then fillsave that piece with materials, material (percentages), careNotes, articleNo and size ("own": true), and mark this item done: ${C.photoURL(shot)}` });
+      n++; }
+    if (n) C.toast(id ? `🏷️ Label added · material and care fill in tonight` : `🏷️ ${plural(n, 'label')} in your Inbox · the helper matches ${n > 1 ? 'them' : 'it'}`); });
+}
+// one screenshot in the Inbox that she bought after all: into the closet with its photo and what was read
+async function shotBought(id) {
+  const r = L.byId[id]; if (!r) return; const d = r.draft || {}, iid = C.uuid();
+  await C.closetOwn(iid, { name: d.name || (r.title && r.title !== 'Screenshot' ? r.title : ''), brand: d.brand || '', cat: d.cat || d.category || '', price: num(d.price) || 0, shop: d.shop || '', link: r.url || d.url || '', photo: r.shot || d.photo || '', needsFill: true, fillHow: SHOT_FILL, source: 'shot', bought: today() });
+  await save(r, { status: 'Done', target: 'closet', made: iid, doneAt: Date.now() }); C.toast('🛍️ In your closet · the details fill in tonight');
+}
 function pickShots() {
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true }); inp.className = 'vh'; document.body.appendChild(inp);
-  inp.addEventListener('change', () => { const f = [...inp.files]; inp.remove(); if (f.length > 30) C.toast('The first 30 screenshots go in'); dropShots(f); }); inp.click();
+  inp.addEventListener('change', () => { const f = [...inp.files]; inp.remove(); if (f.length > 30) C.toast('The first 30 screenshots go in'); shotsAsk(f); }); inp.click();
 }
 document.addEventListener('click', e => { const b = C && e.target.closest?.('[data-dropshots]'); if (!b) return; if (b.closest('.sheet')) C.closeSheet(); pickShots(); });
 // drag screenshots anywhere on the Inbox page (laptop and iPad)
 document.addEventListener('dragover', e => { if (!e.target.closest?.('.ibpage') || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); document.querySelector('.ibpage')?.classList.add('dropping'); });
 document.addEventListener('dragleave', e => { if (!e.relatedTarget || !e.relatedTarget.closest?.('.ibpage')) document.querySelector('.ibpage')?.classList.remove('dropping'); });
-document.addEventListener('drop', e => { if (!e.target.closest?.('.ibpage') || !e.dataTransfer?.files?.length) return; e.preventDefault(); document.querySelector('.ibpage')?.classList.remove('dropping'); if (C) dropShots(e.dataTransfer.files); });
+document.addEventListener('drop', e => { if (!e.target.closest?.('.ibpage') || !e.dataTransfer?.files?.length) return; e.preventDefault(); document.querySelector('.ibpage')?.classList.remove('dropping'); if (C) shotsAsk([...e.dataTransfer.files]); });
 // an order she might already have: same order number, or the same shop with the same amount within two days
 const sameOrder = d => recs('orders').find(o => (d.orderNo && o.orderNo && norm(o.orderNo) === norm(d.orderNo)) || (d.shop && norm(o.shop || '') === norm(d.shop) && Math.abs(diffDays(o.ordered || '2000-01-01', d.ordered || today())) <= 2 && (!d.price || !num(o.price) || Math.abs(num(o.price) - d.price) < 1)));
 async function orderFromDraft(d, extra = {}) {
