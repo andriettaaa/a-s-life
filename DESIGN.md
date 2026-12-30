@@ -860,3 +860,4 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - **Both (C):** after picking screenshots she taps what they are: I bought these, Order or receipt, or Wishes or inspo. Forgot? Each screenshot card in the Inbox has Bought and Wish next to Remove, Edit and Keep.
 - **Bought** pieces go straight into the closet with the shop's own product photo (her screenshots of the shop's product photo are the official packshot) and needsFill.
 - **Details (C):** an order or receipt screenshot gives price, size and brand for the pieces of the last 7 days; what it lacks (like the link) the helper finds through public search results, never around a bot check.
+- **Care labels and tags:** a fourth choice, Care label or tag. She picks the piece among her newest ones (photo tiles) or lets the helper match it by the article number on the tag. The photo joins the piece's photos as "Care label" and the helpers fill material, care, article number and size.

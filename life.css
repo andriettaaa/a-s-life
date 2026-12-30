@@ -4314,6 +4314,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .ibhbtns.four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (min-width: 900px) { .ibhbtns.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ibhbtns.four .rd-btn { width: 100%; justify-content: center; }
 .ibhbtns.five > :last-child { grid-column: 1 / -1; } @media (min-width: 900px) { .ibhbtns.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } .ibhbtns.five > :last-child { grid-column: auto; } }
-.otiles.shotask { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.otiles.shotask { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (min-width: 700px) { .otiles.shotask { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.otiles.lblpick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .otiles.lblpick .otic img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .ibrowmore { flex-wrap: wrap; } .ibmore { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 600px) { .ibrowmore .ibmore { order: 5; width: 100%; padding-left: 52px; } }

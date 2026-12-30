@@ -18168,8 +18168,8 @@ async function dropShots(files, mode = 'wish') {
 const SHOT_FILL = 'She BOUGHT this piece and added the screenshot herself. The photo is the shop\'s own product photo: keep it as the photo. Fill name, brand (often Zara or H&M), cat, sub, colors, articleNo and link. First look in her Inbox for an order confirmation or receipt screenshot of the last days (it gives price, size and brand); otherwise use public search results for the brand\'s product page (never work around a bot check). You may send price, size and shop for this piece with "own": true.';
 function shotsAsk(files) {
   files = [...files].filter(f => /^image\//.test(f.type || 'image/')).slice(0, 30); if (!files.length) return;
-  const sh = C.sheet({ title: `📸 ${plural(files.length, 'screenshot')}: what are they?`, body: `<div class="otiles shotask">${optTile('data-shotmode="bought"', 'I bought these', false, '🛍️')}${optTile('data-shotmode="order"', 'Order or receipt', false, '🧾')}${optTile('data-shotmode="wish"', 'Wishes or inspo', false, '💭')}</div><p class="lnone">Bought clothes go straight into your closet. An order or receipt fills in their price, size and brand.</p>` });
-  sh.addEventListener('click', e => { const b = e.target.closest('[data-shotmode]'); if (!b) return; C.closeSheet(); const m = b.dataset.shotmode; if (m === 'bought') shotsBought(files); else dropShots(files, m); });
+  const sh = C.sheet({ title: `📸 ${plural(files.length, 'screenshot')}: what are they?`, body: `<div class="otiles shotask">${optTile('data-shotmode="bought"', 'I bought these', false, '🛍️')}${optTile('data-shotmode="order"', 'Order or receipt', false, '🧾')}${optTile('data-shotmode="label"', 'Care label or tag', false, '🏷️')}${optTile('data-shotmode="wish"', 'Wishes or inspo', false, '💭')}</div><p class="lnone">Bought clothes go straight into your closet. An order or receipt fills in their price, size and brand, a care label their material and care.</p>` });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-shotmode]'); if (!b) return; C.closeSheet(); const m = b.dataset.shotmode; if (m === 'bought') shotsBought(files); else if (m === 'label') labelPick(files); else dropShots(files, m); });
 }
 async function shotsBought(files) {
   C.toast(`🛍️ ${plural(files.length, 'piece')} going in your closet…`); let n = 0;
@@ -18177,6 +18177,20 @@ async function shotsBought(files) {
     if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
     try { await C.closetOwn(C.uuid(), { name: '', photo: shot, needsFill: true, fillHow: SHOT_FILL, source: 'shot', bought: today() }); n++; } catch (err) { console.error(err); } }
   C.toast(n ? `✓ ${plural(n, 'piece')} in your closet · the details fill in ${aiOn('fill') ? 'tonight' : 'when you edit them'}` : 'Nothing could be added. Try again.');
+}
+/* a care label or tag (her ask, 30 Dec 2026): she picks the piece among her newest ones, or lets the helper match it by the
+   article number on the tag. The photo joins the piece's photos as "Care label" and the helpers read material, care and size. */
+const LABEL_FILL = 'Read the photo labelled "Care label" in photos (a care label or shop tag; public link https://lrmfsuqbewrelpeozneg.supabase.co/storage/v1/object/public/photos/<path>): fill materials, material (with percentages), careNotes, articleNo, size and origin. You may send size with "own": true.';
+function labelPick(files) {
+  const mine = (C.closetItems?.() || []).filter(i => i.status === 'closet' && (i.created || 0) > Date.now() - 21 * 864e5).sort((a, b) => (b.created || 0) - (a.created || 0)).slice(0, 11);
+  const sh = C.sheet({ title: `🏷️ Which piece is ${files.length > 1 ? 'this label from' : 'it from'}?`, body: `<div class="otiles lblpick">${mine.map(i => optTile(`data-lblfor="${i.id}"`, i.name || i.cat || 'New piece', false, i.photo ? `<img src="${esc(C.photoURL(i.photo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '👗')).join('')}${optTile('data-lblfor=""', 'Let the helper match', false, '✨')}</div><p class="lnone">${mine.length ? 'Your newest pieces. Not sure? The helper matches it by the article number on the tag.' : 'No new pieces yet: the helper matches it by the article number on the tag.'}</p>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-lblfor]'); if (!b) return; C.closeSheet(); const id = b.dataset.lblfor; let n = 0;
+    for (const f of files) { let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); } if (!shot) { C.toast('Could not upload a screenshot. Check your connection.'); continue; }
+      if (id) { await C.addItemPhoto(id, shot, 'Care label'); await C.closetPatch(id, { needsFill: true, fillHow: LABEL_FILL }); }
+      else await create('inbox', { source: 'Screenshot', shot, status: 'New', created: Date.now(), title: 'Care label or tag', guess: 'label', clothesOrder: true,
+        text: `Care label or shop tag of a closet piece she bought recently. Match it to the right piece (closetlist, her newest pieces, by the article number on the tag), then fillsave that piece with materials, material (percentages), careNotes, articleNo and size ("own": true), and mark this item done: ${C.photoURL(shot)}` });
+      n++; }
+    if (n) C.toast(id ? `🏷️ Label added · material and care fill in tonight` : `🏷️ ${plural(n, 'label')} in your Inbox · the helper matches ${n > 1 ? 'them' : 'it'}`); });
 }
 // one screenshot in the Inbox that she bought after all: into the closet with its photo and what was read
 async function shotBought(id) {
