@@ -661,7 +661,7 @@ async function healthStore(uid: string, kinds: string[]) {
 }
 
 // the daily run at 21:30, and the one-time history import: sleep, steps, workouts and period days
-const ENERGYISH = /^[\d.,\s]+(k?cal|kj|km|m|mi|steps?|bpm)?$/i;
+const ENERGYISH = /^[\d.,\s]+(k?cal|k?j|km|m|mi|steps?|bpm)?$/i;
 async function healthIn(uid: string, body: any) {
   const date = day(body.date) || nlToday(), out: Record<string, unknown> = {};
   const S = await healthStore(uid, ['sleep', 'nlog', 'workouts', 'cycles', 'cyclelog', 'brushlog']);
@@ -699,13 +699,16 @@ async function healthIn(uid: string, body: any) {
   const TYPES: Record<string, string> = { walking: 'Walk', running: 'Run', cycling: 'Cycling', yoga: 'Yoga', pilates: 'Pilates', hiit: 'HIIT', strength: 'Strength', 'traditional strength training': 'Strength', 'functional strength training': 'Strength', 'high intensity interval training': 'HIIT', dance: 'Cardio', elliptical: 'Cardio', rowing: 'Cardio', flexibility: 'Stretching', 'core training': 'Strength' };
   // each line holds a type, a duration and maybe a date, in any order: the word is the type, the date is the date, the number the minutes
   const wline = (l: string) => { const f = l.split(';').map(x => x.trim()).filter(Boolean); const d = f.find(x => day(x) || anyDay(x)), t = f.find(x => x !== d && /[a-z]/i.test(x)), m = f.find(x => x !== d && x !== t && healthNum(x) != null); return { type: t || '', minutes: m, date: d }; };
-  const wos = (Array.isArray(body.workouts) ? body.workouts : String(body.workouts || '').split('\n').filter(Boolean).map(wline)).slice(0, 10);
+  // a Shortcut may send the list as JSON text ('{"type":…}' or '[…]'): read it as objects instead of one long name (fix, 30 Dec 2026)
+  const asJson = (t: string) => { try { const v = JSON.parse(t); return Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : null; } catch { return null; } };
+  const wtxt = typeof body.workouts === 'string' ? body.workouts.trim() : '';
+  const wos = (Array.isArray(body.workouts) ? body.workouts : (wtxt && /^[[{]/.test(wtxt) && asJson(wtxt)) || wtxt.split('\n').filter(Boolean).map(l => (/^\s*[{[]/.test(l) && asJson(l.trim())?.[0]) || wline(l))).slice(0, 10);
   let wn = 0;
   for (const w of (wos as any[]).filter(w => w && typeof w === 'object')) {
     const wd = day(w.date) || anyDay(w.date) || date, raw = str(w.type, 60), type = TYPES[raw.toLowerCase()] || 'Other', mr = healthNum(w.minutes), min = mr == null ? null : Math.round((mr > 600 ? mr / 60 : mr) * 10) / 10, hk = `${wd}|${raw}|${min}`;
     // a type that is only a number is a Shortcut that sent the fields wrongly: skip it instead of making a workout called "0"
     // an energy or distance value ("0,91 kcal", "3 km") is a Shortcut that read Health samples instead of Workouts: skip it too
-    if (!raw || !/[a-z]/i.test(raw) || ENERGYISH.test(raw) || S.find('workouts', r => r.hk === hk)) continue;
+    if (!raw || !/[a-z]/i.test(raw) || /[{}"]/.test(raw) || ENERGYISH.test(raw) || S.find('workouts', r => r.hk === hk)) continue;
     const plan = S.find('workouts', r => r.date === wd && !r.done && !r.skipped);
     if (plan) S.set('workouts', plan, { done: true, minutes: min ?? plan.data.minutes, hk, source: 'Apple Health' });
     else S.set('workouts', null, { name: raw, date: wd, minutes: min, type, done: true, hk, source: 'Apple Health' });
@@ -713,7 +716,7 @@ async function healthIn(uid: string, body: any) {
   }
   out.workouts = wn;
   // clean up workouts an earlier, wrongly built Shortcut made out of energy samples (named like "0,91 kcal")
-  { const junk = S.list('workouts').filter(r => r.data?.source === 'Apple Health' && ENERGYISH.test(String(r.data?.name || ''))).map(r => r.id);
+  { const junk = S.list('workouts').filter(r => r.data?.source === 'Apple Health' && (ENERGYISH.test(String(r.data?.name || '')) || /[{}"]/.test(String(r.data?.name || '')))).map(r => r.id);
     if (junk.length) { const { error } = await sb.from('records').delete().eq('user_id', uid).in('id', junk); if (error) throw error; out.cleaned = junk.length; } }
   // period days: one "date;flow" line per Menstruation sample. Days at most two apart make one period; a period
   // that still bled on the day of the run stays open, otherwise it gets its last day as the end
