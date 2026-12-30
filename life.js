@@ -3657,7 +3657,10 @@ function inboxItems() {
   for (const r of inboxOpen().sort((a, b) => (b.created || 0) - (a.created || 0))) {
     const to = INBOX_TO[r.target], d = r.draft || {}, ph = ibLinkPhoto(r), ready = r.status === 'Ready' && to;
     const facts = [d.brand, d.shop, num(d.price) ? eur(num(d.price)) : '', d.category || d.cat || d.type, d.prep ? `${d.prep} min` : ''].filter(Boolean).join(' · ');
-    if (r.target === 'receipt') { const x = r.rcpt, c = x ? rcptTxCands(x)[0] : null;
+    // a receipt linked to a payment stays a receipt, also when the helper took it for an order; while it waits to be read,
+    // or when it had no lines to read, it lives in the payment and not in the Inbox (her ask, 30 Dec 2026)
+    if (r.target === 'receipt' || (r.tx && r.guess === 'receipt')) { const x = r.rcpt?.lines?.length || r.rcpt?.items?.length ? r.rcpt : null, c = x ? rcptTxCands(x)[0] : null;
+      if (r.tx && !x) continue;
       push({ key: `rc:${r.id}`, grp: 'buy', tab: 'buy', img: ph ? C.photoURL(ph) : '', icon: 'receipt', eyebrow: x ? 'Receipt · read' : 'Receipt', title: x ? `${x.shop || 'Receipt'}${x.total != null ? ' · ' + eur(x.total) : ''}` : 'Receipt photo',
         sub: x ? [x.date && niceDate(x.date), c?.exact ? `matches your payment of ${eur(num(c.x.amount))}` : 'pick the payment'].filter(Boolean).join(' · ') : (aiOn('inbox') ? 'read within the hour, or Read now' : 'tap Read now'),
         labels: ['Remove', 'Open', x ? 'Link & put away' : 'Read now'], ok: () => receiptSheet(r.id), no: () => save(L.byId[r.id], { status: 'Skipped', doneAt: Date.now() }), edit: () => receiptSheet(r.id) }); continue; }
@@ -3684,7 +3687,16 @@ const ibSelectable = x => !x.go && x.ok && !x.key.startsWith('ret:') && !x.key.s
 // a choice of where a link goes, when the sorting got it wrong
 function ibPutIn(id) {
   const sh = C.sheet({ title: 'Put it in', body: `<div class="ibputs">${Object.entries(INBOX_TO).map(([k, [l]]) => `<button type="button" class="chip" data-ibto="${k}" aria-pressed="${L.byId[id]?.target === k}">${esc(l)}</button>`).join('')}</div>` });
-  sh.addEventListener('click', e => { const b = e.target.closest('[data-ibto]'); if (!b) return; C.closeSheet(); inboxAccept(id, b.dataset.ibto); });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-ibto]'); if (!b) return; C.closeSheet(); if (b.dataset.ibto === 'receipt') return shotToPay(id); inboxAccept(id, b.dataset.ibto); });
+}
+// a screenshot that is a receipt: pick the payment it belongs to, the ones closest to the day you took it first
+function shotToPay(id) {
+  const r = L.byId[id]; if (!r) return;
+  const at = r.created ? new Date(num(r.created)).toISOString().slice(0, 10) : today(), from = addDays(at, -14), to = addDays(at, 3);
+  const l = recs('ftx').filter(x => !x.transfer && !x.potFor && x.date >= from && x.date <= to && (num(x.amount) || 0) > 0)
+    .sort((a, b) => Math.abs(diffDays(a.date, at)) - Math.abs(diffDays(b.date, at)) || (b.created || 0) - (a.created || 0)).slice(0, 12);
+  const sh = C.sheet({ title: 'Which payment is this receipt for?', body: l.length ? `<div class="lrows">${l.map(x => `<button type="button" class="lrow" data-shotpay="${x.id}"><span class="lmain"><b>${esc(shopOfTx(x.name) || x.name || 'Payment')}</b><span>${esc(niceDate(x.date))}</span></span><span class="lside">${esc(eur(num(x.amount)))}</span></button>`).join('')}</div>` : `<p class="lnone">${esc('No payments around this day yet. Import your bank file first.')}</p>` });
+  sh.addEventListener('click', async e => { const b = e.target.closest('[data-shotpay]'); if (!b) return; C.closeSheet(); await pcLink(id, b.dataset.shotpay); C.render(); });
 }
 function inboxPage(host) {
   const all = inboxItems(), u = L.ib ||= { tab: 'all', sel: null }, cnt = k => all.filter(x => k === 'all' || x.tab === k).reduce((n, x) => n + (x.go ? x.n || 1 : x.ok ? 1 : 0), 0);
