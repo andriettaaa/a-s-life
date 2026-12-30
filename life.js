@@ -3647,7 +3647,7 @@ function inboxItems() {
       labels: ['Skip', u ? 'Other' : '', u ? u.w : 'What did I have?'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
     for (const { o, p } of varyAsk()) push({ key: `vary:${o.key}`, grp: 'buy', tab: 'buy', icon: 'receipt', eyebrow: 'Repeat that varies',
       title: `${o.bill.name} went out`, sub: p ? `${eur(num(p.amount))} was a guess · how much was it?` : `${o.win ? winText(o.win[0], o.win[1]) : shortDate(o.date)} · usually about ${eur(billAmount(o.bill))}`,
-      labels: ['Not yet', 'How much?', 'Same as usual'], ok: () => varyPaid(o, p, p ? num(p.amount) : billAmount(o.bill), p?.paidOn || (o.win ? o.win[0] : o.date)),
+      labels: ['Not yet', 'How much?', 'As usual'], ok: () => varyPaid(o, p, p ? num(p.amount) : billAmount(o.bill), p?.paidOn || (o.win ? o.win[0] : o.date)),
       no: async () => { const l = { ...(C.prefs().varyLater || {}) }; for (const k of Object.keys(l)) if (l[k] < t) delete l[k]; l[o.key] = addDays(t, 1); await C.savePrefs({ varyLater: l }); C.toast('Fine, the app asks again tomorrow'); }, edit: () => varyPaySheet(o, p) });
     for (const r of returnList().filter(r => !r.returned && r.returnBy <= addDays(t, 7))) push({ key: `ret:${r.id}`, grp: 'buy', tab: 'buy', icon: 'undo', eyebrow: 'Return',
       title: relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name || 'Purchase', sub: `Return by ${shortDate(r.returnBy)} · ${relDay(r.returnBy)}`,

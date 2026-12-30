@@ -270,7 +270,7 @@ Object.assign((window.I18N_NL ||= {}), {
   'Repeat that varies': 'Wisselend bedrag',
   'Not yet': 'Nog niet',
   'How much?': 'Hoeveel?',
-  'Same as usual': 'Zoals altijd',
+  'As usual': 'Zoals altijd',
   'Fill in what your bank shows.': 'Vul in wat je bank laat zien.',
   'Amount paid': 'Betaald bedrag',
   'Paid': 'Betaald',
