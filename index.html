@@ -4979,6 +4979,19 @@ function sheet({ title, body, foot = '', wide = false, onClose }) {
   scrim._onClose = onClose;
   return scrim.querySelector('.sheet');
 }
+/* menus, lists and "more" stay in view (her ask, 30 Dec 2026): a dropdown in a sheet moves to the middle before its list
+   opens (on a phone the picker covers the bottom), and whatever opens with More, a fold or a toggle scrolls into view */
+(() => {
+  const MORE = '[aria-expanded],[data-tilesmore],[data-rdmore],[data-caremore],[data-kxmore],[data-plmore],[data-advmore],[data-dupmore],[data-ofmore],[data-gopen]';
+  const show = el => { if (!el?.isConnected) return; const r = el.getBoundingClientRect(), sb = el.closest('.sb'), lim = sb ? sb.getBoundingClientRect() : { top: 0, bottom: innerHeight }; if (r.bottom > lim.bottom - 8 || r.top < lim.top) el.scrollIntoView({ block: r.height > lim.bottom - lim.top ? 'start' : 'nearest', behavior: 'smooth' }); };
+  document.addEventListener('focusin', e => { const s = e.target; if (s instanceof HTMLSelectElement && s.closest('.sb')) { const r = s.getBoundingClientRect(); if (r.bottom > innerHeight * .55) s.scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
+  document.addEventListener('toggle', e => { const d = e.target; if (d.tagName === 'DETAILS' && d.open) setTimeout(() => show(d), 60); }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest(MORE); if (!b || b.closest('nav, .tabbar, header')) return;
+    const box = b.closest('[data-f], details, .panel, section, .field, .card') || b.parentElement, f = box?.dataset?.f;
+    setTimeout(() => show(box?.isConnected ? box : f ? document.querySelector(`[data-f="${f}"]`) : null), 180);
+  });
+})();
 function closeSheet() {
   const s = $('#scrim'); if (!s) return;
   s._onClose?.(); S.sheetRefresh = null; s.remove(); document.body.style.overflow = '';
