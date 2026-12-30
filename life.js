@@ -3645,6 +3645,10 @@ function inboxItems() {
     for (const x of buySortList().filter(y => !(y.items || []).length && eatPlaceOf(y))) { const u = eatUsual(x), dr = DRINK_PLACE.test(x.name || ''); push({ key: `eat:${x.id}`, grp: 'buy', tab: 'buy', icon: dr ? 'cup' : 'spoon', eyebrow: 'Food & drinks on the go',
       title: `${eatPlaceName(x)} · ${eur(num(x.amount))}`, sub: `${dayName(x.date)} ${shortDate(x.date)} · ${u ? 'usually ' + u.w : 'what did you have?'}`,
       labels: ['Skip', u ? 'Other' : '', u ? u.w : 'What did I have?'], fine: { id: x.id, patch: { sorted: true } }, ok: () => u ? eatQuick(x.id) : eatSheet(x.id), no: () => save(L.byId[x.id], { sorted: true }), edit: () => eatSheet(x.id) }); }
+    for (const { o, p } of varyAsk()) push({ key: `vary:${o.key}`, grp: 'buy', tab: 'buy', icon: 'receipt', eyebrow: 'Repeat that varies',
+      title: `${o.bill.name} went out`, sub: p ? `${eur(num(p.amount))} was a guess · how much was it?` : `${o.win ? winText(o.win[0], o.win[1]) : shortDate(o.date)} · usually about ${eur(billAmount(o.bill))}`,
+      labels: ['Not yet', 'How much?', 'As usual'], ok: () => varyPaid(o, p, p ? num(p.amount) : billAmount(o.bill), p?.paidOn || (o.win ? o.win[0] : o.date)),
+      no: async () => { const l = { ...(C.prefs().varyLater || {}) }; for (const k of Object.keys(l)) if (l[k] < t) delete l[k]; l[o.key] = addDays(t, 1); await C.savePrefs({ varyLater: l }); C.toast('Fine, the app asks again tomorrow'); }, edit: () => varyPaySheet(o, p) });
     for (const r of returnList().filter(r => !r.returned && r.returnBy <= addDays(t, 7))) push({ key: `ret:${r.id}`, grp: 'buy', tab: 'buy', icon: 'undo', eyebrow: 'Return',
       title: relNames([].concat(r.items || []).map(e => e.id)).join(', ') || shopOfTx(r.name) || r.name || 'Purchase', sub: `Return by ${shortDate(r.returnBy)} · ${relDay(r.returnBy)}`,
       labels: ['Keep it', 'Open', 'Returned'], ok: () => retDone(r.id), no: () => save(L.byId[r.id], { kept: true }), edit: () => openEditor('ftx', r.id) });
@@ -6870,8 +6874,8 @@ function fState() {
   const noBal = !safeAccs.some(a => bal.get(a.id) != null);
   return { t, pay, start, buf, accs, bal, billPots, safeIds, inAcc, due, overdue, billsBefore, until, days, perDay: until / days, counts, lastCheck, noBal };
 }
-async function fPayOcc(o, auto = false, real = null) {
-  const b = o.bill, on = auto ? o.date : today();
+async function fPayOcc(o, auto = false, real = null, onDate = '') {
+  const b = o.bill, on = onDate || (auto ? o.date : today());
   // a repeat that varies asks what it really cost, with the expected amount filled in
   if (b.varies && !auto && real == null) { const v = await askAmount({ title: `What did ${b.name} cost this time?`, label: 'Amount paid', value: Math.round(o.amount * 100) / 100, ok: 'Mark as paid' }); if (v == null) return; real = v; }
   if (real != null) o = { ...o, amount: real };
@@ -6886,6 +6890,34 @@ async function fPayOcc(o, auto = false, real = null) {
     if (!auto) C.toast(`${b.name} marked paid`);
   } catch { C.toast('Could not save. Try again.'); }
 }
+/* a repeat whose amount (and often its day) changes, like NS: the app never guesses it paid. Once the day (or the end of
+   its learned window) has passed it asks in the Inbox what went out and when, until a bank file fills it in (her choice B, 30 Dec 2026).
+   An old term the app once marked paid with a guess is asked too, until you confirm it or the bank file has it. */
+function varyAsk() {
+  const t = today(), pm = new Map(recs('fpaid').map(p => [p.occ, p])), later = C.prefs?.().varyLater || {};
+  return fOccs(addDays(t, -45), t).filter(o => !(later[o.key] > t) && o.bill.varies && o.bill.active !== false && !o.skipped && (o.win ? o.win[1] : o.date) <= t).filter(o => {
+    const p = pm.get(o.key); if (!p) return !o.paid;
+    return p.paid && p.auto && !p.checked && !L.byId[p.tx]?.bankRef;
+  }).map(o => ({ o, p: pm.get(o.key) || null }));
+}
+function varyPaySheet(o, p) {
+  const b = o.bill, d0 = p?.paidOn || (o.win ? o.win[0] : o.date), a0 = p ? num(p.amount) : billAmount(b);
+  const sh = C.sheet({ title: `${b.name} went out`, body: `<div class="form"><p class="lnone">${esc(`Usually about ${eur(billAmount(b))}. Fill in what your bank shows.`)}</p>
+    <div class="field"><label for="vpy-d">${esc('Date')}</label><input type="date" id="vpy-d" value="${esc(d0 > today() ? today() : d0)}" max="${esc(today())}"></div>
+    <div class="field"><label for="vpy-a">${esc('Amount paid')}</label>${moneyHTML({ id: 'vpy-a', value: a0 == null ? '' : String(a0).replace('.', ',') })}</div></div>`,
+    foot: `<div class="spacer"></div><button class="btn" data-close>${esc('Cancel')}</button><button class="btn primary" data-vpyok>${esc('Paid')}</button>` });
+  sh.querySelector('[data-vpyok]').onclick = async () => {
+    const a = numIn(sh.querySelector('#vpy-a').value), d = sh.querySelector('#vpy-d').value || today();
+    if (a == null || a <= 0) { C.toast('Fill in the amount'); return; }
+    C.closeSheet(); await varyPaid(o, p, a, d);
+  };
+}
+async function varyPaid(o, p, a, d) {
+  try {
+    if (p) { const tx = L.byId[p.tx]; if (tx) await save(tx, { amount: a, date: d, auto: false }); await save(p, { amount: a, paidOn: d, checked: true, auto: false }); C.toast(`${o.bill.name} ${eur(a)} saved`); }
+    else await fPayOcc(o, false, a, d);
+  } catch { C.toast('Could not save. Try again.'); }
+}
 // the term of a repeat that is still open: the oldest unpaid one up to today, else the next one
 function fOpenOcc(b) {
   if (b.active === false) return null;
@@ -6896,7 +6928,7 @@ function fOpenOcc(b) {
 let autoPayDay = '';
 async function fAutoPay() {
   const t = today(); if (autoPayDay === t || L.status !== 'ok') return; autoPayDay = t;
-  const due = fOccs(addDays(t, -62), t).filter(o => o.bill.auto && o.bill.active !== false && !o.paid && !o.skipped && o.date >= (o.bill.autoSince || t));
+  const due = fOccs(addDays(t, -62), t).filter(o => o.bill.auto && !o.bill.varies && o.bill.active !== false && !o.paid && !o.skipped && o.date >= (o.bill.autoSince || t));
   for (const o of due) { if (recs('fpaid').some(p => p.occ === o.key)) continue; await fPayOcc(o, true); }
   if (due.length) C.toast(due.length === 1 ? `${due[0].bill.name} was paid automatically` : `${due.length} direct debits marked paid`);
 }
@@ -12459,7 +12491,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { el.innerHTML = fxInner(kind, (f => f?.labelOf ? { ...f, label: f.labelOf(D) } : f)(fdef(k)), D); fillSigned(el); } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { const sb = sh.querySelector('.sb'), st = sb?.scrollTop; el.innerHTML = fxInner(kind, (f => f?.labelOf ? { ...f, label: f.labelOf(D) } : f)(fdef(k)), D); fillSigned(el); if (sb && sb.scrollTop !== st) sb.scrollTop = st; } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
   const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
   // amounts per variety (Aardappelen: Krieltjes 300 g, Kruimig 500 g): the item's total, In stock and the list follow
   if (kind === 'ingredients') vsBind(sh, () => D, p => { Object.assign(D, p); for (const k of Object.keys(p)) redraw(k); });
@@ -12895,8 +12927,35 @@ function payCard(r) {
     <div class="pcreceipt"><div><span>${esc(shop.toUpperCase())}</span><span>${esc(eur(num(r.amount)))}</span></div>
       ${items.map(e => `<div><span>${num(e.q) > 1 ? `${num(e.q)}× ` : ''}${esc(e.n)}</span><span>${e.p != null ? esc(eur(num(e.p))) : ''}</span></div>`).join('')}
       <div class="pcdash"></div><div><span>💳 ${esc(cur?.name || r.card || 'Card')}</span><span>${esc(niceDate(r.date))}${time ? ' ' + time : ''}</span></div>
-      <div><span>Category</span><span>${esc(L.byId[r.category] ? titleOf(L.byId[r.category]) : 'none yet')}</span></div>${r.source ? `<div><span>Via</span><span>${esc(r.source)}</span></div>` : ''}</div></div>`;
+      <div><span>Category</span><span>${esc(L.byId[r.category] ? titleOf(L.byId[r.category]) : 'none yet')}</span></div>${r.source ? `<div><span>Via</span><span>${esc(r.source)}</span></div>` : ''}</div>${pcRcptHTML(r.id)}</div>`;
 }
+/* the receipt of a payment, right in the payment: the one you added, or a button to add one and the screenshots in your
+   Inbox that are not linked yet, to link with one tap (her ask, 30 Dec 2026) */
+const rcptOf = id => recs('inbox').find(x => x.tx === id && x.shot && (x.guess === 'receipt' || x.target === 'receipt'));
+const freeShots = () => { const from = Date.now() - 21 * 864e5; return recs('inbox').filter(x => x.shot && !x.tx && !['Done', 'Skipped'].includes(x.status) && (num(x.created) || 0) >= from).sort((a, b) => (num(b.created) || 0) - (num(a.created) || 0)).slice(0, 6); };
+function pcRcptHTML(id) {
+  if (!id) return '';
+  const x = rcptOf(id);
+  if (x) return `<div class="pcrcpt" data-pcrbox="${id}"><img src="${esc(C.photoURL(x.shot))}" alt="" loading="lazy"><span class="lmain"><b>${esc('Receipt linked')}</b><span>${esc(x.status === 'Ready' ? 'Read · check it in your Inbox' : x.status === 'Done' ? 'Read and saved' : 'It is read within the hour')}</span></span><button type="button" class="chip small" data-pcunlink="${x.id}">${esc('Unlink')}</button></div>`;
+  const f = freeShots();
+  return `<div class="pcrcpt add" data-pcrbox="${id}"><div class="pcrhead"><b>🧾 ${esc('Receipt')}</b><button type="button" class="btn small" data-pcrcpt="${id}">📷 ${esc('Add a photo')}</button></div>
+    ${f.length ? `<small>${esc('Or link a screenshot from your Inbox')}</small><div class="pcshots">${f.map(s => `<button type="button" class="pcshot" data-pclink="${s.id}" data-tx="${id}" aria-label="${esc('Link this screenshot')}"><img src="${esc(C.photoURL(s.shot))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>`;
+}
+const pcRedraw = id => document.querySelectorAll(`[data-pcrbox="${id}"]`).forEach(el => { el.outerHTML = pcRcptHTML(id); });
+async function pcLink(shotId, txId) {
+  const s = L.byId[shotId], x = L.byId[txId]; if (!s || !x) return;
+  const shop = shopOfTx(x.name) || x.name || '';
+  try {
+    await save(s, { tx: txId, guess: 'receipt', target: 'receipt', status: 'New', title: `${shop || 'Shop'} receipt`,
+      text: `Receipt photo (kassabon) for the payment at ${shop || 'a shop'} on ${x.date}, ${eur(num(x.amount))}. Read this image: ${C.photoURL(s.shot)}` });
+    await save(x, { shopAsked: true }); C.toast(aiOn('inbox') ? '🧾 Receipt linked: it is read within the hour' : '🧾 Receipt linked'); pcRedraw(txId);
+  } catch (err) { failed(err); }
+}
+document.addEventListener('click', e => {
+  const u = e.target.closest('[data-pcrcpt]'); if (u) { e.stopPropagation(); rcptUpload(u.dataset.pcrcpt, () => pcRedraw(u.dataset.pcrcpt)); return; }
+  const l = e.target.closest('[data-pclink]'); if (l) { e.stopPropagation(); pcLink(l.dataset.pclink, l.dataset.tx); return; }
+  const n = e.target.closest('[data-pcunlink]'); if (n) { e.stopPropagation(); const s = L.byId[n.dataset.pcunlink], tx = s?.tx; if (s) save(s, { tx: null, guess: '', target: '' }).then(() => pcRedraw(tx)).catch(failed); }
+}, true);
 /* Today's extra blocks: agenda and bills for the next 7 days, numbers, orders and a goal, meals. Smart: a block only shows when it has something. */
 function todayExtras() {
   const t = today(), wk = addDays(t, 6), hid = moneyHidden(), out = {};
@@ -14285,7 +14344,7 @@ function txOtherSheet(id) {
   sh.addEventListener('click', e => { const b = e.target.closest('[data-txo]'); if (!b) return; C.closeSheet(); if (b.dataset.txo === 'none') txNoProducts(id); else { const x = L.byId[id]; if (x) save(x, { shopAsked: true }); openEditor('ftx', id); } });
 }
 async function txNoProducts(id) { const x = L.byId[id]; if (!x) return; await save(x, { shopAsked: true, sorted: true }); C.toast('💶 Kept as a spend only', { label: 'Undo', run: () => save(L.byId[id], { shopAsked: false, sorted: false }) }); }
-function rcptUpload(txId) {
+function rcptUpload(txId, done) {
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' }); inp.className = 'vh'; document.body.appendChild(inp);
   inp.addEventListener('change', async () => { const f = inp.files?.[0]; inp.remove(); if (!f) return; C.toast('📷 Uploading your receipt…');
     let shot = ''; try { shot = await C.uploadPhoto(await C.photoToJpeg(f)); } catch (err) { console.error(err); }
@@ -14294,7 +14353,7 @@ function rcptUpload(txId) {
     await create('inbox', { source: 'Screenshot', shot, status: 'New', target: 'receipt', guess: 'receipt', tx: txId || null, title: `${shop || 'Shop'} receipt`, created: Date.now(),
       text: `Receipt photo (kassabon) for the payment at ${shop || 'a shop'}${x ? ` on ${x.date}, ${eur(num(x.amount))}` : ''}. Read this image: ${C.photoURL(shot)}` });
     if (x) await save(x, { shopAsked: true });
-    C.toast(aiOn('inbox') ? '📷 Receipt saved: it is read within the hour, then you check it in your Inbox' : '📷 Receipt saved in your Inbox'); C.render(); });
+    C.toast(aiOn('inbox') ? '📷 Receipt saved: it is read within the hour, then you check it in your Inbox' : '📷 Receipt saved in your Inbox'); C.render(); done?.(); });
   inp.click();
 }
 function shopBack({ tx = null, mode = '' } = {}) {

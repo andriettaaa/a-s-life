@@ -266,3 +266,15 @@ Object.assign((window.I18N_NL ||= {}), {
 );
 (window.I18N_NL_RX ||= []).push([/^(One week|Two weeks|Until 6 Jan|A month) · (.+)$/, (_, l, d) => `${{ 'One week': 'Eén week', 'Two weeks': 'Twee weken', 'Until 6 Jan': 'Tot 6 jan', 'A month': 'Een maand' }[l]} · ${d}`]);
 Object.assign((window.I18N_NL ||= {}), { 'Or pick your own date': 'Of kies je eigen datum', 'Use this date': 'Gebruik deze datum', 'Pick a date after today first': 'Kies eerst een datum na vandaag', 'Your own end date': 'Je eigen einddatum' });
+Object.assign((window.I18N_NL ||= {}), {
+  'Repeat that varies': 'Wisselend bedrag',
+  'Not yet': 'Nog niet',
+  'How much?': 'Hoeveel?',
+  'As usual': 'Zoals altijd',
+  'Fill in what your bank shows.': 'Vul in wat je bank laat zien.',
+  'Amount paid': 'Betaald bedrag',
+  'Paid': 'Betaald',
+  'Fill in the amount': 'Vul het bedrag in',
+  'Fine, the app asks again tomorrow': 'Prima, de app vraagt het morgen opnieuw'
+});
+Object.assign((window.I18N_NL ||= {}), { 'Receipt linked': 'Bon gekoppeld', 'Read · check it in your Inbox': 'Gelezen · check hem in je Inbox', 'Read and saved': 'Gelezen en opgeslagen', 'It is read within the hour': 'Hij wordt binnen het uur gelezen', 'Unlink': 'Ontkoppel', 'Receipt': 'Bon', 'Add a photo': 'Foto toevoegen', 'Or link a screenshot from your Inbox': 'Of koppel een screenshot uit je Inbox', 'Link this screenshot': 'Koppel deze screenshot', '🧾 Receipt linked: it is read within the hour': '🧾 Bon gekoppeld: hij wordt binnen het uur gelezen', '🧾 Receipt linked': '🧾 Bon gekoppeld' });
