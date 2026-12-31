@@ -1604,7 +1604,8 @@ const KINDS = {
       F('cadence', 'When do you pay', 'select', { options: ['Monthly', 'Every N months', 'Yearly', 'Weekly', 'After shipping'], keep: 1, show: o => ({ 'Every N months': 'Every few months', 'After shipping': '30 days after shipping' })[o] || o, main: 1 }),
       F('every', 'Every how many', 'num', { half: 1, main: 1, when: D => ['Every N months', 'Weekly'].includes(D.cadence) }),
       F('amtrange', 'Amount so far', 'info', { main: 1, html: billAmtHTML, when: D => D.cadence !== 'After shipping' && billEst({ ...(D._bid ? L.byId[D._bid] : {}), ...D, id: D._bid || '' }).na >= 2 }),
-      F('anchor', 'Next payment', 'date', { half: 1, main: 1, when: D => D.cadence !== 'After shipping' }),
+      // the date the repeat counts from; once it has passed the view shows the real next payment and the form calls it First payment
+      F('anchor', 'Next payment', 'date', { half: 1, main: 1, when: D => D.cadence !== 'After shipping', labelOf: D => D.anchor && D.anchor < today() ? 'First payment' : 'Next payment' }),
       F('dayMode', 'When does it go out?', 'select', { options: ['same', 'varies'], keep: 1, seg: 1, main: 1, show: o => o === 'varies' ? 'It varies' : 'Same day each month', when: D => D.cadence !== 'After shipping' }),
       F('dayEst', 'App estimate', 'info', { main: 1, dep: 'dayMode', html: billEstHTML, when: D => D.dayMode === 'varies' && D.cadence !== 'After shipping' }),
       F('shipped', 'Shipped on (pay 30 days later)', 'date', { half: 1, main: 1, when: D => D.cadence === 'After shipping' }),
@@ -12848,7 +12849,7 @@ function viewRecord(r) {
   const ph = photoOf(r), q = K.quick?.(r), link = r.url || r.link;
   const lvl = LEFT_KINDS.has(r.kind);
   // the facts and the tiles at the top (How much is left, Best before...), for this record or a newer copy of it
-  const factsOf = x => { const fl = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? x.pot || x.account : x[f.k])]).filter(([, v]) => v);
+  const factsOf = x => { const fl = K.fields.filter(f => !VIEW_SKIP.has(f.k) && !['photo', 'pphoto', 'video', 'doc', 'ilines', 'buys', 'steplist', 'plate'].includes(f.type)).map(f => [f, factOf(f, f.type === 'acctiles' && f.pots ? x.pot || x.account : x.kind === 'fbills' && f.k === 'anchor' ? fNext(x) || x[f.k] : x[f.k])]).filter(([, v]) => v);
     return [fl, fl.filter(([f]) => ['money', 'num', 'date', 'rating', 'pct', 'time'].includes(f.type) && !(lvl && ['pct', 'backups'].includes(f.type))).slice(0, 3)]; };
   const tilesHTML = (x, ts) => ts.length ? `<div class="rvfacts">${ts.map(([f, v]) => `<div><b>${estOf(x, f.k) ? '≈ ' : ''}${esc(v)}</b><small>${esc(f.label)}${estNote(x, f.k)}</small></div>`).join('')}</div>` : '';
   const [filled, tiles] = factsOf(r);

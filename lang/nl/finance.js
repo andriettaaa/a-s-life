@@ -472,3 +472,4 @@ Object.assign((window.I18N_NL ||= {}), { 'Money in your account and spending pot
 Object.assign((window.I18N_NL ||= {}), { 'Bills paid from a pot are left out: the pot pays them.': 'Rekeningen uit een potje tellen niet mee: het potje betaalt ze.' });
 Object.assign((window.I18N_NL ||= {}), { '🥤 Food & drink': '🥤 Eten & drinken', '🏷️ Something else': '🏷️ Iets anders', 'Food & drink': 'Eten & drinken', '🏷️ Something else': '🏷️ Iets anders', 'Other category': 'Andere categorie',
   'No products keeps it as a spend only. Other category opens the payment to pick one.': 'Geen producten bewaart het alleen als uitgave. Andere categorie opent de betaling om er een te kiezen.' });
+Object.assign((window.I18N_NL ||= {}), { 'First payment': 'Eerste betaling' });

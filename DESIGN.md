@@ -877,3 +877,4 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - The app downloads closet pieces, outfits and days only when they changed since the last time (plus the ids, to notice removals); everything again once a week. The settings row is only downloaded again when it changed on the server, also before a save.
 - notify reads only the settings a tick needs, the full row only when a message is due; drinks and cuticle oil are checked once an hour, routines twice an hour.
 - offers `inbox` reads only open items.
+- **Next payment of a repeat (31 Dec 2026):** the view shows the real next payment (fNext), not the date the repeat counts from; in the form that date is called First payment once it has passed.
