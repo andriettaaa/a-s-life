@@ -872,3 +872,8 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 ## Steps from Health (30 Dec 2026)
 - Her Watch and iPhone both write steps; Health keeps one per moment, a Shortcut adds both up. Her choice B: the Shortcut sends the steps per hour for the Watch (stepsWatch) and the iPhone (stepsPhone), from midnight with Fill Missing on, and offers counts the higher of the two per hour. A plain steps number still works.
 - **Receipt screenshots in the Inbox (30 Dec 2026):** Put it in → Receipt asks which payment it belongs to (payments closest to the day of the screenshot first) and links it. A receipt linked to a payment stays a receipt also when the helper took it for an order, and it leaves the Inbox: it lives in the payment. It only comes back in the Inbox when the helper read product lines to check.
+
+## Data allowance, round 3 (30 Dec 2026)
+- The app downloads closet pieces, outfits and days only when they changed since the last time (plus the ids, to notice removals); everything again once a week. The settings row is only downloaded again when it changed on the server, also before a save.
+- notify reads only the settings a tick needs, the full row only when a message is due; drinks and cuticle oil are checked once an hour, routines twice an hour.
+- offers `inbox` reads only open items.

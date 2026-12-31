@@ -1498,7 +1498,8 @@ Deno.serve(async req => {
       return json({ ok: true, filled: n });
     }
     if (body.action === 'inbox') {
-      const { data, error } = await sb.from('records').select('id,data').eq('user_id', uid).eq('kind', 'inbox');
+      // only open items are read (the hourly round asks this 17 times a day; the done ones are most of the rows)
+      const { data, error } = await sb.from('records').select('id,data').eq('user_id', uid).eq('kind', 'inbox').in('data->>status', ['New', 'Ready']);
       if (error) throw error;
       return json({ items: data.filter((r: any) => r.data.status === 'New' || (r.data.status === 'Ready' && r.data.quick)).map((r: any) => clean({ id: r.id, url: r.data.url, text: r.data.text, note: r.data.note, source: r.data.source, title: r.data.title, hasPhoto: !!r.data.photo || undefined, guess: r.data.quick ? r.data.target : undefined, created: r.data.created })) });
     }

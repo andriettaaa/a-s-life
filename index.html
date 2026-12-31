@@ -1090,11 +1090,21 @@ function syncApply() {
   window.LIFE?.localChanged?.();
 }
 // send this device's newer choices, mark this device as seen, then take the newest of everything
+/* the settings row holds every synced choice and grows: it is only downloaded again when it changed on the server since
+   this device last read or wrote it (30 Dec 2026, data allowance). PREFS_AT is the row's updated_at as this device knows it. */
+let PREFS_AT = '';
+async function serverPrefs() {
+  const { data: u, error } = await sb.from('prefs').select('updated_at').maybeSingle(); if (error) throw error;
+  if (u?.updated_at && PREFS_AT && Date.parse(u.updated_at) === Date.parse(PREFS_AT) && S.prefs && Object.keys(S.prefs).length) return S.prefs;
+  const { data: pr, error: e2 } = await sb.from('prefs').select('data,updated_at').maybeSingle(); if (e2) throw e2;
+  if (pr?.updated_at) PREFS_AT = pr.updated_at;
+  return pr?.data && Object.keys(pr.data).length ? pr.data : null;
+}
+async function prefsWrite(data) { const at = new Date().toISOString(); await sbWrite('prefs', 'up', { user_id: UID, data, updated_at: at }); PREFS_AT = at; }
 async function syncPush() {
   clearTimeout(syncTimer);
   if (!UID || !sb || !navigator.onLine) return false;
-  const { data: pr, error } = await sb.from('prefs').select('data').maybeSingle(); if (error) throw error;
-  const base = pr?.data && Object.keys(pr.data).length ? pr.data : S.prefs, out = { ...(base.shared || {}) }, cut = syncCutoff();
+  const base = (await serverPrefs()) || S.prefs, out = { ...(base.shared || {}) }, cut = syncCutoff();
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i); if (!isSyncKey(k)) continue;
     const t = SMETA[k] || 1; if (!out[k] || t > out[k].t) { out[k] = { v: localStorage.getItem(k), t }; SMETA[k] = t; }
@@ -1104,7 +1114,7 @@ async function syncPush() {
   const devs = { ...(base.devices || {}) }, me = devs[DEV_ID] || {};
   devs[DEV_ID] = { name: me.custom ? me.name : devGuess(), custom: me.custom || undefined, last: Date.now() };
   const data = { ...base, shared: out, devices: devs };
-  await sbWrite('prefs', 'up', { user_id: UID, data, updated_at: new Date().toISOString() });
+  await prefsWrite(data);
   S.prefs = data; pref.set('smeta', SMETA); cacheSave();
   syncPull(out);
   return true;
@@ -1179,15 +1189,40 @@ const catOptions = cur => [...cats(), ...(cur && !cats().includes(cur) ? [cur] :
 /* ---------- data (Supabase) ---------- */
 function cacheSave() { pref.set('cache:' + UID, { items: S.items, outfits: S.outfits, drafts: S.drafts, days: S.days, cats: S.cats, prefs: S.prefs }); }
 function cacheLoad() { const c = pref.get('cache:' + UID, null); if (c) { S.items = c.items || []; S.outfits = c.outfits || []; S.drafts = c.drafts || []; S.days = c.days || {}; if (c.cats?.length) S.cats = c.cats; S.prefs = c.prefs || {}; } return !!c; }
+/* closet, outfits and days: after the first download only what changed since the last time comes in, plus the ids to
+   notice what was removed; once a week everything again (30 Dec 2026, data allowance) */
 async function loadAll() {
+  const sk = 'csync:' + UID, st = pref.get(sk, null), start = new Date(Date.now() - 120000).toISOString();
+  const cached = S.items.length || S.outfits.length || S.drafts.length;
+  if (st && cached && Date.now() - (st.full || 0) < 7 * 864e5) {
+    const [a, b, c, ia, ob, p] = await Promise.all([
+      sb.from('items').select('id,data').gt('updated_at', st.at).limit(5000),
+      sb.from('outfits').select('id,data').gt('updated_at', st.at).limit(5000),
+      sb.from('days').select('day,data').gt('updated_at', st.at).limit(5000),
+      sb.from('items').select('id').limit(5000),
+      sb.from('outfits').select('id').limit(5000),
+      serverPrefs()
+    ]);
+    const err = a.error || b.error || c.error || ia.error || ob.error; if (err) throw err;
+    const keepI = new Set(ia.data.map(r => r.id)), keepO = new Set(ob.data.map(r => r.id));
+    const merge = (list, rows, keep) => { const m = new Map(list.filter(x => keep.has(x.id)).map(x => [x.id, x])); for (const r of rows) m.set(r.id, { ...r.data, id: r.id }); return [...m.values()]; };
+    S.items = merge(S.items, a.data, keepI);
+    const outs = merge([...S.outfits, ...S.drafts], b.data, keepO); S.outfits = outs.filter(o => !o.draft); S.drafts = outs.filter(o => o.draft);
+    for (const r of c.data) S.days[r.day] = r.data;
+    if (p) { S.prefs = p; syncPull(S.prefs.shared); if (S.prefs.look) { pref.set('look', S.prefs.look); applyLook(S.prefs.look); } if (Array.isArray(S.prefs.categories) && S.prefs.categories.length) S.cats = S.prefs.categories; }
+    pref.set(sk, { at: start, full: st.full });
+    S.status = 'ok'; cacheSave(); derive(); render();
+    return;
+  }
   const [a, b, c, pr] = await Promise.all([
     sb.from('items').select('id,data').limit(5000),
     sb.from('outfits').select('id,data').limit(5000),
     sb.from('days').select('day,data').limit(5000),
-    sb.from('prefs').select('data').maybeSingle()
+    sb.from('prefs').select('data,updated_at').maybeSingle()
   ]);
   const err = a.error || b.error || c.error; if (err) throw err;
-  S.prefs = pr.data?.data || {};
+  S.prefs = pr.data?.data || {}; if (pr.data?.updated_at) PREFS_AT = pr.data.updated_at;
+  pref.set(sk, { at: start, full: Date.now() });
   syncPull(S.prefs.shared);
   if (S.prefs.look) { pref.set('look', S.prefs.look); applyLook(S.prefs.look); }
   if (Array.isArray(S.prefs.categories) && S.prefs.categories.length) S.cats = S.prefs.categories;
@@ -1285,9 +1320,9 @@ const DB = {
   async savePrefs(patch) {
     // merge onto the newest copy on the server, so a device that was closed for a while never wipes what another device changed
     let base = S.prefs;
-    if (navigator.onLine && sb && UID) { try { const { data: pr } = await sb.from('prefs').select('data').maybeSingle(); if (pr?.data && Object.keys(pr.data).length) base = pr.data; } catch {} }
+    if (navigator.onLine && sb && UID) { try { base = (await serverPrefs()) || base; } catch {} }
     const data = { ...base, ...patch };
-    await sbWrite('prefs', 'up', { user_id: UID, data, updated_at: new Date().toISOString() });
+    await prefsWrite(data);
     S.prefs = data;
     if (data.categories) S.cats = data.categories;
     cacheSave(); derive(); render(); // trips in prefs can change wear counts
@@ -3396,7 +3431,7 @@ async function renameIn(id, from, to) {
 }
 // Settings: the master page (menu, notifications, account) and one page per section (its tabs, its choice lists,
 // import and backup, undo and whatever only that section needs). Both share the handlers below.
-const APP_VERSION = 'hangtag-v393';
+const APP_VERSION = 'hangtag-v394';
 const LOOK_OPTS = {
   theme: [['auto', 'Automatic', 'follows your phone'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']],
   accent: [['brown', 'Chocolate', '#6B4226'], ['olive', 'Olive', '#4F5D2F'], ['rose', 'Old rose', '#94445A'], ['navy', 'Navy', '#2C4A6E'], ['terracotta', 'Terracotta', '#A0432A']],

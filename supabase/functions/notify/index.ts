@@ -652,6 +652,8 @@ const BUNDLES: Record<string, string[]> = {
   bedtime: ['bedtime']
 };
 const SUNDAY = ['weekly', 'weekahead', 'socialweek', 'skindiary', 'freezer', 'foodweek', 'shopask'];
+const LIGHT_PREFS = ['notify', 'calm', 'lang', 'ai', 'food', 'day', 'place', 'tpLeave', 'trips', 'windDown', 'spf', 'sortNudge', 'nails', 'prepOff', 'prepLater', 'prepDone', 'prepAt', 'drinkGoal', 'waterGoal', 'quit', 'snap'];
+async function fullPrefs(uid: string) { const { data } = await sb.from('prefs').select('data').eq('user_id', uid).maybeSingle(); return data?.data || {}; }
 async function runUser(uid: string, prefs: any, force = false, only: string[] | null = null) {
   useLang(prefs);
   const cfg = { ...DEF, ...(prefs?.notify || {}) }, tz = safeTz(cfg.tz || 'Europe/Amsterdam'), now = localNow(tz);
@@ -669,16 +671,17 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
 
   // first work out what can be due on this tick, without reading anything; the data is read once, only when needed
   // the drinks reminder has its own rhythm: every two hours, once per hour slot, only when you are behind
-  let drinkDue = live && !!cfg.drink?.on && h >= 11 && h <= 21 && firstHalf;
+  let drinkDue = live && !!cfg.drink?.on && h >= 11 && h <= 21 && now.mins % 60 < 5;
   // purchases to sort: at 21:00 the ones from today, on Sunday at 18:00 the whole week (still without products)
   const sortSun = now.wd === 'sun' && h === 18; let sortDue = live && prefs?.sortNudge !== false && (sortSun || h === 21) && firstHalf;
   // cuticle oil twice a day: at 11:00 and 22:00 a nudge when the tick on Today is still open
   const oilK = h === 11 ? 'oil:AM' : h === 22 ? 'oil:PM' : '';
-  const dayDone = (prefs?.dayplan || {})[now.day]?.done; let oilDue = live && prefs?.nails?.oil !== false && !!oilK && firstHalf && !(Array.isArray(dayDone) ? dayDone : []).includes(oilK);
+  let oilDue = live && prefs?.nails?.oil !== false && !!oilK && now.mins % 60 < 5;
+  if (oilDue) { const dp = prefs?._light ? ((await sb.from('prefs').select('dayplan:data->dayplan').eq('user_id', uid).maybeSingle()).data as any)?.dayplan : prefs?.dayplan; const dayDone = (dp || {})[now.day]?.done; if ((Array.isArray(dayDone) ? dayDone : []).includes(oilK)) oilDue = false; }
   // check-ins during the day at 11:00 and 16:00 (her choice, 11 Dec 2026); off in Settings with notify.checkin.on false
   const ciK = h === 11 ? 'Morning' : h === 16 ? 'Afternoon' : ''; let ciDue = live && cfg.checkin?.on !== false && !!ciK && firstHalf;
   // routines with "at its time": checked on every tick, from the two small routine lists only
-  const rtnDue = live;
+  const rtnDue = live && now.mins % 30 < 5; // the message comes in the hour before: a look twice an hour is enough
   // prep for tomorrow: in the hour from her own time (Kitchen settings), and once more after "Remind me later"; not once she ticked Done
   const tom = addDays(now.day, 1), pl = prefs?.prepLater || {}, prepAt = toMins(String(prefs?.prepAt || '20:00')), later = pl.d === tom && pl.at ? toMins(String(pl.at)) : null;
   let prepK = only || prefs?.prepOff || prefs?.prepDone?.[tom] ? '' : now.mins >= prepAt && now.mins < prepAt + 60 ? 'prep' : later != null && now.mins >= later && now.mins < later + 60 ? 'prep:later' : '';
@@ -697,6 +700,7 @@ async function runUser(uid: string, prefs: any, force = false, only: string[] | 
     if (done.has(drinkK)) drinkDue = false; if (done.has(sortK)) sortDue = false; if (oilK && done.has(oilK)) oilDue = false; if (prepK && done.has(prepK)) prepK = ''; if (done.has('checkin' + h)) ciDue = false;
   }
   const full = dueBundles.length > 0 || slots.length > 0;
+  if (full && prefs?._light) prefs = await fullPrefs(uid);
   // nothing can be due: stop here, before any read
   if (!full && !drinkDue && !sortDue && !oilDue && !rtnDue && !prepK && !ciDue) return 0;
   // one read per run, shared by every block: everything when a bundle or message is due (closet pieces only when
@@ -802,8 +806,10 @@ Deno.serve(async req => {
     const { data: subs } = await sb.from('push_subs').select('user_id');
     const users = [...new Set((subs || []).map((s: any) => s.user_id))];
     // everyone's settings in one read; runUser stops early for a user when nothing can be due
-    const { data: ps } = users.length ? await sb.from('prefs').select('user_id,data').in('user_id', users) : { data: [] as any[] };
-    const prefsOf = new Map((ps || []).map((p: any) => [p.user_id, p.data]));
+    // only the settings a tick looks at, not the whole settings row (it holds every day's plan and grows): the full row is
+    // read for one user only when a message is really due (30 Dec 2026, data allowance)
+    const { data: ps } = users.length ? await sb.from('prefs').select(['user_id', ...LIGHT_PREFS.map(k => `${k}:data->${k}`)].join(',')).in('user_id', users) : { data: [] as any[] };
+    const prefsOf = new Map((ps || []).map((p: any) => { const { user_id, ...rest } = p; const d: any = { _light: true }; for (const [k, v] of Object.entries(rest)) if (v != null) d[k] = v; return [user_id, d]; }));
     let sent = 0;
     for (const uid of users) {
       try { sent += await runUser(uid, prefsOf.get(uid)); } catch (e) { console.error(uid, e); }
