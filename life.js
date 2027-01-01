@@ -1610,12 +1610,16 @@ const KINDS = {
       F('dayEst', 'App estimate', 'info', { main: 1, dep: 'dayMode', html: billEstHTML, when: D => D.dayMode === 'varies' && D.cadence !== 'After shipping' }),
       F('shipped', 'Shipped on (pay 30 days later)', 'date', { half: 1, main: 1, when: D => D.cadence === 'After shipping' }),
       F('from', 'Money comes from', 'acctiles', { pots: 1, main: 1 }),
+      // an insurance is a repeat of the kind Insurance, with its policy in a folded block (her choices, 1 Jan 2027)
+      ...[F('insType', 'Soort', 'select', { options: INS_TYPES, half: 1 }), F('company', 'Maatschappij', 'text', { half: 1 }), F('policy', 'Polisnummer', 'text', { half: 1 }),
+        F('deductible', 'Eigen risico', 'money', { half: 1 }), F('renews', 'Verlengt of stopt', 'date', { half: 1 }), F('notice', 'Opzegtermijn', 'text', { half: 1 }),
+        F('policyDoc', 'Polisblad', 'doc'), F('covers', 'Wat het dekt', 'long')].map(f => ({ ...f, fold: 'Polis', when: D => D.type === 'Insurance' })),
       F('emoji', 'Emoji', 'text', { half: 1 }), F('ends', 'Ends', 'date', { half: 1 }),
       F('auto', 'Paid automatically (direct debit)', 'check', { half: 1 }), F('varies', 'Amount changes each time', 'check', { half: 1 }),
       F('category', 'Category', 'rel', { to: 'fcats', half: 1 }), F('tags', 'Tags', 'multi', { options: ['work', 'shared', 'cancel soon', 'yearly check'], when: D => [].concat(D.tags || []).length > 0 || !!(window.HANGTAG_CONFIG?.own || window.ASLIFE_DEMO) }),
       F('debt', 'Pays off debt', 'rel', { to: 'fdebts', half: 1 }), F('trialEnds', 'Free trial ends', 'date', { half: 1 }), F('active', 'Active', 'check', { half: 1 }), F('url', 'Link', 'url'), F('notes', 'Notes', 'long')],
     sorts: [['name', 'A to Z'], ['-amount', 'Biggest']], hide: r => r.active === false, hideLabel: 'Show stopped',
-    sub: r => { const n = fNext(r), w = fVary(r) && billNextWin(r)?.win; return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', w ? 'next around ' + winText(w[0], w[1]) : n ? 'next ' + niceDate(n) : 'no next date', ...[].concat(r.tags || []).map(t => '#' + t)].filter(Boolean).join(' · '); },
+    sub: r => { const n = fNext(r), w = fVary(r) && billNextWin(r)?.win; if (r.type === 'Insurance' && (r.company || r.insType)) return [r.insType, r.company, eur(fPerMonth(r)) + ' a month', n ? 'next ' + shortDate(n) : '', potOf(r) ? 'from ' + (potOf(r).name || 'pot') : ''].filter(Boolean).join(' · '); return [r.type, fCadence(r), r.auto ? 'automatic' : '', r.varies ? `varies, about ${eur(billAmount(r))}` : '', w ? 'next around ' + winText(w[0], w[1]) : n ? 'next ' + niceDate(n) : 'no next date', ...[].concat(r.tags || []).map(t => '#' + t)].filter(Boolean).join(' · '); },
     side: r => eur(num(r.amount)),
     quick: r => { const o = fOpenOcc(r); return o ? { on: false, label: 'Mark as paid', act: () => fPayOcc(o) } : null; },
     // what the repeats you see cost together; stopped ones don't count
@@ -2576,7 +2580,7 @@ const PAGES = {
   'care/vision': { title: 'Vision board', segs: [{ kind: 'vision', top: () => valuesHTML() + visionTop() }] },
   'care/discover': { title: 'Self discovery', segs: [{ kind: 'discover', top: discoverTop }] },
   'wish/orders': { title: 'Online orders', segs: [{ kind: 'orders', top: ordersTop }] },
-  'money/insurance': { title: 'Insurance', segs: [{ kind: 'insurance', top: insuranceTop }] },
+  'money/insurance': { title: 'Insurance', segs: [{ kind: 'fbills', key: 'ins', label: 'Insurances', listLabel: '🛡️ Insurances', where: b => b.type === 'Insurance', top: insuranceTop }] },
   'home/mood': { title: 'Moodboard', segs: [{ kind: 'moodboard', top: moodTop }] },
   'care/trips': { render: tripsPage, adds: ['stays'] },
   'social/tasks': { title: 'Tasks', segs: [{ kind: 'tasks' }] },
@@ -3439,7 +3443,7 @@ function filtered(page, seg) {
   const K = KINDS[seg.kind], u = uiOf(page);
   const q = norm(u.q), fk = K.facet, fv = u.facet;
   const f = u.filter[seg.key] ?? K.filters?.[0]?.[0];
-  let list = recs(seg.kind);
+  let list = recs(seg.kind); if (seg.where) list = list.filter(seg.where);
   if (K.hide && !u.all) list = list.filter(r => !K.hide(r));
   if (K.filter && f) list = list.filter(r => K.filter(r, f));
   const uf = USE_KINDS.has(seg.kind) && u.usef?.[seg.key]; if (uf) list = list.filter(r => useOf(r) === uf);
@@ -3471,7 +3475,7 @@ function listPage(host, page) {
 function fillList(host, page) {
   const u = uiOf(page), seg = curSeg(page), K = KINDS[seg.kind], fill = host.querySelector('[data-lfill]');
   if (!fill) return;
-  const all = recs(seg.kind), list = seg.fill ? all : filtered(page, seg);
+  const all = seg.where ? recs(seg.kind).filter(seg.where) : recs(seg.kind), list = seg.fill ? all : filtered(page, seg);
   const cnt = host.querySelector('[data-count]');
   if (cnt) cnt.textContent = seg.fill ? '' : `${list.length}${list.length !== all.length ? ' of ' + all.length : ''} ${all.length === 1 ? K.one : (K.ones || K.one + 's')}`;
   const fh = host.querySelector('[data-facets]');
@@ -3498,7 +3502,7 @@ function fillList(host, page) {
   } else host.querySelector('[data-usef]')?.remove();
   if (seg.fill) { seg.fill(fill, page); return; }
   // Finance lists say so when something is in there twice, with the button to clean it up
-  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + altSearchTop() + ingFilterHTML(true) : '') + (seg.top && !(seg.kind === 'recipes' && altSearchOn()) ? seg.top() : '') + (K.total && list.length ? K.total(list, u) : '');
+  const top = (FIN_KINDS.includes(seg.kind) ? fDupNote() : seg.kind === 'recipes' ? recipeDupNote() + altSearchTop() + ingFilterHTML(true) : '') + (seg.top && !(seg.kind === 'recipes' && altSearchOn()) ? seg.top() : '') + (K.total && list.length && !seg.where ? K.total(list, u) : '');
   // under a page's own blocks the list itself folds too, with a name of its own
   const lh = list.length ? (seg.kind === 'recipes' && altSearchOn() ? altListHTML(list, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K)) : groupedHTML(list, K, l => viewMode(K) === 'table' ? tableHTML(l, K) : listHTML(l, K))) : emptyList(K, all.length), lt = (seg.listLabel || K.many) + ` · ${list.length}`;
   fill.innerHTML = top + (seg.top && list.length && !(seg.kind === 'recipes' && lh.includes('lgrow1')) ? `<details class="panel lpanel fpanel listfold" data-foldk="${esc(foldKey(seg.listLabel || K.many))}" ${foldOpen(seg.listLabel || K.many) ? 'open' : ''}><summary class="lph3"><h3>${esc(lt)}</h3><span class="fchev" aria-hidden="true"></span></summary>${lh}</details>` : lh);
@@ -12681,9 +12685,12 @@ function openEditor(kind, id, preset = {}) {
     // choices and yes/no are small tiles now, so they stay in front (unless she moved them herself)
     else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type) || ['grid', 'yn', 'date'].includes(fxKind(f))) ? main : more).push(f));
       if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
+    // fields with a fold (the policy of an insurance) get their own closed block with that name
+    const folds = {}; for (const l of [main, more]) for (let i = l.length - 1; i >= 0; i--) if (l[i].fold) { (folds[l[i].fold] ||= []).unshift(l[i]); l.splice(i, 1); }
+    const foldHTML = Object.entries(folds).map(([name, fl]) => `<details class="lmore lfold" ${fl.some(f => !f.when || f.when(D)) ? '' : 'hidden'}><summary><b>🛡️ ${esc(name)}</b><span>${fl.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}…</span></summary><div class="fx-form">${fxSections(kind, fl, D, false)}</div></details>`).join('');
     // a post with a platform: content, caption and date sit in the composer on top
     if (kind === 'posts' && [].concat(D.platforms || []).length) { const pcK = new Set(['platforms', 'photo', 'video', 'caption', 'date', 'time']); for (const l of [main, more]) for (let i = l.length - 1; i >= 0; i--) if (pcK.has(l[i].k)) l.splice(i, 1); }
-    return `<div class="fx-form">${fxSections(kind, main, D, true)}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="fx-form">${fxSections(kind, more, D, false)}</div></details>` : ''}`; };
+    return `<div class="fx-form">${fxSections(kind, main, D, true)}</div>${foldHTML}${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="fx-form">${fxSections(kind, more, D, false)}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
     body: `${kind === 'posts' ? postComposer(D) : ''}${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
@@ -12692,7 +12699,7 @@ function openEditor(kind, id, preset = {}) {
   });
   const fdef = k => K.fields.find(f => f.k === k);
   // fields that only apply to some records (fragrance notes, skincare steps) show and hide as you choose the type
-  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { const sb = sh.querySelector('.sb'), st = sb?.scrollTop; el.innerHTML = fxInner(kind, (f => f?.labelOf ? { ...f, label: f.labelOf(D) } : f)(fdef(k)), D); fillSigned(el); if (sb && sb.scrollTop !== st) sb.scrollTop = st; } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); fx.after(k); };
+  const redraw = k => { if (kind === 'ftx' && k === 'category') setTimeout(() => redraw('items')); if (kind === 'meals' && k === 'slot') setTimeout(() => redraw('recipe')); if (kind === 'meals' && k !== 'plate') setTimeout(() => { const p = sh.querySelector('[data-plate]'); if (p) p.outerHTML = plateHTML(D); }); const el = sh.querySelector(`[data-f="${k}"]`); if (el) { const sb = sh.querySelector('.sb'), st = sb?.scrollTop; el.innerHTML = fxInner(kind, (f => f?.labelOf ? { ...f, label: f.labelOf(D) } : f)(fdef(k)), D); fillSigned(el); if (sb && sb.scrollTop !== st) sb.scrollTop = st; } sh.querySelectorAll('[data-f]').forEach(x => { const f = fdef(x.dataset.f); if (f?.when) x.hidden = !f.when(D); }); sh.querySelectorAll('.lfold').forEach(d => { d.hidden = ![...d.querySelectorAll('[data-f]')].some(x => !x.hidden); }); fx.after(k); };
   const fx = fxSetup(sh, kind, D, fdef, k => redraw(k));
   // amounts per variety (Aardappelen: Krieltjes 300 g, Kruimig 500 g): the item's total, In stock and the list follow
   if (kind === 'ingredients') vsBind(sh, () => D, p => { Object.assign(D, p); for (const k of Object.keys(p)) redraw(k); });
@@ -18214,17 +18221,50 @@ function insMove() {
   };
 }
 function insuranceTop() {
-  const l = recs('insurance').filter(r => r.status !== 'Stopped'), m = l.reduce((n, r) => n + insMonthly(r), 0);
+  insMergeOnce();
   const rep = recs('fbills').filter(b => b.type === 'Insurance' && b.active !== false), rm = rep.reduce((n, b) => n + fPerMonth(b), 0);
-  const next = l.filter(r => r.renews && r.renews >= today()).sort((a, b) => a.renews.localeCompare(b.renews))[0];
-  // no insurance cards yet, but insurances in Repeats: show those here (read only), with their next payment
-  if (!l.length && rep.length) {
-    const rows = rep.map(b => ({ b, d: fNext(b) })).sort((a, c) => (a.d || '9').localeCompare(c.d || '9')), nx = rows.find(x => x.d);
-    return `<div class="tiles lt3">${fTile('Per month', eur(rm).replace(/\.00$/, ''), plural(rep.length, 'insurance'))}${fTile('Per year', eur(Math.round(rm * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next payment', nx ? esc(shortDate(nx.d)) : 'None', nx ? esc(nx.b.name) : '')}</div>
-    <section class="panel lpanel"><div class="lph3"><h3 class="mh">In Repeats</h3>${mLink('To Repeats', 'money/repeats')}</div><div class="lrows">${rows.map(({ b, d }) => `<div class="lrow"><button class="lmain" data-act="open" data-id="${b.id}"><b>${esc(b.name || 'Insurance')}</b><span>${esc([fCadence(b), d ? 'next ' + shortDate(d) : ''].filter(Boolean).join(' · '))}</span></button><span class="lside">${eur(fPerMonth(b))} a month</span></div>`).join('')}</div></section>`;
-  }
-  return `${rep.length ?`<p class="lnone">In Repeats ${rep.length === 1 ? 'there is 1 insurance' : `there are ${rep.length} insurances`}, together ${eur(rm)} a month. ${mLink('To Repeats', 'money/repeats')}</p>` : ''}<div class="tiles lt3">${fTile('Per month', eur(m).replace(/\.00$/, ''), plural(l.length, 'insurance'))}${fTile('Per year', eur(Math.round(m * 12)).replace(/\.00$/, ''), 'all premiums')}${fTile('Next renewal', next ? esc(shortDate(next.renews)) : 'None', next ? esc(next.name) : 'add a renewal date')}</div>`;
+  const nx = rep.map(b => ({ b, d: fNext(b) })).filter(x => x.d).sort((a, c) => a.d.localeCompare(c.d))[0];
+  const er = rep.filter(b => num(b.deductible)), erSum = er.reduce((n, b) => n + num(b.deductible), 0);
+  const rn = rep.filter(b => b.renews && b.renews >= today()).sort((a, c) => a.renews.localeCompare(c.renews))[0];
+  const open = recs('insurance').filter(r => !r.mergedInto && r.status !== 'Stopped');
+  return `<div class="tiles lt4">${fTile('Per month', eur(rm).replace(/\.00$/, ''), `${plural(rep.length, 'insurance')} · ${eur(Math.round(rm * 12)).replace(/\.00$/, '')} a year`)}${fTile('Next payment', nx ? esc(shortDate(nx.d)) : 'None', nx ? esc(nx.b.company || nx.b.name) : '')}${fTile('Eigen risico', er.length ? eur(erSum).replace(/\.00$/, '') : '–', er.length ? esc(er.map(b => (b.insType || b.name).toLowerCase()).join(', ')) : 'add it under Polis')}${fTile('Next renewal', rn ? esc(shortDate(rn.renews)) : 'None', rn ? esc(rn.company || rn.name) : 'add a renewal date')}</div>
+  ${open.length ? `<div class="note tnote fdupnote"><span>${esc(open.length === 1 ? `${open[0].company || open[0].name} is not linked to a repeat yet.` : `${open.length} insurances are not linked to a repeat yet.`)}</span><button class="btn small primary" data-inslink>${esc('Link')}</button></div>` : ''}`;
 }
+/* the old insurance cards become part of their repeat: a card with the same amount as an insurance repeat is merged
+   on its own (its policy goes into the repeat); the rest she links herself, or turns into a new repeat (1 Jan 2027) */
+const INS_COPY = [['type', 'insType'], ['company', 'company'], ['policy', 'policy'], ['deductible', 'deductible'], ['renews', 'renews'], ['notice', 'notice'], ['policyDoc', 'policyDoc'], ['covers', 'covers']];
+async function insMergeInto(ins, bill) {
+  const patch = {}; for (const [a, b] of INS_COPY) if (ins[a] != null && ins[a] !== '' && (bill[b] == null || bill[b] === '')) patch[b] = ins[a];
+  if (ins.notes) patch.notes = [bill.notes, ins.notes].filter(Boolean).join('\n');
+  await save(bill, patch); await save(ins, { mergedInto: bill.id });
+}
+let insMerged = false;
+async function insMergeOnce() {
+  if (insMerged || L.status !== 'ok') return; insMerged = true;
+  const bills = recs('fbills').filter(b => b.type === 'Insurance'), used = new Set(recs('insurance').map(r => r.mergedInto).filter(Boolean));
+  for (const ins of recs('insurance').filter(r => !r.mergedInto)) {
+    const m = bills.filter(b => !used.has(b.id) && Math.abs((num(b.amount) || 0) - (num(ins.amount) || 0)) < 0.011);
+    if (m.length === 1) { used.add(m[0].id); try { await insMergeInto(ins, m[0]); } catch (e) { console.error(e); } }
+  }
+}
+function insLinkSheet() {
+  const open = recs('insurance').filter(r => !r.mergedInto && r.status !== 'Stopped'); if (!open.length) return;
+  const ins = open[0], used = new Set(recs('insurance').map(r => r.mergedInto).filter(Boolean));
+  const bills = recs('fbills').filter(b => b.type === 'Insurance' && !used.has(b.id));
+  const sh = C.sheet({ title: `${ins.company || ins.name}`, body: `<p class="lnone">${esc(`${ins.name}${ins.company ? ' · ' + ins.company : ''} · ${eur(num(ins.amount) || 0)} ${ins.billing === 'Yearly' ? 'a year' : 'a month'}. Which repeat pays it?`)}</p>
+    <div class="otiles">${bills.map(b => optTile(`data-inspick="${b.id}"`, `${b.name} · ${eur(num(b.amount) || 0)}`, false, '🔁')).join('')}${optTile('data-inspick="new"', 'New repeat', false, '＋')}${optTile('data-inspick="stop"', 'Stopped', false, '⏹')}</div>
+    ${open.length > 1 ? `<p class="lnone">${esc(`Then ${open.length - 1} more.`)}</p>` : ''}` });
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-inspick]'); if (!b) return; const v = b.dataset.inspick;
+    try {
+      if (v === 'stop') await save(ins, { status: 'Stopped' });
+      else if (v === 'new') { const id = C.uuid(); await put('fbills', id, { type: 'Insurance', name: ins.name, amount: num(ins.amount) || 0, cadence: ins.billing === 'Yearly' ? 'Yearly' : ins.billing === 'Quarterly' ? 'Every N months' : 'Monthly', ...(ins.billing === 'Quarterly' ? { every: 3 } : {}), anchor: ins.start || today(), active: true, created: Date.now() }); await insMergeInto(ins, L.byId[id]); C.toast('🛡️ Made a repeat: pick its pot and day in the form'); }
+      else { const bill = L.byId[v]; const sw = num(ins.amount) && num(bill.amount) !== num(ins.amount); await insMergeInto(ins, bill); if (sw) await save(L.byId[v], { amount: num(ins.amount), ...(ins.company && !norm(bill.name || '').includes(norm(ins.company)) ? { name: `${ins.company} ${ins.name}`, company: ins.company } : {}) }); C.toast('🛡️ Linked'); }
+    } catch (err) { failed(err); return; }
+    C.closeSheet(); C.render(); if (recs('insurance').some(r => !r.mergedInto && r.status !== 'Stopped')) setTimeout(insLinkSheet, 300);
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-inslink]')) insLinkSheet(); });
 /* online orders: read a screenshot or receipt on the phone (free, in the browser), check for an order she already has, and after delivery Keep or Return per item */
 const RETURN_DAYS = [[/zalando|about you/, 100], [/asos/, 28], [/amazon|bol\b|bol\.com|coolblue|wehkamp|zara|h ?& ?m|mango|arket|cos\b|uniqlo|nike|adidas|weekday|monki|other stories|massimo|sephora|douglas|notino|lookfantastic|ikea/, 30]];
 const returnDays = shop => (RETURN_DAYS.find(([re]) => re.test(norm(shop || ''))) || [0, 14])[1];

@@ -890,3 +890,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 8. Of a video only the cover is kept; the video stays on her phone.
 9. Older posts already online: + Older posts on the Feed page adds screenshots under everything else; posts planned in the app and set to Posted show too.
 - Edit form: fields move by dragging the grip (⠿); the arrows stay for keyboards.
+
+## Insurance is a repeat (1 Jan 2027)
+- An insurance is a repeat of the kind Insurance (her choice A): one form, one place for amount, pot and day. The Insurance page lists those repeats.
+- The repeat form has a closed block 🛡️ Polis (her choice B) with Soort, Maatschappij, Polisnummer, Eigen risico, Verlengt of stopt, Opzegtermijn, Polisblad and Wat het dekt; it only shows for Insurance.
+- Old insurance cards: one with the same amount as an insurance repeat is merged on its own, its policy goes into the repeat (her choice A). The rest: a note with Link asks per insurance which repeat pays it, or New repeat, or Stopped. The old card stays with mergedInto.
+- The Insurance page shows four tiles: Per month (with the year), Next payment, Eigen risico, Next renewal; each card shows kind, company, per month, next payment and the pot.
