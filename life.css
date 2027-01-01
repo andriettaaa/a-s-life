@@ -3013,7 +3013,11 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .lguess .lguessb b { color: var(--accent); margin-left: 2px; }
 .fedopen { display: flex; justify-content: center; margin: 14px 0 4px; }
 .fedlist { display: grid; gap: 6px; }
-.fedrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fedrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fedgrip { cursor: grab; touch-action: none; user-select: none; font-size: 18px; line-height: 1; color: var(--muted); padding: 8px 6px; border-radius: 8px; }
+.fedgrip:active { cursor: grabbing; }
+.fedrow.fedlift { background: var(--surface, #fff); box-shadow: 0 10px 28px rgba(0,0,0,.18); border-radius: 12px; padding: 6px 8px; }
+.fedrow.fedph { border: 2px dashed var(--line); border-radius: 12px; background: transparent; }
 .fedrow > b { font-weight: 600; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }
 .fedseg { display: inline-flex; padding: 3px; border-radius: 999px; }
 .fedseg button { padding: 6px 11px; font-size: 13px; }
@@ -3023,7 +3027,7 @@ span.utag, .lmain span.utag, .lcard .meta span.utag, .nrow span.utag { display: 
 .fedfoot2 { display: flex; justify-content: flex-end; margin-top: 12px; }
 .fedfoot2 .btn { min-width: 140px; }
 .sheet.feditmode .sb > :not(.fedwrap), .sheet.feditmode .sf { display: none !important; }
-@media (max-width: 420px) { .fedrow { grid-template-columns: minmax(0, 1fr) auto; } .fedrow .fedseg { grid-column: 1; grid-row: 2; justify-self: start; } .fedrow .setmv { grid-row: 1 / span 2; grid-column: 2; } }
+@media (max-width: 420px) { .fedrow { grid-template-columns: auto minmax(0, 1fr) auto; } .fedrow .fedgrip { grid-row: 1 / span 2; grid-column: 1; } .fedrow > b { grid-column: 2; } .fedrow .fedseg { grid-column: 2; grid-row: 2; justify-self: start; } .fedrow .setmv { grid-row: 1 / span 2; grid-column: 3; } }
 .lguess:empty { display: none; }
 .lguess .chip, .lguess .iconbtn { margin: 0; }
 [data-formbody] { display: contents; } .fedwrap, .fedopen { min-width: 0; }
@@ -4329,3 +4333,67 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 .otiles.lblpick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .otiles.lblpick .otic img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .ibrowmore { flex-wrap: wrap; } .ibmore { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 600px) { .ibrowmore .ibmore { order: 5; width: 100%; padding-left: 52px; } }
+
+/* new post: content first, the way the platform shows it (1 Jan 2027) */
+.pcomp { display: grid; gap: 12px; margin-bottom: 14px; }
+.pctabs { width: 100%; }
+.pctabs button { flex: 1; }
+.pcig, .pctt { display: grid; gap: 10px; }
+.pcpost { background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; max-width: 440px; width: 100%; justify-self: center; }
+.pchead { padding: 10px 12px; font-size: 14px; }
+.pccar { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #111; scrollbar-width: none; }
+.pccar::-webkit-scrollbar { display: none; }
+.pcslide { flex: 0 0 100%; scroll-snap-align: center; position: relative; }
+.pcslide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcplay { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 34px; text-shadow: 0 2px 8px rgba(0,0,0,.5); pointer-events: none; }
+.pcdots { display: flex; justify-content: center; gap: 4px; padding: 8px 0 0; }
+.pcdots span { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.pcdots span.on { background: #3897f0; }
+.pcacts { padding: 8px 12px 0; font-size: 18px; letter-spacing: 6px; }
+.pccapline { padding: 4px 12px 12px; font-size: 14px; color: var(--muted); }
+.pccapline b { color: var(--ink, inherit); }
+.pcempty { width: 100%; min-height: 220px; border: 2px dashed rgba(255,255,255,.4); background: transparent; color: #fff; font: inherit; font-weight: 600; border-radius: 0; cursor: pointer; }
+.pcstrip { display: flex; gap: 8px; overflow-x: auto; padding: 2px; }
+.pcthumb { position: relative; flex: 0 0 64px; height: 80px; border-radius: 10px; overflow: hidden; background: var(--stage); touch-action: pan-y; cursor: grab; border: 0; padding: 0; }
+.pcthumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.pcthumb.lift { opacity: .4; }
+.pcthumb.over { outline: 3px solid var(--accent); outline-offset: -3px; }
+.pcthx, .pcthc { position: absolute; top: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; line-height: 22px; padding: 0; cursor: pointer; }
+.pcthx { right: 3px; } .pcthc { left: 3px; }
+.pcplus { display: grid; place-items: center; font-size: 24px; color: var(--muted); border: 2px dashed var(--line); background: transparent; }
+.pcratio { justify-self: start; }
+.pcf { display: grid; gap: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pcf textarea, .pcf input { font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink, inherit); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+.pcwhen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.pcwhen .chip { grid-column: 1 / -1; justify-self: start; }
+.pcttv { position: relative; background: #111; border-radius: 16px; overflow: hidden; max-height: 70vh; width: 100%; max-width: 360px; justify-self: center; }
+.pcttv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcttside { position: absolute; right: 10px; bottom: 90px; display: grid; gap: 14px; color: #fff; font-size: 22px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.pcttcap { position: absolute; left: 12px; right: 56px; bottom: 14px; color: #fff; display: grid; gap: 2px; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.pcttpost { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
+.pccover { position: relative; width: 96px; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; border: 0; padding: 0; background: var(--stage); cursor: pointer; }
+.pccover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pccover small { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; }
+.pcfeed { display: grid; gap: 6px; }
+.pcgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; max-width: 360px; }
+.pcgt { aspect-ratio: 3 / 4; background: var(--stage); overflow: hidden; }
+.pcgrid.tt .pcgt { aspect-ratio: 9 / 16; }
+.pcgt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcgt.plan { opacity: .7; outline: 2px dashed rgba(255,255,255,.9); outline-offset: -4px; }
+.pcgt.me { outline: 3px solid #3897f0; outline-offset: -3px; opacity: 1; }
+.pccv { width: 100%; max-height: 55vh; object-fit: contain; background: #111; border-radius: 12px; display: block; }
+.pcrange { width: 100%; margin: 12px 0; }
+@media (min-width: 900px) {
+  .pcig { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: start; }
+  .pctt { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; }
+}
+/* feed: Instagram in 3:4 like the profile now, TikTok in 9:16; planned posts dashed */
+.iggrid .igtile { aspect-ratio: 3 / 4; }
+.iggrid.tt .igtile { aspect-ratio: 9 / 16; }
+.igtile.planned::after { content: ''; position: absolute; inset: 3px; border: 2px dashed rgba(255,255,255,.9); border-radius: 2px; pointer-events: none; }
+.igtile.planned img { opacity: .8; }
+.pccoveredit { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface, #fff); }
+.pccoveredit .pccv { max-height: 45vh; }
+
+.pcside { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.pctabs [data-pcaddnet] { flex: 0 0 52px; }

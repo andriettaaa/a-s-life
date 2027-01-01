@@ -10128,9 +10128,10 @@ const netPost = net => net === 'TikTok' ? (p => [].concat(p.platforms || []).inc
 const isReel = p => /video|reel/i.test(p.format || '');
 function feedList(net = L.feedNet || 'Instagram') {
   const ps = recs('posts').filter(netPost(net));
-  const key = p => p.feedPos != null ? 1e15 + num(p.feedPos) : (p.date ? fromISO(p.date).getTime() : 9e14) + (p.created || 0) / 1e13;
-  return ps.sort((a, b) => key(b) - key(a));
+  return ps.sort((a, b) => feedKey(b) - feedKey(a));
 }
+// older posts she added as screenshots sit under everything else, in the order she added them
+const feedKey = p => p.older && p.feedPos == null ? -1e13 + (num(p.olderN) || 0) : p.feedPos != null ? 1e15 + num(p.feedPos) : (p.date ? fromISO(p.date).getTime() : 9e14) + (p.created || 0) / 1e13;
 // pull your real posts, profile and counts from Instagram (the offers function does the work)
 // pull your real posts, profile and counts from Instagram or TikTok (the offers function does the work);
 // pictures come over 25 at a time, so it keeps going until they are all in your storage
@@ -10260,6 +10261,158 @@ document.addEventListener('click', e => {
   const one = e.target.closest?.('[data-idea2soc]'), r = one && L.byId[one.dataset.idea2soc];
   if (r?.kind === 'ideas') { C.closeSheet(); ideasToSocial([r]).catch(failed); }
 });
+/* ---------- a new post the way the platform does it (her choices, 1 Jan 2027) ----------
+   New post starts with the platform, then your photos and videos open right away; the content comes first and the rest
+   of the post (caption, date, outfit, script) sits under it on one screen. One post can go to several platforms, each
+   with its own caption and time (per). Of a video only a cover picture is kept: the video itself stays on the phone. */
+const PC_NETS = [['Instagram', '📸'], ['TikTok', '🎵'], ['Pinterest', '📌']];
+const PC_FILES = {}; // videos picked in this session, by the path of their cover, so the cover can be picked again
+const pcRatio = (net, D) => net === 'TikTok' ? '9 / 16' : net === 'Pinterest' ? '2 / 3' : D.ratio === '1:1' ? '1 / 1' : '4 / 5';
+function postStart(preset = {}) {
+  const sh = C.sheet({ title: 'New post', body: `<p class="lnone">${esc('Where does it go? Your photos and videos open right after.')}</p>
+    <div class="otiles">${PC_NETS.map(([n, e]) => optTile(`data-pcnet="${n}"`, n, false, e)).join('')}</div>
+    <div class="lpostpub"><button type="button" class="chip link" data-pcplain>${esc('Plan it without content first')}</button></div>` });
+  sh.addEventListener('click', e => {
+    if (e.target.closest('[data-pcplain]')) { C.closeSheet(); openEditor('posts', null, { ...preset, _plain: true }); return; }
+    const b = e.target.closest('[data-pcnet]'); if (!b) return;
+    const net = b.dataset.pcnet; C.closeSheet();
+    pcPick(net, true, async media => openEditor('posts', null, { ...preset, _plain: true, platforms: [net], media, photo: media[0]?.p || '', ratio: '4:5',
+      format: net === 'TikTok' || media.some(m => m.t === 'vid') ? 'Short Video' : media.length > 1 ? 'Carousel' : 'Image Post' }));
+  });
+}
+// pick photos and videos; each photo is uploaded, of each video a frame becomes the cover
+function pcPick(net, multi, done) {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: net === 'Pinterest' ? 'image/*,video/*' : 'image/*,video/*', multiple: multi });
+  inp.className = 'vh'; document.body.appendChild(inp);
+  inp.addEventListener('change', async () => {
+    const files = [...(inp.files || [])].slice(0, 20); inp.remove(); if (!files.length) return;
+    C.toast(`📤 ${files.length === 1 ? 'Uploading…' : `Uploading ${files.length} files…`}`);
+    const media = [];
+    for (const f of files) {
+      try {
+        if (/^video\//.test(f.type)) { const fr = await pcFrame(f, 1); const p = await C.uploadPhoto(fr.blob); PC_FILES[p] = f; media.push({ p, t: 'vid', name: f.name, dur: fr.dur }); }
+        else media.push({ p: await C.uploadPhoto(await C.photoToJpeg(f)), t: 'img' });
+      } catch (err) { console.error(err); }
+    }
+    if (!media.length) { C.toast('Could not upload. Check your connection.'); return; }
+    done(media);
+  });
+  inp.click();
+}
+// one frame of a video as a JPEG, at a number of seconds in
+function pcFrame(file, at = 1) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video'), url = URL.createObjectURL(file); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    const fail = () => { URL.revokeObjectURL(url); rej(new Error('video')); };
+    v.onerror = fail;
+    v.onloadedmetadata = () => { v.currentTime = Math.min(Math.max(0, at), Math.max(0, (v.duration || 1) - 0.1)); };
+    v.onseeked = () => {
+      const w = v.videoWidth || 720, h = v.videoHeight || 1280, k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(b => { const dur = Math.round(v.duration || 0); URL.revokeObjectURL(url); b ? res({ blob: b, dur }) : fail(); }, 'image/jpeg', .85);
+    };
+  });
+}
+// the values of one platform: the first platform keeps the post's own caption, date and time, the others their own
+const pcGet = (D, net, k) => net === [].concat(D.platforms || [])[0] ? D[k] : D.per?.[net]?.[k];
+const pcSet = (D, net, k, v) => { if (net === [].concat(D.platforms || [])[0]) D[k] = v; else { D.per = { ...(D.per || {}) }; D.per[net] = { ...(D.per[net] || {}), [k]: v }; } };
+function postComposer(D) {
+  const nets = [].concat(D.platforms || []); if (!nets.length) return '';
+  const net = nets.includes(L.pcTab) ? L.pcTab : nets[0], media = [].concat(D.media || (D.photo ? [{ p: D.photo, t: D.video ? 'vid' : 'img' }] : []));
+  const tabs = `<div class="seg pctabs" role="group" aria-label="${esc('Platform')}">${nets.map(n => `<button type="button" data-pctab="${n}" aria-pressed="${n === net}">${PC_NETS.find(x => x[0] === n)?.[1] || ''} ${esc(n)}</button>`).join('')}${PC_NETS.some(([n]) => !nets.includes(n)) ? `<button type="button" data-pcaddnet aria-label="${esc('Add a platform')}">＋</button>` : ''}</div>`;
+  const img = (m, cls = '') => m ? `<img class="${cls}" src="${esc(C.photoURL(m.p))}" alt="" draggable="false">` : '';
+  const cap = String(pcGet(D, net, 'caption') || ''), acc = recs('accounts').find(a => a.platform === net), handle = (acc?.handle || 'you').replace(/^@/, '');
+  const when = `<div class="pcwhen"><label class="pcf"><span>${esc('Post on')}</span><input type="date" data-pcf="date" value="${esc(pcGet(D, net, 'date') || '')}"></label><label class="pcf"><span>${esc('At')}</span><input type="time" data-pcf="time" value="${esc(pcGet(D, net, 'time') || '')}"></label>${nets.length > 1 ? `<button type="button" class="chip link" data-pcdropnet="${net}">${esc('Not on')} ${esc(net)}</button>` : ''}</div>`;
+  const side = when + pcFeedMini(D, net, media);
+  let stage;
+  if (net === 'TikTok') {
+    const m = media[0];
+    stage = `<div class="pctt"><div class="pcttv" style="aspect-ratio:9 / 16">${img(m) || `<button type="button" class="pcempty" data-pcadd>＋ ${esc('Add your video')}</button>`}
+      <div class="pcttside" aria-hidden="true"><span>♥</span><span>💬</span><span>↗</span></div><div class="pcttcap"><b>@${esc(handle)}</b><span>${esc(cap.slice(0, 110) || 'Your caption…')}</span></div></div>
+      <div class="pcside"><div class="pcttpost"><button type="button" class="pccover" data-pccover="0">${img(m)}<small>${esc('Edit cover')}</small></button>
+        <label class="pcf"><span>${esc('Description')}</span><textarea data-pcf="caption" rows="5" placeholder="${esc('Describe your video, add #hashtags and @mentions')}">${esc(cap)}</textarea></label></div>${side}</div></div>`;
+  } else {
+    const ar = pcRatio(net, D);
+    stage = `<div class="pcig"><div class="pcpost"><div class="pchead"><b>${esc(handle)}</b></div>
+      <div class="pccar" data-pccar style="aspect-ratio:${ar}">${media.length ? media.map((m, i) => `<div class="pcslide" data-i="${i}">${img(m)}${m.t === 'vid' ? '<span class="pcplay">▶</span>' : ''}</div>`).join('') : `<button type="button" class="pcempty" data-pcadd>＋ ${esc('Add photos or videos')}</button>`}</div>
+      ${media.length > 1 ? `<div class="pcdots">${media.map((_, i) => `<span data-dot="${i}" class="${i ? '' : 'on'}"></span>`).join('')}</div>` : ''}
+      <div class="pcacts" aria-hidden="true">♡ 💬 ➤</div><div class="pccapline"><b>${esc(handle)}</b> ${esc(cap.slice(0, 90) || 'Write your caption below…')}</div></div>
+      <div class="pcside"><div class="pcstrip" data-pcstrip>${media.map((m, i) => `<div class="pcthumb" data-pcthumb="${i}">${img(m)}${m.t === 'vid' ? `<button type="button" class="pcthc" data-pccover="${i}" aria-label="${esc('Edit cover')}">🖼</button>` : ''}<button type="button" class="pcthx" data-pcdel="${i}" aria-label="${esc('Remove')}">✕</button></div>`).join('')}<button type="button" class="pcthumb pcplus" data-pcadd aria-label="${esc('Add photos or videos')}">＋</button></div>
+      ${net === 'Instagram' ? `<div class="seg pcratio" role="group" aria-label="${esc('Size')}">${['4:5', '1:1'].map(r => `<button type="button" data-pcratio="${r}" aria-pressed="${(D.ratio || '4:5') === r}">${r}</button>`).join('')}</div>` : ''}
+      <small class="muted">${esc(media.length > 1 ? 'Drag the small photos to change the order. Swipe the big one to see your carousel.' : 'Add more photos or videos for a carousel.')}</small>
+      <label class="pcf"><span>${esc('Caption')}</span><textarea data-pcf="caption" rows="4" placeholder="${esc('Write your caption')}">${esc(cap)}</textarea></label>${side}</div></div>`;
+  }
+  const adding = D._adding ? `<div class="otiles pcadding">${PC_NETS.filter(([n]) => !nets.includes(n)).map(([n, em]) => optTile(`data-pcalso="${n}"`, n, false, em)).join('')}</div>` : '';
+  return `<section class="pcomp" data-pcomp>${tabs}${adding}${D._coverI != null ? pcCoverHTML(D) : ''}${stage}</section>`;
+}
+// where the post lands in your feed: the newest posts of that platform with this one in its place
+function pcFeedMini(D, net, media) {
+  if (net === 'Pinterest') return '';
+  const me = { id: D._pid || '_new', photo: media[0]?.p || D.photo, date: pcGet(D, net, 'date') || '', created: D.created || Date.now(), _me: true };
+  const others = feedList(net).filter(p => p.id !== me.id);
+  const l = [...others, me].sort((a, b) => feedKey(b) - feedKey(a)), at = l.indexOf(me), from = Math.max(0, Math.min(at - 1, l.length - 6)), show = l.slice(from, from + 6);
+  return `<div class="pcfeed"><small class="muted">${esc('How it looks in your feed')}</small><div class="pcgrid ${net === 'TikTok' ? 'tt' : ''}">${show.map(p => `<div class="pcgt ${p._me ? 'me' : ''} ${p.stage && p.stage !== 'Posted' ? 'plan' : ''}">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy">` : ''}</div>`).join('')}</div></div>`;
+}
+// the cover of a video, right in the post: a frame picked with a slider (while the video is still here from this session), or a photo of your own
+function pcCoverHTML(D) {
+  const m = [].concat(D.media || [])[D._coverI]; if (!m) return '';
+  const file = PC_FILES[m.p];
+  if (file && !D._coverURL) D._coverURL = URL.createObjectURL(file);
+  return `<div class="pccoveredit"><b>${esc('Edit cover')}</b>${file ? `<video class="pccv" src="${D._coverURL}" muted playsinline preload="auto"></video><input type="range" class="pcrange" min="0" max="${Math.max(1, m.dur || 10)}" step="0.1" value="1" aria-label="${esc('Pick a frame')}">` : `<img class="pccv" src="${esc(C.photoURL(m.p))}" alt=""><p class="lnone">${esc('The video itself stays on your phone. Pick your video again to choose a frame, or upload a cover photo.')}</p>`}
+    <div class="lpostpub">${file ? `<button type="button" class="btn small primary" data-pcframe>${esc('Use this frame')}</button>` : `<button type="button" class="btn small" data-pcrepick>${esc('Pick the video again')}</button>`}<button type="button" class="btn small" data-pcown>${esc('Upload a cover photo')}</button><button type="button" class="btn small" data-pccoverx>${esc('Done')}</button></div></div>`;
+}
+function pcCoverWire(sh, D, redraw) {
+  const v = sh.querySelector('.pccoveredit video'), rg = sh.querySelector('.pccoveredit .pcrange');
+  if (v && rg) { v.addEventListener('loadedmetadata', () => { rg.max = String(Math.max(0.1, v.duration - 0.1)); v.currentTime = 1; }); rg.addEventListener('input', () => { v.currentTime = +rg.value; }); }
+}
+async function pcSetCover(D, blob, keepFile) {
+  const i = D._coverI, m = D.media[i], p = await C.uploadPhoto(blob);
+  if (keepFile && PC_FILES[m.p]) PC_FILES[p] = PC_FILES[m.p];
+  const l = [...D.media]; l[i] = { ...m, p, own: keepFile ? undefined : true }; D.media = l; D.photo = l[0].p;
+}
+// wire the composer inside the post form
+function pcWire(sh, D) {
+  const redraw = () => { const box = sh.querySelector('[data-pcomp]'); if (box) box.outerHTML = postComposer(D); pcDots(sh); pcCoverWire(sh, D, redraw); };
+  const endCover = () => { if (D._coverURL) URL.revokeObjectURL(D._coverURL); delete D._coverURL; delete D._coverI; };
+  sh.addEventListener('input', e => { const f = e.target.closest('[data-pcf]'); if (!f) return; const nets = [].concat(D.platforms || []), net = nets.includes(L.pcTab) ? L.pcTab : nets[0]; pcSet(D, net, f.dataset.pcf, f.value);
+    if (f.dataset.pcf === 'caption') { const s = sh.querySelector(net === 'TikTok' ? '.pcttcap span' : '.pccapline'); if (s) s.lastChild.textContent = net === 'TikTok' ? (f.value.slice(0, 110) || 'Your caption…') : ' ' + (f.value.slice(0, 90) || 'Write your caption below…'); }
+    if (f.dataset.pcf === 'date') { const mini = sh.querySelector('.pcfeed'); if (mini) mini.outerHTML = pcFeedMini(D, net, [].concat(D.media || [])); } });
+  sh.addEventListener('click', e => {
+    let b;
+    if ((b = e.target.closest('[data-pctab]'))) { L.pcTab = b.dataset.pctab; redraw(); return; }
+    if ((b = e.target.closest('[data-pcratio]'))) { D.ratio = b.dataset.pcratio; redraw(); return; }
+    if ((b = e.target.closest('[data-pcdel]'))) { const l = [...(D.media || [])]; l.splice(+b.dataset.pcdel, 1); D.media = l; D.photo = l[0]?.p || ''; redraw(); return; }
+    if ((b = e.target.closest('[data-pccover]'))) { endCover(); D._coverI = +b.dataset.pccover; redraw(); sh.querySelector('.pccoveredit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-pccoverx]')) { endCover(); redraw(); return; }
+    if (e.target.closest('[data-pcframe]')) { const rg = sh.querySelector('.pccoveredit .pcrange'), f = PC_FILES[D.media[D._coverI].p]; (async () => { try { const fr = await pcFrame(f, +rg.value); await pcSetCover(D, fr.blob, true); endCover(); redraw(); C.toast('🖼 Cover saved'); } catch { C.toast('Could not take this frame. Try another one.'); } })(); return; }
+    if (e.target.closest('[data-pcrepick]')) { const i = D._coverI; pcPick('TikTok', false, media => { const n = media[0]; if (!n) return; const l = [...D.media]; l[i] = n; D.media = l; D.photo = l[0].p; endCover(); D._coverI = i; redraw(); }); return; }
+    if (e.target.closest('[data-pcown]')) { const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' }); inp.className = 'vh'; document.body.appendChild(inp); inp.addEventListener('change', async () => { const f = inp.files?.[0]; inp.remove(); if (!f) return; await pcSetCover(D, await C.photoToJpeg(f), false); endCover(); redraw(); C.toast('🖼 Cover saved'); }); inp.click(); return; }
+    if ((b = e.target.closest('[data-pcadd]'))) { const nets = [].concat(D.platforms || []), net = nets.includes(L.pcTab) ? L.pcTab : nets[0]; pcPick(net, true, media => { D.media = [...(D.media || (D.photo ? [{ p: D.photo, t: 'img' }] : [])), ...media]; D.photo = D.media[0].p; if (D.media.length > 1 && D.format === 'Image Post') D.format = 'Carousel'; redraw(); }); return; }
+    if ((b = e.target.closest('[data-pcdropnet]'))) { const n = b.dataset.pcdropnet; D.platforms = [].concat(D.platforms || []).filter(x => x !== n); if (D.per) delete D.per[n]; L.pcTab = D.platforms[0]; redraw(); return; }
+    if (e.target.closest('[data-pcaddnet]')) { D._adding = !D._adding; redraw(); return; }
+    if ((b = e.target.closest('[data-pcalso]'))) { const n = b.dataset.pcalso; D.platforms = [...(D.platforms || []), n]; D.per = { ...(D.per || {}), [n]: { caption: D.caption || '', date: D.date || '', time: D.time || '' } }; L.pcTab = n; D._adding = false; redraw(); return; }
+  });
+  // reorder the small photos by dragging them
+  let dr = null;
+  sh.addEventListener('pointerdown', e => { const t = e.target.closest('[data-pcthumb]'); if (!t || e.target.closest('button') || e.button > 0) return; dr = { from: +t.dataset.pcthumb, x: e.clientX, t, on: false }; });
+  sh.addEventListener('pointermove', e => { if (!dr) return; if (!dr.on && Math.abs(e.clientX - dr.x) < 8) return; dr.on = true; e.preventDefault(); dr.t.classList.add('lift');
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-pcthumb]'); sh.querySelectorAll('.pcthumb.over').forEach(x => x !== over && x.classList.remove('over')); if (over && over !== dr.t) { over.classList.add('over'); dr.to = +over.dataset.pcthumb; } });
+  const up = () => { if (!dr) return; const d = dr; dr = null; d.t.classList.remove('lift'); if (!d.on || d.to == null || d.to === d.from) return; const l = [...D.media]; const [m] = l.splice(d.from, 1); l.splice(d.to, 0, m); D.media = l; D.photo = l[0].p; redraw(); };
+  sh.addEventListener('pointerup', up); sh.addEventListener('pointercancel', up);
+  pcDots(sh);
+}
+// the dots under the carousel follow the swipe
+function pcDots(sh) { const car = sh.querySelector('[data-pccar]'); if (!car) return; car.addEventListener('scroll', () => { const i = Math.round(car.scrollLeft / Math.max(1, car.clientWidth)); sh.querySelectorAll('.pcdots span').forEach((d, j) => d.classList.toggle('on', j === i)); }, { passive: true }); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-feedold]'); if (b) feedAddOld(b.dataset.feedold); });
+// older posts that are already online: screenshots or photos that fill your feed below what you plan
+function feedAddOld(net) {
+  pcPick(net, true, async media => {
+    const low = Math.min(0, ...feedList(net).filter(p => p.older).map(p => num(p.olderN) || 0));
+    try { await putMany(media.map((m, i) => ({ id: C.uuid(), kind: 'posts', data: { name: `${net} post`, platforms: [net], stage: 'Posted', photo: m.p, media: [m], older: true, olderN: low - 1 - i, created: Date.now() } })), null, `${plural(media.length, 'older post')} in your ${net} feed`); }
+    catch { C.toast('Could not save. Try again.'); }
+  });
+}
+
 function postPanel(r) {
   if (!r.video && !r.photo) return '';
   const ig = !r.igId, tt = r.video;
@@ -10313,7 +10466,7 @@ function socialFeed(host) {
   const all = feedList(net), list = tab === 'reels' && !tt ? all.filter(isReel) : all, hl = sortList(recs('highlights'), KINDS.highlights, 'order');
   const ph = (path, cls) => path ? `<img class="${cls}" referrerpolicy="no-referrer" src="${esc(C.photoURL(path))}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : '';
   const stat = (n, l) => `<div class="igstat"><b>${n == null || n === '' ? '–' : (num(n) || 0).toLocaleString(LOCALE())}</b><span>${l}</span></div>`;
-  host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">Drag tiles to plan how your profile looks${last ? ` · synced ${esc(relDay(iso(new Date(last))))}` : ''}</span><div class="spacer"></div>${tt && !last ? '<button class="btn small primary" data-act="ttconnect">Connect TikTok</button>' : `${tt ? '<button class="chip link" data-act="ttconnect">Reconnect TikTok</button>' : ''}`}<button class="btn small" data-act="new" data-v="highlights">+ Highlight</button><button class="btn small primary" data-act="feednew">+ Post</button></div><div class="feedbar">${nets}${refresh}</div>${warn}
+  host.innerHTML = `<div class="viewhead"><h1>Feed</h1><span class="sub">Drag tiles to plan how your profile looks${last ? ` · synced ${esc(relDay(iso(new Date(last))))}` : ''}</span><div class="spacer"></div>${tt && !last ? '<button class="btn small primary" data-act="ttconnect">Connect TikTok</button>' : `${tt ? '<button class="chip link" data-act="ttconnect">Reconnect TikTok</button>' : ''}`}<button class="btn small" data-act="new" data-v="highlights">+ Highlight</button><button class="btn small" data-feedold="${net}">+ ${esc('Older posts')}</button><button class="btn small primary" data-act="feednew">+ Post</button></div><div class="feedbar">${nets}${refresh}</div>${warn}
   <section class="igphone">
     <div class="ighead"><button class="igav" data-act="${acc ? 'open' : 'feedacc'}" ${acc ? `data-id="${acc.id}"` : ''} aria-label="Edit profile">${ph(acc?.avatar, '') || `<span>${esc((acc?.handle || 'A').replace('@', '').slice(0, 1).toUpperCase())}</span>`}</button>
       <div class="igstats">${stat(all.length, tt ? 'videos' : 'posts')}${stat(acc?.followers, 'followers')}${stat(acc?.following, 'following')}${tt ? stat(acc?.likesTotal, 'likes') : ''}</div></div>
@@ -10321,7 +10474,7 @@ function socialFeed(host) {
     <button class="btn small igedit" data-act="${acc ? 'open' : 'feedacc'}" ${acc ? `data-id="${acc.id}"` : ''}>Edit profile</button>
     ${tt ? '' : `<div class="ighl">${hl.map(h => `<button class="ighli" data-act="open" data-id="${h.id}"><span>${ph(h.photo, '')}</span><small>${esc(h.name || '')}</small></button>`).join('')}<button class="ighli new" data-act="new" data-v="highlights"><span>${svg(P.plus)}</span><small>New</small></button></div>`}
     ${tt ? '' : `<div class="igtabs" role="group"><button data-act="feedtab" data-v="grid" aria-pressed="${tab === 'grid'}" aria-label="All posts">${svg(P.grid)}</button><button data-act="feedtab" data-v="reels" aria-pressed="${tab === 'reels'}" aria-label="Reels">${svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m10.5 9 4 3-4 3Z"/>')}</button></div>`}
-    ${list.length ? `<div class="iggrid" data-feedgrid>${list.map(p => `<div class="igtile ${p.stage === 'Posted' ? 'posted' : ''}" data-feedid="${p.id}" role="button" tabindex="0" aria-label="${esc(titleOf(p))}${p.likes != null ? `, ${p.likes} likes` : ''}">${p.video && p.stage !== 'Posted' ? '<span class="igvid" aria-hidden="true">▶</span>' : ''}${tt && p.views != null ? `<span class="iglk">▶ ${short(p.views)}</span>` : p.likes != null ? `<span class="iglk">♥ ${short(p.likes)}${p.comments ? ` · 💬 ${short(p.comments)}` : ''}</span>` : ''}${ph(p.photo, '') || `<span class="igph">${esc(titleOf(p))}</span>`}${p.stage !== 'Posted' ? `<i class="igdate">${p.date ? esc(shortDate(p.date)) : 'no date'}</i>` : ''}${isReel(p) ? `<i class="igreel">${svg('<path d="m9 7 8 5-8 5Z"/>')}</i>` : ''}</div>`).join('')}</div>`
+    ${list.length ? `<div class="iggrid ${tt ? 'tt' : ''}" data-feedgrid>${list.map(p => `<div class="igtile ${p.stage === 'Posted' ? 'posted' : 'planned'}" data-feedid="${p.id}" role="button" tabindex="0" aria-label="${esc(titleOf(p))}${p.likes != null ? `, ${p.likes} likes` : ''}">${p.video && p.stage !== 'Posted' ? '<span class="igvid" aria-hidden="true">▶</span>' : ''}${tt && p.views != null ? `<span class="iglk">▶ ${short(p.views)}</span>` : p.likes != null ? `<span class="iglk">♥ ${short(p.likes)}${p.comments ? ` · 💬 ${short(p.comments)}` : ''}</span>` : ''}${ph(p.photo, '') || `<span class="igph">${esc(titleOf(p))}</span>`}${p.stage !== 'Posted' ? `<i class="igdate">${p.date ? esc(shortDate(p.date)) : 'no date'}</i>` : ''}${isReel(p) ? `<i class="igreel">${svg('<path d="m9 7 8 5-8 5Z"/>')}</i>` : [].concat(p.media || []).length > 1 ? '<i class="igreel igcar" aria-hidden="true">❐</i>' : ''}</div>`).join('')}</div>`
       : `<div class="empty lempty"><h2>${tab === 'reels' ? 'No reels yet' : 'Plan your first post'}</h2><p>${tt ? (last ? 'Your TikTok videos show up here, planned ones on top.' : 'Connect TikTok to see your videos here, or plan one.') : 'Every Instagram post with a cover shows up here, planned ones on top.'}</p><button class="btn primary" data-act="feednew">+ Post</button></div>`}
   </section>`;
   feedDrag(host);
@@ -12413,7 +12566,7 @@ const formPlace = (kind, x) => { const c = formCfg(kind); if (x.lock) return 'sh
 // the list she arranges, in the form itself and in each section's Settings
 function formEditList(kind) {
   const l = formOrder(kind), own = !!formCfg(kind);
-  return `<div class="fedlist" data-fedlist="${kind}">${l.map((x, i) => { const p = formPlace(kind, x); return `<div class="fedrow"><b>${esc(x.label)}</b>
+  return `<div class="fedlist" data-fedlist="${kind}">${l.map((x, i) => { const p = formPlace(kind, x); return `<div class="fedrow" data-fedk="${esc(x.k)}"><span class="fedgrip" data-fedgrip aria-label="${esc('Drag to move')} ${esc(x.label)}" title="${esc('Drag to move')}">⠿</span><b>${esc(x.label)}</b>
     <div class="seg fedseg" role="group" aria-label="${esc(x.label)}">${[['show', 'Show'], ['more', 'More'], ['hide', 'Hide']].map(([v, t]) => `<button type="button" data-fedp="${kind}" data-k="${esc(x.k)}" data-v="${v}" aria-pressed="${p === v}" ${x.lock && v !== 'show' ? 'disabled' : ''}>${t}</button>`).join('')}</div>
     <span class="setmv"><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="-1" aria-label="Move ${esc(x.label)} up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="iconbtn small" data-fedmv="${kind}" data-k="${esc(x.k)}" data-d="1" aria-label="Move ${esc(x.label)} down" ${i < l.length - 1 ? '' : 'disabled'}>↓</button></span></div>`; }).join('')}
     <div class="fedfoot"><span class="lnone">${own ? 'Your own form.' : 'The standard form.'} Show sits in front, More folds away, Hide only comes back when the field has something in it.</span><button type="button" class="chip link" data-fedreset="${kind}" ${own ? '' : 'disabled'}>Back to standard</button></div></div>`;
@@ -12434,6 +12587,36 @@ document.addEventListener('click', e => {
     sb.insertAdjacentHTML('afterbegin', `<div class="fedwrap"><p class="lnone">Choose for every field where it goes in ${esc(kind === 'closet' ? 'the closet form' : 'the form for ' + kindLabel(kind).toLowerCase())}. It counts on all your devices.</p>${formEditList(kind)}<div class="fedfoot2"><button type="button" class="btn primary" data-feddone>Done</button></div></div>`); sb.scrollTop = 0; return; }
   if ((b = e.target.closest('[data-feddone]'))) { const sh = b.closest('.sheet'); sh.querySelector('.fedwrap')?.remove(); sh.classList.remove('feditmode'); sh._fedDone?.(); }
 });
+/* drag a field by its grip to a new place, with a finger or the mouse (her ask, 1 Jan 2027: arrows took too long);
+   the arrows stay for keyboards and screen readers */
+(() => {
+  let st = null;
+  document.addEventListener('pointerdown', e => {
+    const g = e.target.closest('[data-fedgrip]'); if (!g || e.button > 0) return;
+    const row = g.closest('.fedrow'), list = row?.closest('[data-fedlist]'); if (!list) return;
+    e.preventDefault(); g.setPointerCapture?.(e.pointerId);
+    const r = row.getBoundingClientRect(), ph = document.createElement('div'); ph.className = 'fedrow fedph'; ph.style.height = r.height + 'px';
+    row.after(ph); Object.assign(row.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 9999, pointerEvents: 'none' }); row.classList.add('fedlift');
+    st = { row, list, ph, dy: e.clientY - r.top, sc: list.closest('.sb') };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st) return; e.preventDefault();
+    st.row.style.top = e.clientY - st.dy + 'px';
+    const rows = [...st.list.querySelectorAll('.fedrow:not(.fedlift):not(.fedph)')];
+    const next = rows.find(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (next) next.before(st.ph); else (rows[rows.length - 1] || st.ph).after(st.ph);
+    // near the top or bottom of the sheet: scroll along
+    const sb = st.sc; if (sb) { const b = sb.getBoundingClientRect(); if (e.clientY < b.top + 50) sb.scrollTop -= 12; else if (e.clientY > b.bottom - 50) sb.scrollTop += 12; }
+  }, { passive: false });
+  const end = () => {
+    if (!st) return; const { row, list, ph } = st; st = null;
+    ph.replaceWith(row); row.removeAttribute('style'); row.classList.remove('fedlift');
+    const kind = list.dataset.fedlist, order = [...list.querySelectorAll('.fedrow[data-fedk]')].map(x => x.dataset.fedk), l = formOrder(kind);
+    if (order.join('|') === l.map(x => x.k).join('|')) return;
+    const s = formSnap(kind, l); s.order = order; formSave(kind, s);
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();
 const formEditBtn = kind => `<div class="fedopen"><button type="button" class="chip link" data-fedopen="${kind}">✏️ Edit this form</button></div>`;
 // in each section's Settings: the forms of the lists in that section
 L.fedSel = {};
@@ -12474,11 +12657,14 @@ function openEditor(kind, id, preset = {}) {
   if (kind === 'ftx' && !id && !preset._full && !preset.bill && !preset.debt) return keypadSheet(preset);
   if (preset._full) { preset = { ...preset }; delete preset._full; }
   if (kind === 'plans' && !preset.raw) { planBuilder(id); return; }
+  // a new post starts with the platform and your content (her choice, 1 Jan 2027)
+  if (kind === 'posts' && !id && !preset._plain) return postStart(preset);
   const K = KINDS[kind], r = id ? L.byId[id] : null;
   const D = r ? JSON.parse(JSON.stringify(dataOf(r))) : { created: Date.now(), ...preset };
   if (kind === 'skinlog' && !r) { const wd = wdOf(); D.used = D.used || [...new Set([...skinSlot(wd, false), ...skinSlot(wd, true)].map(b => b.id))]; D.time = D.time || (new Date().getHours() < 15 ? 'Morning' : 'Evening'); const cy = cycleStats(); if (cy.last && !cy.guessed && cy.day) D.cycle = D.cycle ?? cy.day; }
   if (kind === 'meals' && !r && !D.slot) D.slot = slotNow();
   if (kind === 'ftx' && r) D._id = r.id;
+  if (kind === 'posts') { if (r) D._pid = r.id; if (!D.media && D.photo) D.media = [{ p: D.photo, t: D.video ? 'vid' : 'img' }]; L.pcTab = [].concat(D.platforms || [])[0]; }
   if (kind === 'ingredients' && r) D._vsid = r.id;
   if (kind === 'fbills') { if (r) D._bid = r.id; if (!D.dayMode) D.dayMode = 'same'; }
   if (kind === 'beauty' && r) { if (!Array.isArray(D.amDays)) D.amDays = amDaysOf(r); if (!Array.isArray(D.pmDays)) D.pmDays = pmDaysOf(r); }
@@ -12495,10 +12681,12 @@ function openEditor(kind, id, preset = {}) {
     // choices and yes/no are small tiles now, so they stay in front (unless she moved them herself)
     else { K.fields.forEach((f, i) => ((K.mainOnly ? f.main : i < 6 || has(f) || FORM_SPECIAL.includes(f.type) || ['grid', 'yn', 'date'].includes(fxKind(f))) ? main : more).push(f));
       if (more.length < 3 && !K.mainOnly) { main.push(...more); more.length = 0; } }
+    // a post with a platform: content, caption and date sit in the composer on top
+    if (kind === 'posts' && [].concat(D.platforms || []).length) { const pcK = new Set(['platforms', 'photo', 'video', 'caption', 'date', 'time']); for (const l of [main, more]) for (let i = l.length - 1; i >= 0; i--) if (pcK.has(l[i].k)) l.splice(i, 1); }
     return `<div class="fx-form">${fxSections(kind, main, D, true)}</div>${more.length ? `<details class="lmore"><summary><b>➕ More</b><span>${more.map(f => fedLabel(f.label)).slice(0, 4).join(', ')}${more.length > 4 ? '…' : ''}</span></summary><div class="fx-form">${fxSections(kind, more, D, false)}</div></details>` : ''}`; };
   const sh = C.sheet({
     title: r ? titleOf(r) : 'New ' + K.one,
-    body: `${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
+    body: `${kind === 'posts' ? postComposer(D) : ''}${kind === 'chores' && !r ? `<div class="chtpl"><small class="muted">Start from a template</small><div class="chtplgrid">${CHORE_TPL.map((x, i) => `<button type="button" class="chtplb" data-chtpl="${i}"><span>${x[0]}</span><b>${esc(x[1])}</b><small>${esc(x[3].toLowerCase())} · ${x[4]} min</small></button>`).join('')}</div></div>` : ''}${kind === 'ftx' && r ? payCard({ ...r, ...D, id: r.id, kind: 'ftx' }) : ''}${kind === 'calnote' && !r ? calQuick(D) : ''}${r && kind === 'wishes' && WISHY.wishes(r) ? wishSmart(r) : ''}${r && WISHY[kind] && kind !== 'inventory' ? wishPanel(kind, id) : ''}${r && kind === 'recipes' ? reviewPanel(id) : ''}${r && kind === 'posts' ? postPanel(r) : ''}${r && kind === 'beauty' ? beautyReviews(r) : ''}${r && kind === 'inventory' ? invOptionsPanel(r) : ''}${r && kind === 'fbills' ? billPayPanel(r) : ''}${r && savedOf(r) ? `<p class="lsaved">🏷️ You ${esc(savedText(r))} on this</p>` : ''}${r && kind === 'recipes' ? cookedPanel(r) : ''}${kind === 'stips' ? '<div data-tipsteps></div>' : ''}${kind === 'posts' ? '<div data-postkit></div><div data-posttips></div>' : ''}${r && kind === 'cideas' ? `<div class="lpostpub"><button type="button" class="btn small primary" data-act="mkpost" data-id="${r.id}">Make it a post</button><span class="lnone">It moves to Posts, ready to plan.</span></div>` : ''}${r && kind === 'ideas' ? `<div class="lpostpub"><button type="button" class="btn small" data-idea2soc="${r.id}">💡 Move to Social</button><span class="lnone">${isContentIdea(r) ? 'Looks like content: ' + esc(contentWhy(r)) + '.' : 'For content you want to make.'}</span></div>` : ''}${r && kind === 'posts' && r.stage !== 'Posted' ? `<div class="lpostpub"><button type="button" class="btn small" data-act="mkidea" data-id="${r.id}">Back to ideas</button></div>` : ''}<div data-formbody>${formBody()}</div>${formEditBtn(kind)}`,
     foot: `${r ? '<button class="btn danger" data-del>Delete</button>' : ''}<span class="busy" data-msg></span><div class="spacer"></div><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button>`,
     onClose: () => { Object.values(D._previews).forEach(u => URL.revokeObjectURL(u)); }
   });
@@ -12530,6 +12718,7 @@ function openEditor(kind, id, preset = {}) {
   };
   if (kind === 'meals') sh.addEventListener('input', e => { if (e.target.dataset?.k === 'what') { D.what = e.target.value; const el = sh.querySelector('[data-plate]'); if (el) el.outerHTML = plateHTML(D); } });
   // the Apple Pay card on top of a purchase: tap or swipe a card for the account, tap a category; the form below follows
+  if (kind === 'posts') pcWire(sh, D);
   if (kind === 'ftx' && r) {
     const redrawPay = () => { const box = sh.querySelector('.paycard'); if (box) box.outerHTML = payCard({ ...r, ...D, id: r.id, kind: 'ftx' }); };
     const setAcc = id => { D.account = id; redraw('account'); redrawPay(); };
@@ -12794,7 +12983,7 @@ function openEditor(kind, id, preset = {}) {
         }
         for (const pf of K.fields.filter(f => f.type === 'photo' || f.type === 'video' || f.type === 'doc')) {
           if (D._blobs[pf.k]) { msg.textContent = pf.type === 'video' ? 'Uploading video… this can take a minute' : pf.type === 'doc' ? 'Uploading file…' : 'Uploading photo…'; const old = r?.[pf.k]; D[pf.k] = pf.type === 'video' || pf.type === 'doc' ? await C.uploadFile(D._blobs[pf.k]) : await C.uploadPhoto(D._blobs[pf.k]); if (old && old !== D[pf.k]) C.deletePhoto(old); }
-          else if (r?.[pf.k] && r[pf.k] !== D[pf.k] && !/^https?:/.test(r[pf.k])) C.deletePhoto(r[pf.k]);
+          else if (r?.[pf.k] && r[pf.k] !== D[pf.k] && !/^https?:/.test(r[pf.k]) && ![].concat(D.media || []).some(m => m.p === r[pf.k])) C.deletePhoto(r[pf.k]);
         }
         if (kind === 'beauty') { D.amDays = [].concat(D.amDays || []); D.pmDays = [].concat(D.pmDays || []); D.am = D.amDays.length > 0; D.pm = D.pmDays.length > 0; }
         const out = {}; for (const [k, v] of Object.entries(D)) if (!k.startsWith('_') && v !== '' && v != null && !(Array.isArray(v) && !v.length && !['amDays', 'pmDays'].includes(k))) out[k] = v;
@@ -15291,7 +15480,7 @@ document.addEventListener('click', async e => {
     case 'acchist': accHistory(d.id); break;
     case 'fmove': moveMoney(); break;
     case 'feedtab': L.feedTab = d.v; C.render(); break;
-    case 'feednew': openEditor('posts', null, { platforms: [L.feedNet || 'Instagram'], stage: 'Planned', ...(L.feedNet === 'TikTok' ? { format: 'Short Video' } : {}) }); break;
+    case 'feednew': { const net = L.feedNet || 'Instagram'; pcPick(net, true, media => openEditor('posts', null, { _plain: true, platforms: [net], stage: 'Planned', media, photo: media[0].p, ratio: '4:5', format: net === 'TikTok' || media.some(m => m.t === 'vid') ? 'Short Video' : media.length > 1 ? 'Carousel' : 'Image Post' })); break; }
     case 'feednet': L.feedNet = d.v; C.render(); break;
     case 'feedgo': L.feedNet = d.v; C.closeSheet?.(); C.go('social/feed'); break;
     case 'netsync': netSync(d.v, false); break;

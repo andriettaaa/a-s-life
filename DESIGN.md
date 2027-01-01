@@ -878,3 +878,15 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - notify reads only the settings a tick needs, the full row only when a message is due; drinks and cuticle oil are checked once an hour, routines twice an hour.
 - offers `inbox` reads only open items.
 - **Next payment of a repeat (31 Dec 2026):** the view shows the real next payment (fNext), not the date the repeat counts from; in the form that date is called First payment once it has passed.
+
+## New post, content first (1 Jan 2027)
+1. New post starts with the platform (Instagram, TikTok, Pinterest tiles); the photo and video picker opens right after. "Plan it without content first" opens the plain form. + Post on the Feed page opens the picker for that feed's platform directly.
+2. Instagram (mix): a big preview like a real post that you swipe through (dots), with a strip of small photos under it to drag into order, remove or add; 4:5 or 1:1.
+3. TikTok (mix): the video in 9:16 full screen with caption and icons like TikTok, under it the post screen with the cover (Edit cover) and the description.
+4. Everything else (outfit, script, pillar, ...) sits under the content on one screen; caption, date and time sit in the composer.
+5. The feed: the composer shows where the post lands in the feed; the Feed page shows Instagram in 3:4 and TikTok in 9:16, planned posts dashed, drag to order.
+6. One post on several platforms: a tab per platform, each with its own caption, date and time (per); the first platform keeps the post's own fields.
+7. Cover: a frame from the video with a slider, or an own cover photo.
+8. Of a video only the cover is kept; the video stays on her phone.
+9. Older posts already online: + Older posts on the Feed page adds screenshots under everything else; posts planned in the app and set to Posted show too.
+- Edit form: fields move by dragging the grip (⠿); the arrows stay for keyboards.
