@@ -4397,3 +4397,7 @@ section.panel.cvahead { display: block; columns: auto; grid-template-columns: no
 
 .pcside { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .pctabs [data-pcaddnet] { flex: 0 0 52px; }
+
+.tiles.lt4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 700px) { .tiles.lt4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+.lfold summary b { white-space: nowrap; }
