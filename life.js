@@ -2822,7 +2822,7 @@ async function load(force) {
   srcAuto().catch(console.error);
   setTimeout(() => cleanAutoNotes().catch(console.error), 2500);
   setTimeout(() => bookImport().catch(console.error), 3000);
-  setTimeout(() => widgetSave().catch(console.error), 4000);
+  if (C.prefs?.().widget === true) setTimeout(() => widgetSave().catch(console.error), 4000);
   fAutoPay().catch(console.error);
   setTimeout(() => calFeedSync(), 3000);
   setTimeout(() => priceWeekly().catch(() => {}), 6000);
@@ -13205,7 +13205,7 @@ function todayExtras() {
       const lastHome = [...ch.map(c => c.last), ...recs('houselog').map(r => r.date)].filter(Boolean).sort().pop(), dueToday = ch.filter(c => choreDue(c) <= t).sort((a, b) => (num(a.mins) || 15) - (num(b.mins) || 15));
       const ring = (n, g) => `<span class="ring kring" style="--p:${Math.min(100, Math.round(100 * n / g))}%"><b>${n}/${g}</b></span>`;
       const nudge = (d, what) => { const a = ago(d); return a == null ? `No ${what} logged yet` : a >= 3 ? `${a} days since you ${what === 'training' ? 'trained' : 'cleaned'}` : a === 0 ? `Done today` : a === 1 ? 'Last: yesterday' : `Last: ${a} days ago`; };
-      if (ws.length) rowsK.push(`<div class="kurow${ago(lastFit) == null || ago(lastFit) >= 3 ? ' late' : ''}">${ring(wd, wg)}<div><b>Training</b><small>${esc(now ? `Today: ${titleOf(now)}` : nudge(lastFit, 'training'))}</small></div><span class="spacer"></span><button class="btn small" data-act="go" data-v="fit/today">${now ? 'Start' : 'Train'}</button></div>`);
+      if (ws.length) rowsK.push(`<div class="kurow${ago(lastFit) == null || ago(lastFit) >= 3 ? ' late' : ''}">${ring(wd, wg)}<div><b>Training</b><small>${esc(now ? `Today: ${titleOf(now)}` : nudge(lastFit, 'training'))}</small></div><span class="spacer"></span><button class="btn small" data-act="go" data-v="fit/routine">${now ? 'Start' : 'Train'}</button></div>`);
       if (ch.length) rowsK.push(`<div class="kurow${ago(lastHome) == null || ago(lastHome) >= 3 ? ' late' : ''}">${ring(hd, hg)}<div><b>Home</b><small>${esc(dueToday.length ? `${plural(dueToday.length, 'chore')} today · ${dueToday[0].name || 'Chore'}` : nudge(lastHome, 'cleaning'))}</small></div><span class="spacer"></span>${dueToday.length ? `<button class="btn small" data-chrun="${dueToday[0].id}">15 min</button>` : `<button class="btn small" data-act="go" data-v="home/chores">Open</button>`}</div>`);
     }
     out.keepup = rowsK.length ? `<section class="panel tblk" data-tblk="keepup"><div class="lph3"><h3 class="mh">Keep up</h3><small class="muted">this week</small></div>${rowsK.join('')}</section>` : ''; } catch (e) { console.error(e); out.keepup = ''; }
@@ -18705,7 +18705,9 @@ function pnPinSheet(id) {
 }
 function socialPinterest(host, inner) {
   const a = pnAcc(), st = a?.pnStats, boards = a?.pnBoardList || [], on = !!a?.pnSync;
-  if (on && Date.now() - a.pnSync > 6 * 36e5 && !L.pnTried) { L.pnTried = true; pnSync(true); }
+  // on its own at most once a day, also across restarts of the app (2 Jan 2027, data allowance)
+  const pk = 'hangtag:autosync:Pinterest', pt = +(localStorage.getItem('hangtag:autosync:Pinterest') || 0);
+  if (on && Date.now() - a.pnSync > 24 * 36e5 && Date.now() - pt > 24 * 36e5 && !L.pnTried) { L.pnTried = true; try { localStorage.setItem(pk, String(Date.now())); } catch {} pnSync(true); }
   const mine = recs('posts').filter(p => p.pnId).sort((x, y) => (num(y.pnViews) || 0) - (num(x.pnViews) || 0));
   const n = v => v == null ? '–' : kfmt(v);
   host.innerHTML = `${inner ? '' : head('Pinterest')}
@@ -19102,7 +19104,7 @@ let cvIcsBusy = false;
 async function cvIcsRefresh(force) {
   const cals = cvOnCals(); if (!cals.length || cvIcsBusy || !C?.callFn) return;
   const old = cvLoadLS('cvIcs'), k = cvIcsKey();
-  if (!force && old && old.k === k && Date.now() - (old.at || 0) < 30 * 60e3) return;
+  if (!force && old && old.k === k && Date.now() - (old.at || 0) < 2 * 36e5) return; // every two hours at most (was 30 minutes)
   cvIcsBusy = true;
   try {
     const r = await C.callFn('offers', { action: 'icsin', cals: cals.map(c => ({ id: c.id, url: c.url })) }), out = { at: Date.now(), k, cals: {} };
@@ -20975,7 +20977,8 @@ async function widgetSave() {
   const r = recs('widget')[0]; if (r && JSON.stringify(Object.fromEntries(Object.keys(rest).map(k => [k, r[k]]))) === key) { wsLast = key; return; }
   wsLast = key; try { r ? await save(r, s) : await create('widget', s); } catch (e) { wsLast = ''; console.error(e); }
 }
-if (typeof document !== 'undefined') setInterval(() => { if (document.visibilityState === 'visible') widgetSave().catch(console.error); }, 60000);
+// the Scriptable widget is not used any more (2 Jan 2027): the snapshot is only kept when widget is switched on in prefs
+if (typeof document !== 'undefined') setInterval(() => { if (document.visibilityState === 'visible' && C?.prefs?.().widget === true) widgetSave().catch(console.error); }, 60000);
 
 function hairPage(host) {
   const H = L.hairT ||= 'routine', N = hairNow(), t = today();
