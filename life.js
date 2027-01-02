@@ -10135,7 +10135,8 @@ function feedList(net = L.feedNet || 'Instagram') {
   return ps.sort((a, b) => feedKey(b) - feedKey(a));
 }
 // older posts she added as screenshots sit under everything else, in the order she added them
-const feedKey = p => p.older && p.feedPos == null ? -1e13 + (num(p.olderN) || 0) : p.feedPos != null ? 1e15 + num(p.feedPos) : (p.date ? fromISO(p.date).getTime() : 9e14) + (p.created || 0) / 1e13;
+// a planned post you did not drag yet goes on top, like a new post on Instagram (her ask, 1 Jan 2027)
+const feedKey = p => p.older && p.feedPos == null ? -1e13 + (num(p.olderN) || 0) : p.feedPos != null ? 1e15 + num(p.feedPos) : (p.stage !== 'Posted' ? 2e15 : 0) + (p.date ? fromISO(p.date).getTime() : 9e14) + (p.created || 0) / 1e13;
 // pull your real posts, profile and counts from Instagram (the offers function does the work)
 // pull your real posts, profile and counts from Instagram or TikTok (the offers function does the work);
 // pictures come over 25 at a time, so it keeps going until they are all in your storage
@@ -10145,7 +10146,7 @@ async function netSync(net, quiet) {
   try {
     let j = await C.callFn('offers', { action: act }), added = j.added || 0;
     for (let n = 0; j.photosWaiting && n < 14; n++) { if (!quiet) C.toast(`Copying pictures… ${j.photosWaiting} to go`); j = await C.callFn('offers', { action: act }); added += j.added || 0; }
-    if (L.netErr) delete L.netErr[net]; await load(true); C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
+    if (L.netErr) delete L.netErr[net]; await load(true); if (!quiet || added) C.toast(`${net} synced: ${plural(j.posts, net === 'TikTok' ? 'video' : 'post')}${added ? `, ${added} new` : ''}`);
   }
   catch (e) { (L.netErr ||= {})[net] = e.message; if (!quiet) C.toast(/blocked/i.test(e.message) ? `${net} is blocked by Meta. See Settings › Connections.` : /IG_TOKEN.*not set/.test(e.message) ? 'Add IG_TOKEN in Supabase first.' : `${net} sync did not work: ${e.message}`); }
   finally { L[busy] = false; }
@@ -10354,7 +10355,8 @@ function pcFeedMini(D, net, media) {
   if (net === 'Pinterest') return '';
   const me = { id: D._pid || '_new', photo: media[0]?.p || D.photo, date: pcGet(D, net, 'date') || '', created: D.created || Date.now(), _me: true };
   const others = feedList(net).filter(p => p.id !== me.id);
-  const l = [...others, me].sort((a, b) => feedKey(b) - feedKey(a)), at = l.indexOf(me), from = Math.max(0, Math.min(at - 1, l.length - 6)), show = l.slice(from, from + 6);
+  // the post you are planning sits top left, then your feed as it is now, newest first
+  const show = [me, ...others.sort((a, b) => feedKey(b) - feedKey(a))].slice(0, 9);
   return `<div class="pcfeed"><small class="muted">${esc('How it looks in your feed')}</small><div class="pcgrid ${net === 'TikTok' ? 'tt' : ''}">${show.map(p => `<div class="pcgt ${p._me ? 'me' : ''} ${p.stage && p.stage !== 'Posted' ? 'plan' : ''}">${p.photo ? `<img src="${esc(C.photoURL(p.photo))}" alt="" loading="lazy">` : ''}</div>`).join('')}</div></div>`;
 }
 // the cover of a video, right in the post: a frame picked with a slider (while the video is still here from this session), or a photo of your own
@@ -10462,7 +10464,9 @@ function pinFeedHTML() {
 function socialFeed(host) {
   const net = L.feedNet || 'Instagram', tt = net === 'TikTok', acc = recs('accounts').find(a => a.platform === net) || null, tab = L.feedTab || 'grid';
   const pn = net === 'Pinterest', last = pn ? pnAcc()?.pnSync : tt ? acc?.ttSync : acc?.igSync;
-  if (!pn && last && Date.now() - last > 6 * 36e5 && !L['tried' + net]) { L['tried' + net] = true; netSync(net, true); }
+  // on its own at most once a day per network, also across restarts of the app, and without a message (1 Jan 2027, data allowance)
+  const tk = 'hangtag:autosync:' + net, tried = +(localStorage.getItem(tk) || 0);
+  if (!pn && last && Date.now() - last > 24 * 36e5 && Date.now() - tried > 24 * 36e5 && !L['tried' + net]) { L['tried' + net] = true; try { localStorage.setItem(tk, String(Date.now())); } catch {} netSync(net, true); }
   const nets = `<div class="seg feednets" role="group" aria-label="Network">${['Instagram', 'TikTok', 'Pinterest'].map(n => `<button data-act="feednet" data-v="${n}" aria-pressed="${net === n}">${n}</button>`).join('')}</div>`;
   const refresh = `<button class="btn small" data-act="${pn ? 'pnsync' : 'netsync'}" data-v="${net}">${svg(P.repeat || IC.repeat || '')} Refresh</button>`;
   const warn = L.netErr?.[net] || (last && Date.now() - last > 3 * 864e5) ? `<div class="banner feedwarn"><p class="lnone">${esc(net)} ${L.netErr?.[net] && /blocked/i.test(L.netErr[net]) ? 'is blocked by Meta: the app needs a new token.' : `has not synced since ${esc(niceDate(iso(new Date(last || Date.now()))))}.`} <a href="#settings" data-act="go" data-v="settings">Connections ›</a></p></div>` : '';

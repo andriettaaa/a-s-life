@@ -896,3 +896,5 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - The repeat form has a closed block 🛡️ Polis (her choice B) with Soort, Maatschappij, Polisnummer, Eigen risico, Verlengt of stopt, Opzegtermijn, Polisblad and Wat het dekt; it only shows for Insurance.
 - Old insurance cards: one with the same amount as an insurance repeat is merged on its own, its policy goes into the repeat (her choice A). The rest: a note with Link asks per insurance which repeat pays it, or New repeat, or Stopped. The old card stays with mergedInto.
 - The Insurance page shows four tiles: Per month (with the year), Next payment, Eigen risico, Next renewal; each card shows kind, company, per month, next payment and the pot.
+- **Feed order (1 Jan 2027):** a planned post she did not drag yet sits on top of the feed, like a new post on Instagram. In the composer the post she is planning sits top left, then the feed as it is, newest first (9 tiles).
+- **Auto sync of Instagram and TikTok:** on its own at most once a day per network (remembered across restarts), without a message unless there are new posts.
