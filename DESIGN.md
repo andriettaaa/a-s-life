@@ -898,3 +898,9 @@ Her answers to 7 questions, so planning a meal and getting its groceries on the 
 - The Insurance page shows four tiles: Per month (with the year), Next payment, Eigen risico, Next renewal; each card shows kind, company, per month, next payment and the pot.
 - **Feed order (1 Jan 2027):** a planned post she did not drag yet sits on top of the feed, like a new post on Instagram. In the composer the post she is planning sits top left, then the feed as it is, newest first (9 tiles).
 - **Auto sync of Instagram and TikTok:** on its own at most once a day per network (remembered across restarts), without a message unless there are new posts.
+
+## Whole-app check, data and navigation (2 Jan 2027)
+- The Scriptable widget is not used: its snapshot is no longer written (only with prefs.widget true).
+- Pinterest syncs on its own at most once a day, like Instagram and TikTok; her own calendars are read at most every two hours (was 30 minutes).
+- Training buttons (the Training part and the Training row) open Training › Routine instead of the Care overview.
+- Checked: 74 link targets, 262 button actions, all 126 pages at 390 and 1280 px, and + New and Open on every page: no errors, no dead ends.
